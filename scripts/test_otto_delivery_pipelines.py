@@ -55,7 +55,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
         self.assertEqual(config.marker, ".astrid-dev-generated")
         self.assertEqual(config.lock_content, b"astrid-dev-skill-build-lock-v1\n")
         self.assertEqual(config.install_stage_prefix, ".astrid-dev-stage-")
-        self.assertEqual(config.repo_link, "../")
+        self.assertEqual(config.repo_link, "../../../")
         self.assertEqual(agent_documents.AGENT_SOURCE_ROOT, "agent")
         self.assertEqual(agent_documents.SKILL_PREFIX, "astrid-dev-")
 
