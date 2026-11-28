@@ -24,7 +24,7 @@ By the cut, Plans 93, 94, 38 and 79 land in `release/16/main` with their CPU and
 | [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 16 | Now: its first unit makes every card's Focused proof an exact command | astrid-runtime, astrid-agent and astrid-app `release/16/plan-79`, cut by the orchestrator from `release/16/main` |
 | [31 Releases from astrid-dev](../../../plans/31-releases-from-astrid-dev/plan.md) | 16 | First free slot | astrid-dev and astrid-app `release/16/plan-31` |
 
-**Queued plan.** Plan 31 starts when a plan above lands in `release/16/main` and frees its chat slot; the orchestrator cuts its plan branches from `release/16/main` and opens `r16-p31-manager` with the [manager launch](#start-messages), as for Plan 79. It runs only its tasks.md's `Release 16 slice`; every other row is Release 17. If it has not started by Wednesday 2 December, report it to the Lead on `board: release 16 lead`.
+**Queued plan.** Plan 31's R16-31-1 and R16-31-2 start now in a chat of their own (owner, 28 November); the orchestrator cuts astrid-dev `release/16/plan-31` from `main` and opens `r16-p31-manager` for them with the [manager launch](#start-messages). The rest of Plan 31 starts when a plan above lands in `release/16/main` and frees its chat slot; the orchestrator cuts App `release/16/plan-31` from `release/16/main`, and the same manager carries on. It runs only its tasks.md's `Release 16 slice`; every other row is Release 17. If the App units have not started by Wednesday 2 December, report it to the Lead on `board: release 16 lead`.
 
 ## Queue
 
@@ -67,6 +67,7 @@ Dated and append-only; this is the one home for this lane's rulings.
   - Plan 87: the preview follows the render's theme background (#1909, D1); one whole pass per heavy timeline, rerun only on a custody, lease or identity finding (D3); the heavy timelines are the standard 616-clip and film-shaped 621-clip builds, large-shots is Release 17 (D4); RN-14 (motion pack on a fresh install) rides with Plan 93's join only if PACK-B, PACK-DELIVERY and PACK-C are in by 2 December, else Release 17 (D5). The heavy render is 87-06, not RN-14: it needs a quiet Linux machine with at least 35 GiB free for about 3 hours, so the orchestrator asks the owner on `board: release 16 lead` before starting it. 87-05 and 87-06 wait for Plan 38's 38-07; Plan 87 writes nothing in Plan 38's files.
   - Plan 31: R16-31-1 to -6 and R16-31-R are lane work. Its owner decisions (publication route, legacy version numbers, required floor, approver) and the publication go stay with the owner; the Lead runs R16-31-G.
 - 28 Nov 2026, later (owner): only Plan 31 stays queued. Plan 63 moves to Release 17; Plans 29 and 87 are closed as done. The Lead's rulings above on Plans 63, 29 and 87 lapse.
+- 28 Nov 2026, later (owner): Plan 31's D1–D4 as recommended (recorded in its inputs.md). R16-31-1 and R16-31-2 (astrid-dev only) start now in a fifth chat, outside the four-plan limit; the rest of Plan 31 waits for a freed slot. R16-31-U (Release 15 to 16 through Update now on Linux) must pass before publication.
 
 ## Context
 
