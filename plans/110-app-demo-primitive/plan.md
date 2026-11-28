@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** 5.5–7 engineering days (App seams 0.5–1, stepped clock and playback 1–1.5, shared-model imports 0.5, director grammar and events 1–1.5, output and runner integration 0.5–1, anchor-aware camera and proof film 1, examples, tests and docs 1); re-size at review against the actual release base.
+**Estimate:** 6.5–8 engineering days (App seams 0.5–1, stepped clock and playback 1–1.5, shared-model imports 0.5, director grammar, events and build-up replay 1.5–2, output, project loading and runner integration 1–1.5, anchor-aware camera and proof film 1, examples, tests and docs 1); re-size at review against the actual release base.
 
 **Waiting on:** independent critique of this revision; owner decisions D2–D5 in [inputs](inputs.md#owner-decisions).
 
@@ -22,7 +22,8 @@
 
 ### End state
 
-1. **Input.** A demo spec names a **workspace** (an inline fixture timeline, or an exported `.astrid` archive) and a **script**: timed poses (layout, visible panels and lanes), transitions, accents on real interface anchors, chat (typed prompt, streamed reply, overlapping actions that finish, fail or wait), timeline edits with a duration, and playback.
+1. **Input.** A demo spec names a **workspace** (an inline fixture timeline, an exported `.astrid` timeline archive, or a homepage example bundle such as `light-study-v1`) and a **script**: timed poses (layout, visible panels and lanes), transitions, accents on real interface anchors, chat (typed prompt, streamed reply, overlapping actions that finish, fail or wait), timeline edits with a duration, and playback.
+   A loaded project can start from its finished state or be **built up**: the director derives the order in which its clips arrive (or the spec names it) and they assemble with the App's own animations, using the same timeline model as Timeline Assembly's assembly mode. `local.sh ... inspect` lists a workspace's tracks, clips, assets and anchor names, so a script can target a real project without reading its JSON.
 2. **Command.** `astrid_video/shared/browser-demo/local.sh APP OUTPUT smoke|full --demo ID` (or `--timeline FILE`) against a pinned App checkout. No Runtime, credentials, CI or GPU.
 3. **Output.** A silent MP4 at the spec's frame rate, size and pixel density, with no title text unless the spec asks for it in the pack's own type and palette; a storyboard contact sheet and timing summary like the other pack demos; a receipt in the pack's receipt format.
 4. **Feel.** The App's own animations run, stepped frame by frame on a controlled clock, so every run is identical. Typing and streaming follow a seeded human rhythm; edits glide; the player really plays across several clips. No cursor; the spotlight is one optional accent.
