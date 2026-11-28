@@ -36,7 +36,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 
 ## Author a document
 
-For the required heading and frontmatter description (including length and punctuation), and the optional skill-discovery flag, see Otto's [document format](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#author-guidance).
+Write each document with a useful first-level (H1) heading. For the required frontmatter description (including length and punctuation), and the optional skill-discovery flag, see Otto's [document format](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#author-guidance).
 
 ~~~yaml
 ---
