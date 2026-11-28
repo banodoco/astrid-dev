@@ -4,7 +4,7 @@ The live state of Plan 95's run, rewritten by the orchestrator at each check-in.
 
 ## Now (28 Nov 2026)
 
-**Latest acting Lead checkpoint.** P95-LINK-SCOPE merged to Otto `main` via [PR #21](https://github.com/banodoco/otto/pull/21), merge `bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e`; the exact submitted head passed 448 local tests and hosted Python/CodeQL after an intermittent skill-polling failure also observed on its base. That intermittent issue is not claimed fixed. P95-ANCHOR and the optional baseline are parked as [Otto #22](https://github.com/banodoco/otto/issues/22) and [#23](https://github.com/banodoco/otto/issues/23), and PR #20 is closed. The acting Lead dispatches directly; no replacement manager is needed. The owner ruled branch protection is not required ([mailbox](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7245433782)). P95-19d merged to `project/95-otto` as `aa6f38559d76fd8b71f1568d358297a768cacc43` after its legacy proof passed. The owner-directed main integration is pushed at `8d8caf3a13a2b15e26d058164965b71fdb92209f` and passed the 767-test full suite; like-input parity against main `e1d9febfd1ebaa9b5bc0c357ba8743eb39505325` is recorded in [the rebaseline](evidence/parity/rebaseline-2026-11-28.md). The read-only OT-21 inventory found source drift and awaits Lead disposition after project integration ([inventory](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7246697505)). The owner directed main-to-project integration and parity re-baselining immediately after 19d, before OT-20/21 implementation. OT-18 sign-off and OT-24 go remain the owner's.
+**Latest acting Lead checkpoint.** P95-LINK-SCOPE merged to Otto `main` via [PR #21](https://github.com/banodoco/otto/pull/21), merge `bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e`; the exact submitted head passed 448 local tests and hosted Python/CodeQL after an intermittent skill-polling failure also observed on its base. That intermittent issue is not claimed fixed. P95-ANCHOR and the optional baseline are parked as [Otto #22](https://github.com/banodoco/otto/issues/22) and [#23](https://github.com/banodoco/otto/issues/23), and PR #20 is closed. The acting Lead dispatches directly; no replacement manager is needed. The owner ruled branch protection is not required ([mailbox](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7245433782)). P95-19d merged to `project/95-otto` as `aa6f38559d76fd8b71f1568d358297a768cacc43` after its legacy proof passed. The owner-directed main integration is pushed at `8d8caf3a13a2b15e26d058164965b71fdb92209f` and passed the 767-test full suite; like-input parity against main `e1d9febfd1ebaa9b5bc0c357ba8743eb39505325` is recorded in [the rebaseline](evidence/parity/rebaseline-2026-11-28.md). The read-only OT-21 inventory found source drift, which the Lead has routed to per-slice crosswalks ([inventory](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7246697505)). The owner directed main-to-project integration and parity re-baselining immediately after 19d, before OT-20/21 implementation. OT-18 sign-off and OT-24 go remain the owner's.
 
 Read from the mailbox to 22:19 UTC on 27 Nov, Otto `main` at `2ad2550` and `project/95-otto`. An independent sense check on 28 Nov confirmed each fact below against commits.
 
@@ -105,7 +105,7 @@ Post one STATUS with each as passed or failed; dispatch nothing until the orches
 
 ## Dispatch queue
 
-Cap: three Running or Review at once (ruling 6). Nothing is running as of 28 Nov. Merged packets are listed once, not repeated per card.
+Cap: three Running or Review at once (ruling 6). P95-20, P95-21a and P95-21b are performing read-only Step 1 inventories and must wait for Lead decisions before editing. Merged packets are listed once, not repeated per card.
 
 | Packet | Source tasks | State | Route |
 |---|---|---|---|
@@ -115,7 +115,8 @@ Cap: three Running or Review at once (ruling 6). Nothing is running as of 28 Nov
 | [P95-19d](packets/P95-19d.md) | OT-19 | Merged to `project/95-otto` in PR #2054 (`aa6f3855`) | X |
 | `P95-ANCHOR` | Otto `link-anchors` fragment targets | PR #20 closed; follow-up Otto #22 | X |
 | `P95-ANCHOR-POLICY` | Historical-link ratchet | Parked as Otto #23 | X |
-| `P95-20`, `P95-21`, `P95-21a` to `21f` | OT-20, OT-21 | Drafts on `p95/packets-20-21`, not on `main`, not ready | X |
+| `P95-20`, `P95-21a`, `P95-21b` | OT-20, OT-21 | Step 1 inventories running; packet source `896d2016`, project base `8d8caf3a`, Otto pin `bbe784cb`; [Lead decisions](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7247137481) | X |
+| `P95-21c` to `21f` | OT-21 | Drafts on `p95/packets-20-21`, not yet dispatched | X |
 | [P95-RV](packets/P95-RV.md) | RS1 (done), R | On REQUEST only | S |
 
 ## Manager launch message
