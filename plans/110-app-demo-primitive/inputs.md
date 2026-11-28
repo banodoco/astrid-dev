@@ -27,7 +27,7 @@
 
 **Review rounds:** Pending — recommend one final round R and no review stop: the App seams are small and written in the plan; the stepped-clock risk is gated inside APD-2. Next: the owner confirms.
 
-**Run start:** Pending — No run is authorized. Next: after greenlight, choose a release and accountable session, record bases and authority.
+**Run start:** Pending — No run is authorized. Next: after greenlight and D7–D9, record the run with the fields [Plan 111](../111-outside-lane-run-start/plan.md) lists (Go, Covers, Plan SHA, Accountable and route, Workers, Release and landing per repository, May do alone, Needs the owner, Advisor, Check-ins). The critique runs first, against that Plan SHA.
 
 ## Owner decisions
 
@@ -37,6 +37,9 @@
 - D4 — Release, accountable session, the 6.5–8 day estimate, the R budget and relative priority. Recommend the ordinary queue with no impact on Release 16 qualification.
 - D5 — Agent at Work pacing. Recommend: the new human pacing is opt-in for Agent at Work, so existing renders do not change. Alternative: make it the default and re-review existing films.
 - D6 — Zoom, pan and mixed films. **Decided 28 November 2026:** the owner agreed to bring the anchor-aware camera and mink targets, a second easing curve, a near-lossless intermediate and one zoom proof film into this plan (about +1 day). The illustrated-to-real handoff adapter and pixel overlays aimed at anchors stay in a follow-up plan.
+- D7 — Where pack work lands. poms_packs has no `release/*/main`, and pack work has landed directly on `main`. Recommend: pack tasks merge into a `plan-110` branch in poms_packs and land by one PR into `main`; the App release pins the pack commit it ships with. Alternative: create `release/<N>/main` in poms_packs.
+- D8 — Release placement and branches. Plan 110 is in no release, and astrid-app has no `release/17/main` or `release/18/main`. Recommend: Release 18; the Lead (or the owner) adds the plan to `releases/18.md` and cuts `release/18/main` in astrid-app before the run starts.
+- D9 — The owner's own pushes during the run. On 28 November the owner pushed to `astrid_video/shared/browser-demo/` and astrid-marketing while this plan was written. Recommend: during the run, changes to `astrid_video/shared/browser-demo/`, `astrid_video/shared/scene/` and `src/app/demo/` go through the plan branch (or the manager merges `main` forward at each check-in and reports conflicts); other paths are unaffected.
 
 ## Source identities
 
