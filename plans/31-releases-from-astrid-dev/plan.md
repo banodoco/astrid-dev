@@ -4,7 +4,7 @@
 
 **Goal:** Each release starts as a living strategy brief linked from the release-led roadmap, then becomes one owner-approved immutable record whose finalization publishes the checked product tuple, with versions shown to users.
 
-**Status:** queued
+**Status:** active
 
 **Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
 

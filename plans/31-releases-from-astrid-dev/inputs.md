@@ -60,6 +60,14 @@ Open, each with a recommendation:
 4. **Versions for past releases:** the legacy record maps releases 1 to N as `0.0.<n>`, so every existing install has a version to show. Recommend yes.
 5. **Phasing:** phase 1 is publishing from astrid-dev; phase 2 is versions on screen (RL-3, about a day). Recommend these phases. RL-3 could instead join phase 1 for one go-live, at the cost of a longer first review.
 
+**Decided for Release 16 (owner, 28 November 2026, in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): "Agree with all your recommendations"):**
+- **D1 Route:** Release 16 publishes by hand from its owner-approved Final record (render, the App's generated copy, the existing release guard, an App `main` fast-forward). Automatic publication and branch protection (O-1, O-2) are Release 17. This replaces open decision 3's "protect now" for Release 16.
+- **D2 Versions:** Releases 1–15 show as `0.0.1`–`0.0.15` and Release 16 as `0.1.0`; "an earlier version" stays the fallback. This answers open decision 4 (yes).
+- **D3 Required floor:** carry the published floor, Release 15, with Release 15's reason.
+- **D4 Approver:** the owner only. This answers open decision 2. The owner gives the GitHub login the approval check names before R16-31-2's proof.
+- **Before publication:** Release 15 updates to Release 16 through Update now on Linux (R16-31-U, moved from Plan 29's 29-J1).
+- **Early start:** R16-31-1 and R16-31-2, which change astrid-dev only, start now in a chat of their own, outside the four-plan limit.
+
 ## Source identities
 
 Record exact base SHAs when each task starts. Land all work on `int/31-releases-from-astrid-dev`, in astrid-dev and the App, cut from each `main` when the run starts. Only the Release skill moves either branch to `main` (RL-G).
