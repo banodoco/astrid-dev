@@ -4,6 +4,10 @@
 
 D1–D3 are decided and the run is recorded on `Run start`; the critique runs first. All work is in astrid-dev. Re-check paths and anchors against `main` at dispatch.
 
+**Owner:** Hosted Codex manager; accountable session `session_011EzfVz36HWvaAAYCWA8ow8`. Owner-authorized astrid-dev-only run based on clean `98ee6e09bd6e4f7cf2ca04dcf74924cc2240ca69`; project branch `project/111-outside-lane-run-start`, final PR to `main` for host and owner.
+
+**Ruling 28 November 2026:** For ORS-2, run preflight and settle owner decisions, create the idle manager session, record its ID in `Run start`, merge that record, and only then deliver the launch. The host accepted this ordering without a scope change ([decision](https://github.com/banodoco/astrid-dev/issues/2120#issuecomment-7247682916)).
+
 **Task ids:** ORS-1 … ORS-7. **Critical path:** critique → ORS-1 → ORS-2 ∥ ORS-3 ∥ ORS-4 → ORS-5 → R; ORS-6 and ORS-7 run alongside.
 
 **Test inventory:** `scripts/test_records.py`, `scripts/test_checks.py`, `scripts/test_check_project_planning.py`, `scripts/test_agent_documents.py`, `scripts/test_check_docs.py` (with the ledger fixtures under `scripts/fixtures/`); agent-test cases `improve-changes-workstream`, `runs-agent-tests-before-launch`, `h3-orchestrator-start`; `python3 scripts/astrid_dev.py check`.
@@ -33,4 +37,4 @@ D1–D3 are decided and the run is recorded on `Run start`; the critique runs fi
 
 **ORS-6.** This changes what a check accepts, so it is its own announced change per [improve step 4](../../agent/shared/workstreams/improve.md#steps): list every pinned fixture and `scripts/fixtures/golden.txt` line it makes untrue. Existing entries stay as they are; `Resolved by:` may still be filled in on them. The `meta` form asks what happened, why, the source (plan, run or session) and a proposed fix; filing follows the existing search-first rule in the Issues section. Improve step 6 becomes "close or comment on the `meta` issue with the fix PR". Run the three covering agent tests and commit the run sheet.
 
-Do not close any vision gap, mark work done, add to a release, dispatch sessions or merge code based on this draft.
+The recorded Run start authorizes this astrid-dev-only run within its stated limits; do not infer authority to close a vision gap, change a release, or merge the project into main.
