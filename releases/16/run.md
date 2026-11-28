@@ -17,7 +17,7 @@ One orchestrator runs Plans 66, 68, 70 and 67, then Plan 107 in Release 17. It a
 | Lane | Session | Brief | State |
 |---|---|---|---|
 | h3 (Plans 66, 68, 70, 67; board `board: lane h3`) | not yet recorded; the orchestrator records it in its brief at its first progress PR | [briefs/h3.md](briefs/h3.md) | running, from the owner's go of 28 November |
-| dependable (Plans 93, 94, 38, 79, then 63, 29, 31, 87 as slots free; board `board: lane dependable`) | not yet recorded; the orchestrator records it in its brief at its first progress PR | [briefs/dependable.md](briefs/dependable.md) | running, from the owner's go of 28 November; takes over 93, 94 and 38 from the Codex Lead |
+| dependable (Plans 93, 94, 38, 79, then 31; board `board: lane dependable`) | not yet recorded; the orchestrator records it in its brief at its first progress PR | [briefs/dependable.md](briefs/dependable.md) | running, from the owner's go of 28 November; takes over 93, 94 and 38 from the Codex Lead |
 
 ## Proposed H3 programme queue (66, 68, 70, 67)
 
