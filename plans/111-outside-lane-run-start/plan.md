@@ -20,7 +20,7 @@
 
 ## Outcome and scope
 
-**Draft scope — the owner asked on 28 November 2026 for a path to start a run outside a lane, after the Plan 110 handoff was hand-written and wrong ([#2118](https://github.com/banodoco/astrid-dev/issues/2118)). The owner also asked that friction in astrid-dev itself be filed as GitHub issues labelled `meta`, instead of process-ledger files. Critique and greenlight are pending. This plan authorizes no implementation.**
+**The owner started this astrid-dev-only run on 28 November 2026**, after the Plan 110 handoff was hand-written and wrong ([#2118](https://github.com/banodoco/astrid-dev/issues/2118)). The owner also asked that friction in astrid-dev itself be filed as GitHub issues labelled `meta`, instead of process-ledger files. The run authority, critique and dispositions are in [inputs](inputs.md).
 
 ### End state
 
@@ -32,8 +32,8 @@
    - every repository the plan changes is reachable from the session;
    - other active plans and lanes whose task scopes name the same paths.
 3. **It asks the owner only what is open,** in one round, each item with a recommendation: release, manager route, open decisions, whether the critique runs before the run or as its first unit, advisor, check-in cadence.
-4. **It writes a structured `Run start`** to the new template: Go (the owner's words, date, link), Covers, Plan SHA, Accountable session and route, Workers (Codex or Claude), Release and landing per repository, May do alone, Needs the owner, Advisor, Check-ins. It merges that by the normal planning PR.
-5. **It creates the manager session** with the repositories, model, permission mode and skills `start-session.md` lists, and a placeholder prompt, and records the session id on `Run start`.
+4. **It creates the manager session** with the repositories, model, permission mode and skills `start-session.md` lists, and an idle placeholder prompt.
+5. **It writes a structured `Run start`** to the new template, including the actual session ID: Go (the owner's words, date, link), Covers, Plan SHA, Accountable session and route, Workers (Codex or Claude), Release and landing per repository, May do alone, Needs the owner, Advisor, Check-ins. It merges that by the normal planning PR.
 6. **Only once the `Run start` PR has merged on `main`,** it hands the owner the three-part launch line to paste (or, for a Codex manager hosted in the session, starts it with the one-line start message). Never before: an unmerged `Run start` makes the manager's start check refuse. The manager's existing start check then passes.
 
 A check fails a plan whose `Run start` is not `Pending`, not a lane pointer, and is missing a field.
