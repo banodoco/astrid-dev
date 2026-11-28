@@ -4,13 +4,13 @@
 
 **Goal:** The owner says once which plan to start and who manages it, and one preparation step checks the run can start, asks only what is still open, records a complete `Run start`, creates the manager session and hands back the three-part launch line.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** The Plan 111 Codex manager, hosted in and answered for by session `session_011EzfVz36HWvaAAYCWA8ow8` (the planning session), started 28 November 2026
 
-**Estimate:** 3–4.5 engineering days (contract and template 0.5, procedure and de-duplication 0.5, structure check 0.5, preflight command 1–1.5, `meta` issues for process friction 0.5–1, first use on Plan 110 0.5); re-size at review.
+**Estimate:** 3.5–5 engineering days (contract and template 0.5, procedure and de-duplication 0.5, structure check 0.5, preflight command 1–1.5, `meta` issues for process friction 0.5–1, a lower bar for holding planning PRs 0.25, first use on Plan 110 0.5); re-size at review.
 
-**Waiting on:** independent critique; owner decisions D1–D3 in [inputs](inputs.md#owner-decisions).
+**Waiting on:** —
 
 **Run route:** astrid-dev-only
 
@@ -34,7 +34,7 @@
 3. **It asks the owner only what is open,** in one round, each item with a recommendation: release, manager route, open decisions, whether the critique runs before the run or as its first unit, advisor, check-in cadence.
 4. **It writes a structured `Run start`** to the new template: Go (the owner's words, date, link), Covers, Plan SHA, Accountable session and route, Workers (Codex or Claude), Release and landing per repository, May do alone, Needs the owner, Advisor, Check-ins. It merges that by the normal planning PR.
 5. **It creates the manager session** with the repositories, model, permission mode and skills `start-session.md` lists, and a placeholder prompt, and records the session id on `Run start`.
-6. **It hands the owner the three-part launch line** to paste. The manager's existing start check then passes.
+6. **Only once the `Run start` PR has merged on `main`,** it hands the owner the three-part launch line to paste (or, for a Codex manager hosted in the session, starts it with the one-line start message). Never before: an unmerged `Run start` makes the manager's start check refuse. The manager's existing start check then passes.
 
 A check fails a plan whose `Run start` is not `Pending`, not a lane pointer, and is missing a field.
 
@@ -46,6 +46,7 @@ A check fails a plan whose `Run start` is not `Pending`, not a lane pointer, and
 - A landing rule for repositories with no release branches (D2), recorded once in `agent/shared/pipeline.md`.
 - The structure check and the `run prepare` preflight, with tests.
 - Process friction in astrid-dev itself is filed as a GitHub issue labelled `meta`, from a `meta` issue form. `docs/ledger/` becomes a frozen archive, as `docs/process-ledger.md` already is, and its check refuses new entries. Every instruction that says to add a ledger entry points to the form instead.
+- A lower bar for holding planning PRs: open owner decisions inside a queued plan no longer hold its PR, because a queued plan authorizes nothing. `Owner decision needed` (or `hold`, or draft) is used only when merging the PR would itself decide something only the owner can: accept a scope, grant run authority, place a plan in a release, or change priority.
 - First use: Plan 110's run is prepared with it.
 
 Deferred: creating release branches automatically; a scheduler; changing lane briefs (Plan 108's contract stands); rewriting historical `Run start` lines.
@@ -56,7 +57,7 @@ Build on Plan 108's start-session workstream, lane-brief template and structure 
 
 ## Sequence and readiness
 
-ORS-1 (contract and template) first; ORS-2 (procedure and de-duplication), ORS-3 (structure check) and ORS-4 (preflight) then run in parallel; ORS-6 (`meta` issues) is independent and can run at any time; ORS-5 (first use on Plan 110) last; one final review R. Plan 108's remaining task (H-3, Release 16's lane split) touches release documents, not these files. See [tasks](tasks.md).
+ORS-1 (contract and template) first; ORS-2 (procedure and de-duplication), ORS-3 (structure check) and ORS-4 (preflight) then run in parallel; ORS-6 (`meta` issues) and ORS-7 (the lower bar for holding planning PRs) are independent and can run at any time; ORS-5 (first use on Plan 110) last; one final review R. Plan 108's remaining task (H-3, Release 16's lane split) touches release documents, not these files. See [tasks](tasks.md).
 
 ## Interfaces and handoff
 
