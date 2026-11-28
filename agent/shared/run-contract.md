@@ -12,11 +12,20 @@ For Astrid Dev, the local accountability and coordination rules below take prece
 
 Use Otto's [route definitions, default and capability-band rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). Configure actual available model IDs, supported reasoning efforts, availability, and role bindings in that run's `run.yaml`. A role resolves through the binding in `run.yaml` to a model entry's exact `model_id` and `reasoning_effort`; do not infer availability from a class label, invent IDs, or silently substitute. Resolve unavailability explicitly. Plan/advisor/reviewer judgment bindings are configured separately from execution routes.
 
-Use Otto's [default model-family table and separate high-judgment role](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings), including the newest-available-family rule. Configure the high-judgment bindings in Dev's `run.yaml` as `completion_reviewer`, `plan_judgment` and `advisor`.
+Default model for each route, using the newest available model of that family:
+
+| Route | Work | Claude | Codex |
+| --- | --- | --- | --- |
+| `N` | Everything below very hard, including ordinary hard work: research, reading, running checks, most changes and fixes | Haiku | Luna |
+| `X` | Very hard: intricate changes, subtle bugs, coupled or non-obvious reasoning | Sonnet | Terra |
+| `S` | Super hard: deep design, or correctness that needs the deepest reasoning | Opus | Sol |
+| `T` | Taste: small, editorial refinement of something that already exists, such as user-facing copy, error and refusal messages, names, a screen's layout or a doc's voice | Opus | Astra |
+
+Use Otto's [separate high-judgment role](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). Configure the high-judgment bindings in Dev's `run.yaml` as `completion_reviewer`, `plan_judgment` and `advisor`.
 
 **Reviews.** Use Otto's [review-verdict, bounded-fix, fact-gathering, tree-equality and meter/gate/check failure-injection rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). The bounded-fix review condition follows the [review and promotion boundaries](#review-and-promotion-boundaries). The run names the actual reviewer model, flags and permissions where it records its bindings (`run.yaml`, or the run board for a dispatch run).
 
-Use Otto's [one-home model-family, route-naming and taste-family rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). `templates/run.yaml` and the Codex brief are fill-in copies of Otto's model table and high-judgment role.
+Within Astrid Dev, this table is the sole local route-to-model-family table, retained for tooling compatibility and matching [Otto's default model-family table](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). This table and the high-judgment role linked below it are the only model-family references in Dev skills, docs and templates; other documents link here rather than copy them; history records are exempt. `templates/run.yaml` and the Codex brief are fill-in copies of them. Use Otto's [route-naming and taste-family rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings).
 
 ### ChatGPT session modes
 
