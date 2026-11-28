@@ -49,10 +49,11 @@ Packets the run added, with their state as of 28 November 2026 (evidence: Otto m
 | --- | --- | --- |
 | P95-06b | Otto skills opt-in parity seams, found by 19b | Merged into Otto `main` (PR 16; contract PR 18) |
 | P95-PK | Package templates and guidance for installed Otto | Merged into Otto `main` (PR 13) |
-| P95-SK | One validated workspace skill configuration | Merged into Otto `main` (PR 19, `2ad2550`). Dev has not yet re-pinned to it or added its `[skills]` table, and no packet owns that step |
+| P95-SK | One validated workspace skill configuration | Merged into Otto `main` (PR 19, `2ad2550`). Dev consumer configuration is planned as the first step of OT-20. |
+| P95-LINK-SCOPE | Opt-in anchor target scope, strict by default | Merged into Otto `main` (PR 21, `bbe784cb`); Dev configuration follows in OT-20. |
 | P95-19a, 19b, 19c | OT-19 parts 1 to 3 | Merged into `project/95-otto` |
 | P95-19d | OT-19 part 4: Dev check runner and view engine | Open (PR #2054), blocked |
-| P95-ANCHOR | Recognise explicit `<a id>` fragment targets in Otto's `link-anchors` (Otto PR #20) | Open draft, not accepted after repeated rejected heads; parked (run board ruling 1), below |
+| P95-ANCHOR | Recognise explicit `<a id>` fragment targets in Otto's `link-anchors` (Otto PR #20) | Closed and parked post-v0.1 as Otto issues #22 and #23; no scanner change accepted |
 | P95-ANCHOR-POLICY | An audited ratchet for historical broken links | Draft, not started; parked (run board ruling 1) |
 | P95-20, P95-21 and 21a to 21f | OT-20 and OT-21 | Drafts on `p95/packets-20-21`, not on `main`, not ready |
 

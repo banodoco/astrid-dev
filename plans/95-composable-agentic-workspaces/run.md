@@ -4,9 +4,11 @@ The live state of Plan 95's run, rewritten by the orchestrator at each check-in.
 
 ## Now (28 Nov 2026)
 
+**Latest acting Lead checkpoint.** P95-LINK-SCOPE merged to Otto `main` via [PR #21](https://github.com/banodoco/otto/pull/21), merge `bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e`; the exact submitted head passed 448 local tests and hosted Python/CodeQL after an intermittent skill-polling failure also observed on its base. That intermittent issue is not claimed fixed. P95-ANCHOR and the optional baseline are parked as [Otto #22](https://github.com/banodoco/otto/issues/22) and [#23](https://github.com/banodoco/otto/issues/23), and PR #20 is closed. The acting Lead dispatches directly; no replacement manager is needed. The owner ruled branch protection is not required ([mailbox](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7245433782)). P95-19d remains in proof. The read-only OT-21 inventory found source drift and awaits Lead disposition after project integration ([inventory](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7246697505)). The owner directed main-to-project integration and parity re-baselining immediately after 19d, before OT-20/21 implementation. OT-18 sign-off and OT-24 go remain the owner's.
+
 Read from the mailbox to 22:19 UTC on 27 Nov, Otto `main` at `2ad2550` and `project/95-otto`. An independent sense check on 28 Nov confirmed each fact below against commits.
 
-**The Otto library is built; the Dev migration is stalled at OT-19 part d.** The acting Lead (`p95-acting-lead-codex-1`) has no running packet.
+**The Otto library is built; the Dev migration is stalled at OT-19 part d.** The acting Lead (`p95-acting-lead-codex-1`) dispatches directly; OT-21 read-only inventory has returned and awaits disposition.
 
 **Done.** On Otto `main`: OT-3 to OT-14, OT-16, OT-17 and OT-18, plus P95-06b, P95-PK and P95-SK. On `project/95-otto`: OT-1, OT-15 and OT-19 parts a, b and c. Otto has no tags and its `__version__` is `"0.0.0"`. [Tasks](tasks.md) holds the card-by-card record.
 
@@ -25,10 +27,10 @@ Adopted by the owner-delegated rulings in [Authority](#authority). The acting Le
 
 1. **Rulings, done:** Otto is public (branch protection to be verified); the acting Lead cuts the tag; progress pull requests for Plan 95's records are authorised; Dev's `link-anchors` keeps its legacy target scope and no compiled parser is added.
 2. **Lead:** finish 19d's own proof and merge PR #2054, completing OT-19.
-3. **One small Otto packet, route N:** an opt-in `link-anchors` target pattern in `otto.toml`, strict by default. Park P95-ANCHOR (PR #20) and P95-ANCHOR-POLICY as post-v0.1 Otto issues.
+3. **Done:** P95-LINK-SCOPE added the opt-in `link-anchors` target pattern, strict by default, merged by Otto PR #21. P95-ANCHOR (PR #20, closed) and P95-ANCHOR-POLICY are parked as Otto issues #22 and #23.
 4. **Dev consumer configuration**, folded into OT-20's first step: re-pin Otto, add `[skills]` and the anchor pattern, re-enable the check and view registrations.
 5. **OT-20** (X) and **OT-21** slices a to f (X, at most three at once), the slices integrating once OT-20's pre-overlay skill manifest is captured.
-6. **Merge `main` into `project/95-otto`** and re-baseline the parity oracles, with the owner accepting the OT-1 drift.
+6. **Already required immediately after 19d, before OT-20/21:** merge `main` into `project/95-otto` and re-baseline the parity oracles, with the owner accepting the OT-1 drift.
 7. **OT-22.** Add one explicit install of the real `otto-*` and `astrid-dev-*` namespaces into a temporary destination, removing one (Completion 5).
 8. **Bump Otto to `0.1.0`, then OT-23:** tag, pin by tag, tell Plan 96's board.
 9. **R** (S), then **OT-24** on the owner's go, with a final progress pull request that ticks `tasks.md`.
