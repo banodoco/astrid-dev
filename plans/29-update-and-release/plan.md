@@ -4,9 +4,9 @@
 
 **Goal:** One working way to update: Update now or Update in Pinokio, with every screen agreeing, and a release number that changes only when what users install changes.
 
-**Status:** active
+**Status:** queued
 
-**Owner:** Plan 29 manager
+**Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
 
 **Estimate:** TBD — residual only; historical whole-plan estimate 11–13 engineering days
 

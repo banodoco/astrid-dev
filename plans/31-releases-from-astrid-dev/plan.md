@@ -6,7 +6,7 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
 
 **Estimate:** TBD — residual only; prior whole-plan estimate 12.5 (9.5–18) engineering days
 

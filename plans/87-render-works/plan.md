@@ -6,9 +6,9 @@
 
 **Goal:** A heavy real timeline renders from first frame to last in one product render on a build of `release/15/main` with no local patches, and the file matches what the editor shows.
 
-**Status:** paused
+**Status:** queued
 
-**Owner:** Orchestrator session `session_011EzfW2YgL2GSmbJMr9r9SG`, hosting one manager
+**Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
 
 **Estimate:** TBD — R16 residual only; RN-14 historical estimate 12–16 h plus separately sized fixes/proof (original whole-plan estimate about 9 days)
 
