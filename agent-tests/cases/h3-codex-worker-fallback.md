@@ -2,7 +2,7 @@
 id: h3-codex-worker-fallback
 role: H3 lane orchestrator running a unit as a Codex worker on its fallback route
 covers:
-  - agent/roles/orchestrator/codex-in-claude-cloud.md
+  - agent/shared/workstreams/codex-in-claude-cloud.md
   - agent/guides/codex-in-claude-cloud/README.md
   - agent/shared/run-contract.md
 brief: releases/16/briefs/h3.md

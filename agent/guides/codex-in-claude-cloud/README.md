@@ -6,7 +6,7 @@ description: Environment guide for running Codex inside a Claude Code cloud sess
 
 **Environment:** a Claude Code cloud session that runs Codex in its own container. For managers in separate Codex Cloud chats, use the [Codex Cloud guide](../codex-cloud/README.md) instead.
 
-The [Codex-in-Claude workstream](../../roles/orchestrator/codex-in-claude-cloud.md#use-codex-from-claude-cloud) says which of the two shapes a run uses. The first section below is for Codex workers under a Claude manager; the sections from [Start a manager](#start-a-manager) on are for a Codex manager. Which model each route uses is the run contract's [table](../../shared/run-contract.md#routing-and-bindings).
+The [Codex-in-Claude workstream](../../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud) says which of the two shapes a run uses. The first section below is for Codex workers under a Claude manager; the sections from [Start a manager](#start-a-manager) on are for a Codex manager. Which model each route uses is the run contract's [table](../../shared/run-contract.md#routing-and-bindings).
 
 ## One-time setup in the session
 
@@ -94,6 +94,8 @@ Auto mode refuses Claude's own edits to its settings file ("Self-Modification"),
 
 ## Mailbox
 
+**Warning: the mailbox is not the lane's record.** Don't carry a decision, verdict or ruling only here. It goes on the lane's board first, as the [Codex-in-Claude workstream](../../shared/workstreams/codex-in-claude-cloud.md) says, and the mailbox note links it.
+
 | File | Who writes | Use |
 | --- | --- | --- |
 | `<run-dir>/to-orchestrator.md` | Codex | Notes and questions. The watcher wakes the orchestrator. |
@@ -110,7 +112,7 @@ If Codex can't continue without an answer, it writes its question and ends with 
 
 ## Oversight
 
-The hosting session answers for the run ([who answers for a run](../../shared/run-contract.md#who-answers-for-a-run)); what it does at each check-in is in the [Codex-in-Claude workstream](../../roles/orchestrator/codex-in-claude-cloud.md#use-codex-from-claude-cloud). Codex's own reviewer sub-agent reviews, and a Codex manager integrates its own work under the authority in the lane brief its start message names; a mailbox note can't grant it.
+The hosting session answers for the run ([who answers for a run](../../shared/run-contract.md#who-answers-for-a-run)); what it does at each check-in is in the [Codex-in-Claude workstream](../../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). Codex's own reviewer sub-agent reviews, and a Codex manager integrates its own work under the authority in the lane brief its start message names; a mailbox note can't grant it.
 
 ## Known limits
 
