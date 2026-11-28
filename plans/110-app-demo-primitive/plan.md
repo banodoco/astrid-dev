@@ -8,9 +8,9 @@
 
 **Owner:** Unassigned
 
-**Estimate:** 4.5–6 engineering days (App seams 0.5–1, stepped clock and playback 1–1.5, shared-model imports 0.5, director grammar and events 1–1.5, output and runner integration 0.5–1, examples, tests and docs 1); re-size at review against the actual release base.
+**Estimate:** 5.5–7 engineering days (App seams 0.5–1, stepped clock and playback 1–1.5, shared-model imports 0.5, director grammar and events 1–1.5, output and runner integration 0.5–1, anchor-aware camera and proof film 1, examples, tests and docs 1); re-size at review against the actual release base.
 
-**Waiting on:** independent critique of this revision; owner decisions D2–D6 in [inputs](inputs.md#owner-decisions).
+**Waiting on:** independent critique of this revision; owner decisions D2–D5 in [inputs](inputs.md#owner-decisions).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -26,7 +26,8 @@
 2. **Command.** `astrid_video/shared/browser-demo/local.sh APP OUTPUT smoke|full --demo ID` (or `--timeline FILE`) against a pinned App checkout. No Runtime, credentials, CI or GPU.
 3. **Output.** A silent MP4 at the spec's frame rate, size and pixel density, with no title text unless the spec asks for it in the pack's own type and palette; a storyboard contact sheet and timing summary like the other pack demos; a receipt in the pack's receipt format.
 4. **Feel.** The App's own animations run, stepped frame by frame on a controlled clock, so every run is identical. Typing and streaming follow a seeded human rhythm; edits glide; the player really plays across several clips. No cursor; the spotlight is one optional accent.
-5. **Use.** The MP4 is an `app-demo` engine row in a `render_project.py` manifest, cut beside Agent at Work, Timeline Assembly or a Chapter Card, and reused when its spec is unchanged.
+5. **Use.** The capture is an `app-demo` engine row in a `render_project.py` manifest, cut beside Agent at Work, Timeline Assembly or a Chapter Card, and reused when its spec is unchanged. It hands later scenes a near-lossless intermediate, not its delivery MP4.
+6. **Zoom and pan.** A Continuous Sequence scene uses the capture as a video panel, and its camera and mink aim at the real interface by name: a pose can say `target: "app:panel"`, `follow: "app:clip.intro"` or `to: "app:lane.words"`, resolved from the anchors the recorder measured on every frame. Push-ins stay sharp because capture defaults to 2× pixel density.
 
 ### Ownership
 
@@ -41,8 +42,9 @@
 - **Activity model:** chat actions use Agent at Work's event clock (`compileActivity`/`activityFrame`) plus a new conversation and pacing layer that Agent at Work can opt into.
 - **Encoding and receipts:** one encode helper and one receipt format for the pack's renderers, including this one.
 - **Media identity:** media named by SHA-256 binding in both App Demo workspaces and effect specs.
+- **Camera and easing:** zoom and pan come from Continuous Sequence's camera, not a camera of App Demo's own; `browserCamera` is removed. The camera gains a slow-in, quick-settle curve beside smoothstep in `shared/scene/primitives.ts`, available to every tool.
 
-Deferred: cursor; gallery and multiple named conversations; mobile layout; live agent or generation; a native admitted effect; cuts that hand objects between illustrated and real scenes, and pixel or mink overlays aimed at recorded anchors (a follow-up plan).
+Deferred: cursor; gallery and multiple named conversations; mobile layout; live agent or generation; a native admitted effect; zoom and pan on Astrid's own timeline (it needs the host's generic media binding); cuts that hand objects between illustrated and real scenes, and pixel overlays aimed at recorded anchors (a follow-up plan).
 
 ## Existing work and decision
 
@@ -52,17 +54,17 @@ This is not Plan 24's dockable workspace, Plan 46's agent-control authority, Pla
 
 ## Sequence and readiness
 
-APD-1 (App seams), APD-2 (stepped clock and playback) and APD-3 (shared-model imports) start in parallel. APD-4 (director grammar and events) needs all three. APD-5 (output and runner) follows. APD-6 (public example and tests) and APD-7 (collaboration film) prove it. APD-8 (docs) runs alongside. One final review R. APD-2 begins with a half-day check that the Remotion player and the Three.js preview frame behave under a paused clock; if the player does not, it falls back to the current seek-per-frame playback and reports which feel goals that loses. See [tasks](tasks.md).
+APD-1 (App seams), APD-2 (stepped clock and playback) and APD-3 (shared-model imports) start in parallel. APD-4 (director grammar and events) needs all three. APD-5 (output and runner) follows. APD-6 (public example and tests) and APD-7 (collaboration film) prove it. APD-9 (anchor-aware camera and the zoom proof film) follows APD-5 in parallel with them. APD-8 (docs) runs alongside. One final review R. APD-2 begins with a half-day check that the Remotion player and the Three.js preview frame behave under a paused clock; if the player does not, it falls back to the current seek-per-frame playback and reports which feel goals that loses. See [tasks](tasks.md).
 
 At run start select a release, compare unlanded plans touching `src/app/demo`, `timeline-transfer.ts`, `astrid_video/shared` or `render_project.py`, and record the bases in [inputs](inputs.md#source-identities). Verify Chromium, ffmpeg and the App's Vite build first.
 
 ## Interfaces and handoff
 
-**Consumes:** App `mountAstridDemo` (`src/app/demo`, App main `8c594aa` or the release base); `ConversationPresentation` and its contracts (`src/shared/components/conversation`); the App's timeline patch contract (`src/sdk/video/timeline/patch.ts`) and `ops.apply`; the App's `astrid.timeline/1` reader (`timeline-transfer.ts`, `timeline-transfer-zip.ts`); pack `shared/browser-demo/`, `shared/scene/browser-demo.mjs`, `shared/timeline/model.ts`, `shared/activity/model.ts`, `shared/composition/`, `render_project.py`.
+**Consumes:** App `mountAstridDemo` (`src/app/demo`, App main `8c594aa` or the release base); `ConversationPresentation` and its contracts (`src/shared/components/conversation`); the App's timeline patch contract (`src/sdk/video/timeline/patch.ts`) and `ops.apply`; the App's `astrid.timeline/1` reader (`timeline-transfer.ts`, `timeline-transfer-zip.ts`); pack `shared/browser-demo/`, `shared/scene/browser-demo.mjs`, `shared/timeline/model.ts`, `shared/activity/model.ts`, `shared/composition/`, `shared/sequence/model.ts` (video panels, camera, mink actor), `render_project.py` (`dependsOn`, `publishAsset`).
 
 **App seams (APD-1):** `DemoController.applyPatch(id, patch)` validates, applies once per id per mount, treats a repeat of the same patch as a no-op, and throws on a conflicting or invalid patch; `DemoController.play()`/`pause()` drive the real player transport; `readTimelineArchive(blob)` returns the verified timeline, media and transcripts without Runtime. Chat needs no App change: the pack passes a `ConversationPresentation` built from its snapshot through the existing `chat` prop.
 
-**Produces:** the demo spec and JSON Schema; the extended director; the stepped-clock capture; the `app-demo` runner engine; MP4, storyboard, timing summary and receipt (spec, App and pack commits, asset hashes, frame count, per-frame clock and anchor observations, blocked requests, `nativeExport: false`); one public example and negative fixtures; the extended timeline and activity models; one reference and the skill. Unsupported cues, assets or patches fail before capture.
+**Produces:** the demo spec and JSON Schema; the extended director; the stepped-clock capture; the `app-demo` runner engine; MP4, storyboard, timing summary and receipt (spec, App and pack commits, asset hashes, frame count, per-frame clock and anchor observations, blocked requests, `nativeExport: false`); one public example and negative fixtures; the extended timeline and activity models; an anchor track (`anchors.json`, per frame, in the `Snapshot` shape) that Continuous Sequence resolves `app:` targets against; one reference and the skill. Unsupported cues, assets or patches fail before capture.
 
 ## Completion
 
@@ -72,4 +74,5 @@ At run start select a release, compare unlanded plans touching `src/app/demo`, `
 - Negative fixtures fail with no MP4: unknown cue, foreign asset, invalid or conflicting patch, a failure shown as success, missing anchor, clock mismatch, an off-origin or `/api/` request.
 - Marketing's Lantern Valley (728 frames) and Passing Shapes still render through the pack launcher. A manifest with an `app-demo` row and an `agent-at-work` row renders, and editing only the latter reuses the capture.
 - Timeline Assembly renders a two-revision example, and Agent at Work renders with the new pacing opt-in; their existing examples are unchanged.
+- A zoom proof film renders from one manifest: the App capture, then a Continuous Sequence that pushes in on a real panel by name, follows a gliding clip and points the mink at a lane, then a Chapter Card. At 2× capture, the push-in shows no upscaling softness at the output size, and the camera stays on the named element throughout.
 - `python tests/packs/astrid_video/run_local.py` passes with the new tests included. The catalogue, skill and reference describe App Demo as a footage tool with an App checkout dependency. No native export, effect admission or publication is claimed; merge and release stay separately authorized.
