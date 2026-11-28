@@ -20,7 +20,7 @@
 
 ## Outcome and scope
 
-**Draft scope — the owner asked on 28 November 2026 for a path to start a run outside a lane, after the Plan 110 handoff was hand-written and wrong ([#2118](https://github.com/banodoco/astrid-dev/issues/2118)). The owner also asked that friction in astrid-dev itself be filed as GitHub issues labelled `meta`, instead of process-ledger files. Critique and greenlight are pending. This plan authorizes no implementation.**
+**The owner started this astrid-dev-only run on 28 November 2026**, after the Plan 110 handoff was hand-written and wrong ([#2118](https://github.com/banodoco/astrid-dev/issues/2118)). The owner also asked that friction in astrid-dev itself be filed as GitHub issues labelled `meta`, instead of process-ledger files. The run authority, critique and dispositions are in [inputs](inputs.md).
 
 ### End state
 

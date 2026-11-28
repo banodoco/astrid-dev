@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — On 28 November 2026, in the Plan 110 planning session ([session](https://claude.ai/code/session_011EzfVz36HWvaAAYCWA8ow8)), the owner reviewed a hand-written manager handoff, said "I think we should have a path for starting outside of the lane, which this would be", asked that such friction be filed as GitHub issues labelled `meta` ([#2118](https://github.com/banodoco/astrid-dev/issues/2118)) rather than process-ledger entries, asked for a lower bar for holding planning PRs, and accepted the recommendations on D1–D3. The owner started the run the same evening. Next: the run's first step is the independent critique; once it is recorded under Challenge, the manager marks this Accepted, citing this session and the critique.
+**Scope decision:** Accepted — On 28 November 2026, in the Plan 110 planning session ([session](https://claude.ai/code/session_011EzfVz36HWvaAAYCWA8ow8)), the owner reviewed a hand-written manager handoff, said "I think we should have a path for starting outside of the lane, which this would be", asked that such friction be filed as GitHub issues labelled `meta` ([#2118](https://github.com/banodoco/astrid-dev/issues/2118)) rather than process-ledger entries, asked for a lower bar for holding planning PRs, and accepted the recommendations on D1–D3. The owner started the run the same evening. The owner started this run in that session; the independent critique and its dispositions are recorded under Challenge below.
 
 **Prior art:** Read on astrid-dev main at `4b4a15e2`.
 - `agent/shared/workstreams/start-session.md` (Plan 108, L-9 to L-14): one start workstream for every role; the launch line has exactly three parts; "Manager, outside a lane" reads its brief from the plan's `inputs.md` `Run start` and `tasks.md`; the start check refuses a plan whose `Run start` does not name the session with the owner's go.
@@ -18,7 +18,11 @@
 
 **Approach:** Keep Plan 108's design and fill its one gap. A single plan outside a lane keeps its brief in `inputs.md`, gains a field contract and a check, and gets one procedure with a read-only preflight. Alternatives: run every plan as a lane of one (one template, but it needs the Lead and an orchestrator for a single plan); leave `Run start` as prose and rely on the start check (it catches only a missing go, not a missing release, branch or limit); a hand-written brief template (repeats the plan, as the ledger entry shows).
 
-**Challenge:** Pending — this changes astrid-dev's own checks and workflows, so the [planning workstream](../../agent/shared/workstreams/plan.md) requires an independent critique. Next: it runs as the run's first step, before ORS-1: a high-judgment reviewer checks the field list against `start-session.md`, the preflight's scope, and whether ORS-4 should be smaller; the manager records the findings and dispositions here and brings the host any finding that changes the outcome.
+**Challenge:** Independent review on 28 November 2026 checked the field contract, preflight and ORS-4 scope. Findings and dispositions:
+- A fresh manager's real session ID must exist before the `Run start` PR can record it; create an idle placeholder after preflight and owner decisions, record its ID, merge the record, and only then deliver the launch. Pin the already-merged plan SHA, not the self-referential SHA of the `Run start` merge. A hosted manager instead records its existing accountable host. Check the worker account in the actual execution environment; specify its permission mode through the existing setup procedure. Host ruling requested on the ordering conflict with ORS-2.
+- Keep ORS-4 a bounded read-only report: reuse existing parsers and branch probes; do not clone or fetch. Distinguish absent required landing refs from plan branches meant to be created, distinguish writable repos from donor inputs, and report unchecked repositories and uncertain scope overlaps explicitly. Detect actual open owner decisions and incomplete critique, not only the literal word `Pending`; show live state rather than asserting a historical snapshot. Host ruling requested where the task's stated order or acceptance example conflicts with live state.
+- Historical unstructured `Run start` records need a compatibility strategy; a check for new or changed declarations must not silently exempt a plan being launched. Malformed lane pointers must fail without changing the established lane contract. ORS-3 must demonstrate both compatibility and launch enforcement; bring any necessary scope change to the host.
+- The draft-only wording in this plan and tasks conflicts with the owner's recorded start. Correct stale wording to match the owner's go, without granting additional authority. ORS-5 remains dependent on the actual Plan 110 answers and the required merged run-start record; no answers or merge authority are inferred. The pipeline owns the D2 landing rule; project-format points to it rather than defining a second rule.
 
 **Proof and limits:** The preflight reports and changes nothing. The proof is `run prepare 110` on real state, fixture tests for the check, and Plan 110's run actually prepared with the new path. Creating sessions still follows `start-session.md`; this plan adds no authority.
 
@@ -37,6 +41,7 @@
 | Repository / ref | Exact commit | Role |
 | --- | --- | --- |
 | astrid-dev main | `4b4a15e20cd5a2913215712ef091da24383c54a8` | Start-session workstream, templates, role documents and checks at proposal |
+| astrid-dev main | `98ee6e09bd6e4f7cf2ca04dcf74924cc2240ca69` | Clean run start and project branch base; owner-authorized Run start merged |
 
 ## References
 
