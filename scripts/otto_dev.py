@@ -18,6 +18,7 @@ from otto.checks import Check
 from otto.config import Workspace
 from otto.ids import RecordRef as _RecordRef, SourceLocation
 from otto.markdown import markdown_heading_anchors, section_after_match
+from otto.pipelines import Pipeline, load_pipeline
 from otto.records import Record, RecordBatch, RelationshipRow
 from otto.relationships import Relationship as _Relationship
 
@@ -27,7 +28,7 @@ from project_contract import (
     GAP_LINK, PLAN_FOLDER, VISION_GAPS, VISION_ROLE, plan_gap_links, project_number,
 )
 from records import ISSUE_ROW, RELEASE_PLAN_LINE, release_brief
-from relationships import RecordRef, Relationship, RelationshipError
+from relationships import RecordRef, Relationship, RelationshipError, _SCHEMA
 from vision_subject import CHARACTERISTIC, SECTION, parse_subject
 
 
@@ -279,6 +280,15 @@ def load_dev_records(workspace: Workspace) -> RecordBatch:
         RelationshipRow(edge.source, edge.kind, edge.target, edge.role,
                         edge.source_path, edge.source_line)
         for edge in links))
+
+
+def load_dev_pipeline(name: str) -> Pipeline:
+    """Read a Dev pipeline from this code checkout, including for partial data roots."""
+    if name not in ("delivery", "issue"):
+        raise ValueError(f"unknown Dev pipeline {name!r}")
+    relative = f"pipelines/{name}.toml"
+    return load_pipeline(Path(__file__).resolve().parents[1] / relative, _SCHEMA,
+                         display_path=relative)
 
 
 def register_dev_checks(workspace: Workspace) -> tuple[Check, ...]:
