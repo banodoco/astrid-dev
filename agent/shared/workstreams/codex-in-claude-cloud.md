@@ -54,9 +54,10 @@ This is the one statement that Codex workers are the default; every other file l
   - **Start every task Codex can't run** (a route bound to a Claude model, or the review) as soon as its inputs have landed, or Codex writes `READY: <task id>` to the mailbox; don't wait to be asked.
   - **Clear what is stuck on your side:** an unmerged or conflicting progress PR, a dead runner, a refused command to take to the owner.
   - **Open the final PR and bring the owner their decisions.**
-- **Keep the board as the record and the mailbox as the line to Codex.** Codex in this container reads files, not GitHub, so the [mailbox](../../guides/codex-in-claude-cloud/README.md#mailbox) is how you reach it; the [run contract's coordination rules](../run-contract.md#coordination-boards-and-check-ins) still decide what goes on the board.
-  - Post the lane's STATUS, reviewer verdicts, DECISIONs and ready-plan messages on the board, once each.
-  - When a board message changes what Codex does, add a dated note to `to-codex.md` that links the board message and says what to do. A ruling stays in its one home (the brief's Standing rulings); the note links it.
-  - Carry what the lane or Lead needs from Codex's milestone notes into your hourly STATUS. Don't copy the notes onto the board.
+- **The board carries the content; the mailbox is only a doorbell.** The runner resumes Codex when `to-codex.md` grows, and a board comment doesn't wake it, so the files stay, but nothing is decided or instructed only there. The [run contract's coordination rules](../run-contract.md#coordination-boards-and-check-ins) decide what goes on the board.
+  - Post your STATUS, DECISIONs, answers, reviewer verdicts and ready-plan messages on the lane board, once each, addressed to the manager (`to: <its name>`). Have the manager post its milestones, questions and READY-PROOF or BLOCKED on the board, addressed to you.
+  - After each board post, append one line to the other side's [mailbox](../../guides/codex-in-claude-cloud/README.md#mailbox) file: `board: <comment link>`. That wakes it; it reads the board for the content. A ruling stays in its one home (the brief's Standing rulings); the board message links it.
+  - If a manager can't post on the board, tell the owner and let it write the full note in the mailbox until fixed.
   - A reviewer that can't reach astrid-dev messages you; post its verdict verbatim on the board and say you did.
+  - Carry what the lane or Lead needs into your hourly STATUS.
 - **Codex still manages the tasks.** Don't redo its fixes, re-review what its reviewer passed, or relay its branches: it dispatches, judges and integrates under its starting brief. Answer its questions, and raise a structural cause when its reports show a pattern it hasn't named.

@@ -94,14 +94,14 @@ Auto mode refuses Claude's own edits to its settings file ("Self-Modification"),
 
 ## Mailbox
 
-**Warning: the mailbox is not the lane's record.** Don't carry a decision, verdict or ruling only here. It goes on the lane's board first, as the [Codex-in-Claude workstream](../../shared/workstreams/codex-in-claude-cloud.md) says, and the mailbox note links it.
+**Warning: the mailbox is only a doorbell.** Put the content of every question, answer, decision and verdict on the lane's board, as the [Codex-in-Claude workstream](../../shared/workstreams/codex-in-claude-cloud.md) says, and append one line here: `board: <comment link>`.
 
 | File | Who writes | Use |
 | --- | --- | --- |
-| `<run-dir>/to-orchestrator.md` | Codex | Notes and questions. The watcher wakes the orchestrator. |
-| `<run-dir>/to-codex.md` | Orchestrator | Steering and answers. Codex reads it after each major step and before any costly action. |
+| `<run-dir>/to-orchestrator.md` | Codex | One line per board post: `board: <comment link>`. The watcher wakes the orchestrator. |
+| `<run-dir>/to-codex.md` | Orchestrator | One line per board post: `board: <comment link>`. Codex reads it after each major step and before any costly action. |
 
-If Codex can't continue without an answer, it writes its question and ends with `RUN-STATUS: WAITING`. The runner then holds until `to-codex.md` grows, and resumes Codex with the reply. That doesn't count against the resume limit. Answer quickly if paid resources may still be running.
+If Codex can't continue without an answer, it posts its question on the board, adds the doorbell line and ends with `RUN-STATUS: WAITING`. The runner then holds until `to-codex.md` grows, and resumes Codex with the reply. That doesn't count against the resume limit. Answer quickly if paid resources may still be running.
 
 ## Run directory
 
