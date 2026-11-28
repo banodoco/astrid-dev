@@ -846,7 +846,7 @@ class SharedBlockTests(unittest.TestCase):
             "roles/leader/lane-orchestrators.md": "../../shared/run-contract.md#routing-and-bindings",
             "roles/manager/astra-reflection.md": "../../shared/run-contract.md#routing-and-bindings",
             "roles/orchestrator.md": "../shared/run-contract.md#routing-and-bindings",
-            "roles/orchestrator/codex-in-claude-cloud.md": "../../shared/run-contract.md#routing-and-bindings",
+            "shared/workstreams/codex-in-claude-cloud.md": "../run-contract.md#routing-and-bindings",
             "shared/workstreams/improve.md": "../run-contract.md#routing-and-bindings",
             "shared/workstreams/plan.md": "../run-contract.md#routing-and-bindings",
         }
