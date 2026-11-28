@@ -9,10 +9,11 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
+from otto.pipelines import traverse
 from otto.relationships import (
     RecordRef as _RecordRef, RelationshipIndex as _RelationshipIndex,
 )
-from otto_dev import GAP_FILE, _collect_delivery
+from otto_dev import GAP_FILE, _collect_delivery, load_dev_pipeline
 from relationships import RecordRef, RelationshipError, RelationshipIndex
 
 
@@ -41,14 +42,10 @@ def deliveries_for_goal(
     """Prove authored goal → gap → project → release links, not gap closure."""
     if goal.kind != "goal":
         raise RelationshipError(f"expected goal, got {goal}")
-    paths = []
-    for measured in graph.incoming(goal, "measures"):
-        for addressed in graph.incoming(measured.source, "addresses"):
-            for included in graph.incoming(addressed.source, "includes"):
-                paths.append(DeliveryPath(
-                    goal, measured.source, addressed.source, included.source,
-                    measured.role, addressed.role))
-    return tuple(paths)
+    return tuple(
+        DeliveryPath(*path.refs, path.edges[0].role, path.edges[1].role)
+        for path in traverse(load_dev_pipeline("delivery"), graph, goal)
+    )
 
 
 def frozen_releases_for_issue(
@@ -56,7 +53,8 @@ def frozen_releases_for_issue(
 ) -> tuple[_RecordRef, ...]:
     """Return only release membership proved by its *frozen* issue ledger."""
     issue = RecordRef("issue", str(issue_number))
-    return tuple(link.target for link in graph.outgoing(issue, "listed-in"))
+    return tuple(path.refs[1]
+                 for path in traverse(load_dev_pipeline("issue"), graph, issue))
 
 
 def main(argv: list[str] | None = None) -> int:
