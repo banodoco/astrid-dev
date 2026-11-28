@@ -4,11 +4,11 @@
 
 **Goal:** One working way to update: Update now or Update in Pinokio, with every screen agreeing, and a release number that changes only when what users install changes.
 
-**Status:** active
+**Status:** done
 
-**Owner:** Plan 29 manager
+**Owner:** the Release 16 Lead (closed by the owner, 28 November 2026)
 
-**Estimate:** 11–13
+**Estimate:** TBD — residual only; historical whole-plan estimate 11–13 engineering days
 
 **Waiting on:** —
 

@@ -13,6 +13,8 @@ def main(argv=None, *, root=ROOT, registry=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="List each check's id, trigger and description")
+    from project_query import add_arguments as add_project_arguments
+    add_project_arguments(commands.add_parser("projects", help="Filter canonical project records and release allocations"))
     commands.add_parser("sync", help="Legacy spelling: regenerate declared Markdown views")
     views_command = commands.add_parser("views", help="Generated Markdown views")
     views_subcommands = views_command.add_subparsers(dest="views_action", required=True)
@@ -28,6 +30,8 @@ def main(argv=None, *, root=ROOT, registry=None):
     install.add_argument("--destination", type=Path, action="append",
                          help="Already existing skills directory; repeat to install into several")
 
+    from agent_tests import add_arguments as add_agent_test_arguments
+    add_agent_test_arguments(commands.add_parser("agent-test", help="Agent tests: declared cases for role documents"))
     release_command = commands.add_parser("release", help="Release coordination tools")
     release_subcommands = release_command.add_subparsers(dest="release_action", required=True)
     status = release_subcommands.add_parser("status", help="Reconcile included plan records")
@@ -42,6 +46,16 @@ def main(argv=None, *, root=ROOT, registry=None):
     body.add_argument("--body-file", type=Path)
     args = parser.parse_args(argv)
     entries = checks.REGISTRY if registry is None else registry
+    if args.command == "projects":
+        from project_query import run
+        try:
+            return run(Path(root), args)
+        except (ValueError, OSError) as exc:
+            print(f"ERROR projects: {exc}")
+            return 1
+    if args.command == "agent-test":
+        from agent_tests import run as run_agent_tests
+        return run_agent_tests(Path(root), args)
     if args.command == "release":
         from release_status import run
         try:

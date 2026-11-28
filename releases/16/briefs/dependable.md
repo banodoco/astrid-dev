@@ -1,0 +1,126 @@
+# Lane brief — dependable
+
+**Lane:** dependable
+**Releases:** 16
+**State:** running; takes over Plans 93, 94 and 38 from the earlier Release 16 setup, starts Plan 79, and then runs Plan 31 when a slot frees. Its orchestrator moved from Claude to Codex on 28 November (owner).
+**Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 after them (owner, 28 November), on Friday 4 December 2026, CPU and Linux scope (see Owner rulings). The orchestrator replaces the Codex Lead `r16-lead` for these plans; their existing managers and chats continue under it.
+**Orchestrator:** Codex app chat `Set up dependable orchestrator` on the owner's computer, on route S (Sol), mailbox `dependable-orchestrator` (owner, 28 Nov 2026). It replaces the Claude session `session_011EzfVzdahcZYHKAzfLeHTj`, which opened the board and stood down.
+**Reviewer:** a fresh Claude Opus session, independent of every author and of the orchestrator; one per review stop ([reviewer-h3.md](reviewer-h3.md) is the template, with this lane's board)
+**Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2086), opened on 28 November. It is this lane's one message board.
+
+This is the one home for how the dependable lane runs. **Precedence:** for this lane, this brief wins over the orchestrator skill wherever they differ. The [run contract](../../../agent/shared/run-contract.md)'s safety, proof and permission rules win over this brief. Branches, merges and pull requests follow [the pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests).
+
+## Outcome
+
+By the cut, Plans 93, 94, 38 and 79 land in `release/16/main` with their CPU and Linux scope proven: an existing ComfyUI is found, set up and recovered (93, 94), Agent and Runtime agree on one process identity on Linux (38), and local media of any size imports without loading whole files into memory (79). When a slot frees, Plan 31 publishes Release 16 from its astrid-dev record, to its Release 16 slice. Desktop and Windows paths are marked unqualified, and their real-machine cells are Release 17 work.
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [93 ComfyUI Desktop and existing environments](../../../plans/93-comfyui-desktop-and-existing-environments/plan.md) | 16 | Now: CD-N and CD-3S, then its join and final review | astrid-agent `release/16/plan-93`, astrid-app `release/16/plan-93` |
+| [94 Dependable environment setup and recovery](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 16 | Now: 94-B; 94-F and 94-H after Plan 93 lands in `release/16/main` | astrid-agent `release/16/plan-94` |
+| [38 One process identity](../../../plans/38-one-process-identity/plan.md) | 16 | Now: 38-Q, 38-scan, 38-01 and 38-04 in parallel | astrid-runtime and astrid-agent `release/16/plan-38` |
+| [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 16 | Now: its first unit makes every card's Focused proof an exact command | astrid-runtime, astrid-agent and astrid-app `release/16/plan-79`, cut by the orchestrator from `release/16/main` |
+| [31 Releases from astrid-dev](../../../plans/31-releases-from-astrid-dev/plan.md) | 16 | First free slot | astrid-dev and astrid-app `release/16/plan-31` |
+
+**Queued plan.** Plan 31 starts when a plan above lands in `release/16/main` and frees its chat slot; the orchestrator cuts its plan branches from `release/16/main` and opens `r16-p31-manager` with the [manager launch](#start-messages), as for Plan 79. It runs only its tasks.md's `Release 16 slice`; every other row is Release 17. If it has not started by Wednesday 2 December, report it to the Lead on `board: release 16 lead`.
+
+## Queue
+
+Each plan's `tasks.md` is the queue: its Release 16 recovery or remaining queue, in order. [Plan 93](../../../plans/93-comfyui-desktop-and-existing-environments/tasks.md), [Plan 94](../../../plans/94-dependable-environment-setup-and-recovery/tasks.md), [Plan 38](../../../plans/38-one-process-identity/tasks.md), [Plan 79](../../../plans/79-local-media-any-size/tasks.md); then [Plan 31](../../../plans/31-releases-from-astrid-dev/tasks.md), from its `Release 16 slice`. Rows marked `blocked:` or Release 17 are not dispatched.
+
+## How it runs
+
+**Option:** packets
+
+- **Start.** If the lane board already exists, read it from the first post and continue from the last STATUS; skip what is already done (the stand-down below was posted on 28 November). Otherwise take over in the first hour: post `DECISION dependable-orchestrator to: r16-lead: stand down as Release 16 Lead; Plans 93, 94 and 38 now run under releases/16/briefs/dependable.md, by the owner's go recorded there. Post one final STATUS on each plan board, delete your scheduled automation, and stop.` on `board: release 16 lead`; open the lane board, then post one final comment on each plan board ([#2032](https://github.com/banodoco/astrid-dev/issues/2032), [#2051](https://github.com/banodoco/astrid-dev/issues/2051), [#2050](https://github.com/banodoco/astrid-dev/issues/2050)): `DECISION dependable-orchestrator: this plan now runs under releases/16/briefs/dependable.md; post to board: lane dependable from now on, to: dependable-orchestrator`, with the lane board's link, and close the plan board. Each plan's existing manager keeps its chats and its in-flight units; it reads the lane board from its next check-in. Post STATUS 1 listing, per plan, the units in flight and the next one.
+- **Dispatch.** Four plans active in ChatGPT at once, one chat each (owner, 28 November). A unit already in a chat continues in that chat; a new unit gets a fresh chat from the [chat start message](#start-messages), in its route's mode (N High, X Extra High, S Pro). Plan 79 has no manager yet: the orchestrator opens a new Codex thread for `r16-p79-manager` with the [manager launch](#start-messages) itself, if the Codex app lets one thread start another; the first time, it records the exact steps as a `TOOLKIT` comment on [#2030](https://github.com/banodoco/astrid-dev/issues/2030). If the app can't, it posts `LAUNCH r16-p79-manager` on the lane board and tells the owner. Two units never write the same function at once; 94-F and 94-H wait for Plan 93's merged work.
+- **Proof.** New work commits on `task/<PP>/<id>` and posts `READY-PROOF <repo> <branch> <sha> <tests>`; an in-flight draft PR into a plan branch may finish as it is. The proof is the orchestrator's own run of the unit's focused tests, by id, on the merged tree, on the owner's computer (owner, 28 November): in its Codex workspace it keeps local clones of astrid-agent, astrid-runtime and astrid-app, sets up each repository once with its `scripts/worker-env/agent-setup.sh`, merges the task in a scratch worktree, runs the tests there, and pushes the plan branch only if they pass. Evidence is one post: the command, the SHA, and the pass and fail counts. No archives, checksums, tree audits or acceptance tuples; evidence already posted stands and is not redone.
+- **Reviews.** Plan 93's final review (R16-P93-R), Plan 94's 94-K, Plan 38's 38-RS and 38-11, Plan 79's LM-R, and Plan 31's R16-31-R need the reviewer's ACCEPT. Other units merge on the orchestrator's proof.
+- **Merges.** The orchestrator merges units into each plan branch. When a plan is ready it merges `release/16/main` forward, runs `ci.yml` once on that head, opens the PR into `release/16/main` and posts it on `board: release 16 lead`; the Lead merges, one plan at a time. The Lead answers on this lane board, so the orchestrator never reads the Lead's board. Plan 93 lands first, so that Plan 94 can merge it forward. **When a plan lands, start Plan 31 in the freed slot the same check-in:** no other go is needed.
+- **Check-ins.** The owner set the managers to check in every 30 minutes and the orchestrator once an hour on 28 November. In Europe/Berlin time, the Plan 93 manager starts at :00/:30, Plan 94 at :05/:35, Plan 38 at :10/:40, and Plan 79 at :15/:45. Plan 31's manager inherits the freed slot's schedule. Each manager posts a signed STATUS when its check is complete, with `cycle:` set to the UTC start of that half-hour. The orchestrator's Codex automation wakes it once an hour at :50. It reads both rounds and waits for all four second-round reports before posting its own. If a manager misses the end of the hour, name the missing report and carry the handoff forward. Anything urgent for the orchestrator goes to the owner. Each check starts by pulling banodoco/astrid-dev `main` (`git pull --ff-only` in its astrid-dev clone, and `skills install` again if `agent/` changed), so this brief and every `tasks.md` are current. Each orchestrator check reads the lane board by cursor, acts, and posts one STATUS of 10 lines or fewer with units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the second round's `cycle:`.
+
+## Roles
+
+- **Orchestrator:** accountable for every plan in this lane; answers to the owner, and hands each ready plan to the Release 16 Lead. It may cut and merge plan branches, dispatch, resume and replace chats and reviewers, and post on boards.
+- **Managers:** each plan's existing Codex manager, `r16-p79-manager`, and `r16-p31-manager`. They open, resume and replace their plan's chats, write each unit's start message, and relay to the orchestrator. They never merge, rule or run proof.
+- **Owner:** see [Owner only](#owner-only).
+
+## Standing rulings
+
+Dated and append-only; this is the one home for this lane's rulings.
+
+- 28 Nov 2026 (owner):
+  - The orchestrator takes over from the Codex Lead for these plans; existing managers and chats continue under it.
+  - Proof is the light pipeline proof above.
+  - Release 16 is CPU and Linux. To Release 17: Plan 93 CD-5, CD-0L, CD-3L, CD-4L; Plan 94 94-C, 94-D, 94-I, 94-J, 94-P; Plan 38 38-02, 38-03, 38-08U, 38-10, 38-10W, 38-12 to 38-14. If a Windows machine is booked by Monday 30 November, 94-C's pin and one Windows round return. Desktop and Windows are marked unqualified in the release notes.
+- 28 Nov 2026 (Release 16 Lead, on the plans' recorded recommendations):
+  - Plan 93: the person starts Desktop (D3); two plans with one RS1 and one final review, as run (D4); base `release/16/main` (D5). CD-3S may edit `tests/test_setup_skill_branches.py` only if the reviewer agrees each assertion keeps its intent.
+  - Plan 94: Portable confirmed (D3); no automatic paid rental in Release 16; RS1 and R are one review, 94-K (D5, D6); 94-G runs only if Plan 90's producer has landed by 1 December, else Release 17.
+  - Plan 38: renew the quarantine date to 12 December (38-Q) and route each exposed failure to its owner; old-format journals stay fail-closed (D3); Windows #682 is restricted and recorded, not repaired, in Release 16.
+- 28 Nov 2026 (owner): Plans 63, 29, 31 and 87 join this lane as its rolling queue. Plans 09, 10, 30, 90 and 04 move to Release 17. So 94-G, which waits on Plan 90, is Release 17.
+- 28 Nov 2026 (Release 16 Lead): each queued plan runs only its tasks.md's `Release 16 slice`, checked against `release/16/main` on 28 November; Plan 63 keeps the Plan 04 repairs it needs inside that slice. Plan 31's owner-only rows (O-1, O-2) and the publication go stay with the owner; the Lead runs the publication.
+- 28 Nov 2026 (Release 16 Lead, on each queued plan's code check of 28 November, recorded in its tasks.md):
+  - Plan 63: the Runtime reply's `outcome` field, same-actor writer identity (#1402), the edit-kind matrix and the 2 s / 4 s speed gate are Release 17; in Release 16 both clients derive the four outcomes from today's typed replies, proven by one shared fixture. 401, 403, 408 and 429 are `unavailable`: kept and retried with the same key. App PR #363 is ported as DS-1. DS-5 may rewrite the seed case that asserts the decline to assert queueing, if the reviewer agrees it keeps its intent. If DS-5 cannot land by the cut, land DS-1, DS-3, DS-4 and DS-6 and record the remaining declines as a Release 17 limit. DS-5 and DS-6 never write the same App file as a Plan 79 unit at once.
+  - Plan 29: its Release 16 line is the normal Linux install; Pinokio and fully local keep their current behaviour, marked unqualified, with their proof in Release 17. The slice is proof: it edits no App update file, so Plan 31's version-display units need not wait for it. 29-J1 (Release 15 to Release 16 through Update now, Linux) must pass before publication. The default-pack pin stays as in Release 15 unless Plan 67's astrid-agent#701 lands with proof.
+  - Plan 87: the preview follows the render's theme background (#1909, D1); one whole pass per heavy timeline, rerun only on a custody, lease or identity finding (D3); the heavy timelines are the standard 616-clip and film-shaped 621-clip builds, large-shots is Release 17 (D4); RN-14 (motion pack on a fresh install) rides with Plan 93's join only if PACK-B, PACK-DELIVERY and PACK-C are in by 2 December, else Release 17 (D5). The heavy render is 87-06, not RN-14: it needs a quiet Linux machine with at least 35 GiB free for about 3 hours, so the orchestrator asks the owner on `board: release 16 lead` before starting it. 87-05 and 87-06 wait for Plan 38's 38-07; Plan 87 writes nothing in Plan 38's files.
+  - Plan 31: R16-31-1 to -6 and R16-31-R are lane work. Its owner decisions (publication route, legacy version numbers, required floor, approver) and the publication go stay with the owner; the Lead runs R16-31-G.
+- 28 Nov 2026, later (owner): only Plan 31 stays queued. Plan 63 moves to Release 17; Plans 29 and 87 are closed as done. The Lead's rulings above on Plans 63, 29 and 87 lapse.
+
+## Context
+
+- **Where each plan stood on 28 November:** the reconciled queues in each plan's `tasks.md`, and the old boards [#2032](https://github.com/banodoco/astrid-dev/issues/2032), [#2051](https://github.com/banodoco/astrid-dev/issues/2051) and [#2050](https://github.com/banodoco/astrid-dev/issues/2050) as history.
+- **The earlier setup:** `releases/16/run.md`'s Delivery section and `briefs/lead.md`, superseded for these plans by this brief.
+
+## Cut line and coordination
+
+- **Never slips:** Plan 93's join, Plan 94's CPU setup and recovery, Plan 38's Linux provider with Agent adoption.
+- **Slips first:** Plan 31's version display (R16-31-3, -4), then Plan 79, then Plan 38 past 38-09.
+- **Other lanes:** Plan 67's PACK-B is already on `release/16/plan-93`; its open PRs (astrid-agent #701, astrid-app #413) belong to the H3 lane. Plan 93's join carries PACK-B; the H3 orchestrator lands the rest. Plan 38 owns the Runtime pin.
+- **CI:** astrid-agent and astrid-runtime CI are shared with the H3 lane. Dispatch `ci.yml` once per plan, when it is ready, after checking the running runs.
+
+## Owner only
+
+- scope changes, including bringing a Release 17 row back;
+- booking or using real machines, and anything that spends money or needs a GPU;
+- publication.
+
+## Start messages
+
+**Manager launch** for Plan 79 and Plan 31 (replace `79` with `31`), posted on the board by the orchestrator for the owner to paste into a new Codex thread:
+
+```text
+You are r16-p79-manager, the ChatGPT dispatcher for Plan 79 in the dependable lane; sign comments r16-p79-manager. Follow the astrid-dev-orchestrator skill's multi-manager-dispatch workstream (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/dependable.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session <orchestrator session id>, signing dependable-orchestrator. Board: <board URL>. Use the Codex-app steps in the TOOLKIT comments on banodoco/astrid-dev#2030 for automation and for opening and resuming chats. First: create your automation at the times in Check-ins, read the board, and post one STATUS.
+```
+
+**Chat start message,** sent by a manager as the first message of each fresh chat, in the unit's mode:
+
+```text
+You are <chat name>, the ChatGPT author of ONE unit of the dependable lane. Follow agent/roles/manager/chatgpt-packet.md in banodoco/astrid-dev; the lane brief releases/16/briefs/dependable.md on main is your authority and wins where they differ.
+Unit: <unit> in plans/<PP>-<slug>/tasks.md on main. Outcome: <one line>. May touch: <the card's Scope>, and the fixtures its tests pin to. Must not touch: anything else.
+Repository: banodoco/<repo>. Base: release/16/plan-<PP> at <sha>. Commit on task/<PP>/<unit>, cut from that SHA, and push it. Open no pull request.
+First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/<repo>; if not, post BLOCKED.
+Focused tests: <the card's proof command>. Run them here only if you can without cloning or building; otherwise say so. The orchestrator runs them on the merged tree.
+Board: <board URL>. Post STATUS once your branch is pushed; end by posting READY-PROOF <repo> task/<PP>/<unit> <sha> <tests run, or "not run">, or BLOCKED <reason>. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another unit.
+```
+
+**Continuation message,** sent by a manager into a chat that already holds an in-flight unit:
+
+```text
+From now on this unit runs under releases/16/briefs/dependable.md on banodoco/astrid-dev main, and you report to dependable-orchestrator on <board URL>. Finish the unit you have. Prove it with its focused tests only, and post READY-PROOF with the branch, SHA and tests, in a few lines. No archives, checksums or tree audits.
+```
+
+## Launch
+
+The owner pastes this into a new thread in the Codex app, with Chrome signed in to the owner's ChatGPT account:
+
+```text
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/dependable.md on banodoco/astrid-dev main; you are dependable-orchestrator. Created by the owner. First: create your hourly automation, read the lane board, and post one STATUS.
+```
+
+Everything else, including opening the board first, is in this brief.
+
+## Status
+
+Read `python3 scripts/astrid_dev.py release status 16` and this lane's board. Do not keep a second copy here.

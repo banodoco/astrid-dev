@@ -4,10 +4,10 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — on 18 November 2026 in the Plan 59 session, the owner asked for this plan. Their words: "if we're doing something for historical reasons, why don't we just update it to use the current way"; "a generalizable tool on top of MiniMax… really elegant"; tool sets, then a general skill, then problem skills like Recast with templates, applied to other problems such as endless continuation. They asked for it to be "ready to go as another plan". D3 to D5 decided the same day (below). Next: the owner greenlights the scope.
+**Scope decision:** Accepted — the redesigned programme, agreed by the owner on 28 Nov 2026 ([#2065](https://github.com/banodoco/astrid-dev/issues/2065))
 
 **Prior art:**
-- **The request already has the model's shape.** `request.v2.json` holds timeline and reference items, per-item `edit[]` grants, and `hard` and `latent_pin` fields that nothing uses ([direction review §1](research/direction.md)).
+- **The request already has the model's shape.** `request.v2.json` holds timeline and reference items, per-item `edit[]` grants, and `hard` and `latent_pin` fields that nothing uses ([direction review §1](./research/direction.md)).
 - **The compiler is route-shaped.** `request_v2.py` `branch_for` returns one of four routes. `compile.py` has `_compile_native`, `_compile_lanpaint`, `_compile_native_masked_edit`, `_compile_character_swap_v2`, `_compile_native_v2` and `_compile_generation`. `spec.py`'s `_from_v2` accepts one bounded video source at frame 0 and image references only.
 - **Continuation is not a time-masked V2V edit.**
   - At defaults the captured graphs run Existing Video mode: a 39-frame motion context taken from the decoded source audio-video feeds one active extension block (six are wired, one is active), with joint audio, then a stream mux ([critique](research/critique.md)).
@@ -28,7 +28,7 @@
 - **(d) Keep the captured continuation workflows as the only path.** Rejected: it keeps the two-slot and fixed-size limits.
 - **(e) Reuse `hard: false` on timeline items for guides.** Rejected: omitted `hard` already serializes as false on exact placements, so it can't mean soft. A new `role: guide` is used instead.
 
-**Challenge:** Reviewed — Fable's direction review of 18 November 2026 ([research/direction.md](research/direction.md)) read Plans 64 and 65, the H3 pack on `release/14/main` and the Recast skill on `release/14/plan-59`. Accepted:
+**Challenge:** Reviewed — Fable's direction review of 18 November 2026 ([research/direction.md](./research/direction.md)) read Plans 64 and 65, the H3 pack on `release/14/main` and the Recast skill on `release/14/plan-59`. Accepted:
 - the exact/soft split as the core axis;
 - the three default rules in place of preset code;
 - one record and compiler;
@@ -116,9 +116,11 @@ Two owner choices raised by the pass were decided the same day: Plan 64 D4 (audi
 **Split.** On 18 November the owner asked to break this plan into several. An independent review ([research/split-review.md](research/split-review.md)) checked the cut. Accepted:
 - this plan keeps the core (CC-1.1 to CC-1.4, RS1, CC-2, CC-3, CC-9) plus composition by occurrence and exact delivery (new CC-10, moved out of CC-8), the template machinery and recipes for existing capabilities, and the base skill rewrite;
 - guides and exact stills (CC-4, CC-8) become [Plan 68](../68-h3-guides-and-stills/plan.md);
-- continuation, bridges and inserts (CC-7a to CC-7d) become [Plan 70](../70-h3-continuation-bridges-inserts/plan.md), after Plan 68, because CC-7a's first check compares against Plan 68's full-canvas source;
-- four reservations, the design file in the pack, three skill guards, a closing review here and the integrated review after Plan 70;
+- continuation, bridges and inserts (CC-7a to CC-7d) become [Plan 70](../70-h3-continuation-bridges-inserts/plan.md), which starts at this plan's contract review (28 Nov 2026);
+- four reservations, the design file in the pack, three skill guards, RS1 here, and the programme's integrated review in Plan 67 R (28 Nov 2026);
 - card ids unchanged.
+
+**Provider seam readiness (27 Nov 2026; source-only):** Agent main `dc45d97c6bc2734cbfb9b2a25b43cb40ed5757e5` has `GenerationInputs` and `LIMITS` in `astrid/packs/h3_av/shared/generation.py` and H3's existing VibeComfy workflow hooks. The prerequisite integration [Agent #478](https://github.com/banodoco/astrid-agent/pull/478), `f6e629b31e0f7fe74c0cb809061c10b74a79a765`, is its ancestor (compare ahead 821, behind 0). Plan 65's historical task evidence still records red CPU/CI and earlier-head live receipts: completion status is not a current baseline. At dispatch record exact release/dependency identities and scoped baseline failures. Have an independent high-judgment reviewer check the CC-2 registration seam, stable snapshot, six mechanisms, pack-neutral receipt and 67 consumption against current source before freezing the contract. No independent review or tests have run in this planning update. See [67's dependency assessment](../67-h3-community-steering/inputs.md#provider-boundary-and-plan-17-dependency-27-nov-2026).
 
 **Proof and limits:** CPU only (D1). Because of D3, the old workflows are gone before the live test, so the live test compares the port with today's saved takes rather than with a fresh run of the old workflows. Proof covers compiled graphs, refusals, the dry-run record, template admission and a cold read of the skill. Not covered, and left to the owner's live test:
 - whether the ported continuation looks and sounds like the captured one;
@@ -127,7 +129,7 @@ Two owner choices raised by the pass were decided the same day: Plan 64 D4 (audi
 
 **Review rounds:** Recommend 1. This replaces the pack's compiler and request identity, and it's the base for every future H3 skill. Next: the owner confirms.
 
-**Run start:** Pending — No run is authorized. Next: the owner starts a run after Plans 59, 64 and 65.
+**Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 
@@ -143,6 +145,8 @@ Two owner choices raised by the pass were decided the same day: Plan 64 D4 (audi
   - after Plan 68 (guides, interior stills).
 
   The options are (a) keep everything CPU-only until all the plans are done (D1 as it stands), or (b) add those sessions, with small GPU spend and a budget set by the owner. Recommendation: (b), because nothing can be marked `live-tested` otherwise. Still pending the owner.
+
+- **D7 — provider-ready core (owner direction, 27 Nov 2026).** H3 keeps semantic ownership and one typed capability/lowering assembly seam. 66 proves it with a separate fixture; 67 owns real installation, default companion selection and chained contributions. In the owner follow-up on 27 Nov, NKD is to ship by default with H3 without becoming H3's hard dependency. The provider seam advertises ordinary preprocessing tools as such, not invented levers; absence of the default provider cannot affect native requests. No new registry, generic API or Plan 17 dependency. Preserve CPU-only scope; the narrow contract is subject to independent review.
 
 ## Source identities
 
