@@ -6,13 +6,13 @@
 
 **Goal:** A heavy real timeline renders from first frame to last in one product render on a build of `release/15/main` with no local patches, and the file matches what the editor shows.
 
-**Status:** queued
+**Status:** done
 
-**Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
+**Owner:** the Release 16 Lead (closed by the owner, 28 November 2026)
 
 **Estimate:** TBD — R16 residual only; RN-14 historical estimate 12–16 h plus separately sized fixes/proof (original whole-plan estimate about 9 days)
 
-**Waiting on:** R15 core and follow-ups shipped, including installed 616-clip whole render twice with byte-identical output, but standard fixture missed heavy size gate. [Handoff #1938](https://github.com/banodoco/astrid-dev/issues/1938): RN-14 default packs, sprite phase, preview/export parity, native custody/restart and heavy fixture/whole-render/review residuals. Await authorized continuation; not a new renderer build or full original-scope pass.
+**Waiting on:** —
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog is generated.
 
