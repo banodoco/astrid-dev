@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — On 28 November 2026, in the Plan 110 planning session, the owner reviewed a hand-written manager handoff, asked where it should be documented, said "I think we should have a path for starting outside of the lane, which this would be", and asked for that path to be written up together with what had been missed ([ledger](../../docs/ledger/2026-11-28-hand-written-outside-lane-start.md)). Next: critique, then D1–D3 and a recorded greenlight.
+**Scope decision:** Pending — On 28 November 2026, in the Plan 110 planning session, the owner reviewed a hand-written manager handoff, asked where it should be documented, said "I think we should have a path for starting outside of the lane, which this would be", and asked for that path to be written up together with what had been missed ([#2118](https://github.com/banodoco/astrid-dev/issues/2118)). The owner then asked that such friction be filed as a GitHub issue labelled `meta` rather than a process-ledger entry, and that this switch be part of the work. Next: critique, then D1–D3 and a recorded greenlight.
 
 **Prior art:** Read on astrid-dev main at `4b4a15e2`.
 - `agent/shared/workstreams/start-session.md` (Plan 108, L-9 to L-14): one start workstream for every role; the launch line has exactly three parts; "Manager, outside a lane" reads its brief from the plan's `inputs.md` `Run start` and `tasks.md`; the start check refuses a plan whose `Run start` does not name the session with the owner's go.
@@ -13,6 +13,7 @@
 - `templates/release/lane.md` and the lane-brief check (Plan 108, L-3 and L-7) give lane runs fixed fields (Go, How it runs, Roles, Owner only, Launch) and a structure check. Outside-lane runs have no equivalent.
 - `docs/project-format.md`: a plan changing only astrid-dev may declare `Run route: astrid-dev-only`; a plan touching a product repository still needs release placement.
 - Branches on 28 November 2026: astrid-app has `release/14/main` to `release/16/main`; poms_packs has no `release/*/main` and lands pack work on `main` (for example `5134312`, `81c60a3`). Releases 17 and 18 are Draft.
+- The process ledger: started on 7 November 2026 as one table (`docs/process-ledger.md`, frozen on 8 November), then one file per entry under `docs/ledger/` with a format check (`scripts/check_docs.py`, check `ledger`); 116 entries on 28 November. `agent/shared/workstreams/improve.md` names it the home for friction in astrid-dev, while issues are for the product. Instructions to add an entry: `improve.md` (home table, steps 1 and 6, Audit), `agent/roles/orchestrator.md` ("Improve astrid-dev as you go"), `agent/guides/codex-in-claude-cloud/manager-brief.md` (before a Codex manager ends), `agent/shared/workstreams/green.md`, `agent/README.md`. No `meta` label existed; GitHub created one, without a description, when [#2118](https://github.com/banodoco/astrid-dev/issues/2118) was filed. Agent tests covering those documents: `improve-changes-workstream`, `runs-agent-tests-before-launch`, `h3-orchestrator-start`.
 - The Plan 110 session: three revisions of the plan's source identities in one evening because the owner pushed to the same paths; owner decisions captured by hand across many turns; a hand-written start message that left `Run start` as `Pending` and named branches that do not exist.
 
 **Approach:** Keep Plan 108's design and fill its one gap. A single plan outside a lane keeps its brief in `inputs.md`, gains a field contract and a check, and gets one procedure with a read-only preflight. Alternatives: run every plan as a lane of one (one template, but it needs the Lead and an orchestrator for a single plan); leave `Run start` as prose and rely on the start check (it catches only a missing go, not a missing release, branch or limit); a hand-written brief template (repeats the plan, as the ledger entry shows).
@@ -39,5 +40,6 @@
 
 ## References
 
+- The friction this plan answers: [#2118](https://github.com/banodoco/astrid-dev/issues/2118).
 - [Plan 108: Lane briefs](../108-lane-briefs/plan.md), [start-session workstream](../../agent/shared/workstreams/start-session.md), [lane template](../../templates/release/lane.md), [project format](../../docs/project-format.md), [ledger: hand-written lane dispatch](../../docs/ledger/2026-11-28-hand-written-lane-dispatch.md).
 - First user: [Plan 110](../110-app-demo-primitive/plan.md).

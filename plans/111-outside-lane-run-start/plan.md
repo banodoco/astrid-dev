@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** 2.5–3.5 engineering days (contract and template 0.5, procedure and de-duplication 0.5, structure check 0.5, preflight command 1–1.5, first use on Plan 110 0.5); re-size at review.
+**Estimate:** 3–4.5 engineering days (contract and template 0.5, procedure and de-duplication 0.5, structure check 0.5, preflight command 1–1.5, `meta` issues for process friction 0.5–1, first use on Plan 110 0.5); re-size at review.
 
 **Waiting on:** independent critique; owner decisions D1–D3 in [inputs](inputs.md#owner-decisions).
 
@@ -20,7 +20,7 @@
 
 ## Outcome and scope
 
-**Draft scope — the owner asked on 28 November 2026 for a path to start a run outside a lane, after the Plan 110 handoff was hand-written and wrong ([ledger](../../docs/ledger/2026-11-28-hand-written-outside-lane-start.md)). Critique and greenlight are pending. This plan authorizes no implementation.**
+**Draft scope — the owner asked on 28 November 2026 for a path to start a run outside a lane, after the Plan 110 handoff was hand-written and wrong ([#2118](https://github.com/banodoco/astrid-dev/issues/2118)). The owner also asked that friction in astrid-dev itself be filed as GitHub issues labelled `meta`, instead of process-ledger files. Critique and greenlight are pending. This plan authorizes no implementation.**
 
 ### End state
 
@@ -45,6 +45,7 @@ A check fails a plan whose `Run start` is not `Pending`, not a lane pointer, and
 - De-duplication: `agent/roles/orchestrator.md` "Path 1" step 3 and "The start message" become pointers; `agent/roles/manager/whole-project.md` reads its brief from `Run start`.
 - A landing rule for repositories with no release branches (D2), recorded once in `agent/shared/pipeline.md`.
 - The structure check and the `run prepare` preflight, with tests.
+- Process friction in astrid-dev itself is filed as a GitHub issue labelled `meta`, from a `meta` issue form. `docs/ledger/` becomes a frozen archive, as `docs/process-ledger.md` already is, and its check refuses new entries. Every instruction that says to add a ledger entry points to the form instead.
 - First use: Plan 110's run is prepared with it.
 
 Deferred: creating release branches automatically; a scheduler; changing lane briefs (Plan 108's contract stands); rewriting historical `Run start` lines.
@@ -55,11 +56,11 @@ Build on Plan 108's start-session workstream, lane-brief template and structure 
 
 ## Sequence and readiness
 
-ORS-1 (contract and template) first; ORS-2 (procedure and de-duplication), ORS-3 (structure check) and ORS-4 (preflight) then run in parallel; ORS-5 (first use on Plan 110) last; one final review R. Plan 108's remaining task (H-3, Release 16's lane split) touches release documents, not these files. See [tasks](tasks.md).
+ORS-1 (contract and template) first; ORS-2 (procedure and de-duplication), ORS-3 (structure check) and ORS-4 (preflight) then run in parallel; ORS-6 (`meta` issues) is independent and can run at any time; ORS-5 (first use on Plan 110) last; one final review R. Plan 108's remaining task (H-3, Release 16's lane split) touches release documents, not these files. See [tasks](tasks.md).
 
 ## Interfaces and handoff
 
-**Consumes:** `agent/shared/workstreams/start-session.md`, `templates/project/inputs.md`, `agent/shared/run-contract.md`, `agent/roles/orchestrator.md`, `agent/roles/manager/whole-project.md`, `agent/shared/pipeline.md`, `docs/project-format.md`, `scripts/records.py`, `scripts/checks.py`, `scripts/astrid_dev.py`, as on astrid-dev main.
+**Consumes:** `agent/shared/workstreams/start-session.md`, `templates/project/inputs.md`, `agent/shared/run-contract.md`, `agent/roles/orchestrator.md`, `agent/roles/manager/whole-project.md`, `agent/shared/pipeline.md`, `docs/project-format.md`, `scripts/records.py`, `scripts/checks.py`, `scripts/astrid_dev.py`, `scripts/check_docs.py` (ledger check), `docs/ledger/README.md`, `agent/shared/workstreams/improve.md`, `.github/ISSUE_TEMPLATE/`, as on astrid-dev main.
 
 **Produces:** the `Run start` field contract; one outside-lane start procedure; a structure check; `astrid_dev.py run prepare <PP>`, which prints a readiness report and exits nonzero on a blocker; a documented landing rule for repositories without release branches.
 
@@ -69,4 +70,5 @@ ORS-1 (contract and template) first; ORS-2 (procedure and de-duplication), ORS-3
 - After the owner's answers, the procedure produces a `Run start` for Plan 110 that passes the new check, and a three-part launch line; the manager session's start check passes on it.
 - The structure check fails each fixture missing one required field, and passes `Pending` lines, lane pointers and a complete line.
 - `grep` finds no second definition of the start message or of the `Run start` fields outside the template and `start-session.md`.
+- A new file under `docs/ledger/` fails the check; the `meta` form files an issue with the `meta` label; `grep` finds no instruction outside the archive README telling an agent to add a ledger entry; the agent tests covering the changed documents pass on a new run sheet.
 - `python3 scripts/astrid_dev.py check` and the new and existing script tests pass.
