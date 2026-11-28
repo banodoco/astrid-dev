@@ -36,7 +36,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 
 ## Author a document
 
-Write one Markdown file with a useful first-level heading and one plain-text description in frontmatter: a nonempty single line of at most 240 characters, ending in punctuation. Add the optional line shown below if independently discovering the document as a skill is useful.
+For the required heading and frontmatter description (including length and punctuation), and the optional skill-discovery flag, see Otto's [document format](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#author-guidance).
 
 ~~~yaml
 ---
@@ -45,11 +45,11 @@ skill: true
 ---
 ~~~
 
-In the new `agent/` tree, sources are not authored as `SKILL.md`; the former authored `skills/` tree is gone. The filename stem gives the generated skill name: manager.md becomes astrid-dev-manager; gap.md becomes astrid-dev-gap. Directory placement determines ownership, **not** the generated identity. Duplicate skill stems are an error. Omit skill: true for shared reference guides or workstreams that are only meaningful within their parent role.
+In the new `agent/` tree, sources are not authored as `SKILL.md`; the former authored `skills/` tree is gone. The filename stem gives the generated skill name: manager.md becomes astrid-dev-manager; gap.md becomes astrid-dev-gap. See Otto's [directory ownership, duplicate-stem and skill-flag rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#author-guidance).
 
-A role contains sections for Responsibility, Authority, Responsibilities, and Handoff. A workstream contains sections for When to use, Outcome, Inputs, Procedure, and Completion. Keep actual steps in the procedure rather than repeating a separate five-field contract. Authorization comes from the owner and active run, never from choosing a skill.
+A role contains sections for Responsibility, Authority, Responsibilities, and Handoff. A workstream contains sections for When to use, Outcome, Inputs, Procedure, and Completion. See Otto's [rule for actual steps in Procedure rather than a duplicated contract](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#author-guidance). Authorization comes from the owner and active run, never from choosing a skill.
 
-Each workstream has a defined, independently verifiable outcome. Keep its full execution instructions and authoritative discovery metadata in its own document; a role's navigation summary is not a second source. Never replace actual steps or proof with placeholder summaries. Shared run policy and shared workstreams have one authoritative home; do not duplicate their instructions. Keep role responsibilities, defaults, selection rules and composability guidance in the role document. Do not add folders for workstreams that need no variant. The source checks validate structure, not the correctness of instructions, sufficiency of evidence or authority of the actor.
+See Otto's [workstream outcome, authoritative metadata, no-placeholder, single-home, role-defaults and variant-folder rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#author-guidance). The source checks validate structure, not the correctness of instructions, sufficiency of evidence or authority of the actor. Dev's local run contract and active owner-authorized brief govern authority and proof wherever older Otto guidance differs.
 
 ### Write it as an explainer
 

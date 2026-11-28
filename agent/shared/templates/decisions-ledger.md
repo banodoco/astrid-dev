@@ -9,7 +9,7 @@ Use when product work proceeds while the owner cannot be asked (for example, a c
 Types:
 - **override**: deviated from the written plan.
 - **guess**: the plan was silent or ambiguous, and we picked.
-- **STOP-proposal**: the plan says stop and ask; we recorded both sides, chose a resolution and kept going.
+- **STOP-proposal**: the plan says stop and ask; we recorded both sides and proposed a resolution. Only independent authorized work continues while the required decision is pending; a ledger entry grants no authority. See Otto's [STOP-proposal rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#decisions-ledger-when-the-owner-is-unavailable).
 - **improvement**: a suggested change to a plan or process; not built unless approved.
 
 | # | Type | Plan / task | What we did | Why (evidence: file:line, log, SHA) | Candidate SHA | How to revert | Owner verdict |
