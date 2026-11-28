@@ -6,6 +6,8 @@
 
 **Scope decision:** Accepted — the owner asked for this project and made the decisions below on 7 Nov 2026, then told the advisor to start it on 8 Nov 2026, with advisor check-ins every two hours ([planning session](https://claude.ai/code/session_011EzfVzreGCJJQnTuXpbib9); recorded under [owner decisions](./inputs.md#owner-decisions)).
 
+**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. Queued on 28 November 2026 (owner, in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG)); it starts when a slot frees and runs only the `Release 16 slice` in [tasks.md](tasks.md).
+
 **Prior art:** seven read-only maps of the current state and six task ambiguity reviews, from astrid-dev `dd87b927676ba263707051be7926f245820d12e6`, summarised here; each [task card](./tasks.md) names the code it changes:
 - Seven read-only maps of the current state, at App `915bfa84`, Agent `709492fa`, Runtime `61e2c301`, launcher `d15c58b5` and astrid-dev `dd87b92`. The maps covered:
   - the App surfaces;
