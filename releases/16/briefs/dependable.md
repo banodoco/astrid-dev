@@ -68,6 +68,7 @@ Dated and append-only; this is the one home for this lane's rulings.
   - Plan 31: R16-31-1 to -6 and R16-31-R are lane work. Its owner decisions (publication route, legacy version numbers, required floor, approver) and the publication go stay with the owner; the Lead runs R16-31-G.
 - 28 Nov 2026, later (owner): only Plan 31 stays queued. Plan 63 moves to Release 17; Plans 29 and 87 are closed as done. The Lead's rulings above on Plans 63, 29 and 87 lapse.
 - 28 Nov 2026, later (owner): Plan 31's D1–D4 as recommended (recorded in its inputs.md). R16-31-1 and R16-31-2 (astrid-dev only) start now in a fifth chat, outside the four-plan limit; the rest of Plan 31 waits for a freed slot. R16-31-U (Release 15 to 16 through Update now on Linux) must pass before publication.
+- 28 Nov 2026, later (Release 16 Lead): the Release 15 to 16 update and rollback check is row 3 of [qualification.md](../qualification.md), run by the Qualifier; it is not a Plan 31 unit. When a plan's PR into `release/16/main` opens, the Qualifier writes that plan's qualification row against its completion list.
 
 ## Context
 
