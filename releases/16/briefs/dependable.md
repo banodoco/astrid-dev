@@ -72,6 +72,9 @@ Dated and append-only; this is the one home for this lane's rulings.
 - 29 Nov 2026 (owner): start Plan 31 now, in full, as a fifth active plan; the orchestrator opens its manager chat itself. This replaces the one-extra-chat limit of 28 November for Plan 31.
 - 29 Nov 2026 (owner): each plan's manager runs its plan's reviews and farms out the findings, by the [review workstream](../../../agent/roles/manager/review.md). The Opus review of R16-P93-R the Lead had started is stopped; the Plan 93 manager runs R16-P93-R in a Pro chat.
 - 29 Nov 2026 (owner): a chat blocked by a ChatGPT limit or a loading failure is not escalated. Wait for the next check-in and try again: resume the same chat, or start a fresh one at the task branch head ([fixes are packet work](../../../agent/roles/leader/lane-orchestrators.md#at-each-lead-check-in)). Only a block that persists after three tries goes to the Lead.
+- 29 Nov 2026 (Release 16 Lead, answering 7251015779 and 7251036658):
+  - R16-31-6 runs twice. Now, as a dry run of the tooling on today's `release/16/main` heads, with the App manifest rendered to release 16 only inside the scratch worktree; nothing is committed or pushed. Then again on the frozen tuple, straight after the freeze (Thursday 3 December, 09:00 Europe/Berlin), before R16-31-G. Only the second run counts for publication.
+  - Plan 93 R1.1: first, make R1.1's command use the form the generation skill already has, so `tests/test_onboarding_one_home.py::test_setup_generate_commands_have_the_same_form_in_the_generation_skill` passes unchanged. Only if no existing form fits may R1.1 also edit `astrid/packs/generation/docs/SKILL.md`, to add or adjust the one matching image-command example and nothing else; the author lists it under adjacent edits in its READY-PROOF, and the test stays unchanged.
 
 ## Context
 
