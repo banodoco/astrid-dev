@@ -151,6 +151,19 @@ Review [HOLD on c0a3c0fb](https://github.com/banodoco/astrid-dev/issues/2090#iss
 | RS1.10 Bind outer request to admitted intent | S | CC-1.3 save/load and H3 hook request/intent relation; coordinate U9 receipt | RS1b; source-conform and ordered-child identity | Independently changed outer prompt/continuation with matching editable digest refuses; genuine conformed and ordered jobs reload | [ ] blocking |
 | RS1.11 Preserve standalone typed-input refusal proof | N | H3 capability discovery and/or test host-facts fixture; preserve original assertions | RS1b observation | Both selectors reach the same typed refusal in isolated and grouped execution; retain pin-drift checks | [ ] nonblocking; isolated failures introduced between original8a and release57da, inherited by U6a/U11 |
 
+## U7 review findings
+
+[Fresh U7 HOLD on b9645e05](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7263410793); all six block CC-14, returned once to the same author. Decision 137 keeps the native wildcard unchanged.
+
+| Finding / outcome | Route | Scope / owner | Depends on | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
+| U7-R1.1 Observe model callable, class and child-module changes | S | U7 test-kit observer and fixtures | U7 | Undeclared private/public callable and module replacements refuse; exact declared patch passes, real CPU step retained | [ ] blocking |
+| U7-R1.2 Exclude engine lifecycle metadata from declared module patch findings | S | U7 observer and fixtures | U7-R1.1 | Same-class declared replacement passes with correct surface; undeclared replacement and unrelated writes refuse | [ ] blocking |
+| U7-R1.3 Refuse outside-scratch metadata writes | S | U7 observer and fixtures | U7 | Outside touch/utime refuses before metadata changes; inside scratch passes; existing filesystem controls retained | [ ] blocking |
+| U7-R1.4 Record static HTTP registrations | S | U7 observer and fixtures | U7 | Static and decorated routes are reported; server/network dependencies still refuse | [ ] blocking |
+| U7-R1.5 Observe PyTorch global forward hooks | S | U7 observer and fixtures | U7-R1.1 | Global pre/forward hook effects are reported or refused, including transient registration; local hook proof retained | [ ] blocking |
+| U7-R1.6 Load ordinary adapter modules with module identity | S | U7 loader and fixtures | U7 | Future-annotations dataclass adapter imports and completes real CPU step; distinct owner and import-effect controls hold | [ ] blocking |
+
 ## Decisions
 
 - **66-U1 — orchestrator ruling 28 Nov 2026:** Refuse incompatible reference sets and shared sampler settings in preparation using an exception subclassing both `PreparationError` and `CompilationError`; retain the pinned reference-set phrase, name the grants and conflicting field, and keep the compiler check as a defensive duplicate.
