@@ -27,11 +27,11 @@ Use this sequence when the owner is starting a plan's manager outside a lane. It
 
 1. Run the read-only preflight, `python3 scripts/astrid_dev.py run prepare <PP>`. Separate technical or source blockers, which must be resolved before proceeding, from pending owner decisions, which are questions for step 2; retain warnings in the report.
 2. Ask the owner once for all open decisions from the preflight and plan, including any decision that the preflight reports as a blocker. Give each item a recommendation. Do not ask again for recorded decisions.
-3. After the owner answers, set up the manager using the Manager column in the table below. Create it with a placeholder prompt such as "Wait for the owner's launch message." It remains idle and has no authority to start work.
-4. Record the owner's go, the completed fields and the new session ID in the plan's `inputs.md` `Run start`. Open and merge one planning PR with this complete record to `main`.
+3. After the owner answers, set up the manager using the Manager column in the table below. For a new standalone manager session, create an idle placeholder with a prompt such as "Wait for the owner's launch message." If the run uses a Codex manager hosted in the already accountable host session, reuse that host; do not create a placeholder or substitute a delegate's identity for the host's.
+4. Record the owner's go and completed fields in the plan's `inputs.md` `Run start`. Its Accountable session is the new standalone manager's session ID, or the existing host session ID for a hosted Codex manager. Open and merge one planning PR with this complete record to `main`.
 5. Only after that `Run start` PR is merged on `main`, hand the owner the three-part launch line specified under **Make the launch line** below. For a hosted Codex manager, its three-part start message is a bounded delegate message, not a launch or a go; send it only through the owner-authorized route described in [Who answers for a run](../run-contract.md#who-answers-for-a-run). The manager's **Check the brief first** check below must pass before it starts work.
 
-The owner sends launches personally. A placeholder session is idle and has no authority to begin work.
+The owner sends launches personally. A placeholder session is idle and has no authority to begin work. A hosted Codex manager's start message addresses a bounded delegate; it does not change the accountable host recorded in `Run start`.
 
 1. **Check the brief first.** Fetch `origin/main` and confirm the brief is there. Then:
    - **Lane brief:** `python3 scripts/astrid_dev.py check` passes (the `lane-briefs` check), its `**Go:**` is not `Pending`, and its State is `running`. A `prepared` brief can have a placeholder session created, but its launch line is not handed over.
