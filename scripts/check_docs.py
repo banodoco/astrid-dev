@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import hashlib
 import re
+import subprocess
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -185,6 +186,45 @@ def ledger_errors(root: Path) -> list[str]:
             if digest != frozen[file.name]:
                 errors.append(f'docs/ledger/{file.name}: frozen entry changed beyond its Resolved by field')
     return errors
+
+
+def ledger_history_errors(root: Path, base: str) -> list[str]:
+    """Compare the archive with a trusted Git revision, including resolution fields."""
+    def git(*args):
+        return subprocess.run(['git', '-C', str(root), *args], capture_output=True, check=True).stdout
+
+    try:
+        # Resolve a commit first; never interpret an option-like base as a Git option.
+        revision = git('rev-parse', '--verify', '--end-of-options', base + '^{commit}').decode('ascii').strip()
+        paths = git('ls-tree', '-rz', '--name-only', revision, '--', 'docs/ledger').split(b'\0')
+        errors = []
+        for raw in filter(None, paths):
+            path = raw.decode('utf-8')
+            name = path.removeprefix('docs/ledger/')
+            if name != 'frozen-entries.sha256' and not LEDGER_NAME.fullmatch(name):
+                continue
+            before = git('show', f'{revision}:{path}')
+            target = root / path
+            if target.is_symlink() or not target.is_file():
+                continue  # The portable archive check reports missing entries and symlinks.
+            after = target.read_bytes()
+            if before == after:
+                continue
+            if name == 'frozen-entries.sha256':
+                errors.append(f'{path}: frozen archive snapshot changed from base')
+                continue
+            pattern = rb'(?m)^Resolved by: ([^\r\n]*)$'
+            old = list(re.finditer(pattern, before))
+            new = list(re.finditer(pattern, after))
+            if (len(old) == len(new) == 1 and old[0].group(1) in (b'', '—'.encode())
+                    and new[0].group(1) not in (b'', '—'.encode())
+                    and before[:old[0].start(1)] == after[:new[0].start(1)]
+                    and before[old[0].end(1):] == after[new[0].end(1):]):
+                continue
+            errors.append(f'{path}: frozen entry differs from base; only filling an empty Resolved by field is allowed')
+        return errors
+    except (OSError, UnicodeError, subprocess.CalledProcessError) as exc:
+        return [f'cannot compare frozen ledger with base {base!r}: {exc}']
 
 
 STRATEGY = Path('strategy.md')

@@ -448,13 +448,26 @@ def _agent_tests(context):
     return validate(context.root)
 
 
+def _ledger_git_root(root):
+    try:
+        result = subprocess.run(['git', '-C', str(root), 'rev-parse', '--show-toplevel'],
+                                capture_output=True, text=True, check=True)
+        return Path(result.stdout.strip()).resolve() == Path(root).resolve()
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
 def _ledger(context):
-    from check_docs import read, ledger_errors
+    from check_docs import ledger_errors, ledger_history_errors
     root = context.root
     if not _catalog_ready(context):
         return []
     errors = []
     errors.extend(ledger_errors(root))
+    if context.base:
+        errors.extend(ledger_history_errors(root, context.base))
+    elif _ledger_git_root(root):
+        errors.extend(ledger_history_errors(root, "HEAD"))
     return errors
 
 
