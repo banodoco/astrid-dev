@@ -144,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     h.add_argument("--hours", type=float, default=2.0, help="window for load, flags-line and merged-without-accept (default 2)")
     h.add_argument("--only", help="comma-separated signal names")
     h.add_argument("--flags-since", help="ISO time the flags: line rule began (flags-line is skipped without it)")
+    h.add_argument("--closed-since", help="ISO time the closed: line rule began (closed-line is skipped without it)")
     h.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
     if args.command == "health":
