@@ -43,7 +43,7 @@ Record the session ID the call returns on the Lead board.
 Schedule the hourly check:
 
 1. Call `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, a `name`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, and `status=ACTIVE`.
-2. Set the prompt to the Lead loop prompt, pointing to the plan board and `run.md`.
+2. Set the prompt. A Lead uses the Lead loop prompt, pointing to its board and `run.md`. A dispatcher on the [ChatGPT chat route](../../roles/orchestrator/multi-manager-dispatch.md#start) uses: "Check-in for `<name>`: follow the Every hour steps of agent/roles/orchestrator/multi-manager-dispatch.md for Plan `<PP>` under `<brief path>`, reading board #`<n>` from your cursor."
 
 `destination=thread` is required. The recorded example runs at :17 each hour.
 
@@ -72,4 +72,4 @@ Managers on one computer share one Chrome. They take it in short, exclusive burs
 
 ## Not yet recorded
 
-- The exact text of the hourly automation's prompt is not recorded; the comment names only what the prompt points to.
+- The exact text of a Lead's hourly automation prompt is not recorded; the comment names only what the prompt points to. The dispatcher's prompt is in step 2 of Hourly automation.
