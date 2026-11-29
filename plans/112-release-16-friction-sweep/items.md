@@ -12,9 +12,9 @@ Two sources, both triaged on 29 November 2026:
 
 ## Check rule
 
-As the sweep workstream says, with one addition. Product checks run in a scratch worktree:
-- **Red:** at `release/16/main`.
-- **Green:** at `release/16/plan-112` after the item's merge.
+As the sweep workstream says. All work lands on the project branch `release/16/plan-112`, never on `release/16/main`. That branch reaches `release/16/main` once, by the plan PR, when the plan is done. Product checks run in a scratch worktree:
+- **Red:** the item's tests run against the base code, the commit `release/16/plan-112` was cut from, and must fail.
+- **Green:** the same tests run on `release/16/plan-112` after the item's task branch is merged, and must pass.
 
 Python checks use one virtualenv holding astrid-runtime and astrid-agent. Node checks use Node 20.19.4.
 
