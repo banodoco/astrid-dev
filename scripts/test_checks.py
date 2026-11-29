@@ -227,6 +227,34 @@ class ProjectCatalogContractTests(unittest.TestCase):
             self.assertIn("in no unpublished release brief",
                           str(self.errors(root, "active-plans-in-releases")))
 
+    def test_run_start_structure_checks_only_new_or_edited_declarations(self):
+        from unittest.mock import patch
+        fields = ["**Run start:** Accepted by owner. "] + [f"- **{label}:** value" for label in (
+            "Go", "Covers", "Plan SHA", "Accountable", "Workers", "Release and landing",
+            "May do alone", "Needs the owner", "Advisor", "Check-ins")]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "plans/99-test/inputs.md"
+            path.parent.mkdir(parents=True)
+            path.write_text("\n".join(fields), encoding="utf-8")
+            context = checks.Context(root, base="base")
+            # A new complete declaration is accepted, and each omitted field is found.
+            with patch("records.git_show", return_value=None):
+                self.assertEqual(checks._run_start_structure(context), [])
+                for missing in ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
+                                "Release and landing", "May do alone", "Needs the owner",
+                                "Advisor", "Check-ins"):
+                    path.write_text("\n".join(line for line in fields if f"**{missing}:**" not in line),
+                                    encoding="utf-8")
+                    errors = checks._run_start_structure(context)
+                    self.assertEqual(len(errors), 1, errors)
+                    self.assertIn(f"**{missing}:**", errors[0])
+            # An unchanged historical declaration is not retroactively rewritten.
+            historical = "**Run start:** owner-authorized for only astrid-dev on 20 Nov 2026.\n"
+            path.write_text(historical, encoding="utf-8")
+            with patch("records.git_show", return_value=historical):
+                self.assertEqual(checks._run_start_structure(context), [])
+
     def test_catalog_reports_each_malformed_priority_line(self):
         from test_records import ProjectRecordTests as Records
         with tempfile.TemporaryDirectory() as directory:

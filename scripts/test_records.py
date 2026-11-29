@@ -25,10 +25,32 @@ from records import (
     section,
     section_after_match,
     split_table_row,
+    run_start_errors,
+    RUN_START_FIELDS,
 )
 
 
 class MarkdownRecordTests(unittest.TestCase):
+    def test_run_start_pending_lane_and_complete_declarations(self):
+        pending = "**Run start:** Pending — no run is authorized.\n"
+        self.assertEqual(run_start_errors(pending, "plans/01-x/inputs.md"), [])
+        self.assertIn("Pending", run_start_errors(pending, "plans/01-x/inputs.md", require_authorized=True)[0])
+        lane = "**Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits.\n"
+        self.assertEqual(run_start_errors(lane, "plans/01-x/inputs.md"), [])
+        self.assertTrue(run_start_errors(lane.replace("../../releases/16/briefs/h3.md", "../../releases/16/briefs/wrong.md"),
+                                         "plans/01-x/inputs.md"))
+        fields = ["**Run start:** Accepted by owner. "] + [f"- **{label}:** value" for label in RUN_START_FIELDS]
+        self.assertEqual(run_start_errors("\n".join(fields), "plans/01-x/inputs.md"), [])
+
+    def test_run_start_reports_each_missing_field(self):
+        fields = ["**Run start:** Accepted by owner. "] + [f"- **{label}:** value" for label in RUN_START_FIELDS]
+        for missing in RUN_START_FIELDS:
+            with self.subTest(missing=missing):
+                declaration = "\n".join(line for line in fields if f"**{missing}:**" not in line)
+                errors = run_start_errors(declaration, "plans/01-x/inputs.md")
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(f"**{missing}:**", errors[0])
+
     def test_heading_missing_policy_and_exact_prefix(self):
         text = "# Main\n## Sub\n"
         self.assertEqual(heading(text), "Main")

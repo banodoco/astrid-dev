@@ -127,6 +127,30 @@ def _active_plans_in_releases(context):
     return [*errors, *active_plan_errors(active, briefs)]
 
 
+def _run_start_structure(context):
+    """Validate only new or edited declarations; old prose stays valid until edited."""
+    if not context.base:
+        return []
+    from records import git_show, run_start_errors
+    root = context.root
+    errors = []
+    for inputs in sorted((root / "plans").glob("*/inputs.md")):
+        relative = inputs.relative_to(root).as_posix()
+        current = inputs.read_text(encoding="utf-8")
+        previous = git_show(root, context.base, relative, missing="none") or ""
+        def declaration(text):
+            lines = text.splitlines()
+            start = next((i for i, line in enumerate(lines) if line.startswith("**Run start:**")), None)
+            if start is None:
+                return ""
+            end = next((i for i in range(start + 1, len(lines)) if re.match(r"^#{1,6}\s", lines[i])), len(lines))
+            return "\n".join(lines[start:end]).strip()
+        if declaration(current) == declaration(previous):
+            continue
+        errors.extend(f"{relative}: {message}" for message in run_start_errors(current, relative))
+    return errors
+
+
 LANE_BRIEF_PATH = re.compile(r"releases/[0-9]+/briefs/[a-z0-9-]+\.md")
 LANE_ACTIVE_STATES = ("prepared", "running", "paused")
 
@@ -614,6 +638,7 @@ def _project_delivery(context: Context) -> list[str]:
 
 REGISTRY: tuple[Check, ...] = (
     Check('plan-catalog', 'always', 'Parse the plan catalog', _catalog),
+    Check('run-start-structure', 'always', 'Validate new or edited outside-lane Run start declarations', _run_start_structure),
     Check('unique-project-numbers', 'always', 'Require unique project numbers', _unique_project_numbers),
     Check('release-documents', 'always', 'Validate release documents', _release_documents),
     Check('active-plans-in-releases', 'always', 'Require every active plan in an unpublished release brief', _active_plans_in_releases),

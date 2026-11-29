@@ -598,6 +598,56 @@ def run_start_briefs(text: str, path: str) -> list[str]:
             for target in MARKDOWN_TARGET.findall(line)]
 
 
+RUN_START_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
+                    "Release and landing", "May do alone", "Needs the owner",
+                    "Advisor", "Check-ins")
+
+
+def run_start_errors(text: str, path: str, *, require_authorized: bool = False) -> list[str]:
+    """Validate Run start shape; launch callers can additionally reject the Pending sentinel."""
+    starts = [line for line in text.splitlines() if line.startswith("**Run start:**")]
+    if not starts:
+        return []
+    if len(starts) > 1:
+        return ["**Run start:** is duplicated"]
+    line = starts[0]
+    value = line[len("**Run start:**"):].strip()
+    if value.startswith("Pending"):
+        return (["**Run start:** is Pending; an owner-authorized declaration is required to launch"]
+                if require_authorized else [])
+
+    lane = re.fullmatch(
+        r"Lane \[([a-z0-9-]+)\]\(([^)]+)\): the brief records the owner's go, authority and limits\..*",
+        value)
+    if value.startswith("Lane "):
+        if not lane:
+            return ["**Run start:** malformed lane pointer; use the Lane [slug](path) form"]
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(path), lane.group(2).split("#")[0]))
+        if (lane.group(1) != posixpath.splitext(posixpath.basename(target))[0]
+                or not re.fullmatch(r"releases/[0-9]+/briefs/[a-z0-9-]+\.md", target)):
+            return ["**Run start:** lane pointer must link its matching releases/<N>/briefs/<slug>.md"]
+        return []
+
+    # Fields may be bullets following the Run start line or inline on it. Stop before
+    # the next section so later owner decisions cannot masquerade as start fields.
+    lines = text.splitlines()
+    start_index = lines.index(line)
+    block_lines = [line]
+    for following in lines[start_index + 1:]:
+        if re.match(r"^#{1,6}\s", following):
+            break
+        block_lines.append(following)
+    block = "\n".join(block_lines)
+    errors = []
+    for label in RUN_START_FIELDS:
+        matches = re.findall(rf"(?:^|[-*]\s*)\*\*{re.escape(label)}:\*\*\s*([^\n]*)", block, re.M)
+        if len(matches) != 1:
+            errors.append(f"**Run start:** needs exactly one **{label}:** field (found {len(matches)})")
+        elif not matches[0].strip() or matches[0].strip().casefold() in {"pending", "tbd", "todo"}:
+            errors.append(f"**Run start:** **{label}:** must be populated")
+    return errors
+
+
 def priority_order(text: str | None) -> list[str]:
     return re.findall(r"^-\s+([^\s]+)\s*$", section(text or "", "Order"), re.M)
 
