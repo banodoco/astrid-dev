@@ -7,6 +7,7 @@ from run_prepare import Probe, run, scopes
 
 
 BRANCH_OID = 'a' * 40
+REVIEW_SOURCE = '[critique](./evidence/critique.md)'
 
 
 def git(root, *args):
@@ -56,7 +57,7 @@ def test_missing_and_unmerged_plan(tmp_path, capsys):
 
 def test_live_probes_report_missing_landing(tmp_path, capsys):
     folder = fixture(tmp_path)
-    (folder / 'inputs.md').write_text('**Challenge:** Accepted — independent review completed.\n\n## Owner decisions\n\n- D1 — yes. **Decided 1 January 2026:** yes.\n')
+    (folder / 'inputs.md').write_text(f'**Challenge:** Reviewed — independent review completed. {REVIEW_SOURCE}\n\n## Owner decisions\n\n- D1 — yes. **Decided 1 January 2026:** yes.\n')
     releases = tmp_path / 'releases'
     releases.mkdir()
     (releases / '17.md').write_text('# Release 17 — Test\n\n**Release:** 17\n**State:** Draft\n\n## Included plans\n\n- [Plan 123](../plans/123-example/plan.md) — Test.\n')
@@ -113,7 +114,7 @@ def test_ready_plan_reports_local_scope_history(tmp_path, capsys):
     source = git(app, 'rev-parse', 'HEAD')
     (app / 'src/a.ts').write_text('after')
     git(app, 'commit', '-am', 'change')
-    (folder / 'inputs.md').write_text(f'''**Challenge:** Accepted — independent review completed.
+    (folder / 'inputs.md').write_text(f'''**Challenge:** Reviewed — independent review completed. {REVIEW_SOURCE}
 
 ## Owner decisions
 
@@ -160,7 +161,7 @@ https://github.com/example/astrid-app/tree/main/src/a.ts
 def test_pack_landing_rules(tmp_path, capsys, heads, expected, missing):
     folder = fixture(tmp_path)
     (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| A | N | - | pack `astrid_video/a.py` |\n')
-    (folder / 'inputs.md').write_text('**Challenge:** Accepted — independent review completed.\n\n## Owner decisions\n\n- D1 — yes. **Decided 1 January 2026:** yes.\n\nhttps://github.com/example/poms_packs/tree/main/astrid_video/a.py\n')
+    (folder / 'inputs.md').write_text(f'**Challenge:** Reviewed — independent review completed. {REVIEW_SOURCE}\n\n## Owner decisions\n\n- D1 — yes. **Decided 1 January 2026:** yes.\n\nhttps://github.com/example/poms_packs/tree/main/astrid_video/a.py\n')
     releases = tmp_path / 'releases'
     releases.mkdir()
     (releases / '17.md').write_text('# Release 17 — Test\n\n**Release:** 17\n**State:** Draft\n\n## Included plans\n\n- [Plan 123](../plans/123-example/plan.md) — Test.\n')
@@ -334,7 +335,7 @@ def test_deleted_main_release_placement_is_reported(tmp_path, capsys):
 
 def test_self_review_does_not_complete_challenge(tmp_path, capsys):
     folder = fixture(tmp_path)
-    (folder / 'inputs.md').write_text('**Challenge:** Reviewed — self-review only, independent critique still required.\n\n## Owner decisions\n\nNone\n')
+    (folder / 'inputs.md').write_text(f'**Challenge:** Reviewed — self-review only, independent critique still required. {REVIEW_SOURCE}\n\n## Owner decisions\n\nNone\n')
     assert run(tmp_path, 123) == 1
     assert 'Challenge status ambiguous' in capsys.readouterr().out
 
@@ -342,7 +343,7 @@ def test_self_review_does_not_complete_challenge(tmp_path, capsys):
 def test_explicit_negation_of_independent_critic_is_rejected(tmp_path, capsys):
     folder = fixture(tmp_path)
     (folder / 'inputs.md').write_text(
-        '**Challenge:** Reviewed — no independent critic reviewed this plan.\n\n'
+        f'**Challenge:** Reviewed — no independent critic reviewed this plan. {REVIEW_SOURCE}\n\n'
         '## Owner decisions\n\nNone\n'
     )
     assert run(tmp_path, 123) == 1
@@ -412,6 +413,7 @@ def test_changed_main_release_cannot_hide_membership(tmp_path, capsys, replaceme
 ])
 def test_outstanding_challenge_anywhere_in_field_blocks(tmp_path, capsys, challenge):
     folder = fixture(tmp_path)
+    challenge = challenge.replace('Reviewed — ', f'Reviewed — {REVIEW_SOURCE} ', 1)
     (folder / 'inputs.md').write_text(f'**Challenge:** {challenge}\n\n## Owner decisions\n\nNone\n')
     assert run(tmp_path, 123) == 1
     assert 'Challenge status ambiguous' in capsys.readouterr().out
@@ -439,7 +441,7 @@ def ready_plan(tmp_path, scope, references=''):
     folder = fixture(tmp_path)
     (folder / 'tasks.md').write_text(f'| Task | Scope | Route |\n| --- | --- | --- |\n| A | {scope} | N |\n')
     (folder / 'inputs.md').write_text(
-        '**Challenge:** Reviewed — an independent advisor completed the review.\n\n'
+        f'**Challenge:** Reviewed — an independent advisor completed the review. {REVIEW_SOURCE}\n\n'
         '## Owner decisions\n\nNone\n\n## References\n\n' + references
     )
     releases = tmp_path / 'releases'
@@ -464,6 +466,41 @@ def test_actual_plan_111_completed_challenge_with_quoted_pending_is_accepted(tmp
     git(tmp_path, 'commit', '-am', 'record completed independent critique')
     assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 0
     assert 'Challenge:' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(('challenge', 'diagnostic'), [
+    ('Reviewed — independent review completed.', 'independent review not documented with a source link'),
+    ('Reviewed — independent review completed. `https://example.invalid/review`', 'independent review not documented with a source link'),
+    ('Not needed —', 'Not needed requires a reason'),
+    ('Not needed — TBD.', 'Not needed requires a reason'),
+    (f'Accepted — independent review completed. {REVIEW_SOURCE}', 'independent Challenge pending or not established'),
+])
+def test_challenge_declaration_requires_a_source_link_or_reason(tmp_path, capsys, challenge, diagnostic):
+    folder, _ = ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+    inputs = folder / 'inputs.md'
+    _, rest = inputs.read_text().split('\n', 1)
+    inputs.write_text(f'**Challenge:** {challenge}\n' + rest)
+    git(tmp_path, 'commit', '-am', 'record an incomplete Challenge declaration')
+    assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 1
+    assert diagnostic in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(('challenge', 'review_declared'), [
+    (f'Reviewed — see {REVIEW_SOURCE}.', True),
+    ('Reviewed — https://example.invalid/review', True),
+    ('Not needed — This mechanical check adds no architecture.', False),
+])
+def test_challenge_reports_declaration_and_flags_review_provenance(tmp_path, capsys, challenge, review_declared):
+    folder, _ = ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+    inputs = folder / 'inputs.md'
+    _, rest = inputs.read_text().split('\n', 1)
+    inputs.write_text(f'**Challenge:** {challenge}\n' + rest)
+    git(tmp_path, 'commit', '-am', 'record a Challenge declaration')
+    assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 0
+    out = capsys.readouterr().out
+    assert f'INFO: Challenge: {challenge}' in out
+    warning = 'WARNING: Challenge free-text review provenance and reviewed version need human verification'
+    assert (warning in out) == review_declared
 
 
 class RecordingRemote(Probe):

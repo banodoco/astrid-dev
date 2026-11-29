@@ -151,9 +151,22 @@ def challenge_status(inputs):
     challenge = fields[0]
     summary = challenge[2].strip()
     details = records.section_after_match(inputs, challenge, boundary=r'^(?:\*\*[^\n]+:\*\*|#{1,6} )')
-    status = re.fullmatch(r'(Reviewed|Not needed|Accepted)\s*[—–:-]\s*(.+)', summary, re.I)
+    status = re.fullmatch(r'(Reviewed|Not needed)\s*[—–:-]\s*(.*)', summary, re.I)
     if not status:
         return summary, 'independent Challenge pending or not established'
+    reviewed = status[1].casefold() == 'reviewed'
+    if reviewed:
+        source = re.search(
+            r'https?://[A-Za-z0-9][^\s<>()\]]*|'
+            r'\[[^\]]+\]\((?:(?:\.{1,2}/|/)[^\s)]+|[\w./-]+\.\w+(?:#[\w.-]+)?)\)',
+            CODE.sub('', status[2]),
+        )
+        if not source:
+            return summary, 'Challenge status ambiguous: independent review not documented with a source link'
+    elif (not re.search(r'\w', status[2]) or records.is_placeholder(
+        status[2], records.PLACEHOLDERS_PLANNING | {'because'}, trim=' .-—–`*', empty=True,
+    )):
+        return summary, 'Challenge status ambiguous: Not needed requires a reason'
     statement = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', status[2])
     # In a finding, the quoted term can describe an earlier representation.
     # Keep quoted Pending everywhere else, including the status statement.
@@ -176,25 +189,14 @@ def challenge_status(inputs):
         r'will (?:run|happen|take place|be completed))\b',
         text, re.I,
     ) or re.search(r'\b(?:no|without)\s+(?:\w+\s+){0,3}' + review, text, re.I)
+    if reviewed and re.search(
+        r'\b(?:(?:review|critique)\s+(?:(?:is|was|has been)\s+)?(?:requested|required|scheduled|planned)|'
+        r'will be reviewed independently)\b',
+        text, re.I,
+    ):
+        unfinished = True
     if unfinished:
         return summary, 'Challenge status ambiguous: ' + summary
-    if status[1].casefold() == 'not needed':
-        return summary, None
-    # A date may separate the subject and its verb. Arbitrary intervening
-    # prose could contain qualifiers that turn the completion into a claim
-    # about the future, a question, or a negation.
-    completed = re.match(
-        r'(?:(?:an?|the) )?independent (?:[\w-]+ ){0,3}(?:'
-        r'(?:review|critique)(?: on \d{1,2} [A-Za-z]+ \d{4})? (?:(?:was|has been) )?'
-        r'(?:(?:fully|formally|independently) )?(?:completed|recorded|conducted|held|found|returned|checked)|'
-        r'(?:critic|advisor|reviewer|agent) (?:checked|reviewed|verified|(?:completed|conducted|returned) '
-        r'(?:the |a |its )?(?:review|critique|findings)))\b|'
-        r'(?:(?:the (?:plan|draft|scope) )?(?:was|has been) )?reviewed independently\b',
-        statement, re.I,
-    )
-    first_clause = re.match(r'[^.!?;]*([.!?;]|$)', statement)
-    if not completed or first_clause[1] == '?':
-        return summary, 'Challenge status ambiguous: independent review not documented'
     return summary, None
 
 
@@ -343,6 +345,8 @@ def run(root: Path, number: int, *, probe=None):
         blockers.append(challenge_error)
     else:
         info.append('Challenge: ' + challenge)
+        if challenge.casefold().startswith('reviewed'):
+            warnings.append('Challenge free-text review provenance and reviewed version need human verification')
 
     identities = records.section(inputs, 'Source identities', missing='none') or ''
     sources, remote_identities = {}, {}
