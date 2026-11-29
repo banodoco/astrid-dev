@@ -21,7 +21,7 @@ Dispatch, advise and unblock according to the run.
 
 Report where managers stand and who must act next.
 
-**Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; the [packets option](orchestrator/multi-manager-dispatch.md) uses a **new ChatGPT manager session for each packet**, and you still answer for its review and merges.
+**Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; the [packets option](orchestrator/multi-manager-dispatch.md) uses a **new ChatGPT manager session for each packet**, and you still answer for its proof and merges; reviews are each plan's manager's ([review workstream](manager/review.md)).
 1. **Deploy:** brief managers from accepted project tasks; do not invent scope.
 2. **Supervise:** at the agreed cadence, find work that is ready, moving, submitted or stalled and take the next useful action.
 3. **Unblock:** resolve routine delivery friction; escalate real technical, cross-plan or owner decisions. Improve the brief or skill when the same question recurs, rather than adding supervision overhead.

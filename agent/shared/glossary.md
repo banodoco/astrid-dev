@@ -14,7 +14,7 @@ One meaning per word; two meanings, two terms.
 
 **contributor:** a person or agent changing astrid-dev.
 
-**orchestrator:** a standing session dispatching and supervising managers. In fresh-packet dispatch it has a new ChatGPT manager session per packet started (by the owner pasting, or by itself where an owner-signed-in route exists), owns liveness and handoffs, and in a lane's packets option it reviews and merges into plan branches itself ([run contract](run-contract.md#who-answers-for-a-run)).
+**orchestrator:** a standing session dispatching and supervising managers. In fresh-packet dispatch it has a new ChatGPT manager session per packet started (by the owner pasting, or by itself where an owner-signed-in route exists), owns liveness and handoffs, and in a lane's packets option it proves and merges into plan branches itself, while each plan's manager runs its reviews ([run contract](run-contract.md#who-answers-for-a-run)).
 
 **release lead:** the agent leading delivery across all plans of a release; the release manager named in the release brief.
 
@@ -34,9 +34,9 @@ One meaning per word; two meanings, two terms.
 
 **helper:** an `N` worker doing bounded reading, editing or verifying for a lead.
 
-**lead (task lead):** the agent doing an individual task or review itself, delegating helper work; distinct from the release lead.
+**lead (task lead):** the agent doing an individual task itself, delegating helper work; distinct from the release lead.
 
-**reviewer:** independent of the author, read-only, on an exact commit range.
+**reviewer:** a fresh high-judgment session, independent of the author, read-only, on an exact commit range, started by the plan's manager ([review](../roles/manager/review.md)).
 
 **project:** work with its own owner, priority and completion proof.
 
@@ -70,7 +70,7 @@ One meaning per word; two meanings, two terms.
 
 **candidate:** the exact versions a claim is about. A release's **integrated candidate** is the frozen head of its release branch in each repository; nothing is composed or selected from other branches.
 
-**round:** one review of the integrated candidate.
+**round:** one review of a head SHA at a review row (`RS<n>`, `R`, or an `S` card's own review).
 
 **review stop:** a task (`RS<n>`) reviewing a load-bearing part.
 

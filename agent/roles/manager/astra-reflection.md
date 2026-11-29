@@ -36,7 +36,7 @@ Runs on the high-judgment role (Astra on Codex, Opus on Claude; [routing](../../
    - **Accept:** say ACCEPT with the reviewed commit. The run's manager merges `lab/<id>` into the lab's `main` with a merge commit (or you do, if the run gives you that access), marks the packet **Accepted** on the board with the merge commit, and makes the next packets **Ready**.
    - **Rework:** write a short rework prompt naming each failure and what done looks like, for the manager to paste into AI Studio; mark **Rework**. At most two rounds.
    - **Split:** if the packet was too big or two things at once, accept what is sound (or nothing), write the new briefs in `packets/`, and update the queue.
-6. Return the verdict to the manager, one line per finding, sorted BLOCKING / FOLLOW-UP / NOTE. File follow-ups as later packets, not as silent fixes.
+6. Return the verdict to the manager: ACCEPT, or HOLD with numbered findings, each a task card, as the [review workstream](review.md) says. Kept findings become later packets, never silent fixes.
 
 ## Daily look
 

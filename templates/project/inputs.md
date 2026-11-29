@@ -16,7 +16,7 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Proof and limits:** Pending — Acceptance evidence and supported contexts are not yet known. Next: specify observable results, meaningful failure cases and unresolved assumptions.
 
-**Review rounds:** Pending — None for a simple, bounded project; otherwise recommend a number and say why ([guide](../../agent/shared/run-contract.md#review-and-promotion-boundaries)). Next: the owner confirms.
+**Review rounds:** Pending — None for a simple, bounded project; otherwise recommend a number and say why ([guide](../../agent/shared/run-contract.md#review-and-promotion-boundaries)); the plan's manager runs them by the [review workstream](../../agent/roles/manager/review.md). Next: the owner confirms.
 
 **Run start:** Pending — No run is authorized. Next: when the owner starts a run outside a lane, record these fields once in this line:
 
@@ -39,7 +39,7 @@ Number each decision the owner must make (`D1`, `D2`, …) with the options and 
 
 ## Source identities
 
-Before code work, record the actual repository/ref/SHA, retained changes, base versus donors, and intended integration destination: for a plan in Release 14 or later, the branch `release/<NN>/plan-<PP>` in each changed repository that has release branches, cut from that repository's `release/<NN>/main`. For repositories without release branches, follow the [pipeline landing rule](../../agent/shared/pipeline.md#branches-and-pull-requests). Never guess or confuse historical snapshots with the current source.
+Before code work, record the actual repository/ref/SHA, retained changes, base versus donors, and intended integration destination: for a plan in Release 14 or later, its plan branch in each repository it changes ([branches](../../agent/shared/pipeline.md#branches-and-pull-requests)). Never guess or confuse historical snapshots with the current source.
 
 ## References
 

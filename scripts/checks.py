@@ -458,6 +458,11 @@ def _ledger(context):
     return errors
 
 
+def _rule_homes(context):
+    from rule_homes import errors
+    return errors(context.root)
+
+
 def _markdown_links(context):
     from check_docs import read, CATALOG, README, local_links
     root = context.root
@@ -710,6 +715,7 @@ REGISTRY: tuple[Check, ...] = (
     Check('obsolete-templates', 'always', 'Validate obsolete templates', _obsolete_templates),
     Check('agent-tests', 'always', 'Validate agent-test cases: fields, sections, covered files, chains and results', _agent_tests),
     Check('ledger', 'always', 'Validate ledger', _ledger),
+    Check('rule-homes', 'always', "Require templates to link each shared rule's home, not leave it blank", _rule_homes),
     Check('markdown-links', 'always', 'Validate markdown links', _markdown_links),
     Check('link-anchors', 'always', 'Validate links to headings in agent documents, templates and top-level docs', _link_anchors),
     Check('public-vision-content', 'always', 'Validate public vision source content', _public_vision),
