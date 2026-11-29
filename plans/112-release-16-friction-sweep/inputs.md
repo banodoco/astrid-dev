@@ -28,28 +28,43 @@ Rejected alternatives:
 - a plain issue list, which has no check, no waves and no cause routing;
 - extending the loop template, whose tasks are discovered rather than known, with a different stop rule.
 
-**Challenge:** Pending — an independent simplification critique is required, because this changes astrid-dev's workstreams. Next: brief the advisor with the diff, not this summary, before seeking greenlight.
+**Challenge:** An independent high-judgment critique of the first draft (29 November 2026) found five problems:
+- a contradiction in how fixes land;
+- no freeze rule;
+- rules copied into every pack instead of having one home;
+- disposition rules with no precedence;
+- an unbounded regression set.
+
+All five were accepted and fixed: the rules moved into the sweep workstream, triage takes the first disposition that applies, and the regression re-run is limited to checks the wave touched. Two points were left to the owner, as D2 and D3: the landing route and the owner. Plan 95 records that only Plans 77 and 94 opt into a template in Dev, so its OT-20 merge should expect this `sweep` opt-in as well. This is noted here rather than edited into an active plan.
 
 **Proof and limits:**
 - The board's check rule makes every fix provable.
 - The template is a declaration until Plan 95 integrates Otto's validation into `main`. Today `scripts/astrid_dev.py check` passes with it present.
-- No agent-test case covers triage or sweep yet. Next: add one case each before the first run.
+- An agent-test case covers triage. The cases for the changed start and planning documents are re-run with this change.
 
-**Review rounds:** None for the fixes, which are bounded, and each is proved by its own check. One review of the triage and sweep workstreams is recommended before their first real use, as the challenge above.
+**Review rounds:** None. The fixes are bounded, and each one is proved by its own check. The workstreams that run them had their critique before greenlight (see Challenge).
 
 **Run start:** Pending — No run is authorized. Next: when the owner starts a run outside a lane, record the fields in the [template](../../templates/project/inputs.md) once in this line.
 
 ## Owner decisions
 
-D1. **Slot limit.** Recommendation: four items in flight.
+D1. **Release placement.** Decided on 29 November 2026: Release 16. The owner said "This should go into release 16". The [brief](../../releases/16.md) lists this plan. It does not gate qualification. At the freeze (Thursday 3 December 2026, 09:00 Europe/Berlin), dispatch stops and open items move to Release 17, the hardening release.
 
-D2. **Release placement.** Decided on 29 November 2026: Release 16. The owner said "This should go into release 16". The [brief](../../releases/16.md) lists this plan.
+D2. **Landing route.** The options:
+- **(a)** The waves land in batches on `release/16/plan-112`, which is where they are verified together. The plan branch lands once in `release/16/main` before the freeze, by release steps 5–6.
+- **(b)** Each item gets its own `fix #<issue>` branch and row, re-proved on the combined tree.
 
-D3. **Already-fixed frictions.** About a dozen frictions were fixed during the run, on local branches (named on the board). Wave 1 re-proves them and lands them through `release/16/plan-112`. Recommendation: land them first, since they need only verification.
+Recommendation: (a). It reuses the plan rows already in the brief, and it is the only option where waves are verified together.
 
-D4. **Filing.** The cause notes, and the issues for frictions that have none, are prepared in setup tasks, not filed yet. Recommendation: file them at run start.
+D3. **Owner.** Who is accountable for running this sweep: the Release 16 Lead, or a named manager. Pending.
 
-D5. **Causes.** The owner discusses each cause note with the advisor's options before any wave touches its symptoms. Recommendation: settle first the Runtime-environment and restart cause, then the preview-versus-render cause. Both shape several items.
+D4. **Filing.** The cause notes, and the issues for frictions that have none, are prepared in SW-0a and SW-0b and filed at run start, not before. Recommendation: file them at run start.
+
+D5. **Causes first.** Before any wave touches a cause's symptoms, the owner discusses its note, with the advisor's options. Recommendation: settle these two first, because both shape several items:
+- the cause where the render host inherits the Runtime's environment and needs restarts;
+- the cause where the preview does not match the render.
+
+The slot limit and the wave order are the manager's calls under the [sweep workstream](../../agent/roles/manager/sweep.md), so they are not decisions for the owner.
 
 ## Source identities
 

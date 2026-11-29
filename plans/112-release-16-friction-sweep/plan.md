@@ -10,7 +10,7 @@
 
 **Estimate:** About 6 engineering days (4 to 9): about 1 to land the frictions already fixed on branches, about 4 for the remaining fix waves, and about 1 for verify-and-close and cause notes. Each cause that becomes a project is estimated there.
 
-**Waiting on:** the owner's `Run start`; triage of anything filed after 29 November 2026.
+**Waiting on:** the owner's `Run start`, the landing route (D2) and an owner (D3); Release 16 freezes on 3 December 2026.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 
@@ -54,7 +54,7 @@ The evidence and alternatives are in [inputs](inputs.md#planning-evidence).
 2. **The standing wave task.** Wave 1 verifies and lands the frictions already fixed on branches. Later waves follow the order rule in [items.md](items.md#waves): four items at a time, red first, verified together, landed through the plan branch `release/16/plan-112`.
 3. **Causes** proceed in parallel, as discussion. Their outcomes feed back as new items or new plans.
 
-Recording this plan authorizes nothing ([run contract](../../agent/shared/run-contract.md#scope-source-identity-and-state)). The board's red checks are rerun at dispatch, because `release/16/main` moves.
+The sweep does not gate Release 16 qualification. Dispatch stops at the freeze, and open items move to Release 17. Recording this plan authorizes nothing ([run contract](../../agent/shared/run-contract.md#scope-source-identity-and-state)). The board's red checks are rerun at dispatch, because `release/16/main` moves.
 
 ## Interfaces and handoff
 
