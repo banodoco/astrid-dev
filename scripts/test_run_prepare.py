@@ -401,6 +401,10 @@ def test_changed_main_release_cannot_hide_membership(tmp_path, capsys, replaceme
 @pytest.mark.parametrize('challenge', [
     'Reviewed — the independent critique has not happened.',
     'Reviewed — a review was discussed.\n\nThe independent critique is outstanding.',
+    'Reviewed — independent critique was not checked.',
+    'Reviewed — independent critique has not been completed.',
+    'Reviewed — independent review was completed, but the independent critique is "pending".',
+    'Reviewed — independent review was completed, but the independent critique is “Pending”.',
 ])
 def test_outstanding_challenge_anywhere_in_field_blocks(tmp_path, capsys, challenge):
     folder = fixture(tmp_path)

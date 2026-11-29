@@ -163,9 +163,16 @@ def challenge_status(inputs):
         r'independent (?:review|critique)[^.?!]*(?:\brequired|\bscheduled|\bto be (?:done|run|obtained)|\bwill (?:run|happen|take place|be completed)))\b',
         text, re.I,
     )
-    # A quoted mention of the workflow label describes terminology, not the
-    # state of this review (for example, “the literal word Pending”).
-    if re.search(r'(?<!["\'“‘])\bpending\b(?!["\'”’])', text, re.I):
+    # A literal-word mention describes terminology rather than review status.
+    # Quotation alone does not: a status can itself be quoted.
+    status_text = re.sub(r'\bliteral\s+word\s+["\'“‘]?pending["\'”’]?', '', text, flags=re.I)
+    if re.search(r'\bpending\b', status_text, re.I):
+        unfinished = True
+    if re.search(
+        r'\bindependent\s+(?:review|critique)\b[^.?!;]*?\b(?:not|never)\s+'
+        r'(?:yet\s+)?(?:been\s+)?(?:checked|completed|conducted|held|returned|recorded|done|reviewed)\b',
+        text, re.I,
+    ):
         unfinished = True
     if re.search(
         r'\bno\s+(?:\w+\s+){0,3}independent\s+(?:\w+\s+){0,2}'
