@@ -449,11 +449,22 @@ def _agent_tests(context):
 
 
 def _ledger_git_root(root):
+    """Check repository metadata without spawning Git for the history warning."""
     try:
-        result = subprocess.run(['git', '-C', str(root), 'rev-parse', '--show-toplevel'],
-                                capture_output=True, text=True, check=True)
-        return Path(result.stdout.strip()).resolve() == Path(root).resolve()
-    except (OSError, subprocess.CalledProcessError):
+        checkout = Path(root).resolve()
+        git_path = checkout / '.git'
+        if git_path.is_dir():
+            return (git_path / 'HEAD').is_file()
+        if not git_path.is_file():
+            return False
+        marker = git_path.read_text(encoding='utf-8').strip()
+        if not marker.startswith('gitdir: '):
+            return False
+        git_dir = Path(marker[8:])
+        if not git_dir.is_absolute():
+            git_dir = checkout / git_dir
+        return (git_dir.resolve() / 'HEAD').is_file()
+    except (OSError, UnicodeError, ValueError):
         return False
 
 
