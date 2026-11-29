@@ -1,0 +1,97 @@
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import board_health as bh
+
+NOW = datetime(2026, 11, 29, 16, 0, tzinfo=timezone.utc)
+
+
+def c(id, minutes_ago, body):
+    return {"id": id, "created_at": (NOW - timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M:%SZ"), "body": body}
+
+
+def mailbox(sender, to, kind, text, message_id="", reply_to="none"):
+    return f"run: h3-lane\nmessage_id: {message_id}\nfrom: {sender}\nto: {to}\ntype: {kind}\nreply_to: {reply_to}\n\n{text}"
+
+
+def ctx(comments, root=Path("."), **kw):
+    posts = sorted((bh.parse(x, 1) for x in comments), key=lambda p: (p.at, p.id))
+    return bh.Context("16", NOW, posts, root, lead_names=("release-16-lead", "h3-lead"), **kw)
+
+
+class ParseTest(unittest.TestCase):
+    def test_mailbox_and_first_line_formats(self):
+        a = bh.parse(c(1, 5, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "x", "m-1")), 1)
+        self.assertEqual((a.sender, a.to, a.type, a.message_id), ("h3-p66-manager", "h3-orchestrator", "REQUEST", "m-1"))
+        b = bh.parse(c(2, 5, "REQUEST Plan 38 proof dependable-orchestrator to: release-16-lead — please"), 1)
+        self.assertEqual((b.sender, b.to, b.type), ("dependable-orchestrator", "release-16-lead", "REQUEST"))
+        q = bh.parse(c(3, 5, "r16-qualifier REQUEST release-16-lead: please review"), 1)
+        self.assertEqual((q.sender, q.to, q.type), ("r16-qualifier", "release-16-lead", "REQUEST"))
+
+
+class SignalTest(unittest.TestCase):
+    def test_quiet_skips_recent_and_stood_down(self):
+        found = bh.quiet(ctx([c(1, 30, "STATUS a-manager to: b-orchestrator"), c(2, 180, "STATUS r16-qualifier to: release-16-lead"),
+                              c(3, 20 * 60, "STATUS r16-lead to: all")]))
+        self.assertEqual([f.subject for f in found], ["r16-qualifier"])
+
+    def test_unanswered_until_a_later_post_cites_or_replies(self):
+        asks = [c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"),
+                c(11, 90, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "two", "m-2")),
+                c(12, 90, "REQUEST x-orchestrator to: release-16-lead — three")]
+        answers = [c(20, 30, "DECISION release-16-lead to: x-orchestrator, answering 10."),
+                   c(21, 30, mailbox("h3-orchestrator", "h3-p66-manager", "RESUME", "ok", "m-3", reply_to="m-2"))]
+        found = bh.unanswered(ctx(asks + answers))
+        self.assertEqual([f.refs for f in found], [["12"]])
+        self.assertIn("(the Lead)", found[0].subject)
+
+    def test_load_counts_asks_per_sender_hour(self):
+        many = [c(i, 10 + i, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "q")) for i in range(1, 9)]
+        self.assertEqual(len(bh.load(ctx(many, hours=2))), 1)
+        self.assertEqual(bh.load(ctx(many[:7], hours=2)), [])
+
+    def test_flags_line_only_after_the_rule_began(self):
+        posts = [c(1, 100, "STATUS a-manager to: b"), c(2, 10, "STATUS a-manager to: b"), c(3, 5, "STATUS c-manager to: b\nflags: raised 0")]
+        found = bh.flags_line(ctx(posts, flags_since=NOW - timedelta(minutes=60)))
+        self.assertEqual([(f.subject, f.refs) for f in found], [("a-manager", ["2"])])
+        self.assertEqual(bh.flags_line(ctx(posts)), [])
+
+
+class RecordsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        (root / "releases").mkdir()
+        (root / "releases" / "16.md").write_text("- [Plan 38](../plans/38-x/plan.md) — x\n", encoding="utf-8")
+        plan = root / "plans" / "38-x"
+        plan.mkdir(parents=True)
+        (plan / "plan.md").write_text("x\n", encoding="utf-8")
+        (plan / "tasks.md").write_text(
+            "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            "| 38-01 Provider | S | none | a | b | [x] merged |\n"
+            "| 38-02 Darwin | S | 38-01 | a | b | Release 17 (owner, 28 Nov 2026) — not started |\n"
+            "| 38-RS Review | S | 38-01, 38-02 | a | b | [ ] |\n"
+            "| 38-07 Pin | X | 38-RS | a | b | [ ] |\n"
+            "| 38-09 Guards | N | 38-01 | a | b | [ ] |\n", encoding="utf-8")
+        self.root = root
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_moved_dependency_direct_and_through_another_row(self):
+        found = bh.moved_dependency(ctx([], self.root))
+        self.assertEqual(sorted(f.subject for f in found), ["38-x 38-07", "38-x 38-RS"])
+        self.assertIn("via 38-RS", next(f.detail for f in found if f.subject.endswith("38-07")))
+
+    def test_merged_without_accept_only_for_s_routes(self):
+        posts = [c(1, 50, "ACCEPT — 38-RS reviewed"), c(5, 45, "MERGED 38-02 on plan-38"),
+                 c(2, 40, "MERGED 38-RS on plan-38"), c(3, 30, "MERGED 38-01 on plan-38"), c(4, 20, "MERGED 38-07 on plan-38")]
+        found = bh.merged_without_accept(ctx(posts, self.root))
+        self.assertEqual([f.subject for f in found], ["38-02", "38-01"])
+
+
+if __name__ == "__main__":
+    unittest.main()

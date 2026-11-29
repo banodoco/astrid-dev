@@ -2,6 +2,7 @@
 # Registered checks
 
 - `plan-catalog always Parse the plan catalog`
+- `run-start-structure always Validate new or edited outside-lane Run start declarations`
 - `unique-project-numbers always Require unique project numbers`
 - `release-documents always Validate release documents`
 - `active-plans-in-releases always Require every active plan in an unpublished release brief`

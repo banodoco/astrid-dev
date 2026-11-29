@@ -2,6 +2,8 @@
 """List or run Astrid repository checks, generate views and build agent skills."""
 import argparse
 from pathlib import Path
+import subprocess
+import sys
 
 import checks
 from otto.checks import list_registry, run_registry
@@ -32,6 +34,12 @@ def main(argv=None, *, root=ROOT, registry=None):
 
     from agent_tests import add_arguments as add_agent_test_arguments
     add_agent_test_arguments(commands.add_parser("agent-test", help="Agent tests: declared cases for role documents"))
+    run_command = commands.add_parser("run", help="Plan run preparation")
+    run_subcommands = run_command.add_subparsers(dest="run_action", required=True)
+    prepare = run_subcommands.add_parser("prepare", help="Read-only readiness report")
+    prepare.add_argument("number", type=int)
+    start_check = run_subcommands.add_parser("check-start", help="Validate the selected plan's Run start before launch")
+    start_check.add_argument("number", type=int)
     release_command = commands.add_parser("release", help="Release coordination tools")
     release_subcommands = release_command.add_subparsers(dest="release_action", required=True)
     status = release_subcommands.add_parser("status", help="Reconcile included plan records")
@@ -46,6 +54,102 @@ def main(argv=None, *, root=ROOT, registry=None):
     body.add_argument("--body-file", type=Path)
     args = parser.parse_args(argv)
     entries = checks.REGISTRY if registry is None else registry
+    if args.command == "run":
+        if args.run_action == "check-start":
+            checkout = Path(root).resolve()
+            try:
+                def git_read(*command):
+                    return subprocess.run(["git", *command], cwd=checkout, capture_output=True, timeout=10)
+
+                origin = git_read("remote", "get-url", "origin")
+                from run_prepare import github_identity
+                if origin.returncode:
+                    print("ERROR run check-start: checkout has no origin for banodoco/astrid-dev")
+                    return 1
+                if github_identity(origin.stdout.decode("utf-8")) != "banodoco/astrid-dev":
+                    print("ERROR run check-start: origin does not match banodoco/astrid-dev")
+                    return 1
+
+                pinned = git_read("rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
+                if pinned.returncode:
+                    print("ERROR run check-start: cannot resolve fetched origin/main; fetch the Run start first")
+                    return 1
+                revision = pinned.stdout.decode("ascii").strip()
+                tree = git_read("ls-tree", "-r", "--name-only", revision, "--", "plans")
+                if tree.returncode:
+                    print("ERROR run check-start: cannot read plans from fetched origin/main")
+                    return 1
+                folders = set()
+                for item in tree.stdout.decode("utf-8").splitlines():
+                    parts = item.split("/")
+                    if len(parts) >= 3 and parts[0] == "plans" and parts[1].split("-", 1)[0].isdigit():
+                        if int(parts[1].split("-", 1)[0]) == args.number:
+                            folders.add(parts[1])
+                matches = sorted(folders)
+                if not matches:
+                    print(f"ERROR run check-start: no plan folder found for {args.number:02d} in fetched origin/main")
+                    return 1
+                if len(matches) != 1:
+                    names = ", ".join(matches)
+                    print(f"ERROR run check-start: expected exactly one plan for {args.number:02d} in fetched origin/main, found {len(matches)}: {names}")
+                    return 1
+                folder_name = matches[0]
+                from project_contract import PLAN_FOLDER
+                if not PLAN_FOLDER.fullmatch(folder_name):
+                    print(f"ERROR run check-start: invalid plan folder plans/{folder_name}; use <PP>-<lowercase-slug>")
+                    return 1
+                plans = checkout / "plans"
+                if plans.is_symlink() or not plans.is_dir() or plans.resolve().parent != checkout:
+                    print("ERROR run check-start: plans/ must be a normal directory inside the checkout")
+                    return 1
+                folder = plans / folder_name
+                if folder.is_symlink() or not folder.is_dir() or folder.resolve().parent != (checkout / "plans").resolve():
+                    print(f"ERROR run check-start: plan folder plans/{folder_name} must be a normal directory inside plans/")
+                    return 1
+                relative_plan = f"plans/{folder_name}/plan.md"
+                relative_inputs = f"plans/{folder_name}/inputs.md"
+                contents = {}
+                relative_tasks = f"plans/{folder_name}/tasks.md"
+                for relative in (relative_plan, relative_inputs, relative_tasks):
+                    entry = git_read("ls-tree", revision, "--", relative)
+                    entry_text = entry.stdout.decode("utf-8").strip() if not entry.returncode else ""
+                    if not entry_text:
+                        print(f"ERROR run check-start: {relative} is missing from fetched origin/main")
+                        return 1
+                    mode = entry_text.split(None, 1)[0] if entry_text else ""
+                    if mode not in {"100644", "100755"}:
+                        print(f"ERROR run check-start: {relative} must be a regular file in fetched origin/main")
+                        return 1
+                    result = git_read("cat-file", "blob", f"{revision}:{relative}")
+                    if result.returncode:
+                        print(f"ERROR run check-start: {relative} is missing from fetched origin/main")
+                        return 1
+                    selected_file = checkout / relative
+                    if (selected_file.is_symlink() or not selected_file.is_file()
+                            or selected_file.resolve().parent != folder.resolve()):
+                        print(f"ERROR run check-start: {relative} must be a normal file in the selected plan folder")
+                        return 1
+                    contents[relative] = result.stdout
+                    if selected_file.read_bytes() != result.stdout:
+                        print(f"ERROR run check-start: {relative} differs from fetched origin/main; fetch and merge the selected plan first")
+                        return 1
+                text = contents[relative_inputs].decode("utf-8")
+                def load_pinned_lane(target):
+                    result = git_read("cat-file", "blob", f"{revision}:{target}")
+                    return result.stdout.decode("utf-8") if result.returncode == 0 else None
+
+                errors = checks.run_start_record_errors(checkout, relative_inputs, text,
+                                                        require_authorized=True, lane_brief_loader=load_pinned_lane)
+            except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
+                print(f"ERROR run check-start: cannot read selected records from fetched origin/main: {exc}")
+                return 1
+            for error in errors:
+                print(f"ERROR run check-start {relative_inputs}: {error}")
+            if not errors:
+                print(f"Selected Run start structure passes: {relative_inputs}")
+            return int(bool(errors))
+        from run_prepare import run
+        return run(Path(root), args.number)
     if args.command == "projects":
         from project_query import run
         try:
@@ -115,6 +219,8 @@ def main(argv=None, *, root=ROOT, registry=None):
     if bool(args.base) != bool(args.event or args.body_file):
         parser.error("--base and one of --event or --body-file must be supplied together")
     context = checks.Context(Path(root), args.base, args.event, args.body_file)
+    if not args.base and not checks._ledger_git_root(Path(root)):
+        print("WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable", file=sys.stderr)
     return run_registry(context, entries, ordered=False)
 
 

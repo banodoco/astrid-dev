@@ -83,6 +83,8 @@ A release with more than one lane, or with a deadline, also keeps a folder, `rel
 | `ledger.md` | Only when the owner accepts one: each new failure grouped by root cause, with its user impact, its issue and the release that fixes it | Shrinks as fixes land; never grows without a new owner acceptance |
 | `briefs/`, `evidence/` | Each lane's brief (`<lane>.md`, the [lane](../glossary.md) the brief defines), and the evidence files the claims cite | Added to; the board's Lanes table links each lane's brief |
 
+**A row moved to another release is marked where it is executed.** In the same PR that records the move, its `tasks.md` Progress cell starts `Release <M> (<who>, <date>) —`, and `python3 scripts/boards.py health <N> --only moved-dependency` lists every row still in this release that depends on it, directly or through another row. Each one is re-scoped, moved too, or ruled on in that PR. A move recorded only in a brief's prose leaves its dependents waiting on a row that will never land.
+
 **Every deferral is an issue the moment it is decided,** labelled for the release that will take it and linking the ruling. "Later" without an issue is lost. When a release ships with a ledger, one tracking issue in the next release lists its clusters.
 
 **Timeline and cut line.** The timeline runs from now to publish, with an owner for each milestone. The cut line names what ships without, and by when, if a lane isn't done. Decide that early, so the deadline doesn't decide it for you.

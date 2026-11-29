@@ -50,31 +50,31 @@ Enter through [astrid-dev](../../start.md). Words follow the [glossary](../gloss
 | Who owns a project; who merges; accountability, not permission | principle 5 in the [principles](../../../docs/contribution-design-principles.md#the-principles); the [glossary](../glossary.md)'s project owner | `catalog-paths`, judgment |
 | A principle | the [principles](../../../docs/contribution-design-principles.md#the-principles) | judgment |
 | A question, bug, observation or idea about Astrid | the [Issues section](../../../docs/contribution-workflow.md#issues) and each type's [form](../../../.github/ISSUE_TEMPLATE) | GitHub's forms, judgment |
-| Friction | the [process ledger](../../../docs/ledger/README.md) | `ledger` |
+| Friction in astrid-dev | a [`meta` issue](../../../docs/contribution-workflow.md#issues) | search-first issue filing |
 
 ## Steps
 
-1. Start from a [recorded failure](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#scope); no failure, no change.
+1. Start from a [recorded failure](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#scope); a `meta` issue or an accepted card; no failure, no change.
 2. Find the Dev rule's home in the table above; follow Otto's [change only that home and link any copies to its heading](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#scope).
 3. If you add words, cut as many. Write the change as an [explainer](../../README.md#write-it-as-an-explainer): the parent rule, not another case.
 4. Change what a check accepts, or add a check, in a separate, announced change: list every pinned test, fixture and `scripts/fixtures/golden.txt` line it makes untrue, and how each changes. The run contract [bars editing one to get a pass](../run-contract.md#checks-and-failure-repair).
 5. Prove it. Run `python3 scripts/astrid_dev.py check`; the tests of what you touched (`python3 -m unittest discover -s scripts -p "test_<file>.py"`); `sync` if a generated page changed; and `skills build` then `skills check` if a skill changed. `check` confirms that a linked file exists and (`link-anchors`) that a `#heading` link into a skill, template or top-level doc names an existing heading. A pull request is checked with `check --base <base commit> --body-file /dev/null`.
    For a change to a role, workstream, start message or brief, also run the [agent tests](#agent-tests) that cover it (`agent-test status` lists them) and commit the run sheet; a changed document with no case gets one.
-6. Add a `fix` entry to the process ledger that ends `Follows: <entry it resolves>`.
+6. Close or comment on the `meta` issue with the fix PR.
 
 ## Audit
 
-Run it when a process ledger entry from a run names friction in the skills, or the owner asks; never on a schedule. Follow Otto's [read-only N-helper mapping and high-judgment critic verification against the code](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#evidence-and-handoff). The output is ledger entries and at most one proposal, not edits.
+Run it when a `meta` issue from a run names friction in the skills, or the owner asks; never on a schedule. Follow Otto's [read-only N-helper mapping and high-judgment critic verification against the code](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#evidence-and-handoff). The output is `meta` issues and at most one proposal, not edits.
 
 ## Agent tests
 
 An agent test checks that a fresh session, given a role's documents and one starting message, does what its documents say, resting on the [golden path's](../../../agent-tests/golden-path.md) parent rules. The format is in [agent-tests/README.md](../../../agent-tests/README.md). Run them when a covered document, brief or start message changes, before a lane launches, and as an audit. An audit's inventories feed the golden path.
 
 1. **Open a run sheet** from [the template](../../../agent-tests/runs/TEMPLATE.md), and fill it in as you go. **Pick the cases.** `python3 scripts/astrid_dev.py agent-test status` and `coverage`. Run every case that covers a changed file, and every case after it in a chain.
-2. **Prepare a checkout** of the documents under test: `agent-test checkout <dest>` exports the head with the cases, results and golden path withheld. The actor reads only that.
+2. **Prepare a checkout** of the documents under test: `agent-test checkout <dest>` exports the head with the cases, results and golden path withheld. **Commit the changed documents first** so the actor reads the candidate; commit the completed run sheet to that branch after judging.
 3. **Run the actor.** `agent-test prompt <case> --checkout <path>` prints its prompt. Give that text, unchanged, to a fresh read-only subagent on `N` (Haiku), or on `S` for a case whose route is `S`, with no tool that acts on another session where the host allows it. If every miss is an actor-error, run the same prompt once more on the case's `actor` route ([when a case passes](../../../agent-tests/README.md#run-sheets)). Never show the actor the case file, its Expect lines or an earlier report. For a chained case, pass the upstream actor's report with `--upstream-report <file>`; the hand-over blocks for its recipient are used ([hand-offs](../../../agent-tests/README.md#hand-offs)).
 4. **Judge.** `agent-test judge <case> --report <file>` prints the judge's prompt. Give it to a separate high-judgment session ([routing](../run-contract.md#routing-and-bindings)), never the author of the change.
-5. **Synthesize before fixing** ([below](#synthesize-dont-react)). Then **fix and re-run.** Each parent fix lands at its home through the [steps](#steps) above. Re-run the actor on the fixed documents. **Stop after two rounds of fixes,** or sooner when no miss on a case's own route is a doc-gap; what remains goes to the owner's questions or the next run. A finding outside a case's lines is logged on the sheet, and fixed only when it recurs in a later run or a parent rule already covers it. Don't edit a case's Expect lines to get a pass; a wrong expectation is fixed at its source document first.
+5. **Synthesize before fixing** ([below](#synthesize-dont-react)). For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing. Then **fix and re-run.** Each parent fix lands at its home through the [steps](#steps) above. Re-run the actor on the fixed documents. **Stop after two rounds of fixes,** or sooner when no miss on a case's own route is a doc-gap; what remains goes to the owner's questions or the next run. A finding outside a case's lines is logged on the sheet, and fixed only when it recurs in a later run or a parent rule already covers it. Don't edit a case's Expect lines to get a pass; a wrong expectation is fixed at its source document first.
 6. **Record** each round's verdicts, the synthesis and the changes on the run sheet, and commit it with the change, or on its own PR when the run changed nothing.
 7. **Owner.** Post each case's walkthrough and its Ask-the-owner questions on the PR, and record the answers where they belong.
 

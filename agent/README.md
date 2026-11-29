@@ -25,6 +25,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [Bug fixing](shared/workstreams/bugfix.md)
 - [run codex from the codex app](shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](shared/workstreams/codex-in-claude-cloud.md)
+- [flags: raising and answering them](shared/workstreams/flags.md)
 - [Work on an Astrid vision gap](shared/workstreams/gap.md)
 - [Full GPU validation](shared/workstreams/gpu-validate.md)
 - [Get to green](shared/workstreams/green.md)
@@ -61,7 +62,7 @@ A skill is read cold by the cheapest model that may hold the role. Write it so t
 
 - **Lead with the governing idea:** what this is for and the one rule that decides most cases. Then the path, in order. Then only the few rules that path can't imply.
 - **State the parent, not the cases.** When three special cases share a reason, write the reason once and delete the cases. A rule a session can derive is a rule you don't need.
-- **Every rule earns its place** by naming the failure it prevents, ideally a ledger entry. A rule with no failure behind it is a candidate for deletion.
+- **Every rule earns its place** by naming the failure it prevents, ideally a `meta` issue. A rule with no failure behind it is a candidate for deletion.
 - **Defaults, not absolutes,** where a brief may change them; the run contract says the brief wins.
 - **Link, don't restate.** A fact has one home; elsewhere, a link. The rules that recur across roles have these homes; a brief, template or role page links them and adds only its own choices:
 
@@ -79,6 +80,7 @@ A skill is read cold by the cheapest model that may hold the role. Write it so t
   | Release branches, freeze and publication | [release workstream](shared/workstreams/release.md#how-a-release-runs) |
   | The qualification bar | [release qualification](shared/workstreams/release-qualification.md) |
   | Starting a session and its check-in | [start-session](shared/workstreams/start-session.md#procedure) |
+  | Raising and answering a question or blocker between levels | [flags](shared/workstreams/flags.md) |
   | Checking that running sessions follow their guidance | [leader: adherence](roles/leader/adherence.md) |
 
   A template never leaves a blank for one of these rules; it links the home and asks only for the instance's choices.

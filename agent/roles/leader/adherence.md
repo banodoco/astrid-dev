@@ -6,7 +6,7 @@ description: Check how well every running session is following its own role's gu
 
 ## When to use
 
-The day a lane or the Qualifier launches, once a day while a release runs, the day before the freeze, and whenever the owner doubts that a session is doing its job. It is the Lead's audit of the run, not of the code.
+At two depths while a release runs ([depths](#two-depths)): a zoom-out every 6 hours, and the deep audit every 24 hours, on the day a lane or the Qualifier launches, the day before the freeze, and whenever the owner doubts that a session is doing its job. It is the Lead's audit of the run, not of the code.
 
 ## Outcome
 
@@ -26,6 +26,20 @@ The result is posted on the Lead board; every doc-gap finding has a fix PR or an
 
 The governing idea: **judge each session against what its own role should be doing, not against what seems sensible.** A session that follows its guidance and gets a bad result points at the guidance. A session that departs from its guidance points at the session.
 
+## Two depths
+
+The hourly check-in keeps work moving; these two step back from it.
+
+- **Zoom-out, every 6 hours** (about 15 minutes, no helpers):
+  1. Run `python3 scripts/boards.py health <N> --hours 6`.
+  2. Answer three questions in a post of 10 lines or fewer on the Lead board, headed `ZOOM`:
+     - What has not moved in 6 hours, and what does it wait on?
+     - Is there one cause above it ([step 6](#steps))?
+     - What one change would unblock the most?
+  3. Give that summary to one fresh high-judgment session ([routes](../../shared/run-contract.md#routing-and-bindings)) that wrote none of the run, and ask for its own direction. Fold in what it sees that you didn't.
+  4. Route what it finds the same day: a ruling, a correction, or a doc fix.
+- **Deep audit, every 24 hours:** steps 1 to 7 below, over the last day, with the zoom-outs' posts as input.
+
 ## Steps
 
 The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for every claim. The judgment and the routing are the Lead's, or one high-judgment session's ([routes](../../shared/run-contract.md#routing-and-bindings)).
@@ -36,7 +50,10 @@ The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for e
    - **Qualifier:** works only through its named host; posts one line per landing; never fixes plan code.
    - **Lead:** answers every request addressed to it within the hour; merges plan PRs only after a by-id comparison; keeps its cursor on the last comment it read.
 
+   - **Every role, on flags** ([flags workstream](../../shared/workstreams/flags.md), whose [`flags:` line](../../shared/workstreams/flags.md#counts) each STATUS carries): how many flags it raised, how many it could have decided itself, how many went to the wrong level, how many lacked a default, and how many repeated a kind already answered; and, as a receiver, how many it answered instead of sending back, and how many doc gaps it fixed. Over-asking and under-equipping show up here as counts.
+
    Each line cites its home. A duty with no home is itself a finding.
+   Start from `python3 scripts/boards.py health <N> --hours 24`: it computes the counts below that can be computed. The auditors judge what it cannot.
 2. **One auditor per live session.** Each reads every post that session made in the window, and marks each checklist line met, missed or broken, with the comment ids. The output is a table, not prose.
 3. **One tracker per plan, and one for qualification.** Each rebuilds every unit's timeline (dispatched, READY-PROOF, proved, merged, blocked) and flags:
    - a unit with no change for two hours;
@@ -56,7 +73,7 @@ The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for e
    - **Stall:** rule on it on the lane's board: replace the author, re-scope, or move the work.
 6. **Look above the stalls.** When two or more units stall or keep failing, ask what they share before ruling on each. A cause above them is the real finding, and fixing it once unblocks them all. Look for:
    - **one venue:** the same proof machine, CI pool or browser harness under every failure (for example, a reload that the guard is built to hold, timing out in every real-browser run);
-   - **one dependency:** a plan, pin or review they all wait on, possibly further up than any of them names;
+   - **one dependency:** a plan, pin or review they all wait on, possibly further up than any of them names (for example, a pin whose row still depends on rows moved to the next release);
    - **one rule:** guidance that sends every small question up a level, so decisions queue (a long run of scope questions and answers with nothing merging), or that no one owns;
    - **one host or tool:** chats hitting limits, sessions losing state, a sign-in or scheduler that is missing.
 
