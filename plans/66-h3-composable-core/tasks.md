@@ -85,7 +85,7 @@ Owner direction, 28 November 2026, after three independent reviews against NKD, 
 
 Manager process note: proof helpers must not run agent-setup or reset an environment from a candidate worktree that owns it; write raw logs and diffs outside environment directories.
 
-Current ownership: U8 owns shared/generation.py and test_generation.py/test_capabilities.py; U4 owns request/spec/compile/planner/stages, pack CLI/hooks/profiles and its named tests, excluding those U8 files until U8 merges. U6a waits for U8 table; U9 waits for U4 stages/hooks; U11 waits for U4 CLI/tests.
+Current ownership: U8 owns shared/generation.py, shared/compile.py call site, test_generation.py and test_compile_generalized.py; U4 owns request/spec/planner/stages, pack CLI/hooks/profiles and its named tests, excluding U8 files and test_capabilities.py until U8 merges. U6a waits for U8 table; U9 waits for U4 stages/hooks; U11 waits for U4 CLI/tests.
 
 Units of at most three human engineering days, including focused proof, replace the earlier 21-packet queue. Card details below remain the acceptance record. Estimates are planning figures, not measurements.
 
