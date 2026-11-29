@@ -709,7 +709,7 @@ https://github.com/example/astrid-app/tree/main/src/a.ts
         assert 'scope repository uncheckable: C App and pack' in out
     def test_actual_plan_110_scope_and_non_scope_expressions(self):
         folder = fixture(tmp_path)
-        original = (Path(__file__).resolve().parent.parent / 'plans/110-app-demo-primitive/tasks.md').read_text()
+        original = (Path(__file__).resolve().parent / 'fixtures/plan-110-tasks-at-run-start.txt').read_text()  # Plan 110's tasks.md as of its run start; the live file keeps changing
         (folder / 'tasks.md').write_text(original)
         run(tmp_path, 123)
         out = capsys.readouterr().out
