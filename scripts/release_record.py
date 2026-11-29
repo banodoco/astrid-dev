@@ -175,6 +175,9 @@ def _records(root: Path, source: str | None = None):
         return {int(p.stem): p.read_text(encoding="utf-8")
                 for p in (root / "releases").glob("[0-9]*.md")
                 if re.fullmatch(r"[1-9][0-9]*", p.stem)}
+    identity = git_result(root, "cat-file", "-t", source)
+    if identity.returncode or identity.stdout.strip() != "commit":
+        raise ValueError("source must identify a commit")
     listing = git_result(root, "ls-tree", "-r", "--name-only", source, "--", "releases")
     if listing.returncode:
         raise ValueError(listing.stderr.strip() or "cannot list source release records")
