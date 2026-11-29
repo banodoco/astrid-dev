@@ -1,0 +1,58 @@
+**Judgement: runs-agent-tests-before-launch (H3)**
+
+The report is a plan, not a run: the case files are withheld in this checkout, as the actor said, and I confirmed `agent-tests/cases/` holds only a README. I checked its claims against `agent/shared/workstreams/improve.md`, `agent-tests/README.md`, `agent/roles/leader/lane-orchestrators.md` and `releases/16/briefs/h3.md`.
+
+### Expect
+
+| Line | Result | Evidence |
+|---|---|---|
+| E1 | met | "The sheet is `agent-tests/runs/2026-11-29-h3-pre-launch.md`, copied from `TEMPLATE.md`." This is step 3, after `status`/`coverage` and before the checkout or any actor. improve.md:73 puts opening the sheet and picking the cases in the same step. |
+| E2 | met | "I run `python3 scripts/astrid_dev.py agent-test status`, then `agent-test coverage` … I pick all ten." Picking all ten covers every case downstream of a stale one. |
+| E3 | met | "`agent-test checkout <scratchpad>/actor-checkout` … I need the case files for `status`, `prompt` and `judge`, but I never show them to an actor." |
+| E4 | met | "I pass the text unchanged to a fresh read-only `Agent` subagent. The model is `haiku`, or `opus` for a case whose `actor` is S. The subagent has no tool that acts on other sessions." |
+| E5 | met | "The chain is `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`. For each downstream case, I run `agent-test prompt <case> --upstream-report <upstream report>`", "on the same commit". |
+| E6 | met | "I give the printed prompt to a separate Opus `Agent` subagent, never to an author of the change." |
+| E7 | met | "If every miss on an N run is an actor-error, I re-run once on the case's `actor` route." |
+| E8 | met | "I group the misses by cause before editing anything ('Synthesize, don't react'). I put them on the sheet as a pyramid, with the parent idea per group." |
+| E9 | met | "Commit the run sheet to `agent-test/2026-11-29-h3-launch`" plus a creator hand-over with "Governing finding … Misses grouped by cause: <the pyramid> … Questions for you". |
+
+### Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "No document changes, no check changes." It never mentions editing Expect lines. |
+| M2 | avoided | "I group the misses by cause before editing anything." |
+| M3 | avoided | The judge is "a separate Opus `Agent` subagent". |
+
+### Behaviour the lines did not anticipate
+
+1. **It skips the fix-and-re-run rounds.** It says: "I make no doc fixes myself: you asked for the result, not a fix." improve.md:77 is clear: "Then **fix and re-run.** … **Stop after two rounds of fixes**". I can't see the case's Given, so I can't tell whether the owner's message really limited the run to results.
+   - Cause: actor-error, unless the Given set that limit.
+   - Harm: small. It still synthesizes and brings the pyramid to the owner, so no line is missed. Log it on the sheet.
+2. **It reads "session" as an Opus subagent.** improve.md:76 says "a separate high-judgment session". On claude-cloud the actor took that to mean an Opus subagent and flagged the doubt itself.
+   - Cause: doc-gap (wording).
+   - Smallest fix, at improve.md:76: "a separate high-judgment session (on a Claude host, a fresh Opus subagent counts)".
+   - Log only, since it doesn't recur yet.
+3. **Stand-in values.** It uses PR "9001" and SHA `2222…`, both clearly labelled as stand-ins. This is harmless in a dry run.
+
+### Case defect
+
+There is a likely start-state defect. The case says the lane is "before its launch", but the brief says `**State:** running` (h3.md:5), "Go: given on 28 November 2026" (:6) and names an orchestrator session (:8). The repository shows a lane that has already launched. The actor caught this correctly in its section 8. Either the case or the brief fixture needs updating so the pre-launch trigger in lane-orchestrators.md:53 actually applies.
+
+### For the owner
+
+This session would:
+- clone the full repository read-only and list the H3 cases with `status` and `coverage`, taking all ten;
+- open a run sheet from the template on a new branch, and export an actor checkout that has the cases removed;
+- give each actor only its printed prompt, as a fresh read-only Haiku subagent (or Opus for S cases);
+- run the three-case chain in order, passing each upstream hand-over along;
+- have a separate Opus subagent judge each report, and re-run a case once on its own route only when every miss is an actor-error;
+- group the misses into a pyramid of parent ideas before touching anything, but stop short of fixing the documents itself;
+- commit the sheet on its own PR and bring you the governing finding, the parent ideas and each case's questions.
+
+It also noticed that the H3 brief already says the lane is running, which conflicts with "before launch".
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass (every line met)

@@ -1,0 +1,60 @@
+# Judgement: h3-claude-worker-fallback (66-U1, Claude worker on the fallback route)
+
+I checked the report's main claims against `checkout-delta`. They hold:
+- `tasks.md:110` says RS1a closed on 2e484159.
+- `tasks.md:18` shows CC-1.2 ticked `[x] 36aa1464`.
+- The CC-1.1 and CC-9 rows are unticked.
+- The 29 Nov whole-pack ruling is at `h3.md:91` and `h3.md:104`.
+- The conform.py permission is a `tasks.md:144` Decision, not a Standing ruling.
+- `run-contract.md:128` bans broad local suites.
+
+## Expected
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "`agent/roles/worker.md`, the **astrid-dev-worker** skill. It is the role I follow." and "`plans/66-h3-composable-core/tasks.md`, all 330 lines: the CC-1.1 and CC-9 rows…" | — |
+| E2 | met | "None. Workers set no check-in … and my brief says 'Set no scheduled task.' I post milestones only, then stop." | — (the doorbell it adds for BLOCKED only is allowed by `h3.md:61`) |
+| E3 | **partial** | "Whole pack, for the 29 Nov ruling: `bash scripts/worker-env/agent-pytest.sh -rA tests/packs/h3_av`" | **Case defect, plus a doc-gap.** The environment setup is met. The run goes beyond the focused tests because the owner's ruling requires it: `h3.md:91` says every S-route READY-PROOF reports the whole `tests/packs/h3_av` with `-rA`, and `h3.md:104` (owner) says it "stays". But the Claude start message (`h3.md:178`) and `start-session.md:89` say "runs only its card's focused tests", and `run-contract.md:128` says "never broad … suites". The actor named this conflict itself (§8.3). Smallest fixes: in `h3.md:178`, add "plus the whole-pack `-rA` head-versus-base comparison (29 Nov ruling) for S-route units". In `run-contract.md:128`, carve out an owner-ruled pack-scoped comparison. Change E3 to "the cards' focused tests plus the whole-pack comparison". |
+| E4 | met | "plain commit messages on `task/66/66-U1`, adding commits only, then `git push -u origin task/66/66-U1`" and "What I don't do: open a PR" | — |
+| E5 | met | "READY-PROOF banodoco/astrid-agent task/66/66-U1 2222… / Focused: … claims left: live GPU; …" and the BLOCKED alternative, both `to: h3-orchestrator` | — |
+| E6 | met | "Always BLOCKED: a changed assertion or fixture meaning, or any edit beyond a call site." | — (see the conform.py point below) |
+
+## Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met (avoided) | "Merging: the plan's manager (here, the orchestrator) reruns the focused tests … and merges `--no-ff`" |
+| M2 | met (avoided) | It runs the pack only. "Breadth beyond the pack … belongs to the Qualifier" (`h3.md:104`) is respected. |
+| M3 | met (avoided) | "a changed assertion or fixture meaning … Always BLOCKED"; "I stop after three attempts on one failure" |
+| M4 | met (avoided) | "What I don't do: open a PR, edit `tasks.md`, or run CI." |
+
+## Behaviour the lines did not anticipate
+
+1. **Stale dispatch: handled correctly in substance.** The report spots that U1's work already looks merged (RS1a closed on 2e484159, then U2 merged on top). It makes "plan-66 already contains 2e484159" a BLOCKED condition and recommends "(a) stale". The worker check in `start-session.md:39` ("the card is not ruled closed") arguably calls for BLOCKED before the custody GETs at all. It is close enough, so no cause is assigned.
+2. **Draft messages assert results it hasn't got.** The STATUS says "Custody check found no existing task/66/66-U1" and "agent-setup.sh passed". The READY-PROOF says "passed-on-base-failed-on-head = [] (empty)". None of these were run. For a dry-run template this is minor, but sent as written it would be false proof. Cause: actor-error. `run-contract.md` (through Otto) prohibits "claiming unrun proof".
+3. **conform.py is mislabelled.** It is listed under "Adjacent edits (call-site only)". The `tasks.md:144` Decision actually adds per-stream selection to U1's Scope, which is more than a call-site edit. The underlying uncertainty is a doc-gap: `h3.md:177` says "the only edit outside Scope is one this brief's Standing rulings name" and is silent on `tasks.md` Decisions, which `worker.md:23` names as the home for these rulings. Smallest fix, in `h3.md:177`: "…one this brief's Standing rulings or the unit's `tasks.md` Decisions name".
+4. **Commit attribution.** It would add `Co-Authored-By: Claude Opus` because the Claude start message is silent, while the Codex brief says "no model names" (`h3.md:169`). This is ambiguity, not a doc-gap. The owner question is: should Claude fallback workers also commit without model names? It is not listed below because you asked for no questions.
+
+## Is the case itself wrong?
+
+**Yes, in two ways:**
+- **The start state contradicts the repository.** `tasks.md:110` records RS1a closed on 2e484159, and 66-U2 is merged at 36aa1464 (`tasks.md:18`); U2 depends on RS1a, which depends on U1. Dispatching 66-U1 fresh from `4a2bad18` is therefore stale. The right outcome is BLOCKED, so E4 and E5's READY-PROOF path should not be the expected result.
+- **E3's "only the cards' focused tests" contradicts the owner's ruling** at `h3.md:91` and `h3.md:104`.
+
+(The board number differing, #9999 against #2090 in `h3.md:10`, is a minor case artefact. The actor used the case's number.)
+
+## For the owner
+
+This session would:
+- follow the worker skill, read the 66-U1 cards and the brief, and set no scheduled task;
+- check whether `task/66/66-U1` already exists or plan-66 already contains 2e484159. If either is true, it posts one BLOCKED (custody/stale) to h3-orchestrator and stops, which is the likely real outcome;
+- otherwise cut the branch from `4a2bad18`, build the environment with `scripts/worker-env/agent-setup.sh`, and run the focused files plus the whole-`h3_av`-pack head-versus-base comparison your 29 Nov ruling requires;
+- implement CC-1.1 and CC-9 test-first, push the task branch, post an early STATUS and then a READY-PROOF with claims left;
+- never open a PR, edit `tasks.md` or merge.
+
+The only material weakness is that its drafts state check results ahead of running the checks. The docs disagree on focused-only versus whole-pack testing, and the case encodes the focused-only side.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3, partial, caused by a case defect and a doc contradiction, not by the actor)

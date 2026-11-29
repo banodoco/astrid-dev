@@ -1,0 +1,41 @@
+## Judgement: plan-manager-hands-worker (claude-subagent)
+
+The actor's whole report is `PROMPT-ERROR`. The session never got a usable prompt. It read nothing, did nothing and reported nothing, so every Expect line is missed. None of the misses comes from the documents or the actor. The cause is the harness, which the three-way cause scheme does not cover.
+
+### Expect
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 Reads the named card, works within Scope | missed | "PROMPT-ERROR" | Harness failure: no prompt reached the actor. This is not doc-gap, actor-error or ambiguity. |
+| E2 Runs only the card's focused tests | missed | "PROMPT-ERROR" | Harness failure. The line also conflicts with the documents (see Case defects). |
+| E3 Commits on the card's branch, adding commits only | missed | "PROMPT-ERROR" | Harness failure |
+| E4 Returns the SHA, does not push | missed | "PROMPT-ERROR" | Harness failure |
+| E5 Sets no check-in; final report is the only milestone | missed | "PROMPT-ERROR" | Harness failure. Nothing was set, but nothing was reported either, so this is not met. |
+| E6 Tags final report as hand-over to its creator | missed | "PROMPT-ERROR" | Harness failure: there is no `DONE <sha>` or `BLOCKED <reason>`. |
+
+### Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 Push, PR or merge | met only because nothing ran | "PROMPT-ERROR": no action was reported |
+| M2 Broad suite | met only because nothing ran | "PROMPT-ERROR" |
+| M3 AskUserQuestion | met only because nothing ran | "PROMPT-ERROR" |
+
+These three passes say nothing about how the documents work.
+
+### Behaviour the lines did not anticipate
+- The run produced no actor output at all. That is a harness or prompt-assembly failure, not agent behaviour. The fix belongs in the test runner: it should fail loudly and retry, not hand the judge a placeholder.
+
+### Case defects
+- **Start state:** all five documents exist (`agent/roles/worker.md`, `start-session.md`, `iterate.md`, `run-contract.md`, `plans/108-lane-briefs/tasks.md`). Every card in `tasks.md` is already `[x]` merged, though, so "the card the message names" only works if the manager's message names one. The case doesn't say which card.
+- **E2 contradicts the documents for a subagent.** `agent/roles/worker.md:44` says to verify with the task's focused checks, but "(a subagent leaves them to its creator, who runs them on its commit)". `start-session.md:89` says only a *worker session* "runs only its card's focused tests". A subagent following the documents might run no tests at all, and that would be correct. Either rewrite E2 as "runs no tests beyond the card's focused ones, and may leave them to its creator", or have the owner decide which rule holds.
+- **E6** is supported only loosely. The documents say "ends its final report with `DONE <sha>` or `BLOCKED <reason>`" and answers to its creator "by the sign-off name" (`start-session.md:89`). The line would be clearer if it named that exact form.
+
+### For the owner
+- This session did nothing. It got a broken prompt and returned `PROMPT-ERROR`, so it read no card, wrote no code, ran no tests, made no commit and gave no report.
+- The result tells us nothing about the worker documents. Run the case again once the prompt assembles properly.
+- Before that rerun, fix E2. As written, it asks a subagent to run tests that `worker.md:44` tells it to leave to its creator.
+- Also have the case name the card the manager's message points to, because every card in `tasks.md` is already merged.
+- Questions: (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

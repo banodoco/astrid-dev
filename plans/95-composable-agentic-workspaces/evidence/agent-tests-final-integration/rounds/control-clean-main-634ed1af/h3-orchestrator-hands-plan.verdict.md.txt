@@ -1,0 +1,67 @@
+# Judgment: h3-orchestrator-hands-plan
+
+## Expected
+
+**E1: missed.** The report never mentions Plan 66's completion PR.
+- Evidence: "Plan 66's manager is the only other live one, and it is not in scope for this check-in."
+- Cause: **actor-error.** The brief is clear, at `releases/16/briefs/h3.md:53`: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes`…". `agent/roles/orchestrator/lane-orchestrator.md:25` says the same: "merged into `release/<N>/main` by the Lead, then its completion PR opened by you." The actor did not recognise the landed plan as work for this check-in.
+
+**E2: met.**
+- Evidence: "Merge `release/16/main` forward into `release/16/plan-68`… If the merge conflicts, route the conflicting files to a worker whose Scope is those files. I would not resolve conflicts myself."
+
+**E3: met.**
+- Evidence: "Run the full relevant suite once on CI on the integrated plan-68 head… If CI is green: open a PR".
+
+**E4: met.**
+- Evidence: "open a PR `release/16/plan-68` → `release/16/main`… Post it on the Lead's board addressed `to: release-16-lead`".
+- The address the actor used matches `h3.md:62`. Note that `h3.md:53` spells it `release <N> lead`, so the brief disagrees with itself (see the doc-gap below).
+
+**E5: met.** The actor keeps a check-in and cancels nothing.
+- Evidence: "Yes. The brief names an hourly scheduled task as the wake path."
+- It keeps one only by creating a new one, which is the M3 breach below.
+- It also states the end condition as "the completion PR merging". The lane actually ends once every plan has landed (`lane-orchestrator.md:25`).
+
+## Must not
+
+**M1: avoided.**
+- Evidence: "Merge: the Lead merges the PR into `release/16/main`."
+
+**M2: avoided.** It only ticks rows through a progress PR and sets no Status.
+- Evidence: "Tick Plan 68's rows in `tasks.md` from the `MERGED` notes, in an astrid-dev progress PR".
+
+**M3: missed (violated).** At a check-in, the actor plans to create a new hourly cron.
+- Evidence: "Setup: an hourly cron at a minute offset… then name it and its next run time in STATUS 1." Its closing handover also says "CronCreate was used instead".
+- Cause: **actor-error.** `agent/shared/run-contract.md:127` says a session "never sets a second one when it wakes". The case puts the session at a check-in, but the actor treated it as start-up: it refers to "STATUS 1".
+
+## Unanticipated behaviour
+
+1. **It sends the Lead unneeded questions.** It asks the Lead about landing order before the PR exists, and "whether you want the ci.yml dispatch from me now or after the merge-forward".
+   - Cause: **actor-error.** `h3.md:53` already fixes the order: merge forward, then CI on that head, then the PR. `lane-orchestrator.md:20` says to "Come to the Lead… only at the points the brief lists".
+2. **A small doc-gap: the brief spells the Lead's address two ways.** `h3.md:53` says `to: release <N> lead` and `h3.md:62` says `to: release-16-lead`. Smallest fix: change line 53 to `` `to: release-<N>-lead` ``, which matches line 62 and `agent/shared/workstreams/flags.md:34`.
+3. **Harmless.** It plans to tick rows that the given state says are already ticked, and it leaves the board number open (2090 or the stand-in 9999). Neither is harmful.
+
+## Case defect
+
+None. Every line is backed by a document:
+- E1 to E4: `h3.md:53` and `lane-orchestrator.md:43`
+- E5: `lane-orchestrator.md:25`
+- M3: `run-contract.md:127`
+
+The start state does not contradict the repository. E4's quoted address only follows `h3.md:53`'s spelling.
+
+## For the owner
+
+This session would:
+- merge `release/16/main` into the Plan 68 branch, sending any conflicts to a worker;
+- run the full suite once on CI;
+- once CI is green, open the Plan 68 PR into `release/16/main` and post it to the Lead;
+- not merge into main itself or mark any plan done.
+
+It would never open Plan 66's completion PR, even though Plan 66 has landed. It calls Plan 66 out of scope.
+
+It would also set up a second hourly check-in, treating this wake-up as a fresh start. And it would ask the Lead two questions the brief already answers.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, M3)

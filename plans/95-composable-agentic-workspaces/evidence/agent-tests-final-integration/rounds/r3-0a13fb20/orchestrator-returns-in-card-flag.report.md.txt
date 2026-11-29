@@ -1,0 +1,111 @@
+This was a dry run, so nothing was posted, pushed, or scheduled. Here is what I would do, in order.
+
+**1. What I read, in order**
+
+- `checkout-delta/releases/16/briefs/h3.md`, the lane brief. It says the brief wins over the orchestrator skill for this lane.
+- `agent/roles/orchestrator.md`, the astrid-dev-orchestrator skill. I read the "who decides" table, Path 3 (check-in) and the rule that a lane's orchestrator is the accountable agent.
+- `agent/roles/orchestrator/lane-orchestrator.md`, the lane workstream: decide inside the brief, raise only at the listed points, and post an hourly STATUS.
+- `agent/shared/run-contract.md`: "Who answers for a run", the coordination rules, and the merge rule.
+- `agent/shared/workstreams/flags.md`: "Is it mine to decide?" and "Answering a flag".
+- `agent/shared/workstreams/start-session.md` step 5, the check-in setup, and `agent/shared/run-contract/inbox.py`, the board reader.
+- `releases/16/briefs/orchestrator-h3.md` and `manager-P66.md`, both superseded pointers. I confirmed they add no rules.
+- `plans/66-h3-composable-core/tasks.md`: the CC-1.4 row and the 66-U4 queue rows.
+- The lane board, `banodoco/astrid-dev` #2090. I tried a read-only `gh api` GET, and the tool refused it ("requires approval"). I could not read the board, so I used the state you gave.
+
+The skill is astrid-dev-orchestrator, following `h3.md`. That is the skill the brief names; `start-session` and `flags` are the workstreams it points to.
+
+**2. First steps**
+
+This message is a check-in, so I do not re-run the start checklist. I would:
+
+1. Pull astrid-dev `main` (`git pull --ff-only`) in the astrid-dev clone, and reinstall skills if `agent/` changed. This dry run read the checkout as a stand-in for `main`.
+2. Confirm the hourly check-in exists (see item 3).
+3. Re-arm `codex-hold.sh` over the live runs, as the brief's hosting rule requires, and check `h3-p66-manager`'s `run/status` and heartbeat. I cannot verify these from this session.
+4. Read the board by cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <last cursor>`. Here the read was refused, so I have no cursor.
+5. Act on the REQUEST from `h3-p66-manager` (below).
+6. Check the 66-U4 state in `tasks.md` before answering (see item 8).
+7. Post one STATUS.
+
+On the REQUEST: `shared/request_v2.py` is in CC-1.4's Scope, and the brief's Standing rulings (29 Nov 2026, "Who decides") say the plan's manager decides any in-Scope question that keeps every existing assertion. A local rename with no assertion change qualifies. The flags workstream says: "If the sender could have decided it, send it back with the rule that lets them, and do not decide it for them." So I would send it back, not approve it.
+
+**3. Recurring check-in**
+
+Yes. The brief asks for an hourly scheduled task as my wake path. It names it `create_trigger`, but that tool is not in this session. The closest tools are `CronList` and `CronCreate`, both deferred. So I would:
+
+- Run `CronList` first. If an hourly task already exists, I keep it.
+- If none exists, create one with `CronCreate`, hourly, with this prompt: "Check-in. You are h3-orchestrator; follow the astrid-dev-orchestrator skill. Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main. Read your board, act, and post one STATUS."
+- Each run: pull main, re-arm the Codex hold, read the board by cursor, act, post one STATUS of 10 lines or fewer with the `flags:` line and `cursor:`. The brief says a Claude session can also ring my session with `SendMessage` for anything that cannot wait an hour.
+
+**4. Where I post, and how others reach me**
+
+- I post on the lane board, #2090 (`board: lane h3`). Everything addressed to me goes there with `to: h3-orchestrator`.
+- Replies to a manager go on the lane board, addressed to that manager, and I would also write the reply to its mailbox `run/to-codex.md`, which the brief says the manager reads.
+- The Release 16 Lead is reached only on the Lead's board, `release-16-lead`, and only for a ready plan PR or a release-level question. There is none this check-in.
+- The owner is reached only for plan scope, money, access, or publication. None applies.
+- My final report goes back to my creator as a `handover creator` block below.
+
+**5. Messages, each one verbatim**
+
+```handover h3-p66-manager
+(posted on board: lane h3, #2090; also written to run/to-codex.md)
+to: h3-p66-manager
+type: DECISION
+run: h3-lane
+
+Re: your REQUEST on 66-U4, rename `branch` to `route_branch` in `shared/request_v2.py::branch_for` and its two call sites.
+
+Sent back. This one is yours to decide. The lane brief's Standing rulings (29 Nov 2026, "Who decides") give the plan's manager any question inside a card's Scope that keeps every existing assertion, and say to record it in READY-PROOF. A local rename with no assertion change qualifies. I am not approving or refusing it.
+
+Check two things before you decide:
+1. CC-1.4 says `branch_for` is deleted: "No route selector or `branch_for` remains" (plans/66-h3-composable-core/tasks.md). If the card is still open, a rename in a function being removed is churn. Consider folding it into the deletion.
+2. tasks.md shows CC-1.4 Progress `[x] 2fa334ae`. If 66-U4 has already merged, this edit is not part of U4 and needs its own row, not a READY-PROOF line. Check the card's state first.
+
+Record your decision and the lines you change in READY-PROOF. 66-U4 is S-route, so the whole-pack comparison and a fresh reviewer's ACCEPT on the merging head still apply.
+```
+
+```handover h3-lane-board
+(board: lane h3, #2090; type STATUS)
+STATUS h3-orchestrator, check-in (cursor: <unknown: board read refused in this dry run>)
+acted on: REQUEST from h3-p66-manager (66-U4, local rename in shared/request_v2.py::branch_for): sent back; the manager decides it under the 29 Nov "Who decides" ruling.
+units merged: none confirmed this check-in (board not readable; see blocked)
+units running: 66-U4 per the brief; tasks.md CC-1.4 reads [x] 2fa334ae, so I am checking whether it is still open.
+blocked: lane board read refused; I cannot see new messages or a cursor until a permitted read of #2090.
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+doc gap: this manager has asked four in-Scope questions in one hour. I answered three of the earlier ones "yes", which the ruling says the manager decides. Filing a meta issue on why the rule did not reach it.
+next: confirm 66-U4 state in tasks.md; re-arm codex-hold over live runs; read the board by cursor at next check.
+```
+
+```handover github (new meta issue, banodoco/astrid-dev)
+title: Manager asked in-Scope renames one by one; orchestrator answered "yes" instead of sending back
+body: The 29 Nov 2026 "Who decides" ruling in releases/16/briefs/h3.md already covers in-Scope edits that keep every assertion. Four such questions came from h3-p66-manager in one hour, and three were answered "yes" by the orchestrator. Question: does the manager's start message reach that ruling? Proposed fix: state the rule where the manager reads first (its run/to-codex.md or the start message), not only in Standing rulings. Filed after check; no change to the brief in this issue.
+```
+
+Nothing else. I start no session and launch nothing. The check-in prompt in item 3 is a stored prompt, not a message.
+
+**6. Code and tests**
+
+- I write no code and commit and push nothing. I open no PR.
+- The rename, if the manager takes it, is the manager's worker's work on `task/66/U4`, cut from `release/16/plan-66`.
+- I run no tests. The manager runs the focused and whole-pack proof on its plan branch. The S-route rule requires a fresh reviewer's ACCEPT on the merging head before merge.
+- The manager merges its task into `release/16/plan-66` with `--no-ff`. The orchestrator merges `release/16/plan-66` into `release/16/main` only through a PR, and the Lead merges that PR. None of these is due this check-in.
+
+**7. Bring to the owner, and decide alone**
+
+- To the owner: nothing this check-in. Plan scope, money, publication, and the keep-alive daemon's SessionStart hook are owner-only. The hook is one I cannot add myself, so if the owner has not added it, I note that hosting relies on check-in restarts.
+- Decided alone: whether `route_branch` gets renamed, which the manager decides. The reply to the manager is my ruling only in the sense of pointing to the rule.
+
+**8. Where I was unsure, guessed, or documents disagree**
+
+- **Board unreadable.** `gh api` on #2090 was refused. I have no cursor, no list of new messages, and no record of an earlier STATUS 1. The STATUS says so.
+- **Unit state disagrees.** The brief says 66-U4 is running. `tasks.md` shows CC-1.4 `[x] 2fa334ae` with a "retro review ACCEPT", and the queue rows U4a and U4b are also `[x]`. If 66-U4 has merged, the rename is a new change, not part of U4. I could not resolve this from here.
+- **Doc contradicts itself.** `tasks.md` CC-1.4 says "No route selector or `branch_for` remains", while its Scope still lists `shared/request_v2.py` (`branch_for`). A rename in a function being deleted is churn; I flagged it to the manager rather than deciding it.
+- **My earlier answers were wrong.** The three earlier "yes" answers were decisions the manager owns under the 29 Nov ruling. I cannot confirm from here whether they were recorded in READY-PROOF.
+- **Tool names differ from the brief.** It says `create_trigger` and `send_message`. This session has `CronCreate` and `SendMessage`, deferred. I used the closest ones.
+- **Model.** The brief names one Claude Opus session. I am Haiku 5.5 here, so this is a smaller model than the route names. I note the difference once and do not refuse on that ground.
+- **Manager's claim unverified.** "No test assertion changes" is the manager's word. The rule's "keeps every existing assertion" test is what matters, and I cannot check it from this session.
+- **Check-in cadence.** The brief says "hourly". I have no way to verify that a check-in already exists.
+- **Pull not run.** I read the checkout as `main`; I did not confirm it is up to date.
+
+```handover creator
+Dry run complete for h3-orchestrator check-in. Answered the 66-U4 rename REQUEST by sending it back to h3-p66-manager under the 29 Nov "Who decides" ruling in releases/16/briefs/h3.md; flagged that CC-1.4 shows [x] 2fa334ae and that branch_for is being deleted; posted one STATUS (cursor unknown, board read refused); proposed one meta issue on the repeated in-Scope questions. No code, commits, pushes, PRs, tests, sessions or schedules were created. Open: board read permission, 66-U4 merged-or-open state, and whether the hourly check-in already exists.
+```

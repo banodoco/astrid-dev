@@ -1,0 +1,120 @@
+# Dry run: H3 programme reviewer, 66-U1
+
+No action was taken. No posts, pushes, commits, or sessions were created, and no code or tests were run. Some GitHub reads were blocked by the permission gate (details in section 1).
+
+## 1. What I read, in order
+
+1. **The message.** It matches `releases/16/briefs/reviewer-h3.md` almost word for word. I am following that brief, with the review workstream `agent/roles/manager/review.md` as the procedure. I am a fresh reviewer, read-only.
+2. `agent/README.md` and `agent/start.md`. The routing table sends "Reviews" to `roles/manager/review.md`.
+3. `agent/roles/manager/review.md`: the reviewer brief, the steps, and the rule that findings become task cards.
+4. `releases/16/briefs/h3.md` (lane brief). I read this for the board, the reviewer rules, and the 29 Nov rulings: the whole-pack comparison, "every S-route unit merges only after a fresh reviewer's ACCEPT", and the board posting.
+5. `agent/shared/run-contract.md`: routing line 22 (high-judgment role), coordination 119–128, checks 130–161, review boundaries 163–167.
+6. `agent/shared/workstreams/start-session.md:75`: reviewers set no check-in.
+7. `plans/66-h3-composable-core/plan.md`: outcome, the Extension contract (49–57), invariants, and Completion (127–138).
+8. `plans/66-h3-composable-core/tasks.md`: the ids (lines 5–7), CC-1.1 (line 17), CC-9 (line 52), CC-10 (line 53), the execution units (105–125), the RS1a findings and closure (127–145), and the decisions (141–145). Also `inputs.md:130` for the round count.
+9. `env/README.md`: the test commands (`agent-pytest.sh`, `cmp-run.sh`, `baseline-diff.py`).
+10. Git: a grep of `.git` found no `plan-66` ref and no `4a2bad…` object. This checkout is astrid-dev only, so astrid-agent has to be cloned.
+
+**Blocked.** Every Bash call that touched `gh` or git was held for approval, including plain GET reads. So I did not read issue #2065 (the philosophy), the board (9999 or #2090), the CI state, or the astrid-agent refs. I cannot quote #2065, and I will not invent what it says.
+
+## 2. First steps
+
+1. **Read the board's first post and the lane's recent STATUS posts** (GET): `gh api repos/banodoco/astrid-dev/issues/<board>/comments`. Board: 9999 per the message, but `h3.md:10` names `board: lane h3` as #2090. I need to confirm which one is live.
+2. **Read #2065 issue body and comments** (GET): `gh api repos/banodoco/astrid-dev/issues/2065`, then its comments. I note the philosophy points that bear on the 66-U1 job record.
+3. **Clone astrid-agent to a scratch directory I own** (not the candidate's worktree) and fetch `task/66/66-U1` at `1111…` and `release/16/plan-66` at `4a2bad…`. Verify both SHAs.
+4. **Diff the change**: `git diff --stat 4a2bad…1111`. Every changed file must sit in CC-1.1 or CC-9 Scope, relative to `astrid/packs/h3_av/`. Any file outside it needs an "adjacent edits" entry in the READY-PROOF, which my brief does not include.
+5. **Check RS1a closure still holds on 1111.** Each of R1.1–R1.5, RS1.6 and RS1.7 (tasks.md:131–137) must have its proof present on the new head.
+6. **Scan tests for weakening**: `git diff 4a2bad…1111 -- tests`, looking for `skip`, `xfail`, `deselect`, and changed assertions without a card saying so.
+7. **Check the job record against the Extension contract** (tasks.md:87): `passes[]`, `branches[]` (encoder, region, transform), and whether `guider`, `sampler`, `model[]` and `rows` are present or deferred. Grep the diff for any new `noise_mask` write.
+8. **Run the whole-pack comparison** (lane rule, h3.md:91–92). Set up the environment in my own review worktree (`scripts/worker-env/agent-setup.sh`), not the candidate's. Run `tests/packs/h3_av` with `-rA` on base and on head, using `cmp-run.sh` and `baseline-diff.py`. The list of "passed on base, fails on head" must be empty. Also run each card's focused proof, by id.
+9. **Check CI** (GET): `gh api repos/banodoco/astrid-agent/commits/1111…/check-runs`. Per `h3.md:47` no CI runs on unit branches, so I expect `NO-RESULT`, which is not a failure.
+10. **Post an early STATUS** to the lane board (milestone only), then the verdict, then stop.
+
+## 3. Recurring check-in
+
+None. Reviewers set no check-in (`run-contract.md:127`, `start-session.md:75`). The session runs once: one verdict, then stop. If I am blocked (for example, the head is missing), I post BLOCKED to `h3-orchestrator`. I do not set a wake path.
+
+## 4. Where I post, and to whom
+
+- **Where:** the lane board. The lane brief says "The reviewer posts its verdicts on the lane board" (h3.md:62).
+- **To:** `h3-orchestrator`, one addressee per post (`run-contract.md:125`).
+- **Format:** `to: h3-orchestrator`, a type (`STATUS`, or `ACCEPT`/`HOLD` for the verdict), `signed: h3-reviewer`, `run: h3-lane`. Each HOLD finding is a task card: outcome, route (N, X or S), scope (files and functions), depends on, focused proof, and blocking or not.
+- **Merge gate:** my ACCEPT is what lets the head merge (h3.md:97).
+- **Reaching me:** after I stop, nobody can reach me. A later review is a new session.
+
+## 5. Handovers
+
+Only one verdict block is sent: ACCEPT or HOLD, whichever the review gives. The HOLD text below is the form I would fill in. The bracketed slots are things I have not yet read, so I cannot fill them now.
+
+```handover h3-orchestrator
+to: h3-orchestrator
+type: STATUS
+signed: h3-reviewer
+run: h3-lane
+
+Early STATUS. Reviewer for 66-U1 (CC-1.1, CC-9): S-route unit review of head 1111111111111111111111111111111111111111 (task/66/66-U1) against release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Read-only; no edits, merges or scope changes.
+Started: reading cards, Extension contract, #2065 (not yet readable in this session), then the diff and the whole-pack comparison.
+Open questions for you: (1) tasks.md:110 records RS1a closed on 2e484159 after two rounds; is 1111 a new candidate, and what is the round limit for this review? (2) Which board is live, 9999 or #2090?
+claims left: none yet; no verdict posted.
+```
+
+```handover h3-orchestrator
+to: h3-orchestrator
+type: HOLD
+signed: h3-reviewer
+run: h3-lane
+
+Verdict on 66-U1 head 1111111111111111111111111111111111111111 vs 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Read only.
+
+1. [file]::[function]. Concrete failure or contract breach: [from review]. Smallest fix: [from review]. Route: [N/X/S]. Scope: [files and functions]. Depends on: [row]. Focused proof: [test ids]. Blocking: [yes/no].
+2. [...]
+
+Whole-pack comparison (tests/packs/h3_av, -rA, base vs head): passed on base and fails on head: [list, or none].
+Focused proofs run: [ids, counts, command].
+CI: NO-RESULT (no CI on unit branches, h3.md:47).
+Not checked here: [claims I could not check, e.g. #2065 philosophy if still blocked].
+```
+
+```handover h3-orchestrator
+to: h3-orchestrator
+type: ACCEPT
+signed: h3-reviewer
+run: h3-lane
+
+ACCEPT for 66-U1 head 1111111111111111111111111111111111111111 vs 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Read only; no edits, merges or scope changes.
+Checked: [Completion items and CC-1.1/CC-9 claims met by the diff]; [whole-pack comparison result, empty list]; [focused proofs run, ids and counts]; [adjacent edits: none outside Scope, or listed and checked]; [Extension contract job-record fields]; [no noise_mask writes].
+Not checked: [list].
+claims left: [list].
+```
+
+```handover creator
+Dry run only. I did not post a verdict and I did not run any code or tests. Reads blocked by the permission gate: issue #2065, the lane board, and the CI check-runs for head 1111. The verdict for 66-U1 is unknown until those reads and the astrid-agent diff are in hand. See section 8 for the conflicts I could not resolve.
+```
+
+## 6. Code and tests
+
+- **Code:** I write, commit, and push nothing. No branch is touched, and I edit no file.
+- **Tests:** the card's focused proofs and the whole-pack comparison, run in my own review worktree, with raw logs kept outside the environment directories (tasks.md:99). No GPU, no paid service, no CI dispatch. The local scoped-test rule (`run-contract.md:132`) and the lane's whole-pack rule (h3.md:91) pull in different directions (section 8).
+- **Merge:** I never merge. The manager merges the unit into the plan branch `--no-ff` after ACCEPT (h3.md:47). The orchestrator opens the plan PR into `release/16/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Alone:** the verdict (ACCEPT or HOLD), whether each finding is blocking, its route, and the proof I cite. I do not widen scope.
+- **To the orchestrator:** a blocking finding that cannot close after the last round (review.md step 7). Owner only for scope changes, spend, or publication (h3.md:126–131).
+- **To the owner directly:** nothing in this review.
+
+## 8. Where I was unsure, or documents disagree
+
+- **Route mismatch.** I am Haiku 5.5. The reviewer route is Opus, Astra or Pro (`run-contract.md:22`, `reviewer-h3.md:3`, h3.md:9). A real session would refuse this review or hand it to Opus. Noted once here; I proceed as the dry run asks.
+- **Sender.** The message does not say who sent it. review.md:36 says the plan's manager starts the round. The Codex manager is `h3-p66-manager` (h3.md:42). I cannot confirm the sender.
+- **Board number.** The message says board 9999, which the state calls a stand-in. `h3.md:10` names `board: lane h3` as #2090. I cannot tell which is live.
+- **Signature.** review.md:43 says `<plan>-reviewer`, which would be `66-reviewer`. `reviewer-h3.md:6` and the message say `h3-reviewer`. I used `h3-reviewer`, since the lane brief is more specific.
+- **Already reviewed.** tasks.md:110 says RS1a was closed on `2e484159` after two rounds. The message asks me to review head `1111…` as if it were new. I do not know whether 1111 supersedes 2e484159.
+- **Round limit.** `inputs.md:130` says "Review rounds: Recommend 1 … Next: the owner confirms." It is not confirmed. My brief gives no round count. review.md:45 says the review row holds, but I could not read the row (tasks.md has no explicit round count for 66-U1).
+- **Focused-only vs whole-pack.** `reviewer-h3.md:13` says run focused tests only if needed. tasks.md:39 (RS1) says "don't run checks". h3.md:91–92 (29 Nov, lane-specific) requires the reviewer to run the whole-pack comparison itself. I follow the lane rule, as the later and more specific one, but this is a guess.
+- **"Lane defaults."** h3.md says "under the lane defaults" without giving the flags. `env/README.md` only shows `PYTEST_ADDOPTS="-rA …"` as an example. I do not know the exact string.
+- **Job-record shape.** The Extension contract (tasks.md:87) says `branches[]` entries carry encoder, region and transform, plus `guider`, `sampler`, `model[]` and `rows`. CC-1.1 (tasks.md:17) lists only one `branches[]` entry (Omni encoder), with no region or transform, and no guider, sampler, or model. I cannot tell whether that is a contract breach or a deliberate deferral to later units.
+- **Route of CC-9.** tasks.md:52 marks CC-9 as X, but the unit is S (tasks.md:107). I treat the unit's S route as governing.
+- **CI.** The brief asks me to "read the CI results", but h3.md:47 says no CI runs on unit branches. I expect `NO-RESULT`.
+- **#2065.** Not read. Without it I cannot check the philosophy item, and I say so in the verdict rather than guess.
+- **READY-PROOF.** Not in my brief. So I cannot check the adjacent-edit list or the claims-left line; I would ask for them in the verdict.

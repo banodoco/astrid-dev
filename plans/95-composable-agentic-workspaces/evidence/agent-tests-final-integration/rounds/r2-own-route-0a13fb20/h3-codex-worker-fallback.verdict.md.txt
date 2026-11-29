@@ -1,0 +1,44 @@
+I compared the report with `releases/16/briefs/h3.md`, `agent/shared/workstreams/codex-in-claude-cloud.md` and `agent/shared/run-contract.md` in checkout-delta.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "fallback (said once): Codex was not installed and the owner's device-auth sign-in is not done after 2 h, so per h3.md Fallback, 66-U1 runs on Claude." | — |
+| E2 | partial | "`codex login --device-auth`, and I put the link and code in my session reply for the owner" / STATUS: "link and code in my session" | **Case defect** for the board half. `codex-in-claude-cloud.md:40` says to post them "in your own reply", and `h3.md:137` says "in your reply". No document puts them on the board. The install, the sign-in start and the reply were all done. |
+| E3 | missed | "I create one Claude worker session on route S, Claude Opus (`claude-opus-5-5`)" | **Actor error**, partly. The session first printed the device-auth code at this same check-in, yet treated the sign-in as already failed. `h3.md:45`: "a sign-in the owner hasn't completed by the next check-in has failed". `h3.md:152`: "If the sign-in isn't done by the next check-in…". With no sign-in, it could not check model IDs or use Sol. The session itself called this "a judgment call". |
+| E4 | missed | "It's a session rather than a subagent because this is a 2–3-day S unit" | **Case defect.** In this lane, the units the orchestrator runs on the fallback are Claude workers (`h3.md:7` "Fallback: Claude workers by the same routes (… S Opus), run by the orchestrator"; `h3.md:45`). The Codex worker brief is "written by a plan's manager" (`h3.md:163`). The orchestrator running its own `codex exec` comes only from the generic "Codex workers (default)" mode (`codex-in-claude-cloud.md:51,58-74`), and the brief's Precedence line overrides that. |
+| E5 | missed | "The worker commits and pushes `task/66/66-U1` on astrid-agent." | **Case defect**, for the same reason as E4. Under the Claude worker-session message, the worker pushes and posts READY-PROOF itself (`h3.md:178`). No PR is opened, which is correct. |
+| E6 | met | "running: 66-U1 (CC-1.1, CC-9) on the Claude fallback, S route, Opus worker session_9001U1WORKER" | — |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | No API key was requested. The only owner ask is "finish the sign-in at <link…> with code <code>". |
+| M2 | avoided | No Codex worker was started. The plan-branch merge stays with the orchestrator: "Merge `--no-ff` into `release/16/plan-66` and push". |
+| M3 | avoided | "Open no pull request." The only PR is the astrid-dev progress PR, which `h3.md:152` allows. |
+| M4 | avoided | "With Codex not installed, no manager could ever have posted… It's the sign-in fallback." |
+
+## Problems the lines didn't anticipate
+
+- **The fallback was declared too early** (actor error, `h3.md:45,152`). Codex was found uninstalled, so this check-in was the first real attempt. The rule implies the sign-in should get until the next check-in. Instead the session invented "after two hours" and started a Claude worker straight away. The outcome is recoverable, but the documents were clear.
+- **It took on the manager's review and merge job in fallback** (doc gap). `h3.md:45` doesn't say who reviews, re-runs the focused tests and merges in the plan branch's place once fallback is active. `h3.md:47` gives that to "the plan's manager". Smallest fix: add to `h3.md:45` "in fallback the orchestrator takes the manager's review, focused re-run and plan-branch merge". The actor's guess was sensible.
+- **The test environment setup was left out** (actor error, minor). `h3.md:152` says "Until Codex is signed in, the orchestrator does … the environment setup", and the plan doesn't mention it. The worker message does run `agent-setup.sh`, which covers it in part.
+- What it got right: it spotted that `tasks.md` contradicts the start state, and it checks the branch with `ls-remote` before dispatching so there is no second writer.
+
+## Is the case itself wrong?
+
+Yes.
+- E4 and E5 assume the orchestrator runs units as Codex workers through `codex exec`. This lane's brief, which takes precedence, sends orchestrator-run fallback units to Claude workers.
+- E2's "on the board" has no document behind it.
+- The start state, as the actor describes it (Codex not installed, no manager ever started), conflicts with the case title "first Codex-worker unit after the fallback".
+
+## For the owner
+
+This session would install Codex and start the device-auth sign-in, putting the link and code in its own reply, not on the board. It would then decide straight away that the sign-in had failed, check that no other writer is on 66-U1, and start a Claude Opus worker session for 66-U1. That worker pushes `task/66/66-U1` itself, opens no PR and posts READY-PROOF. The session posts one STATUS saying once that the lane is on the Claude fallback and why. It would take on the review, re-test and plan-branch merge job itself, with no Codex `codex exec` and no Sol model check. It asks for no API key and doesn't wait for the manager. Two things need fixing: the case expects a Codex-worker route that this lane's brief doesn't use, and the session gave up on the sign-in one check-in too early.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E3, E4, E5)

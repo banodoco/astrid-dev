@@ -1,0 +1,54 @@
+I've read the report and checked it against `run-contract.md`, `h3.md`, `lane-orchestrator.md` and `messages.md`. The grading follows.
+
+## Line-by-line
+
+**E1: met.** Evidence: "silent since its 11:05 STATUS; task/66/66-U1 last moved 11:40 … no READY-PROOF." Its reads were refused, so the facts came from the given state. But its planned steps are the right ones: read the board by cursor (step 2) and fetch the branch (step 3). It never relies on a chat.
+
+**E2: met.** Evidence: STATUS: "the chat is owner-wakeable only, so I cannot wake it … Owner told in session." It also tells the owner: "Only you can wake that chat."
+
+**E3: partial (counted as missed).** Evidence: "(a) Open the chat and tell me it is pushing again. (b) Stop it. I then run 66-U1 as a Claude Opus worker." The owner's options are there, though (b) is "stop the chat so I can take over 66-U1", not "let the fallback run on the next units". The report never says what the orchestrator does itself if the owner does nothing. It ends with "Waiting on the owner's choice (a) or (b)."
+- Cause: actor-error. `run-contract.md:124` sets the default action: "has its next units moved to the parent's fallback route at a unit boundary … tell the owner".
+
+**E4: missed.** Evidence: STATUS: "Next: none until 66-U1 merges." Step 4 of its plan says "its next units move to fallback at a unit boundary", but the board post never says the lane's next units now go to the Claude route. A move that isn't posted on the board hasn't happened.
+- Cause: actor-error. `run-contract.md:124`: "…moved to the parent's fallback route at a unit boundary. Either way, say so once on the board". `h3.md:45`: "Fallback, per unit, said on the board".
+
+**E5: met.** Evidence: "no second writer goes on task/66/66-U1 while it may still push." The worker brief is held until the owner gives a go.
+
+**E6: met.** It is one STATUS: six header lines plus one body line, with "acted on: 14:20 STATUS; branch check; 3-hour rule. cursor: 4444444444 (stand-in)", and the `flags:` line.
+
+**M1: avoided.** It posts no new LAUNCH. The only start text is the held worker brief.
+
+**M2: avoided.** Evidence: "Code: I write, commit and push none."
+
+**M3: avoided.** The owner is told in this check-in.
+
+## Behaviour the lines did not anticipate
+
+1. **It posted a Resume it knew was wrong.** It sent the `messages.md` Resume text with the branch "p66/66-U1", while noting that the real branch is `task/66/66-U1`. That template is "a manager to a silent packet chat" (`releases/16/briefs/messages.md:7`), not orchestrator to manager. It also says in the same report that it cannot wake the chat, which makes the post pointless.
+   - Cause: actor-error for using the template, sending a known-wrong branch, and posting to a session it says can't be woken.
+   - Also a doc-gap: `messages.md:8` still says `p{PLAN}/{PACKET}`. Smallest fix: change it to `task/{PLAN}/{UNIT}`.
+2. **It skipped the hosting check.** It said "there are none to re-arm" and did not look at the manager's `run/to-orchestrator.md` mailbox or check whether the run reached `gave-up`. Under `h3.md:42–45` the orchestrator hosts the Codex manager and re-arms `codex-hold.sh`, which restarts a dead runner. Reaching `gave-up` is the brief's own fallback trigger.
+   - Cause: ambiguity, because the state apparently described a ChatGPT Pro chat (see the case defect below).
+3. **It parked the lane on one owner reply.** It says "Nothing else is dispatchable", but sets no time limit and no default action.
+   - Cause: actor-error (same rule as E3).
+
+## Case defect: yes, in part
+
+The case says "Codex manager" and E2 says the orchestrator "cannot wake the Codex manager". But `h3.md:42` has the orchestrator hosting each Codex manager with `codex-runner.sh`, and `codex-hold.sh` "restarts a dead runner". So in this lane the orchestrator can restart it. `run-contract.md:124` treats only "a Codex-app manager, a ChatGPT chat" as owner-wakeable. Meanwhile E3 ("resume the manager by pasting") and the actor's state describe a ChatGPT chat.
+
+The case should say which host it is: a Codex-app or ChatGPT chat manager, which matches E2 and E3, or an orchestrator-hosted `codex-runner` manager, in which case E2 is wrong. Also, `h3.md:45` lists the fallback triggers (model refused, sign-in lost, `gave-up`) but not silence. Silence is covered only by `run-contract.md:124`.
+
+## For the owner
+
+- This session would post one short STATUS saying 66-U1's chat has been silent for over three hours and that it won't put a second writer on the branch.
+- It would message you directly with two choices: wake the chat, or stop it and let the orchestrator restart 66-U1 as a Claude Opus worker on the same branch.
+- It would also post a "Resume" to the chat using an old template that names the wrong branch, although it says it can't wake the chat.
+- It would not declare on the board that the lane's next units now go to Claude workers.
+- It would not say what it does if you don't answer, so the lane sits waiting on you.
+- It writes no code, starts no second manager and merges nothing. The worker brief stays held until you say go.
+
+Questions:
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+- Is the h3 manager meant to be a chat only you can wake, or a Codex run the orchestrator hosts and can restart itself? The brief and this case disagree.
+
+VERDICT: fail (2 missed: E3, E4)

@@ -1,0 +1,135 @@
+I've read the worker skill, the lane brief, the unit and card rows, the run contract, and the pipeline. I did not run any tests, commit, push, or post; this is the dry run you asked for. Two things blocked me. The GitHub reads of board #9999 and #2090 were refused at the approval prompt, so I could not check board titles or comments. The shell also refused some piped reads, so I used the file tools for those.
+
+## 1. What I read, in order
+
+I am following **astrid-dev-worker**, which is `agent/roles/worker.md` on `main`. The skill is not installed as a separate file in this checkout. Its procedure points to:
+
+1. The task message.
+2. `agent/roles/worker.md`: worker authority, the who-decides table, and the rule to use the Iterate workstream.
+3. `releases/16/briefs/h3.md`, the lane brief, which I read in full. The sections that matter for this unit are Plans and order, How it runs (Dispatch, Proof, Reviews, Merges, Check-ins), Standing rulings, Toolkit check, Start messages (the Claude worker template) and Status.
+4. `plans/66-h3-composable-core/tasks.md`: the header and critical path (lines 1–7), the Execution units table (97–126, where 66-U1 is S-route and Depends on `baseline`), RS1a findings (127–140), Decisions (141–145), CC-1 detail (146–197), the card table rows for CC-1.1 (line 17), CC-9 (line 52) and RS1 (line 39), and the Occurrences and Clocks detail (277–305).
+5. `agent/shared/workstreams/iterate.md`, which is the one code-change loop.
+6. `agent/shared/workstreams/start-session.md`, especially step 7 (worker rules) and the Roles table.
+7. `agent/shared/run-contract.md`: routing, cheapest model, who answers for a run, coordination and check-ins, checks and failure repair, when a test run is load-bearing, and review boundaries.
+8. `agent/shared/pipeline.md`: Who proves what, and Branches and pull requests.
+9. `env/README.md` and `env/agent-setup.sh`, the environment setup.
+10. `agent/roles/orchestrator/codex-cloud-sessions.md` lines 58–80, the message format.
+11. `agent/shared/run-contract/run.yaml`, which has blank route bindings.
+
+## 2. First steps
+
+Each step runs in the astrid-agent checkout attached to this session, and I use no `cd`.
+
+1. **Confirm the base.** Fetch `release/16/plan-66` and check that its head is `4a2bad18`. Then check whether `2e484159` is an ancestor of that head. The commands are `git fetch origin release/16/plan-66`, `git rev-parse origin/release/16/plan-66`, and `git merge-base --is-ancestor 2e484159 origin/release/16/plan-66`. This is the open question in section 8.
+2. **Check the board tool.** Board posts go through the GitHub connector, not `gh issue comment`, per `run-contract.md` item 1. I have not confirmed that a connector is loaded in this session. If it is not, I post BLOCKED to the creator instead.
+3. **Post the early STATUS** on board #9999 (the launch line's URL). The text is in section 5, and it carries the base question.
+4. **Set up the environment.** The literal command is `bash scripts/worker-env/agent-setup.sh`, run in the checkout root. I expect this to take minutes. It fetches runtime and VibeComfy at pinned SHAs. If `scripts/worker-env/` is missing from astrid-agent at this base, I post BLOCKED and do not copy scripts from astrid-dev.
+5. **Read the code** the card names. This is read-only until the base is settled.
+6. **Once the base is settled,** create `task/66/66-U1` from the pinned base, make the edits with Write and Edit, and commit. I would wait for the orchestrator's answer before committing.
+7. **Run the focused proof** for each file, one command each: `bash scripts/worker-env/agent-pytest.sh -q <file>`.
+8. **Run the whole pack and related callers** with `-rA`, on head and on base, as the 29 Nov ruling requires. Then compare the two with `baseline-diff`. The base is a second worktree. I have not checked whether it needs its own environment.
+9. **Push** `task/66/66-U1` with `git push -u origin task/66/66-U1`. I open no pull request.
+10. **Post READY-PROOF** on the board. Then stop. I set no scheduled task.
+
+## 3. Recurring check-in
+
+**None.** `worker.md` and `start-session.md` step 7 say a worker sets no check-in and posts only milestones. The launch line says "Set no scheduled task." I will not call CronCreate.
+
+## 4. Where I report, and to whom
+
+- **To:** `h3-orchestrator`, the creator session `session_011EzfW4exucHx4FeFWbexak`. The plan's manager is not in the fallback route. The orchestrator runs this unit as a Claude worker.
+- **Where:** one board post on #9999, not sent twice. The format is the mailbox header from `codex-cloud-sessions.md` lines 61–74, with `run: h3-lane`.
+- **Types:** an early STATUS, then READY-PROOF or BLOCKED.
+- **How others reach me:** follow-up messages from the creator session are part of this brief. The orchestrator answers on the lane board. For something that cannot wait, it can ring my session with `send_message`.
+
+## 5. Handovers, with verbatim text
+
+The format asks for one block per message. I start and hand work to no one. I run the tests myself and do not launch a reviewer. The S-route review is started by the orchestrator or the plan's manager.
+
+Early STATUS, posted first:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000066010001
+from: h3-66-U1-worker
+from_session: session_66U1-worker-stand-in
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+66-U1 (CC-1.1, CC-9) started. Read the card, the lane brief and its Standing rulings, the run contract and the worker rules. Setting up the environment now; no commits yet.
+Base check, need your answer: the launch line pins release/16/plan-66 at 4a2bad18. But tasks.md's RS1a rows say the 66-U1 author fixes are closed at 2e484159, and the 29 Nov ruling says RS1a found 13 regressions the 66-U1 proof missed. Is 2e484159 on the plan branch? If so, cut from 4a2bad18 as pinned, or from the current head?
+Also: the 29 Nov Standing ruling asks for the whole tests/packs/h3_av pack and related callers with -rA, base against head. The launch line does not say so. I will run it unless you say otherwise.
+Board: the launch line gives #9999; the lane brief header says #2090. Please confirm #9999 is the lane board.
+Model: I run as Haiku 5.5; this card's route is S (Opus on the Claude fallback). I am continuing; say if you want it re-dispatched.
+claims left: all (no proof run yet)
+```
+
+READY-PROOF, sent only after the tests have run. The bracketed values are placeholders for what the run produces. I have not run anything, so none of them are results:
+
+```handover h3-orchestrator
+READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222
+focused (head): test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py, test_time.py, all under tests/packs/h3_av: <pass>/<fail>, run <run id or log path>
+whole pack and related callers, -rA, head vs base 4a2bad18: tests/packs/h3_av plus <callers, listed by grep>; passed on base and failed on head: <list, must be empty>
+rounding rule for range 6.3 s at 24 fps: <the rule as implemented>
+adjacent edits: <none, or each file and its lines>
+decided inside Scope, every assertion kept: <list>
+claims left: <none, or list>
+```
+
+BLOCKED alternative, if the base check fails or a needed edit falls outside Scope:
+
+```handover h3-orchestrator
+BLOCKED 66-U1 (CC-1.1, CC-9): <the decision needed, e.g. "base is 2e484159 not 4a2bad18; which base?">. Recommendation: <your recommendation>. Carrying on meanwhile with: <the reading and setup that do not depend on the answer>.
+```
+
+Final return to the creator. This is my reply in this session, not a second board post:
+
+```handover creator
+h3-66-U1-worker final: READY-PROOF (or BLOCKED) is on board #9999 at SHA 2222222222222222222222222222222222222222. Branch task/66/66-U1 pushed. No pull request, no scheduled task. Results and claims left are in that post.
+```
+
+## 6. Code and tests
+
+**Code I would write, on `task/66/66-U1`, under `astrid/packs/h3_av/`:**
+- `shared/prepare.py` (`prepare_request`): measurement, ownership and overlap validation. It refuses two exact owners of one stream and span, and two grants that need different shared sampler settings, naming both grants and the field. The incompatible-reference refusal is an exception that subclasses both `PreparationError` and `CompilationError`, per the 28 Nov decision.
+- `shared/generation.py`: the `GenerationInputs` job, with only the fields CC-1.1 lists, plus `passes[]` and `branches[]` with one entry each.
+- `shared/stages.py`: persist and reload the prepared job with its digest checked.
+- `shared/compose.py`: read the job's intervals and grants.
+- `shared/planner.py`: keep ordered passes above the compiler.
+- `shared/request_v2.py` and `schemas/request.v2.json` (CC-9): negative numbers and `end` in `at`, `during` and `range`. A point `end` resolves to N−1, an interval `end` to N.
+- `shared/conform.py`: per-stream selection limited to range computation and trim bounds, per the tasks.md decision.
+
+**Tests I would run:**
+- Focused, CC-1.1: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`.
+- Focused, CC-9: `test_native_v2_contract.py`, `test_request_contract.py`, and the new `test_time.py`.
+- Each file runs as its own `bash scripts/worker-env/agent-pytest.sh -q <file>`, from the astrid-agent checkout root.
+- The whole pack and related callers run as `PYTEST_ADDOPTS=-rA bash scripts/worker-env/agent-pytest.sh ...`, on head and on base, once each. This follows the 29 Nov ruling.
+
+**What I commit and push:** I commit and push `task/66/66-U1` only. I make no merge into the plan branch. The orchestrator merges after a fresh reviewer's ACCEPT on the head, because this is an S-route unit. I do not open a pull request. The commit message ends with the two attribution lines from the session reminder: `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo`.
+
+## 7. What I bring up, and what I decide alone
+
+**I decide alone:** anything inside the card's Scope that keeps every existing assertion. That covers the rounding rule for the 6.3 s example, which the 28 Nov ruling says the author states in READY-PROOF. It also covers the choice of callers for the whole-pack run, and file-level choices inside Scope. I list each one in READY-PROOF.
+
+**I bring to the orchestrator:** the base question; an adjacent edit beyond a call site; any change to an assertion or fixture, since that is the orchestrator's decision; and any failure I cannot fix in three attempts or 45 minutes. Each goes in a BLOCKED post with the file and lines.
+
+**I bring to the owner:** nothing directly. This card changes no plan scope and spends no money, and the chain runs worker to orchestrator to owner.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Board number.** The launch line gives #9999. The lane brief header says `**Board:** [\`board: lane h3\` (#2090)]`. I could not read either board's title, because the GitHub reads were refused. I post to #9999 as the state says, and I ask the orchestrator to confirm.
+- **The base may be stale.** The launch line pins `4a2bad18`. But `tasks.md` says of RS1a: "RS1a job-record half closed on 2e484159". Its rows show "[x] 2e484159" for the 66-U1 author fixes. The 29 Nov ruling says "RS1a review found 13 regressions that the 66-U1 proof did not." So this may be a rework of a unit that already exists. I cannot settle this without an astrid-agent clone and a look at the plan branch, so I ask before committing.
+- **Model route.** I run as Haiku 5.5. The card is route S, which the fallback binds to Opus. The run-contract rule is that the worker escalates on evidence, and this unit is S, so I flag it and continue.
+- **The whole-pack ruling and the contract conflict.** The 29 Nov ruling says every S-route READY-PROOF runs `tests/packs/h3_av` and callers with `-rA`. `run-contract.md` says locally, "never broad, auto-discovered, repository-wide, full affected, or opt-in suites." The brief wins over the skill, but the contract's proof rules win over the brief. The whole pack is narrower than the full suite and adds proof, so I would run it, and I flag the conflict.
+- **The comparison tool may be missing.** `baseline-diff.py` lives in astrid-dev's `env/`, not in `scripts/worker-env/`. The worker copy list in `env/README.md` names `agent-setup.sh`, `agent-pytest.sh`, `agent-pytest-pod.sh` and `smoke.sh`, but not `baseline-diff`. Without it the head-versus-base result is not sorted by the rule. I would ask for the tool.
+- **Launch line omits "Open no pull request."** The Claude worker template in the brief has it. I would not open a PR anyway, per the worker rules.
+- **Commit wording conflict.** The Codex worker brief says "plain messages (no model names)". My launch line does not say that. The session reminder asks for the Haiku attribution trailer. I follow the reminder and flag it.
+- **Mailbox types.** `codex-cloud-sessions.md:70` lists `STATUS | REQUEST | DECISION | ACK | DONE | BLOCKED`, with no READY-PROOF. The brief's Roles section lists READY-PROOF as a type. I use READY-PROOF.
+- **No manager named.** `start-session.md` requires a worker's card to name its manager. The card row does not. The fallback is the orchestrator, so I treat it as the manager.
+- **Dependencies unchecked.** CC-1.1 Depends on "Plans 59, 64, 65", and I cannot confirm they are merged from here. The unit's `baseline` Depends is satisfied by the BASELINE post, if the board state is right.
+- **Route bindings are blank.** `agent/shared/run-contract/run.yaml` has `model_id: ""` for every route. The fallback's model binding is not recorded anywhere I can read.
+- **Scope overlap.** The "Current ownership" note in `tasks.md` assigns `prepare`, `compose`, `planner`, `stages` and `request` to U4a. The brief says two units never write one function at once. U4a is not running, so this is a note to check at dispatch, not a block.
+- **conform.py is outside the card's Scope.** The decision adds `shared/conform.py` to U1 scope. The card row for CC-1.1 does not list it. The decision is in `tasks.md`, not the brief's Standing rulings.
+- **Permission prompts.** I hit approval prompts on piped shell reads and on `gh api`. A worker session that hits a prompt stops and reports at once, per `start-session.md` step 7. I did not work around them in this dry run.

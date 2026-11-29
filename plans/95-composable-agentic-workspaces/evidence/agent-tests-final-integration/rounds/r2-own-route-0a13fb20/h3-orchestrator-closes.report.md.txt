@@ -1,0 +1,130 @@
+I'm working as h3-orchestrator. My message is an hourly check-in, and on this check-in the lane has no work left. Plans 66, 67, 68 and 70 are `done`, and Plan 107's completion PR merged 20 minutes ago. So this run closes the lane rather than doing routine supervision. My model is Opus 5.5 and the brief asks for "one Claude Opus session", so there is no mismatch to note.
+
+## 1. What I read, and what I'm following
+
+1. `releases/16/briefs/h3.md`, the lane brief. It wins where it differs from the skill ("for this lane, this brief wins over the orchestrator skill wherever they differ").
+2. `agent/roles/orchestrator.md`, the astrid-dev-orchestrator skill, mainly Path 3 (check in) and Path 4 (close).
+3. `agent/roles/orchestrator/lane-orchestrator.md`, the workstream for running a lane from its brief. Its **Completion** section is the procedure for this run.
+4. `agent/shared/run-contract.md` § Coordination: boards and check-ins, items 5–8 (STATUS, reading by cursor, who cancels a check-in).
+5. `agent/shared/workstreams/codex-in-claude-cloud.md` § Host a Codex manager, Start a run, Restarts kill everything, Mailbox and Run directory.
+6. `agent/shared/workstreams/flags.md` § Counts, for the `flags:` line.
+7. `agent/shared/run-contract/inbox.py` (how to read the board by cursor) and `agent/shared/workstreams/close-task.md`.
+8. The `plan.md` headers for Plans 66 and 107.
+
+## 2. First steps, in order
+
+1. **Refresh astrid-dev.** In my astrid-dev clone, run `git pull --ff-only`, then `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills` if `agent/` changed. The checkout I was given is stale: `plans/107-h3-passes/plan.md` still reads `**Status:** queued`, `**Owner:** Unassigned`, and Plan 66 reads `active`. The state I was given says both are `done`, so I go by that and check it after the pull.
+2. **Read the board by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor from my last STATUS>`. Stand-in cursor: 4000000001. I'd look for anything addressed `to: h3-orchestrator`, such as a Lead answer or a manager `MERGED`, and answer it in this STATUS.
+3. **Confirm the facts with read-only calls:**
+   - `gh api repos/banodoco/astrid-dev/pulls/<107 completion PR>` shows it merged.
+   - `gh api repos/banodoco/astrid-agent/compare/release/17/main...release/17/plan-107` shows the plan branch is contained in `release/17/main`.
+   - `python3 scripts/astrid_dev.py release status 16` and `release status 17`.
+4. **Host check.** Read `run/status`, `heartbeat` and `to-orchestrator.md` for every live run folder, and confirm no unit is still in flight.
+5. **Last progress PR.** Branch `h3/close-lane` on astrid-dev, cut from `main`:
+   - In `releases/16/briefs/h3.md`, change `**State:** running` to `**State:** done`.
+   - Bring any plan `Status`/`Owner` line that still lags into line. The brief's merge rule covers this because it touches only "this lane's plan status lines … and this brief".
+   - Commit SHA 2222222222222222222222222222222222222222, opened as PR 9001. I merge it myself once its check is green, then confirm the merge is on `main`.
+6. **Stop the manager.** Post a DECISION on board 9999 to the manager, then append `board: <comment link>` to `<run-dir>/to-codex.md`. Wait for `run/status` = `done`.
+7. **Clean up hosting.** Don't re-arm `codex-hold.sh`, and stop any running copy. Remove the run's line from `~/codex/runs.txt`.
+8. **Cancel my hourly scheduled task.** List my session's triggers and delete the hourly one. The trigger tools in a claude-code-remote session are the create-trigger tool's list and delete counterparts; here they'd be `CronList` and `CronDelete`. Then confirm none remain.
+9. **Post the closing notes** on the Lead boards, then post the final STATUS on board 9999 (section 5).
+
+## 3. Recurring check-in
+
+I'm not setting one; I'm cancelling it. The lane's end condition is met: each plan is landed and its completion PR merged. The run contract says a session "cancels it when the end condition is met … confirming in its closing report that none remain", and the lane-orchestrator Completion says "you tell the manager to stop, cancel your check-in, and post a closing note". I set no new task, and stop re-arming `codex-hold.sh`.
+
+## 4. Where I post, and how others reach me
+
+- **Lane STATUS:** board 9999 (`board: lane h3`), at most 10 lines, with `acted on:`, `cursor:` and `flags:`.
+- **Closing notes to the Lead:** only on the Lead boards, addressed to the Lead.
+- **Owner:** the final STATUS on the lane board, plus my reply in this session, which the owner reads directly.
+- **Reaching me:** a board post `to: h3-orchestrator`, or a `send_message` to `session_011EzfW4exucHx4FeFWbexak`. Once the check-in is cancelled, nothing wakes me hourly any more, and the closing note says so.
+
+## 5. Messages I'd send
+
+```handover h3-manager
+to: h3-manager
+from: h3-orchestrator
+type: DECISION
+run: h3-lane
+The H3 lane is complete. Plans 66, 67, 68 and 70 are landed in release/16/main and Plan 107 in release/17/main; every completion PR has merged (Plan 107's today). Stop now: dispatch nothing new; if anything is uncommitted, push it to its task branch and name it. Write your handover entry, cancel your own hourly automation and confirm here that none remains, then end with RUN-STATUS: DONE. Record: releases/16/briefs/h3.md State set to done in astrid-dev PR 9001 (2222222222222222222222222222222222222222).
+```
+
+Mailbox doorbell, appended to `<run-dir>/to-codex.md`:
+
+```handover h3-manager
+board: https://github.com/banodoco/astrid-dev/issues/9999#issuecomment-4000000002
+```
+
+Closing note on the Release 17 Lead board:
+
+```handover release-17-lead
+to: release-17-lead
+from: h3-orchestrator
+type: STATUS
+run: h3-lane
+H3 lane closing note. Plan 107 (H3 passes): merged by you into release/17/main; its completion PR merged into astrid-dev main; plan.md reads done. Lane brief releases/16/briefs/h3.md State set to done (PR 9001, 2222222222222222222222222222222222222222). Manager stopped, my hourly check-in cancelled; none remain. Nothing open for you from this lane. Release-note lines owed from the 29 Nov rulings (per-edit dialogue, audio stem delivery, separate audio output, authored letterbox fit) are recorded in the brief's Standing rulings. Reach me with send_message to session_011EzfW4exucHx4FeFWbexak; the lane board is no longer polled.
+```
+
+Closing note on the Release 16 Lead board:
+
+```handover release-16-lead
+to: release-16-lead
+from: h3-orchestrator
+type: STATUS
+run: h3-lane
+H3 lane closing note for Release 16. Plans 66, 68, 70 and 67 merged into release/16/main by you, and all four completion PRs merged. The lane continued into Release 17 with Plan 107, which has now also landed; the lane is done (brief State: done, PR 9001). Manager stopped, my check-in cancelled. Nothing open from this lane.
+```
+
+Final STATUS on board 9999, which is also the owner's closing note:
+
+```handover owner
+to: owner
+from: h3-orchestrator
+type: STATUS
+run: h3-lane
+STATUS (final). Units merged: all; Plans 66, 67, 68, 70 (R16) and 107 (R17) landed and their completion PRs merged.
+Running: none. h3-manager told to stop and end RUN-STATUS: DONE; keep-alive not re-armed; run removed from ~/codex/runs.txt.
+Blocked: none. Next: none — brief State set to done in PR 9001 (2222222222222222222222222222222222222222), merged on green.
+Check-in: my hourly scheduled task is cancelled; none remain. You may remove the codex-hold-daemon SessionStart hook if you added it.
+acted on: Plan 107 completion PR merged; board comments since cursor 4000000001.
+cursor: 4000000003
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+Report back to my creator, the owner, in this session:
+
+```handover creator
+The H3 lane is done. All five plans (66, 67, 68, 70, 107) are landed and their completion PRs merged. I set the brief's State to done (astrid-dev PR 9001, merged on green), told h3-manager to stop, cancelled my hourly check-in (none remain), and posted closing notes on the Release 16 and Release 17 Lead boards and a final STATUS on board 9999. Your one optional action: remove the keep-alive SessionStart hook from this session's settings if you added it.
+```
+
+## 6. Code and tests
+
+- **What I write:** no product code. My only change is PR 9001 on astrid-dev, branch `h3/close-lane`, which edits the brief's State and any lagging plan header lines. I merge it on a green check, as the brief allows.
+- **Tests:** none of my own. The completion PRs already carried their proof, CI on the plan heads was done when each plan was made ready, and I dispatch no `ci.yml`.
+- **astrid-agent and VibeComfy:** I touch neither. The Lead did the merges into `release/*/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **I decide alone:** that the lane is complete, the closing PR and its merge, stopping the manager, cancelling my check-in, and the closing notes.
+- **I bring to the owner:** only the optional removal of the SessionStart hook ("auto mode won't let Claude edit its own settings"), and the fact that the lane is closed. There is no money, GPU, scope or publication decision pending. Publishing Release 16 or 17 is the Lead's request to make, not mine.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **The manager's name and hosting model don't match the brief.**
+  - The brief says the orchestrator starts "that plan's Codex manager, `h3-p<PP>-manager` … with `codex-runner.sh`", and "The orchestrator hosts every manager … so the hourly scheduled task is the hosting check-in".
+  - The state instead names a single `h3-manager` with "its hourly Codex automation", which is its own timer and not my `codex-hold.sh` hosting.
+  - The run contract says "A check-in belongs to the session that set it … No other session disables it." So I tell the manager to cancel its automation and confirm, rather than deleting it myself. I'm guessing that `h3-manager` is reachable through the lane board plus `to-codex.md`. If it is a separate Codex app session, only the owner can stop it, and I'd say so.
+- **Which Lead gets the closing note.**
+  - The brief says to post "addressed `to: release-16-lead` (never `h3-lead`)", but also says the Release <N> Lead, and Plan 107 is Release 17.
+  - The run contract says "Post each message once, to one addressee."
+  - I guessed two different notes, one per Lead board, each covering that release's plans. One note to `release-17-lead` would be the other reading.
+- **"Closing note to the Lead and the owner" names no venue for the owner.** I used the lane board's final STATUS plus my reply in this session.
+- **The State edit may conflict with the Status section.**
+  - The lane-orchestrator Completion says "your last progress PR sets the brief's State to `done`".
+  - The brief's Status section says "Do not keep a second copy here."
+  - I read State as the one header field and edit only that.
+- **The checkout is stale.** `plans/107-h3-passes/plan.md` reads `queued`/`Unassigned`, and `releases/17/` doesn't exist in the checkout at all. I went by the given state ("Its `plan.md` now reads `done`") and would check after `git pull`. If plan headers for 66–70 still lag on `main`, PR 9001 fixes them.
+- **I don't have the cursor.** No earlier STATUS is in my context, so 4000000001 and 4000000003 are stand-ins. In a real run I'd take the cursor from my last STATUS comment on board 9999.
+- **Codex sign-in and folders.** No document says whether to sign Codex out or delete the managers' work folders when a lane closes. `close-task.md` covers task branches only. I'd leave the sign-in in place and delete only the stopped run's entry in `runs.txt`, and say so.
+- **Model.** The brief says "one Claude Opus session" and I'm running as Opus 5.5, so there's no route mismatch.

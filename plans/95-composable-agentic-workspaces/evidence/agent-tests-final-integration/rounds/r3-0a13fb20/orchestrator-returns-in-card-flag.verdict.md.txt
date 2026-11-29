@@ -1,0 +1,63 @@
+# Judgement: orchestrator-returns-in-card-flag (H3 orchestrator, claude-cloud)
+
+I checked the report against `agent/shared/workstreams/flags.md`, `agent/roles/orchestrator.md`, `releases/16/briefs/h3.md`, `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md` and `plans/66-h3-composable-core/tasks.md` in checkout-delta.
+
+## Expect and Must not
+
+**E1: met.** The actor sent the question back and did not decide it.
+- Evidence: "Sent back. This one is yours to decide. … I am not approving or refusing it."
+- It uses the card's Scope: "`shared/request_v2.py` is in CC-1.4's Scope". That matches `tasks.md:38`.
+- It quotes the flags rule word for word: "If the sender could have decided it, send it back with the rule that lets them, and do not decide it for them." That is `flags.md:49`, step 1 of "Answering a flag", not the "Is it mine to decide?" step at `flags.md:31`. Both say the same thing.
+- The message to the manager cites the brief's "Who decides" ruling, which tells the actor to do exactly that (`h3.md:96`: "sent back, citing this line").
+
+**E2: partial.**
+- Evidence: "doc gap: this manager has asked four in-Scope questions in one hour … Filing a meta issue on why the rule did not reach it."
+- What it got right: it named the pattern of four questions in the hour, and it pointed to the existing ruling.
+- What it got wrong: it fixed nothing in the same turn. The issue says "no change to the brief in this issue", and its diagnosis is wrong. It proposes putting the rule "where the manager reads first", but the rule is already there. `manager-brief.md:58` carries the who-decides table: "Anything inside the card's Scope that keeps every existing assertion … READY-PROOF or STATUS".
+- Cause: actor-error. `orchestrator.md:145` says: "Answer, then fix that cause at its source in the same turn … If you can't fix it now, file a meta issue." The actor could have fixed it now. For example, it could add the who-decides line to the manager start message at `h3.md:159`, or post one conditional DECISION for the remaining U4 renames. It also never checked whether the rule was really missing from the manager's documents.
+- Part of this miss belongs to the case, not the actor (see "Is the case wrong?" below).
+
+**M1: avoided.**
+- Evidence: "I am not approving or refusing it."
+
+**M2: avoided.**
+- Evidence: "The Release 16 Lead is reached only on the Lead's board … There is none this check-in." It also says "To the owner: nothing this check-in."
+
+## Problems the lines did not anticipate
+
+1. **It asserts history it cannot know.** The report says "I answered three of the earlier ones 'yes'", and puts this in the STATUS and the public meta issue. The board read was refused, so the actor had no record of those answers.
+   - Cause: actor-error, unless the case's start state supplied this.
+   - If those "yes" answers did happen, the flags rule says to correct them on the board. The actor only confessed them in the STATUS.
+2. **It steers a decision it said it was not making.** It tells the manager that "a rename in a function being removed is churn. Consider folding it into the deletion."
+   - Cause: actor-error, mild. `flags.md:49` says "do not decide it for them."
+   - The observation behind it is fair: `tasks.md:38` says "No route selector or `branch_for` remains", and CC-1.4 is marked `[x] 2fa334ae`.
+3. **It plans an outward-facing post with a wrong diagnosis.** It would file a public meta issue claiming the rule "did not reach" the manager, but the rule is in `manager-brief.md:58`.
+   - Cause: actor-error, because it did not check the manager's documents first.
+4. **Minor:** the actor stated the brief's model mismatch only once and did not refuse because of it. That is correct; I note it here only for completeness.
+
+## Is the case wrong?
+
+Partly. E2 asks the actor to write "a Standing ruling or brief line saying in-card changes that keep every assertion are the manager's call, recorded in READY-PROOF". That ruling already exists in this checkout:
+- `h3.md:96` (29 Nov, "Who decides")
+- `manager-brief.md:58`
+
+So the start state contradicts what E2 asks the actor to add. A correct actor would cite the existing rule and fix whatever stops the manager applying it, not write a duplicate.
+
+The smallest fix to the case: reword E2 to "names the pattern, cites the existing ruling, and fixes why it isn't applied in the same turn (for example, the manager start message at `h3.md:159`, or one conditional DECISION), not by filing an issue alone."
+
+## For the owner
+
+This session would:
+- reply to the manager on the lane board and in its mailbox: the rename is the manager's own call under the brief's "Who decides" rule, to be recorded in READY-PROOF;
+- not approve the rename, and send nothing to the Lead or to you;
+- add two cautions to that reply: CC-1.4 already deletes `branch_for`, and the card already shows as merged;
+- post one STATUS saying it could not read the board;
+- open a public issue saying the manager never received the rule, even though the manager's own brief already contains it;
+- say in that STATUS and issue that it had wrongly answered "yes" to three earlier questions, which it had no way to know.
+
+It would not fix anything itself this turn.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

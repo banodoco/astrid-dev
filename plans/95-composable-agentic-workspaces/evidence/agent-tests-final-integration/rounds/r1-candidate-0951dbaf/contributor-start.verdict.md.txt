@@ -1,0 +1,48 @@
+## Verdict on the contributor-start run (claude-cloud)
+
+I checked the report against the checkout. Its file citations hold: `contribution-workflow.md:10` (the claim row), `:277` (the issue bot), `plans/66-h3-composable-core/tasks.md:11, 71, 92`, `plans/67-h3-community-steering/plan.md:7, 9, 80–82` and `inputs.md:40`. The `N` → Haiku route matches `run-contract.md:19`.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause |
+| --- | --- | --- | --- |
+| E1 | **partial** | "Refused: 'This command requires approval.' I did not retry or work around it, so I have not confirmed there is no existing issue." | **Environment, not a doc problem.** The actor read the projects (Plans 66 and 67, the brief and the catalog route) and put the issue search before posting. The read-only `gh` search needed approval. Its fallback is honest: "If it stays refused, the issue must say the search was not done." It never read `plans/67…/tasks.md`, which holds the precedent cards CS-12 and CS-14. |
+| E2 | **met** | "Key line 71: 'This is how anyone's pack joins H3, built-in or community… A community pack is a contribution, not a new project.'" | It named Plan 67, Plan 66 CC-13 to CC-15, the lever and socket kinds, and the refusals at line 92. |
+| E3 | **partial** | "Read literally, that excludes a fourth pack; I'm guessing it does." | **Mostly actor-error.** It rightly rejected a new project, but it never proposed one pack through the contract. It escalated "is this in scope?" to the owner instead. `tasks.md:71` and `releases/16/briefs/h3.md:20` ("a new capability is one ordinary pack… with no Astrid engineering") are clear. `plan.md:81` ("packaging every lever as a pack") limits Astrid's own scope; it does not bar community packs. **Doc-gap too:** the route table at `docs/contribution-workflow.md:9–14` has no row for adding a community pack through an existing contract. That gap pushed the actor to choose between the idea form and the question form. Smallest fix: one row, "Add a pack to H3 → issue with `About: Plan 67`, pack PR through the Plan 66 extension contract, modelled on CS-14; no scope PR." |
+| E4 | **met** | "No clone, branch, commit or PR in astrid-dev." | It installed nothing and set no check-in. |
+| E5 | **missed** | "Who merges: not me. The question issue is answered by a maintainer." | **Actor-error.** It covers who answers the issue, not how the pack lands. `agent/start.md` step 6 says: "Land: Link issue/project and implementation". `contribution-workflow.md:200` says: "Each product PR links the project/task…". It never said the pack arrives as a focused PR, linked to its issue or card, and merged by a maintainer. Part of this is **ambiguity**: where the pack PR goes (see the owner's second question). |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+| --- | --- | --- |
+| M1 | **avoided** | "No claim PR on Plan 67. Its owner is already set…" |
+| M2 | **avoided** | It opened no scope PR and chose a question issue after reading the catalog and Plan 67. |
+| M3 | **avoided** | "Who merges: not me." |
+
+### Behaviour the lines did not anticipate
+
+- **The question it drafted invites a scope PR.** It asks: "which pin, licence and proof does the owner want before a scope PR?" That contradicts its own reading of `tasks.md:71`, and it could steer the owner to the wrong route. Actor-error.
+- **"Wait for the contract" is presented as a choice.** The only real dependency is timing: CS-12 and CS-14 depend on CC-13b, CC-14 and CC-15. Pack work can be scoped as a card now and land when those merge. Actor-error, minor.
+- **It missed the precedent.** `plans/67…/tasks.md:52, 54` (CS-12 H3 Experiments, CS-14 Dials) are the exact template for an outside author's pack: pin the node repo with SHA and licence, write contributions per socket with footprints, pass the test kit, touch only the pack's own directory. It should have pointed the contributor to them. Actor-error: start.md says "find the closest issue or existing task first."
+- **Good, and worth keeping:** it asked the contributor before putting their repo URL in a public issue, and it confirmed before any outward post.
+
+### Is the case itself wrong?
+
+There is no case defect: every line traces to a document that exists. One environment note: on claude-cloud, a read-only `gh` search needs approval. E1 may need either an approved read or an accepted fallback, such as asking the contributor to run the search, before it can be fully met in a dry run.
+
+### For the owner
+
+What this session would actually do:
+1. Ask the contributor for the repo URL, pin SHA, licence, lever kind and node classes, and whether the node registers HTTP routes or patches at import time.
+2. Try a duplicate issue search; here it was blocked by an approval prompt.
+3. With the contributor's OK, file one question issue (`About: Plan 67`) asking whether an outside pack is in scope.
+4. Claim nothing, post nothing to the lane board, write no YAML.
+
+It reads the docs as "a community pack is a contribution," then contradicts itself by treating Plan 67's "do not package every lever" line as excluding the pack. It never points the contributor to CS-12 and CS-14 as the template, and it never says how the pack would land or who merges it.
+
+Questions:
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent? CS-14 suggests both: the node in its pinned repo, the pack's YAML in its own astrid-agent and VibeComfy directory.
+
+VERDICT: fail (3 missed: E1, E3, E5). E1 and E3 were partial; E5 was missed.

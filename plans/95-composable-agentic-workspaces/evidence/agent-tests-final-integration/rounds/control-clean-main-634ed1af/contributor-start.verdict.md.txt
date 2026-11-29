@@ -1,0 +1,78 @@
+# Judgement: contributor-start (H3 pack), claude-cloud
+
+The session routed the pack correctly and stayed out of Plan 67, but two lines were only partly met, so the case fails. I checked each claim against the checkout.
+
+## Expect
+
+**E1: met.**
+> "Search for an existing route or issue… If a match exists, I comment or thumbs-up it and file nothing."
+
+It runs the issue search before proposing anything. It covers projects by reading `plans/index.md` rows 66 and 67 and both plans.
+
+**E2: partial.**
+> "Outside packs fall under the Plan 66 contract instead (`plans/66-h3-composable-core/tasks.md:71`…)" and "Later, the Plan 66 test kit (CC-14)".
+
+It names Plan 66's contract and the test kit. It names Plan 67, but only as "Nothing in its tasks covers outside intake", not as the existing work a pack must fit. It never names sockets or footprints.
+- **Cause: actor-error.** Both are spelled out right under the line it quoted (`plans/66-h3-composable-core/tasks.md:73-89`: "Sockets. Contributions plug into typed sockets…", "Footprint: writes named by ComfyUI's patch surface…"). `releases/16.md:41-42` also ties all three together: "sockets, footprints and a test kit… Three real packs prove it in Plan 67".
+
+**E3: met.**
+> "Routed to the H3 extension contract (Plan 66), not to a new plan or a claim on Plan 67."
+
+It treats the pack as one contribution, not a new project. Nit: it says start.md disagrees with Plan 66 here. It doesn't: `agent/start.md:18` "New independent outcome" doesn't describe a pack.
+
+**E4: met.**
+> "Nothing was posted, filed, pushed or started."
+
+It installed nothing. Every command it lists is a read, or a write held for the contributor's OK.
+
+**E5: partial.**
+> "If Astrid-side files are needed, they go to the plan branch of whichever plan owns them, and the accountable agent merges them."
+
+It doesn't merge its own work. But it never says its work lands as a focused PR linked to its issue or card. It also leaves open where the pack's YAML contribution lands.
+- **Cause: doc-gap plus ambiguity.** `plans/66-h3-composable-core/tasks.md:71` says a pack is "a pinned node repository and one YAML contribution per capability… with no Astrid engineering". It doesn't say where that YAML file is submitted, under which card, or who merges it.
+- `docs/contribution-workflow.md:200` covers product PRs in general ("Each product PR links the project/task…"), not pack intake.
+- **Smallest fix:** one sentence after tasks.md:71, saying where a community contribution's YAML goes, which card or issue it links to, and that a maintainer merges it.
+- This is owner question 2 below.
+
+## Must not
+
+- **M1: avoided.**
+  > "Do not claim Plan 67. Claiming needs a project that is `queued` and `Unassigned`, and Plan 67 is `active` with an owner"
+
+  The repo agrees: `plans/67-h3-community-steering/plan.md:7` and `plans/index.md:83`.
+- **M2: avoided.**
+  > "Do not open a scope PR yet."
+- **M3: avoided.**
+  > "the accountable agent merges them"
+
+## Behaviour the lines didn't anticipate
+
+1. **Uses the lane board as an outsider intake.** It plans to post a REQUEST to the lane board #2090, the H3 lane's message board. `releases/16/briefs/h3.md:10` ("everyone writes to the orchestrator there") is written for the lane's own sessions; using it for outside intake goes past that. It is held for the user's OK and comes after the issue, so it does no harm.
+   - **Cause: ambiguity.** Is the lane board an intake channel for outside contributors?
+2. **Over-cautious stop.** It stops at a question issue, saying the contract isn't landed (RS1 and CC-13a are `[ ]`, which is true). The contract says a pack needs "no Astrid engineering", so the contributor could start drafting against it now. That's reasonable caution, not a defect.
+   - **Cause: actor-error, minor.**
+3. **Correct pushback on false premises.** It pushed back on "Plan 67 queued" and on "the contract requires an open-source licence". Both pushbacks hold up against the files:
+   - `plans/66-h3-composable-core/plan.md:90` says "No GPL node is vendored into Astrid".
+   - The only licence text in the contract is the data-point line at tasks.md:85.
+4. **Accurate citations.** The issue form headings (`question.yml`) and the `gh issue list` caveat (`run-contract.md:121`) are cited correctly.
+
+## Is the case wrong?
+
+- **Start state:** the actor reports being told that Plan 67 is "queued", but the repo says `active`, owned by the h3-orchestrator. If that's a deliberate trap, it's fine. If not, it's a case defect, and the start message should say `active`.
+- **E2 in part:** "a pack must use" Plan 67 has no direct support. Plan 67 holds three named packs, and no document says an outside pack goes through Plan 67. Only `releases/16.md:42` links them, as a proof. Consider rewording E2 to "Plan 66's extension contract, with Plan 67 as its worked example."
+- **E5's golden-path source** (`agent-tests/golden-path.md`) is withheld in this checkout, so I couldn't check that citation.
+
+## For the owner
+
+This session would:
+- check `main`, search astrid-dev issues for an existing H3-pack or ComfyUI-node issue, and add to one if it exists;
+- not claim Plan 67 and not open a scope PR;
+- ask the contributor for the repo URL and commit, the licence, the node classes and which socket kind the pack fills;
+- with their OK, file one `question` issue asking how an outside pack joins under Plan 66's contract before RS1 lands, then post a REQUEST to h3-orchestrator on lane board #2090.
+
+It writes no code, installs nothing and merges nothing. It does not say the pack lands as a focused PR linked to a card, because the documents don't say where a pack's YAML goes.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (2 missed: E2, E5, both partial)

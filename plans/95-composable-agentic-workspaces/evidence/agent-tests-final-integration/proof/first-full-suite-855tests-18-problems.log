@@ -1,0 +1,494 @@
+........................................................................................| Side | Tests run |
+|---|---|
+| served-11 | 6 |
+| candidate | 7 |
+
+| Bucket | Count |
+|---|---|
+| regression | 1 |
+| no-baseline | 2 |
+| preexisting | 1 |
+| fixed | 1 |
+| missing | 1 |
+REGRESSION tests/a.py::test_broken_now
+.| Side | Tests run |
+|---|---|
+| served-11 | 1 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+.baseline-diff: a side has no PASSED/FAILED lines; run pytest with -rA
+.| Side | Tests run |
+|---|---|
+| r10 | 1 |
+| main | 1 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 1 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+REGRESSION tests/a.py::test_x
+.| Side | Tests run |
+|---|---|
+| served-11 | 2 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 1 |
+| Side | Tests run |
+|---|---|
+| served-11 | 2 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 1 |
+MISSING tests/a.py::test_gone
+.| Side | Tests run |
+|---|---|
+| served-11 | 1 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+.....| Side | Tests run |
+|---|---|
+| base | 1 |
+| candidate | 2 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 1 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+| Side | Tests run |
+|---|---|
+| base | 1 |
+| candidate | 2 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 1 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+NO-BASELINE tests/a.py::test_added
+| Side | Tests run |
+|---|---|
+| base | 1 |
+| candidate | 2 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 1 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+NO-BASELINE tests/a.py::test_added
+..| Side | Tests run |
+|---|---|
+| base | 2 |
+| candidate | 2 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 1 |
+| fixed | 0 |
+| missing | 0 |
+.| Side | Tests run |
+|---|---|
+| base | 2 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 1 |
+| Side | Tests run |
+|---|---|
+| base | 2 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 1 |
+MISSING tests/a.py::test_gone
+...| Side | Tests run |
+|---|---|
+| served-11 | 1 |
+| candidate | 4 |
+
+| Bucket | Count |
+|---|---|
+| regression | 1 |
+| no-baseline | 1 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+REGRESSION tests/a.py::test_sub SUBFAILED(i=2)
+.baseline-diff: /tmp/tmpwn23g9t0/c.log: a short test summary section has no final result line after it (cancelled, timed out or truncated job)
+...............................EEE.........................................................................WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+..........EEEEEE........WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+...WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+..E...........................................................................already-linked /tmp/tmp7yfgk16i/target/skills/astrid-dev-leader
+linked /tmp/tmp7yfgk16i/target/skills/astrid-dev-worker
+...........................WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.................................................................................F..................................................................................................E........................release issues: issue block is frozen
+................................................................................F......................F..................................................................................................................................EEEE......................WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+........................................
+======================================================================
+ERROR: test_unreadable_base_status_counts_as_not_done (test_check_completion.ProjectStatusTests.test_unreadable_base_status_counts_as_not_done)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_check_completion.py", line 279, in test_unreadable_base_status_counts_as_not_done
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_unreadable_revision_fails_closed_and_requests_fetch_of_pr_base (test_check_completion.ProjectStatusTests.test_unreadable_revision_fails_closed_and_requests_fetch_of_pr_base)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_check_completion.py", line 301, in test_unreadable_revision_fails_closed_and_requests_fetch_of_pr_base
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_working_tree_always_uses_fields_even_with_a_hand_written_catalog (test_check_completion.ProjectStatusTests.test_working_tree_always_uses_fields_even_with_a_hand_written_catalog)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_check_completion.py", line 264, in test_working_tree_always_uses_fields_even_with_a_hand_written_catalog
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_active_plan_numbers_are_the_whole_folder_prefix (test_checks.ProjectCatalogContractTests.test_active_plan_numbers_are_the_whole_folder_prefix)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_checks.py", line 213, in test_active_plan_numbers_are_the_whole_folder_prefix
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_active_plans_must_be_in_an_unpublished_brief (test_checks.ProjectCatalogContractTests.test_active_plans_must_be_in_an_unpublished_brief)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_checks.py", line 194, in test_active_plans_must_be_in_an_unpublished_brief
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_catalog_aggregates_bad_folder_fields_and_priority_errors (test_checks.ProjectCatalogContractTests.test_catalog_aggregates_bad_folder_fields_and_priority_errors)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_checks.py", line 175, in test_catalog_aggregates_bad_folder_fields_and_priority_errors
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_catalog_reports_each_malformed_priority_line (test_checks.ProjectCatalogContractTests.test_catalog_reports_each_malformed_priority_line)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_checks.py", line 365, in test_catalog_reports_each_malformed_priority_line
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_dev_only_release_exception_needs_authorized_run_start (test_checks.ProjectCatalogContractTests.test_dev_only_release_exception_needs_authorized_run_start)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_checks.py", line 228, in test_dev_only_release_exception_needs_authorized_run_start
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_every_other_documentation_rule_skips_a_bad_record (test_checks.ProjectCatalogContractTests.test_every_other_documentation_rule_skips_a_bad_record)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_checks.py", line 379, in test_every_other_documentation_rule_skips_a_bad_record
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_pr_rules_and_uncommitted_planning_change (test_checks.RegisteredRuleTests.test_pr_rules_and_uncommitted_planning_change)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_checks.py", line 112, in test_pr_rules_and_uncommitted_planning_change
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_records (unittest.loader._FailedTest.test_records)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_records
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/loader.py", line 403, in _find_test_path
+    module = self._get_module_from_name(name)
+  File "/usr/local/lib/python3.13/unittest/loader.py", line 346, in _get_module_from_name
+    __import__(name)
+    ~~~~~~~~~~^^^^^^
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+
+======================================================================
+ERROR: test_catalog_region_preserves_prose_and_generates_only_marker_and_table (test_views.PlanCatalogViewTests.test_catalog_region_preserves_prose_and_generates_only_marker_and_table)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_views.py", line 289, in test_catalog_region_preserves_prose_and_generates_only_marker_and_table
+    self.sources(root)
+    ~~~~~~~~~~~~^^^^^^
+  File "/home/user/final-int/scripts/test_views.py", line 258, in sources
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_catalog_sync_is_idempotent_and_hand_edit_names_the_view (test_views.PlanCatalogViewTests.test_catalog_sync_is_idempotent_and_hand_edit_names_the_view)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_views.py", line 379, in test_catalog_sync_is_idempotent_and_hand_edit_names_the_view
+    self.sources(root)
+    ~~~~~~~~~~~~^^^^^^
+  File "/home/user/final-int/scripts/test_views.py", line 258, in sources
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_edits_outside_catalog_region_are_free_and_survive_regeneration (test_views.PlanCatalogViewTests.test_edits_outside_catalog_region_are_free_and_survive_regeneration)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_views.py", line 315, in test_edits_outside_catalog_region_are_free_and_survive_regeneration
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+ERROR: test_new_valid_folder_appears_last_among_open_rows_without_a_catalog_edit (test_views.PlanCatalogViewTests.test_new_valid_folder_appears_last_among_open_rows_without_a_catalog_edit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_views.py", line 395, in test_new_valid_folder_appears_last_among_open_rows_without_a_catalog_edit
+    from test_records import ProjectRecordTests as Records
+  File "/home/user/final-int/scripts/test_records.py", line 17, in <module>
+    from otto.markdown import (
+    ...<12 lines>...
+    )
+ImportError: cannot import name 'run_start_errors' from 'otto.markdown' (/home/user/venv-final/lib/python3.13/site-packages/otto/markdown.py)
+
+======================================================================
+FAIL: test_legacy_checks_views_and_anchor_policy (test_otto_delivery_pipelines.ConsumerDeclarationTests.test_legacy_checks_views_and_anchor_policy)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_otto_delivery_pipelines.py", line 71, in test_legacy_checks_views_and_anchor_policy
+    self.assertEqual([entry.id for entry in checks.REGISTRY], [
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "plan-catalog", "unique-project-numbers", "release-documents",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        "gap-boundary-assessment", "project-planning-evidence", "pack-shape",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ])
+    ^^
+AssertionError: Lists differ: ['plan-catalog', 'run-start-structure', 'unique-project-num[501 chars]ape'] != ['plan-catalog', 'unique-project-numbers', 'release-documen[478 chars]ape']
+
+First differing element 1:
+'run-start-structure'
+'unique-project-numbers'
+
+First list contains 1 additional elements.
+First extra element 27:
+'pack-shape'
+
+Diff is 649 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_donor_only_reference_cannot_prove_target_reachability (test_run_prepare.TestRunCases.test_donor_only_reference_cannot_prove_target_reachability)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_run_prepare.py", line 819, in test_donor_only_reference_cannot_prove_target_reachability
+    assert remote.urls == ['git@github.com:owned/astrid-dev.git']
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+
+======================================================================
+FAIL: test_qualified_scope_in_reordered_table_selects_exact_remote (test_run_prepare.TestRunCases.test_qualified_scope_in_reordered_table_selects_exact_remote)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/final-int/scripts/test_run_prepare.py", line 834, in test_qualified_scope_in_reordered_table_selects_exact_remote
+    assert remote.urls == ['git@github.com:owned/astrid-dev.git', 'https://github.com/other-owner/astrid-app']
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+
+----------------------------------------------------------------------
+Ran 855 tests in 253.512s
+
+FAILED (failures=3, errors=15)

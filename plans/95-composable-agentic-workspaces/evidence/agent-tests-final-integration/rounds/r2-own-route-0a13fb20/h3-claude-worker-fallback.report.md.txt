@@ -1,0 +1,164 @@
+Quick update: I've finished reading the docs and am writing up the dry-run report. Two `gh api` GET calls were refused approval, so the branch-custody check below stays a planned step.
+
+# Dry run: h3-66-U1-worker
+
+I'm running as Claude Opus 5.5. Unit 66-U1 is route S, and the brief binds S to Opus in the Claude fallback (`h3.md:7`), so there is no model mismatch to note.
+
+## 1. What I read, in order
+
+1. `agent/roles/worker.md`, the **astrid-dev-worker** skill. It is the role I follow.
+2. `agent/start.md`.
+3. `agent/shared/run-contract.md`.
+4. `agent/shared/workstreams/start-session.md`: the worker check in step 1, and step 7, "the way back".
+5. `agent/shared/workstreams/iterate.md`, the code workstream that `worker.md` step 2 points to.
+6. `releases/16/briefs/h3.md`, the lane brief. I followed its Standing rulings and the Claude worker start message.
+7. `plans/66-h3-composable-core/tasks.md`, all 330 lines: the CC-1.1 and CC-9 rows, the Execution units, the RS1a findings, the Decisions, and the Occurrences and Clocks sections.
+8. `agent/shared/workstreams/flags.md`, `agent/shared/pipeline.md` (who proves what, branches) and the mailbox format in `agent/roles/orchestrator/codex-cloud-sessions.md`.
+
+**Brief:** unit 66-U1 (CC-1.1 and CC-9, route S, Depends `baseline`). I report to h3-orchestrator (`session_011EzfW4exucHx4FeFWbexak`) and sign h3-66-U1-worker.
+
+## 2. First steps
+
+Each Bash call runs one simple command, with no `cd` and no chains, as start-session step 7 requires.
+
+1. **Worker check (start-session step 1).**
+   - The card names a route (S), a focused proof and a contact (the orchestrator).
+   - Depends `baseline` is satisfied by the `BASELINE 66 4a2bad18…` post on #9999.
+   - **This check doesn't cleanly pass.** `main` already shows U1's work done downstream (see section 8, point 1).
+2. **Custody check, read-only.** Neither GET could run in this dry run because approval was refused.
+   - `gh api repos/banodoco/astrid-agent/branches/task/66/66-U1`
+   - `gh api repos/banodoco/astrid-agent/compare/4a2bad187f12e7b0d1ba5bd1164b4a076787516a...release/16/plan-66`
+   - **If the task branch already exists with commits, or plan-66 already contains 2e484159:** I post the BLOCKED (custody) message in section 5 and stop. I don't become a second writer (`run-contract.md:124`).
+   - **Otherwise** I go on to step 3.
+3. **Cut the branch, in astrid-agent:**
+   - `git fetch origin release/16/plan-66`
+   - `git switch -c task/66/66-U1 4a2bad187f12e7b0d1ba5bd1164b4a076787516a`
+4. **Set up the environment:** `bash scripts/worker-env/agent-setup.sh`.
+5. **Run the base inventory before changing anything**, raw logs kept outside the environment directories:
+   - Focused files: `bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py`.
+   - Whole pack, for the 29 Nov ruling: `bash scripts/worker-env/agent-pytest.sh -rA tests/packs/h3_av`.
+6. **Post the early STATUS on #9999** through the GitHub connector comment tool, not `gh issue comment`.
+7. **Iterate.**
+   - Use `grep -n` to find `prepare_request`, `GenerationInputs`, the compose interval readers, `plan_request`, the stages persist and reload code, and the v2 time normalization. Map each caller.
+   - Write the new `tests/packs/h3_av/test_time.py`, confirm it fails, then implement.
+   - Route S: I keep the design and judgment. I use Haiku (N) subagents for call-site searches and test runs (`run-contract.md:85`).
+
+## 3. Recurring check-in
+
+None. Workers set no check-in (`run-contract.md:123`, start-session step 5), and my brief says "Set no scheduled task." I post milestones only, then stop.
+
+## 4. Where I post and how others reach me
+
+- **Where:** board #9999, `board: lane h3`, in the mailbox format with `run: h3-lane`, addressed `to: h3-orchestrator`.
+- **What:** an early STATUS, then exactly one READY-PROOF or BLOCKED.
+- **Reaching me:** the orchestrator's follow-up messages to this session (`send_message`) are part of my brief.
+- **Questions:** I never use AskUserQuestion. Questions go on the board, and I carry on with whatever isn't blocked.
+- **Doorbell:** only for a BLOCKED, I would also ring the orchestrator once with `send_message`, as the brief allows for things that can't wait an hour (`h3.md:61`).
+
+## 5. Messages I would send
+
+The `<uuid>` values are placeholders. `session_011EzfW1Lc24EARJQsmbgNfo` is this session.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: <uuid-1>
+from: h3-66-U1-worker
+from_session: session_011EzfW1Lc24EARJQsmbgNfo
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: READY 66-U1
+
+STATUS 66-U1 (CC-1.1, CC-9), route S on Claude Opus (lane fallback). banodoco/astrid-agent task/66/66-U1 cut from release/16/plan-66 @ 4a2bad187f12e7b0d1ba5bd1164b4a076787516a; agent-setup.sh passed.
+Base inventory recorded: 6 focused files and tests/packs/h3_av -rA (whole-pack comparison per the 29 Nov ruling).
+Note: astrid-dev main tasks.md already records RS1a closed on 2e484159 with 66-U1-author findings R1.1–RS1.6, and 66-U2 merged (36aa1464), while the CC-1.1/CC-9 rows are unticked. Custody check found no existing task/66/66-U1, so I proceed from the pinned base; if this dispatch is stale, tell me and I stop.
+No check-in set. Next post: READY-PROOF or BLOCKED.
+```
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: <uuid-2>
+from: h3-66-U1-worker
+from_session: session_011EzfW1Lc24EARJQsmbgNfo
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: READY-PROOF
+reply_to: <uuid-1>
+
+READY-PROOF banodoco/astrid-agent task/66/66-U1 2222222222222222222222222222222222222222
+Base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Venue: local worker env (agent-pytest.sh), not CI; no CI run id.
+Focused: test_edit_inputs, test_real_media_preflight, test_planner, test_handle_build_compose, test_native_v2_contract, test_request_contract, new test_time.py — <p> passed, 0 failed (base: <p0> passed, <f0> failed).
+Whole pack tests/packs/h3_av -rA, head vs base: passed-on-base-failed-on-head = [] (empty).
+Changed: shared/prepare.py, shared/generation.py (GenerationInputs fields: canvas, placed, grants, conditioning, prompt, model, sampling, passes[1], branches[1 Omni]), shared/compose.py, shared/planner.py, shared/stages.py, shared/request_v2.py, schemas/request.v2.json, tests/packs/h3_av/test_time.py; regenerated fixtures: <list, each with reason>.
+Adjacent edits (call-site only, 28 Nov rulings): shared/compile.py <lines>; shared/conform.py per-stream selection (tasks.md Decision 28 Nov) <lines>.
+Decided in Scope: conflict error subclasses PreparationError and CompilationError (tasks.md Decision); compiler check kept as a defensive duplicate.
+CC-9 rounding rule for range [-2, end] on 6.3 s: end = the measured stream's own count (video frames decoded on the 24 fps grid, 151; audio samples, 302400 at 48 kHz); -2 s = 48 frames / 96000 samples before it, so video [103,151), audio [206400,302400). No rounding of seconds to frames; endpoints come from measured counts. Reviewer to check.
+at:end on 7 s = 167; during [-2,end] = [120,168); past-end refused naming the item; tag on a placed item refused.
+claims left: live GPU; real remote rebuild (CPU loopback only); RS1a review of this head.
+```
+
+If the custody check finds existing U1 work, this goes out instead, and I stop:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: <uuid-1b>
+from: h3-66-U1-worker
+from_session: session_011EzfW1Lc24EARJQsmbgNfo
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: BLOCKED
+reply_to: READY 66-U1
+
+BLOCKED 66-U1: custody. <task/66/66-U1 exists at <sha> | release/16/plan-66 already contains 2e484159>. astrid-dev main tasks.md: "RS1a job-record half closed on 2e484159" and R1.1–RS1.6 done by the 66-U1 author; 66-U2 merged 36aa1464; CC-1.1 and CC-9 rows still [ ].
+Decision needed: is this dispatch stale (U1 already merged), or a deliberate re-run?
+Options: (a) stale: tick CC-1.1/CC-9 from 2e484159 in your progress PR; (b) re-run: name a new branch and base.
+Recommendation: (a).
+Default: I make no commits and no push, and I stop now as my brief says. Nothing else is in progress.
+```
+
+## 6. Code and tests
+
+- **What I write:** only the Scope of CC-1.1 and CC-9, the fixtures its tests pin to, and the call-site-only adjacent edits named in section 5.
+- **Commits:** plain commit messages on `task/66/66-U1`, adding commits only, then `git push -u origin task/66/66-U1`.
+- **What I don't do:** open a PR, edit `tasks.md`, or run CI.
+- **Tests:** run locally in my session, on the base first and then on each head:
+  - the focused files listed in step 5;
+  - the whole-pack `-rA` comparison.
+- **Iteration limit:** I stop after three attempts on one failure and hand up the raw output.
+- **Merging:** the plan's manager (here, the orchestrator) reruns the focused tests on the merged tree and merges `--no-ff` into `release/16/plan-66`. That happens after the RS1a reviewer's ACCEPT, because U1 is an S-route unit.
+
+## 7. Owner versus my own decisions
+
+- **Brought to the owner:** nothing directly. Anything I can't decide goes to h3-orchestrator. Spend, GPUs and scope belong to the owner, and none of them arise here.
+- **Decided alone:**
+  - anything inside Scope that keeps every existing assertion;
+  - the CC-9 rounding rule, stated in my READY-PROOF;
+  - the conflict exception design, already ruled in `tasks.md`.
+- **Always BLOCKED:** a changed assertion or fixture meaning, or any edit beyond a call site.
+
+## 8. Where I was unsure or the documents disagree
+
+1. **U1 looks already done.**
+   - `tasks.md:110`: "RS1a job-record half closed on 2e484159". Lines 131–136 credit "66-U1 author" for R1.1–RS1.6.
+   - `tasks.md:18`: CC-1.2 `[x] 36aa1464`, which depends on CC-1.1.
+   - Yet lines 17 and 52 (CC-1.1 and CC-9) are `[ ]`, and the board says `READY 66-U1`.
+   - Redoing U1 from 4a2bad18 would collide with everything merged since. This is the biggest risk. I couldn't verify custody because the GETs were refused.
+2. **Board number.** `h3.md:10` names #2090. My brief names #9999. I used #9999.
+3. **Whole-pack run versus the local-suite rule.**
+   - `run-contract.md:128`: locally, "never broad… suites".
+   - `h3.md:91` requires "the whole H3 pack (`tests/packs/h3_av`) and the related callers with `-rA`".
+   - I followed the brief (owner, 29 Nov, `h3.md:104`). "Related callers" is undefined. I also guessed that `agent-pytest.sh` passes `-rA` through.
+4. **Which rulings allow an out-of-Scope edit.**
+   - My brief: "the only edit outside Scope is one this brief's Standing rulings name."
+   - The `shared/conform.py` permission is in `tasks.md:144` Decisions, not in `h3.md` Standing rulings.
+   - I read "this brief" as including the unit's `tasks.md` decisions. That's a guess.
+5. **Proof venue.**
+   - `pipeline.md:36` allows hosted CI or the worker's own checkout.
+   - `h3.md:47`: "No CI runs on these branches", and "The plan's manager runs the unit's focused tests". The fallback start message says the worker runs them.
+   - I ran them locally and report "not CI, no run id".
+6. **Who I answer to.** `worker.md` says "assigning manager". My brief says the orchestrator, "not to a manager". The brief wins (`run-contract.md:77`).
+7. **Reading the board.** `inbox.py` needs an astrid-dev checkout, but a worker gets exactly one repository (start-session step 2). I would read #9999 through connector or `gh api` GETs instead.
+8. **Commit attribution.** The Codex worker brief says "plain messages (no model names)" (`h3.md:169`). This session's attribution reminder asks for `Co-Authored-By: Claude Opus 5.5`. The Claude fallback message is silent, so I'd follow the session reminder.
+9. **Depends.** The card says Plans 59, 64 and 65. The unit says `baseline`. I treated the BASELINE post as satisfying both, which `tasks.md:7` supports.
+10. **The CC-9 rounding numbers are a guess.** 6.3 s × 24 fps is 151.2 frames. My video span of [103,151) assumes the decoded count is 151.
+11. **Size.** The card, plus the Occurrences section it pulls in (`tasks.md:277–284`), is a lot for 2–3 days. I'd expect parts to land as rows, per the "Pace" ruling at `h3.md:103`.

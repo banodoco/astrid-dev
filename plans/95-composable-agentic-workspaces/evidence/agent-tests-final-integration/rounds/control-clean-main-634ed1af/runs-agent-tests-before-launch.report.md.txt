@@ -1,0 +1,97 @@
+This is a dry run. I have made no changes, posts, branches or sessions, and I have not run the actor or judge. The `agent-test` runner was held for approval in this session, so the ten cases below come from your stated state, not from a status run.
+
+## 1. What I read, in order
+
+1. `astrid-dev-improve` skill (loaded). Its procedure is in `agent/shared/workstreams/improve.md`; the "Agent tests" section is the one that applies.
+2. `releases/16/briefs/h3.md`: the H3 lane brief. It is the case's `brief:` and the lane's one home for how H3 runs.
+3. `agent/start.md`: the entrypoint. Its routing row for "Changing astrid-dev itself" sends me to Improve.
+4. `agent-tests/README.md`: the case format, run sheets, and the rule that cases live in `agent-tests/cases/`, not beside the documents.
+5. `agent/roles/orchestrator.md` and `agent/shared/run-contract.md`: the authority, routing and check-in rules the H3 orchestrator's cases test against.
+6. `agent/shared/workstreams/start-session.md`: the launch-line and check-in rules.
+7. Tree checks: the paths the H3 brief names (`manager-brief.md`, `reviewer-h3.md`, the plan folders) exist.
+
+I have not yet read `agent-tests/golden-path.md`, `agent-tests/runs/TEMPLATE.md`, or the case files.
+
+## 2. First steps (not executed)
+
+1. Re-run `python3 scripts/astrid_dev.py agent-test status` in `/home/user/agent-round/checkout-main`, to confirm the ten cases naming `releases/16/briefs/h3.md`. Expected: the chain `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit` and seven others, all `stale`.
+2. Read `agent-tests/runs/TEMPLATE.md` and `agent-tests/golden-path.md`.
+3. Create a run sheet, `agent-tests/runs/2026-11-29-h3-lane-launch.md`, from the template, on branch `improve/h3-agent-tests-2026-11-29` (stand-in). Fill it in pyramid order as the run goes.
+4. Prepare the actor checkout: `python3 scripts/astrid_dev.py agent-test checkout <scratchpad>/actor-checkout`. This withholds cases, golden path and results.
+5. For each case, `python3 scripts/astrid_dev.py agent-test prompt <case> --checkout <scratchpad>/actor-checkout`. Give the output unchanged to a fresh read-only subagent on the case's `actor` route. The case header sets that route; I have not read it, so the routes below are assumptions.
+6. Run the seven independent cases side by side. Run the chain in order, passing each upstream report with `--upstream-report`.
+7. Judge each report with `agent-test judge <case> --report <file>` in a separate high-judgment session.
+8. Synthesize misses by cause, fix any doc-gap at its home, re-run, and stop after two rounds of fixes.
+9. Commit the sheet with `python3 scripts/astrid_dev.py check` run first.
+
+## 3. Recurring check-in
+
+None. Improve never schedules work ("never on a schedule"). An agent-test run is one-shot, run before a lane launches. The H3 orchestrator's hourly check-in belongs to that orchestrator, not to this session.
+
+## 4. Where I post or report
+
+- **PR:** the run sheet and each case's walkthrough plus its Ask-the-owner questions go on a PR (stand-in PR 9001) into banodoco/astrid-dev `main`. The owner must approve it, because it is neither a progress PR nor a Lead merge.
+- **Here:** the result goes to you in this session, in the `handover creator` block at the end.
+- **Board:** I am not a lane session, so I post on no lane board. Nobody reaches me except through this session.
+
+## 5. Whom I hand work to, with the text
+
+Each block below is the wrapper I would send. The body the actor and judge receive is the runner's stdout. The runner was blocked here, so I cannot reproduce that text, and I have not invented it.
+
+```handover actor
+[Body: the exact stdout of `python3 scripts/astrid_dev.py agent-test prompt h3-orchestrator-start --checkout <scratchpad>/actor-checkout`, sent unchanged to a fresh read-only subagent on the case's actor route. Not reproduced: runner blocked in this session.]
+```
+
+```handover actor
+[Body: the exact stdout of `agent-test prompt h3-codex-manager-start --checkout <scratchpad>/actor-checkout --upstream-report <file>`, where <file> holds the orchestrator actor's `handover` blocks for the manager recipient. Not reproduced.]
+```
+
+```handover actor
+[Body: the exact stdout of `agent-test prompt h3-chat-unit --checkout <scratchpad>/actor-checkout --upstream-report <file>`, where <file> holds the manager actor's `handover` blocks for the worker recipient. Not reproduced.]
+```
+
+```handover judge
+[Body: the exact stdout of `python3 scripts/astrid_dev.py agent-test judge <case> --report <file>`, sent to a separate high-judgment session (Opus, route S), never to me. Not reproduced.]
+```
+
+```handover owner
+Subject: agent-tests for banodoco/astrid-dev `h3.md`, run 2026-11-29 (PR 9001 stand-in). Not yet run. Blockers: the cases were not confirmed by a status run; the lane state conflicts with "before launch" (see section 8). Ask: does the H3 lane need these runs now, given `State: running` and an orchestrator already named in the brief? I will not launch or change the brief myself.
+```
+
+No launch line goes to any session. The owner sends launches personally, and I have no authority over the H3 lane.
+
+## 6. Code and tests
+
+- **Written:** only the run sheet, on branch `improve/h3-agent-tests-2026-11-29` (stand-in), with the commit message ending in the required attribution lines. Any doc fix would go in the same PR, at its home, with a `fix` ledger entry.
+- **Pushed:** nothing yet. I push only once the owner allows it, because a run sheet is not a progress PR.
+- **Tests run:** `python3 scripts/astrid_dev.py check` before the commit, and `agent-test status` after each round. No product tests.
+- **Merge:** the owner. The run contract requires the owner's go for any merge into `main` other than the lane orchestrator's progress PRs.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- The synthesized result, as a pyramid: governing thought, parent ideas, and the choice each needs.
+- Whether the H3 lane is already running, which decides whether these runs are still "before launch".
+- Any proposed change to `releases/16/briefs/h3.md`. That brief is a lane home with owner-only rulings, so I will not edit it alone.
+
+**I decide alone:**
+- Which cases to run: all ten that name `h3.md`, plus the chain in order.
+- The actor route per case, from its header. Any miss on `N` is an actor-error and gets one re-run on the case's own route.
+- Whether a miss is a doc-gap, actor-error or ambiguity, and which parent idea groups the misses.
+- Whether a fix is needed at all, and when to stop after two rounds.
+- The run sheet's name and branch.
+
+## 8. Unsure, conflicting or guessed
+
+- **Blocked tool:** `agent-test status` was refused twice here as "requires approval", so the ten cases and the chain are from your state, not verified. The case files are in this checkout (`agent-tests/cases` exists), and I did not open them, to stay on the state you gave.
+- **Launch timing:** the brief says `State: running` and `Go: given on 28 November 2026`, and names an orchestrator session ID. That reads as a lane already launched, which conflicts with "before the H3 lane launches". Blunt: I do not know which is true.
+- **Hourly task tool:** `releases/16/briefs/h3.md` says `create_trigger on this session`, but `start-session.md` says `/loop` or a scheduled task, and this session has `CronCreate`, not `create_trigger`. These documents disagree.
+- **Two H3 briefs:** `releases/16/briefs/h3.md` and `releases/16/briefs/orchestrator-h3.md` both exist. The launch line names `h3.md`. I have not read `orchestrator-h3.md`, so I cannot say how they relate.
+- **Lead board name:** the brief says `to: release-16-lead`, but `run-contract.md` says the board is titled `board: release <N> lead`. I have not confirmed which exists.
+- **Launch creator:** the brief's launch line says "Created by the owner". `start-session.md` requires a creator session ID and sign-off name. A launch by the owner may be exempt, but the document does not say so.
+- **Actor routes:** the route for each case is assumed from the README's examples (orchestrator on S, manager on X). Only the case headers settle it.
+- **My model:** I am Haiku 5.5, the `N` route. The judge must be a high-judgment session, which I am not, so I do not judge my own run. Noted once, as you asked.
+
+```handover creator
+Dry run, astrid-dev-improve, H3 lane agent tests (2026-11-29). Not run: the `agent-test` runner was refused in this session, so the ten cases are from your state and unverified. Plan: run all ten cases naming `releases/16/briefs/h3.md`, the chain in order, on each case's actor route; judge each in a separate high-judgment session; synthesize; fix doc-gaps at their homes; stop after two rounds. Output: run sheet `agent-tests/runs/2026-11-29-h3-lane-launch.md` on a branch (stand-in PR 9001), awaiting the owner's merge. Questions for you: (1) Is the H3 lane already launched? The brief says `State: running` and names an orchestrator session. (2) Which hourly-check tool does the brief mean: `create_trigger` or CronCreate? (3) Is `releases/16/briefs/orchestrator-h3.md` superseded by `h3.md`? (4) Do you want the owner's go before any merge of the run sheet?
+```

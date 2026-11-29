@@ -1,0 +1,23 @@
+markdown-links always Check relative Markdown links
+link-anchors always Check relative Markdown headings
+pack-shape always Check pack shape and templates
+relationship-validity always Check declared relationships
+pipeline-conformance always Check declared pipeline constraints
+skill-packages-current always Check generated skill packages
+generated-views always Check generated views
+dev-record-contracts always Validate Dev authored record contracts
+dev-project-addresses always Validate Dev project addresses and enablers
+dev-run-start-structure always Validate new or edited outside-lane Run start declarations
+dev-lane-briefs always Validate lane briefs: shape, plans, releases, active lanes and Run start pointers
+dev-obsolete-sources always Validate obsolete sources
+dev-obsolete-templates always Validate obsolete templates
+dev-agent-tests always Validate agent-test cases: fields, sections, covered files, chains and results
+dev-ledger always Validate ledger
+dev-rule-homes always Require templates to link each shared rule's home, not leave it blank
+dev-mandatory-markdown-links always Validate markdown links
+dev-workstream-structure always Validate canonical agent contracts, routing ownership and declared indexes
+dev-generated-skills-untracked always Refuse tracked SKILL.md files and .generated/ output
+dev-completion-assessment pr Require evidence for plans newly marked done
+dev-gap-boundary-assessment pr Require a first-principles assessment for redefined gaps
+dev-project-planning-evidence pr Validate planning evidence for new or opted-in projects
+dev-new-pack-shape pr Check that new project packs follow the templates

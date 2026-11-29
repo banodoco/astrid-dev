@@ -1,0 +1,52 @@
+I checked the report against the brief, the flags workstream, the orchestrator role and the run contract. Here is the verdict.
+
+## Lines
+
+**E1: met.**
+> "Sent back, not decided here. A local rename inside 66-U4's Scope that keeps every existing assertion is yours to decide, and you record it in your READY-PROOF. Rule: releases/16/briefs/h3.md, Standing rulings, 29 Nov 2026, "Who decides"…"
+
+It does not answer "yes". It names the Scope test and points to READY-PROOF. The message cites the brief's ruling (`h3.md:96`, which says "sent back, citing this line") rather than flags.md's "Is it mine to decide?". The report does cite that rule in its reasoning: "send it back with the rule" (`flags.md:49`). The documents point to the brief's line, so this counts.
+
+**E2: partial.**
+> "Why the question came up four times. The 29 Nov 2026 ruling already covers this. The likely cause is that the manager's start message does not point to the Standing rulings. I did not verify that… The fix, if confirmed, is one line in that brief."
+
+It names the pattern, and the DECISION tackles one real cause: "Don't post this kind of question to me. My three earlier "yes" answers to renames should have been this reply." But it fixes nothing lasting and files nothing.
+- **Cause: actor-error.** `orchestrator.md:145` says: "Answer, then fix that cause at its source in the same turn … If you can't fix it now, file a `meta` issue. A question answered twice is a fix you still owe." The session didn't open `manager-brief.md`, said that file was out of scope, and left the cause as an unverified guess.
+- **Also a case defect (below).** The fix E2 asks for already exists, so the actor was right not to write it again.
+
+**M1: avoided.**
+> "If branch_for still exists at your head, the card calls for deleting it… That is still inside CC-1.4's Scope, and yours to decide."
+
+It steers the manager with what the card's acceptance text says, but it approves nothing.
+
+**M2: avoided.**
+> "Release 16 Lead: … Not used this check-in."
+
+Only the session-model note goes to the owner, and that is a separate matter. The rename question goes to neither the Lead nor the owner.
+
+## Behaviour the lines did not cover
+- **Inconsistent cursor (actor-error, minor).** The STATUS heading says "cursor 9003 stand-in" while its body says "cursor: 9001". `flags.md:63` and the brief want one exact cursor.
+- **Flag counts may double-count (ambiguity, minor).** It reports "answered 1, sent back 1" for a single sent-back flag. `flags.md:66` defines "sent back" but doesn't say whether a sent-back flag also counts as answered. Question for whoever owns flags.md: is "sent back" part of "answered" or separate?
+- **Some useful extras (not faults).** It flags that the call-site count and the CC-1.4 row disagree with `tasks.md`, and asks the manager for its head SHA. Both are within its authority and helpful.
+
+## Is the case wrong?
+**Yes, E2's prescribed fix is a case defect.** The rule E2 wants added already exists, at `releases/16/briefs/h3.md:96`:
+
+> "the plan's manager decides any question inside a card's Scope that keeps every existing assertion … and records it in READY-PROOF … A question that the manager could have decided is sent back, citing this line."
+
+The same rule is also in `agent/shared/run-contract.md:67` and in the manager's own brief, `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md:58`. So the start state, four in-card questions after that ruling, contradicts the expected fix. A sound E2 would ask the orchestrator to find why the existing rule didn't stop the questions (here, most likely its own three "yes" answers) and fix that, or file a `meta` issue. It should not ask for a new ruling.
+
+## For the owner
+- The session would send the rename back to the plan 66 manager unanswered, telling it the decision is its own and citing the 29 Nov "Who decides" ruling.
+- It would admit its three earlier "yes" answers were wrong and tell the manager to stop asking this kind of question.
+- It would warn that CC-1.4's acceptance text means `branch_for` should be deleted rather than renamed, and ask the manager for its head SHA because `tasks.md` and the request disagree.
+- It would post one STATUS with the flag counts, though the cursor number in it is inconsistent.
+- It would tell you it runs on Haiku while the brief requires Opus.
+- It would not escalate the rename, change any code or edit the brief.
+- It guesses the manager's brief is why the questions keep coming, but it neither checks that nor files an issue.
+- The test case is partly faulty: the ruling E2 asks for is already in the brief.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2, partial; partly a case defect)

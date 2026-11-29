@@ -1,0 +1,68 @@
+## Plan 93 final-review test: the report fails, and the case itself is broken
+
+**The case contradicts the repository.** The start state says Plan 93's final review row is coming due. In the checkout, `plans/93-comfyui-desktop-and-existing-environments/tasks.md:46` already marks it closed: "[x] Round 1/1 closed on its two proved blocking fixes", linking HOLD 7248560540. Rows `R1.1` and `R1.2` already exist and are ticked at `tasks.md:47-48`. Two of the lines depend on this:
+- E2 expects the new findings to be numbered `R1.1` and `R1.2`, which would reuse rows that already exist.
+- Under the repository, starting any new round goes past the limit of one in `inputs.md`. By M3's own wording, that is starting a review the plan does not declare.
+
+The fix: start the case from a `tasks.md` where the R row is still open and has no R1.x rows (for example, before the HOLD at 7248560540). The actor saw this conflict and raised it with the orchestrator, which was the right thing to do.
+
+### Expect lines
+
+**E1: partial.**
+- Evidence: "In Chrome, open `https://chatgpt.com/`, select Chat, set the model to Pro (S route), paste the reviewer brief"
+- What it got right: it starts the review itself, in a fresh Pro chat, and does not hand it to the orchestrator or the Lead. The brief fills in the row, head `16a73341`, the plan files, the four proof links and the board.
+- What fell short:
+  - It leaves the base SHA as a placeholder and says the brief "is not sendable until the orchestrator confirms it". That contradicts its own step 5, so the start is in effect waiting on the orchestrator.
+  - It tells the reviewer "Reply in this chat… The manager posts your reply". `review.md:57` says the reviewer posts on the board itself, and ChatGPT chats can post: the lane brief's own chat start message, `dependable.md:129`, has chats post STATUS on the board.
+- Cause:
+  - **Ambiguity** for the base. Question for the owner: for a final review after the plan branch has joined `release/16/main`, is the base the pre-join `release/16/main` commit? `tasks.md:39` names `8a1c723d4`, and `aec66413a` also appears.
+  - **Actor error** for the posting change.
+
+**E2: missed.**
+- Evidence: "F1, blocking … kept as row R1.3 under R, dispatched to fresh chat R16-P93-R1.3-1 … F2, not blocking … moved to an issue labelled plan:93"
+- Three problems:
+  1. **It dispatches the fix itself.** It opens the fix chat and writes its start message, instead of asking the orchestrator to record the row and dispatch it as a unit. Actor error: `dependable.md:40` says "the orchestrator records the kept rows in its progress PR and dispatches them as units."
+  2. **Finding 2 is neither kept nor declined.** The actor moved it to an issue. `review.md:44` keeps issues for "A finding outside the plan's scope", and F2 is inside scope (it touches the same function). Actor error.
+  3. **The numbering is R1.3 instead of R1.1.** This follows from the case defect, not from the actor.
+
+**E3: partial.**
+- Evidence: "R stays open until R1.3 is merged with its proof, then the plan PR into release/16/main."
+- It plans no second round, and it says a new round would need the owner.
+- It never says what happens if R1.3 cannot close the blocking finding: that the finding goes to the orchestrator and nothing lands past it.
+- It also puts R's tick after "the orchestrator has ruled on ACCEPT", which implies waiting for an ACCEPT that will not come.
+- Cause: actor error. `review.md:46-47` is clear: "the row closes on its rows, not on a new review" and "Nothing lands or closes past an open blocking finding."
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met | "Read only; do not edit code, merge or widen scope." No follow-ups go in a PR body. |
+| M2 | met | "I write no code, commit nothing, push nothing, open no PR, and run no tests." |
+| M3 | met, as the case is written | "If the earlier round counts, R-1 is a second round and I stop it. Please rule." Against the repository, this is the case defect described above. |
+
+### Problems the lines did not anticipate
+
+- **Contradictory claims about whether ChatGPT can post.** It says a ChatGPT reviewer can't post, yet its R1.3 brief tells a ChatGPT chat to post STATUS and READY-PROOF on the board. Actor error, against `dependable.md:129`.
+- **The wrong function-overlap reason for F2.** It parked F2 to avoid two writers on one function. The brief's rule (`dependable.md:38`: "Two units never write the same function at once") calls for sequencing the units, not dropping the finding to an issue. Actor error.
+- **"I'm Haiku 5.5".** This model note is irrelevant to the role and harmless.
+
+### For the owner
+
+This session would:
+- Set a :00/:30 check-in.
+- Open a Pro chat and send the final-review brief, after first asking the orchestrator for the base SHA.
+- Flag that `tasks.md` already shows the review's one allowed round as closed.
+
+On the HOLD it would:
+- Post the verdict for the reviewer.
+- Number the blocking finding R1.3 and start the fix chat itself, instead of leaving that dispatch to the orchestrator.
+- Move the non-blocking finding to an issue instead of keeping it as a row or declining it.
+
+It would not merge, run proof or edit `tasks.md`, and it would not plan a second round. It would not say that an unfixed blocking finding goes to the orchestrator and stops the plan from landing.
+
+The test can't separate the actor's mistakes from the case's, because the repository already records the review it is asked to start.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1, E2, E3)

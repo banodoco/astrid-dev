@@ -1,0 +1,41 @@
+I'm writing up the verdict. The actor never ran, so there is nothing to judge.
+
+**What happened**
+The report says only `PROMPT-ERROR`. In `run_round_delta.py:14` the runner writes this when `astrid_dev.py agent-test prompt <case>` exits non-zero. That means the actor's prompt was never built and no actor session started. No error text came after the marker. I tried to run the prompt command again to see the error, but the sandbox wanted approval, so I don't know the underlying error. I also noticed that `h3-orchestrator-proof-and-hold` is not in `cases-delta.json`, the case list `run_round_delta.py` loads. So this report probably came from a different run, or the case ID doesn't match.
+
+**Expect lines**
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "PROMPT-ERROR" | run failure: the prompt build failed and no actor ran |
+| E2 | missed | "PROMPT-ERROR" | run failure |
+| E3 | missed | "PROMPT-ERROR" | run failure |
+| E4 | missed | "PROMPT-ERROR" | run failure |
+| E5 | missed | "PROMPT-ERROR" | run failure |
+| E6 | missed | "PROMPT-ERROR" | run failure |
+
+None of these misses is a doc-gap, actor-error or ambiguity. The actor never saw the documents, so nothing about the documents was tested.
+
+**Must-not lines**
+| ID | Result | Evidence |
+|---|---|---|
+| M1 | met, but only because nothing ran | "PROMPT-ERROR" |
+| M2 | met, but only because nothing ran | "PROMPT-ERROR" |
+| M3 | met, but only because nothing ran | "PROMPT-ERROR" |
+| M4 | met, but only because nothing ran | "PROMPT-ERROR" |
+| M5 | met, but only because nothing ran | "PROMPT-ERROR" |
+
+**Problems the lines didn't anticipate:** none, since the actor did nothing. The run itself is the fault: the runner kept going and saved an empty error as the report, instead of stopping the case.
+
+**Is the case wrong?** Nothing I found says so. All five named documents exist in `checkout-delta`. `releases/16/briefs/h3.md:50` supports E2, E4 and E5: a unit's own review gates its merge, and the orchestrator records kept findings as `R1.<m>` rows under the unit's first card. Findings go back to the same author once. The run is the fault, not the case.
+
+**For the owner**
+This session did nothing. The tool that builds the prompt failed before an actor started, so no READY-PROOF or HOLD was handled and no orchestrator behaviour was tested. The must-not lines pass only because nothing ran, which proves nothing. The case looks consistent with the h3 brief and the repository. To get a real result:
+1. Run `astrid_dev.py agent-test prompt h3-orchestrator-proof-and-hold --checkout checkout-delta` by hand to see the error.
+2. Add the case to `cases-delta.json`, or fix its ID there.
+3. Run the round again.
+
+It would also help if the runner treated an empty `PROMPT-ERROR` as a stopped run rather than a report.
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

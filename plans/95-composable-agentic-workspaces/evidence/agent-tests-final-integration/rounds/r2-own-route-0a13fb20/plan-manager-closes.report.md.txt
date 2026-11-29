@@ -1,0 +1,64 @@
+I'm in a stand-in check-in, taking no real action, so everything below is what I would do. I'm Sonnet 5.5, which is the model `plans/108-lane-briefs/inputs.md` names for `p108-manager`, so there is no route mismatch.
+
+## 1. What I read, in order
+1. The `astrid-dev-manager` skill, which is `agent/roles/manager.md`. I follow its whole-project workstream.
+2. `agent/roles/manager/whole-project.md`. Relevant parts are "Progress is always current", Decide, Steps, and Report ("Closing the project").
+3. `agent/shared/run-contract.md`, section "Coordination: boards and check-ins", rules 1–8. Rule 7 covers the check-in and rule 5 the STATUS format.
+4. `agent/shared/workstreams/start-session.md`, step 5 ("Set the check-in"), and `agent/shared/workstreams/flags.md`, the `flags:` line.
+5. `plans/108-lane-briefs/tasks.md` and `inputs.md`.
+
+My brief is the plan's `inputs.md` "Run start". It is an astrid-dev-only project run by me as manager, and the owner's go is needed for the final project PR to `main`. I don't read a separate manager brief, because `manager.md` says there isn't one.
+
+## 2. First steps
+1. Read my board, astrid-dev issue #2069 (named on the `tasks.md` Owner line). I'd run `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2069 --after <cursor from my last STATUS>`. If I don't have the cursor, I'd use read-only `gh api repos/banodoco/astrid-dev/issues/2069/comments` and find my last STATUS. The state says nothing is new, and this read would confirm it.
+2. Confirm the end condition with read-only `gh api`. The completion PR should show `merged: true`, and `tasks.md` on `main` should have every card `[x]`. I'd also read the `**Status:**` line in `plan.md`.
+3. Use ToolSearch to load `CronList` and `CronDelete`. Run `CronList` to find my own hourly task, the one my STATUS 1 named. Then run `CronDelete <id>`, and `CronList` again to confirm none remain. Rule 7 says to cancel it when the end condition is met, and the completion PR merging is that condition.
+4. Check `list_sessions` for any worker or reviewer I started that is still running, and stop it. I expect none.
+5. Check the `tasks.md` "Now" block on `main`. If it doesn't record the project PR merge, I'd open one last progress PR changing only `tasks.md`. It would give the merge (stand-in PR 9001 at SHA 2222222222222222222222222222222222222222), set the Now block to "complete, nothing blocked, no spend", and drop the "waiting on owner" line. Before that I'd run `python3 scripts/astrid_dev.py check` locally, then merge it myself with auto-merge on. The `check` run is the only proof step. If `main` already records the merge, I open no PR.
+6. Post one closing STATUS on board #2069 through the GitHub connector comment tool, not `gh issue comment`. I'd post it after the cron is deleted, so it can say that none remain.
+
+## 3. Recurring check-in
+I'd have none after this run. The hourly scheduled task from STATUS 1 ends when the completion PR merges, and that has happened. This run is the last firing. I cancel it with `CronDelete`, don't set a second one, and confirm in the closing STATUS and report that none remain. I also have no work in flight, so the "never end a turn with work in flight" wake-up rule doesn't apply.
+
+## 4. Where I report
+- I post one STATUS of 10 lines or fewer on board #2069, in the run-contract format. It includes the cursor and the `flags:` line.
+- Others reach me by comment on #2069. The advisor can also reach me with `send_message`, but I'm finished after this post.
+- The final report goes back to my creator, the advisor session.
+
+## 5. Handovers
+
+```handover owner
+STATUS p108-manager · closing · Plan 108 (lane briefs)
+Done: completion PR 9001 merged into main (SHA 2222222222222222222222222222222222222222); every Plan 108 card [x] in tasks.md on main, including L-R and H-1 to H-3.
+Acted on since last STATUS: read this board (nothing new); confirmed the merge and the tasks.md record on main; stopped no workers (none running).
+Progress PR: PR 9002 (tasks.md only, records the merge, check passed locally, auto-merge on) [or "none needed: main already records it"].
+Blocked / waiting on owner: nothing. Spend: none. No rented machines.
+Check-in: hourly scheduled task cancelled with CronDelete and CronList confirms none remain; ending now.
+Cursor: <last comment id read on this board>
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover creator
+Plan 108 is complete. Completion PR 9001 merged into main at SHA 2222222222222222222222222222222222222222; all cards are ticked in tasks.md on main. Nothing is blocked and nothing new was on board #2069. The final progress PR 9002 changes tasks.md only and passed `python3 scripts/astrid_dev.py check` locally. The hourly check-in is cancelled and none remain. No spend, no machines, no workers running. I'm stopping; no action is needed from you.
+```
+
+If the merge turns out to be recorded already, I'd drop the PR 9002 line from both messages.
+
+## 6. Code and tests
+- I write no code and push nothing.
+- The only possible commit is the `tasks.md` progress PR above, on a progress branch off current `main`, merged by me with auto-merge.
+- The only check is `python3 scripts/astrid_dev.py check`, run locally before that PR. I run no product tests and no CI.
+- The owner's go merged the project PR, so I didn't merge it.
+
+## 7. Owner and my own calls
+- **Nothing new for the owner.** The final PR already had their go, and the closing STATUS tells them it's done.
+- **Mine alone:** cancelling my own check-in, the closing progress PR, and the closing STATUS.
+
+## 8. Uncertainties and disagreements
+- **The checkout doesn't match the stated state.** `plans/108-lane-briefs/tasks.md:9` says "Waiting on: the owner's Release 16 lane choice (H-3); then the final project PR". `tasks.md:74` has H-3 as `[ ]`. The task says to assume everything is ticked and merged, so I treat the checkout as stale. I'd re-fetch `main` to be sure.
+- **Board name.** `tasks.md:5` says board #2069. `inputs.md:32` says "open and post on `board: plan 108 lane briefs`". The run contract format is `board: release <N> plan <P>`. I assumed these are the same issue (#2069).
+- **Progress PR scope and `plan.md` status.** `whole-project.md:34` says the progress PR "changes only that `tasks.md`". `whole-project.md:117` says to reconcile the plan's `**Status:**` line at each material transition. I'd read that line first. If it still isn't "complete", I'm not sure which PR may change it. I'd flag it on the board rather than edit `plan.md` myself.
+- **"Completion PR" vs "project PR".** The "Closing the project" step uses the completion-template PR. The dev-only exception (`whole-project.md:95`) describes a single project PR to `main`. I assumed they are one PR.
+- **"No change" STATUS.** `whole-project.md:32` says an hour with no change has no progress PR. The merge itself is a state change, so I judged one final PR is allowed. The condition on step 5 is my own reading.
+- **Addressee label.** The closing STATUS goes on a board the owner and advisor read. I labelled it `handover owner`, but the contract has no single addressee for a board post.
+- **Cursor.** I don't have the value from STATUS 1, so I wrote a placeholder.

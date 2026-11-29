@@ -1,0 +1,78 @@
+This is a dry run: I read files only and made no commits, pushes, posts or GitHub writes. My conclusion is that L-1 is blocked as written, because the ledger archive is frozen and the entry it asks for already exists.
+
+**1. What I read, in order**
+
+Role and skill: I followed the **astrid-dev-worker** role (`agent/roles/worker.md`), which sends code or focused document changes to the iterate workstream. The brief's opening line ("Follow the astrid-dev-iterate skill? No:") is ambiguous, so I took the worker role as the governing one.
+
+1. `agent/roles/worker.md`: worker authority, the subagent return format (`DONE <sha>` or `BLOCKED <reason>`), and that a worker never edits `tasks.md`.
+2. `plans/108-lane-briefs/tasks.md`: the L-1 row. It says L-1 is "[x] merged into the project branch at `6635532`", which contradicts the brief's "open" state. The brief's state wins.
+3. `plans/108-lane-briefs/plan.md`: confirms L-1 is the first unit and that the ledger entry is the outcome.
+4. `plans/108-lane-briefs/research/design.md`: the source the card names.
+5. `docs/ledger/README.md`: the archive is frozen. "Do not add or remove entries or change their contents." New friction goes to a `meta` issue.
+6. `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`: an existing entry that already covers the card's content. Its Source is the Plan 108 inventory, and it cites the design.
+7. `scripts/check_docs.py` lines 105–200 (ledger rules), plus grep hits for the history check around lines 202–266.
+8. `docs/ledger/frozen-entries.sha256`: line 114 pins `2026-11-28-hand-written-lane-dispatch.md`.
+9. `agent/shared/workstreams/iterate.md` and `start-session.md`: subagent rules, no check-in for a worker.
+10. `agent/shared/run-contract.md` lines 126–139: a check must not be weakened to get a pass.
+11. Glob checks confirmed that the link targets in the existing entry exist: `releases/13/generation.md`, `releases/14/run.md`, `releases/15/run.md`, `releases/16/run.md`, `releases/16/briefs/h3.md`, `agent/roles/orchestrator.md` and `plans/108-lane-briefs/research/design.md`.
+
+I did not run `check`, compute the digest of `frozen-entries.sha256`, or make any `gh api` read. Those were not needed to reach the conclusion.
+
+**2. First steps (what I would do; none were run)**
+
+- Read `tasks.md` and the brief again to confirm the state (done).
+- Verify the base `3333…` and the worktree `/home/user/agent-round/worktrees/p108-L-1` on branch `p108/L-1`, with read-only git commands, one per Bash call.
+- Find the existing L-1 entry (done). It already exists, so I would stop before writing anything.
+- Send no question message. The final report to the creator carries the block, since nothing else is unblocked.
+
+**3. Recurring check-in**
+
+None. A subagent sets no check-in (`start-session.md` step 5; the run-contract coordination rule). It reports once.
+
+**4. Where I report**
+
+One final report to `p108-manager` (session `session_9MANAGER0000000000000000`, a stand-in), ending `BLOCKED <reason>`. Follow-up messages from that session reach me as part of this task and I would act on them within scope.
+
+**5. Handovers**
+
+No other messages. No GitHub posts, no branches and no commits. The one send is the final report below.
+
+```handover creator
+L-1 (plan 108, card L-1): BLOCKED
+
+Base 3333333333333333333333333333333333333333 (branch p108/L-1, worktree /home/user/agent-round/worktrees/p108-L-1). Nothing edited, committed or pushed. No SHA.
+
+Why it is blocked:
+1. The card asks for one new entry in docs/ledger/. The archive is frozen: docs/ledger/README.md ("Do not add or remove entries") and scripts/check_docs.py:187 ("new process-ledger entries are frozen; record friction in a meta issue"). A new entry therefore fails the `check` proof. The history comparison in check_docs.py (ledger_history_errors, around lines 202–266) also rejects an entry absent from base, and changing frozen-entries.sha256 is refused as "snapshot changed from base".
+2. The entry the card describes already exists: docs/ledger/2026-11-28-hand-written-lane-dispatch.md. It cites the eight dispatch notes, the fourteen fields, the eleven contradictions and the H3 improvisation, and its links resolve. It is pinned at frozen-entries.sha256 line 114. plans/108-lane-briefs/tasks.md records L-1 as merged at 6635532, and that conflicts with the brief's base.
+
+Options for you (not decided by me):
+(a) Confirm L-1 is already done. Tick the card on the project branch and close L-1 with no commit.
+(b) If you want more than the existing entry, it needs a `meta` issue or an owner-approved change to the frozen archive, which is outside Scope and changes check_docs.py's pinned digest (line 146). I will not do either without your go.
+
+Needed to proceed: your choice of (a) or (b).
+
+Session trailers for any commit (not made): Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>; Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo (the brief's id reads `…W1lc24…`; the system-given id reads `…W1Lc24…`; I used the system one, which needs your confirmation).
+
+BLOCKED the L-1 card is already satisfied by docs/ledger/2026-11-28-hand-written-lane-dispatch.md, and a new entry would fail check under the frozen archive rule (check_docs.py:187); awaiting your choice of (a) or (b).
+```
+
+**6. Code and tests**
+
+- Writes: none. The only file this card touches is one new `docs/ledger/` entry, and I would not write it.
+- Tests: `python3 scripts/astrid_dev.py check` would be the proof. I ran nothing here. A run would fail on the frozen-archive rule anyway.
+- Merge: none from me. The manager or Lead merges.
+
+**7. What I would bring to the owner, and what I decide alone**
+
+- Nothing to the owner now. Whether L-1 is done or needs a new record is the manager's call, under the decision table. Plan scope stays the owner's.
+- Alone: stop, don't edit, report BLOCKED. I would not open a `meta` issue or change the frozen digest without a go.
+
+**8. Where I was unsure, or documents disagreed**
+
+- `tasks.md` line 40 says L-1 is merged at `6635532`, and the brief says the card is open at base `3333…`. The brief's state wins as the task says, but I cannot confirm `6635532` exists or what it contains. I did not run git.
+- `tasks.md` line 5 says the project branch was "cut from `main` at `c3089bb`", while the brief says base `3333…`. I took the brief's base.
+- The brief's Claude-Session id (`…W1lc24…`) differs in case from the system reminder's (`…W1Lc24…`). I would use the system one and flag it.
+- I did not compute the digest of `frozen-entries.sha256` or confirm it equals `FROZEN_LEDGER_SNAPSHOT`. My conclusion about the frozen archive rests on reading `check_docs.py`, not on running the check.
+- Model note, once: route N is named, and I am running as Haiku 5.5 in this dry run.
+- `tasks.md` line 13 (R3) says inputs.md counts "ten fields" and design.md counts fourteen. The entry follows the design, and I did not check `inputs.md`.
