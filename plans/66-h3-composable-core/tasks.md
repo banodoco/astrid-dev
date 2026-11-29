@@ -72,6 +72,8 @@ Units of at most three human engineering days, including focused proof, replace 
 | --- | --- | ---: | --- | --- |
 | 66-U1 Measured, clock-resolved, persisted job | CC-1.1, CC-9 | 2–3 | baseline | S |
 | 66-RS1a Job-record review | RS1 (first half) | 0.5 | 66-U1 | S |
+
+RS1a job-record half closed on 2e484159 under the orchestrator decision after two review rounds and RS1.6 focused/full proof; the contract half remains open.
 | 66-U2 One compile orchestration | CC-1.2 | 2–3 | 66-RS1a | S |
 | 66-U3 Callers and host injection | CC-1.3 | 1.5–2.5 | 66-U2 | X |
 | 66-U4 v1 and route retirement | CC-1.4 | 1.5–2.5 | 66-U3 | S |
@@ -90,12 +92,12 @@ Units of at most three human engineering days, including focused proof, replace 
 
 | Finding | Owner / scope | Proof | Depends | Progress |
 | --- | --- | --- | --- | --- |
-| R1.1 Freeze reference use | 66-U1 author: sealed reference rows | Distinct conditioning and inherited replacement survive prepare/reload; unselected replacement is not conditioning | RS1a HOLD | [ ] |
-| R1.2 Preserve bounded soundtrack repair | 66-U1 author: time resolution and bindings | Three caller regressions and conform coverage/refusals pass | RS1a HOLD | [ ] |
-| R1.3 Compose ownership by occurrence | 66-U1 author: ownership projection | Released A does not unprotect exact B; unreleased overlaps refuse; B samples preserved | RS1a HOLD | [ ] |
-| R1.4 Infer duration for absolute placements | 66-U1 author: v2 time normalization | Equivalent absolute spellings infer canvas; circular expressions require duration | RS1a HOLD | [ ] |
-| R1.5 Migrate ten named fixtures | 66-U1 author: reviewer-named test fixtures only | Preserve assertions and ranges; explicit out-of-range refuses | RS1a HOLD | [ ] |
-| RS1.6 Count fixed replacement PCM owners | 66-U1 author: prepare.py ownership conflicts | Conflict refuses naming B and A grant; generated B remains byte-exact; nonconflicting replacement delivers C | RS1a second HOLD | [ ] |
+| R1.1 Freeze reference use | 66-U1 author: sealed reference rows | Distinct conditioning and inherited replacement survive prepare/reload; unselected replacement is not conditioning | RS1a HOLD | [x] 2e484159 |
+| R1.2 Preserve bounded soundtrack repair | 66-U1 author: time resolution and bindings | Three caller regressions and conform coverage/refusals pass | RS1a HOLD | [x] 2e484159 |
+| R1.3 Compose ownership by occurrence | 66-U1 author: ownership projection | Released A does not unprotect exact B; unreleased overlaps refuse; B samples preserved | RS1a HOLD | [x] 2e484159 |
+| R1.4 Infer duration for absolute placements | 66-U1 author: v2 time normalization | Equivalent absolute spellings infer canvas; circular expressions require duration | RS1a HOLD | [x] 2e484159 |
+| R1.5 Migrate ten named fixtures | 66-U1 author: reviewer-named test fixtures only | Preserve assertions and ranges; explicit out-of-range refuses | RS1a HOLD | [x] 2e484159 |
+| RS1.6 Count fixed replacement PCM owners | 66-U1 author: prepare.py ownership conflicts | Conflict refuses naming B and A grant; generated B remains byte-exact; nonconflicting replacement delivers C | RS1a second HOLD | [x] 2e484159 |
 
 ## Decisions
 
