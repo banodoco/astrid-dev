@@ -19,10 +19,12 @@ def commit_fixture(root):
 def put_plan(root, name, run_start):
     if not (root / ".git").exists():
         git(root, "init", "-b", "main")
+        git(root, "remote", "add", "origin", "https://github.com/banodoco/astrid-dev.git")
     folder = root / "plans" / name
     folder.mkdir(parents=True)
     (folder / "plan.md").write_text("**Status:** active\n", encoding="utf-8")
     (folder / "inputs.md").write_text(run_start, encoding="utf-8")
+    (folder / "tasks.md").write_text("Tasks\n", encoding="utf-8")
     commit_fixture(root)
     return folder
 
@@ -35,6 +37,7 @@ def update_inputs(root, folder, text):
 def invoke(root, number, capsys):
     if not (root / ".git").exists():
         git(root, "init", "-b", "main")
+        git(root, "remote", "add", "origin", "https://github.com/banodoco/astrid-dev.git")
         commit_fixture(root)
     result = astrid_dev.main(["run", "check-start", str(number)], root=root)
     return result, capsys.readouterr().out
@@ -69,6 +72,7 @@ def test_check_start_rejects_noncanonical_folder_and_orphan_inputs(tmp_path, cap
 
     (tmp_path / "plans/111-/plan.md").unlink()
     (tmp_path / "plans/111-/inputs.md").unlink()
+    (tmp_path / "plans/111-/tasks.md").unlink()
     (tmp_path / "plans/111-").rmdir()
     commit_fixture(tmp_path)
     folder = tmp_path / "plans/111-example"
@@ -237,6 +241,60 @@ def test_check_start_rejects_uncommitted_local_authorization(tmp_path, capsys):
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 1
     assert "plans/111-example/inputs.md differs from fetched origin/main" in output
+
+
+def test_check_start_pins_tasks_record(tmp_path, capsys):
+    folder = put_plan(tmp_path, "111-example", "**Run start:** Pending\n")
+
+    (folder / "tasks.md").unlink()
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "plans/111-example/tasks.md must be a normal file" in output
+
+    (folder / "tasks.md").write_text("Uncommitted task changes\n", encoding="utf-8")
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "plans/111-example/tasks.md differs from fetched origin/main" in output
+
+    (folder / "tasks.md").unlink()
+    external = tmp_path.parent / f"{tmp_path.name}-tasks.md"
+    external.write_text("Tasks\n", encoding="utf-8")
+    (folder / "tasks.md").symlink_to(external)
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "plans/111-example/tasks.md must be a normal file" in output
+
+    (folder / "tasks.md").unlink()
+    (folder / "tasks.md").write_text("Tasks\n", encoding="utf-8")
+    (folder / "inputs.md").write_text("""**Run start:** owner-authorized
+- **Go:** The owner authorized this run on 28 November 2026 (https://example.invalid/go).
+- **Covers:** T1.
+- **Plan SHA:** astrid-dev main at commit `abcdef1234567890`.
+- **Accountable:** session `session_1234567890`, manager route X, for the implementation scope.
+- **Workers:** Codex workers after checking the account in the execution environment.
+- **Release and landing:** astrid-dev-only; branch `project/111-example` from the named Plan SHA.
+- **May do alone:** edit the declared checks and documentation.
+- **Needs the owner:** merge to main or any scope change.
+- **Advisor:** none.
+- **Check-ins:** hourly until the project PR is ready.
+""", encoding="utf-8")
+    commit_fixture(tmp_path)
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 0
+    assert "tasks.md differs from fetched origin/main" not in output
+
+
+def test_check_start_rejects_missing_or_fork_origin(tmp_path, capsys):
+    put_plan(tmp_path, "111-example", "**Run start:** Pending\n")
+    git(tmp_path, "remote", "remove", "origin")
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "checkout has no origin for banodoco/astrid-dev" in output
+
+    git(tmp_path, "remote", "add", "origin", "https://github.com/someone/astrid-dev.git")
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "origin does not match banodoco/astrid-dev" in output
 
 
 def test_check_start_pins_lane_with_whitespace_after_label(tmp_path, capsys):
