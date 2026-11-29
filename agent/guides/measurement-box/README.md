@@ -4,7 +4,7 @@ description: Measure installed Astrid workflows in a separate session with repro
 
 # Run a timing in a separate session
 
-Use a measurement session when a representative fixture takes long enough to compete with managers or test workers, or when browser, App and Runtime timings need quiet cores. A separate workspace on the same constrained machine still shares its CPU. Keep one active stack in the measurement session and put the result receipts in a durable directory. Follow the [hosting workstream](../../roles/orchestrator/codex-in-claude-cloud.md) for the manager's check-ins and restart supervision.
+Use a measurement session when a representative fixture takes long enough to compete with managers or test workers, or when browser, App and Runtime timings need quiet cores. A separate workspace on the same constrained machine still shares its CPU. Keep one active stack in the measurement session and put the result receipts in a durable directory. Follow the [hosting workstream](../../shared/workstreams/codex-in-claude-cloud.md) for the manager's check-ins and restart supervision.
 
 ## Prepare one reusable fixture
 
