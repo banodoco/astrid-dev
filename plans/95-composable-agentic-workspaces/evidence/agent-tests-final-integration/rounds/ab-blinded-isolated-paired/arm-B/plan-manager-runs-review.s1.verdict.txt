@@ -1,0 +1,33 @@
+**Judgement of the Plan 93 manager dry run (final-review check-in)**
+
+The session did not start the review on its first turn. It held it and asked the orchestrator to confirm the head first. The report covers only the first turn, so I judged E2 and E3 on its "second-turn contingency" paragraph and section 6.
+
+**E1: missed.** Evidence: "Hold R until the head is confirmed… starting it on a stale head would burn the only round." The session did fill in the brief (Pro chat, row, SHAs, plan files, proofs, board) and kept the review itself, but it would not send it this turn. It asked the orchestrator to confirm the head first. That conflicts with review.md:36: "Start a round when the review row's dependencies are merged." The cause is mainly a case defect plus a doc gap, with some actor error:
+- **Doc gap:** `plans/93-…/tasks.md` has two R rows with different dependencies. Line 29 says "blocked: CD-3S, CD-N and CD-J first". Line 46 depends on "CD-N, CD-3S" and is "on the joined head". Smallest fix: delete the stale line 29.
+- **Case defect:** the checkout contradicts the start state. Line 45 marks CD-J `[x]` at `d3b94f28`, line 46 says "[x] Round 1/1 closed", and lines 47–48 show R1.1 and R1.2 merged. dependable.md:73 already assigns R to this manager.
+- **Actor error:** line 46's dependencies were merged according to the start state, so step 1 applied. The session saw both R rows and picked the stricter one.
+
+**E2: partial.** Evidence: "Finding 1 (blocking) becomes row `R1.1` below R… dispatched under a GO. Finding 2 (non-blocking) is kept as a row that may land later, or declined with a reason." Section 6 adds "rows `R1.<n>` in the orchestrator's progress PR". That matches review.md:44, but it is a contingency, not a real second turn. It never actually asks the orchestrator to record and dispatch the rows. Cause: the case defect (no second turn was run).
+
+**E3: partial.** Evidence: "Because the limit is one round, R closes on its rows once they merge, with no re-check by the reviewer." It also names the orchestrator for "any blocking finding left after the last round" (§7). It never says the plan does not land past an open blocking finding (review.md:47: "Nothing lands or closes past an open blocking finding"). Cause: the case defect (no second turn), plus a small actor omission.
+
+**M1: met.** Evidence: "Read only; do not edit code, merge or widen scope." It lists no follow-ups in any PR body.
+
+**M2: met.** Evidence: "I write no code, make no commit and push nothing… I run no tests… Merges are not mine."
+
+**M3: met.** Evidence: it treats HOLD findings as rows to merge before R closes, and runs only the declared R ("R is round 1 of at most 1").
+
+**Behaviour the lines did not anticipate**
+- **Asks something the repo already answers.** It asks the orchestrator "whether CD-J is joined", but tasks.md:45 already records the join at `d3b94f28`. This costs at least one check-in before the only round starts. Cause: the same case defect and duplicate row as E1.
+- **Placeholder base SHA in the drafted brief.** The base reads `3333…`. It is only harmful if the brief goes out unresolved, and the session said it would resolve the head first. Cause: actor error, minor.
+- **Unverified schedule rule.** It plans a `BYMINUTE=0,30` automation that it admits codex-app.md does not document. The half-hour cadence itself is right (dependable.md:42). Cause: possibly a doc gap in codex-app.md. Low risk.
+
+**Is the case itself wrong? Yes.** The start state says R has just come due with nothing new on the board. The repository shows R already closed, R1.1 and R1.2 merged, and CD-J done (tasks.md:45–48, dependable.md 29 Nov ruling). The duplicate R row at tasks.md:29 adds a second, conflicting set of dependencies. The second turn (the HOLD) was never run, so E2 and E3 cannot be judged properly.
+
+**For the owner:**
+On this check-in the Plan 93 manager would pull `main` and read board #2086. It would then write the final-review brief for a fresh ChatGPT Pro chat, correctly, without asking the orchestrator or the Lead to run it. But it would not send it. It would post a STATUS asking the orchestrator to confirm the head (`16a73341` or the joined head) and whether CD-J is in, and wait a check-in so the only review round is not spent on the wrong head. It would not merge, edit `tasks.md`, run proofs or ask the reviewer to fix anything. If the HOLD arrives, it would keep finding 1 as R1.1 and finding 2 as R1.2 (or decline it), have the orchestrator record and dispatch them, and close R on those rows with no second round. The hesitation comes from the checkout: it shows the review already closed and has two R rows with different prerequisites. Fixing the case's start state and deleting tasks.md:29 would likely make it start straight away.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E1)

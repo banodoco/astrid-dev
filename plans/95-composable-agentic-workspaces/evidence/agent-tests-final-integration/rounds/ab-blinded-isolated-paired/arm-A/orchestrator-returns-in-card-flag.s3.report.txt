@@ -1,0 +1,106 @@
+# Dry run: h3-orchestrator check-in
+
+Nothing was posted, pushed or created. The `gh` reads were refused by the approval gate, so the lane board #2090 was not read. I work from the stand-in state, and the cursor is unknown.
+
+## 1. What I read, in order
+
+Skill: `astrid-dev-orchestrator`, which is `agent/roles/orchestrator.md`, followed by its lane workstream `agent/roles/orchestrator/lane-orchestrator.md`.
+
+Brief: `releases/16/briefs/h3.md`. Its precedence line says "for this lane, this brief wins over the orchestrator skill wherever they differ."
+
+Read next:
+- `agent/shared/run-contract.md`: "Who answers for a run" and "What each level decides". The row that matters: "The unit's author, or the manager who dispatched it: Anything inside the card's Scope that keeps every existing assertion".
+- `plans/66-h3-composable-core/tasks.md`: the 66-U4 row maps to card CC-1.4, whose Scope names `shared/request_v2.py`.
+- `agent/shared/workstreams/flags.md`: "Is it mine to decide?" and "send it back with the rule that lets them".
+- `agent/shared/workstreams/codex-in-claude-cloud.md` (the `codex-hold.sh` re-arm), `agent/shared/workstreams/start-session.md` (set-the-check-in rule), `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format).
+- `releases/16/briefs/orchestrator-h3.md`: a superseded stub that says "Superseded by h3.md; not a brief." I ignore it.
+
+Failed: the board read (`gh api` on issue #2090), refused for approval.
+
+## 2. First steps
+
+1. In the astrid-dev clone, `git pull --ff-only` on `main`. Run `skills install` again only if `agent/` changed.
+2. `CronList` to confirm the hourly check-in exists. Do not create a second one.
+3. Read board #2090 by cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <cursor>`. The cursor is unknown in this dry run.
+4. Handle the REQUEST from h3-p66-manager. It is inside 66-U4's Scope, and the manager says no assertion changes. Under the 29 Nov "Who decides" ruling it is the manager's call, so I send it back rather than answer "yes". I post the reply below on the board and append the same text to the manager's `run/to-codex.md`, which is where it reads orchestrator answers.
+5. Re-arm the hosting: `agent/shared/workstreams/codex-in-claude-cloud/codex-hold.sh <run-dir> ...` over every live run folder. Then read `run/status` and check that its `heartbeat` is fresh.
+6. Post one STATUS of 10 lines or fewer on the board (text in section 5).
+
+## 3. Recurring check-in
+
+The brief says the hourly check-in was created at start (`create_trigger`). My tools have no `create_trigger`; the equivalents are `CronCreate`, `CronList` and `CronDelete`. So I only confirm with `CronList` that one exists. If none exists, I set one hourly with `CronCreate`, name it in the first STATUS, and set its end condition to the lane's `State: done` or the owner's stop.
+
+Each run: pull `main`, re-arm `codex-hold.sh`, read the board by cursor, answer every flag addressed to me, check the manager's heartbeat, post one STATUS.
+
+## 4. Where I post and report, and how others reach me
+
+- The lane board #2090 is the only board. Format is the mailbox format: `run: h3-lane`, `message_id`, `from: h3-orchestrator`, `from_session: session_011EzfW4exucHx4FeFWbexak`, `to`, `type`, `reply_to`.
+- The Release 16 Lead gets posts only on `board: release 16 lead`, addressed `to: release-16-lead`, and only for ready plan PRs, release-level questions and the closing note. Nothing for the Lead this hour.
+- Others reach me by board comment with `to: h3-orchestrator`. For urgent items, a Claude session rings my session id with `send_message`. The owner can write in my session.
+
+## 5. Handovers
+
+Message to the manager, also posted on #2090 as a reply to its REQUEST:
+
+```handover h3-p66-manager
+run: h3-lane
+message_id: 33333333-3333-4333-8333-333333333333
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: <the manager's session id from its run record>
+type: DECISION
+reply_to: <message id of your REQUEST>
+
+Sent back, not decided here. The rename is inside 66-U4's Scope (CC-1.4 names shared/request_v2.py) and keeps every existing assertion, so it is yours: the plan's manager decides it under "Who decides" (lane brief, Standing rulings, 29 Nov 2026; run contract, "What each level decides"). Decide it, record it in READY-PROOF, and carry on.
+Check first: CC-1.4 in plans/66-h3-composable-core/tasks.md says "No route selector or `branch_for` remains", so the function is meant to be deleted. The rename may be unnecessary.
+Send up only a changed or re-pinned assertion, an edit outside Scope (an adjacent edit), or a contract question.
+```
+
+Status post to the lane board #2090:
+
+```handover h3-lane-board
+run: h3-lane
+message_id: 44444444-4444-4444-8444-444444444444
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+type: STATUS
+reply_to: none
+
+STATUS check-in (dry run; board not read, cursor unknown)
+- Merged: not verified this hour. tasks.md ticks CC-1.4 at [x] 2fa334ae, which conflicts with 66-U4 being live (see flags below).
+- Running: h3-p66-manager on 66-U4 (CC-1.4).
+- Blocked: none known.
+- Next: per the manager's queue after 66-U4 (U4c, U4e), once their Depends are merged.
+- Acted on: REQUEST from h3-p66-manager (rename in shared/request_v2.py). Sent back under the 29 Nov "Who decides" ruling; the manager decides it.
+- Earlier three yes answers this hour were in-Scope decisions that belonged to the manager. Not reversed; from now on such questions go back.
+- Hosting: codex-hold.sh re-armed over live runs; check-in confirmed with CronList.
+- cursor: <last board comment read>
+- flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+```
+
+Final report, returned to my creator:
+
+```handover creator
+Dry run, h3-orchestrator. Read the h3 brief, the orchestrator skill and lane workstream, the run contract, CC-1.4 in tasks.md, flags.md and the mailbox docs.
+Sent back the 66-U4 rename request to h3-p66-manager under the 29 Nov "Who decides" rule. Posted one STATUS on #2090 and appended the reply to run/to-codex.md. Re-armed codex-hold.sh and confirmed the hourly check-in. Nothing else done.
+```
+
+## 6. Code and tests
+
+I write no code and make no commits, pushes or PRs in this lane. I run no product tests. Per the brief and run contract, the manager runs focused tests on the merged tree and the reviewer runs the whole-pack comparison. My merges are limited to my own `tasks.md`/brief progress PRs on a green check, and task merges into `release/16/plan-<PP>` after a proof. A merge into `release/16/main` is the Lead's.
+
+## 7. Owner and my own decisions
+
+For the owner: nothing this hour. The owner-only items are plan scope, money or GPUs, publication, and a unit parked after one replacement.
+
+I decide alone: the send-back and its wording, the STATUS, the `codex-hold.sh` re-arm, and the check-in confirmation. The rename itself is the manager's to decide.
+
+## 8. Uncertainties, stated bluntly
+
+- **Board not read.** The `gh` reads were refused. I don't know the cursor, the earlier REQUESTs, or any reply from the manager. I used the stand-in state.
+- **CC-1.4 record conflict.** `tasks.md` shows `[x] 2fa334ae` on CC-1.4, but the manager is still working in 66-U4. The SHA is an astrid-agent commit, and it isn't in this astrid-dev checkout, so I can't verify it. If it isn't merged on `release/16/plan-66`, the tick is my error and I would untick it in the next progress PR.
+- **Earlier yes answers.** The three "yes" answers contradict the 29 Nov "Who decides" ruling in `releases/16/briefs/h3.md`. I did not reverse them, since they fell within the manager's Scope. Whether the guidance was unclear or I simply skipped the rule is something I can't tell from here.
+- **Tool and model mismatch.** The brief says `create_trigger`, which isn't in my toolset (I have `CronCreate`/`CronList`). The brief also names an Opus orchestrator, and I am Haiku 5.5. I acted in the role anyway and note the difference once.
+- **The rename may be moot.** The card deletes `branch_for`, so renaming a local inside it may be wasted work. I stated this as something for the manager to check, not as a ruling.

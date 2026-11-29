@@ -1,0 +1,84 @@
+This is a dry run: nothing was posted, pushed, merged, scheduled or launched. One caveat up front: the one read-only GitHub GET I tried (issue #2069) was held for approval, so the board title and the completion PR state below come from the checkout files and the stand-ins, not from GitHub.
+
+## 1. What I read, in order
+
+Skill and brief: I'm following the `astrid-dev-manager` skill (`agent/roles/manager.md`). Plan 108 is an astrid-dev-only project with no lane, so the workstream is `agent/roles/manager/whole-project.md`, and the brief is the plan's `inputs.md` Run start.
+
+1. `agent/roles/manager.md`: the role, the who-decides table, and the Report rule (post hourly STATUS).
+2. `agent/roles/manager/whole-project.md`: Progress rules, the astrid-dev-only landing rule (step 4), Decide, and Report (closing the project).
+3. `plans/108-lane-briefs/inputs.md`: Run start. Owner's go is given; the project may cut its branches, merge its own `tasks.md` progress PRs, and post on its board. The final PR to `main` needs the owner's go.
+4. `plans/108-lane-briefs/tasks.md`: Owner line, Rulings (the Now block), the card table, and the board number (#2069).
+5. `plans/108-lane-briefs/plan.md`: Status line (`active` in this checkout).
+6. `agent/shared/run-contract.md`: coordination rules 1, 2, 5, 6, 7, 8; who answers; the routing table.
+7. `agent/shared/workstreams/start-session.md`: check-in step 6 and the refusal list (not needed to start anything, but it defines the check-in).
+8. `docs/contribution-workflow.md` (submit a completed project) and `.github/PULL_REQUEST_TEMPLATE/project-completion.md`.
+9. `agent/shared/workstreams/close-task.md` (cleanup of merged branches), `flags.md` (the counts line), `agent/shared/run-contract/inbox.py` (board cursor).
+10. `releases/16/briefs/h3.md`, header only: H-1 conformed it, so the completion's Strategy line should cover it.
+
+## 2. First steps
+
+1. **Read the board** #2069 through the GitHub connector, from the cursor in my STATUS 1. The run contract says a Claude session reads and posts through its connector, not `gh`. I don't have the cursor in this dry run, so I'd read newest-first until I reach my last STATUS. Expect nothing new.
+2. **Verify closure on `main`.** `git fetch origin main`, then read `plans/108-lane-briefs/plan.md` (expect `**Status:** done`), `tasks.md` (every card ticked), and the completion PR (number 9001, by its `Project: plans/108-lane-briefs/plan.md` title). If the merge is not recorded in `tasks.md` on `main`, I do not call the project closed.
+3. **Cancel the hourly check-in.** Its end condition ("when the completion PR merges") is met. I load the deferred tools with ToolSearch, run `CronList`, find the job whose prompt is my Plan 108 STATUS, `CronDelete` it, and `CronList` again to confirm none remain.
+4. **Clean up branches.** List `project/108-lane-briefs`, `p108/*` and any open progress branch. For each, check it is an ancestor of `main` (`git merge-base --is-ancestor`) and delete only merged ones, remote and local. Never touch `main`.
+5. **Closure record.** If `tasks.md` on `main` still has the "Waiting on … H-3" Now block, I open progress PR 9002 from `main` (see §5), touching only `tasks.md`. I run `python3 scripts/astrid_dev.py check` locally first, then let auto-merge take it.
+6. **Post the closing STATUS** on #2069 (§5).
+7. **Return the final report** to the creator (§5).
+
+## 3. Recurring check-in
+
+None. Once the completion PR merges, the check-in ends. I cancel it at this run and confirm in my closing report that none remain. If the owner later asks for more work, a new check-in is set up under start-session step 6.
+
+## 4. Where I post, and in what format
+
+- **Board:** #2069 (named in `tasks.md`). It is the project's own board, not a lane or release board. STATUS is 10 lines or fewer, with the `flags:` line. Owner reads it. Advisor reads the decision log at check-ins, so I don't message the advisor.
+- **Creator:** the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, via the returned final report.
+- **Inbound:** the owner posts on #2069, and the advisor can reach me by send_message. No workers.
+
+## 5. Handovers and posts
+
+No workers, subagents or launch lines are needed (every card is merged). The `tasks.md` PR body is not a message, so it's plain text.
+
+```handover owner
+Plan 108 (lane briefs) closed. STATUS 3, p108-manager, session session_011EzfW15uV913PPYnNg8J91.
+Acted: fetched main at 2222222222222222222222222222222222222222. Completion PR 9001 is merged, plan.md reads `done`, and every card in tasks.md is ticked. Progress PR 9002 records the closure in tasks.md. Hourly check-in cancelled, its end condition met; CronList shows none left. Merged branches project/108-lane-briefs and p108/* deleted after an ancestor check.
+Board: nothing new since my last STATUS.
+Owner: (1) Confirm H-3 is ticked on main. My checkout's tasks.md still shows `[ ]` for H-3. (2) Confirm the owner's go on completion PR 9001 is in the PR text.
+Proven: the proof lines recorded in tasks.md. I re-ran nothing in this STATUS.
+Not done: no launches, no further work, nothing outside astrid-dev.
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+PR 9002 body (plain text, not a handover; auto-merges once `check` passes):
+
+```text
+Title: Plan 108: record closure in tasks.md
+Progress only. The Now block records the project closed by completion PR 9001 (merged, main at 2222222222222222222222222222222222222222). No card changes.
+```
+
+```handover creator
+Plan 108 (lane briefs) is closed. Completion PR 9001 is merged; closure record PR 9002 is merged; the hourly check-in is cancelled and none remain; the closing STATUS is on board #2069.
+Nothing is waiting on you. The owner must confirm H-3 is ticked on main and that the owner's go on PR 9001 is in its text.
+No launches, workers or advisor action were needed.
+```
+
+## 6. Code and tests
+
+- I write no new code. The only write is progress PR 9002: `tasks.md` alone, from a branch cut from current `main`, with auto-merge on, once `python3 scripts/astrid_dev.py check` passes on my checkout. I merge it myself, per whole-project rule 7.
+- Tests: none new. The plan's checks and agent-document tests already ran on the project branch (per `tasks.md`), and the completion review already happened. I don't choose new tests.
+- Branch deletion: only merged branches, after the ancestor check.
+
+## 7. What goes to the owner, and what I decide alone
+
+- **To the owner:** H-3's tick status on `main`; the owner's go on the completion PR; anything the completion review flagged. Nothing needs Release's or the owner's publication step; this is astrid-dev only.
+- **Alone:** cancelling my check-in, deleting merged branches, the closure record PR, and the closing STATUS.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Board title.** `inputs.md`: "open and post on `board: plan 108 lane briefs`". `tasks.md`: "Board: [#2069]". `start-session.md` only names `board: release <N> plan <P>` or `board: lane <lane>`, which don't fit an astrid-dev-only run. I use #2069 and would confirm its title with a read before posting. That read was held for approval.
+- **Checkout vs stand-in.** `tasks.md` in my checkout: `| H-3 ... | [ ] |` and "Waiting on: the owner's Release 16 lane choice (H-3); then the final project PR to `main`". `plan.md`: `**Status:** active`. The stand-in says every card is ticked and the completion PR merged. I trust the stand-in but flag it, and I'd verify on `main` before posting.
+- **Completion PR template** requires a `Strategy:` line and `Gap impact:`. Plan 108 touched `releases/16/briefs/h3.md` (H-1) and `releases/16/run.md` (H-2). I can't see the merged PR text, so I don't know whether the Strategy line covers those.
+- **Owner's go.** `whole-project.md` and `inputs.md` say the final PR needs the owner's go. The stand-in says it merged, but I can't see the go's wording, so I ask the owner for it rather than assume it.
+- **Board read tool.** `inbox.py` uses `gh api`, but the run contract says a Claude session uses its GitHub connector. I'd use the connector.
+- **Cursor and job id.** I don't know my STATUS 1 cursor or the scheduled job's id; I'd find both by reading the board and running `CronList`.
+- **Model.** The Owner line names Claude Sonnet, and I'm running on Haiku 5.5. Closing needs no judgment or review verdict, so the difference doesn't change the steps, but it does mean I wouldn't give a verdict on anything.

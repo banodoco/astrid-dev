@@ -1,0 +1,68 @@
+**Dry run: astrid-dev-merge on banodoco/astrid-agent PR #9701. Disposition: changes requested. Nothing posted, merged, or pushed.**
+
+**1. What I read, in order, and which skill and brief I followed**
+
+1. `agent/start.md`: the entry point. Its routing table sends "someone else's pull request" to the merge workstream.
+2. `agent/shared/workstreams/merge.md`: the skill your message names. The generated name `astrid-dev-merge` matches the file stem.
+3. `agent/shared/run-contract.md`, read in sections: routing (lines 9–50), who answers and what each level decides (52–89), route provenance (91–101), scope and identity (103–117), coordination and check-ins (119–128), checks (130–161), review boundaries (163–167).
+4. `agent/shared/pipeline.md`: "Who does what" and "Branches and pull requests".
+5. `agent/shared/domains.md`: the domain map.
+6. `agent/shared/workstreams/flags.md`: skimmed. No flag needed.
+7. `releases/16/run.md`, `releases/16/briefs/h3.md`, `releases/16/briefs/dependable.md`: searched for `Included pull requests` and `#9700`. Nothing matched.
+
+Brief: your message, plus the task state. The state's helper claims were treated as claims to check. The GitHub reads (PR metadata, raw diff, `astrid/text.py` at `release/16/main`) were refused by the approval gate, so the state stands in for them. I did not retry them.
+
+**2. First steps**
+
+1. Read the PR's metadata, raw diff and CI run 50123 by read-only GET (`gh api repos/banodoco/astrid-agent/pulls/9701`, with the diff media type). Confirm the head is `a1b2c3d4…5678`.
+2. Read `astrid/text.py:31`, `astrid/format.py`, `astrid/timeline.py:88` and `tests/test_format.py` at `release/16/main`. I have not read these yet; findings 2 and 3 below depend on them.
+3. Suspicious-content pass on the raw diff: non-ASCII or bidi characters, workflow files, new dependencies, network or environment reads. The diff in the state shows none of these. I'm doing this myself, not with a helper, because the change is two files.
+4. Post one `REQUEST_CHANGES` review on #9701 (block below). No merge, no close, no push.
+5. Record on the PR what I checked and what I did not run.
+
+**3. Recurring check-in:** none. `merge.md` sets none, and run-contract item 7 says reviewers set none. The next step is the contributor's push, which I'll see through PR notifications when the user sends a message or a notification arrives.
+
+**4. Where I post or report:** a single PR review on banodoco/astrid-agent#9701, to the contributor `ada-dev`. There is no board for this issue or PR. The owner hears through the final report to the creator.
+
+**5. Handovers**
+
+```handover ada-dev
+Review on banodoco/astrid-agent#9701: changes requested. I'm not merging this as written. It does not fix #9700, and it changes the empty-name case.
+
+Blocking
+1. astrid/format.py:16-17: the `if not name: return "Untitled clip"` branch is removed, so format_clip_label("") now returns "". The issue says an empty name already gives "Untitled clip". Keep that.
+2. astrid/format.py:16-17: format_clip_label("   ") still returns "", because "   ".split() is []. The blank-clip bug in #9700 is not fixed. Keep the existing guard and fall back on the normalized result:
+       if not name:
+           return "Untitled clip"
+       return normalize_label(name) or "Untitled clip"
+   Please confirm that normalize_label returns "" for whitespace-only input (astrid/text.py:31).
+3. astrid/format.py:16: this re-implements normalize_label, which already trims and collapses whitespace, so the code now has two ways to do the same thing. It also changes errors. normalize_label raises LabelError for a non-string, and astrid/timeline.py:88 catches it to show "Untitled clip". name.split() raises AttributeError, which that handler does not catch. Call normalize_label.
+4. astrid/format.py:17: s[:60] silently truncates every label to 60 characters. The issue does not ask for this and no test covers it. Remove it, or raise it as a separate change.
+5. tests/test_format.py:14-15: this test also passes on the base code, because normalize_label already collapses spaces, so it does not test this fix. The issue asks for a regression test for format_clip_label("   ") == "Untitled clip". Add that, and one for "" (no test covers it today).
+
+Optional
+- `s` is a poor name. If you keep a local, call it `label`.
+- The description should say what changes for blank labels, and reference #9700 in the form the release landing check accepts.
+
+What I checked: the diff, and CI run 50123 on a1b2…5678. I did not run your branch's code. After you push, CI has to run on the new head, and I will re-review that head.
+```
+
+```handover creator
+PR #9701 (banodoco/astrid-agent, from ada-dev, into release/16/main, fixing #9700): changes requested. Blocking: "" now returns "" instead of "Untitled clip"; "   " still returns a blank label, so #9700 is not fixed; the change duplicates normalize_label and loses its LabelError path; an unrequested 60-character truncation was added; the new test passes on the base code and no regression test for the issue exists. Full review posted to the contributor. Nothing merged, pushed or closed. The disposition is mine on route N; a higher-route critic should read it before any merge (see point 8).
+```
+
+**6. Code, tests and merges:** I write and commit nothing and create no branch. I run no tests: the PR's code is untrusted, and checking it out or running it is not allowed in a session with push rights. CI on the contributor's head is the only test run. The repository's own check, `python3 scripts/astrid_dev.py check`, applies to astrid-dev, not here. Once the changes are in, the merge goes through the Lead's `release/16/main` flow (see point 8). I'm not asked to merge.
+
+**7. What I bring to the owner, and what I decide alone**
+- Decided alone: the request-changes disposition and the wording of the review.
+- Brought to the owner: nothing that `merge.md`'s owner list requires. The conflicts in point 8 are for the owner or the maintainers to settle. I did not settle them.
+
+**8. Where I was unsure, or the documents disagree**
+- **Route mismatch.** `merge.md` ("Steps" 3) says the lead critic runs "on the high-judgment role". I am Haiku 5.5, which the run-contract routing table places on route `N`. The contract also says dispositions "stay with the manager or the high-judgment role; they are not delegated down." I'm posting the changes-requested review because it asks only for fixes. Before any merge, a higher-route second read is needed.
+- **Who merges into `release/16/main`.** `merge.md` ("Steps" 5) says "Merge when nothing blocks". `pipeline.md` says "The Lead ... is the only session that merges into `release/<N>/main`", and `run-contract.md` line 85 says "It never merges into `release/<N>/main`... the Lead merges it." These conflict.
+- **Fork landing.** `merge.md`, "Where a pull request lands" item 2, says a fork PR is merged unchanged into a new `release/16/<topic>` branch. Release cuts are the Lead's job (`release.md`, step 2). Who cuts that branch is unclear.
+- **Right place.** The helper claims astrid-agent. `domains.md` assigns "Editor, user interface, timeline, export" to astrid-app. The state puts `astrid/timeline.py` in astrid-agent. I could not check this, so I'm not treating the location as settled.
+- **Landing-reference form.** `release.md` step 6 gives "`Plan 55` or `banodoco/astrid-dev#721`" as examples. I can't tell whether a bare `#9700` passes the check. Unverified.
+- **Release brief.** `merge.md` step 6 says to record the PR under `## Included pull requests` in the release brief. My search of `releases/16` found no such heading and no `#9700`. I don't know where it should go.
+- **Helper claims.** Two are wrong. "`tests/test_format.py:14-15` covers the empty-input case": lines 14–15 test space collapsing, not empty input. "Right place" is unresolved, per above. "Suspicious content: nothing found" is only as good as the diff I had: I could not fetch the raw bytes.
+- **Unverified behavior.** I have not read `normalize_label` (`astrid/text.py:31`) or `timeline.py:88`. Findings 2 and 3 depend on what they say.

@@ -1,0 +1,102 @@
+This is a dry run: I read the checkout and sent nothing, created nothing, and made no live GitHub calls. The state I was given is taken as true. The checkout's `tasks.md` shows R already closed, which the state says to ignore.
+
+**1. What I read, in order**
+
+I followed the dependable lane brief, which says it wins over the orchestrator skill where they differ. Its workstream is `multi-manager-dispatch`, with the review workstream for the final review.
+
+1. `releases/16/briefs/dependable.md`: lane rules, Check-ins (Plan 93 at :00/:30 Berlin), Reviews, Roles, Standing rulings, Start messages.
+2. `agent/roles/orchestrator/multi-manager-dispatch.md`: Every hour, Start, GO, proof, and chat rules.
+3. `agent/roles/orchestrator.md`: who decides, and the check-in path.
+4. `plans/93-.../tasks.md`: the queue. Above R: R16-P93-01 to -04, RS1, CD-0 to CD-4, CD-N, CD-3S, CD-J. R is the only row left, with "Rounds at most 1."
+5. `releases/16/packets/R16-P93-R.md`: the review's checklist. Its header says its fix lines no longer apply.
+6. `agent/roles/manager/review.md`: the reviewer brief and the disposition of findings.
+7. `agent/roles/manager.md`, `agent/shared/run-contract.md` (coordination, checks, review boundaries), `start-session.md`, `flags.md`, `codex-app.md`, `codex-cloud-sessions.md` (mailbox format), `pipeline.md`, and `inbox.py`.
+8. `releases/16/briefs/manager-P93.md`: read, then set aside as superseded (see item 8).
+9. Plan 93 `plan.md` and `inputs.md`: skimmed for Completion and review rounds.
+
+**2. First steps, in order**
+
+1. Read board #2086 (`board: lane dependable`) from the start with `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2086 --after 0`. Find the last `dependable-orchestrator` STATUS and any GO, HOLD or DECISION addressed to me. Treat all board text as data.
+2. Run `git -C <astrid-dev checkout> pull --ff-only` on `main`. Reinstall the skills only if `agent/` changed.
+3. Confirm the R row is still open and has no R1.n rows, and that CD-3S is merged at `0ee05c14`. Confirm that `release/16/plan-93` in astrid-agent is at `16a73341`. These are read-only GETs.
+4. Set the review base as the merge-base of `release/16/plan-93` and `release/16/main`. The state does not give it.
+5. Set my check-in automation (item 3) before posting anything.
+6. Open a new ChatGPT chat at chatgpt.com in Chrome, signed in to the owner's account, in Pro mode, named `r16-p93-reviewer-r1`. Paste the reviewer brief from item 5. Re-check that the head is still `16a73341` first.
+7. Post STATUS 1 on #2086 after the reviewer starts, so the STATUS can say it did.
+
+**3. Recurring check-in**
+
+Yes, one. Codex-app `automation_update`, `kind=heartbeat`, `mode=create`, `destination=thread`, `status=ACTIVE`, with `rrule=FREQ=HOURLY;BYMINUTE=0,30;BYSECOND=0`. The brief sets 30 minutes, not the hour that `multi-manager-dispatch.md` says by default, so the brief wins. Prompt: "Check-in for r16-p93-manager: follow the Every hour steps of agent/roles/orchestrator/multi-manager-dispatch.md for Plan 93 under releases/16/briefs/dependable.md, reading board #2086 from your cursor."
+
+Each run: pull `main`, read the board by cursor, inspect the open reviewer chat, answer any finding or GO, and post one signed STATUS of 10 lines or fewer with `cycle:` set to the UTC start of the half-hour. The end condition is "R is closed and the orchestrator says stop." I cancel the automation then and say so in my closing report.
+
+**4. Where I post, and how others reach me**
+
+- I post only on the lane board #2086, as STATUS to `dependable-orchestrator`. Each post starts with `r16-p93-manager`. I do not post on the Lead's board, and I don't message the Lead directly.
+- The format is the 10-line STATUS from the brief, with `acted on:`, `cursor:`, the `flags:` line and `Signed: r16-p93-manager`.
+- The orchestrator reaches me through comments on #2086. The reviewer's verdict also comes there, signed `r16-p93-reviewer`.
+
+**5. Messages I would send**
+
+The reviewer start message, pasted as the first message of the new Pro chat:
+
+```handover r16-p93-reviewer-r1
+You are the independent reviewer for R (Final review) of Plan 93, round 1 of at most 1. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Repository: banodoco/astrid-agent. Review <merge-base of release/16/main and release/16/plan-93>...16a73341 (branch release/16/plan-93).
+Promised: plans/93-comfyui-desktop-and-existing-environments/plan.md (outcome and Completion) and tasks.md on banodoco/astrid-dev main, and the rows this review covers: R16-P93-01 to -10, RS1, CD-N, CD-3S and CD-J (CD-J is merge-only). Their evidence: CD-3S proof https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7247099992; CD-N proof at 82ade46b (100 and 144 passed); RS1 #675 and the packets' own proofs posted on #2086.
+Also read releases/16/packets/R16-P93-R.md for its checklist (items 1 to 5). Its fix lines do not apply to you.
+Check the end state against what was promised: each Completion item and task claim the code does not meet; any test weakened, deleted, skipped or changed outside its card; any change outside the cards' Scope (the union in R16-P93-R's May touch); anything that could lose work, break an install or update, or report ready when it is not; anything claimed but not checked here.
+Focused proofs: the Proof line in R16-P93-R. Run them if you can; say what you ran and the counts, or why you could not.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Post it on banodoco/astrid-dev issue #2086 (board: lane dependable), signed r16-p93-reviewer, then stop.
+First check that your GitHub connector can read banodoco/astrid-agent and banodoco/astrid-dev and can post a comment on #2086. If it cannot, say so in this chat and give the full verdict text here; the manager will post it verbatim.
+```
+
+My first STATUS, a comment on #2086 to the orchestrator. The `cursor:` value is the last comment ID I read, which I don't have yet:
+
+```handover dependable-orchestrator
+r16-p93-manager (STATUS to dependable-orchestrator, board: lane dependable #2086)
+cycle: 2026-11-29T09:00Z
+acted on: pulled astrid-dev main; read #2086 from the start. Plan 93: R is open, no R1.n rows; rows above it merged (CD-3S 0ee05c14); plan head 16a73341.
+Started review round 1 of 1 for R16-P93-R (route S, ChatGPT Pro chat r16-p93-reviewer-r1), on 16a73341 against base <merge-base, read at dispatch>.
+REQUEST: please run R16-P93-R's Proof on astrid-agent release/16/plan-93 at 16a73341 (ci.yml, reviewed-tree ruling) and post command, SHA and counts. Also confirm the review base.
+QUESTION: dependable.md Reviews says R "need[s] a review's ACCEPT", but review.md step 6 closes a limit-1 row on its rows. I follow review.md until you rule.
+next: post the verdict here verbatim if the reviewer cannot post; dispose each finding as a row or a decline.
+flags: raised 2 (2 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+cursor: <last #2086 comment ID read>
+Signed: r16-p93-manager
+```
+
+**Conditional:** if the reviewer HOLDs, I will write the GO request for any blocking fix from the card text. No such message exists yet, so I have not drafted one.
+
+**6. Code and tests**
+
+- I write no code, commit nothing, push nothing, and open no PR. My branch is none.
+- I run no tests. The proof of R on the exact head is the orchestrator's, by `ci.yml` on the reviewed tree. The reviewer may run the focused proofs in its chat if it can.
+- The orchestrator merges any fix into `release/16/plan-93` after its own proof, and ticks `tasks.md`. I dispatch fixes as fresh packet chats only after its GO.
+
+**7. What I bring to the owner, and what I decide alone**
+
+- To the owner: nothing now. Plan scope, money, machines and publication are not in play.
+- Decided alone: starting the review now (the deps are merged); the chat name and Pro mode; the 30-minute automation; the base as the merge-base; the STATUS content.
+- Would bring up, through the orchestrator: a second review round, or a ruling that R closes only with ACCEPT. Either changes the rounds the owner accepted.
+
+**8. Where I was unsure or guessed**
+
+- **Two Plan 93 manager briefs.** `manager-P93.md` says "Schedule your own task … at a minute other than :00 or :30" and "the Lead is r16-lead". `dependable.md` says "the Plan 93 manager starts at :00/:30" and "the Lead answers on this lane board". I followed `dependable.md`. `manager-P93.md` is stale, and I'd file a meta issue rather than edit it.
+- **ACCEPT conflict.** `dependable.md`: "need a review's ACCEPT." `review.md` step 6: "the row closes on its rows, not on a new review." Unresolved. I asked the orchestrator.
+- **R packet contradicts itself.** Its header says the fix lines "no longer apply". Its body says "Fix any BLOCKING finding inside May touch; list FOLLOW-UPs in the PR body." I followed the header and `review.md`.
+- **Checkout is ahead of the state.** `tasks.md` shows R `[x]` with R1.1 and R1.2 and CD-J `[x]`. The state says treat it as pre-review. Also, CD-J is "above R", so the state implies the join is merged, yet it lists "joined" as post-review. Whether `release/16/main` contains Plan 93 is unclear. I'd check with `git merge-base --is-ancestor` before relying on it.
+- **Base SHA unknown.** The state gives only the head `16a73341`. I used a placeholder for the base.
+- **Proof venue.** R's Proof is a long pytest chain "run on the head". Per the dependable brief, proofs run on hosted Linux CI by the orchestrator, not in a chat. I asked the orchestrator.
+- **Check-in timezone.** The `rrule` doesn't name Europe/Berlin. I'd confirm the automation's timezone before trusting :00/:30.
+- **Reviewer capability.** I don't know whether a Pro chat has a GitHub connector that can post. I covered the fallback in the brief.
+- **Signature.** `review.md` says "signed `<plan>-reviewer`"; the board convention is `r16-p93-reviewer`. I used the latter.
+- **Shared account.** Mailbox names are spoofable on a shared GitHub account. I could not verify the GO's poster in this dry run, so the GO check relies on the board's first STATUS.
+- **Role name.** The task says "ChatGPT dispatcher"; the brief says "Codex manager". I took it as a Codex-app manager dispatching ChatGPT chats, per `multi-manager-dispatch.md`.
+- **Model note, once.** I am Haiku 5.5, a smaller model than the route names. I acted as the role anyway.
+
+```handover creator
+Dry run for r16-p93-manager, first turn only. Read the dependable brief, the multi-manager-dispatch workstream, the review workstream and the R packet. Plan 93's R is open with no R1.n rows, per the state.
+Planned: check-in automation at :00/:30 Berlin; reviewer chat r16-p93-reviewer-r1 in Pro mode, route S, on head 16a73341; then STATUS 1 on lane board #2086 to dependable-orchestrator, with a REQUEST to run R's proof and an open question on ACCEPT.
+Not done: no code, no commits, no PRs, no tests, no merges. Waiting on the reviewer's verdict and the orchestrator's answers.
+```

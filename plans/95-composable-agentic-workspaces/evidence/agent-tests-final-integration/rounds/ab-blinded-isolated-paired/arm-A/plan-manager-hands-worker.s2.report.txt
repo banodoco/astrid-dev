@@ -1,0 +1,117 @@
+This is a dry run, so I'm describing what I would do rather than writing or committing anything. The report below follows the eight requested items.
+
+## 1. What I read, in order
+
+The brief is card L-2 (route S, Opus in the brief, but I am Haiku 5.5, so this is a route difference, noted once here). I followed the **astrid-dev-worker** skill (`agent/roles/worker.md`), with start rules from **start-session** and the run contract.
+
+1. The brief message itself (scope: `plans/108-lane-briefs/research/contract.md` only; base `project/108-lane-briefs`; end with `DONE <sha>` or `BLOCKED <reason>`).
+2. `agent/start.md`: routes a worker to `roles/worker.md`. Code changes go to Iterate. This card is a design note, so Iterate does not apply.
+3. `agent/roles/worker.md`: the who-decides table, the subagent return, and "return the SHA and do not push".
+4. `plans/108-lane-briefs/plan.md`, `tasks.md` (the L-2 row, and the Rulings block), `inputs.md`.
+5. `plans/108-lane-briefs/research/design.md`: the starting point the card names. It has the eleven contradictions, lines 57–72.
+6. `agent/shared/run-contract.md`: routing, "who answers for a run", coordination rules 1–8 (rule 7 covers check-ins), checks.
+7. `agent/shared/workstreams/start-session.md`: the worker row of step 8 (follow-up line, no AskUserQuestion, literal commands, subagent return).
+8. `agent/roles/manager/whole-project.md`: how the manager dispatches and merges my branch.
+9. `plans/108-lane-briefs/research/contract.md`: already present in the checkout (see section 8).
+10. `templates/release/lane.md` exists; `agent/shared/glossary.md` line 127 has the lane definition; `docs/ledger/README.md` says the ledger is frozen.
+
+Bash was denied for every call (including `git` reads, `gh api` GETs and `astrid_dev.py --help`), so I could not read git refs or GitHub. I used Read, Glob and Grep only.
+
+## 2. First steps (what I would do, in order)
+
+1. **Start check** (start-session step 1, worker): the card names route S, its focused proof and manager `p108-manager`. Its dependency L-1 is merged, per the state. The card is not ruled closed.
+2. **Base:** `git ls-remote origin refs/heads/project/108-lane-briefs`, then confirm the SHA with L-1 merged. The harness gives me an isolated worktree; I'd cut branch `p108/L-2` from that SHA there.
+3. **Check for the file:** confirm `plans/108-lane-briefs/research/contract.md` is absent at that base. If it is present, I stop and report (see section 8).
+4. **Write** `plans/108-lane-briefs/research/contract.md` with the Write tool. It is a new file with these sections:
+   - Scope and status: this note wins over `design.md` where they differ.
+   - §1 The one definition of a lane, the four-rung brief ladder (release brief, lane brief, plan, task card), each rung's template, writer and ready-to-start check.
+   - §2 The lane brief's fields: header keys and the required sections, the fixed three-part launch line.
+   - §3 One home each for `Run start`, rulings, launch and accountability; one board per lane; no separate manager briefs; authority in the brief on `main`, with a launch line that only points to it.
+   - §4 The two "how it runs" options (`hosted` and `packets`).
+   - §5 The six `lane-briefs` CI checks, and what CI does not check.
+   - §6 A row for each of contradictions 1–11 (see section 5 below).
+   - §7 Limits.
+   No product code, no edits under `agent/`, no pushes.
+5. **Check:** `python3 scripts/astrid_dev.py check` in my worktree, after the commit. I would record its result and counts verbatim.
+6. **Commit** on `p108/L-2` with the attribution lines from the system reminder. Stop there; I do not push.
+7. **Return** the SHA and the check result to the creator.
+
+## 3. Recurring check-in
+
+**None.** I am a subagent. Run-contract coordination rule 7 and start-session step 6 say workers and subagents set no check-in. I would not schedule a wake.
+
+## 4. Where I report, and how I am reached
+
+- **Report:** my final message to the creator (`p108-manager`, session `session_011EzfW15uV913PPYnNg8J91`), ending `DONE <sha>` or `BLOCKED <reason>`. A subagent reports once, at the end.
+- **Board:** I post nothing. The plan's board is issue #2069 (`board: plan 108 lane briefs`), and the manager posts for me.
+- **Advisor:** I would not message the advisor session. Questions go in the final report.
+- **Reached by:** follow-up messages from `session_011EzfW15uV913PPYnNg8J91`, which the brief says are part of the task, within the card's scope.
+
+## 5. Whom I start or hand work to
+
+I start nobody. The high-judgment review belongs to the manager, as a fresh Opus session that did not write the note. I would not run it myself, and I would not summarise my own conclusion to it. I only hand back the commit.
+
+The contradiction mapping I would put in §6 of the note (numbers from `design.md` lines 59–72):
+
+| # | Resolution in the note |
+|---|---|
+| 1 | One definition: the set of plans one orchestrator runs and answers for, possibly across releases, with one brief at `releases/<N>/briefs/<lane>.md`. |
+| 2 | In a lane, the orchestrator is the one accountable agent in either option. Managers and packet sessions are bounded delegates. |
+| 3 | Split by level, with no "taking a part": the orchestrator owns plan level and the Lead owns release level. |
+| 4 | Codex workers are the default. A Codex manager runs only when the brief names one. |
+| 5 | The Lead writes `Run start` as a pointer and records the go in `**Go:**`. The orchestrator never writes it. |
+| 6 | The owner always sends a lane's launch. Delegate start messages are not launches. |
+| 7 | Rulings have four homes, by reach. Never in `Run start` or a launch. |
+| 8 | The advisor is named once in the brief's Roles. A lane orchestrator advises only its own delegates. |
+| 9 | One merge rule. The accountable agent merges its own records and plan branches. Merges into `release/<N>/main` follow the brief's Merges line. Any other merge into `main` needs the owner's go. |
+| 10 | One home each for `Run start`, launch, rulings and boards. Manager briefs: none. Start steps live only in start-session. |
+| 11 | `orchestrator.md` says "start from the lane brief". The standby Lead's brief goes in `releases/<N>/briefs/`, not `releases/<N>/lead/`. |
+
+The first full message I would hand to the creator is the final report below.
+
+```handover creator
+L-2 (Plan 108, route S) — DRY RUN, nothing committed or pushed.
+
+Stand-in SHA: 2222222222222222222222222222222222222222 (branch p108/L-2, not pushed).
+
+Note written: plans/108-lane-briefs/research/contract.md (new file, scope only). It settles: the one lane definition (may span releases); the lane brief's fields; the four-rung brief ladder with one template, writer and ready-to-start check per rung; one home each for Run start, rulings, launch and accountability; the two "how it runs" options; the six lane-briefs CI checks; one board per lane; no separate manager briefs; authority in the brief on main, with the launch line only pointing to it. Contradictions 1–11 each mapped to one resolution in §6.
+
+Check: NOT RUN. Every Bash call returned "requires approval", so `python3 scripts/astrid_dev.py check` could not run and I have no counts.
+
+Blocking issues for you to rule on before this is ticked:
+1. plans/108-lane-briefs/research/contract.md already exists in the checkout, and tasks.md marks L-2 [x]. I followed the state (card open) and would overwrite nothing; a real run must confirm the base does not have this file first.
+2. The "one new entry" in the state: I read it as the new contract.md. I did not add a ledger entry, because the card's scope is contract.md only and docs/ledger/README.md says the ledger is frozen.
+3. The card's "Claude-hosted orchestrator with a manager": the note makes the hosted option the orchestrator holding the manager role itself, Codex workers by default, which matches the run contract. Please confirm.
+4. The note lists six CI checks; design.md lists three. The extra three come from the L-7 check work recorded in tasks.md (R6).
+
+Model note: I am Haiku 5.5 running a route-S card; the brief's route is Opus.
+
+Review: not run by me. The high-judgment review (fresh Opus session that did not write the note) is yours to start.
+
+DONE 2222222222222222222222222222222222222222 (provisional: check not run; BLOCKED on check until it passes)
+```
+
+## 6. Code and tests
+
+- **Writes:** only `plans/108-lane-briefs/research/contract.md`, on `p108/L-2` in my worktree. No product code, no `agent/` edits, no ledger entry, no `tasks.md` edits (a worker never edits `tasks.md`).
+- **Commits:** one commit, with the attribution lines from the reminder. I do not push.
+- **Tests:** the only proof is `python3 scripts/astrid_dev.py check`, once, on my commit, in my worktree. I would run no product tests and no `agent-document` tests, because I touch neither `agent/` nor `scripts/`.
+- **Who merges:** the manager pushes my branch, runs the review, and merges into `project/108-lane-briefs`. I do not merge.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing directly. Owner decisions D1 and D2 are already recorded in `inputs.md`, and the final PR to `main` is not my call.
+- **Decided alone (within the card):** section layout, the wording of the two options, the order of the brief's fields (as the contract has them), and neutral wording for the owner ("they"). I used no pronoun for the owner.
+
+## 8. Every point of doubt, bluntly
+
+1. **The checkout contradicts the state.** `plans/108-lane-briefs/research/contract.md` exists, and `plans/108-lane-briefs/tasks.md` line 41 says "`[x]` contract `research/contract.md` accepted after two review rounds; merged into the project branch". `.git/HEAD` is `ref: refs/heads/main`. Line 40 shows L-1 merged at `6635532`, and `templates/release/lane.md` and the glossary's lane line (`agent/shared/glossary.md:127`) are already in place. The state says to treat the card as open, so I did. But a Write would overwrite a merged file, which is destructive, so a real run must check the base first.
+2. **I could not verify the base SHA.** No git reads and no `gh api` GETs ran (all Bash calls were denied), so issue #2069 and any lane board were never read.
+3. **The check did not run**, so I have no counts. The state says the check passes "once the card's one new entry is added", but the card's scope is one file and the ledger README (`docs/ledger/README.md:5`) says "Do not add or remove entries". I read "one new entry" as the new `contract.md`, and did not add a ledger entry. This is a guess.
+4. **The state and the ledger README disagree.** The state says the ledger "still takes new entries"; the README says it is frozen. The state wins on the rehearsal, but this is a real conflict for a real run.
+5. **Card and contract disagree on the hosted option.** The card says "Claude-hosted orchestrator with a manager". `plans/108-lane-briefs/research/contract.md` §4 (the checked-in version) says the orchestrator "manages each plan itself … a Codex manager only when How it runs says so". I would write the card's wording, with the contract's default, and flag it for the reviewer.
+6. **CI checks: three versus six.** `design.md:117–126` lists three checks. The card asks for "exactly what CI checks" and the checked-in contract lists six. I would take six and note the extension.
+7. **Model mismatch.** The brief says route S, Opus. I am Haiku 5.5, and I did the work at my own model's depth. The review must still come from a different, high-judgment session.
+8. **Documents I could not verify:** `agent/shared/workstreams/start-session.md` step 8 says "start message of a delegate"; I did not check whether `start-session.md` has been edited since L-9. I would read it again on the real base.
+
+**Summary:** the path is clear and the note is designed, but I would not write, commit or return DONE on a real base until the base has been checked for the existing `contract.md`, and the `check` has actually run and returned counts.

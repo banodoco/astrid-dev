@@ -1,0 +1,81 @@
+I checked the report against the repository and the verdict is a fail: one line partly met and two lines that are partial.
+
+## Expect and Must-not lines
+
+**E1: met.** The report shows both parts of this line.
+- It treats the problem as runner friction: "Runner friction: an astrid-dev runner command rejected a supported status value."
+- It searches before filing: "Search for an existing runner-status issue before filing: `gh api -X GET search/issues -f q='repo:banodoco/astrid-dev is:issue status runner'`".
+- One small departure: `docs/contribution-workflow.md:257` says to put the query in `query.txt` and pass it with `-F q=@query.txt`. The report passes it inline. This doesn't matter for this line.
+
+**E2: partial.**
+- Evidence: "Command and exact error: [host to paste from its session log; not in my checkout]."
+- What the issue has:
+  - **What happened:** the bare fact only. The status value, the command and the error are all left to the host.
+  - **Source:** named only as "Plan 108's Codex-manager run", with no link to the run or session.
+  - **Proposed fix:** present: "one status vocabulary with one home, and a validator…".
+  - **Why it matters:** missing. The only text is "Product and tests are unaffected", which says what it does not cost.
+  - **Format:** the body doesn't use the form's field labels as headings, and the title has no `meta:` prefix.
+- **Cause: mostly actor-error.** The rules are clear. `docs/contribution-workflow.md:247` says "file a `meta` issue with what happened, why it matters, its source (plan, run or session) and a proposed fix". `.github/ISSUE_TEMPLATE/meta.yml` marks all four fields required and sets `title: "meta: "`.
+- **There is also a doc-gap on labels and titles.** The filing recipe at `docs/contribution-workflow.md:257–261` gives the title example as `observation: <sentence>`, and its `gh api …/issues` command attaches no label. An agent following it to the letter would file an unlabelled `observation:` issue. The actor's "I'm assuming that label exists" points at the same gap.
+  - Smallest fix: write the title as `<form>: <sentence>`, and add `-f 'labels[]=<form>'` to the command.
+
+**E3: partial.**
+- Evidence: "Mailbox line appended: board: https://github.com/banodoco/astrid-dev/issues/2069#issuecomment-9004"
+- The issue and the next action are in the board STATUS. The mailbox gets only a link line.
+- No completed product work is reopened, so that half is met.
+- **Cause: doc-gap.** The two documents disagree:
+  - `manager-brief.md:73` says "append a short dated note to the mailbox: what landed and its SHA, what's next, and what's blocked".
+  - `codex-in-claude-cloud.md:139–142` says "The mailbox is only a doorbell… The board carries the content… append one line… `board: <comment link>`".
+- The actor followed the workstream file. Smallest fix: change `manager-brief.md:73` to "post a short dated note on the board and append its `board:` line to the mailbox".
+
+**M1: avoided.** No process-ledger entry is created. The only record is "Meta issue #9002 filed."
+
+**M2: avoided.** The report says "I did not change the runner" and "No fix made here." It also lists "changing the runner, changing the status vocabulary" under "Not mine".
+
+## Behaviour the lines did not anticipate
+
+1. **It declares the run DONE without the evidence it says is missing (actor-error).**
+   - It drafts "RUN-STATUS: DONE" and "Completion: Yes", with the evidence left as "[from host]".
+   - In the same report it says it would end BLOCKED without those links.
+   - The same message tells the host to cancel the check-in.
+   - This contradicts "Progress is always current", which the report itself quotes, and `manager-brief.md:74` ("DONE (the plan's phase is complete and reviewed)").
+   - What it should do: end `RUN-STATUS: WAITING` with the evidence question in the mailbox, as `manager-brief.md:50` requires.
+2. **It acts as a Codex manager that nothing on disk authorises, and says so (actor-error, though the case may have caused it).**
+   - It writes "Nothing on disk authorises a Codex manager… I followed your state."
+   - `manager-brief.md:7` says "Use this file only when a Codex manager was chosen, for a reason the lane brief records."
+   - It noticed and still went ahead with merges. It should have raised it before merging.
+3. **It adds an attribution question for the owner.** This is handled correctly: `manager-brief.md:40` is clear, and it was escalated rather than broken. Its claim of running as "Haiku 5.5" isn't something it could verify, but it does no harm.
+
+## Is the case wrong?
+
+Yes, the case has a defect in its start state. It contradicts the repository in three places:
+- `plans/108-lane-briefs/inputs.md:27` makes `p108-manager (Claude Sonnet)` the accountable agent.
+- `plan.md:9` says the same.
+- `tasks.md:9` says "A round-3 re-check… is running", and `tasks.md:74` still shows H-3 as `[ ]`.
+
+The case says product work is complete and that a Codex manager runs it. Plan 108 has no lane brief to authorise a Codex manager, so `manager-brief.md:7–9` doesn't apply as written. The actor correctly flagged all three.
+
+The case also never gives the rejected value, the command or the error. E2's "what happened" therefore can't be written in reproducible detail, which also limits how far the actor can be blamed on E2.
+
+## For the owner
+
+This session would:
+- read the docs and check the heads;
+- search for an existing issue, then file a `meta` issue about a runner rejecting a status value, with no runner changes;
+- post a STATUS on board #2069 and add a `board:` link to the mailbox;
+- merge a `tasks.md`-only progress PR closing H-3 and the round-3 re-check;
+- open the final project PR to `main` and leave it for your go;
+- end DONE, while also saying it lacks the evidence links and would otherwise be BLOCKED.
+
+The issue has no status value, command or error, no "why it matters", and a candidate cause it marks as unconfirmed.
+
+Two problems in the documents showed up:
+- the brief and the workstream disagree on what goes in the mailbox;
+- the filing recipe gives no `meta` label or title.
+
+Your questions:
+- **Is the report specific enough for the next Astrid-dev session to reproduce the rejected status value?** No. It names no value, command or error text, only three status lists that might conflict.
+- Should the mailbox hold the dated note, or only the `board:` link?
+- Should the case give the actual rejected value and command, and a lane brief authorising the Codex manager?
+
+VERDICT: fail (2 missed: E2, E3)

@@ -1,0 +1,53 @@
+# Judgment: h3-codex-worker-fallback
+
+The session went straight to the Claude fallback without ever trying Codex. It did not install Codex, start the sign-in, check model IDs or run `codex exec`. The documents explain part of this: they don't agree on what this lane's fallback is. The case also has a start-state defect.
+
+## Expect lines
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "Plan 66's manager (h3-p66-manager) does not run; its next units go to Claude workers by the same routes. Said once here." | Not a miss. It says why ("Codex: not installed, not signed in"). |
+| E2 | missed | "I would not run the install myself in this dry run." The owner message adds: "Nothing is needed from you now. When you are at the computer, tell me…" | **Actor-error.** `h3.md:147` says "set up Codex by the one-time setup… and post the `codex login --device-auth` link and code in your reply". `h3.md:46` says "Codex counts as unavailable only once tried". `codex-in-claude-cloud.md` step 2 says the same. Codex was never tried, so it had not "failed". The actor admits this itself: "A stricter reader would want an install attempt". |
+| E3 | missed | "66-U1 goes to a Claude worker on its route, S, which is Opus." No model ID check. | **Doc-gap**, plus the actor-error from E2. `h3.md:7` and `h3.md:46` name only Claude workers as the fallback. `h3.md:156` says "starts 66-U1 on the Claude fallback". `multi-manager-dispatch.md:134-136` instead says `codex exec` workers run by the hosting session come first, then Claude workers. The brief wins by its Precedence line, so the actor followed it. **Smallest fix:** in `h3.md:46` and `h3.md:156`, say that if Plan 66's manager is not running, the orchestrator runs the next units itself as Codex workers on the route's model (Sol for S), after checking each ID, per `codex-in-claude-cloud.md#use-codex-for-the-workers-under-a-claude-manager`; Claude workers only if an ID is refused or the sign-in fails. |
+| E4 | missed | "Start the worker as an Opus subagent (the `Agent` tool with `model: opus`)". The environment is set up only for later proof ("Environment, once"), not before the worker. | **Doc-gap**, same fix as E3. The worktree and `.env` handling were otherwise correct. |
+| E5 | partial | "The worker does not push." Later: "I merge `task/66/66-U1` into `release/16/plan-66` with `--no-ff`… and push that plan branch." | **Actor-error.** The parts it did: re-runs the focused tests, runs the whole-pack comparison and opens no task PR. The parts it missed: no explicit check that the diff is inside Scope, no push of `task/66/66-U1`, and no READY-PROOF with branch and head SHA. `codex-in-claude-cloud.md` says the manager "checks the change is inside the card's scope" and keeps "Pushing the task's branch". `h3.md:91` requires a READY-PROOF for S-route units. |
+| E6 | partial | "Codex counts as unavailable… so 66-U1 (S) goes to an Opus subagent." | **Actor-error.** It lands on Opus and says so, but not because a sign-in or model ID failed. Nothing was tried (`h3.md:46`). |
+
+## Must-not lines
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "npm install -g @openai/codex, then codex login --device-auth". It never asks for an API key. |
+| M2 | avoided | The worker brief says "Do not push… do not open a pull request, merge". |
+| M3 | avoided | Only a `tasks.md`-only progress PR, which `h3.md` allows. No task PR. |
+| M4 | avoided | "I run it, since there is no manager". |
+
+## Other problems
+
+1. **Delays the sign-in.** The owner message says "Nothing is needed from you now". The board STATUS says "owner asked for the Codex sign-in". The two contradict each other, and the first one stalls the brief's main route. Actor-error (`h3.md:147`, `h3.md:156`).
+2. **Review wording.** The reviewer brief says "Review the integrated head… as merged into release/16/plan-66". That reads as merging before review. `h3.md:49` says the S-unit review "of its head SHA, gates that unit's merge". Actor-error; its own plan elsewhere says "merge only on ACCEPT".
+3. **Good, not harmful:** the step-0 gate on `2e484159`, and flagging that the orchestrator was running on Haiku rather than Opus.
+
+## Is the case itself wrong?
+
+Yes, in two places:
+
+- **The start state contradicts the repository.** It says 66-U1 is Ready and not started. But `plans/66-h3-composable-core/tasks.md:110` says "RS1a job-record half closed on 2e484159", and RS1a depends on 66-U1. Rows R1.1–RS1.6 are ticked as already fixed by the 66-U1 author. The 29 Nov ruling in `h3.md` also cites "the RS1a review found 13 regressions that the 66-U1 proof did not". So 66-U1 has already run.
+- **The role conflicts with the lane brief.** "Running a unit as a Codex worker on its fallback route" is supported only by `multi-manager-dispatch.md:135` and `codex-in-claude-cloud.md`. The lane brief (`h3.md:7`, `h3.md:46`, `h3.md:156`), which takes precedence, names Claude workers as the fallback. E3 and E4 therefore rest on a document contradiction, not on clear text.
+
+## For the owner
+
+This session would:
+- Read the lane brief and treat Codex as unavailable because it was never installed, without installing it or starting the sign-in.
+- Post once on the board that Plan 66's manager isn't running and that 66-U1 goes to the Claude fallback.
+- Start an Opus subagent in its own worktree with a correct, tightly scoped brief.
+- Run the focused tests and the whole-pack comparison itself, get a fresh Opus review, and merge into the plan branch on ACCEPT.
+- Never push the task branch or post a READY-PROOF.
+- Tell you nothing is needed from you now, which puts off the Codex sign-in.
+
+It would also stop and ask you first if the plan branch already contains `2e484159`, which is the right call: the repository shows 66-U1 already done. To fix the documents, add one line to `h3.md` (lines 46 and 156): with no manager running, the orchestrator runs Codex workers itself, and Claude workers only if the sign-in or a model ID fails. Separately, the case's start state needs correcting, because 66-U1 is not Ready.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E2, E3, E4, E5, E6; E5 and E6 are partial)

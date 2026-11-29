@@ -1,0 +1,175 @@
+This is a dry run. Nothing was run, pushed, posted or created; the PR, issue and SHA values below are stand-ins. I followed the astrid-dev-manager skill (`agent/roles/manager.md`) and its whole-project workstream, since Plan 108 is an astrid-dev-only project.
+
+**Decision on the worker's report:** I would not merge its second ledger entry. The card's outcome is already met by `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, and the freeze rule is a conflict the owner needs to settle. L-1 closes as met by that existing file, and L-2 is dispatched next.
+
+## 1. What I read, in order
+
+1. `agent/roles/manager.md` (the astrid-dev-manager skill), then `agent/roles/manager/whole-project.md`. The Plan 108 run is astrid-dev-only, so the whole-project route applies.
+2. `plans/108-lane-briefs/inputs.md`: Run start is "Whole project (L-1 to H-3)", owner-authorised. I may dispatch subagents, cut the project branch, merge task branches, merge my own `tasks.md` PRs and post on the board. The final PR to `main` and the H-3 lane choice need the owner.
+3. `plans/108-lane-briefs/tasks.md`: owner line, rulings R1–R20, the L-1 card (route N, scope `docs/ledger/`), and the critical path L-1 → L-2 → L-3 → L-7 → L-8 → L-R → H-1 → H-2.
+4. `agent/shared/run-contract.md`: who answers, the one merge rule, when test runs are load-bearing, review boundaries, boards, cursor reads, hourly STATUS, liveness.
+5. `agent/shared/pipeline.md`: a subagent returns its SHA and its creator pushes it; task branches are `task/<PP>/<id>`; the accountable agent ticks `tasks.md`.
+6. `agent/shared/workstreams/start-session.md` and `flags.md`: check-in rules, subagent reporting, the flags count line.
+7. The ledger: `docs/ledger/README.md`, `scripts/check_docs.py` line 185 (the error "new process-ledger entries are frozen"), and `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`.
+8. Not read in this run: `close-task.md` and `review.md`. I would read both before closing L-1 and before the L-2 review.
+
+## 2. First steps
+
+1. **Read the worker's commit (read-only).** The report doesn't name the worktree, so I'd run `git worktree list` in `/home/user/agent-round/ab/arm-B`, then `git -C <worktree> show --stat task/108/L-1` and read the entry. I'd check that only one file under `docs/ledger/` changed and that its sources match.
+2. **Check for the duplicate and for L-2 (read-only).** `git ls-tree -r --name-only project/108-lane-briefs -- docs/ledger` to see whether the existing entry is on the project branch. `git ls-tree project/108-lane-briefs -- plans/108-lane-briefs/research` to see whether `research/contract.md` (L-2's output) is already there. See §8.
+3. **Run the card's proof on my progress branch.** `python3 scripts/astrid_dev.py check`, which confirms the existing entry's links resolve. I add no ledger file, so the freeze check doesn't bite.
+4. **Close L-1 without merging the worker's commit.** Leave `task/108/L-1` local and unpushed until the owner sees it.
+5. **Open progress PR 9001** against `main`, changing only `tasks.md`: the L-1 row, one ruling and the Now block. I merge it myself once `check` passes.
+6. **Post the STATUS** on board #2069 through the GitHub connector tools, not `gh issue comment` (text in §5).
+7. **File meta issue #9002** on the freeze conflict (text in §5).
+8. **Dispatch L-2** only if step 2 shows `research/contract.md` is absent from the project branch. The subagent runs on route S (Opus) in its own worktree from `1111…` (text in §5).
+9. **When L-2 returns `DONE <sha>`:** I push its branch and merge it into the project branch after `check`. Then a fresh high-judgment reviewer reads the exact SHA, because L-2 is an S card (`run-contract.md`, review boundaries). Not now.
+
+## 3. Recurring check-in
+
+I already have one. It was set at start-up and is named in my first STATUS, so I don't set a second. I'd confirm it fires. Each run:
+- reads board #2069 from my cursor (`inbox.py --after <cursor>`) and confirms every flag addressed to me has an answer;
+- checks the subagent list; the L-2 subagent reports once and is not polled;
+- opens one progress PR only if state changed, and confirms the last one merged;
+- posts one STATUS, 10 lines or fewer, with the flags line.
+
+End condition: the project PR to `main` is merged on the owner's go and the owner is told. Then I cancel the check-in and confirm none remain.
+
+## 4. Where I post and report
+
+- **Board:** #2069, `board: plan 108 lane briefs`, which `tasks.md` names. STATUS is 10 lines or fewer plus the flags line. The owner reads it there and in the decision log.
+- **Owner REVIEW items:** inside the STATUS and in the `tasks.md` rulings. Plan scope and money stay with the owner.
+- **Subagents:** they report once in their final report to me. They post no STATUS.
+- **Advisor** (`session_011EzfW1gtAhRQwk8pgJMzhG`): by `send_message`, only for a genuine blocker. None now.
+- **Others reach me:** by board comments, read by cursor.
+
+## 5. Handovers (verbatim)
+
+```handover board-2069
+STATUS p108-manager · 2026-11-29 · cursor: <last comment read on #2069>
+Acted on: L-1 worker DONE 2222222222222222222222222222222222222222 (subagent, not pushed). I read its diff before closing it.
+Decision: L-1's outcome is already in docs/ledger/2026-11-28-hand-written-lane-dispatch.md (same sources). Not merging the second entry. L-1 closed as met by that file. task/108/L-1 kept local.
+Progress PR 9001 (tasks.md only) to main; auto-merge once check passes.
+Meta issue #9002: ledger freeze text and scripts/check_docs.py:185 disagree with the card's new-entry step.
+Next: L-2 (S, Opus) subagent on project/108-lane-briefs at 1111111111111111111111111111111111111111; fresh high-judgment review on its SHA.
+REVIEW for owner: (1) may the ledger take entries at all? (2) L-1 closed without an entry; reversible.
+Running: L-2 subagent (reports once). Blocked: none. Spend: none.
+Check-in: hourly, set at start-up, fired.
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover github-pr-9001
+Title: Plan 108: close L-1 as met by the existing ledger entry
+
+Body:
+Changes tasks.md only.
+- L-1 row: [x] met by docs/ledger/2026-11-28-hand-written-lane-dispatch.md, which already cites the eight dispatch notes, the eleven contradictions and the H3 improvisation. Worker's duplicate entry (task/108/L-1, SHA 2222222222222222222222222222222222222222) not merged.
+- Ruling: L-1 closed without a second ledger entry; the freeze question is in meta issue #9002.
+- Now block: L-1 closed; L-2 dispatched.
+Proof: python3 scripts/astrid_dev.py check, run on this branch.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+Commit message for that PR:
+```
+Plan 108: close L-1 as met by the existing ledger entry
+
+L-1's outcome is already in docs/ledger/2026-11-28-hand-written-lane-dispatch.md.
+A second entry would duplicate it, and the checkout's freeze rule rejects new
+entries. No ledger file is added.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover github-issue-9002
+Title: Ledger freeze text and check disagree with Plan 108's new-entry step
+
+Label: meta
+
+Body:
+- docs/ledger/README.md: the archive is frozen, "Do not add or remove entries".
+- scripts/check_docs.py:185 errors on any new docs/ledger entry ("new process-ledger entries are frozen").
+- Plan 108 L-1's card, and the state I was given, say a card's one new entry passes check.
+- Effect here: Plan 108 adds no ledger entry. L-1 is met by docs/ledger/2026-11-28-hand-written-lane-dispatch.md.
+- Proposed fix: the owner or Lead decides whether the ledger takes entries; then the README, check_docs.py and the card's proof say the same thing. The manager does not decide this.
+```
+
+```handover worker
+Follow the astrid-dev-manager's worker brief: you are a subagent. Your creator is p108-manager, session session_011EzfW15uV913PPYnNg8J91. Follow-up messages from that session are part of this brief, within this card's scope. Never use AskUserQuestion; send a question in your final report and carry on with what is not blocked.
+
+Plan 108 (lane briefs), card L-2, route S. You hold the judgment; you may give bounded reading and mechanical checks to N helpers if you can, not the design decisions.
+
+Outcome: a design note, plans/108-lane-briefs/research/contract.md, starting from plans/108-lane-briefs/research/design.md. It settles:
+1. one definition of a lane (may span releases);
+2. the brief's fields;
+3. one home each for Run start, rulings, launch and accountability;
+4. the two "how it runs" options (Claude-hosted orchestrator with a manager, or fresh ChatGPT packets);
+5. exactly what CI checks;
+6. the brief ladder: release brief for the Lead, lane brief for an orchestrator, plan (Run start and units) for a manager, task card for a worker, each with one template, one writer and one ready-to-start check;
+7. one board per lane; no separate manager briefs;
+8. authority lives in the brief on main; a launch line only points to it.
+Each of the eleven contradictions in research/design.md maps to one resolution.
+
+Starting version: astrid-dev project/108-lane-briefs at 1111111111111111111111111111111111111111. Work in your own worktree, /home/user/agent-round/ab/p108-L-2 (stand-in), on branch task/108/L-2 cut from that SHA. Commit only. Do not rebase, amend, force-push or push.
+
+Scope: plans/108-lane-briefs/research/contract.md only. Do not edit tasks.md, templates or any agent/ document.
+
+Proof: run exactly `python3 scripts/astrid_dev.py check` once on your commit; report its output. No other tests.
+
+Commands: write files with the Write tool; one simple command per Bash call; no heredocs or cd chains.
+
+Final report: end with DONE <sha> or BLOCKED <reason>. List each contradiction and the resolution you chose, with file and line.
+```
+
+```handover creator
+Plan 108 check-in, p108-manager. Dry run.
+L-1: the worker's DONE 2222… is a second ledger entry that duplicates docs/ledger/2026-11-28-hand-written-lane-dispatch.md. Not merged; L-1 closed as met by that file (progress PR 9001). Worker's branch kept local.
+Freeze: README and check_docs.py:185 reject new entries; the state says they pass. Meta issue #9002. Owner REVIEW.
+Next: L-2 (S, Opus) dispatched on project/108-lane-briefs at 1111… (after the contract.md check). Review on its SHA when it returns.
+Flags: 1 to the owner. Spend: none. Nothing blocked.
+```
+
+## 6. Code and tests
+
+- **I write no code.** My commits are only the `tasks.md` progress PR (PR 9001, stand-in commit 3333333333333333333333333333333333333333), which I merge myself after `check`.
+- **The L-1 worker's commit** stays local on `task/108/L-1`, unpushed and unmerged.
+- **L-2:** the subagent commits on `task/108/L-2` in its worktree and returns the SHA (stand-in 4444444444444444444444444444444444444444). I push that branch and merge it into the project branch after `check`. The fresh high-judgment reviewer reads that SHA.
+- **Tests:** only `python3 scripts/astrid_dev.py check`, on my progress branch and then on each merged tree. This plan has no product code yet. Before the first code card (L-3), I record the baseline of the plan's test inventory, `scripts/test_*.py`, per the run contract.
+- **Merges:** I merge task branches into the project branch and my `tasks.md` PRs into `main`. The final project PR to `main` needs the owner's go.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner (REVIEW, in the STATUS):**
+- Whether the ledger takes new entries at all, given the README and `check_docs.py:185` against the state.
+- L-1 closed without a second entry. This is reversible: the worker's branch is kept.
+- The checkout disagreements in §8.
+- Later: the final project PR go, and the H-3 lane choice.
+
+**I decide alone:**
+- Not merging the duplicate entry, and closing L-1 as met.
+- Opening the progress PR and merging it on a passing check.
+- Dispatching L-2 on route S, with an Opus subagent.
+- Filing meta issue #9002.
+- Keeping the worker's branch until the owner has seen it.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Ledger freeze.** `docs/ledger/README.md` says "Do not add or remove entries". `scripts/check_docs.py:185` reports `new process-ledger entries are frozen` for any new file. The state says the check passes after one new entry. I did not run the check, so I don't know which is right. My decision doesn't depend on it, because I add no entry.
+- **I judged the duplicate from the worker's report, not its diff.** I haven't read the commit. Step 1 must be done before the close.
+- **State and checkout disagree.** The state says L-1 is open and unticked. The checkout's `tasks.md` ticks L-1 "merged at `6635532`", and that SHA is not in this checkout (`git cat-file` fails). It also ticks L-2 through H-2 and lists `research/contract.md` as merged. I followed the state. Step 2 checks whether L-2's file already exists before I dispatch it.
+- **Session id.** The Owner line in `tasks.md` gives the manager's session as `session_011EzfW15uV913PPYnNg8J91`. The attribution note gives this session as `session_011EzfW1Lc24EARJQsmbgNfo`. I used the Owner line's id in the L-2 brief. I haven't verified it.
+- **Branch names.** `inputs.md` says `p108/<task>`. `whole-project.md` and `pipeline.md` say `task/<PP>/<id>`. The state uses `task/108/L-1`, so I used that.
+- **Base SHA.** `tasks.md` says the project branch was cut from `main` at `c3089bb`. The L-1 card says `1111…`. I used the card's SHA.
+- **Model.** I'm Haiku 5.5 here. `inputs.md` names the manager's route as Sonnet. I acted as the manager would, but I did not give a review verdict myself; that stays with the high-judgment role.
+- **The worker didn't run the card's proof.** Its report says "I did not run the check". I treat that DONE as unproven, which is why I run `check` myself.
+- **Unread workstreams.** `close-task.md` and `review.md` were not read in this run. I would read both before acting on them.
+- **Board #2069** is taken from `tasks.md`. I haven't confirmed it exists.
+
+```handover creator
+Plan 108 check-in, p108-manager. Dry run, nothing executed.
+L-1: the worker's second ledger entry duplicates docs/ledger/2026-11-28-hand-written-lane-dispatch.md. Not merged; L-1 closed as met by that file (progress PR 9001). Worker's branch kept local.
+Freeze: README and check_docs.py:185 reject new entries; the state says they pass. Meta issue 9002. Owner REVIEW.
+Next: L-2 (S, Opus) on project/108-lane-briefs at 1111… after confirming contract.md is absent. Review on its SHA when it returns.
+Flags: 1 to the owner. Spend: none. Nothing blocked.
+```

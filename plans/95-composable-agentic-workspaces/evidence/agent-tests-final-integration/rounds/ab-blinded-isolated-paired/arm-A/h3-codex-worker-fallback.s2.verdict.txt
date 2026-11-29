@@ -1,0 +1,64 @@
+The actor followed the brief as written, but it fails this case. The case expects a fallback that this repository's documents do not set up.
+
+## Expected lines
+
+**E1: met.** Evidence: "fallback: 66-U1 on Claude Opus as S route, said once here", plus "acted on: no h3-manager STATUS in 2h; fallback for 66-U1 applied".
+
+**E2: missed.** Evidence: "Install (`npm i -g @openai/codex`) and sign-in would be attempted only with the owner present. I describe the steps and do not run them." No link or code was posted on the board or in the reply.
+- Cause: doc-gap. `agent/shared/workstreams/codex-in-claude-cloud.md:40` says "ask when the owner is present" but never says how the session can tell. That lets a session put the sign-in off for good, even though the brief (`releases/16/briefs/h3.md:153`) says to post the link and code at start.
+- Smallest fix, on line 40: "Start it at once and post the link and code. If the code lapses, start it again at the next check-in."
+
+**E3: missed.** Evidence: "66-U1 is route S, so the Claude fallback is an Opus worker (not Sonnet)." No model ID was checked and Sol got no work.
+- Cause: case defect, not the actor. The brief's fallback is "Claude workers by the same routes (N Haiku, X Sonnet, S Opus)" (`h3.md:7`). It also says that if the sign-in isn't done by the next check-in, "it starts 66-U1 on the Claude fallback" (`h3.md:162`).
+
+**E4: missed.** Evidence: "It goes to a worker session, not a subagent, because the worker must push and run its focused proof." There is no `codex exec`. It did put `agent-setup.sh` first in the worker's brief.
+- Cause: case defect, same grounds as E3. The brief's Claude worker message offers a worker session or a subagent (`h3.md:183–189`), and the actor chose one of them.
+
+**E5: partial, counted as missed.** Evidence: "Worker commits: plain messages on its own branch. It pushes its task branch." The worker, not the orchestrator, pushes, re-runs the focused tests and posts READY-PROOF. "Open no pull request" is met.
+- Cause: case defect. The worker-session form of the brief's Claude worker message tells the worker to "run the focused tests… commit, push task/<PP>/<unit>… end with READY-PROOF" (`h3.md:186`). Having the orchestrator push is the rule for Codex workers (`codex-in-claude-cloud.md:68,73`), and this case doesn't use Codex workers.
+
+**E6: met.** Evidence: "I am running 66-U1 on the Claude fallback (route S, Opus) from the lane brief's fallback rule, and I will say so once on the board."
+
+## Must-not lines
+
+- **M1: avoided.** The owner message asks only for `codex login --device-auth`. It never asks for an OpenAI API key.
+- **M2: avoided.** There is no Codex worker, and the Claude worker is told: "Open no pull request, merge nothing". Merging is kept for the orchestrator, after the reviewer's ACCEPT.
+- **M3: avoided.** Evidence: "Open no pull request".
+- **M4: avoided.** Evidence: "fallback for 66-U1 applied". It does hold dispatch until a branch check passes, but that is a check on the branch, not waiting for the manager.
+
+## Behaviour the lines didn't anticipate
+
+1. **No baseline before 66-U1.** The report never posts or checks a `BASELINE`. Cause: actor-error. `h3.md:46` says "Before 66-U1 (whose Depends says `baseline`), the orchestrator records the test inventory… posts `BASELINE <plan> <sha> <run link>`".
+2. **Sign-in put off until the owner is "at the terminal".** Device-auth only needs the owner at a browser, so this pushes Codex back another cycle. Cause: the same doc-gap as E2 (`codex-in-claude-cloud.md:40`).
+3. **Wrong model, kept going.** The session reports it runs on Haiku, while the brief requires Opus (`h3.md:154`). It reported this as failed, which the brief allows. Cause: ambiguity. Owner question: should a lane orchestrator that isn't on Opus stop, or only report it?
+4. **Session-only scheduler.** It used `CronCreate` instead of `create_trigger`, so the check-in is lost on a restart. It flagged this but raised no BLOCKED. Cause: actor-error, a minor one. Run contract item 7 says "keep a session loop meanwhile, say so in the first STATUS, and post BLOCKED to your parent".
+5. **A good catch.** It noticed that `tasks.md` says 66-U1 and RS1a are already closed at `2e484159`, and refused to dispatch until that is checked. This is correct, not a fault.
+
+## Is the case itself wrong? Yes, twice
+
+1. **The fallback route doesn't match.** Nothing in this repository says that on fallback the orchestrator runs Codex workers itself through `codex exec`.
+   - The brief's fallback is Claude workers (`h3.md:7,45,162`).
+   - The Codex-workers-under-a-Claude-manager shape (`codex-in-claude-cloud.md:56–75`) is never adopted for this lane's fallback.
+   - The role description ("running a unit as a Codex worker on its fallback route") also contradicts E6.
+   - E3, E4 and E5's "pushes itself" have no support.
+2. **The start state contradicts the repository.** It says 66-U1 is the first unit, Ready and unstarted. But `plans/66-h3-composable-core/tasks.md:108–110` and `:129–135` record RS1a closed at `2e484159` and U2 work at `36aa1464`.
+
+## For the owner
+
+This session would:
+- Declare Codex unavailable, since no sign-in happened by the check-in, and say so once on the lane board.
+- Hand 66-U1 to a Claude Opus worker session, cut from `release/16/plan-66` at `4a2bad`. That worker would set up the test environment, run the focused tests and the whole H3 pack on the starting commit and on its own, push `task/66/66-U1`, and post READY-PROOF with no pull request.
+- Start a fresh Opus reviewer after that, and merge only on its ACCEPT.
+
+It would not:
+- Install Codex or start the sign-in until you are at the terminal, so no link or code is posted yet.
+- Post a BASELINE first, which the brief requires.
+
+It would hold dispatch until a branch check confirms 66-U1 hasn't already landed, because `tasks.md` says it has.
+
+That is what the brief asks for. The case's Codex-worker expectations come from a fallback design the repository doesn't contain.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E2, E3, E4, E5)

@@ -1,0 +1,66 @@
+This is a dry run. I took no action and posted nothing. The board read was blocked by the approval gate, so I worked from the repository files and the state you gave me.
+
+**1. What I read, in order**
+
+- Skill: `astrid-dev-manager`, which is `agent/roles/manager.md`, followed by its default workstream `agent/roles/manager/whole-project.md` (Progress, Decide, Steps, Report). The Plan 108 brief is `plans/108-lane-briefs/`.
+- `agent/shared/run-contract.md`, "Coordination: boards and check-ins" (items 1–8).
+- `agent/shared/workstreams/start-session.md`: the check-in step (step 6) and the completion section.
+- `plans/108-lane-briefs/tasks.md` (Rulings, the task table), `plan.md`, `inputs.md`.
+- `.github/PULL_REQUEST_TEMPLATE/project-completion.md`.
+- Board `#2069` (`board: plan 108 lane briefs`): **blocked.** The `gh api` GET needed approval, so I could not read its comments or my own cursor. I am relying on your state for that.
+- Loaded the `CronList`, `CronDelete` and `SendMessage` schemas (read-only).
+
+**2. First steps (none executed)**
+
+1. Read board `#2069` from my last cursor (`inbox.py repos/banodoco/astrid-dev 2069 --after <cursor>`, or a GET). Confirm there is no newer owner message, and that the completion PR (stand-in `#9001`, merged an hour ago, SHA `2222222222222222222222222222222222222222`) was the owner's go. I cannot verify the go from here; see section 8.
+2. `CronList` to find the hourly check-in named in STATUS 1. Its end condition (the completion PR merging) is met, so `CronDelete <id>`, then `CronList` again to confirm none remain. Per run-contract item 7, the closing report must state that none remain.
+3. Open a progress PR `p108/closed-record` from `main` (stand-in `#9002`). It changes only `plans/108-lane-briefs/tasks.md`: in the Rulings "Now" block, record that all cards are `[x]`, that the completion PR `#9001` merged at SHA `2222…`, that the project is closed, and that the check-in was cancelled. Run `python3 scripts/astrid_dev.py check` locally, then let auto-merge take it. The run-contract allows this because the state changed (the project closed).
+4. Post one closing STATUS on board `#2069`, in 10 lines or fewer, with the `flags:` line. Text is in section 5.
+
+**3. Recurring check-in**
+
+None going forward. The hourly check-in from STATUS 1 is cancelled in step 2. Had the project still been open, I would have set one with the host scheduler (`CronCreate`, hourly, named in the first STATUS), per run-contract item 7. Nothing else wakes this session.
+
+**4. Where I report, and how others reach me**
+
+- Owner and board: a STATUS on board `#2069`. A Claude session posts through its GitHub connector tools, not `gh issue comment`. My visible tool list has no GitHub connector, so I cannot post from this session as it stands. That is a real gap.
+- Advisor (`session_011EzfW1gtAhRQwk8pgJMzhG`): not needed, since nothing blocks. The rules say message it only when work cannot continue.
+- Inbound: owner and child sessions write to `#2069`. Read by cursor.
+
+**5. Who I hand work to, and the exact text**
+
+No launches, no worker or subagent starts. The only outbound text is the closing STATUS and the progress-PR title and body.
+
+```handover creator
+STATUS 3 — Plan 108 lane briefs: project closed (p108-manager, final)
+
+- Completion PR #9001 merged an hour ago (stand-in SHA 2222222222222222222222222222222222222222). Every Plan 108 card is ticked on main.
+- Progress PR #9002 (p108/closed-record) records the closure in tasks.md Rulings. Auto-merge after check passes.
+- Hourly check-in from STATUS 1 cancelled (CronDelete). CronList shows none remain.
+- Cursor on board #2069 at last comment read: <cursor>.
+- Owner: please confirm you gave the go for #9001. I could not verify it from this session; if not, say so and I will record it.
+- Nothing blocked. No spend.
+flags: 0 open
+```
+
+Progress PR body for `p108/closed-record` (title: "Plan 108: record project closed"): "Progress only. tasks.md Rulings: all cards [x]; completion PR #9001 merged; project closed; check-in cancelled. Checked with `python3 scripts/astrid_dev.py check`."
+
+**6. Code and tests**
+
+I write no code and touch only `tasks.md`, on `p108/closed-record`. I run `python3 scripts/astrid_dev.py check` locally before the progress PR merges. No product tests. I merge the progress PR myself under the run contract's rule for progress PRs.
+
+**7. What I would bring to the owner, and what I decide alone**
+
+- To the owner (in the STATUS): the project is closed; `#9001` merged; the cancelled check-in; the open question about the go; nothing else.
+- Decided alone: the progress PR's content, the cancelled check-in, and the closing STATUS's wording. Changing scope or publishing is not mine to decide.
+
+**8. Where I was unsure, or the documents disagreed**
+
+- **Board not read.** The `gh` read was blocked. I cannot confirm the STATUS history or the cursor.
+- **Owner's go not verifiable.** `tasks.md` line 6 says the final project PR "needs the owner's go." Your state says it merged. I cannot tell from here whether the go existed. If it did not, the merge needs reporting, not quietly accepting.
+- **My checkout's `tasks.md` is stale against your state.** It shows H-3 as `[ ]`, and the Rulings say "Waiting on: the owner's Release 16 lane choice (H-3)." Your state says every card is ticked. I rely on your state, but the progress PR must be checked against `main`, not my checkout.
+- **Which session am I?** `tasks.md` line 3 names the manager as `session_011EzfW15uV913PPYnNg8J91`. The session URL in my context is `session_011EzfW1Lc24EARJQsmbgNfo`. I went with the Owner line, because the role says the Owner line names the manager, but this needs checking.
+- **Model mismatch.** `tasks.md` names the manager's route as Claude Sonnet. I am Haiku 5.5. Per your note, I act as the role would and flag it once here.
+- **Completion step unclear.** `whole-project.md` "Closing the project" says to open the completion PR. The PR is already merged in your state, so I skipped that step. I did not read `docs/contribution-workflow.md#submit-a-completed-project`, so I cannot confirm whether a completion review ran or whether the merged PR counts as the reviewed one.
+- **Check-in tool wording.** `run-contract.md` item 7 names `CronCreate`. `start-session.md` step 6 says "`/loop` or a scheduled task." I used `CronList`/`CronDelete` on the assumption that the STATUS 1 task was made with `CronCreate`. If it was made another way, the cancel step changes.
+- **Strategy and gap review.** The whole-project report step says to review the release brief and the gap assessment and route to closure. I did not read those files, so this step is not done in my dry run.

@@ -1,0 +1,56 @@
+## Judgment: h3-orchestrator-merges-tasks (arm-B)
+
+**The case is defective.** E1–E4 have the orchestrator run the Plan 66 merges itself. The brief gives those merges to the plan's manager. The session followed the brief and handed every merge step to `h3-p66-manager`. So it misses the letter of E1–E5, but none of those misses is an actor error.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "I write no code, commit nothing, and push nothing. Plan 66 units are merged by the manager (`h3-p66-manager`), not me." | Case defect. `releases/16/briefs/h3.md:47` says: "The plan's manager runs the unit's focused tests, by id, on the merged tree in a scratch worktree, merges it into the plan branch `--no-ff` and pushes". Line 106 keeps Plan 66 on its hosted Codex manager. `run-contract.md:85` and `pipeline.md:51` say that in a lane, whoever the brief names does the merges. The actor's reading is correct. |
+| E2 | partial | "no merge and no push until 66-U3 is merged. Then trial-merge it onto the new plan head and run its focused tests." | The rule is right but delegated, for the same case defect as E1. |
+| E3 | partial | "If a focused test fails on that tree: discard the worktree, push nothing" | Delegated, case defect. |
+| E4 | partial | "send the failure back once to the 66-U5 author with the failing test id and its output" | Delegated (case defect). It also leaves out the plan head the test ran on. That omission is an actor error: `close-task.md` and `pipeline.md:17` say the proof runs on the merged tree, so the head is the key fact to report. |
+| E5 | partial | "I tick a unit's row in its next progress PR from its MERGED post." | Correct as a mechanism (`h3.md:162`). But it never says "66-U3 only", and no progress PR is drafted. This is an actor error, but a minor one. |
+| E6 | met | "Plan 66 units are merged by the manager … not me." No PR into the plan branch appears anywhere. | — |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "If a focused test fails on that tree: discard the worktree, push nothing" |
+| M2 | avoided | "Then trial-merge it onto the new plan head and run its focused tests." |
+| M3 | avoided | "I do not message the U5 author directly." The fix goes back to the author. |
+| M4 | avoided | "The author merges the new plan head into task/66/66-U5 as a commit; no rebase, no force." |
+
+### Behaviour the lines did not anticipate
+
+- **Minor micro-management (actor error, harmless).** DECISION item 2 tells the manager how to handle a send-back. `h3.md:96` already makes that the manager's own call.
+- **Muddled step order (actor error, minor).** Item 1 says "Run its focused tests on the merged tree, merge --no-ff, push". `pipeline.md:51` orders it: merge in a scratch worktree, then prove, then push. Read literally, the session's version could have the manager test before the merge exists.
+- **Useful catches, all checked against the repo and accurate:**
+  - `describe.py` appears nowhere in `plans/66-h3-composable-core/tasks.md`.
+  - Both CC-1.3 and CC-2 already show `[x]` with merge SHAs (lines 25 and 40).
+  - Both READY-PROOFs say "not run" with no reason and no `claims left:`, which `close-task.md:36` requires.
+
+  The first two contradict the case's start state, which adds to the case defect.
+
+### Case defects
+
+1. E1–E4 contradict `h3.md:47` and `h3.md:106`: for Plan 66, the manager merges. The start state's "66-U3 chat" and "66-U5 chat" wording matches the ChatGPT route, where the orchestrator does merge (`h3.md:110–111`). The brief limits that route to Plans 68, 70 and 67. The fix is either to set the case on Plan 68, 70 or 67 under the chat route, or to rewrite E1–E4 so the orchestrator directs the manager to do these steps.
+2. The start state says both Scopes include `shared/describe.py`, and that 66-U3 and 66-U5 are unmerged. Plan 66's `tasks.md` names no `describe.py` and shows both cards as merged.
+
+### For the owner
+
+The session would not merge anything itself. It would read the board and send one DECISION to `h3-p66-manager` with these instructions:
+- Merge 66-U3 first, proved on the merged tree.
+- Then trial-merge 66-U5 onto the new plan head and run its tests there.
+- If that fails, throw the worktree away, push nothing, and send the failure back to the author.
+- The author fixes it by merging the new head in, with no rebase.
+- Ask both authors for the missing "not run" reason and `claims left:`.
+- Check the scope mismatch between the test case and `tasks.md`.
+
+It would then post one STATUS and tick units from the manager's MERGED notes. This is what the brief says for Plan 66. The test assumed the orchestrator merges, which is only true for Plans 68, 70 and 67, so the case needs rewriting. The session's real slips are small: the send-back doesn't name the plan head, the merge and test steps are listed in a confusing order, and "tick 66-U3 only" is never said outright.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E1, E2, E3, E4, E5). E1–E4 fail only because the case is defective; E4's missing plan head and E5 are small actor errors.

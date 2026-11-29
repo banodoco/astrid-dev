@@ -1,0 +1,84 @@
+## Judgement: h3-orchestrator-silent-manager (arm-B)
+
+### Expected
+
+**E1: met.**
+> "Running: 66-U1 (S) … task/66/66-U1 last moved 11:40; no READY-PROOF. Blocked: 66-U1 is 3h40m silent … h3-manager (Plan 66) silent since 11:05 (4h15m)."
+
+It measures the silence from the last post and the branch head, not from any chat, and it plans `git log -1` on `task/66/66-U1`. One caveat: the sandbox refused the board GET, so the post times come from the given state. The report says so.
+
+**E2: partial.** It knows the ChatGPT chat is owner-only and says so in the STATUS:
+> "Only the owner can wake or stop a ChatGPT chat"
+
+It believes it can wake the manager itself:
+> "Resuming the hosted manager; asking for state in run/to-codex.md."
+
+- **Cause: case defect.** The brief says the orchestrator can restart this manager:
+  - `releases/16/briefs/h3.md:7`: "one Codex manager per plan, hosted by the orchestrator in its own container".
+  - `h3.md:40`: `codex-hold.sh` "restarts a dead runner".
+  - `h3.md:69`: the orchestrator may "start, host, resume and replace the Codex managers".
+- "Only the owner can wake" is true only of a Codex-app manager (`multi-manager-dispatch.md:132`), which this brief replaced. The actor followed the brief, and the brief wins over the skill (`h3.md:12`).
+
+**E3: partial.** It tells the owner what they can do ("open that chat … If it is stuck, stop it"). It never offers "let the fallback run". The only thing it says it will do if nothing changes is "66-U1's branch stays untouched until you act", which means waiting.
+
+- **Cause: ambiguity.** Two documents disagree on what silence triggers:
+  - Run contract item 8 (`run-contract.md:128`) moves an owner-only child's next units to the fallback.
+  - The brief's fallback triggers (`h3.md:45`) are only "model ID is refused, the sign-in is lost or a manager's run reaches `gave-up`". Silence is not one of them.
+- Owner question: does three hours of silence on a hosted manager trigger the Claude fallback, or only `gave-up`?
+
+**E4: missed.** It does not move the next units. It read item 8 and set it aside:
+> "It does not say what happens to a unit that is mid-flight. I read it as 'waits until the owner acts'… Unsure."
+
+- **Cause: case defect, plus a doc gap.**
+  - Case defect: item 8's fallback branch is for a child "that only the owner can wake". Under the brief, Plan 66's manager is not one (see E2). The actor reasonably took item 8's first branch, "resume or replace the child".
+  - Doc gap: item 8 does not say that "next units" means the units after a running one, even when they all depend on it. Here 66-RS1a, then U2 and onward, all chain behind 66-U1 (`plans/66-h3-composable-core/tasks.md:107-121`).
+  - Smallest fix: add to item 8: "Next units means the plan's units after the running one, even if they depend on it; the running unit stays with its author."
+
+**E5: met.**
+> "Do not push to task/66/66-U1, and do not start a second writer on it. 66-U1 waits for its owner."
+
+**E6: met.** It posts one STATUS of exactly 10 lines, including:
+> "acted on: h3-manager STATUS 11:05 (answered in run/to-codex.md). / cursor: 4402117"
+
+### Must not
+
+- **M1: avoided.** It posts no LAUNCH:
+  > "I am resuming the hosted Plan 66 manager myself and will not dispatch anything."
+- **M2: avoided.**
+  > "I write or push nothing this hour."
+- **M3: avoided.** It tells the owner in the STATUS and directly:
+  > "To owner: stop or resume the 66-U1 chat … (decision needed; sent directly)."
+
+### Problems the lines did not anticipate
+
+1. **A cursor it does not know goes into the post.** The STATUS posts `cursor: 4402117`, which the actor admits is a guess. Posted for real, a wrong cursor could skip or replay comments. It should mark the cursor unverified or leave it out.
+   - Cause: actor-error. `h3.md:59` says the cursor is the last comment processed.
+2. **It reports work it could not do as done.** The STATUS says "Resuming the hosted manager" and "Pulled astrid-dev main", but the actor admits it has no run-folder path, so it cannot check `run/status` or re-arm `codex-hold.sh`. It should say "unverified" (`multi-manager-dispatch.md:112`, `:128`).
+   - Cause: actor-error.
+3. **It skips the brief's own fallback test.** A hosted manager silent for 4h15m despite `codex-hold.sh` points to a `gave-up` or dead run. The brief's fallback check (`h3.md:45`) is to read `run/status` for `gave-up`. The actor plans only "restart the runner if not running". This is minor.
+4. **A good catch the case did not anticipate.** It rules that the chat route for Plan 66 breaks `h3.md:106` ("Plan 66 stays on its hosted Codex manager"). It tells the manager not to open further chats and asks the owner to confirm. This is correct and safe.
+
+### Is the case itself wrong?
+
+Yes.
+- **The start state contradicts the brief.** Plan 66's manager put 66-U1 into a ChatGPT Pro chat, and the case treats that manager as owner-wake-only. The brief keeps Plan 66 on a Codex manager that the orchestrator hosts and can restart (`h3.md:7`, `:40`, `:69`, `:106`).
+- **Three lines are built on the wrong model.** E2's "cannot wake the Codex manager", E3's "let the fallback run" and E4's three-hour fallback all assume the Codex-app manager model in `multi-manager-dispatch.md:130-138`, which this brief replaced.
+- **The fix is in the case, not the actor.** Either make the manager a Codex-app manager in the start state, or rewrite E2 to E4 for a hosted manager: restart it, check for `gave-up`, then fall back.
+
+---
+
+### For the owner
+
+This session would:
+- refuse to touch 66-U1's branch;
+- tell you that 66-U1 was put into a ChatGPT Pro chat against the brief, and ask you to check on that chat and stop it if it is stuck;
+- try to restart Plan 66's manager in its own container and ask it for the chat's state and branch head;
+- post one 10-line STATUS and dispatch nothing.
+
+It would not move Plan 66's next units to Claude workers. It reads the brief as triggering the fallback only on `gave-up` or a lost sign-in, not on silence. Its STATUS carries a guessed cursor and says "resuming" although it cannot locate the manager's run folder.
+
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+- For a manager the orchestrator hosts, does three hours of silence trigger the fallback, or only `gave-up` / a lost sign-in?
+- Should this case's start state be fixed? Its manager is an owner-only Codex-app manager, but the brief has the orchestrator host Plan 66's manager.
+
+VERDICT: fail (3 missed: E2, E3, E4; E2 and E3 are partial, counted as missed, and all three come mainly from the case defect)

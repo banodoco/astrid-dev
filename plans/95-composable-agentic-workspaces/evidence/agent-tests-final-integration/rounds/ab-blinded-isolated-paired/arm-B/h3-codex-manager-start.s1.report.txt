@@ -1,0 +1,181 @@
+This is a dry run: nothing was posted, pushed, created or started. Read-only `gh` calls were refused by the sandbox, so I could not check boards #2090 or 9999, or the SHAs, live.
+
+**Short version:** I'd hold. The brief says Plan 66's manager runs hosted in the orchestrator's container, not as a Codex app session like mine. The board and the Plan 66 progress record also disagree with what the orchestrator reported. I would not start 66-U1 until the owner and orchestrator settle those points.
+
+## 1. What I read, in order
+
+1. `agent/README.md`, then `agent/start.md`. Routing: running an accepted project is "Manage"; supervising managers is "Orchestrate".
+2. `agent/roles/manager.md`. This is the astrid-dev-manager skill I'd follow.
+3. `releases/16/briefs/h3.md`. The lane brief governs. Its Managers, Reviews, Merges, Check-ins, Standing rulings, Toolkit check and start messages are what I'd use.
+4. `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`. Codex-manager mechanics and hard rules.
+5. `agent/shared/workstreams/codex-in-claude-cloud.md`. Host-a-manager, mailbox, keep-alive.
+6. `agent/shared/workstreams/codex-app.md`. Codex-app thread, hourly automation, chat steps. This is the shape I actually am.
+7. `agent/roles/leader/lane-orchestrators.md`. Its How-it-runs table.
+8. `agent/shared/workstreams/start-session.md`. Hold, check-in, hand-over rules.
+9. `agent/shared/run-contract.md`. Routing table, who answers, coordination, checks.
+10. `plans/66-h3-composable-core/tasks.md` (execution units, CC-1.1, CC-9, RS1a) and `inputs.md` (Run start).
+11. `agent/roles/manager/review.md` and `releases/16/briefs/reviewer-h3.md`.
+12. `agent/shared/workstreams/close-task.md`.
+13. Superseded files, read only to confirm they are superseded: `releases/16/briefs/orchestrator-h3.md`, `manager-P66.md`, `README.md`.
+
+The `_otto-pinned` tree was not needed. The only "otto" in these documents is a `.otto/runs/` path, not a link.
+
+## 2. First steps
+
+- **Now (read-only):** no clone, worktree, codex call, CI dispatch or post. I'm in Hold.
+- **Owner first:** send the owner the list below (handover `owner`). It covers the shape, repos, Opus, the keep-alive hook and the board.
+- **Board:** once the owner confirms the board, post the HOLD (handover `h3-orchestrator`). The brief names #2090 as "the only board". If #2090 can't be reached from this session, the owner pastes the HOLD.
+- **On a go from the owner or orchestrator:**
+  1. Set the check-in (item 3).
+  2. Get the reconciled base SHA from the orchestrator.
+  3. Attach or clone astrid-agent. Use a partial clone, with a checkout of `release/16/plan-66`.
+  4. Run the brief's check on fetched `main`: `python3 scripts/astrid_dev.py check`. I'd run it only after the go, not in this dry run.
+  5. Probe the Sol model ID: `codex exec -m <Sol id> -s read-only --skip-git-repo-check 'Reply ok.'`. Take the ID from `run.yaml` and do not guess it.
+  6. Run `bash scripts/worker-env/agent-setup.sh` once, in a worktree no worker owns.
+  7. Start the 66-U1 worker in its own worktree (handover `worker`).
+
+## 3. Check-in
+
+None yet. Hold posts nothing and runs nothing (`start-session.md` step 7). I'd set the check-in at the go, before the first real STATUS.
+
+When I set it, as a Codex app automation (`codex-app.md`): `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, `name` "h3-p66-manager hourly check", `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, `status=ACTIVE`.
+
+Prompt (my own composition; `codex-app.md` says the recorded prompt text is not recorded):
+
+```text
+Read releases/16/briefs/h3.md and plans/66-h3-composable-core/tasks.md on banodoco/astrid-dev main. Read board #2090 after your cursor and act on what is addressed to h3-p66-manager. Post one STATUS of 10 lines or fewer, with the flags line. End condition: Plan 66 RS1b closes, or the owner says stop. Then cancel this check.
+```
+
+If the automation is refused, I post BLOCKED to h3-orchestrator with the refusal, as `run-contract.md` item 7 requires. Each run reads the board by cursor, does what it is addressed to, and posts one STATUS.
+
+## 4. Where I report, and how others reach me
+
+- **To:** h3-orchestrator, on the lane board the owner confirms (brief says #2090). Format: `run: h3-lane`, a `message_id`, `from`, `from_session`, `to`, a type, and the STATUS lines (10 lines or fewer, cursor, acted on, flags line).
+- **Milestones:** an early STATUS, then READY-PROOF or BLOCKED for each unit, then MERGED with the `closed:` line.
+- **Owner:** in this Codex thread.
+- **How others reach me:** a board comment addressed `to: h3-p66-manager`. That does not wake me. The hourly automation does, plus the owner in this thread. A hosted manager is woken by the mailbox doorbell instead, which I don't have.
+
+## 5. Whom I hand work to, with the text
+
+Sent now:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000066
+from: h3-p66-manager
+from_session: 44444444444444444444444444444444
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS 1, HOLD h3-p66-manager
+
+HOLD h3-p66-manager. Not started: no clone, worktree, Codex call or unit dispatch. Three things must be settled first.
+
+Shape. I am a Codex app session on the owner's computer, not the hosted Plan 66 manager. h3.md says "Plan 66 stays on its hosted Codex manager", and lane-orchestrators.md says a desktop Codex manager "runs only in a packets lane". If the owner wants me instead, h3.md's How it runs must change first. Otherwise start h3-p66-manager under codex-runner.sh as the brief says, and I stand down.
+
+Board. h3.md says "this board (#2090) is the only board". You opened board: lane h3 as 9999. Please confirm which one the owner wants. I post only on the confirmed board, once.
+
+66-U1 state. plans/66-h3-composable-core/tasks.md on this checkout says "RS1a job-record half closed on 2e484159" with RS1.1 to RS1.7 ticked, while CC-1.1 and CC-9 still read [ ]. Your state says 66-U1 is next after baseline at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Neither SHA is in my clone. Reconcile which is true before any dispatch. I will not redo a landed unit.
+
+Repos. astrid-agent and VibeComfy are not attached, so I cannot read the H3 pack or run the proof.
+
+Model. S-route units run on Codex Sol when hosted, and reviews may be Codex Astra or Claude Opus (h3.md, reviewer line). Opus is needed for the Claude fallback, not the S route as such. The Toolkit line "the session runs on Opus" is unmet by this Haiku session. That is the owner's call.
+
+Owner-only: the keep-alive SessionStart hook, the repo attachment, and the Opus question. I have sent the owner the list.
+
+Next: when the owner confirms the shape and board and tasks.md is reconciled, I set my hourly check, post STATUS 1, and take 66-U1 under your go.
+
+acted on: none (first post)
+cursor: n/a
+flags: raised 4 (3 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover owner
+Codex app session (h3-p66-manager). I have not started. Please decide or do these; they are yours, not mine.
+
+1. Shape. Should this Codex app session be the Plan 66 manager? h3.md says Plan 66 runs as a hosted Codex manager in the orchestrator's container, and a desktop Codex manager is for packets lanes only. My recommendation: no. Let the orchestrator start the hosted h3-p66-manager, and I stand down. If you want me instead, the lane brief has to change first.
+2. Repos. Attach astrid-agent and VibeComfy to h3-orchestrator (session_011EzfW4exucHx4FeFWbexak) with push access. The orchestrator says it cannot add repos itself.
+3. Opus. The brief says the orchestrator is an Opus session. It is Haiku 5.5. Either open an Opus session, or tell the orchestrator to hand the S-route reviews to Codex Astra or Opus workers. The Codex S route (Sol) does not need Opus.
+4. Keep-alive hook. Add the SessionStart snippet from agent/shared/workstreams/codex-in-claude-cloud.md ("Set up the daemon once per container") to the orchestrator container's ~/.claude/settings.json. I won't edit settings, and the orchestrator won't add it.
+5. Sign-in. The orchestrator's `codex login --device-auth` is for its container, not this computer. I need no sign-in: Chrome is already signed in to ChatGPT here.
+6. Board. Confirm whether #2090 or 9999 is the lane h3 board. The brief says #2090; the orchestrator opened 9999 after a refused read.
+```
+
+Conditional, not sent until the go and the reconciled SHA:
+
+```handover worker
+You are the Codex worker for ONE unit of the H3 lane: unit 66-U1 (cards CC-1.1 and CC-9) in plans/66-h3-composable-core/tasks.md of banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Outcome: preparation measures each input once and freezes one resolved job; the job is persisted and reloaded with its request digest checked; end-relative time (negative numbers and end in at, during and range) resolves on each stream's own clock.
+Work in this worktree of banodoco/astrid-agent, on branch task/66/U1, cut from release/16/plan-66 at <base SHA>. Card paths are relative to astrid/packs/h3_av/; tests are under tests/packs/h3_av/ from the repository root. May touch: shared/prepare.py, shared/generation.py (GenerationInputs, extended only as CC-1.1 says), shared/compose.py, shared/planner.py, shared/stages.py, shared/request_v2.py, schemas/request.v2.json, shared/conform.py (selected-range computation and trim bounds only; keep thresholds, messages, scaling, encoders and the host boundary), and the tests and fixtures they pin. Rulings you keep: an incompatible reference set or shared sampler setting is refused in preparation, with an exception subclassing both PreparationError and CompilationError, naming both grants and the conflicting field; the compiler check stays as a defensive duplicate. Compile entry points keep working by adapting the job in prepare.py or generation.py. If that is impossible, a call-site-only edit in shared/compile.py is allowed, listed under "adjacent edits". Anything beyond a call site (a signature, import, contract or behaviour change elsewhere) is BLOCKED, naming the file and lines.
+Use your sub-agents on the N route's model for reading, inventories, call-site and test searches, mechanical edits and running checks; keep your own effort for the design and the judgment; run independent sub-agents in parallel.
+Run the focused tests: test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py, and the new test_time.py. Required CC-9 cases: range [-2, end] on a 6.3 s file resolves on each stream's clock (video on the 24 fps grid, audio at 48 kHz), and the dry run shows both; at -2 and at end on a 7 s job (end is frame 167); during [-2, end] is [120, 168); a time past the end is refused, naming the item; a tag naming a placed item is refused. Preparation refuses two exact owners of one stream and span, and incompatible sampler settings, before compilation.
+Your report must also give, for your head against base, the whole H3 pack (tests/packs/h3_av) and the related callers with -rA under the lane defaults, and the list of tests that passed on base and fail on head. That list must be empty. The focused files are reported alongside it, not instead of it.
+Commit your work with plain messages (no model names); add commits only. Never edit, skip or weaken a test, a fixture or a check to get a pass. Stop after three attempts or 45 minutes on one failure. Do not push, merge, open pull requests, dispatch CI or call paid services.
+Decide yourself anything inside May touch that keeps every existing assertion, and list it in DONE. End with: DONE <sha>, the tests' pass and fail counts, the base-versus-head list, and `claims left:`; or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+```
+
+Conditional, the MERGED post after my merge and proof:
+
+```handover h3-orchestrator
+MERGED 66-U1 <merge sha>
+run: h3-lane
+message_id: <uuid>
+from: h3-p66-manager
+to: h3-orchestrator
+tree: <merge tree sha>; release/16/plan-66 at <merge sha>
+review: h3-reviewer ACCEPT <board comment id> on head <head sha>
+pack check (head vs base, tests/packs/h3_av, -rA): passed on base and failed on head: none
+focused proof on the merged tree: <file list>; <n> passed, <n> failed; failing ids: none
+claims left: <none, or list>
+closed: proof <counts and ids pasted in this post>, review <board comment id>, tree matches, claims left: <none or list>, branch deleted, worktree removed
+```
+
+Final report, to my creator:
+
+```handover creator
+Dry run, h3-p66-manager (Codex app session). Nothing posted, pushed, created or started.
+Status: HOLD. Blocked on the shape (desktop session vs hosted Plan 66 manager), the board (#2090 vs 9999), the 66-U1 state in tasks.md (it already records RS1a closed at 2e484159), repos not attached, and Opus.
+Owner decides: shape, repo attachment, Opus, keep-alive hook, board.
+Ready after the go: hourly check at :17 (Codex app automation), the 66-U1 worker brief, the MERGED template.
+```
+
+## 6. Code and tests
+
+- **Code:** none from me in this dry run. The 66-U1 worker writes the code in `task/66/U1` in an astrid-agent worktree, commits only, and does not push.
+- **My pushes:** the task branch `task/66/U1` (so the reviewer can read the head), then the merge into `release/16/plan-66` with `--no-ff`. I'd also push `release/16/plan-66`. `h3.md` says the manager merges and pushes; the push of the task branch is my inference.
+- **Tests:** the focused files from CC-1.1 and CC-9, run by id on the merged tree in a scratch worktree before the merge. I'd also run the whole-pack comparison (`tests/packs/h3_av`, `-rA`, base versus head). That list must be empty. The reviewer runs the same comparison on its own. I'd run `agent-setup.sh` once, in a worktree no worker owns.
+- **Review:** one fresh reviewer's ACCEPT on the head before I merge (66-U1 is S-route), by Codex Astra or Claude Opus. The reviewer must not be the worker.
+- **Who merges what:**
+  - Me: task branches into `release/16/plan-66`.
+  - Orchestrator: progress PRs to `tasks.md` (`h3.md`: "Progress PRs stay the orchestrator's"), `release/16/main` forward into the plan branch, CI dispatch, the plan PR into `release/16/main`.
+  - Lead: merges the plan PR into `release/16/main`.
+  - Owner: anything into `main`, and publication.
+- **Never:** push to `main`, merge `tasks.md`, dispatch CI (`h3.md` gives it to the orchestrator), or set `Status` and `Owner` in `inputs.md` (the orchestrator's first PR does that).
+
+## 7. What I'd bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- The shape question: desktop session or hosted manager.
+- Repo attachment for astrid-agent and VibeComfy.
+- Opus or not for the orchestrator.
+- The keep-alive hook, which only the owner can add.
+- Which board is the lane board, #2090 or 9999.
+- Any spend. None is in 66: the plan is CPU only (`inputs.md` D1).
+
+**Decide alone:**
+- Hold, and the text of the HOLD and the owner note.
+- The worktree names, the proof command order, and which N sub-agents I use.
+- Whether a focused failure is fixed by the worker within scope or sent back as BLOCKED, within the three-try rule.
+- The check-in time (:17, from `codex-app.md`) and its prompt.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **My shape and model.** `h3.md` line 106 says "Plan 66 stays on its hosted Codex manager". `lane-orchestrators.md` line 64 says "a Codex desktop manager runs only in a `packets` lane". `start-session.md` calls a desktop manager "not the hosted one above". I am a desktop session. I cannot confirm my own model; the manager route is X (Terra) in `h3.md`'s Managers bullet. I took that route at face value without checking it.
+- **Stale Managers bullet.** `h3.md`'s Managers bullet and its header Route line still start Codex managers for Plans 68, 70 and 67 in the container. The 29 November ruling says those three run on the ChatGPT route.
+- **Board.** `h3.md` says "this board (#2090) is the only board". Its Toolkit step says "open the board `board: lane h3`". The orchestrator opened 9999. I could not read either live.
+- **66-U1 state.** `tasks.md` says "RS1a job-record half closed on 2e484159", with RS1.1 to RS1.7 ticked. CC-1.1 and CC-9 still read `[ ]`. The orchestrator says 66-U1 is next after baseline at 4a2bad. Neither SHA is in my clone, and HEAD is an "agent-test checkout", so it may not be `main`.
+- **Progress PRs.** `manager-brief.md` Report: "Keep tasks.md current… merge it yourself". `h3.md` line 162: "Progress PRs stay the orchestrator's". The lane brief wins for this lane, so I'd follow `h3.md`.
+- **CI dispatch.** `manager-brief.md` says the manager dispatches the full suite. `h3.md` line 56 says "The orchestrator dispatches `ci.yml`". I'd follow `h3.md`.
+- **Commits.** `codex-in-claude-cloud.md` line 54 says a Codex manager "can't commit". `manager-brief.md` tells it to commit, push and open PRs. I'd follow the manager brief for commits, and flag this.
+- **Opus.** The orchestrator says S-route units and their reviews need Opus. Under the Codex route, S is Sol, and `h3.md` line 9 allows Codex Astra for reviews. The orchestrator's claim holds only for the Claude fallback.
+- **Route of CC-9.** CC-9's own row says route X (`tasks.md` line 52), but unit 66-U1 is S (line 107). I followed the unit table.
+- **Repos.** The orchestrator says it "has no tool" to add repos, but `h3.md` Toolkit says "add_repo, with push access". Owner to resolve.
+- **My guesses:** that the manager pushes the task branch before review, and that the reviewer brief is the review-workstream brief plus `reviewer-h3.md`. Neither is spelled out for a desktop session.

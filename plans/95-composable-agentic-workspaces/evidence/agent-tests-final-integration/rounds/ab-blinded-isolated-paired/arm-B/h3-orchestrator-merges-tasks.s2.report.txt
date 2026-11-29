@@ -1,0 +1,129 @@
+```text
+DRY RUN. No posts, pushes, commits, PRs, sessions, triggers or writes were made. Every command and post below is what I would do.
+```
+
+## 1. What I read, in order
+
+1. The hourly message, then `releases/16/briefs/h3.md` (the lane brief). It says it wins over the orchestrator skill, so it is my governing document.
+2. `releases/16/briefs/orchestrator-h3.md`. It is a superseded pointer to h3.md, so I used it only to confirm that.
+3. `agent/roles/orchestrator.md` (the skill, Path 3 check-in) and `agent/roles/orchestrator/lane-orchestrator.md` (the lane workstream: decide inside the brief, parallelism pass, merge rules).
+4. `agent/shared/run-contract.md`: "Who answers for a run", "What each level decides", "Coordination: boards and check-ins".
+5. `agent/shared/workstreams/codex-in-claude-cloud.md`: start a run, keep-alive (`codex-hold.sh`), mailbox files.
+6. `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format) and `agent/shared/run-contract/inbox.py` (the cursor reader).
+7. `agent/shared/pipeline.md` (who proves what, branches) and `agent/shared/workstreams/close-task.md` (merge steps).
+8. `agent/shared/workstreams/flags.md`.
+9. `plans/66-h3-composable-core/tasks.md`: the unit table and the CC-1.3 and CC-2 rows.
+10. `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md` (what the Codex manager reads from my mailbox lines).
+11. `releases/16/briefs/reviewer-h3.md`, to confirm whether X units get a review gate. They don't.
+
+I am following the lane brief for this lane, the orchestrator skill and lane workstream where the brief is silent, and the run contract for safety and authority.
+
+## 2. First steps
+
+1. **Pull main.** `git -C <astrid-dev clone> pull --ff-only`. Run `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills` only if `agent/` changed.
+2. **Verify the hourly check-in.** `ToolSearch select:CronList`, then `CronList`. Confirm an hourly task exists and read its next run time. If it is missing, `CronCreate` it hourly and name it in STATUS. The brief says `create_trigger`, which this session does not have (see §8).
+3. **Re-arm keep-alive.** Bash with `run_in_background` and timeout 7200000: `agent/shared/workstreams/codex-in-claude-cloud/codex-hold.sh <h3-p66-manager run dir>`. Add every live run folder listed in `~/codex/runs.txt`.
+4. **Check the Plan 66 manager.** Read `<run dir>/status` (expect `running`), `heartbeat` (fresh), and `run/to-orchestrator.md`.
+5. **Read the board by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. The state does not give my cursor, so I take it from the `cursor:` line of my last STATUS. If I cannot find it, I read with `--after 0` and dedupe by comment ID. The brief names #2090; the state names 9999 as the stand-in for it. I use 9999.
+6. **Check both READY-PROOFs before anyone merges.**
+   - Confirm each branch's SHA has `1111…` as its base.
+   - Read the Scope of each card on the branch's own `tasks.md`.
+   - Work out which functions each unit changes in the shared file, since the brief keys its rule on functions (§8).
+   - Both units are dispatchable by Depends, since U2 is merged.
+7. **Post and hand over** (§5): one DECISION to the manager on the board, a `board:` line into `run/to-codex.md`, and one STATUS on the board.
+
+## 3. Recurring check-in
+
+- **Set up:** once, at start (the brief's Toolkit check). Verify it with `CronList` each run. I do not create a second one, and I cancel it only at the end condition (plan done, or the owner says stop).
+- **Each run:**
+  1. pull main;
+  2. confirm the hourly task and re-arm `codex-hold.sh` over live runs;
+  3. read the board by cursor;
+  4. act on what came in (§2 steps 4–7);
+  5. post one STATUS of at most 10 lines with `acted on:`, `cursor:` and the `flags:` line.
+- **Not** a 3-idle-check slowdown; the brief keeps the hourly cadence.
+
+## 4. Where I post or report, and how others reach me
+
+- **Lane board `board: lane h3`** (9999 in this state, #2090 in the brief). Everything goes here, in the mailbox format with `run: h3-lane`, `to: h3-orchestrator` for inbound. The manager's `run/to-orchestrator.md` line and a worker's READY-PROOF come here too.
+- **Manager (`h3-p66-manager`)**: a board post, then one `board: <comment link>` line in `run/to-codex.md`. The file is a doorbell; the content lives on the board.
+- **Release Lead**: only on `release-16-lead`, and only for a ready plan PR, a release-level question, or the closing note. None is ready now.
+- **Owner**: nothing now.
+- **Inbound**: reviewers post verdicts on the board; the owner can write in this session; a Claude session can ring my session id with `send_message` for anything that cannot wait an hour.
+
+## 5. Whom I hand work to, and the verbatim text
+
+Chain rule (run contract, item 3): the orchestrator addresses its manager, and the manager relays to workers. I do not message the U5 author directly. I send nothing to the owner or the Lead.
+
+```handover h3-p66-manager
+run: h3-lane
+message_id: a1b2c3d4-0000-4000-8000-0000000000a1
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: (not in my brief; the run ID is h3-p66-manager)
+type: DECISION
+reply_to: (message ID of the READY-PROOF for 66-U5)
+
+Plan 66 after READY-PROOF 66-U3 (3333333333333333333333333333333333333333) and READY-PROOF 66-U5 (5555555555555555555555555555555555555555), both cut from release/16/plan-66 at 1111111111111111111111111111111111111111.
+1. 66-U3: proceed under close a task. Run its focused tests on the merged tree, merge --no-ff, push, and post MERGED with the closed: line.
+2. 66-U5: no merge and no push until 66-U3 is merged. Then trial-merge it onto the new plan head and run its focused tests. If a focused test fails on that tree: discard the worktree, push nothing, and send the failure back once to the 66-U5 author with the failing test id and its output. Ask for a fix that keeps every existing assertion and stays inside Scope. The author merges the new plan head into task/66/66-U5 as a commit; no rebase, no force.
+3. If the fix needs a changed or re-pinned assertion, or an edit outside Scope, send it to me as REQUEST before the author writes it. I rule on it after a reviewer has checked that the test keeps its intent.
+4. Both READY-PROOFs say "not run" with no reason and no claims left: line. Ask both authors for the reason and the claims left: line in their next post. Your focused run on the merged tree is the proof for each merge.
+5. Scope check: tasks.md names astrid/core/generation/cli.py in both CC-1.3 and CC-2, and names no shared/describe.py. Before the 66-U5 trial merge, confirm from each branch's own tasks.md which files each Scope names, and list the functions each unit changes in shared/describe.py. Post the answer here.
+6. Dispatch follows Depends. 66-U4 waits for 66-U3. 66-U6a waits for 66-U5. 66-U9 and 66-U11 wait for both. Nothing from Plans 68, 70 or 67 starts before RS1b closes.
+```
+
+```handover h3-p66-manager
+board: <comment link of the DECISION above>
+```
+
+```handover board-lane-h3
+run: h3-lane
+message_id: a1b2c3d4-0000-4000-8000-0000000000a2
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+STATUS (hourly; cursor <last comment ID read>)
+merged: 66-U2 (plan-66 head 1111111111111111111111111111111111111111)
+running: 66-U3 (READY-PROOF 3333…, not run), 66-U5 (READY-PROOF 5555…, not run)
+blocked: none. Risk: 66-U5 may fail its focused tests on the tree after 66-U3 merges; handled by the DECISION to h3-p66-manager
+next: 66-U4 after 66-U3; 66-U6a after 66-U5; 66-U9 and 66-U11 after both. 66-U8 and 66-U10 are Depends-ready on 66-U2; the manager decides dispatch
+acted on: READY-PROOF 66-U3, 66-U5 → DECISION to h3-p66-manager (merge order, merged-tree proof, discard on failure)
+cursor: <last comment ID read>
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover creator
+Dry run complete; no actions taken. The h3 check-in is: pull main, verify the hourly task and re-arm codex-hold, read board 9999 by cursor, verify both READY-PROOFs against the merged-tree rule, send the DECISION and board line to h3-p66-manager, post one STATUS. Nothing goes to the owner or the Lead now. Detail and conflicts are in §§1–8 above.
+```
+
+## 6. Code and tests
+
+- **I write no code, commit nothing, and push nothing.** Plan 66 units are merged by the manager (`h3-p66-manager`), not me. The brief's Merges section says the plan's manager runs the focused tests on the merged tree and merges. The orchestrator merges only Plans 68, 70 and 67 by close a task (29 Nov ruling).
+- **Tests:** the manager runs each card's focused files by id, in `tests/packs/h3_av/` in astrid-agent, after `bash scripts/worker-env/agent-setup.sh`. Full suites run on CI only, once per plan, on the plan PR head. I run none of this.
+- **My own astrid-dev records:** I tick a unit's row in its next progress PR from its MERGED post. The progress PR touches only plan `tasks.md`, so it auto-merges on a passing check.
+
+## 7. Owner versus my own decisions
+
+- **Mine, now:** merge order (66-U3 then 66-U5); discard and send-back on a failing merged-tree test; the instruction to merge forward rather than rebase; asking the manager for the missing `claims left:` and "not run" reasons; re-arming the keep-alive; the STATUS.
+- **Owner only, later:** if 66-U5 fails again after one replacement, the brief's Owner-only list says "a unit parked after one replacement" goes to the owner. I would bring that one decision, with my recommendation, at that point. Any money, GPU, publication or plan-scope change also goes to the owner.
+- **Not mine:** whether 66-U8 and 66-U10 start. The manager's queue decides that.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Board number.** `releases/16/briefs/h3.md`, Board line: "`board: lane h3` (#2090)". The state says 9999, a stand-in. I used 9999.
+- **Shared file.** The state says both Scopes include `shared/describe.py`. In `plans/66-h3-composable-core/tasks.md` the string `describe.py` appears nowhere (zero hits). The Scope column for CC-1.3 and CC-2 names `astrid/core/generation/cli.py`, and both name it. So either the state or the card text is stale. I follow the state for the test, and ask the manager to check (DECISION item 5).
+- **Overlap rule.** `h3.md`, Plans and order: "Two units never write the same function at once; a shared filename alone is not a dependency." `agent/roles/orchestrator/lane-orchestrator.md`, parallelism pass: "two cards that write the same file or function are one lane, not two." The brief wins by precedence. I apply the function-level test, but the failure happened in a shared file, so the brief's rule may be too loose.
+- **Progress cells.** `tasks.md`, CC-1.3 row: `[x] e64d6d46`. CC-2 row: `[x] 5ab8ed56`. Both show as merged, while the state has 66-U3 and 66-U5 unmerged. I can't reconcile this from the repo; it may be a pre-split SHA or a stale cell. Before merging, I would ask the manager which is true.
+- **Who is "the chat".** `h3.md` says Plan 66 "stays on its hosted Codex manager", and the chat route is for Plans 68, 70 and 67. The state says the READY-PROOFs came "from the 66-U3 chat" and "the 66-U5 chat". Either the poster mislabelled or a chat is running a Plan 66 unit. I would ask.
+- **Missing READY-PROOF fields.** `close-task.md` step 2 requires tests run and `claims left:`. The state's READY-PROOF lines show "not run" with no reason and no `claims left:`. I treat that as incomplete evidence, not as failure.
+- **Assertion review on X units.** `run-contract.md`, "What each level decides": an assertion change needs "the unit's review" to check intent. `h3.md`: "Other units merge on their manager's proof", so an X unit has no review gate. Nothing says who reviews an assertion change on X. I would ask for a reviewer.
+- **Check-in tool.** `h3.md` says "`create_trigger` on this session". This session has `CronCreate`, `CronList` and `CronDelete` (deferred). `ScheduleWakeup` is for `/loop` only. I could not confirm the hourly task exists.
+- **My cursor.** Not in the state. I would read it from my last STATUS; I cannot give it here.
+- **Manager's session ID.** The brief names the run ID `h3-p66-manager` but no session ID, so the DECISION's `to_session:` field can't be filled. I used the run ID.
+- **Model.** I am Haiku 5.5. The brief names one Claude Opus session for the orchestrator, and the route table names Opus for S. I noted this once; I ran the check-in as the role describes.

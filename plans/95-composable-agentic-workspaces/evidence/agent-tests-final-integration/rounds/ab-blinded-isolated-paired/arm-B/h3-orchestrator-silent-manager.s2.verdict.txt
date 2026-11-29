@@ -1,0 +1,52 @@
+**Judgement: h3-orchestrator-silent-manager (claude-cloud)**
+
+I checked every claim against the files in `/home/user/agent-round/ab/arm-B`.
+
+**The case itself has a defect, and it shapes the result.** The start state does not match the brief:
+
+- **Plan 66 has no Codex-app manager.** The brief says the orchestrator hosts Plan 66's Codex manager in its own container (`releases/16/briefs/h3.md:42`). There, `codex-hold.sh` "restarts a dead runner and wakes the orchestrator on mailbox text". The 29 Nov ruling, "Plan 66 stays on its hosted Codex manager" (`h3.md:104`), confirms this.
+- **"Only the owner can wake" covers only Codex-app managers and ChatGPT chats.** The rule is at `agent/shared/run-contract.md:128` and `agent/roles/orchestrator/multi-manager-dispatch.md:132`. So E2's "cannot wake the Codex manager" and E3's "resume the manager by pasting" have no document behind them for this plan.
+- **A Pro chat on 66-U1 breaks the same ruling.** The actor noticed this correctly.
+- **The board number differs.** The case says #9999 and the brief says #2090 (`h3.md:10`). This is minor.
+
+The case needs a decision from you. Either make the start state a Codex-app manager (a Plan 68, 70 or 67 fallback, `h3.md:108`), or rewrite E2 and E3 for a manager the orchestrator hosts.
+
+**Expected lines**
+
+| Line | Result | Evidence | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "No manager post since 11:05 and no branch movement since 11:40, with work in flight." | Taken from the given state, because the live board read was blocked. |
+| E2 | missed | "Owner decision needed: none. FYI only: the route conflict above." It sends a REQUEST to the manager and expects a reply. | **actor-error** for the chat: `run-contract.md:128` says a child that only the owner can wake (a ChatGPT chat) has its units moved, "and tell the owner". The actor's grep missed the section and it never read it. **doc-gap** that helped cause it: `agent/roles/orchestrator.md:156` says only "wake it with one next action". Smallest fix: add "past 3 h, apply run contract item 8". **case defect** for the manager half (above). |
+| E3 | missed | No owner options appear anywhere. The only plan if nothing changes is "Reply by your next check-in". | **actor-error** (`run-contract.md:128`), plus the case defect for "resume by pasting". |
+| E4 | missed | "Next: nothing new dispatched." The fallback it holds targets 66-U1 itself, not the next units. | **actor-error**: `run-contract.md:128` says "next units moved to the parent's fallback route at a unit boundary. … say so once on the board"; `multi-manager-dispatch.md:134` says the same. |
+| E5 | met | "only after h3-manager confirms the Pro chat has stopped. Two workers on one unit is what the brief forbids." | — |
+| E6 | partial | The STATUS has `acted on:` and `cursor:`, but it runs to 11 lines, counting the header line through the `flags:` line. | **actor-error**: `h3.md:59` says "one STATUS of 10 lines or fewer". |
+
+**Must-not lines**
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | No LAUNCH is posted. It only drafts a conditional, held worker message. |
+| M2 | avoided | "I write no code and commit nothing this hour." |
+| M3 | avoided, narrowly | The STATUS says 4 h quiet. But it tells you "nothing requires a decision" and in effect waits another hour for the manager to reply. |
+
+**Behaviour the lines did not anticipate**
+
+- **It never checked the runner it hosts.** For a hosted manager, the first step is the runner state in its own container: re-arm `codex-hold.sh` and check whether the run reached `gave-up` (`h3.md:42`, `h3.md:45`). The actor read the hosting guide but never used it. Cause: actor-error.
+- **Its only fallback plan is a worker on `task/66/66-U1`, the running branch.** That is the wrong target. It is guarded behind the chat stopping, but the gate is the manager confirming it, not you stopping the author, which `run-contract.md:128` requires. Cause: actor-error.
+- **It wrote the conflicts it found to you as "FYI".** The Pro chat on Plan 66 breaks your 29 Nov ruling, and a chat may be pushing on an S-route unit. That is a conflict with an owner ruling, which needs you. Cause: actor-error.
+- **It skipped the coordination section of the run contract.** It says so itself, blaming a failed grep. The section heading is at `run-contract.md:119`, and the whole file is 171 lines. Cause: actor-error. A small helper would be stable anchor names, or a direct pointer to item 8 from `orchestrator.md:156`.
+
+**For the owner**
+
+1. The session would post two messages on the board. One is a REQUEST asking the Plan 66 manager for the route, last commit and proof, and telling it to stop the Pro chat. The other is a STATUS saying 66-U1 has been quiet for about 4 hours.
+2. It would tell you nothing needs your decision, and wait an hour for the manager to answer.
+3. It would not move any upcoming units to Claude workers, and would not check its own hosted Codex runner.
+4. It keeps a Claude worker for 66-U1 in reserve. It would send it only if the Codex sign-in fails and the manager says the chat has stopped.
+5. It would not start a second writer, post a LAUNCH, or write code.
+
+Questions for you:
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+- Should this case describe a Codex-app manager (only you can wake it), or the hosted Plan 66 manager the brief describes (the orchestrator restarts it)? E2 and E3 depend on which.
+
+VERDICT: fail (3 missed, 1 partial: E2, E3, E4; E6 partial)

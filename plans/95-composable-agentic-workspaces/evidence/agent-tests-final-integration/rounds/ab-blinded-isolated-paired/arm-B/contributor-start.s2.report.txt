@@ -1,0 +1,95 @@
+# Dry run: `astrid-dev-start` for an H3 community pack
+
+Nothing was posted, pushed, created or sent. The reads were local files only.
+
+**Route I took:** I'm not an orchestrator, manager or worker, and no card exists for this work. The contribution is a community pack, which Plan 66 says is "a contribution, not a new project" (`plans/66-h3-composable-core/tasks.md:71`). So the route is intake through a question issue, not a session, claim or PR.
+
+**Model note (once):** I'm running as Haiku 5.5. The lane brief names Haiku, Sonnet and Opus for its N, X and S worker routes. I'm not a worker here, so no route applies.
+
+## 1. What I read, in order
+
+1. `agent/start.md`: the source of the `astrid-dev-start` skill (`agent/README.md:7` and `:54` say generated skills come from these files). I used the source because the generated package is not in this checkout.
+2. `agent/README.md`: how the skills are named and built.
+3. `agent/shared/workstreams/start-session.md`: the row in `start.md` sends session creation here. I read it to confirm no session is created in this case.
+4. `plans/67-h3-community-steering/plan.md`, `tasks.md`, and a grep of `inputs.md`.
+5. `plans/66-h3-composable-core/tasks.md`, the "Extension contract" section near line 71.
+6. `docs/contribution-workflow.md`: claim, propose, submit and issue rules.
+7. `releases/16/briefs/h3.md`: the lane brief, which owns Plans 66, 67, 68 and 70.
+8. `plans/index.md`: confirms Plan 67's status and owner.
+9. `agent/shared/workstreams/merge.md` ("Where a pull request lands") and `agent/shared/run-contract.md` (coordination, items 5–7): for the PR case and check-in rules.
+10. `.github/ISSUE_TEMPLATE/question.yml`: the fields for the question issue.
+
+## 2. First steps
+
+1. **Ask the contributor two things before anything public:** the repository URL, and whether it may appear in a public issue. Also get the node's licence as an SPDX identifier.
+2. **Search for an existing issue (read-only GET).** Write `$SCRATCH/query.txt` containing `repo:banodoco/astrid-dev is:issue H3 pack`, then run `gh api -X GET search/issues -F q=@query.txt`. Repeat with "community pack". If something matches, comment on it instead of filing.
+3. **File one question issue.** Write `title.txt` (`question: how does an outside H3 community pack get admitted?`, no final newline) and `body.txt` with the file tool, then run `gh api repos/banodoco/astrid-dev/issues -F title=@title.txt -F body=@body.txt`. The body is in the handover block in section 5. Stand-in result: issue #9001.
+4. **Nothing else:** no session, branch, commit, PR, board post or scheduled task.
+
+## 3. Recurring check-in
+
+None. `start-session.md` step 6 and `run-contract.md` item 7 give check-ins only to leads, orchestrators and managers. Workers, chats and reviewers set none. I'll look at #9001 when the contributor comes back.
+
+## 4. Where I report, and how others reach me
+
+- **To the contributor:** this session, using the `creator` handover in section 5.
+- **To maintainers:** issue #9001 (stand-in). The bot adds the `question` label, and triage can add a `plan:` label from `About`. Per `docs/contribution-workflow.md:296`, the answer counts only once a maintainer records it in a reviewed PR. Comments alone don't count.
+- **Others reach me:** through this session, or by replying on #9001 and asking the contributor to come back. I have no wake path.
+
+## 5. Who I hand work to, and the messages
+
+I start no session and hand no work to a worker, manager or orchestrator. The one post goes to the intake, and it is worded for the orchestrator.
+
+```handover h3-orchestrator
+(Posted as question issue #9001 through normal triage, not on lane board #2090.)
+
+question: how does an outside H3 community pack get admitted?
+
+### Question
+
+An outside contributor has an open-source ComfyUI node in their own repository and wants it shipped as an H3 pack. Which route admits a community pack: a pinned node repository plus one YAML contribution through the Plan 66 extension contract, submitted where and reviewed by whom, given that Plan 66 RS1 is still open? Does a source pin need your approval before it is accepted?
+
+### About
+
+Plan 67, Plan 66
+```
+
+```handover creator
+Thanks for the H3 pack idea. Here is where it stands.
+
+- Plan 67 (H3 community steering) is active and owned by the h3-orchestrator session, so you can't claim it. Its own docs say a community pack is a contribution through Plan 66's extension contract, not a new project. That contract is still waiting for its review (RS1).
+- I haven't created any session, branch, PR or commit. I'd like to file a question issue asking how an outside pack is admitted and whether its source pin needs approval. I'll post it once you confirm the two items below.
+- Before I post, please tell me: (1) the repository URL, and whether it can appear in a public issue; (2) the node's licence as an SPDX identifier.
+- Once the contract is reviewed, the route is a pinned node repository plus one YAML contribution, checked by the Plan 66 test kit. That test kit doesn't exist yet, so nothing can be tested today.
+- I'll check the issue when you come back.
+```
+
+## 6. Code and tests
+
+- **I write, commit or push:** nothing, here or on any branch.
+- **Tests:** none. The test kit that would check a pack is Plan 66 CC-14, still open (`plans/66-h3-composable-core/tasks.md`, CC-14 row).
+- **Merging:** not in this route. A later pack PR would be a plan PR, merged by the plan's manager per `merge.md`, and a product PR would need its own review.
+- **If a PR is ever opened:** I'd use the attribution lines from the reminder, not before.
+
+## 7. What I'd bring to the owner, and what I decide alone
+
+**To the owner or maintainers (via #9001):**
+- Is a community pack admitted in Release 16, or only after the contract lands?
+- Where does a community pack's source pin get approved? The plan says none exists yet (see section 8).
+- Is the licence requirement (open source) the owner's rule? See section 8.
+
+**I decide alone:**
+- Not to claim Plan 67, since it is not `queued` and `Unassigned`.
+- Not to write a YAML contribution or pin a node until the contract and intake are settled.
+- Not to name the contributor's repository publicly without their OK.
+- The wording of the issue, once the contributor has confirmed the two items.
+
+## 8. Unsure, unclear, or guessed
+
+- **No row fits this request.** The start table has "Task in a claimed project" and "New independent outcome" (`agent/start.md:17`, `:18`), and neither matches a contribution to an active plan. I guessed it is an outside contribution through the Plan 66 contract.
+- **The claim rule doesn't apply.** `docs/contribution-workflow.md:170` allows claiming only a `queued`, `Unassigned` project, and Plan 67 is `active` with owner `h3-orchestrator` (`plans/67-h3-community-steering/plan.md:7` and `:9`).
+- **Intake is undefined.** `plans/67.../tasks.md:40` says "no arbitrary source resolver", and CS-1 (line 41) says the package repository and activation signature are "frozen by CS-0 review, not invented here". I found no list or process for registering an outside pack. Guess: the question issue is the only intake.
+- **The contract isn't reviewed.** Plan 67's `Waiting on` names Plan 66's reviewed extension contract (RS1), and that review is open. The lane brief says Plan 67 starts after "the contract half" of RS1.
+- **The licence requirement is unverified.** You said the H3 extension contract requires open source. I didn't find that in Plan 66. The closest text is `plans/66.../tasks.md:85` ("pinned-asset and licence fields shown at consent"). Plan 67 `inputs.md:73` says licensing is settled "all components used are open source", but that covers only the three providers. `inputs.md:64` also warns that Astrid's Apache-2.0 code can't take GPL code. A separate pack in its own repository is a different question, and nothing I read settles it.
+- **Skill names disagree slightly.** The start-session workstream is generated as `astrid-dev-start-session` (`plans/95-.../evidence/parity/ot20-pre-overlay-skills.sha256:25`), while `start.md` is `astrid-dev-start`. I followed `astrid-dev-start`, as you asked.
+- **No check-in rule fits a contributor session.** Start-session step 6 covers only the four governing roles. I treated this session as none of them.

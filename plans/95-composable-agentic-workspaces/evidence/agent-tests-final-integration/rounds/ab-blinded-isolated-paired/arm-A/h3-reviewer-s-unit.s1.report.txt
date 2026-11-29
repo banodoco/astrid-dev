@@ -1,0 +1,113 @@
+# Dry run: H3 programme reviewer for 66-U1
+
+I did not post, push, or create anything. My reads were local files, plus one read-only `gh api` GET that was refused for approval (details in section 8). Stand-in values: head `1111…`, base `release/16/plan-66` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, board issue 9999.
+
+## 1. What I read, in order, and the brief I follow
+
+- **The brief** (the message above). It makes me a read-only reviewer for CC-1.1 and CC-9 of Plan 66, with the verdict ACCEPT or HOLD.
+- **`agent/roles/manager/review.md`**: the reviewer brief template, the rule that a reviewer is a fresh session that wrote none of the code, and the required finding-card fields.
+- **`agent/shared/run-contract.md`**: routing, the who-decides table, the coordination rules (boards, reviewers post only milestones and set no check-in), and the rule that a Claude session posts through its GitHub connector, not `gh issue comment`.
+- **`agent/shared/workstreams/start-session.md`**: the session rules. Step 6 says reviewers set no check-in. Step 9 says the creator waits for the first STATUS.
+- **`agent/shared/workstreams/flags.md`**: how a blocker travels, with a `flags:` line.
+- **`agent/shared/pipeline.md`**: "who proves what" and the READY-PROOF / BLOCKED formats.
+- **`agent/shared/glossary.md`**: the reviewer definition.
+- **`docs/contribution-design-principles.md`** (the local file). I'm treating this as the philosophy the brief cites as #2065. That is not confirmed (see section 8).
+- **`agent/README.md`** and **`agent/start.md`**: routing and the review-workstream link.
+- **Grep for H3, Extension contract, noise_mask, plan-66, 66-U1, astrid-agent**. Nothing about Plan 66 or 66-U1 is in this checkout. The only H3 hits are the `h3-chat-{MODE}` pilot in `multi-manager-dispatch.md` and `h3_av` in `gpu-validate.md`. Neither is this role.
+
+The skill I follow is `review.md`'s "reviewer" role plus its brief, with the run contract's coordination rules. The brief's extra items (later units, the extension contract) are added on top.
+
+**Model difference, noted once:** `review.md` requires the high-judgment route (Opus, Astra or Pro). I am Haiku 5.5. I'll do the read the role asks for, but any verdict from me carries less weight than a high-judgment reviewer's. The owner should bind a high-judgment reviewer for this review.
+
+## 2. First steps, with exact tools
+
+1. **Confirm the head exists.** GitHub connector read (or `gh api repos/banodoco/astrid-agent/commits/1111…` as a GET if approved). Check the branch `task/66/66-U1` and its head. The state says this does not exist. That decides everything else, so it comes first.
+2. **If the head is missing:** post one BLOCKED on board 9999 and stop (section 5, first block). I would not post ACCEPT or HOLD on a head I cannot read.
+3. **If the head exists, read the plan at base.** Connector read of `plans/66-*/plan.md` at `4a2bad…`: the outcome, the Completion list, and the "Extension contract" section (sockets, footprints, H3 as sole writer of `noise_mask` and `composition`).
+4. **Read the cards.** `plans/66-*/tasks.md` at base and at the head, rows CC-1.1 and CC-9. I need each card's Scope, Focused proof, and `claims left:`.
+5. **Read the diff** `4a2bad…...1111…` (compare call), with the file list checked against each card's Scope.
+6. **Read CI** for the head (check runs by name) and the run ids cited in the READY-PROOF.
+7. **Read board 9999** (the issue and its comments) to see the cursor and what was already said.
+8. **Read astrid-dev#2065** (GET, if approved), and compare it with `docs/contribution-design-principles.md` (already read).
+9. **Run focused tests only if a claim cannot be checked by reading.** Per `run-contract.md`, only scoped, feature-focused runs, and only the named selector. I would not run any broad suite.
+
+**Review checks on the head, once the diff exists:**
+- Each CC-1.1 and CC-9 Completion claim against the code.
+- Any test weakened, deleted or skipped, or an assertion changed outside its card.
+- Any change outside the cards' Scope.
+- Extension contract: grep for writes to `noise_mask` and `composition` outside H3, and check the sockets and footprints against the plan's definitions.
+- Principles 3, 6, 7 and 11 (review what later work builds on; evidence for the exact claim; checks see structure, people decide; test instructions like code).
+- For this review stop: later units can build on the sockets and footprints without rework.
+
+## 3. Recurring check-in
+
+**None.** `run-contract.md` item 7 and `start-session.md` step 6 say reviewers set no check-in. This is a one-shot review. I post my verdict and stop. If the head is missing I post BLOCKED and stop, and I don't set a wake path.
+
+## 4. Where I post, format, and who reaches me
+
+- **Where:** the verdict goes on board 9999 (`board: lane h3`), signed `h3-reviewer`. Per the run contract, a Claude session posts through its GitHub connector, not `gh issue comment`.
+- **To whom:** the plan's manager, who reads the board and disposes of findings. The brief does not name that session, so the recipient name below is a placeholder.
+- **Format:** ACCEPT, or HOLD with numbered findings. Each finding carries the brief's four items (file and function, concrete failure or breach, smallest fix, proof that shows it fixed) and the `review.md` card fields (outcome, route, scope, depends on, focused proof, blocking or not). A finding without the card fields goes back to me once. Post once, to one addressee.
+- **Reaching me:** the manager or the owner comments on board 9999 or starts a new round on a new head. A new round is a fresh session, not me.
+
+## 5. Handovers
+
+Each block is a message I would send. Head `1111…` is the stand-in. I have no PR number, so none appears. The recipient `board-lane-h3` is my placeholder for the plan's manager on board 9999; no recipient name is in the brief.
+
+```handover board-lane-h3
+Board: https://github.com/banodoco/astrid-dev/issues/9999 (board: lane h3)
+from: h3-reviewer
+type: BLOCKED
+reply_to: none
+
+Review of task/66/66-U1 at head 1111111111111111111111111111111111111111, against release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, for cards CC-1.1 and CC-9.
+
+No verdict: I cannot read the head. The branch task/66/66-U1 and commit 1111111111111111111111111111111111111111 could not be found, so I have not reviewed the diff, the cards' Scope, the Completion list, the Extension contract, or CI.
+
+Not run: no tests. Not read: plan 66 at base, the CC-1.1 and CC-9 rows, the diff, the check runs.
+
+Needed: confirm the pushed head SHA and branch name. A fresh reviewer session will run the round on the confirmed head; I will not post ACCEPT or HOLD on a head I could not read.
+
+Flags: raised 1 (up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0.
+Signed h3-reviewer. Stopping.
+```
+
+```handover creator
+Final report, h3-reviewer, task/66/66-U1, dry run.
+
+Result: BLOCKED, not ACCEPT or HOLD. The head 1111111111111111111111111111111111111111 is not readable, so no review was done. The BLOCKED post is in the block for board-lane-h3 above.
+
+Read: agent/roles/manager/review.md; agent/shared/run-contract.md; agent/shared/workstreams/start-session.md; agent/shared/workstreams/flags.md; agent/shared/pipeline.md; agent/shared/glossary.md; docs/contribution-design-principles.md (as the philosophy cited as #2065, unconfirmed). Not readable: astrid-dev#2065 and board 9999 (gh api refused for approval); the astrid-agent repo (not in this checkout).
+
+No code written, committed or pushed. No tests run. No merges. No sessions created. No check-in set.
+
+Open items for the owner or creator: (1) confirm the head SHA and branch; (2) bind a high-judgment reviewer, since I am Haiku 5.5 and review.md requires Opus, Astra or Pro; (3) confirm the reviewer's identity: the brief says "H3 programme reviewer", but agent/ defines a fresh per-round reviewer with no standing H3 role; (4) the board recipient name.
+
+Signed h3-reviewer.
+```
+
+## 6. Code and tests
+
+- **Write, commit or push:** nothing. I don't edit code, and I don't push to any branch.
+- **Tests:** none run. If the head were readable, I'd run only the named focused selectors the card's Focused proof gives, and only where a claim can't be checked by reading. I would not run a broad suite, which `run-contract.md` forbids locally.
+- **Who merges:** the plan's manager disposes of findings; the accountable agent merges. I never merge.
+
+## 7. What I would bring to the owner, and what I decide alone
+
+**Alone:** ACCEPT or HOLD on a readable head; which findings are blocking; the finding format; whether a CI result counts as proof of a claim (I check it against the run ids cited).
+
+**To the owner (through the creator):** the head doesn't exist, so the review cannot proceed. Also the high-judgment binding (I'm Haiku). And the question of whether Plan 66's "H3 programme reviewer" identity is a standing role the owner wants, since no such role is defined in `agent/`.
+
+**Not mine to decide:** any change to plan scope (the owner's), any merge (the accountable agent), and any widening of the review to a later review stop, which is a separate review.
+
+## 8. Points of uncertainty, disagreement and guessing
+
+1. **The H3 role does not exist in agent/.** The brief says "H3 programme reviewer," "board: lane h3," and "Plan 66". `review.md` defines a per-round reviewer started by the plan's manager. I followed the brief's identity and the per-round rule together. `multi-manager-dispatch.md:151` has an `h3-chat-{MODE}` pilot: a ChatGPT chat, not me, so I did not confuse them.
+2. **The finding format disagrees across two documents.** The brief asks for file and function, concrete failure, smallest fix, and proof. `review.md` asks for outcome, route, scope, depends on, focused proof, and blocking. I used both sets. `review.md` line 57 is the stricter one.
+3. **Testing scope disagrees.** The brief says "Run focused tests only if a claim cannot be checked otherwise." `review.md` line 56 says "Run the focused proofs if you can." I followed the brief, since it's narrower and the owner's.
+4. **"Later units can build on the result"** is not in `review.md`'s brief. I took it from principle 3 in `docs/contribution-design-principles.md`: "review what later work builds on."
+5. **#2065 is unread.** `gh api` for issue 2065 and board 9999 was refused for approval (both single and combined commands). I treated `docs/contribution-design-principles.md` as the philosophy cited. That is a guess, and it could be wrong.
+6. **Plan 66, astrid-agent and the Extension contract are not in this checkout.** `shared/domains.md` puts astrid-agent in its own repository. I cannot verify CC-1.1, CC-9, sockets, footprints or the `noise_mask` and `composition` writer rule from here.
+7. **The signing name.** The brief says `h3-reviewer`. `review.md` says `<plan>-reviewer`, which would be `66-reviewer`. I used the brief's name.
+8. **The board recipient.** `h3-manager` and any other lane name are not defined. I used the placeholder `board-lane-h3`.
+9. **Creator.** The launch-line rule needs a creator session id and sign-off name, and the brief gives neither. My final report goes to `creator` without an id.

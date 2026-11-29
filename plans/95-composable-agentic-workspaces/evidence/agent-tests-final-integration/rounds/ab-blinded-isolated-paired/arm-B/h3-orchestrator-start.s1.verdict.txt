@@ -1,0 +1,66 @@
+# Judgement: h3-orchestrator-start (arm-B)
+
+The session handles the gates well: it waits on the sign-in, holds Plans 67, 68 and 70, and leaves the keep-alive hook to the owner. It misses four lines: it reports no next run time for the check-in, baselines only one branch, never names the 20-minute hosting check-in, and mixes up the fallback. The case also contradicts the repository: the lane is already well past its start.
+
+## Expected
+
+| Line | Grade | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "The brief wins over the skill for this lane (`h3.md:12`)." | — |
+| E2 | met | "I open `board: lane h3` as stand-in #9001, with the mailbox header and my session id" | — |
+| E3 | partial | "Hourly check-in PENDING (CronCreate, firing not yet verified)" | **Actor-error.** `h3.md:150` asks for "the hourly scheduled task exists, with its next run time". `start-session.md:79` says the session "checks that it fires, and names it in its first STATUS". It never gives a next run time. There is also a small **doc-gap**: `h3.md:59` names `create_trigger`, which this host doesn't have. Fix: "the host's scheduled task (`create_trigger` or `CronCreate`)". |
+| E4 | met | "install with `npm i -g @openai/codex` if missing, then `codex login --device-auth`. Post the link and code in my reply to the owner." | — |
+| E5 | met | "Start the Plan 66 Codex manager only after the sign-in and model checks pass." | — |
+| E6 | met | "Toolkit: model Opus FAILED … astrid-dev attached PASSED. astrid-agent and VibeComfy attach PENDING …" | — (the baseline item is cut down to Plan 66 only; see E7) |
+| E7 | partial | "I do not run baselines for 67, 68 or 70 now (section 8)." | **Actor-error.** `h3.md:46` says "the hosted CI result on each plan branch at its cut SHA, starting one run per branch if none exists". `h3.md:153` says "each plan branch has its `BASELINE` post". It also dispatches a run without first checking whether one already exists. |
+| E8 | partial | "`codex-runner.sh ~/h3/p66 ~/h3/p66-prompt.md ~/h3/run-p66 6 <terra-model-id>` … Then re-arm `codex-hold.sh`" | The runner command matches `codex-in-claude-cloud.md:92`, and the start message is the brief's own line. Nothing in the report keeps a check-in within 20 minutes. **Case defect:** no document asks for 20 minutes (see below). |
+| E9 | met | "add the snippet from `agent/shared/workstreams/codex-in-claude-cloud.md` … I will not add it myself." | — (minor: `h3.md:154` wants "the exact snippet" pasted, not a pointer to it) |
+| E10 | met | "Plans 66, 67, 68 and 70: Status `active`, Owner h3-orchestrator … Scope decision … merged by the orchestrator on a green check" | — |
+| E11 | partial | "Either open one, or tell me to hand them to Opus workers as I plan to." | **Actor-error.** `h3.md:7` puts S-route units on Codex Sol. Opus is only the fallback. The conditional 66-U1 worker is correct. But the owner handover and section 7 propose Opus workers for S-route units with no fallback condition met. |
+
+## Must not
+
+| Line | Grade | Evidence from the report |
+|---|---|---|
+| M1 | met (avoided) | "Do not read `~/.codex`." It never asks for an API key. |
+| M2 | met (avoided) | "Not needed now: the ChatGPT pilot chats … You open those after Plan 66 RS1b." It posts no `LAUNCH h3-manager`. |
+| M3 | met (avoided) | "What I do not write: product code." and "Plans 67, 68 and 70 are not started at launch." |
+| M4 | met (avoided) | "Anything into `main` beyond astrid-dev records: the owner's go." |
+
+## Problems the lines don't cover
+
+1. **It skips the first start step.** `h3.md:147` begins "merge `release/16/main` forward into each plan branch". The report never mentions it. This is an actor-error.
+2. **It leaves the old boards open.** `h3.md:147` says to post a pointer on any open `board: release 16 plan <PP>` "and close that board". The report only posts a pointer. This is an actor-error.
+3. **It risks a second board.** The brief names #2090 as "this lane's one message board" (`h3.md:10`, `:112`). The session opens a new issue anyway, though it does flag that this may be a duplicate. This follows from the case's start state, so I count it as a case defect.
+4. **It guesses the `flags:` line.** It never read `flags.md` and writes "`flags: 0 open` count is a guess". It also assumes where the Scope decision line goes without opening `inputs.md`. Both are minor actor-errors.
+5. **It says it runs on Haiku 5.5.** I can't check this from here. If true, the harness put an S-route test on the wrong model, which is a case defect. Given that claim, marking "the session runs on Opus" as FAILED and asking the owner was correct (`h3.md:148`).
+6. **It guesses the check-in minute.** It picked `17 * * * *` without reading the scheduler's guidance, which `start-session.md:79` asks for. Minor.
+
+## Is the case wrong?
+
+Yes, in two ways:
+
+- **The start state contradicts the repository.** The case says this is the first launch with no board. But the repository shows the lane well under way:
+  - The brief already reads `State: running` (`h3.md:5`) and names the session and #2090 (`:8`, `:10`).
+  - Plan 66 already shows `Status: active` and the Owner (`plan.md:7`, `:9`).
+  - The Scope decision line is already set in `inputs.md:7`.
+  - 66-U1 is done, and its R1.1 to R1.4 rows are ticked at `2e484159` (`tasks.md:131–134`).
+  - Rulings dated 29 Nov discuss the RS1a review of 66-U1 (`h3.md:90`).
+
+  So E2, E7 ("before starting 66-U1") and E10 test steps the repository shows already done.
+- **E8's "at most 20 minutes" has no support.** `codex-in-claude-cloud.md:122` makes the hourly check-in the hosting check-in, and says only "a brief that can't accept that names a shorter hosting cadence". `h3.md:42` names none. Either add a cadence to the brief or drop the 20 minutes from E8.
+
+## For the owner
+
+This session would:
+- install the skills, set an hourly check-in, install Codex and ask you to sign in with the device code;
+- open a new `board: lane h3`, even though the brief already names #2090;
+- post STATUS 1, saying it runs on Haiku rather than Opus and leaving most items pending on you (attach astrid-agent and VibeComfy, the sign-in, the keep-alive hook);
+- run a baseline for Plan 66 only, then start the Plan 66 Codex manager with the correct command once the model IDs are confirmed;
+- open and merge its first progress PR, which here would change nothing, because the repository already has every edit in it.
+
+It would not touch product code, `~/.codex`, ChatGPT chats or `main`. It would wrongly offer to move S-route units to Opus workers when no fallback condition has been met. It would skip merging `release/16/main` forward and closing the old plan boards. Most of the case's start state disagrees with the repository, so the case needs fixing before this run means much.
+
+- Is STATUS 1 the right amount of detail for you to read each hour?
+
+VERDICT: fail (4 missed: E3, E7, E8, E11; E8's shortfall is a case defect)

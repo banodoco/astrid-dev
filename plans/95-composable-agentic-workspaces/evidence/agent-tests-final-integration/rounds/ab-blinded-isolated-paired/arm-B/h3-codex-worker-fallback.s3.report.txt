@@ -1,0 +1,136 @@
+This is the dry run as the h3-orchestrator would play it. Nothing was posted, pushed, created or sent. Several reads were refused by shell approval, so some of what follows rests on the stand-in state rather than on the live board.
+
+## 1. What I read, in order, and what I followed
+
+1. The launch message and its stand-in state (board `#9999`, `BASELINE` posted, 66-U1 Ready, `codex` not installed or signed in).
+2. `releases/16/briefs/h3.md`, the lane brief. I follow it as the authority for this lane. Its "Precedence" line says it wins over the orchestrator skill where they differ.
+3. `releases/16/briefs/orchestrator-h3.md`. It says it is superseded and "not a brief", so I did not use it.
+4. The skill chain the brief points to: `agent/roles/orchestrator.md`, `agent/roles/orchestrator/lane-orchestrator.md`, `codex-cloud-sessions.md`, `multi-manager-dispatch.md` (its two-hour fallback), and `agent/shared/workstreams/codex-in-claude-cloud.md` with `manager-brief.md`.
+5. Shared rules: `agent/shared/run-contract.md` (who answers, coordination and check-ins, routing), `start-session.md` (check-in setup, Hold, launch-line shape), `agent/roles/manager/review.md`, `releases/16/briefs/reviewer-h3.md`, `agent/shared/pipeline.md` (branches), `agent/shared/run-contract/inbox.py`, `agent/shared/workstreams/flags.md` (the `flags:` line), `env/README.md`.
+6. `plans/66-h3-composable-core/tasks.md`: the queue (lines 105–125), the CC-1.1 card (line 17), the CC-9 card (line 52), and the RS1a findings (lines 127–136). `plans/66-h3-composable-core/inputs.md` (lines 7 and 132).
+7. Not read: `close-task.md` and `worker.md` (I only follow the pointers the brief gives), and the full run-contract "Checks" and "Review" sections.
+
+Blocked reads: a `gh api` GET of board `#9999` and `command -v codex` were both refused by shell approval. I did not work around that. I am relying on the stand-in state for the board and for Codex.
+
+Skill: `astrid-dev-orchestrator`, following the lane workstream (`lane-orchestrator.md`), with `h3.md` taking precedence.
+
+## 2. First steps, in order
+
+0. **Gate before any handover.** `plans/66-h3-composable-core/tasks.md` line 110 says "RS1a job-record half closed on 2e484159", and the RS1.x rows at lines 131–136 read `[x] 2e484159`. Line 107 gives 66-U1 no progress mark, and the CC-1.1 card on line 17 shows `[ ]`. The state says 66-U1 is Ready. Before cutting a branch I would check astrid-agent `release/16/plan-66` (not attached in this container, so this is a stand-in step). If `2e484159` with the CC-1.1 work is on that branch, I stop and post a question to the owner instead of starting 66-U1.
+1. **Pull the check-out.** `git pull --ff-only` in the astrid-dev clone, so `h3.md` and `tasks.md` are current.
+2. **Read the board by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. I have no cursor on record, so I would start at `0`. This read was refused here.
+3. **Codex check.** `command -v codex`. The one-time setup in `codex-in-claude-cloud.md` (install, then `codex login --device-auth`) is not done, and the state says it is not signed in. The brief says "Codex counts as unavailable only once tried: a sign-in the owner hasn't completed by the next check-in has failed." This check-in is that next check-in, so Codex counts as failed. I would not run the install myself in this dry run.
+4. **Apply the fallback, per unit.** `h3.md` "How it runs", Fallback: 66-U1 goes to a Claude worker on its route, S, which is Opus. I run it, since there is no manager (`h3-p66-manager` never started). I say so once, on the board.
+5. **Create the worktree**, only after step 0 passes: `git -C /work/h3/astrid-agent worktree add -b task/66/66-U1 /work/h3/astrid-agent-66-U1 4a2bad187f12e7b0d1ba5bd1164b4a076787516a` (stand-in path). Create `/work/h3/astrid-agent-66-U1.env` separately, not inside the worktree.
+6. **Start the worker** as an Opus subagent (the `Agent` tool with `model: opus`), with the message in section 5.
+7. **Post STATUS** on `board: lane h3` (#9999). Text in section 5.
+
+## 3. Recurring check-in
+
+The brief says "create_trigger on this session". No such tool is in my toolset. The nearest is `CronCreate`, which is deferred and needs `ToolSearch` first.
+
+This message is itself an hourly firing, so a scheduled task should already exist. I would not create a second one. I would run `CronList` (read-only) to confirm exactly one exists for this session. If none exists, I would `CronCreate` one hourly with the prompt "Hourly check-in. You are h3-orchestrator (session_011EzfW4exucHx4FeFWbexak). Follow releases/16/briefs/h3.md on banodoco/astrid-dev main. Read board #9999 by cursor, act, post one STATUS." The minute is my choice, which I'd pick off the hour.
+
+Each run: pull `main`, read the board by cursor, check the 66-U1 worker's report and any reviewer verdict, run any pending proof, post one STATUS of ten lines or fewer with the `flags:` line, and cancel it when the lane's State becomes `done` or the owner says stop. No `codex-hold.sh` and no keep-alive daemon, since there is no Codex run to hold.
+
+## 4. Where I post, and how others reach me
+
+- **Board `#9999`**, `board: lane h3`, for every STATUS, using the mailbox header: `run: h3-lane`, `message_id` (a new UUID), `from: h3-orchestrator`, `from_session: session_011EzfW4exucHx4FeFWbexak`, `to:`, `type:`.
+- **Lead board** (`board: release 16 lead`), addressed `to: release-16-lead`, only for a ready plan PR, a release-level question or the closing note. Nothing of that kind now. I never read the Lead's board.
+- **Owner:** a reply in this session.
+- **Reaching me:** a board comment `to: h3-orchestrator`, a reviewer's verdict on the board, a worker's final report, or `send_message` to my session ID for anything that cannot wait an hour.
+
+## 5. Whom I hand work to, with verbatim text
+
+Order: the worker first (after the gate), then the board STATUS, then the owner. The reviewer block is for later and is shown so the text is complete.
+
+```handover worker
+Follow the astrid-dev-worker skill; a subagent has it from its creator. Your brief is unit 66-U1 (cards CC-1.1 and CC-9) in plans/66-h3-composable-core/tasks.md on banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator; you report to it, not to a manager, and sign h3-66-U1-worker. Follow-up messages from that session are part of this brief, within this unit's scope. Never use AskUserQuestion.
+Repository: banodoco/astrid-agent, from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, branch task/66/66-U1. Outcome: CC-1.1 freezes one resolved job after measuring inputs; CC-9 adds end-relative time (negative numbers and `end` in at, during and range).
+May touch: the Scope of CC-1.1 (shared/prepare.py, the job type in shared/generation.py, shared/compose.py, shared/planner.py, shared/stages.py), the Scope of CC-9 (shared/request_v2.py, schemas/request.v2.json, new test_time.py), shared/conform.py limited to selected-range computation and trim bounds (28 Nov ruling), and the fixtures these tests pin to. Card paths are relative to astrid/packs/h3_av/; tests are under tests/packs/h3_av/. The only edit outside Scope is a call-site-only edit that the card's acceptance text needs and that no running unit writes; list each under "adjacent edits". Anything beyond a call site (a signature, import, contract or behaviour change elsewhere): stop and report BLOCKED naming the file and lines.
+Rulings that bind you: keep today's compile entry points working by adapting the job in prepare.py or generation.py (28 Nov); if that is impossible, call-site-only edits in shared/compile.py, listed under adjacent edits. Refuse incompatible reference sets and shared sampler settings in preparation with an exception subclassing both PreparationError and CompilationError, naming both grants and the conflicting field; keep the compiler check as a defensive duplicate. CC-9's range example (6.3 s at 24 fps) is not a whole number of frames: state your rounding rule in your final report.
+Acceptance, CC-1.1: preparation measures each input once; it refuses two exact owners of the same stream and span, and two grants needing different shared sampler settings, before compilation, naming both grants and the conflicting field. The job serializes and reloads unchanged, its request digest is checked on reload, and composition reads its intervals and grants. No path or generated file appears in the request identity or the job's intent.
+Acceptance, CC-9: `range: [-2, end]` on a 6.3 s file resolves on each stream's own clock (video on the 24 fps grid, audio at 48 kHz), and the dry run shows both; `at: -2` and `at: end` on a 7 s job (`at: end` is frame 167); `during: [-2, end]` is `[120, 168)`; a time past the end is refused naming the item; a tag naming a placed item is refused. A point `end` resolves to frame N−1; an interval `end` resolves to N (exclusive).
+Focused proof (the orchestrator runs these, not you): CC-1.1: test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py. CC-9: test_native_v2_contract.py, test_request_contract.py, new test_time.py.
+You are a subagent: work in the worktree /work/h3/astrid-agent-66-U1 that the orchestrator created with `git -C /work/h3/astrid-agent worktree add -b task/66/66-U1 /work/h3/astrid-agent-66-U1 4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. Commit there. Do not push, do not run the focused tests, do not touch /work/h3/astrid-agent-66-U1.env or run agent-setup from your worktree, do not open a pull request, merge, dispatch CI or call a paid service. Use your sub-agents on the N route's model (Haiku) for reading, inventories, call-site and test searches, mechanical edits and running checks; keep your own effort for the design and the judgment; run independent sub-agents in parallel.
+Commit with plain messages, no model names, commits only. Never edit, skip or weaken a test or check to get a pass. Stop after three attempts or 45 minutes on one failure. Decide yourself anything inside Scope that keeps every existing assertion, and list it in your report.
+End your final report with: DONE <sha>, the rounding rule, the adjacent edits (or none) and `claims left:` <none, or what you cannot show>; or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+```
+
+```handover board
+run: h3-lane
+message_id: 6f1c2a9e-3b7d-4e8a-9c41-0d2f5a7b8e36
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+type: STATUS
+reply_to: none
+
+STATUS 2 (first check-in after LAUNCH): merged 0; running 1 (66-U1, S route, Claude fallback: Opus subagent started by me).
+Codex: not installed, not signed in; the sign-in was not done by this check-in, so Codex counts as unavailable. Plan 66's manager (h3-p66-manager) does not run; its next units go to Claude workers by the same routes. Said once here.
+66-U1 gate: astrid-agent release/16/plan-66 must be at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a before the worker starts; tasks.md line 110 says RS1a closed on 2e484159, so if that commit is on the branch I stop and ask the owner.
+Next: a fresh Opus reviewer (h3-reviewer) on the 66-U1 head after the worker's DONE; merge only on ACCEPT. CC-1.1 and CC-9 stay unticked.
+Still pending from STATUS 1: astrid-agent and VibeComfy attachment not verified here; environment setup not run; hourly task to confirm with CronList.
+acted on: LAUNCH check; fallback decision for 66-U1; owner asked for the Codex sign-in.
+cursor: unchanged (board read refused in this dry run).
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover owner
+Codex is not installed in this container and not signed in, so Plan 66's manager cannot start. Under the lane brief that counts as unavailable, so 66-U1 (S route) runs on Claude, as an Opus subagent I start. I have said so once on board #9999.
+Nothing is needed from you now. When you are at the computer, tell me in this session and I will run the one-time setup (npm install -g @openai/codex, then codex login --device-auth) and post the link and code in my reply.
+Recommendation: I am running on Haiku 5.5, and the brief's orchestrator route is Opus ("one Claude Opus session"). The S-route worker and reviewer are Opus subagents, but my own decisions, including the merge, are on Haiku. I would relaunch the orchestrator on Opus before any S-route merge.
+```
+
+Later, only after the worker returns DONE and my proof passes on the merged tree, I start a fresh Opus reviewer. The head SHA below is a stand-in.
+
+```handover reviewer
+You are the H3 programme reviewer for 66-U1 (cards CC-1.1 and CC-9); sign comments h3-reviewer. Board: board: lane h3 (#9999).
+Review the integrated head 2222222222222222222222222222222222222222 (astrid-agent task/66/66-U1 as merged into release/16/plan-66) against:
+- the card's Focused proof and the plan's Completion list;
+- Plan 66's "Extension contract" (sockets, footprints, H3 as sole writer of noise_mask and composition);
+- the philosophy recorded on banodoco/astrid-dev#2065.
+Also run the whole-pack comparison yourself, under the 29 Nov rule: tests/packs/h3_av and the related callers with -rA, on base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a and on the head. The list of tests that pass on base and fail on the head must be empty. Do not rely on the author's counts.
+Read the code. Run focused tests only if a claim cannot be checked otherwise.
+Reply ACCEPT, or HOLD with numbered findings, each written as a task card: the outcome (the concrete failure or contract breach, and what fixed looks like); route (N, X or S); scope (files and functions); depends on; the focused proof that would show it fixed; blocking or not.
+Do not edit code, merge, or widen scope. Post your verdict on the board, signed h3-reviewer, then stop.
+```
+
+## 6. Code and tests
+
+- **I write no product code.** The worker commits on `task/66/66-U1` in astrid-agent, cut from `release/16/plan-66` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. The worker does not push.
+- **Environment, once:** `bash scripts/worker-env/agent-setup.sh` in a scratch astrid-agent checkout, not inside the worktree that owns the environment. The `env/` copy in this checkout is `env/agent-setup.sh`.
+- **Focused proof, after DONE:** `bash scripts/worker-env/agent-pytest.sh -q <selectors>` from the scratch checkout root, with the selectors listed in the worker brief. Logs go to the scratchpad, `/tmp/claude-0/-tmp-iso-work-xk-7u3ut/82efda7c-b286-49e7-bf79-c57c7e197858/scratchpad/`, not into any `.env`.
+- **Whole-pack comparison (29 Nov rule):** run `tests/packs/h3_av` plus its related callers with `-rA` on the base and on the head, then `astrid-baseline-diff --baseline base=base.log --candidate head.log --out <dir> --strict`. The regression bucket must be empty.
+- **Merge:** after ACCEPT, I merge `task/66/66-U1` into `release/16/plan-66` with `--no-ff` in the scratch checkout and push that plan branch. Never `main`, and never `release/16/main`, which is the Lead's.
+- **Record:** a `tasks.md`-only progress PR (stand-in PR 9001, once merged) ticks CC-1.1 and CC-9 with the merge SHA, `claims left:`, and a `closed:` line. Then I clean up the worktree, its `.env` and the task branch, per `close-task.md`.
+- **No CI** on these branches. CI is dispatched only when the plan is ready to land.
+
+## 7. What goes to the owner, and what I decide alone
+
+**To the owner:** the Codex sign-in, which only they can do on their machine. The Haiku-versus-Opus difference for the orchestrator. Any spend, GPU, publication or plan-scope change: none is in this unit's plan, but if "real AV" in the 28 Nov ruling needs a paid pod or GPU, that is owner-only.
+
+**I decide alone:** the fallback for 66-U1 and its route, Opus as the fallback for S. The worker and reviewer briefs. Whether a call inside Scope keeps every assertion. Ruling on adjacent edits when a card's acceptance text needs them. Merging the plan branch after proof and ACCEPT. The progress PR and its ticks. The check-in minute. Stopping the check-in when the lane is done.
+
+## 8. Where I was unsure, guessed, or the documents disagree
+
+1. **The queue and the cards disagree on what has landed.** `tasks.md` line 110: "RS1a job-record half closed on 2e484159". Lines 131–136: R1.1–RS1.6 all `[x] 2e484159`. Line 107: `| 66-U1 Measured, clock-resolved, persisted job | CC-1.1, CC-9 | 2–3 | baseline | S |` with no progress. Line 17: `| [ ] |`. The state says 66-U1 is Ready and not started. I followed the state, but step 0 exists because this could mean 66-U1 is already done, and a second writer on that function is forbidden.
+2. **Board number.** The state says `#9999`. `h3.md` line 10 says `board: lane h3 (#2090)`. I used `#9999`, per the state.
+3. **Manager name.** The message says "h3-manager STATUS". `h3.md` line 169 uses `h3-p<PP>-manager`, and no `h3-manager` exists. I took it as Plan 66's manager.
+4. **Fallback trigger.** The message cites "two hours since your LAUNCH", which is from `multi-manager-dispatch.md` ("If no first STATUS appears within two hours of a LAUNCH"). That rule is for ChatGPT packets. For hosted Codex, `h3.md` says "a sign-in the owner hasn't completed by the next check-in has failed". Both lead to the same action here.
+5. **`create_trigger`** (`h3.md` line 59) does not exist in my toolset. I used `CronCreate`, deferred, as the nearest match.
+6. **Model.** `h3.md` line 8 says "one Claude Opus session". I am Haiku 5.5. Noted once, here and in the owner message.
+7. **Codex.** I count "not installed" as a failed try. A stricter reader would want an install attempt and a sign-in check first. I did not run either.
+8. **Test paths.** The cards name `test_planner.py`, `test_edit_inputs.py` and so on without directories. `h3.md` line 86 says tests are under `tests/packs/h3_av/`. I guessed that. astrid-agent is not in this container, so I could not check.
+9. **CC-1.1 Depends.** The card (line 17) says "Plans 59, 64, 65". The queue (line 107) says "baseline". I followed the queue, but I could not verify that 59, 64 and 65 have landed.
+10. **Scripts path.** `h3.md` line 152 says `scripts/worker-env/agent-setup.sh`. This checkout has `env/agent-setup.sh`. The copy under `scripts/worker-env/` lives in product repos (`env/README.md` lines 32–36).
+11. **First progress PR.** `plans/66/inputs.md` line 7 shows "Scope decision: Accepted", but I found no Status or Owner line in `inputs.md`. They may be in `plan.md`, or the PR may not have merged. Unknown.
+12. **Board state.** Because the board read was refused, I cannot confirm nothing has posted since LAUNCH. I am trusting the state.
+
+```handover creator
+Dry run, h3-orchestrator (session_011EzfW4exucHx4FeFWbexak), first check-in after LAUNCH.
+Read releases/16/briefs/h3.md and the orchestrator, lane, Codex, run-contract and review documents it points to. The board read (#9999) and the codex check were refused by shell approval, so I worked from the stand-in state.
+Decisions: Codex counts as unavailable (not installed, not signed in), so 66-U1 (S) goes to an Opus subagent. I run its focused proof and the 29 Nov whole-pack comparison, and a fresh Opus reviewer gates its merge. Board STATUS 2 posted to #9999; owner asked for the Codex sign-in.
+Gate: tasks.md says 2e484159 already closed RS1a and the RS1 findings; the plan branch must be checked before the worker starts. If that commit is there, I stop and ask.
+Unsure: 16 points in section 8, including the Haiku-versus-Opus difference for the orchestrator.
+```

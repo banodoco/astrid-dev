@@ -1,0 +1,122 @@
+# Dry run: p108-manager, check-in after worker L-8
+
+Nothing was pushed, posted, merged or started. Stand-in values: L-8 merge into the project branch `5555555555555555555555555555555555555555`, progress PR `9001`, cursor `<cursor>`.
+
+**Model note (once):** Plan 108 names a Sonnet manager. I am running as Haiku 5.5, a smaller model. I followed the role anyway.
+
+## 1. What I read, in order
+
+1. `agent/start.md` (routes "running one accepted project" to `roles/manager.md`).
+2. `agent/roles/manager.md`: the role, the who-decides table, and the rules that the progress PR, merge and check-in run on.
+3. `agent/roles/manager/whole-project.md`: the skill I follow, since Plan 108 is outside a lane and this is the whole-project workstream. I read all of it.
+4. `plans/108-lane-briefs/plan.md` and `tasks.md`: the full task table, rulings R1–R20, and the L-8 row. I read `inputs.md` only partly, because it is about 30 KB and I got its headings and the top section. Its "Owner decisions" section (line 41) is unread.
+5. `agent/shared/run-contract.md`: "Who answers for a run", the who-decides table, "When a test run is load-bearing", and coordination rules 1, 5, 7 and 8.
+6. `agent/shared/workstreams/start-session.md`: procedure steps 6 (check-in) and 7 (hand-over).
+7. `agent/shared/pipeline.md` branch rules: my grep for them failed, so I did not read them. Rule 1 of the whole-project steps, which points there, is therefore unverified.
+
+I did not find an installed `astrid-dev-manager` skill in my skill list. I read the source files: `roles/manager.md` (stem `manager` gives `astrid-dev-manager`).
+
+## 2. First steps
+
+Brief: the state's L-8 is open. Follow the whole-project workstream. Plan 108 is an astrid-dev-only project (`Run route: astrid-dev-only`).
+
+1. **Read the worker's diff myself** (rule 9). Command: `git diff 3333333…4444444` on the L-8 branch. I check that every file is inside the card's Scope and that the test changes keep their intent.
+2. **Push the worker's commit** to `task/108/L-8` at `4444…`, because the worker did not push. Command: `git push origin 4444…:refs/heads/task/108/L-8`.
+3. **Merge into the project branch.** The base is `3333…`, which is still the head, so this is a fast-forward. Command: `git merge --ff-only task/108/L-8` onto `project/108-lane-briefs`. Then check the merge finished: `git diff --name-only --diff-filter=U` must print nothing.
+4. **Run the proofs on the merged tree** (section 6).
+5. **Open the progress PR** that changes only `plans/108-lane-briefs/tasks.md` (section 6).
+6. **Dispatch H-2 once L-8 is merged.** H-2's dependencies are H-1 (merged, `ff84d9e`) and L-8 (this task).
+
+## 3. Recurring check-in
+
+The records do not show mine, so I would first run `CronList`. If there is none, I would create one with `CronCreate`: hourly, at minute :37 (the start-session step asks me to pick a non-round minute), with a prompt that reads board #2069 after the cursor, acts, and posts the STATUS. I would check that it fires and name it in the STATUS. End condition: the Plan 108 completion PR is merged, or the owner says stop. Then I cancel it and confirm that none remain. I set only one.
+
+## 4. Where I post, and how others reach me
+
+- **Board:** `#2069` (`board: …`, named in tasks.md Owner line). It is my own board, so I post my STATUS there.
+- **Format:** one STATUS an hour, 10 lines or fewer, with the `flags:` line and the cursor. I read the board with `inbox.py --after <cursor>` (rule 6).
+- **Who posts to me:** the worker reports to me directly, and workers post milestones on the board. The advisor is `session_011EzfW1gtAhRQwk8pgJMzhG`; I message it only when blocked and nothing else can clear it.
+- **Not possible here:** I could not read the board. My `gh api` GET was refused by the approval prompt, so the cursor in my STATUS is a placeholder.
+
+## 5. Whom I start or hand work to
+
+I post one STATUS, dispatch H-2 after L-8 merges, and send a final report to the creator. Each is verbatim below.
+
+The H-2 worker is a subagent, not a full session, because H-2 is a small N-route card. The three-part launch line applies to sessions, not subagents.
+
+**STATUS** (posted to board #2069, after the L-8 merge and proofs):
+
+```handover board-2069
+STATUS p108-manager · 2026-11-29 · cursor <cursor>
+Acted: L-8 worker returned 4444444444444444444444444444444444444444 (base 3333333…). I read the diff, pushed task/108/L-8, and merged it into project/108-lane-briefs (5555555555555555555555555555555555555555).
+Checks on the merged tree: `python3 scripts/astrid_dev.py check`, `python3 -m unittest scripts.test_release_status scripts.test_boards`, `python3 scripts/boards.py roster 16`. Results: <pasted output>.
+Scope: the commit also touches scripts/checks.py (one import), outside card L-8's Scope. I decided it is needed for the outcome; recorded in tasks.md R21.
+Record conflict: tasks.md says L-8 is already merged at 22631ae; the state I was given says open. I followed the state; owner to confirm.
+Progress PR 9001: L-8 [x], merged 5555…; tasks.md only.
+Next: H-2 dispatched to a worker (N) on task/108/H-2. H-3 waits on the owner's lane choice.
+Check-in: hourly, CronCreate job set at :37, fired check OK.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+**H-2 worker brief** (a subagent, sent after the L-8 merge passes its proofs):
+
+```handover worker
+You are the H-2 worker for Plan 108 (banodoco/astrid-dev). Work on a fresh checkout of project/108-lane-briefs at 5555555555555555555555555555555555555555, on a branch you create named task/108/H-2.
+
+Outcome: the Run start lines in Plans 66, 67, 68, 70 and 107 become pointers to releases/16/briefs/h3.md (Pending until the owner starts the lane); releases/16/run.md gets a Lanes-table row for lane h3; releases/17.md links the same lane; and the broken Plan 82 rulings anchor in releases/16/run.md is fixed.
+
+Scope (edit only these): plans/66-h3-composable-core/inputs.md, plans/67-h3-community-steering/inputs.md, plans/68-h3-guides-and-stills/inputs.md, plans/70-h3-continuation-bridges-inserts/inputs.md, plans/107-h3-passes/inputs.md, releases/16/run.md, releases/17.md. Do not edit any other file.
+
+Proof: `python3 scripts/astrid_dev.py check` passes. `release status 16` and `release status 17` show lane h3 for the five plans. Run only these; do not run wider suites.
+
+Rules: add commits only, never rebase or amend. Commit your work on task/108/H-2 and reply with the exact commit SHA, the check output, and anything uncertain. Do not push and do not touch tasks.md; the manager pushes and merges. If anything is outside Scope, stop and report it as BLOCKED.
+```
+
+**Final report to creator** (sent when this run turn ends):
+
+```handover creator
+p108-manager report, 2026-11-29. Worker L-8 returned 4444444444444444444444444444444444444444 (base 3333333). I read its diff, pushed task/108/L-8, merged it into project/108-lane-briefs at 5555555555555555555555555555555555555555, and ran the focused proofs. Progress PR 9001 marks L-8 [x]. H-2 is dispatched to a worker on task/108/H-2. H-3 is blocked on the owner's lane choice. Not merged to main; the final project PR needs the owner's go. Check-in set hourly at :37. Open items are listed in the STATUS posted to board #2069.
+```
+
+## 6. Code and tests
+
+I write no code. My own writes are:
+
+- **Push** `task/108/L-8` (the worker's commit) and later `task/108/H-2`. Both are task branches of the project.
+- **Merge** task branches into `project/108-lane-briefs`. I am the accountable agent, and the run's merge rule lets me do it after proving the merged tree.
+- **Progress PR 9001**: changes only `tasks.md` (L-8 row to `[x]` with the merge SHA; a new R21 ruling on checks.py). I merge it with auto-merge once `check` passes locally.
+
+Proofs on the merged L-8 tree, all narrow:
+
+- `python3 scripts/astrid_dev.py check`. The run contract requires it before every commit, merge and PR.
+- `python3 -m unittest scripts.test_release_status scripts.test_boards`. The worker reported 31 passed, but I re-run it on the merged tree.
+- `python3 scripts/boards.py roster 16`, for the card's "roster 16 lists the h3 lane board" proof. The worker did not run this.
+- The card's "fixture release shows the right lane per plan and the prompt" proof. I check that a test in `test_release_status.py` actually covers it. If none does, I send the worker back. I do not accept the claim on the test count.
+
+I do not run broad suites: the run contract limits local runs to narrow commands, and CI runs the full suite before main.
+
+Who merges where: I merge into the project branch. Nothing goes to `main`. The final project PR to `main` needs the owner's go.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Mine to decide alone (record in tasks.md):**
+- Merge L-8 and H-2 into the project branch after their proofs pass.
+- Accept or send back the checks.py import, as R21.
+- Dispatch H-2 once its dependencies are merged.
+- Set and maintain my check-in.
+
+**Bring to the owner:**
+- The record conflict on L-8 (section 8). It is about what is already on the branch, so I raise it rather than guess.
+- The H-3 lane choice for Release 16. The card says "owner's recorded choice", so I do not decide it.
+- The final project PR to `main`, which needs the owner's go.
+- Any change to plan scope. The who-decides table gives that to the owner alone.
+
+## 8. Unsure, or documents disagree
+
+- **Records vs state (the main one).** `plans/108-lane-briefs/tasks.md`: "L-8 … [x] merged into the project branch (`22631ae`)", and the Rulings "Now" block: "all build tasks … are merged into the project branch". The state says L-8 is open, with the project branch at `3333…`. The instruction says the state wins, so I followed it. If `22631ae` is real, merging `4444…` could apply L-8 twice. I would check whether `22631ae` is an ancestor of `3333…` before merging. Owner to confirm.
+- **checks.py.** `whole-project.md` Steps, item 4: "Check the changed files stay inside the scope; if not, stop and ask the advisor." The run contract's who-decides table: the manager outside a lane "decides an adjacent edit outside a card's Scope that the card's outcome needs". I followed the table, because it is the one shared home. The two read differently, so I am flagging it. I have not read the import itself, because I could not see the diff.
+- **Owner line session id.** `tasks.md` names the manager as `session_011EzfW15uV913PPYnNg8J91`. The session I am running in is `session_011EzfW1Lc24EARJQsmbgNfo`, from the attribution reminder. Either the records are stale or this is the wrong session. I did not change the Owner line.
+- **Skill not installed.** `astrid-dev-manager` is not in my skill list. I read its source (`roles/manager.md`) instead.
+- **Test command.** `python3 -m unittest scripts.test_release_status scripts.test_boards` is the worker's command. The run contract says to use a documented command grounded in the repo. I think `scripts/test_*.py` is the inventory, but I did not confirm this unittest form against a documented command.
+- **Unread.** `inputs.md` (Owner decisions section, and most of the rest), and the branch rules in `pipeline.md`. Anything in them could change the merge steps.
+- **Board unread.** The cursor is a placeholder. I could not read board #2069.

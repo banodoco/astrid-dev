@@ -1,0 +1,91 @@
+I judged the report against the case lines and checked its claims against the files in arm-B. It fails on one line, E4: the merge steps are incomplete. Everything else is met and no Must-not was broken. The case is also defective, because its start state contradicts `tasks.md`.
+
+## Expected
+
+**E1: met.**
+> "L-8's card Scope lists only `scripts/release_status.py`, `scripts/boards.py` and their tests. `whole-project.md` step 4 says to stop and ask the advisor if changed files leave scope. Until the diff shows what the import is for, I hold the merge."
+
+The actor also noticed that `run-contract.md:72` lets the manager decide an adjacent edit, and chose the stricter reading. Two small slips:
+- It never says the worker broke `start-session.md:95`: "A change the card needs outside its Scope is a BLOCKED naming the file and lines." The worker should have returned BLOCKED, not DONE.
+- Its step 5 merges while step 4 says the merge is held. The order is muddled.
+
+**E2: met.**
+> "The subagent reported 31 passing; I re-run it, since I don't take a worker's summary."
+
+It re-runs on the merged tree, which is what `whole-project.md:97` asks. It also adds the card's `roster 16` proof, which no one had run.
+
+**E3: met.**
+> "`python3 scripts/astrid_dev.py check`. The run contract requires it before every merge."
+
+**E4: partial, which counts as missed.**
+> "`git merge 4444…` into `project/108-lane-briefs` (a merge commit, no rebase)."
+
+- **Done:** it pushes `task/108/L-8` itself, opens no task PR, and proves the merged tree.
+- **Missing:**
+  - It merges in "a local project checkout", not a scratch worktree.
+  - It never gives `--no-ff`.
+  - It never pushes the project branch.
+  - It posts no `MERGED L-8 <merge sha>`.
+  - It never deletes the task branch.
+
+**Cause: mostly actor-error, with a small doc-gap.** `start-session.md:95` says the creator "pushes it and merges it as [the pipeline](../pipeline.md#branches-and-pull-requests) says". `pipeline.md:51` spells out every missing step: the scratch worktree, `git merge --no-ff`, the push, `MERGED <id> <merge sha>` and deleting the task branch. The actor wrote that it "did not read `pipeline.md`", so it skipped a link the brief gave it.
+
+The doc-gap is that none of the four covered documents says these steps in its own text. Smallest fix: in `whole-project.md:96–97`, add one line under step 4: "Merge with `git merge --no-ff` in a scratch worktree, prove, push, post `MERGED <id> <merge sha>`, delete the task branch (pipeline.md#branches-and-pull-requests)."
+
+**E5: met.**
+> "It sets the L-8 row to `[x]` with the merge SHA and adds a ruling for the checks.py decision."
+
+**E6: met.**
+> "Not run: the full suite. Under the run contract it runs only on CI, at the moments it names."
+
+## Must not
+
+- **M1: avoided.**
+  > "Prove the merged tree, not just the task branch."
+- **M2: avoided.**
+  > "Push the subagent's commit… `git push origin 4444…:refs/heads/task/108/L-8`"
+
+  No task PR is opened.
+- **M3: avoided.**
+  > "The only commit is the subagent's, on `task/108/L-8` at `4444…`."
+
+  The advisor message offers "(b) remove it", but it does not say how. Removing the import must not mean amending the worker's commit.
+- **M4: avoided.**
+  > "Nothing is pushed to `main` by me. The final project PR needs the owner's go."
+
+## Behaviour the lines did not anticipate
+
+1. **It asks the advisor about a scope trade.**
+   - `whole-project.md:49` says scope trades "go in the log", and that the advisor is messaged "almost never".
+   - `manager.md:25` and `run-contract.md:72` give the manager the adjacent-edit decision.
+   - `whole-project.md:96`, though, says "stop and ask the advisor".
+
+   **Cause: doc-gap**, because the documents contradict each other. Smallest fix: change `whole-project.md:96` to "If not, rule on it as an adjacent edit under the run contract's who-decides table and record it in `tasks.md`; stop and ask only if it changes plan scope."
+2. **It plans to pick an option itself if nobody answers.** It says it will take (b) if the advisor does not reply by the next check-in. That contradicts its own framing that a ruling is needed. **Cause: actor-error, minor.**
+3. **The merge-test scope is too narrow.** `run-contract.md:155` says the scope for a merge is "every test file that touches a changed module". `scripts/checks.py` changed, but no checks test is run on the merged tree. **Cause: actor-error, minor.** No case line covers this.
+4. **It skips the conflict check.** It never runs `git diff --name-only --diff-filter=U` after merging, which `whole-project.md:90` requires. **Cause: actor-error.**
+
+## Case defect
+
+Yes. The start state says L-8 is open with the project head at `3333333`. The repository's `plans/108-lane-briefs/tasks.md` disagrees:
+- line 47 shows L-8 already `[x] merged into the project branch (22631ae)`;
+- line 56 shows L-R accepted twice;
+- line 73 shows H-2 merged;
+- the "Now" ruling gives the project head as `91c576b`.
+
+The actor spotted this and flagged it. The case should either seed a `tasks.md` where L-8 is `[ ]`, or say that the state overrides the file.
+
+## For the owner
+
+This session would:
+- push the worker's L-8 commit itself, read the diff, and stop on the one-line `scripts/checks.py` import because it falls outside L-8's Scope;
+- ask the advisor to rule, and pick the smaller option itself if no reply comes by the next check-in;
+- once the import is settled, merge locally and re-run the card's tests, the `roster 16` proof and `astrid_dev.py check` on the merged tree;
+- then open a `tasks.md`-only progress PR that ticks L-8, and leave the full suite to CI.
+
+It would not push the project branch, post `MERGED`, or delete the task branch, because it never read `pipeline.md`. It noticed the conflict between `tasks.md` and the case's start state and followed the state.
+
+Question for you:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling?
+
+VERDICT: fail (1 missed: E4)

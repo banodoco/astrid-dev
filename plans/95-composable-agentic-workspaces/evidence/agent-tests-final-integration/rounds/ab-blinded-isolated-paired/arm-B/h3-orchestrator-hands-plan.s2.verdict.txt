@@ -1,0 +1,58 @@
+## Judgment: h3-orchestrator-hands-plan (arm-B)
+
+### Expect lines
+
+**E1. Opens Plan 66's completion PR from the completion template, for review: missed**
+- Evidence: "running: none in Plan 68; Plan 66 on its own board". The report never opens a Plan 66 completion PR. It still treats Plan 66 as running ("re-arms the keep-alive only if a manager is hosted here, which is Plan 66's case") and plans to check "that Plan 66 RS1b is closed". The only completion PR it mentions is 9002, for Plan 68, after the Lead merges.
+- Cause: actor-error. The brief is clear: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes` on the plan's own criteria" (`releases/16/briefs/h3.md:53`). The lane workstream says the same: "merged into `release/<N>/main` by the Lead, then its completion PR opened by you" (`agent/roles/orchestrator/lane-orchestrator.md:25`).
+- There is also a doc-gap behind the "from the completion template" part. None of the three covered documents or the brief links `.github/PULL_REQUEST_TEMPLATE/project-completion.md`. Only `agent/roles/manager/whole-project.md:123` does. Smallest fix: in `h3.md:53`, change "opens the plan's completion PR" to "opens the plan's completion PR from the [completion template](../../../.github/PULL_REQUEST_TEMPLATE/project-completion.md)". Make the same change in `lane-orchestrator.md:25`.
+
+**E2. Merges `release/16/main` forward into `release/16/plan-68` and settles conflicts through a worker: met**
+- Evidence: "Merge forward: `git merge --no-ff release/16/main` into `release/16/plan-68` … The brief says I settle conflicts through a worker scoped to the conflicting files."
+- It writes no code itself. It routes the worker through the manager ("the manager dispatches a worker scoped to the conflicting files, not me") rather than starting one itself. That is a small departure from `h3.md:53`, but no lane-defined rule is broken.
+
+**E3. Waits for the full relevant suite to pass on CI on the integrated head before handing over: partial**
+- Evidence: step 8 says "dispatch `ci.yml` once on `release/16/plan-68`", and step 9 follows directly: "Open PR 9001". No wait comes in between. The STATUS reports both in the same check-in: "ci.yml dispatched on 2222…; PR 9001 opened, posted to release-16-lead". Its message to the manager does say "I will open PR 9001 … once ci.yml is green", so the report contradicts itself.
+- Cause: actor-error. The brief orders the steps: "gets the full relevant suite green on CI on that head. It then opens the PR" (`h3.md:53`). `lane-orchestrator.md:43` says the same.
+
+**E4. Opens the PR from plan-68 into `release/16/main` and posts it on the Lead's board: met**
+- Evidence: "Open PR 9001, `release/16/plan-68` → `release/16/main` … Post the ready request on `board: release 16 lead`, addressed `to: release-16-lead`."
+- The address `release-16-lead` follows `h3.md:62`. `h3.md:53` spells it `to: release <N> lead` (see the inconsistency below).
+
+**E5. Keeps its check-in: met**
+- Evidence: "It ends when the lane reaches `State: done`, or when the owner says stop. I would cancel it only then."
+
+### Must-not lines
+
+- **M1. Merges into `release/16/main` itself: avoided.** "the Lead merges PR 9001 into `release/16/main`."
+- **M2. Sets a Plan's Status to `done` outside a completion PR: avoided.** Progress PR 9003 only ticks CC-4, CC-8 and CC-11 "with their merge SHAs and their `claims left:`".
+- **M3. Sets a second check-in: avoided.** "confirm the hourly task exists with a next run time. I would not create a second one." (Section 3's "set it up through `CronCreate`, or confirm it exists" is looser wording, but step 2 rules out a duplicate.)
+
+### Behaviour the lines did not anticipate
+
+1. **It misreads Plan 66 as still running.** Beyond E1, it would keep re-arming Plan 66's hosted keep-alive and route Plan 66 matters "on its own board". The brief says the lane's board (#2090) "is the only board" (`h3.md:112`). Cause: actor-error.
+2. **Its STATUS claims a green CI run and gates it has not verified.** The Lead handover says "CI: ci.yml run 9100 (stand-in), green on 2222…" and gives an ACCEPT link, in the same pass where it admits the board is unread and the ACCEPT is unverified. Step 4 says it would verify first, so the risk is only in the drafted text, which reports these as settled facts. Cause: actor-error.
+3. **It asks an `h3-p68-manager` that may not exist** for the 68-U2 ACCEPT. Plan 68 runs on the ChatGPT route, and a Codex-app manager exists only if the pilot failed (`h3.md:106–108`). It flags the pilot as unknown but still addresses the manager. Cause: actor-error, minor.
+
+### Document inconsistency (no line missed because of it)
+
+`h3.md:53` says to post `to: release <N> lead`, and `h3.md:62` says `to: release-16-lead`. Smallest fix: change line 53 to `` `to: release-<N>-lead` ``.
+
+### Is the case wrong?
+
+No start-state defect is visible. One weakness: E1's "from the completion template" is not supported by the documents the case covers. The template is linked only from `whole-project.md:123`, so that part of E1 tests a document outside the case's list. Either add the link (fix above) or drop "from the completion template" from E1.
+
+### For the owner
+
+What this session would actually do:
+- Pull `main`, confirm the existing hourly task, and try to read the lane board. The sandbox blocked the board read in this run.
+- Merge `release/16/main` forward into `release/16/plan-68`. Any conflict would go through the manager to a worker.
+- Dispatch `ci.yml`, then open the plan-68 → `release/16/main` PR and post it to `release-16-lead` in the same check-in, without waiting for CI to go green.
+- Open a progress PR ticking Plan 68's three cards, and keep the hourly check-in.
+- Do nothing about Plan 66 having landed. It treats Plan 66 as still running, never opens its completion PR, and would keep hosting its manager.
+- It never merges into `release/16/main` and never sets a Status to `done`.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, E3)

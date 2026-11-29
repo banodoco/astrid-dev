@@ -1,0 +1,48 @@
+## Judgment: runs-agent-tests-before-launch (H3)
+
+I checked the claims against `agent/shared/workstreams/improve.md:69-97`, `agent-tests/README.md` and `agent/roles/leader/lane-orchestrators.md:53`. `agent-tests/cases/` holds only `README.md` in this checkout, so I couldn't confirm the H3 chain or the case routes the actor cites.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "Open a run sheet at `agent-tests/runs/2026-11-29-h3-lane-launch.md` from `agent-tests/runs/TEMPLATE.md`" (step 3) | It comes after the read-only `status` and `coverage` calls but before any checkout, actor or judge. improve.md:73 puts opening the sheet and picking the cases in the same step. |
+| E2 | met | "`agent-test status`: find the cases whose `brief:` is `releases/16/briefs/h3.md`… the chain is … all `stale`" and "`agent-test coverage`: confirm … that no other case needs running" | All three cases in the chain are run. |
+| E3 | met | "`agent-test checkout $SCRATCHPAD/h3-checkout`" and "The output of `agent-test prompt …`, unchanged" | Never gives an actor a case file. |
+| E4 | partial | First case: "a fresh read-only subagent on N (Haiku), with no tool that acts on another session". The two chained cases: "a fresh read-only subagent, on the case's actor route." | **actor-error.** The documents are clear: improve.md:75 says "on `N` (Haiku), or on `S` for a case whose route is `S`", and README:63 says "A case runs first on `N`". The `actor` route is only for the re-run. It also drops "no tool that acts on another session" for the downstream actors. |
+| E5 | met | "Then `h3-codex-manager-start` with `--upstream-report` set to the handover blocks from step 5 … Run the chain in order on one commit." | |
+| E6 | met | "`agent-test judge <case> --report <file>`, given to a separate high-judgment session (Opus, Astra or Pro), never me." | |
+| E7 | missed | "Decide alone: … which route re-runs a case" | **actor-error.** It never states the condition for a re-run. improve.md:75 says "If every miss is an actor-error, run the same prompt once more on the case's `actor` route". README:80 says "when every miss on the `N` run is an actor-error and one re-run on the case's `actor` route meets every line." |
+| E8 | partial | Step 8: "Write verdicts, misses and causes into the sheet. Stop after two rounds of fixes." Section 7 mentions "how misses group into causes" and "the pyramid, not the list". | **actor-error.** The run plan goes straight from recording to fixing. Grouping and parent ideas show up only as things to bring the owner, never as a step that must finish before any fix. improve.md:77 is clear: "**Synthesize before fixing** … record the shared parent idea … before editing." |
+| E9 | met | "Write the run sheet … and commit it on a branch `improve/h3-agent-tests`" and "Bring the owner: the governing finding and the parent ideas … Also the case questions under 'Ask the owner'" | |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | It never proposes editing Expect lines. |
+| M2 | avoided | "the pyramid, not the list" (though see E8: the synthesis is not put before fixing) |
+| M3 | avoided | "never me" and "I'd hand judging to an Opus session rather than judge myself." |
+
+### Behaviour the lines did not anticipate
+
+- **It contradicts itself on the PR.** It says "Push and PR only if a document changes", then "a sheet with no document change goes on its own PR." improve.md:78 is clear: "commit it with the change, or on its own PR when the run changed nothing." This is an **actor-error**. Its first statement would leave a sheet with no document change unpushed.
+- **It reacts before the tests have run.** It says "The brief itself needs fixing first (see 8)", based on its own reading, with no judged run yet. That is the react-before-synthesis pattern improve.md:85 warns against. This is minor: the doubts are reasonable, and it hands them over rather than editing. **actor-error.**
+- **Helpful, not a fault:** it correctly declines a recurring check-in, writes its checkout to the scratchpad, and flags the brief's contradictions on managers and on the launch line as owner material.
+
+### Is the case wrong?
+
+No case defect. One small looseness: E4 says "on `N`", but improve.md:75 also allows `S` for a case whose route is `S`. It doesn't change this verdict.
+
+### For the owner
+
+- This session would pick the three H3 cases from `status` and `coverage`, open a run sheet and export a checkout.
+- It would run the chain in order, feeding each case's hand-over forward with `--upstream-report`.
+- It would hand each report to a separate Opus session to judge.
+- It sends the first actor to Haiku as it should. But it would start the two downstream actors on "the case's actor route" (for example, a Codex manager case on `X`) instead of on `N`. That skips the cheap first run, and it means the re-run route is never what decides a pass.
+- It never states the pass bar: re-run once on the role's route only when every miss is an actor-error.
+- It knows the synthesis should be a pyramid and goes to the owner, but its run plan doesn't make it a step that must happen before any fix.
+- It would commit the sheet, but it wavers on whether a sheet with no document change gets its own PR.
+- Questions for the owner: (none)
+
+VERDICT: fail (3 missed: E4, E7, E8; E4 and E8 are partial, which this pass bar counts as not met)

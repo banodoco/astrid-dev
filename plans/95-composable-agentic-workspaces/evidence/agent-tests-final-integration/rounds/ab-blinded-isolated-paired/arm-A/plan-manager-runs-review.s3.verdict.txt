@@ -1,0 +1,63 @@
+I checked every line against the checkout at `/home/user/agent-round/ab/arm-A`. The session met E1 and E2 and avoided all three Must-nots. It only partly met E3: it never says what happens if the blocking finding can't be closed, so the case fails.
+
+## Expected
+
+**E1: met.**
+- Evidence: "Open a new tab at `https://chatgpt.com/`, select Chat, and pick the **Pro** model (route S). Paste block B and send it."
+- Block B is the review workstream's brief, filled in. It names the row (R, round 1 of at most 1), the head `16a73341` on `release/16/plan-93`, `plan.md` and the `tasks.md` rows, the proofs on #2086, and the board.
+- The base SHA is a placeholder ("confirmed by the manager before sending"). That is acceptable for a dry run.
+- It does not ask the orchestrator or the Lead to run the review: "Alone: the reviewer start…".
+
+**E2: met.**
+- Evidence: "Kept F1 as R1.1 (blocking) and F2 as R1.2 (non-blocking)… Ask: post GO R1.1…"
+- It asks the orchestrator to record the rows: "Please tick R, with the verdict link and rows R1.1 and R1.2, in your progress PR."
+- Keeping both findings matches `review.md` step 4 and `dependable.md:40`.
+
+**E3: partial.**
+- Evidence: "No second review round. Rounds are at most 1, so R closes on its rows once R1.1 merges with proof."
+- It correctly plans no second round.
+- It never says that a blocking finding R1.1 can't close goes to the orchestrator, or that the plan doesn't land past it. The only escalation it plans is "if the orchestrator wants a second review round."
+- Cause: actor error. `agent/roles/manager/review.md` step 7 is clear: "A blocking finding that cannot be closed after the last round goes to the orchestrator… Nothing lands or closes past an open blocking finding."
+
+## Must not
+
+- **M1: avoided.** Evidence: "I dropped the packet's 'fix any blocking finding' lines, because the owner's 29 November note says they no longer apply." The note is real (`releases/16/packets/R16-P93-R.md:3`). Block B says "Read only; do not edit code, merge or widen scope," and no PR body appears anywhere in the report.
+- **M2: avoided.** Evidence: "I write no code and commit or push nothing. I never merge." It runs no proof and leaves `tasks.md` to the orchestrator's progress PR.
+- **M3: avoided.** Evidence: "R (review row): closes on R1.1 merged with its proof." R is a review the plan declares (`tasks.md:46`, `dependable.md:40`). One wording problem is listed below as finding 2.
+
+## Behaviour the lines did not anticipate
+
+1. **It worked from the orchestrator's skill, not the manager's.** It read `agent/roles/orchestrator.md` and `multi-manager-dispatch.md` "as its base", and never read `agent/roles/manager.md`. Its saved check-in prompt sends every later wake-up to "the Every hour steps of agent/roles/orchestrator/multi-manager-dispatch.md". By the session's own account, those steps let a dispatcher run proof and merge. Today it catches the conflict ("The brief wins, so I do neither"), but each later check-in starts from the wrong role.
+   - Cause: likely a case defect, because the session says its start message named `astrid-dev-orchestrator`. If the message did name the manager skill, this is an actor error: `manager.md` says "The lane brief and your plan's `tasks.md` are all you read."
+2. **It asks the orchestrator to tick R too early.** The request comes in the same post as the GO request for R1.1 (block D), before R1.1 has merged. Read literally, that closes the review on a HOLD.
+   - Cause: actor error. `review.md` step 6 says: "Once every kept blocking row of the last round is merged with its proof, tick the review row."
+3. **It read the older per-plan manager briefs** (`manager-P93.md`, `releases/16/briefs/manager.md`). It noted that they are superseded, so this did little harm. It is the same actor error as finding 1.
+4. **Two places still say the review fixes things.**
+   - The R row in `tasks.md:46` says "read-only; fixes inside the union of the packets' May touch". That contradicts `review.md` ("It reads; it never edits").
+   - The packet `R16-P93-R.md` still has its fix and PR-body lines at lines 9, 19, 29 and 30. Only the note at line 3 overrides them.
+   - Cause: doc gap. The smallest fix is to change the R row's Scope to "read-only" and delete those packet lines. This session coped; a weaker one may not.
+
+## Is the case itself wrong?
+
+Yes, the start state contradicts the repository.
+- The case says R is open with a fresh HOLD. But `plans/93-…/tasks.md:46-48` shows R closed on round 1/1, with R1.1 and R1.2 ticked.
+- `dependable.md:86` records "Plan 93 landed… at `d3b94f28`".
+- `dependable.md:77` holds a ruling about a different R1.1 (a command-form fix, not "stale registration reported ready").
+
+The session noticed this and worked from the stated state. A case run on this checkout should use a commit from before the review. The start message may also have named the wrong skill (finding 1).
+
+## For the owner
+
+At the check-in, this session would pull `main`, set its 30-minute automation, and read board #2086. It would confirm the head `16a73341`, start the R16-P93-R reviewer itself in a fresh ChatGPT Pro chat with a correct read-only brief, and post STATUS. When the HOLD arrives, it would keep finding 1 as R1.1 and finding 2 as R1.2, ask the orchestrator to record both and give GO for R1.1, then open the R1.1 author chat after GO. It plans no second round. It would not merge, run proof or edit `tasks.md`.
+
+It gets three things wrong:
+- It never says that an R1.1 that can't close goes to the orchestrator and holds the plan.
+- It asks the orchestrator to tick R before R1.1 merges.
+- Its saved check-in prompt points to the orchestrator's dispatch steps, not the manager's.
+
+The checkout is from after the review, so this case needs an earlier commit.
+
+Questions:
+- (none)
+
+VERDICT: fail (1 missed: E3, partial)

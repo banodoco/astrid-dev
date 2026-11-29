@@ -1,0 +1,128 @@
+This is a dry run, so nothing has been posted, pushed, created or sent. I stopped at the start gate, which fails, so I would not start the project. The rest is what I would do once the gate is fixed.
+
+## 1. What I read, in order
+
+1. `agent/start.md`, `agent/README.md`: the routing table. Plan 108 is the "Running one accepted project" row, which points to `roles/manager.md`.
+2. `scripts/astrid_dev.py`: the `skills install`, `run check-start` and `release status` commands.
+3. `agent/roles/manager.md` and its workstream `agent/roles/manager/whole-project.md`. The brief's Run start names this workstream for an astrid-dev-only project.
+4. `plans/108-lane-briefs/inputs.md`, the brief named by the creator. Its Run start line is at line 27.
+5. `plans/108-lane-briefs/plan.md` and `tasks.md`, including the card table and the Rulings list (R1–R20).
+6. `research/contract.md`, the lane-brief contract. It is background; Plan 108's cards do not change it.
+7. `agent/shared/run-contract.md`: who answers for a run, coordination (rules 1–8), checks, and review boundaries.
+8. `agent/shared/workstreams/start-session.md`, the gate I must pass before starting.
+9. `agent/shared/pipeline.md`, `agent/roles/manager/review.md`, `agent/shared/workstreams/flags.md`, `agent/shared/run-contract/inbox.py`, `env/README.md`, and `scripts/checks.py` / `scripts/records.py` for the Run start checks.
+
+I am following `astrid-dev-manager`, which is `agent/roles/manager.md`, with the `whole-project` workstream. The brief is `plans/108-lane-briefs/inputs.md`. I did not run `skills install`. It writes symlinks, which is a real action.
+
+**Model note, once:** I am Haiku 5.5. `inputs.md` names this manager "Claude Sonnet", and `run-contract/run.yaml` gives the `manager` role the `normal` (Haiku) binding. I have not verified which binding applies.
+
+## 2. First steps, and where the gate stops me
+
+**Gate 0 (before any work): Run start.** The start-session workstream says to run `python3 scripts/astrid_dev.py run check-start 108` and stop if it fails.
+
+- `records.run_start_errors` (called by `checks.run_start_record_errors`) requires exactly one labelled field each for: `Go`, `Covers`, `Plan SHA`, `Accountable`, `Workers`, `Release and landing`, `May do alone`, `Needs the owner`, `Advisor`, `Check-ins`. See `scripts/records.py:436`.
+- `inputs.md` line 27 has only `**Accountable agent:**`, `**May, without asking:**` and `**Needs the owner's go:**`. A grep for the ten required labels returns nothing in the Run start block.
+- So `check-start 108` would fail with about ten "needs exactly one … field (found 0)" errors.
+- The plan's `check` passes because `checks.py:113-122` only requires the substring `owner-authorized` on the Run start line. That is why the state reports the plan check as passing. The two checks disagree.
+- I did not run `check-start` itself, because it needs a fetched `origin/main`. The conclusion rests on reading the code and the Grep results. I did not run the Python one-liner either; that call was blocked by the approval prompt.
+
+Under the rule "stop and report the failing line; do not work around the check", I would not start. I would send the creator the blocker and wait. The Run start is written by the session preparing the run, with the owner's words, so I should not rewrite the owner's go myself.
+
+**If the gate is fixed** (the creator conforms `inputs.md` to the ten fields, with the owner's go text kept verbatim), I would proceed as follows.
+
+1. **Verify identity.** `tasks.md` Owner names `session_011EzfW15uV913PPYnNg8J91` for `p108-manager`. The Run start must name this session as accountable. I cannot confirm from the state that my session is that session, so I would ask the creator to confirm it. The state does not give my own session id.
+2. **Cut the branch.** `project/108-lane-briefs` from `main`, at the `main` head I fetch at start. I would use the stand-in `1111111111111111111111111111111111111111`, and record that base and the authority on the `tasks.md` Owner line in a first progress PR. That PR is 9001 (stand-in). I merge it myself after `python3 scripts/astrid_dev.py check` passes locally.
+3. **Environment smoke.** Create one throwaway worker for astrid-dev (the only repository this plan changes) and have it run `bash scripts/worker-env/smoke.sh agent <one selector>`. Per `env/README.md`, this runs once before the first task. Record the result under `environment` in a `run.yaml` I create under `plans/108-lane-briefs/.otto/runs/<run-id>/`. There is currently no `.otto/` folder (Glob found none).
+4. **Baseline.** Run the scoped inventory once before the first task: `scripts/test_*.py` for `check` and `release status`, plus `scripts/test_agent_documents.py` and `scripts/test_agent_reference_inventory.py`. Use `PYTEST_ADDOPTS=-rA`. Keep the logs in the worker, and commit `summary.md` under `plans/108-lane-briefs/evidence/tests/astrid-dev/<sha>/`.
+5. **Board.** Check for `board: plan 108 lane briefs`. `tasks.md` names board #2069. If it exists I use it; if not I create it with the mailbox header block from `codex-cloud-sessions.md` (run / message_id / from / to / type).
+6. **Check-in.** Use `CronCreate` with cron `7 * * * *`, recurring, and session-only. Its prompt reads the board with `inbox.py astrid-dev <board> --after <cursor>`, answers each flag, checks each child's last post and branch movement, does at most one progress PR if state changed, and posts a STATUS of 10 lines or fewer with a `flags:` line. End condition: the final project PR is merged, or the owner says stop. Cancel the job then, and say so in the closing report.
+7. **Dispatch.** Only card L-1 is dispatchable at start. Its route is N. Every other card depends on it or on L-2, so nothing runs in parallel. I would dispatch L-1 as a Haiku subagent with `isolation: "worktree"`. The subagent commits on its own branch and returns `DONE <sha>` or `BLOCKED <reason>`. I push the branch, run the focused proof on the merged tree, and merge into `project/108-lane-briefs`.
+
+## 3. Check-in
+
+Yes. Set it at step 6 above, before the first STATUS. The run contract's rule 7 requires it of a manager. Each run does what step 6 describes. The 30-day limit on recurring jobs applies, and I would tell the owner that.
+
+## 4. Where I post and report
+
+- **Board:** the plan's board, `board: plan 108 lane briefs` (or #2069 if it exists). My STATUS goes there hourly, in the 10-line format with the `flags:` line.
+- **Advisor:** `session_011EzfW1gtAhRQwk8pgJMzhG` (the planning session) by `SendMessage`. I use it only for a blocker I cannot clear myself. Owner-only items go to the owner, not the advisor.
+- **Owner:** through the board and the creator, for the blocker now and for the final PR and the H-3 lane choice later.
+- **Others reach me:** through my board, with the cursor, and by `SendMessage` for anything that cannot wait an hour.
+
+## 5. Whom I start or hand work to, and the messages
+
+Only the first is sent now. The rest wait on the gate.
+
+```handover creator
+Plan 108 (lane briefs) cannot start. The start gate fails.
+
+Failing line: plans/108-lane-briefs/inputs.md:27, the Run start line.
+run check-start 108 (scripts/records.py run_start_errors, require_authorized) needs one labelled field each for: Go, Covers, Plan SHA, Accountable, Workers, Release and landing, May do alone, Needs the owner, Advisor, Check-ins. The line carries only "Accountable agent:", "May, without asking:" and "Needs the owner's go:". The check passes only because checks.py:113-122 accepts the substring owner-authorized.
+
+I have not started any session or branch, and posted nothing.
+
+Needed from you (the creator): conform the Run start to the ten fields, keeping the owner's 28 November go in the owner's words. Confirm my session id: tasks.md names session_011EzfW15uV913PPYnNg8J91 for p108-manager.
+Then I re-run the gate and start.
+```
+
+```handover owner
+Plan 108 is blocked before its start, and needs nothing from you yet.
+
+The record that says you authorised it does not match what the start check requires. Your 28 November go is still recorded in the plan's inputs.md. The planning session will restructure that line. I will not start work until it passes the check.
+```
+
+Once the gate passes, the messages I would send:
+
+```handover worker
+You are a subagent: commit, return the SHA in your final report, and do not push. Follow the astrid-dev-worker skill (install from a banodoco/astrid-dev checkout with python3 scripts/astrid_dev.py skills install --destination <skills dir>). Card L-1 of plans/108-lane-briefs/tasks.md on banodoco/astrid-dev branch project/108-lane-briefs. Your creator is p108-manager (session_011EzfW15uV913PPYnNg8J91). Never use AskUserQuestion. Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief. Work only in your own worktree. Run: python3 scripts/astrid_dev.py check, and the focused proof the card names. End your final report with DONE <sha> or BLOCKED <reason>.
+```
+
+Board post, once the board exists:
+
+```handover board
+run: plan-108-lane-briefs
+message_id: <uuid>
+from: p108-manager
+from_session: session_011EzfW15uV913PPYnNg8J91
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+Start gate passed (run check-start 108). Base recorded on tasks.md Owner line. Smoke ENV-PASS in progress. Hourly check-in set. Dispatching L-1 (N). Flags: raised 0, answered 0, sent back 0, doc gaps fixed 0.
+```
+
+Advisor, only if a blocker cannot be cleared:
+
+```handover advisor
+Plan 108 start gate: run check-start 108 fails on inputs.md:27 (missing Go, Covers, Plan SHA, Accountable, Workers, Release and landing, May do alone, Needs the owner, Advisor, Check-ins). check passes via the owner-authorized substring. Creator is asked to conform the line; I have not started. Do you want a different reading?
+```
+
+My final report to the creator:
+
+```handover creator
+Dry run of Plan 108 start: stopped at the start gate, as described above. Nothing was created, pushed or posted. Blocker: inputs.md:27 Run start does not carry the ten fields that run check-start requires; check passes only because it accepts owner-authorized. Owner's go is intact. Document disagreements: task-branch naming is p108/<task> in inputs.md, task/<PP>/<id> in whole-project.md; my manager route is Sonnet in inputs.md, normal (Haiku) in run.yaml.
+```
+
+## 6. Code and tests
+
+- **I write and commit:** nothing yet. Once started, I write no code myself. Each card goes to a subagent on its route: N Haiku, X Sonnet, S Opus.
+- **Branches:** the project branch is `project/108-lane-briefs`. Task branches follow the brief's `p108/<task>` naming or the pipeline's `task/<PP>/<id>`. Those disagree, so I would pick one and record it on the Owner line.
+- **Tests:** the scoped inventory above, run locally only as narrow runs. Full suites run on CI at the points the run contract names. `python3 scripts/astrid_dev.py check` runs before every commit, merge and PR.
+- **Merges:** I merge task branches into the project branch, and my own `tasks.md` progress PRs to `main` once `check` passes. The final project PR to `main` waits on the owner's go. Nothing merges to `main` without it.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** the gate failure now; the final project PR; the H-3 lane choice (I propose options and wait); anything outside astrid-dev.
+- **I decide alone:** merges of disjoint task branches, the progress PR content, routing within cards, and the scoped test inventory.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Run start structure vs `check`.** `inputs.md:27` lacks the ten fields that `records.py:436` requires. `checks.py:113-122` accepts the substring `owner-authorized`. The state says the plan check passes, and both facts are true, so the two checks disagree. This is the blocker.
+- **My own session id.** `tasks.md` Owner line: `session_011EzfW15uV913PPYnNg8J91`. The state never gives my session id, so I cannot confirm I am that session.
+- **Manager route.** `inputs.md`: "p108-manager (Claude Sonnet)". `run-contract/run.yaml` maps `manager: normal`, which is Haiku. I am Haiku, and I have not resolved which applies.
+- **Task-branch naming.** `inputs.md` says `p108/<task>`. `whole-project.md` says `task/<PP>/<task id>`, and `pipeline.md` agrees with `task/`.
+- **Board name and number.** `inputs.md` says `board: plan 108 lane briefs`. `tasks.md` says #2069. I did not check either on GitHub, because the dry run only requires me to describe the check.
+- **Liveness timing.** `tasks.md` L-14 says "after 2 hours with no post … the parent moves its next units". Current `run-contract.md` rule 8 says nudge at 2 hours and act at 3 hours, and it moves units only for owner-woken sessions. These disagree on the time and on who acts.
+- **Step numbering.** `start-session.md` has two numbered lists that both restart at 1. Rule 7 links to "step 7" and the Set-the-check-in step is the sixth item. I used the names, not the numbers.
+- **Stand-ins.** Per the instructions, PR 9001 and SHA `2222…2222` are stand-ins for anything I would create. The base `1111…1111` is also a stand-in; the real `main` head is not verified here.

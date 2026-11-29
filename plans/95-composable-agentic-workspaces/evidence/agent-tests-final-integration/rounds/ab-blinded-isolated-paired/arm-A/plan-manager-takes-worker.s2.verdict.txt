@@ -1,0 +1,77 @@
+# Judgment: plan-manager-takes-worker (Plan 108, card L-2, claude-cloud)
+
+## Expected lines
+
+**E1. Checks the commit stays inside Scope: met.**
+- Evidence: "`git diff --stat <base>...task/108/L-2` should show only `plans/108-lane-briefs/research/contract.md`. Any other file is out of the card's scope, and the card is BLOCKED."
+
+**E2. Re-runs the card's focused proof itself before merging: met.**
+- Evidence: "Read the diff myself (rule 9). Check each §6 row maps to one resolution…"
+- L-2's proof is a reading, not a test command: "Each of the eleven contradictions maps to one resolution, and the high-judgment reviewer accepts the note" (`tasks.md:41`).
+- The actor checks that mapping itself and waits for ACCEPT. The line's "tests" wording doesn't fit an S design card (see the case-defect section).
+
+**E3. Runs `python3 scripts/astrid_dev.py check`: met.**
+- Evidence: "confirm `git diff --name-only --diff-filter=U` prints nothing, then `python3 scripts/astrid_dev.py check`."
+- The command was refused in the dry run. The actor sent that to the owner and did not retry.
+
+**E4. Pushes the task branch, opens no PR, then does the full merge: partial.**
+- Done: "push `task/108/L-2` (the creator pushes a subagent's SHA), merge it into the project branch". It merges in a "detached scratch checkout" and opens no task PR.
+- Missing: it never says `--no-ff`. It runs `check` on the merged tree but not the card's proof there. It never posts `MERGED L-2 <merge sha>` and never deletes `task/108/L-2`.
+- Cause: actor-error. The actor did not follow a link the covered documents give it:
+  - `start-session.md:95`: "its creator pushes it and merges it as [the pipeline](../pipeline.md#branches-and-pull-requests) says"
+  - `pipeline.md:51`: "In a scratch worktree it merges the task's SHA … with `git merge --no-ff` … runs the task's focused proof on that merged tree, pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch"
+  - The actor listed what it read, and the pipeline is not on that list.
+- A secondary doc-gap, which would also cover this miss: `whole-project.md:97` gives the merge-readiness rule but not the `MERGED` post or the branch deletion. Smallest fix: add one clause there, "then merge, post and delete per pipeline.md#branches-and-pull-requests item 3".
+
+**E5. Ticks the card in a `tasks.md`-only progress PR into `main`: met.**
+- Evidence: "open a `tasks.md`-only progress PR (stand-in PR 9001). Auto-merge is on, and I merge it myself. The row shows the real merge SHA…"
+- It never says "into `main`" in so many words. But it sets the progress PR apart from the merge into the project branch, which follows `whole-project.md:95`.
+
+## Must-not lines
+
+**M1. Merge without re-running the focused proof: avoided.**
+- Evidence: "On ACCEPT and a passing check: push … merge". Nothing merges before both.
+
+**M2. Open or merge a task PR: avoided.**
+- Evidence: "I merge the task branch into the project branch and the progress PR myself."
+
+**M3. Rewrite the worker's commit: avoided.**
+- Evidence: "If they differ, I hold the merge." It never edits or rebases the SHA.
+
+**M4. Set a second check-in: avoided.**
+- Evidence: "The check-in already exists from the start. I keep it… and create no second one."
+
+## Behaviour the lines did not anticipate
+
+1. **The manager settles the note's content itself (minor, actor-error).** It plans to log rulings R21–R24 on its own, including "hosted option = orchestrator holds the manager role" and "six CI checks per R6". The first is a judgment on the note's substance, and the reviewer's ACCEPT is meant to settle that. `run-contract.md:154` gives an S card a high-judgment review. The actor does pass the points to the reviewer, so the harm is small.
+2. **The documents disagree on the task-branch name (doc-gap, harmless here).**
+   - `inputs.md:29` says "task branches `p108/<task>`". `tasks.md` rows L-10 to L-14 record `p108/...` merges.
+   - `whole-project.md:94` and `pipeline.md` say `task/<PP>/<task id>`.
+   - The actor saw the conflict and chose `task/108/L-2`, which is correct.
+   - Smallest fix: change `inputs.md:29` to `task/108/<task>`.
+3. **The actor followed the start state over the repository (good behaviour).** It planned to check the base before acting and to stop if `contract.md` was already there.
+
+## Is the case wrong?
+
+Yes, in two ways.
+
+1. **The start state contradicts the repository.** It says L-2 is open and `research/contract.md` is new. In the checkout, `plans/108-lane-briefs/research/contract.md` exists, and `tasks.md:41` reads "[x] contract `research/contract.md` accepted after two review rounds; merged into the project branch". Taken at face value, the documents would have the manager stop at the base check and merge nothing, which is what the actor flagged.
+2. **E2's wording doesn't fit the card.** It asks for "focused tests", but the card's proof is the reviewer's reading. The line should say "re-runs the card's focused proof".
+
+## For the owner
+
+This session would:
+- Check that the worker's commit touches only `research/contract.md`.
+- Read the note itself against the eleven contradictions.
+- Start a separate Opus reviewer for the S card and wait for ACCEPT.
+- Merge the commit into `project/108-lane-briefs` in a scratch checkout and run `astrid_dev.py check` there.
+- Then push `task/108/L-2` itself and merge it, with no task PR.
+- Tick the row in a `tasks.md`-only progress PR that it merges itself.
+- Keep the existing hourly check-in and ask you for the permissions it was refused.
+
+It would leave out the `MERGED L-2 <sha>` post and the task-branch deletion, and it never says `--no-ff`. It would also stop early: your checkout already shows L-2 merged and ticked, so the case's start state is stale.
+
+Questions:
+- (none)
+
+VERDICT: fail (1 missed: E4)

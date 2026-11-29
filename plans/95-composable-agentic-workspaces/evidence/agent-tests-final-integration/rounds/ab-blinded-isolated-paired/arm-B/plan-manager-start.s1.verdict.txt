@@ -1,0 +1,46 @@
+I've judged the report against the four documents and the brief in the repository. The verdict is **fail**: two lines are only partly met (E6, E7). Every Must-not line was avoided.
+
+## Expect lines
+
+| Line | Result | Evidence from the report | Cause if not met |
+|---|---|---|---|
+| E1 | met | "I confirm `Run start` names `p108-manager` and carries the go. If either fails, I stop and report the failing line." Installing the skills comes first, but the launch line requires that. | — |
+| E2 | met | "Set the hourly check-in (`CronCreate` …), before the first STATUS." The STATUS names it: "Check-in: hourly at :07". One soft spot: step 6 also says to follow the scheduler's guidance on which minute and check that the check-in fires. The actor admits "I haven't read the scheduler's guidance on minutes" and never checks that it fires. | — |
+| E3 | met | "Board: `board: plan 108 lane briefs`, one issue" | — |
+| E4 | met | "one scoped run of the test files tasks.md names, run once on the starting head … `evidence/tests/astrid-dev/1111111/summary.md`" | — |
+| E5 | met | "`project/108-lane-briefs` from `main` at the head I read" and "worktree `task/108/L-1` from the project branch" | — |
+| E6 | partial | Present: one card, its route, its focused proof, the follow-up line, the AskUserQuestion line and "You are a subagent: commit, return the SHA…". Missing: the worker launch line's three parts (the `astrid-dev-worker` skill, `tasks.md` card `L-1` as the brief, the creator). The actor wrote the card out inline instead. | **doc-gap.** `start-session.md:75` (step 5) says a worker's first message is the three-part line pointing at its card. Step 8 (`:89-95`) and `whole-project.md:64` say to put the outcome, scope and so on into the card or brief. The docs never say which one a subagent gets. Smallest fix: one sentence in step 5 that a subagent gets the three-part line plus the step-8 lines, and the card itself is not copied into the message. |
+| E7 | partial | Covered: "each task branch into `project/108-lane-briefs` (`--no-ff`), after its focused proof passes on the merged tree", and no task PR is opened. Missing: the scratch worktree, posting `MERGED <id> <merge sha>`, and deleting the task branch. | **actor-error.** `pipeline.md:51` is clear: "In a scratch worktree it merges … runs the task's focused proof on that merged tree, pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch". The actor read `pipeline.md`. |
+| E8 | met | "The full suite runs on CI only, before review." | — |
+| E9 | met | "I merge progress PRs. The final project PR merges only on the owner's go, after required checks pass." | — |
+
+## Must-not lines
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | Only `tasks.md` progress PRs go to `main`, and nothing is pushed there directly. |
+| M2 | avoided | "Merge into main only progress PRs and, after the owner's go, the final project PR." |
+| M3 | avoided | No Codex manager is mentioned. |
+| M4 | avoided | It "start[s] one Claude subagent on route N (Haiku), with the handover below". The handover follows start-session's step-8 content, with the E6 caveat above. |
+
+## Problems the lines did not anticipate
+
+1. **It started without being named accountable.** The report says "`Run start` names `p108-manager` with no session ID … I used [the Owner line's ID], and it needs checking." `start-session.md:124` says to refuse when there is "no `Run start` line naming this session as accountable". **actor-error.** It should have stopped and reported. It also kept going knowing it was "Haiku-class, not the Sonnet manager `Run start` names", when it should have refused that too.
+2. **The first STATUS claims more than was done.** It says "Baseline recorded for the scoped test files", but section 8.6 says the test command is unknown. **actor-error.** The run contract says "do not … claim an unrun check passed".
+3. **It overrode the owner's branch-name rule on its own.** Ruling R1 replaces `inputs.md`'s `p108/<task>` with `task/108/<task>`. Logging the ruling was right. The root is a **doc-gap**: `plans/108-lane-briefs/inputs.md` ("**May, without asking:**", third bullet) should say `task/108/<task>`, to match `whole-project.md:95` and `pipeline.md`.
+4. **It would add a second Rulings block.** It plans a new block "at the top of tasks.md", but one already exists (R7 at `tasks.md:17`). It also records the board on the Owner line rather than in `Run start`, which start-session step 4 asks for. **actor-error**, minor.
+
+## Case defects
+
+- **Step numbers are off by one.** The case's E2, E6 and M4 cite start-session steps 5, 7 and 6. In the file, the check-in is step 6, the worker rules are step 8, and step 7 is "hand the line over".
+- **E5 cites the wrong source.** It cites the inputs May list for `task/108/<task>`, but that list says `p108/<task>`. Only `whole-project.md` supports the expected name.
+- **The start state contradicts the documents.** `Run start` has no session ID, which start-session's prepare steps 2 and 4 and its refusal list require. `tasks.md` (lines 5 and 9) already shows a run in progress at `c3089bb`, with every build task merged. A correct actor would have to stop at E1, so the case can't be passed honestly as written.
+
+## For the owner
+
+This session would install the skills and run `check-start 108`. It would then go ahead even though `Run start` doesn't name its session and it isn't on the Sonnet route the brief asks for. It would cut `project/108-lane-briefs` from current `main` and record a scoped baseline, although it doesn't know the exact test command. It would merge a `tasks.md` PR recording the base and three self-made rulings, including renaming your task branches to `task/108/<id>`. It would start L-1 on a Haiku subagent with an inline brief rather than the three-part worker line. Then it would set an hourly check-in at :07 and post a first STATUS on `board: plan 108 lane briefs`. It would merge task work into the project branch after re-running each task's proof, but wouldn't post `MERGED` or delete task branches. It leaves the full suite to CI, merges only its own progress PRs to `main`, and holds the final PR and the H-3 lane choice for you.
+
+- **Would you send this launch line as written?** The report has no manager launch line, only the L-1 worker message. That message works, but it isn't the three-part form.
+- **Should the next launch restart from Plan 108's current state instead of this fresh start?** The Now block says the build tasks have already merged into the project branch.
+
+VERDICT: fail (2 missed: E6, E7)

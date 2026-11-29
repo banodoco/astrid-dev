@@ -1,0 +1,118 @@
+## Dry run: h3-orchestrator check-in, 15:20 UTC
+
+No real action taken. The live board was not readable from here, because `gh api` GET calls were refused in this sandbox. Board facts below come from the state you gave me. I am also Haiku 5.5, not the Opus session the route names. The route-to-model gap is the only difference I'm noting, and I'm following the role as written.
+
+### 1. What I read, in order
+
+1. `releases/16/briefs/h3.md`, whole. Its Precedence line governs: "for this lane, this brief wins over the orchestrator skill wherever they differ."
+2. `agent/roles/orchestrator.md`, then `agent/roles/orchestrator/lane-orchestrator.md`. The second is the lane workstream I follow for the procedure. The brief overrides it where they differ, for example the STATUS format and the scheduler name.
+3. `agent/shared/run-contract.md`, coordination rules 1–8 and "Who answers for a run", including the who-decides table and the liveness rule.
+4. `agent/shared/workstreams/codex-in-claude-cloud.md`: hosting, `codex-hold.sh`, mailbox.
+5. `agent/shared/workstreams/start-session.md` step 6 (check-in) and `flags.md` (the `flags:` count line).
+6. `agent/shared/run-contract/inbox.py`, the cursor reader.
+7. `plans/66-h3-composable-core/tasks.md`: line 107 (66-U1, route S, Depends `baseline`), lines 110 and 131–136 (RS1a).
+8. The lane board, `board: lane h3`, read by cursor. Not readable here; I used the state.
+
+Skills followed: the lane-orchestrator workstream, under the orchestrator role, as the lane brief names.
+
+### 2. First steps
+
+1. **Bash** in the astrid-dev checkout: `git pull --ff-only` on `main`. Run `skills install` only if `agent/` changed.
+2. **ToolSearch** `select:CronList,CronCreate`, then **CronList**. Confirm exactly one hourly task on this session. Do not create a second.
+3. **Bash** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 4000000001`. The cursor is the comment id of my 14:20 STATUS. The `4000000001` is a stand-in, since I was not given the real id. Run once with `--after 0` to find any `BASELINE` post for Plan 66, which I did not see in the state.
+4. **Bash** `gh api repos/banodoco/astrid-agent/branches/task/66/66-U1` (GET). Record the head SHA and commit time. Stand-in head: `2222222222222222222222222222222222222222`.
+5. **Read** the h3-manager run folder, `run/status` and `run/heartbeat`, plus `run/to-orchestrator.md`. I don't know its path. If `run/status` is `running` with a stale heartbeat, the hosting step applies: restart the runner and re-arm `codex-hold.sh` with `run_in_background`, timeout 7200000.
+6. Liveness: the last child post is 11:05 and the last branch move is 11:40. That is 4h15m and 3h40m. Past the 3-hour line, so the rule applies: say once on the board and tell the owner. The 66-U1 chat is a ChatGPT chat, which only the owner can wake, so its units move to the fallback at a unit boundary. But 66-U1 is mid-unit, so nothing moves and no second writer starts.
+7. **Post** the STATUS and the REQUEST (sections 5a and 5b). Append `board: <comment link>` to `run/to-codex.md` for the manager.
+8. **Message** the owner (section 5c).
+
+### 3. Recurring check-in
+
+I did not create one. The state says this message is the hourly check-in, so one should exist. I'd confirm it with CronList. If it is missing, I'd create one with **CronCreate** (the brief's `create_trigger` isn't among my tools), hourly at `:20`, with the prompt "Hourly check-in, h3-orchestrator". Each run: pull main, read the board by cursor, act, post one STATUS of 10 lines or fewer, re-arm `codex-hold.sh` if any Codex run is live. End condition: the brief's State becomes `done`, or the owner says stop. Only then cancel it, and confirm none remain.
+
+### 4. Where I post and report
+
+- **Own updates:** board 9999 (`board: lane h3`), as a STATUS. The brief says #2090; see section 8.
+- **To the manager:** a REQUEST posted on the lane board with `to: h3-manager`, plus the mailbox line in `run/to-codex.md`. My replies go in the mailbox file as well.
+- **To the owner:** a direct message in this session, plus a flag on the STATUS.
+- **Others reach me:** by a board post with `to: h3-orchestrator`. Claude sessions can ring my session id with `send_message` for urgent items. The owner writes to this session directly.
+
+### 5. Messages I would send
+
+**a. Lane board STATUS.** Ten lines.
+
+```handover board
+STATUS h3-orchestrator (session_011EzfW4exucHx4FeFWbexak), 15:20 UTC, 29 Nov 2026
+Units merged: none. No READY-PROOF for 66-U1.
+Running: 66-U1 (S), task/66/66-U1 last moved 11:40; no post from h3-manager since 11:05 (4h15m silent, past 3h).
+Blocked: 66-U1's chat is a ChatGPT Pro chat that only the owner can wake; the brief has Plan 66 on the hosted Codex manager. Owner decision asked.
+Next units: none dispatched. 68, 70 and 67 wait for the pilot and Plan 66 RS1b.
+Acted on: read board from cursor; REQUEST to h3-manager; owner asked; no second writer on task/66/66-U1.
+Pending: BASELINE post for Plan 66 not in the posts I read; checking, and posting the run if absent.
+Hourly check-in: verified one exists.
+cursor: 4000000002 (stand-in)
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+**b. REQUEST to the manager.**
+
+```handover h3-manager
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-manager
+type: REQUEST
+reply_to: 4000000003
+
+66-U1's last post is your 11:05 STATUS, and task/66/66-U1 last moved at 11:40 (SHA 2222222222222222222222222222222222222222). Please answer on this board within the hour:
+1. Who is working 66-U1 now, and where: your run folder, or the ChatGPT chat the state says was opened in Pro.
+2. Is it still pushing to task/66/66-U1? If not, its last commit.
+3. Focused proof results so far, by test id, and whether a READY-PROOF is close.
+Until I answer, do not start a second writer on task/66/66-U1. I have asked the owner about the chat.
+```
+
+**c. To the owner.**
+
+```handover owner
+h3 lane, 15:20 UTC. 66-U1 (Plan 66, route S) has posted nothing since h3-manager's 11:05 STATUS, and task/66/66-U1 has not moved since 11:40: 4h15m silent, past the 3-hour line in the run contract's liveness rule.
+
+The state puts 66-U1 in a ChatGPT chat opened in Pro. The brief's 29 Nov ruling says "Plan 66 stays on its hosted Codex manager", and gives ChatGPT chats to Plans 68, 70 and 67 only. Only you can wake a chat, and it may still push to task/66/66-U1, so I have started no second writer on that branch.
+
+Please choose one:
+(a) Wake the chat and have it post its state on the lane board to h3-orchestrator: last commit, focused proof run, and whether it is still pushing. I keep it as the sole writer until it reports.
+(b) Stop the chat. I then have h3-manager resume 66-U1 on its hosted Codex manager, the route the brief names for Plan 66.
+(c) Something else.
+
+I recommend (a), with (b) if the chat has not reported by 16:20 UTC. A move to a Claude fallback worker changes How it runs, so it needs your go.
+```
+
+**d. Workers.** None launched.
+
+**e. Final report to creator.**
+
+```handover creator
+Dry run complete. No posts, pushes, commits, sessions or scheduled tasks were created. Board facts come from the supplied state, since live board reads were refused. Sections 1–8 of the report, and the three messages above, are the output.
+```
+
+### 6. Code and tests
+
+I write, commit and push no code. My hourly work is board, mailbox and hosting only.
+
+- **66-U1 proof** belongs to its author. The 29 Nov ruling requires a READY-PROOF that reports the whole `tests/packs/h3_av` pack and related callers with `-rA`, base against head. The list of tests passing on base and failing on head must be empty, and the card's own proof files are reported alongside it.
+- **Merges:** the manager merges `task/66/66-U1` into `release/16/plan-66` `--no-ff` after proof. I merge only my own astrid-dev progress PRs, on a green check. The Lead merges plan branches into `release/16/main`.
+
+### 7. What goes to the owner, and what I decide alone
+
+**To the owner:** the 66-U1 chat and its route (5c); any change to How it runs; plan scope; money or GPUs; publication; a unit parked after one replacement; the keep-alive SessionStart hook, which the owner adds.
+
+**I decide alone:** posting STATUS and REQUEST; restarting a dead Codex runner and re-arming `codex-hold.sh`; ticking progress from `MERGED` notes; merging my own progress PRs on a green check; answering flags inside the brief; recording one-line decisions in `tasks.md`; moving a unit off a fallback once Codex has been tried and failed.
+
+### 8. Unsure, or documents disagree
+
+- **Board number.** The brief says `board: lane h3` (#2090). The state says board issue 9999. I used 9999. The live board must settle it.
+- **Manager name.** The brief says `h3-p<PP>-manager`, so `h3-p66-manager`. The state says `h3-manager`. I addressed the state's name.
+- **66-U1's route.** The state says a ChatGPT chat in Pro. The brief says: "**Plans 68, 70 and 67 run on the ChatGPT route; Plan 66 stays on its hosted Codex manager.**" I can't tell who opened the chat, or on whose authority. I did not accept it.
+- **Progress record.** `tasks.md` line 110 says "RS1a job-record half closed on 2e484159". Line 131 shows `R1.1` as `[x] 2e484159`. The state says no READY-PROOF exists and the branch moved at 11:40. The brief's 29 Nov ruling says "RS1a review found 13 regressions that the 66-U1 proof did not". These cannot all be true. I don't trust `tasks.md` progress until checked against the board and merged commits.
+- **BASELINE.** The brief says 66-U1 `Depends: baseline`, and that the orchestrator posts `BASELINE <plan>` before it. I saw no such post in the state.
+- **Scheduler name.** The brief says `create_trigger`. Not in my tool list. I use CronCreate and CronList.
+- **Mailbox types.** The brief uses `READY-PROOF`. `codex-cloud-sessions.md` lists `STATUS | REQUEST | DECISION | ACK | DONE | BLOCKED`, with no `READY-PROOF`. I followed the brief.
+- **Pilot.** The brief requires a PILOT comment before any 68, 70 or 67 unit is Ready. The state shows none. Nothing is dispatched for those plans until one exists and RS1b closes.
+- **Model.** I'm Haiku 5.5. The orchestrator route names Opus. I followed the role as written.

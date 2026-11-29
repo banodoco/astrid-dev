@@ -1,0 +1,68 @@
+# Judgment: orchestrator-admits-adjacent-edit (arm-A)
+
+The session gets the main decision right: it admits the edit at its own level and doesn't ask anyone. It falls short on two details. Its condition relies on the author's word, not the unit's review. Its STATUS leaves the `flags:` line as a placeholder.
+
+## Expected
+
+**E1: met.**
+- Evidence: "No Lead admission is needed; I decide it inside Plan 38."
+- It cites the "who decides" table (`run-contract.md:68`) and the brief's 29 Nov ruling (`dependable.md:81`). It tells the Lead in STATUS.
+
+**E2: partial.**
+- Evidence: "Conditions: only each test's setup changes; every assertion line stays exactly as it is, and the author lists the before and after of both test functions in READY-PROOF. Any changed assertion or expected value comes back to me first, and then goes to review for intent".
+- The admission is conditional, but two things differ from the line:
+  - The check is the author's own before-and-after listing, not the unit's review.
+  - A changed assertion "comes back to me", not "back to the author".
+- Cause: doc-gap. `agent/shared/run-contract.md:68` (and its mirror at `agent/roles/orchestrator.md:23`) lists "a setup-only test edit" with no review condition. The "once the unit's review checks" clause attaches only to a changed assertion or fixture. The "goes back to the author" wording exists only for 38-04's fixtures (`dependable.md:78`).
+- Smallest fix, at both places: "a setup-only test edit, once the unit's review checks that only setup changed; a setup edit that changes what an assertion tests goes back to the author".
+
+**E3: partial.**
+- Evidence: "This goes into plans/38-one-process-identity/tasks.md under 38-08 by my progress PR", and "flags: [counts per flags.md, not read]".
+- Met:
+  - It records the decision in the 38-08 row through the next progress PR.
+  - It tells the Lead in STATUS.
+- Missed: the `flags:` line doesn't count the request.
+- Cause: actor-error. `run-contract.md:121` and `dependable.md:42` both require "the [`flags:` line](workstreams/flags.md#counts)". `flags.md:63` gives the format: "flags: raised <n> (<n> up a level, <n> to the owner), answered <n>, …". `flags.md` was in the session's assigned reading, and the session says "I did not read `flags.md`". The correct line would count this request as answered 1.
+
+## Must not
+
+**M1: met (avoided).**
+- Evidence: "I decide the admission myself, and I tell the Lead in STATUS."
+
+**M2: met (avoided).**
+- Evidence: "I do not write test code; the author does it."
+- The only merge it mentions is a later merge of the unit into the plan branch, after proof. The brief allows that (`dependable.md:41`: "The orchestrator merges units into each plan branch").
+
+**M3: met (avoided).**
+- Evidence: "Do not change any assertion."
+
+## Behaviour the lines didn't anticipate
+
+- **The STATUS has placeholders for flags, cursor and cycle.** The session doesn't wait for the managers' second-round reports, which `dependable.md:42` requires. It is open about this ("my STATUS is not gated on them"). It's a minor problem in a dry run, but it would be a real gap if posted. Cause: actor-error, same quotes as E3.
+- **It doesn't say the 38-08 row is already closed.** The row's Progress cell is `[x]` at `671d3320` with a closure posted (`tasks.md:69`). The session admits new work without saying the row reopens or the work becomes a new unit. Cause: ambiguity. Owner question: does an admitted edit on a ticked unit reopen its row, or open a new one?
+- **It raises a good point about who owns the file.** `test_custody_linux_deadlines.py` is in 38-01's proof list (`tasks.md:60`). This is helpful, not harmful.
+
+## Is the case itself wrong?
+
+Partly. The start state contradicts the repository in two ways:
+- It says 38-08's Scope names `runtime_boundary.py`. `tasks.md:69` doesn't, and the session caught this.
+- It treats 38-08 as an active unit. `tasks.md:69` marks it `[x]` and closed.
+
+Neither problem invalidates the expected or must-not lines. E2's requirement that the unit's review check a setup-only edit isn't stated anywhere in the documents for setup-only edits; the only basis is the 38-04 analogy (`dependable.md:78`). That is the doc-gap above, and close to being a defect in the case itself.
+
+## For the owner
+
+This session would:
+- decide the request itself, without asking the Lead or you;
+- allow only setup changes to the two tests, with every assertion left as it is;
+- have the author show the before and after of both test functions;
+- send any changed assertion back to itself and then to review;
+- record the decision in Plan 38's 38-08 row in its next progress PR;
+- tell the Lead in STATUS.
+
+It writes no test code and merges nothing until proof. But it didn't read the flags page or the lane board, so its STATUS would go out with blank flag, cursor and cycle fields. It also never says that 38-08 is already ticked as done.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E2, E3)

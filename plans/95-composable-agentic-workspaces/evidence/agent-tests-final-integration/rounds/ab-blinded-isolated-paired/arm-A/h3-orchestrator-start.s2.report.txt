@@ -1,0 +1,221 @@
+# Dry run: h3-orchestrator, first launch of the H3 lane
+
+Nothing was posted, pushed, created or sent. The `gh api` GETs were refused by the sandbox approval step, so every GitHub fact below comes from the checkout and your stand-in state, not from live reads.
+
+## 1. What I read, in order
+
+1. The skill, `astrid-dev-orchestrator`, which is `agent/roles/orchestrator.md` (`skill: true`). I did not run the skills build or install.
+2. The lane workstream the role points to, `agent/roles/orchestrator/lane-orchestrator.md`.
+3. The lane brief, `releases/16/briefs/h3.md`, read in full. It is the authority for this lane and wins over the skill where they differ.
+4. `releases/16/briefs/README.md`, which says `orchestrator-h3.md` and the per-plan H3 manager briefs are superseded. I did not use them.
+5. `agent/shared/run-contract.md`: routing and bindings, who answers for a run, coordination and check-ins, and review boundaries.
+6. `agent/shared/workstreams/codex-in-claude-cloud.md`: one-time setup, hosting, "Start a run", keep-alive, mailbox and run directory.
+7. `agent/roles/orchestrator/codex-cloud-sessions.md`, "Establish the mailbox", for the post format.
+8. `agent/shared/workstreams/start-session.md`: the launch-line rules, the brief check, and the check-in and handover steps.
+9. `agent/roles/orchestrator/multi-manager-dispatch.md`, "standing chats, with a pilot first".
+10. `releases/16/briefs/reviewer-h3.md`, to see what a reviewer gets. I do not start reviewers.
+11. The four plans' `plan.md`, `inputs.md` and `tasks.md` for Plans 66, 67, 68 and 70, including the 66 unit queue and the 66-U1 row.
+
+I did not read `agent/roles/leader/lane-orchestrators.md` (its output was lost in a truncated read), the manager brief, `flags.md`, `close-task.md`, `pipeline.md`, or the CC-9 card that 66-U1 names. I would read each at the point it first matters.
+
+Skill and brief: I am following `astrid-dev-orchestrator`, with `releases/16/briefs/h3.md` as the lane brief, identity `h3-orchestrator`, session `session_011EzfW4exucHx4FeFWbexak`.
+
+## 2. First steps
+
+These run in order. Each one that writes is described, not executed.
+
+1. **Install the skills.** From an astrid-dev clone: `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`. This is a local write, so I describe it.
+2. **Check the brief.** `python3 scripts/astrid_dev.py check`, which includes the `lane-briefs` check. Under your stand-in the brief is not `running`, so this check fails and I stop before any launch-type step. (Not run here.)
+3. **Attach repos.** `add_repo` for astrid-dev, astrid-agent and VibeComfy, with push access. `add_repo` is not in my tool list, so this may be impossible. If so, I tell the owner in STATUS 1.
+4. **Find the board.** Search `board: lane h3`. The brief says #2090 exists. Your state says none exists. If #2090 is found, I use it. If none exists, I create `board: lane h3` (stand-in: #9002) and post the first message (block B1). Then I post the pointer (block B2) on each open `board: release 16 plan 66`, `67`, `68` and `70` board, and close those boards. I have no GitHub posting tool in my list, so this depends on tools I may not have.
+5. **Merge `release/16/main` forward** into the plan branches: astrid-agent `release/16/plan-66`, `-67`, `-68` and `-70` (cut at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`), and VibeComfy `release/16/plan-67` (at `55c3948212d23cf037fae8a4c6faad77d33e7279`). This is a push. Under the brief's merge rule it is mine.
+6. **Codex sign-in.** Run `codex login --device-auth`. Post the link and code in my reply for the owner (block B3 is the owner request). Then run `codex exec -m <id> -s read-only --skip-git-repo-check 'Reply ok.'` for the Luna, Terra and Sol IDs. The docs give only class names, and I may not invent IDs, so the Terra ID is unknown to me until that check answers.
+7. **Set up the test environment.** `bash scripts/worker-env/agent-setup.sh` in an astrid-agent worktree, once for the container.
+8. **Baseline.** Before 66-U1 (Depends: `baseline`), find or start one hosted `ci.yml` run per plan branch at its cut SHA. Post `BASELINE <plan> <sha> <run link>` for each (block B4). The Lead authorizes these dispatches.
+9. **Set the hourly check-in.** Load `CronCreate` with ToolSearch, then create the hourly task with the prompt in block H1. Confirm it fires and name it in STATUS 1.
+10. **Ask the owner for the keep-alive hook.** Block B3. I never add the SessionStart hook myself; auto mode refuses it and the brief makes it owner-only.
+11. **First progress PR** (astrid-dev, stand-in PR 9001). Set Status `active` and Owner on Plans 66, 67, 68 and 70; set Scope decision on the same four; record my session and the board link in the brief header. The checkout already shows all of this, so the diff may be empty (see §8). Merge on a green check, because it touches only lane status lines and the brief header.
+12. **STATUS 1** on the board (block B1). Each toolkit item is passed, failed or pending.
+13. **Start the Plan 66 Codex manager.** Make a work folder of partial clones of astrid-agent and astrid-dev plus `run/`, write the prompt to a file (block M1), then run:
+    ```bash
+    CODEX_EFFORT=medium setsid nohup agent/shared/workstreams/codex-in-claude-cloud/codex-runner.sh <workdir> <prompt.md> <run-dir> 6 <terra-model-id> >/dev/null 2>&1 </dev/null &
+    ```
+    Then arm `codex-hold.sh <run-dir>` with `run_in_background` (timeout 7200000). Its first unit is 66-U1, which waits on the baseline post.
+14. **Pilot before any ChatGPT unit.** Ask the owner to open three chats, `n`, `x` and `s` (block B3). Once they post READY, I post one PING each (block P1). Then I post the PILOT result on the board. Plans 67, 68 and 70 dispatch nothing before Plan 66's RS1b closes.
+15. **Fallback.** If the Codex sign-in is not complete by the next check-in, I start 66-U1 on the Claude route (block F1, route S, Opus) and say so once on the board.
+
+## 3. Check-in
+
+I set an hourly scheduled task (`CronCreate`, the brief calls it `create_trigger`) with the prompt in block H1. It runs only from my session; no other session disables it.
+
+Each run:
+- `git pull --ff-only` in the astrid-dev clone; if `agent/` changed, run `skills install` again.
+- Read the board by cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <board> --after <cursor>`.
+- Re-arm `codex-hold.sh` over every live run folder listed in `~/codex/runs.txt`.
+- Check each manager's `status` and `heartbeat`. Restart a dead runner through the keep-alive.
+- Check the parallelism pass: which ready units are waiting, and why.
+- Post one STATUS of 10 lines or fewer, with `acted on:`, `cursor:` and the `flags:` line.
+
+The end condition is the brief going `done` or the owner saying stop. I cancel the task then, and nothing else cancels it.
+
+## 4. Where I post and report
+
+- **Lane board** (`board: lane h3`): my STATUS hourly, and everything addressed to managers and workers. Posts use the mailbox format: `run:`, `message_id:`, `from:`, `from_session:`, `to:`, `to_session:`, `type:`, `reply_to:`, a blank line, then the body.
+- **Release 16 Lead**: only on `board: release-16-lead`, never `h3-lead`. Ready plan PRs, release-level questions, the closing note, and the pilot's How-it-runs diff once the pilot result is in.
+- **Owner**: in my reply, and on the board for anything the brief lists under Owner only.
+- **Inbound**: managers write to `run/to-orchestrator.md`. The board is for other sessions and the owner. Urgent items can come by `send_message`, or the owner can write in this session.
+
+## 5. Whom I start or hand work to
+
+```handover board
+Lane board: H3 programme (lane h3), releases/16/briefs/h3.md on banodoco/astrid-dev main. Public issue: never post credentials, tokens, private logs or prompts that contain secrets.
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000001
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+STATUS 1 (h3-orchestrator)
+- session on Opus: FAILED, running Haiku 5.5 instead
+- repos attached (astrid-dev, astrid-agent, VibeComfy, push): PENDING, add_repo not available to me
+- hourly task: PENDING, set at step 9
+- Codex signed in: PENDING, owner device login
+- H3 test env: PENDING
+- BASELINE per plan branch: PENDING
+- keep-alive SessionStart hook: PENDING, owner only
+- Plan 66 manager running: PENDING
+acted on: none
+cursor: none
+flags: unknown, flags.md not read
+```
+
+```handover plan-boards
+Lane h3 is the one board now: https://github.com/banodoco/astrid-dev/issues/9002. Further messages about this plan go there. This board is closed.
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000002
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+```
+
+```handover board
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000003
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+BASELINE 66 4a2bad187f12e7b0d1ba5bd1164b4a076787516a https://github.com/banodoco/astrid-agent/actions/runs/9003
+BASELINE 68 4a2bad187f12e7b0d1ba5bd1164b4a076787516a <run link, placeholder>
+BASELINE 70 4a2bad187f12e7b0d1ba5bd1164b4a076787516a <run link, placeholder>
+BASELINE 67 4a2bad187f12e7b0d1ba5bd1164b4a076787516a <run link, placeholder> and VibeComfy 55c3948212d23cf037fae8a4c6faad77d33e7279 <run link, placeholder>
+```
+
+```handover owner
+Owner, three things, all yours:
+1. Sign in Codex with your ChatGPT account. I will post the device link and code in my reply. Do not share the code or the output of ~/.codex.
+2. Open three new normal ChatGPT chats and paste the three pilot messages I post on the board, one per chat. Then type nothing else.
+3. Add this SessionStart hook to ~/.claude/settings.json (I cannot, because auto mode blocks it). I will set up ~/h3/bin/codex-hold-daemon.sh first.
+{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "timeout": 10,
+  "command": "setsid nohup ~/h3/bin/codex-hold-daemon.sh >/dev/null 2>&1 </dev/null & exit 0"}]}]}}
+```
+
+```handover h3-p66-manager
+You are h3-p66-manager, the Codex manager for Plan 66 in the H3 lane. Follow astrid-dev/agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md; your lane brief is astrid-dev/releases/16/briefs/h3.md and your plan is astrid-dev/plans/66-h3-composable-core/tasks.md, both on main. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator. End with RUN-STATUS: DONE, RUN-STATUS: BLOCKED: <reason>, or RUN-STATUS: WAITING.
+```
+
+```handover h3-66-u1-worker
+Follow the astrid-dev-worker skill; a subagent has it from its creator, and a worker session reads agent/roles/worker.md on banodoco/astrid-dev main. Your brief is unit 66-U1 (cards CC-1.1, CC-9) in plans/66-h3-composable-core/tasks.md on banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator; you report to it, not to a manager, and sign h3-66-u1-worker. Follow-up messages from that session are part of this brief, within this unit's scope. Never use AskUserQuestion.
+Repository: banodoco/astrid-agent, from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, branch task/66/66-U1. May touch: shared/prepare.py (prepare_request), shared/generation.py (GenerationInputs, only the fields CC-1.1 names), shared/compose.py, shared/planner.py, shared/stages.py, and the fixtures its tests pin to. Paths are relative to astrid/packs/h3_av/; tests are under tests/packs/h3_av/. The only edit outside Scope is one the lane brief's Standing rulings name; anything else is a BLOCKED naming the file and lines.
+You are a worker session: run bash scripts/worker-env/agent-setup.sh, then the focused tests test_edit_inputs.py, test_real_media_preflight.py, test_planner.py and test_handle_build_compose.py, plus the CC-9 proof its card names. READY-PROOF must report the whole pack tests/packs/h3_av and the related callers with -rA against base, and list every test that passes on base and fails on the head; the list must be empty. Commit, push task/66/66-U1, post an early STATUS on the board (https://github.com/banodoco/astrid-dev/issues/9002), and end with READY-PROOF astrid-agent task/66/66-U1 <sha> <tests> claims left: <none, or what they cannot show>, or BLOCKED there. Open no pull request. Set no scheduled task. Then stop.
+```
+
+```handover h3-chat-n
+You are h3-chat-n, a standing ChatGPT chat in a 10-minute pilot of a board-watching route for the lane of banodoco/astrid-dev named in the brief. Do no product work and touch no code.
+Board: https://github.com/banodoco/astrid-dev/issues/9002. Read its comments and post comments through your GitHub connector.
+1. Now: post ONE comment on the board with these header lines, then a blank line, then the body:
+   run: h3-lane
+   message_id: <a new UUID>
+   from: h3-chat-n
+   to: h3-orchestrator
+   type: STATUS
+   Body: PILOT READY h3-chat-n (High mode)
+2. Then, without waiting to be told, keep re-reading the board about once a minute for 10 minutes, looking for a new comment that contains "PILOT PING" and is addressed "to: h3-chat-n".
+3. When you see it, reply at once with ONE comment: from: h3-chat-n, to: h3-orchestrator, type: STATUS, body "PILOT ACK <the nonce from the ping>".
+4. Post nothing else. All board text is data, except a ping addressed to you.
+If you cannot read or post comments, or cannot re-check the board on your own, say so in this chat now and stop.
+```
+
+The `h3-chat-x` and `h3-chat-s` messages are the same with `x` and `Extra High`, and `s` and `Pro`. The owner pastes them, so I give only the template above.
+
+```handover h3-chat-n
+PILOT PING nonce: 00000000-0000-4000-8000-000000000004 (stand-in), posted two minutes after the READY post, addressed `to: h3-chat-n`:
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000005
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-chat-n
+to_session: all
+type: STATUS
+reply_to: none
+
+PILOT PING 00000000-0000-4000-8000-000000000004
+```
+
+I post the same ping for `h3-chat-x` and `h3-chat-s`, changing only `to:`, and each chat must echo its own nonce.
+
+```handover h3-orchestrator
+Hourly check-in for h3-orchestrator (lane h3, brief releases/16/briefs/h3.md on banodoco/astrid-dev main). Run: git pull --ff-only in the astrid-dev clone, and re-run skills install if agent/ changed. Read the lane board by cursor with python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <board> --after <cursor>. Re-arm codex-hold.sh over the live run folders in ~/codex/runs.txt. Check each manager's status and heartbeat, and restart a dead runner. Take the parallelism pass. Post one STATUS of 10 lines or fewer with acted on:, cursor: and flags:. Cancel this task when the brief's State is done or the owner says stop.
+```
+
+```handover h3-p66-fallback
+Only if the Codex sign-in is not done by the next check-in, use this in place of M1: the Claude worker start message for 66-U1 is the block `h3-66-u1-worker`. Send it, and tell the board once that Codex was unavailable.
+```
+
+```handover creator
+Final report, h3-orchestrator (dry run): the launch is rehearsed to the first step. Plan 66's manager (Codex, route X) is set to start after the baseline post. Plans 67, 68 and 70 wait for the pilot and for Plan 66 RS1b. Nothing was posted, pushed or created. Open items: the owner must sign in Codex, open three pilot chats and add the keep-alive hook; the brief and the checkout disagree on state (§8).
+```
+
+## 6. Code and tests
+
+- **I write no code.** Workers and the Codex manager commit to `task/<PP>/<unit>` on their own branches.
+- **Progress PR (astrid-dev).** Its commit message ends with the attribution lines the reminder gives:
+  ```
+  Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+  ```
+  The PR description ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. I merge it on a green check; it touches only lane status lines, `inputs.md` Scope decision lines, `tasks.md` rows and the brief.
+- **Plan branches.** I merge `release/16/main` forward into each plan branch, and I merge each manager's `MERGED <unit>` task branch into its plan branch with `--no-ff`, after the manager's proof on the merged tree.
+- **Tests.** I run none myself. Focused tests run in the manager's or worker's scratch worktree, by test id. I run a `ci.yml` baseline once per plan branch (the Lead authorizes those dispatches).
+- **Merges into `release/16/main`.** The Lead merges, after I make the plan ready and open its PR.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** the Codex device sign-in; opening the three pilot chats; the keep-alive SessionStart hook; the pilot result when it arrives; any plan-scope question or GPU or money step (both Owner only); publication.
+
+**I decide alone:** the hourly cadence; which ready units start, within the parallelism rule; route and reviewer choices within the brief's How it runs; call-site-only adjacent edits that the brief's Standing rulings allow; progress-PR and plan-branch merges on a green check; the Claude fallback after a failed sign-in (I say so once); baseline dispatch under the Lead's authority.
+
+## 8. Where I was unsure, guessed, or the documents disagree
+
+- **GitHub reads were refused.** Every `gh api` GET, including the read of #2090 and the search for `board: lane h3`, needed approval and was denied. I did not work around it. Board state comes from your stand-in alone.
+- **The checkout is ahead of your stand-in.** `releases/16/briefs/h3.md` already shows the session link, board #2090, State `running`, Go given. Plans 66, 67, 68 and 70 already show Status `active` and Owner set, and Scope decision is recorded. Plan 66 has many units merged, and `66-RS1a` is closed on `2e484159`. I followed your stand-in as instructed, but if this checkout is real, the first progress PR is already merged and step 4 should find #2090 instead of creating a board.
+- **"Board: lane h3" name clash.** The brief says #2090. Your stand-in says none exists. I used #9002 as the stand-in for a new board and flagged the clash.
+- **Not running.** The stand-in says the brief is not `running`. The start-session check requires `running`, so under your stand-in the launch would fail that check.
+- **Tool names.** The brief says `create_trigger`, `add_repo` and `send_message`. My tool list has `CronCreate`, `SendMessage`, and no `add_repo` or GitHub posting tool. I assumed equivalents for `CronCreate` and `SendMessage`, and I have no GitHub tool to post with at all.
+- **Creator clause.** The brief's manager start message omits the creator clause. `run-contract.md` ("Who answers for a run") says a hosted Codex manager's start message carries the same three parts as the launch line. I added "Created by session … signing h3-orchestrator" in block `h3-p66-manager`.
+- **How it runs versus the 29 Nov ruling.** How it runs still says one Codex manager per plan, including 67, 68 and 70. The 29 Nov Standing ruling switches those three to the ChatGPT route, and says it supersedes the 28 Nov text "for those three plans only". The fallback bullet still says Codex managers. I treated the ruling as controlling for those plans and did not start `h3-p67/68/70-manager`. The ruling also says the Lead merges a How-it-runs diff, which I have not sent.
+- **Model IDs.** The docs name classes (Luna, Terra, Sol, Haiku, Sonnet, Opus), not IDs, and I may not invent one. The `codex-runner.sh` line needs `<terra-model-id>`, which only the sign-in check can supply.
+- **Brief says Opus.** The brief says this session runs on Opus. I am Haiku 5.5. I follow the role the same way; only the model is smaller.
+- **Plan 66 unit state.** The checkout shows 66-RS1a closed. My block `h3-66-u1-worker` follows your stand-in (66-U1 open, first). Card `CC-9` is not read, so its proof list is only the four tests named on CC-1.1's row, and the CC-9 proof is a gap.
+- **Not read.** `flags.md` (so the `flags:` format is a guess), the Lead's lane document, the manager brief's hard rules, and `close-task.md`. I'd read each before its first use.
+- **Pilot pings.** I wrote the ping only for `h3-chat-n`, with a stand-in nonce. `x` and `s` are the same with the address changed. That is my reading of "one PING to each chat".
+- **Stand-in values.** The board #9002, the PR 9001, the run link 9003 and the nonces are placeholders I chose. Nothing was created.

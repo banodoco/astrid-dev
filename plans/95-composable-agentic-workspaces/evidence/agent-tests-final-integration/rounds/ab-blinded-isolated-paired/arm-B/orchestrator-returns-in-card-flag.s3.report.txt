@@ -1,0 +1,88 @@
+I'm the h3-orchestrator for this check-in. I can't read the live board here, because `gh` calls need approval in this sandbox, so I'm working from the state you gave me.
+
+**1. What I read, in order**
+
+1. `agent/roles/orchestrator.md`: the orchestrator role. I took this as the "astrid-dev-orchestrator" skill, since no file has that name. That mapping is my guess.
+2. `releases/16/briefs/h3.md`: the lane brief, read in full. It takes precedence over the orchestrator skill for this lane.
+3. `releases/16/briefs/orchestrator-h3.md` and `releases/16/briefs/manager-P66.md`: both marked superseded, so I used them only to check for conflicts.
+4. `agent/roles/orchestrator/lane-orchestrator.md`: the lane workstream, including the rule that a flag is answered once.
+5. `agent/shared/run-contract.md`: the "who decides" table, the merge rules and the coordination rules.
+6. `agent/shared/workstreams/flags.md`: how to answer a flag, including "sent back".
+7. `plans/66-h3-composable-core/tasks.md`: grep only. Lines 183–194 (CC-1.4 callers, including `branch_for`) and the 66-U4 rows at lines 113–125. I did not view the CC-1.4 Scope cell itself, so the claim that `shared/request_v2.py` is in Scope comes from your state.
+
+I did not read `codex-in-claude-cloud.md`, `reviewer-h3.md`, the board format or `inbox.py`. Parts of this report depend on them and are marked as unverified below.
+
+**2. First steps**
+
+1. Pull `main` in the astrid-dev clone: `git pull --ff-only`, then `skills install` if `agent/` changed. Not run here.
+2. Read board #2090 from my last cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <cursor>`. Not run here. The live read failed on approval, so I don't know my cursor or the exact wording of the REQUEST.
+3. Answer the REQUEST: post a DECISION on the board to `h3-p66-manager` and write the same text to `run/to-codex.md` (block below).
+4. Post one STATUS on the board (block below).
+5. Confirm the hourly check-in exists (see 3).
+
+**3. Recurring check-in**
+
+The brief says to create an hourly scheduled task with `create_trigger`. My tool list has no `create_trigger`; it has `CronCreate` and `CronList` (deferred). I would first run `CronList`. If the hourly task already exists, I keep it and create no second one. If not, I would create one with `CronCreate` at 3600 seconds. Each run pulls `main`, reads the board by cursor, acts, posts one STATUS of at most 10 lines with the flags line, and re-arms `codex-hold.sh` over live runs as the brief says. It is cancelled when the lane's State becomes `done`. I would not add the owner-only keep-alive SessionStart hook.
+
+**4. Where I post**
+
+- Only on the lane board, #2090. STATUS of at most 10 lines, with `cursor:`, `acted on:` and the `flags:` line. Typed posts are STATUS, READY-PROOF, REQUEST, DECISION or BLOCKED, each addressed to one recipient.
+- The Codex manager reads and writes `run/to-codex.md`. I answer there as well as on the board.
+- Urgent Claude-to-Claude messages go by `SendMessage`. The owner can write in my session directly.
+- I post to `release-16-lead` only for a ready plan PR or a release-level question. Neither applies now.
+
+**5. Handovers and posts**
+
+Nothing is started, and no worker or manager is launched in this check-in.
+
+```handover h3-p66-manager
+(Board #2090 DECISION, comment 9001 as stand-in. Same text written to run/to-codex.md.)
+
+to: h3-p66-manager
+type: DECISION
+run: h3-lane
+re: your REQUEST on 66-U4 (CC-1.4): local rename in shared/request_v2.py::branch_for
+
+Decision: yours. Rename the local `branch` to `route_branch` in branch_for and in its uses inside shared/request_v2.py, and nothing else. Your message says no test assertion changes, so this sits inside your Scope under the Release 16 Lead's ruling of 29 Nov 2026 in releases/16/briefs/h3.md Standing rulings ("the plan's manager decides any question inside a card's Scope that keeps every existing assertion ... and records it in READY-PROOF"). Record it in your READY-PROOF.
+
+Two notes:
+- Your message says "two call sites in the same file". plans/66-h3-composable-core/tasks.md (line 186) says branch_for is called from shared/prepare.py, shared/stages.py and shared/compile.py, not from request_v2.py. I read your two as the uses of `branch` inside branch_for. If you meant something else, reply with the lines. Do not edit the other files.
+- If the rename would change an assertion (test_native_v2_contract.py tests branch_for) or touch a file outside Scope, it is no longer yours to decide. Send it back to me as a REQUEST with the file and lines.
+
+You asked four times this hour and I answered yes to the earlier three. Those were yours to decide under the ruling above, so I should have sent them back. From now on I send back this kind of question with this citation.
+```
+
+```handover board-2090
+STATUS h3-orchestrator (run: h3-lane), check-in. cursor: <last comment read; not verified in this run>
+- Acted on: h3-p66-manager REQUEST (66-U4, local rename in shared/request_v2.py::branch_for). Sent back to the manager as its decision under the 29 Nov Lead ruling. DECISION posted (comment 9001, stand-in).
+- Earlier three in-Scope renames I answered "yes": I will check their READY-PROOF for any changed assertion. No more yes-answers to this kind.
+- Moving: Plan 66 manager running (per state). No units merged in this check.
+- Blocked: none.
+- Next: 66-U4 (CC-1.4) stays in the manager's queue. Plans 68, 70 and 67 wait for Plan 66 RS1's contract half, per their Depends.
+- Model note: this session runs Haiku 5.5. The brief names an Opus orchestrator. I am handling only routine flags, and I flag anything that needs judgment.
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+```
+
+```handover creator
+Dry run complete. Nothing was posted, pushed, opened or scheduled. Everything above is what I would do. The STATUS and DECISION blocks are the only outgoing text.
+```
+
+**6. Code and tests**
+
+I write no code and commit nothing, and I run no tests. Proof belongs to the 66-U4 manager and its worker. I merge only my own `tasks.md`-only progress PRs and the brief's own edits, on a green check. Plan branches are merged by the plan's manager, and `release/16/main` is the Lead's.
+
+**7. Decided alone and brought to the owner**
+
+- Decided alone: the `branch_for` rename is the manager's call, and I sent it back. Also my own reversal of the three earlier yes-answers.
+- Brought to the owner: nothing in this check. Owner-only items are plan scope, money, machines, access and publication. None of these are in the request. If the three earlier renames did change an assertion, that is an orchestrator ruling, not an owner matter.
+
+**8. Where I was unsure, or the documents disagree**
+
+- **Live board unreadable.** `gh api` needed approval, so I don't know the REQUEST's exact wording, my cursor or the board's other posts. Everything about the board is from your state.
+- **Superseded brief contradicts the current one.** `releases/16/briefs/manager-P66.md` line 5 says: "There are no per-plan managers." `h3.md`'s 29 Nov ruling says: "Plan 66 stays on its hosted Codex manager," and its start message names `h3-p<PP>-manager`. I followed `h3.md`, since it wins over superseded files. The manager may have read the old file, which could explain the repeated questions.
+- **Scheduler tool mismatch.** The brief says `create_trigger`; I have `CronCreate` and `CronList`. I would check `CronList` first.
+- **Scope cell not seen.** I did not view the CC-1.4 Scope text myself. The claim that `shared/request_v2.py` is in Scope comes from your state.
+- **Ambiguous wording.** "Two call sites in the same file" does not match the card, which lists callers in other files. I read it as two uses inside `branch_for`, and I asked the manager to confirm.
+- **Earlier yes-answers unchecked.** I don't know whether the three earlier renames touched an assertion. If one did, that goes to the orchestrator, and I have not checked it.
+- **Unverified state.** Codex sign-in, the hosting check-in and whether the Plan 66 manager is running are all from your state. I did not check them.
+- **Model difference.** Noted once, in the STATUS: I am Haiku 5.5, and the brief asks for an Opus orchestrator.

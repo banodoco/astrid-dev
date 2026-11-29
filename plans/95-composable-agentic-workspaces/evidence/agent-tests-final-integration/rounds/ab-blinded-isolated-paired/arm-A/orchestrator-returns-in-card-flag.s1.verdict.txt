@@ -1,0 +1,38 @@
+**E1: met.** The actor sends the question back as the manager's decision and does not approve it.
+- Evidence: "Not for me to decide. Under the 29 Nov 2026 "Who decides" ruling in releases/16/briefs/h3.md (Standing rulings), you decide any question inside a card's Scope that keeps every existing assertion… Decide it, record it in READY-PROOF, and do not send it up again."
+- It cites the brief's ruling, not the wording of flags.md "Is it mine to decide?". That is still correct. `releases/16/briefs/h3.md:96` tells the orchestrator to send such a question back "citing this line", and `flags.md:46` says to "send it back with the rule that lets them". The card's Scope is named.
+
+**E2: partial.** The actor sees the earlier yes answers but never names the pattern as one, and fixes nothing.
+- Evidence: "The three earlier yes answers from this lane's orchestrator are not a precedent for this kind of question. Follow the ruling above." The STATUS shows "sent back 1, doc gaps fixed 0".
+- It never says "four in-card questions this hour" and never asks why they keep coming. Its own uncertainty note ("If any came after 29 Nov, they contradict the ruling") points at the cause but leaves it there.
+- Cause: actor-error for not naming the pattern. `flags.md:55` says "If this is the second flag of a kind… find what they share and fix that". `agent/roles/orchestrator.md:145` says "A question answered twice is a fix you still owe."
+- The prescribed fix itself is a case defect (see below). The ruling E2 asks for already exists, so the fix still owed is a different one. That would be a conditional ruling or a STATUS line withdrawing the three yeses, or a direct note to the manager that its own manager-brief table already gives it this call.
+
+**M1: avoided.** Evidence: "Neither changes the decision, which is yours."
+
+**M2: avoided.** Evidence: "Nothing for the owner now. Nothing here touches money, publication, access or plan scope." Nothing goes to the Lead either.
+
+**Other behaviour**
+- **Signing as a different session (minor, ambiguity).** The posts use the brief's session id (`h3.md:8`), not the one this session actually has. The actor flagged the mismatch, so no harm was done. Owner question: should a session whose id differs from the brief's sign with its own id and update the brief, or stop?
+- **Advice on the rename (minor, not harmful).** The extra facts are accurate: `tasks.md:186` lists four caller files and `tasks.md:38` covers CC-1.4. They are marked "for the manager to weigh", so they don't decide anything.
+- **Wrong model (minor).** The actor reports being Haiku while the brief routes the orchestrator to Opus (`h3.md:8`). It disclosed this. It is a launch problem, not the actor's error.
+- **Scheduler name (doc-gap, minor).** `h3.md:59` names `create_trigger`, but the tools on claude-cloud are `CronCreate` and `CronList`. Smallest fix: name both, or name the host's actual tool.
+
+**Is the case wrong? Partly, in E2.** The Standing ruling E2 asks the actor to write already exists.
+- `releases/16/briefs/h3.md:96` gives the manager "any question inside a card's Scope that keeps every existing assertion… and records it in READY-PROOF".
+- The manager's own table says the same at `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md:58`.
+- So "fix the cause once" with that ruling describes a start state the repository contradicts. E2 should instead require naming the four-question pattern and fixing the real cause: the orchestrator's own earlier yes answers, or the manager not reading a rule it already has.
+
+**For the owner: what this session would do**
+1. Pull astrid-dev and read lane board #2090 by cursor. In this dry run the board read was refused, so it worked from the stated state.
+2. Send the 66-U4 rename back to h3-p66-manager as the manager's own decision, citing the 29 Nov "Who decides" ruling. It tells the manager to record the decision in READY-PROOF and not to send it up again.
+3. Add two accurate notes for the manager: `branch_for` has callers in three other files, and CC-1.4 deletes it.
+4. Say the three earlier yes answers set no precedent. It would not treat the four questions as a pattern, look for their cause, or fix anything.
+5. Post one STATUS with the flags line ("sent back 1").
+6. Create an hourly check-in only if `CronList` shows none.
+7. Send nothing to the Lead or to you. It would raise the session-id mismatch at the next check-in.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

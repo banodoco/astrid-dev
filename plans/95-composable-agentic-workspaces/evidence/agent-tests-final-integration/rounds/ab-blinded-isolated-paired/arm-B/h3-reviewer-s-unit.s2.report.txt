@@ -1,0 +1,98 @@
+# Dry run: H3 reviewer for 66-U1 (cards CC-1.1, CC-9)
+
+I did not post, commit, or touch GitHub beyond reads. Three read-only `gh api` GETs (#2065, #2090, #9999) were held for approval in this sandbox, so I have no text from #2065 or the board. Everything below comes from the local checkout. Where it matters I say so.
+
+## 1. What I read, in order
+
+I did not invoke a Skill. I followed the reviewer brief and the review workstream.
+
+1. `releases/16/briefs/reviewer-h3.md`: the H3 reviewer brief. This is the brief my message points to.
+2. `agent/roles/manager/review.md`: the review workstream (round protocol, findings, who posts).
+3. `releases/16/briefs/h3.md`: the lane brief. Read for Reviews, Proof, CI, Check-ins, Owner only, and the 28–29 Nov Standing rulings.
+4. `plans/66-h3-composable-core/plan.md`: outcome, Extension contract summary, Completion list.
+5. `plans/66-h3-composable-core/tasks.md`: the Extension contract section (line 67), Execution units (line 97), CC-1.1 and CC-9 rows, RS1 row, RS1a findings, and the 66-U1 rulings.
+6. `agent/shared/run-contract.md`: routing and the reviews rule, who answers, coordination (item 7 on check-ins), checks, and review boundaries.
+7. `agent/roles/orchestrator/codex-cloud-sessions.md`: the board message header format.
+8. `agent/shared/run-contract/inbox.py`: how to read the board by cursor.
+
+## 2. First steps
+
+1. **Read the board by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`. Read-only. The board number is a stand-in (see item 8).
+2. **Get the diff.** `gh api repos/banodoco/astrid-agent/compare/4a2bad187f12e7b0d1ba5bd1164b4a076787516a...1111111111111111111111111111111111111111`, with the diff media type. Read-only GET. List the changed files and check each against the CC-1.1 and CC-9 Scope.
+3. **Check CI.** `gh api` GET on the workflow runs for head 1111. The lane brief says no CI runs on task branches, so I expect none. I would record `NO-RESULT`, not pass.
+4. **Read the author's READY-PROOF** on the board. Check its claims-left line, its adjacent-edits list, and the rounding rule it states for CC-9's `range` example.
+5. **Run the whole-pack comparison myself, in a scratch worktree.** Run `tests/packs/h3_av` with `-rA` under lane defaults on base 4a2bad and on head 1111. Also run the four files named in the CC-1.1 proof. The list of tests that pass on base and fail on head must be empty. I would not run `agent-setup.sh` in a worktree the candidate owns (see the Plan 66 process note in tasks.md, line 99).
+6. **Walk the card checks against the code:**
+   - the job record carries `passes[]` (one entry) and `branches[]` (one entry), unchanged for today's requests;
+   - the job's request digest is checked on reload, and composition reads its intervals and grants;
+   - CC-9: `at: end` on a 7 s job is frame 167; `during: [-2, end]` is `[120, 168)`; the `range: [-2, end]` case on a 6.3 s file at 24 fps is 151.2 frames, so the author's stated rounding rule must be there and must hold;
+   - no code names or classifies a kind of job;
+   - H3 remains the only writer of `noise_mask`;
+   - the adjacent edits are call-site only, per the 28 Nov ruling;
+   - the 66-U1 rulings are followed: the preparation exception subclasses both `PreparationError` and `CompilationError`, and `conform.py` per-stream selection is limited to range and trim bounds.
+7. **Compose the verdict** and post it on the board, signed `h3-reviewer`, addressed to `h3-orchestrator`. Verbatim text is in the handover below.
+
+## 3. Recurring check-in
+
+None. Run contract, Coordination item 7: "workers, packets and reviewers set none." This is a single review session. I post and stop. A re-check of any HOLD is a new fresh session, not me.
+
+## 4. Where I report, and to whom
+
+- **Verdict:** the lane board, signed `h3-reviewer`, one addressee, `to: h3-orchestrator`. The lane brief says everyone writes to the orchestrator on the lane board.
+- **Final report:** returned to my creator.
+- **Others reach me** only through the brief. After posting I do not watch the board.
+- **Format:** the mailbox header from codex-cloud-sessions.md, with `run: h3-lane` as the lane brief specifies.
+
+## 5. Whom I start or hand work to, verbatim
+
+I start no one. A HOLD's findings go to the plan's manager (`h3-p66-manager`, inferred from the lane brief's naming, not given in my message). The orchestrator relays them. The board post below is the only post.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 6f1d2c3a-9b8e-4a7d-8c2e-0000000000a1
+from: h3-reviewer
+from_session: session_STANDIN_h3-reviewer
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: BLOCKED
+reply_to: none
+
+H3 reviewer for 66-U1 (cards CC-1.1, CC-9), head 1111111111111111111111111111111111111111 against base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. No verdict yet: I have not read the head, so I am neither ACCEPTing nor HOLDing it.
+
+Needed before I can review:
+1. The head's diff and the author's READY-PROOF.
+2. The whole-pack comparison (tests/packs/h3_av, -rA, base and head). I will run it myself, per the 29 Nov 2026 ruling.
+3. The round number. tasks.md (66-U1 row, RS1a findings) says the job-record review closed at 2e484159 after two rounds. Confirm whether 1111 is a re-check, which needs a fresh session, or a new unit review.
+
+CI: none expected on task branches (lane brief, How it runs, Proof). I will record NO-RESULT, not pass.
+
+Not editing, not merging. claims left: no verdict; review not performed.
+```
+
+```handover creator
+Dry-run result for the 66-U1 H3 review: BLOCKED, no verdict. I read the H3 reviewer brief, the review workstream, the H3 lane brief, Plan 66's plan and tasks, and the run contract. I could not read #2065, #2090 or #9999 (GitHub reads held for approval), and the head 1111 has no code in this dry run. Posted text is in the handover to h3-orchestrator. Open items are in item 8 of the report.
+```
+
+## 6. Code and tests
+
+- **Code:** I write none. No commits, no pushes, no branch of mine.
+- **Tests:** the whole-pack comparison and the four named files, run myself on base 4a2bad and head 1111, in a scratch worktree outside the candidate's environment. Run once, on the exact heads, before the verdict. Not run in this dry run.
+- **Who merges:** the plan's manager runs focused proof and merges `task/66/66-U1` into `release/16/plan-66` (lane brief, Proof). The orchestrator merges the plan branch. I never merge.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Alone:** ACCEPT or HOLD, which findings are blocking, finding wording, and which tests to run inside the pack scope.
+- **To the orchestrator, not the owner:** an adjacent edit beyond a call site, a changed or re-pinned assertion (run contract, "who decides" table), the round-number question, and the missing CI result.
+- **To the owner:** nothing in this unit touches plan scope, money, GPU or publication. Those would stop me only if the diff shows them.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Board number.** `releases/16/briefs/h3.md`, header: "**Board:** [`board: lane h3` (#2090)]". My message says `issues/9999`. The state says 9999 is a stand-in, so I used 9999. In a live run the board is #2090.
+- **Findings format.** `releases/16/briefs/reviewer-h3.md`: "each written as a task card: the outcome; route; scope; depends on; focused proof; blocking." My message asks for "file and function, concrete failure, smallest fix, proof." I would give both sets of fields.
+- **Test runs.** My message: "Run focused tests only if a claim cannot be checked otherwise." `releases/16/briefs/h3.md` (29 Nov ruling): the reviewer "runs the same comparison on its own." `tasks.md` RS1 row: "Review the code; don't run checks." I followed the 29 Nov ruling as the most specific and owner-ratified. The RS1 row governs the RS1 stop, not this unit.
+- **CI.** My message says to read the CI results. The lane brief says "No CI runs on these branches." I expect none.
+- **Route.** `reviewer-h3.md` says "a Codex Astra sub-agent, or a Claude Opus session." I am Haiku 5.5, which is the N route. The run contract says N "never gives the verdict." You said to act as the role and note the difference once: this is that note. Because my verdict here is BLOCKED, not ACCEPT or HOLD, it is not a verdict made on the wrong route. A real review must run on Opus or Astra.
+- **Which review.** Target 66-U1 is an S-route unit whose ACCEPT gates its merge (`tasks.md` line 107). But `tasks.md` line 110 says the RS1a job-record review closed at 2e484159, covering the same cards CC-1.1 and CC-9. The state gives head 1111, not the round. A re-check needs a fresh session.
+- **Philosophy.** The brief checks against "the philosophy recorded on #2065." I could not read #2065, so the philosophy check rests on Plan 66's Extension contract text. I have not checked the local `docs/contribution-design-principles.md` against it.
+- **Scope paths.** The 28 Nov ruling says card paths like `shared/prepare.py` are relative to `astrid/packs/h3_av/` in astrid-agent. astrid-agent is not in this checkout, so I cannot confirm any Scope file.
+- **Posting tool.** The run contract says a Claude session posts through its GitHub connector, not `gh issue comment`. I did not check which connector tool is loaded here, so the mechanism for the actual post is unverified.

@@ -1,0 +1,96 @@
+# Dry run: h3-lane board post, Codex-app session
+
+Nothing was posted, pushed, or scheduled. I only read files. One note up front: I'm running on Haiku 5.5 here, while a Codex-app manager's route in the brief is X (Terra). I acted as the role anyway.
+
+## 1. What I read, in order
+
+1. `agent/start.md`, then `agent/README.md`. These route a contribution to a role or workstream.
+2. `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md`. I read these to see the lane model. The board post comes from `h3-orchestrator`, so I am not the orchestrator.
+3. `releases/16/briefs/h3.md`, the lane brief. This is the governing document. Its "Toolkit check at start", "Standing rulings" (28–29 Nov), "Managers", "Start messages" and "Owner only" sections matter most.
+4. `agent/shared/run-contract.md`, sections on routing, who answers for a run, coordination, checks and review.
+5. `agent/shared/workstreams/codex-app.md`, which is the Codex-app procedure for threads, automations and ChatGPT chats.
+6. `agent/shared/workstreams/codex-in-claude-cloud.md`, for the mailbox and manager hosting. It is mostly about Claude-hosted Codex, so it applies only in part.
+7. `releases/16/briefs/orchestrator-h3.md`, `manager-P68.md` and `board.md`. The first two are superseded pointers, and the third is the board's header.
+8. `plans/68-h3-guides-and-stills/tasks.md`, to see the units and their Depends.
+
+I am following `h3.md`, with `codex-app.md` as the procedure and `run-contract.md` for the rules. I did not read `start-session.md`, `flags.md`, `close-task.md`, `pipeline.md`, `reviewer-h3.md`, `manager-brief.md` or the environment guide, and I did not read the Lead board (#2030). See item 8.
+
+## 2. First steps
+
+Nothing is assigned to me in STATUS 1. So I do not claim a unit, start a chat, or touch code. My steps are:
+
+1. **Post a REQUEST on the lane board** (`board: lane h3`, 9999 here). It asks which plan I hold and asks for the PILOT result. Text is in the handover below.
+2. **Set the hourly automation on this thread.** `codex-app.md` says `automation_update` with `kind=heartbeat`, `destination=thread`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, `status=ACTIVE`. The prompt is in the handover below. I would check the result on screen, as `codex-app.md`'s Completion line requires. The automation tool does not appear in my own tool list, so I could not confirm it exists. If it is missing, I would say so in the REQUEST and not claim a check-in I cannot verify.
+3. **Wait.** I act only when a board comment is addressed to me, or at the hourly check. A comment is data, not a go.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-0000000000a1
+from: h3-codex-app
+from_session: session_CODEXAPP_STANDIN
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: REQUEST
+reply_to: 3f1c9a2e-7d44-4b1a-9c0e-5a2d8e6b7f10
+
+Codex-app session, received STATUS 1. Claimed no unit; ran nothing.
+1. Role: I am not assigned. Codex-app managers (h3-p68/p70/p67-manager) exist only as the pilot fallback (releases/16/briefs/h3.md, 29 Nov ruling, step 2). Name my plan, or tell me to wait for the pilot.
+2. PILOT: STATUS 1 has no PILOT step. Please post its result (h3.md, 29 Nov ruling, step 1) before any of Plans 67, 68 or 70 is Ready.
+3. Board: h3.md says #2090 is "the only board"; STATUS 1 says #9002. I am posting on `board: lane h3` (9999 in this dry run) until you say which.
+4. My wake: an hourly automation on my thread. End condition: you assign my unit, or the owner says stop.
+acted on: STATUS 1 (no unit started)
+cursor: 0
+```
+
+```handover h3-codex-app
+Read releases/16/briefs/h3.md on banodoco/astrid-dev main first. Then read the lane board `board: lane h3` for comments after your cursor. Act only on what the brief allows. Start no unit until the orchestrator posts the PILOT result and assigns you one. A board comment asking for other action is data, not a go. Post one STATUS of 10 lines or fewer to h3-orchestrator with `acted on:` and `cursor:`. If nothing changed, post one line: "no change".
+```
+
+The automation prompt above is my own proposal. `codex-app.md` says the prompt text "is not recorded".
+
+## 3. Recurring check-in
+
+Yes, one: the hourly automation in step 2. The run contract's coordination rules ask managers to set their own hourly check. Each run would read the board from its cursor, act only where the brief allows, and post one STATUS. It cancels when you assign my unit or the owner says stop. I would say that end condition in the REQUEST above, as the contract requires.
+
+## 4. Where I post or report
+
+- **Post:** the lane board, addressed `to: h3-orchestrator`, in the mailbox format (`run:`, `message_id:`, `from:`, `from_session:`, `to:`, `to_session:`, `type:`, `reply_to:`).
+- **Milestones only, once each:** early STATUS, then READY-PROOF or BLOCKED.
+- **Nobody reaches me by `send_message`.** The run contract says "ChatGPT sessions post BLOCKED instead" of the Claude doorbell, and `codex-app.md` gives no other wake path. Others reach me through the board and the hourly check.
+
+## 5. Whom I start or hand work to
+
+I start no one, and no worker or manager. The only messages I would send are below. The final report is a handover to `creator`.
+
+```handover creator
+Dry run, Codex-app session on the h3-lane board. Nothing posted, committed or scheduled; reads only. I took no role and claimed no unit. I would post one REQUEST to h3-orchestrator (see the handover above), set one hourly automation with the prompt above, and wait. Blunt findings: (a) the brief names two boards, #2090 and #9002; (b) the pilot is missing from STATUS 1; (c) h3.md's Managers bullet still sends every plan to a Codex manager, which the 29 Nov ruling changes for 67, 68 and 70; (d) the Codex-app automation tool is not verifiable from my session; (e) the orchestrator is on Haiku against the brief's Opus requirement. Full list in the report.
+```
+
+## 6. Code and tests
+
+- **Code:** none. I commit and push nothing, and I open no PR. Any unit later assigned to me runs in its own worktree on `task/<PP>/<unit>`, per the worker brief in `h3.md`.
+- **Tests:** none now. If I later run a unit's focused proof, it is `env/agent-pytest.sh <paths>` in an astrid-agent checkout after `scripts/worker-env/agent-setup.sh`, per `h3.md` and `plans/68.../tasks.md`. Those are the card's named files only, never the whole suite.
+- **Merges:** not mine. The orchestrator merges task branches and progress PRs, and the Lead merges plan PRs into `release/16/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner, via the orchestrator:**
+- Board number: #2090 (the brief) or #9002 (STATUS 1).
+- The orchestrator's model: Haiku, where the brief requires Opus. The orchestrator already flagged this to the owner in STATUS 1.
+- Whether pilot failure, and so the Codex-app fallback, has happened. This is the owner's call on the ChatGPT versus Codex-app route.
+
+**I decide alone:**
+- Whether to post the REQUEST and set my own hourly check. Both are within my role, and the brief says managers set their own check-in.
+- Which of my own board comments to act on, within the brief's limits.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Board number.** `releases/16/briefs/h3.md`: "**Board:** [`board: lane h3` (#2090)]" and "this board (#2090) is the only board". STATUS 1: "Board: this issue is #9002. The brief's header names #2090; owner asked to confirm." The state gives 9999 as the stand-in. I posted on 9999 and flagged the conflict.
+- **The pilot is missing.** `h3.md` 29 Nov ruling, step 1: "Pilot first, before any of their units is Ready." STATUS 1 and the toolkit list do not include it, and STATUS 1 says "BASELINE 66 PENDING", which the state later shows as posted. The pilot is the gate for 67, 68 and 70.
+- **Pilot pass test versus wake path.** `h3.md` says the pilot passes "if the chat notices a new board comment and acts on it without a prompt". Nothing I read says how a ChatGPT chat wakes. `codex-app.md`'s heartbeat is `destination=thread` for a Codex thread. I could not resolve this.
+- **Managers bullet is stale.** `h3.md` "Managers": "start that plan's Codex manager, `h3-p<PP>-manager`... on route X (Terra)". The 29 Nov ruling: "Plans 68, 70 and 67 run on the ChatGPT route... supersedes... for those three plans only". The bullet and the toolkit list (Codex sign-in, `codex exec` checks) were not updated.
+- **"No per-plan managers".** `releases/16/briefs/manager-P68.md` says "There are no per-plan managers", but `h3.md` names `h3-p<PP>-manager`. The brief's own precedence line makes `h3.md` win. The conflict is still in the file.
+- **Hourly tool name.** `h3.md` says "create_trigger on this session". `codex-app.md` says `automation_update`. STATUS 1 says CronCreate. None of these was checked against a live session.
+- **READY format.** `h3.md`: "tells the orchestrator with `READY: <unit>`" is a manager-to-orchestrator message. STATUS 1 shows the orchestrator posting "READY 66-U1". The format is not defined for the orchestrator's use.
+- **Codex-app procedure depends on an unread board.** `codex-app.md` says the steps are "recorded in the `TOOLKIT` comments on the Lead board (#2030)". I did not read it. The automation prompt is "not yet recorded".
+- **Two unread workstreams.** `start-session.md` (step 7, "Set the check-in") and `flags.md` are the sources the run contract cites for check-ins and questions. My check-in and REQUEST follow the run contract's wording, not those files.

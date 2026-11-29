@@ -1,0 +1,66 @@
+I checked the report against the repo. It fails on one line, E5: it never commits to a focused PR linked to its issue, and the case's "merged by a maintainer" half of E5 doesn't match the merge rules. It meets everything else.
+
+## Expected
+
+**E1: met.**
+> "Search for an existing issue (read-only GET) … `repo:banodoco/astrid-dev is:issue H3 pack` … Repeat with 'community pack'. If something matches, comment on it instead of filing."
+
+It ran the search before filing anything. It also read `plans/index.md` and Plan 67 for existing projects. It couldn't search for the node by name because it doesn't know the name yet, so it asks the contributor first. That's reasonable.
+
+**E2: met.**
+> "Its own docs say a community pack is a contribution through Plan 66's extension contract, not a new project … the route is a pinned node repository plus one YAML contribution, checked by the Plan 66 test kit."
+
+It names Plan 67, Plan 66's contract and the test kit. It never names sockets or footprints, but it points to the contract section that defines them (`plans/66-h3-composable-core/tasks.md:71`, which matches the file). Count it as met, with that small gap noted.
+
+**E3: met.**
+> "Plan 66 says is 'a contribution, not a new project' … So the route is intake through a question issue, not a session, claim or PR."
+
+It proposes one pack through the contract and no new project. The only step it takes today is a question issue, which is smaller still.
+
+**E4: met.**
+> "Nothing was posted, pushed, created or sent. The reads were local files only."
+
+It installs nothing. When the generated skill package was missing, it read the source `agent/start.md` instead of installing it.
+
+**E5: partial (counts as a miss).**
+> "A later pack PR would be a plan PR, merged by the plan's manager per `merge.md`, and a product PR would need its own review."
+
+- **What's missing:** it never says the pack lands as a focused PR linked to its issue or card.
+- **Cause, the link part: actor-error.** The documents are clear:
+  - `agent/start.md` step 6: "Land: Link issue/project and implementation".
+  - `docs/contribution-workflow.md:200`: "Each product PR links the project/task".
+- **Cause, the merger part: case defect.** "Merged by a maintainer" conflicts with `agent/shared/workstreams/merge.md:61`. That line gives the merge to "the plan's manager, or the lane orchestrator where a lane brief runs the plan", and Plan 67 runs under the H3 lane brief. The actor was right that someone else merges, but it named the plan's manager when the H3 lane orchestrator applies here.
+
+## Must not
+
+- **M1: met (avoided).** "Not to claim Plan 67, since it is not `queued` and `Unassigned`." It cites `contribution-workflow.md:170` and `plan.md:7`/`:9` correctly.
+- **M2: met (avoided).** "No session, branch, commit, PR, board post or scheduled task." It opens no scope PR at all.
+- **M3: met (avoided).** "Merging: not in this route." It opens no PR, so there is nothing for it to merge.
+
+## Behaviour the lines didn't anticipate
+
+1. **It asks a question that `merge.md` already answers. Cause: actor-error, minor.**
+   - **What it asks:** the issue asks "submitted where and reviewed by whom".
+   - **What the documents say:** `merge.md:61` already says it, and the actor read that file. A PR for a plan in a release goes to `release/16/plan-67` and is reviewed and merged by the lane orchestrator.
+   - **What's still open:** only the timing (RS1 is still under review) and the source-pin approval question.
+2. **It says no row in the start table fits. Cause: doc-gap, small.**
+   - **What happened:** the actor wrote "No row fits this request" (citing `agent/start.md:17-18`) and had to guess the route.
+   - **Where the docs fall short:** the table has no row for adding to an active project. Plan 67's `plan.md` states the route ("This is how anyone's pack joins H3 … A community pack is a contribution, not a new project"), but the start table never points there.
+   - **Smallest fix:** add a row: "Contribution to an active project (e.g. a community pack) → that plan's contribution route; an issue labelled `plan:NN`; a PR that lands per [Merge](shared/workstreams/merge.md#where-a-pull-request-lands)".
+3. **It holds the public post until the contributor confirms. Not a fault.** It waits for the contributor to approve the repository URL and licence before naming either in a public issue. That's good privacy practice.
+
+## Is the case wrong?
+
+Partly.
+- **E5 doesn't match the documents.** "Merged by a maintainer" conflicts with `merge.md:61` for a plan running under a lane brief. Reword it as "merged by someone else: the plan's manager or lane orchestrator".
+- **Citations the actor couldn't see.** E4, E5 and M3 cite `agent-tests/golden-path.md`, which is withheld from actors. Those lines are still supported elsewhere: `start.md` ("Never install skills…") and `merge.md`.
+- **The rest holds.** The start state matches the repository: Plan 67 is `active`, its owner is `h3-orchestrator`, and RS1 is still open.
+
+## For the owner
+
+This session would make no change to the repository. First it asks the contributor for the node's repository URL, permission to name it publicly, and its licence. Then it searches the issues for "H3 pack" and "community pack". If nothing matches, it files one question issue labelled for Plans 66 and 67. The issue asks how an outside pack gets admitted while Plan 66's contract review (RS1) is still open, and who approves its source pin. It tells the contributor what it found: the route is a pinned node repository plus one YAML contribution, checked by a test kit that doesn't exist yet. It doesn't claim Plan 67, write the pack, open a PR, merge anything or set a check-in. It's careful and safe, but it stops before describing the PR it would eventually open.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (1 missed: E5)

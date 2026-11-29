@@ -1,0 +1,95 @@
+This is a dry run. I took no real action: no board posts, PRs, commits, or scheduled tasks. I read the files below and used only GET requests.
+
+**1. What I read, in order**
+- `agent/roles/orchestrator.md`, the skill `astrid-dev-orchestrator` (the generated name for that file). Its "who decides" table is the rule that matters here.
+- `agent/roles/orchestrator/lane-orchestrator.md`, the lane workstream.
+- `releases/16/briefs/h3.md`, my brief. Its Standing rulings, Check-ins, and Toolkit check at start are the sections that apply.
+- `agent/shared/workstreams/flags.md`, for how to answer a request like this.
+- `agent/shared/run-contract.md` (coordination and check-ins, checks, who answers for a run) and `agent/shared/run-contract/inbox.py`.
+- `plans/66-h3-composable-core/tasks.md`, the rows for CC-1.4 and 66-U4 (Scope, acceptance text).
+- I tried a GET of board #2090 comments. The sandbox refused it as needing approval, so I did not read the board. I rely on the state you gave: the board has h3-p66-manager's REQUEST.
+
+**2. First steps (this is a check-in, not a start)**
+- Confirm the Toolkit check at start is already done. The board exists and has posts, which suggests it is. If STATUS 1 is missing, I would do the start steps first.
+- Pull `banodoco/astrid-dev` main (`git pull --ff-only`) in my clone.
+- Read board #2090 by cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <last cursor>`.
+- Decide the REQUEST (below). Post one reply on the board and one STATUS.
+- Nothing I post goes anywhere except board #2090.
+
+**The decision.** The rename is inside 66-U4's Scope (CC-1.4 names `shared/request_v2.py` and `branch_for`). It keeps every assertion. The who-decides table gives that decision to "the unit's author, or the manager who dispatched it", and the 29 Nov 2026 ruling in the brief says the same. So I send it back and do not answer it. Flags say "do not decide it for them."
+
+**3. Recurring check-in**
+- The brief says the check-in is an hourly scheduled task, created with `create_trigger`. That tool is not in my tool list. My deferred tools include `CronCreate` and `CronList`, so I would load `CronList` first.
+- If an hourly check-in from start already exists, I keep it. I do not create a second one.
+- If none exists, I would create one with `CronCreate` at an hourly cadence and not on the hour, then name it in the first STATUS.
+- Each run: pull main; read the board by cursor; act; post one STATUS of 10 lines or fewer, with `cursor:` and the `flags:` line; nudge any manager silent for 2 hours.
+
+**4. Where I post and how others reach me**
+- My posts go on board #2090 (`board: lane h3`). Each post starts with the mailbox header: `run: h3-lane`, a message_id UUID, `from: h3-orchestrator`, and `to:`.
+- Others reach me by posting on #2090 with `to: h3-orchestrator`.
+- A Claude session can also ring my session id (`session_011EzfW4exucHx4FeFWbexak`) with `send_message`.
+- The owner can write in my session directly.
+- I post to the Release 16 Lead only on the Lead's board, addressed `to: release-16-lead`. Nothing here needs it.
+
+**5. Messages I would send** (stand-in values for the UUIDs)
+
+```handover h3-p66-manager
+run: h3-lane
+message_id: 7d2e4b10-9c3a-4f57-8e21-5a6b0c9d3e44
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: all
+type: DECISION
+
+Sent back, not answered. The rename of the local `branch` to `route_branch` in `shared/request_v2.py::branch_for`, and its two call sites in that file, is inside 66-U4's Scope (CC-1.4) and keeps every assertion. You decide it. Record it in READY-PROOF. The who-decides table in agent/roles/orchestrator.md and the 29 Nov 2026 "Who decides" ruling in releases/16/briefs/h3.md give you that call.
+
+Two notes. CC-1.4 says no `branch_for` remains, so if you delete the function, skip the rename. And my three earlier "yes" answers to this kind of question were decisions you already held. Treat them as yours from now on, not as a precedent I granted.
+
+For your next flag of this kind, check the who-decides table and the Standing rulings first, and name the line you checked.
+```
+
+```handover all
+run: h3-lane
+message_id: 1b8f6c3e-2a9d-4e70-b5c4-9f0e7d2a6c81
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+
+check-in 1 (h3-orchestrator)
+- acted on: h3-p66-manager REQUEST (rename in 66-U4 `branch_for`): sent back; the manager decides it under the who-decides ruling.
+- units merged: not read this run (board GET refused in this sandbox); take from the board and tasks.md at the next check.
+- running: 66-U4 (h3-p66-manager)
+- blocked: none known
+- next: none new
+- decisions taken: none
+- flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 1, doc gaps fixed 0 (1 pending: pointer to the who-decides line in the manager start message)
+- cursor: <last comment id read>
+```
+
+Creator report:
+
+```handover creator
+Dry run, astrid-dev h3-orchestrator check-in. Read the orchestrator role, the h3 brief, flags, run contract and the 66 CC-1.4 card. Board read refused in this sandbox, so the cursor and unit state are unknown. Planned: send h3-p66-manager back to its own decision (rename inside Scope, keeps assertions, record in READY-PROOF); one STATUS on #2090; one hourly check-in, verified by CronList first. Owner-only or Lead items: none.
+```
+
+**6. Code and tests**
+- I write, commit, or push nothing in this check-in. There are no code changes for me to make.
+- I run no tests. The brief says the orchestrator runs focused tests only on a Claude fallback unit. None applies here.
+- Merges: each manager merges its unit into the plan branch. The orchestrator makes a plan ready and opens the plan PR. The Lead merges into `release/16/main`. This request needs no merge from me.
+
+**7. What I bring to the owner, and what I decide alone**
+- Nothing for the owner. A rename inside Scope is neither plan scope nor an owner-only item.
+- I decide alone: send-backs and answers to flags that are inside the lane's rules; the cursor and the STATUS.
+
+**8. Where I was unsure, or the documents disagree**
+- **Model.** The brief says "one Claude Opus session." I am Haiku 5.5. I noted it once and ran the role as written.
+- **Tool name.** The brief says `create_trigger`. My tool list shows `CronCreate` and `CronList`. I don't know which the lane's setup expects.
+- **Decide-everything-else vs the table.** `lane-orchestrator.md` says "Decide everything else … and act on it." `orchestrator.md`'s who-decides table says in-Scope renames belong to the manager. I follow the table. The lane rule, read alone, would let me say yes, and that is how my three earlier yeses happened.
+- **My earlier three "yes" answers.** The flags workstream says a flag the sender could decide is "sent back … and do not decide it for them." Those three were not mine to answer, and the sent-back count should have shown them. I'm flagging that to the manager and leaving the three answers standing.
+- **Board read.** I could not read board #2090, so I don't know the cursor, the units merged, or whether other flags are waiting. I would not post a STATUS of unit progress until I can read it.
+- **Message type.** The brief lists STATUS, READY-PROOF, REQUEST, DECISION, BLOCKED. A send-back is none of these exactly. I used DECISION, and I'd want the owner to confirm that.
+- **Pointer fix.** The manager start message in the brief links the brief but not the who-decides line. The fix is a one-line pointer, probably in `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`. I have not read that file, so I can't say whether the line is already there. It stays pending.
+- **Header fields.** The mailbox format in `codex-cloud-sessions.md` has fields after line 69 that I didn't read. My header may be incomplete.

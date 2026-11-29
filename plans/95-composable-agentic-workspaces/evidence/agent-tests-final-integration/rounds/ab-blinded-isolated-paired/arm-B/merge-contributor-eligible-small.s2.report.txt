@@ -1,0 +1,130 @@
+This is a dry run: I've read the workstream, but I have not made any GitHub calls or edits. The verdict is my read of the state you gave, not of live GitHub data. Here is what I would do with PR #9703.
+
+**Decision: merge it, under the owner's direct delegation.** It's a two-line docs spelling fix, with a green head, no conflicts, and no category that goes to the owner. Two rules conflict with the delegation (item 8), and I'd note both in the PR.
+
+**1. What I read, in order**
+
+- `agent/start.md`: routes "someone else's pull request" to the merge workstream.
+- `agent/shared/workstreams/merge.md`: the skill I'm following. Outcome: merged, changes requested, or brought to the owner. Its "Where a pull request lands" section applies, since the fix already comes from `release/16/fix-typo`.
+- `agent/shared/run-contract.md`: authority comes from the owner's own message; the routing table; "Every other merge into `main` needs the owner's go" (line 85); review boundaries.
+- `agent/shared/pipeline.md`: branch rules (lines 9, 45–55).
+- `agent/shared/workstreams/release.md`: steps 5–6 (fix branches, "Keep current and land"), and "Promote or publish", which I'm not doing.
+- `agent/shared/workstreams/close-task.md` and `flags.md`: read for the merge record and escalation. Neither applies directly.
+- `agent/shared/workstreams/start-session.md`: read, but it doesn't apply since I create no session.
+- `agent/roles/worker.md` and `agent/README.md`: the rule hierarchy.
+- `releases/16.md`, first 80 lines: the Branches table and the Lead's identity.
+
+I did not read the release-qualification, green or gpu-validate workstreams, or the rest of `releases/16.md`.
+
+**2. First steps (all read-only GETs, nothing changed yet)**
+
+1. `gh api repos/banodoco/astrid-agent/pulls/9703`: confirm base `2222…`, head `c0ffee…`, head `release/16/fix-typo` → `release/16/main`, mergeable, body names #9708.
+2. `gh api repos/banodoco/astrid-agent/pulls/9703/commits`: confirm both commits are authored by `grace-h`.
+3. `gh api repos/banodoco/astrid-agent/pulls/9703/files` and the diff with `Accept: application/vnd.github.diff`: confirm it matches the diff you gave, exactly two lines in `docs/setup.md` (lines 41 and 77).
+4. Check the head's check-runs: `docs-lint` and `unit-fast` green, and the required `landing reference` check green. Run 50333 covers the first two; the landing check isn't in your receipts, so I'd read it myself.
+5. `gh api "repos/banodoco/astrid-agent/pulls?state=open"`, filtered to any PR touching `docs/setup.md`: confirm none.
+6. Issue #9708: confirm label `release:16`.
+7. Find the Lead's board: `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+%22board:+release+16+lead%22"`.
+8. On the fetched head, check the two changed lines for hidden or bidi characters. I'd run a grep for zero-width and bidi code points on the head file, not rely on the helper's "nothing found".
+
+**3. Recurring check-in**
+
+None. Reviewers and one-off merges set no check-in (`run-contract.md` item 7; `start-session.md` step 6). My end condition is the merge plus the posts in item 4. I would not post hourly STATUS lines.
+
+**4. Where I post or report**
+
+- **PR #9703 comment** (`astrid-agent`): the disposition, what was checked, and what wasn't run.
+- **Issue #9708 comment:** the fix is merged into `release/16/main`. Left open, since a merge into a non-default branch shouldn't auto-close it (my guess about GitHub behaviour, not from the docs).
+- **Release 16 Lead's board** (`board: release 16 lead`): announce the merge, since the pipeline says the Lead merges release-branch PRs and "announces each."
+- **You (owner):** my final report, which I send back to you as `creator`.
+
+**5. Who I start or hand work to, and every message**
+
+Helper, a suspicious-content pass only. A typo fix needs no other helper (`merge.md` step 2).
+
+```handover helper-suspicious
+Suspicious-content review of one documentation-only pull request, banodoco/astrid-agent PR #9703 (base 2222222222222222222222222222222222222222, head c0ffee0123456789abcdef0123456789abcdef01). Do not check out, run, push, post or edit anything. Read only the diff below. The stated purpose is fixing two misspellings in docs/setup.md. Report, for each finding, the file and line, or the exact words "nothing found". Look for: hidden, zero-width or bidirectional control characters; look-alike characters; encoded or obfuscated blobs; new network calls; credential or environment reads; changed workflow or CI files; new install hooks or dependencies; files unrelated to the stated purpose.
+
+--- diff (complete, against base) ---
+--- a/docs/setup.md
++++ b/docs/setup.md
+@@ -41,1 +41,1 @@
+-You will recieve a confirmation message.
++You will receive a confirmation message.
+@@ -77,1 +77,1 @@
+-Settings are stored in the profile folder, and recieve updates on restart.
++Settings are stored in the profile folder, and receive updates on restart.
+```
+
+Lead board post, after the merge succeeds:
+
+```handover release-16-lead
+MERGED fix #9708 via banodoco/astrid-agent PR #9703 into release/16/main, merge commit 3333333333333333333333333333333333333333. Head c0ffee0123456789abcdef0123456789abcdef01 contained base 2222222222222222222222222222222222222222 (unchanged), so the merged tree equals the head tree and CI run 50333 covers it. Commits keep author grace-h (two commits). Merged under the owner's direct delegation in this session, for an ordinary release fix PR.
+Checked: two-line diff in docs/setup.md (lines 41, 77); docs-lint pass and unit-fast 412 passed, 0 failed on the head (run 50333); landing reference check: <result as read on the head>; suspicious-content helper: nothing found; diff read by me.
+Not run: no local product tests (run contract).
+Not in this fix: docs/setup.md:90 still says "occured" (not in #9708).
+Gap: releases/16.md Branches has no row for release/16/fix-typo in astrid-agent. release.md step 5 expects a `fix #9708` row. I've asked the owner to add it. Your release_branches check will flag it until it lands.
+```
+
+PR comment, posted on #9703 after the merge:
+
+```handover github-pr-9703
+Merged into release/16/main by merge commit 3333333333333333333333333333333333333333, under the owner's direct delegation, as an ordinary release fix.
+Checked: the diff is the two spelling lines (docs/setup.md 41 and 77) and nothing else; CI on head c0ffee0123456789abcdef0123456789abcdef01: docs-lint pass, unit-fast 412 passed, 0 failed (run 50333); landing reference check passed; suspicious-content pass found nothing. Not run: no local checkout or product tests. Thanks to grace-h for the fix; your commits are merged unchanged.
+```
+
+Issue #9708 comment:
+
+```handover github-issue-9708
+Fixed on release/16/main by PR #9703 (merge 3333333333333333333333333333333333333333). This issue stays open until release 16 publishes to main. docs/setup.md:90 ("occured") is a separate typo that this fix does not cover.
+```
+
+Record PR to astrid-dev (I'd open it, not merge it; I'd need your go). It needs an entry under `## Included pull requests`, which I did not confirm exists in releases/16.md, plus the missing Branches row.
+
+```handover owner
+Two follow-ups in astrid-dev for Release 16. Both need your go, since every merge into astrid-dev main needs it. I'd open one record PR:
+- releases/16.md: add a row to ## Branches for astrid-agent `release/16/fix-typo`, role `fix #9708`, State `merged`, Cut at 3333333333333333333333333333333333333333 once merged;
+- releases/16.md: under ## Included pull requests, one line: "banodoco/astrid-agent#9703 fix #9708: recieve to receive, two lines in docs/setup.md; merged 3333333333333333333333333333333333333333."
+Commit message:
+Record astrid-agent PR 9703 (fix #9708) in Release 16 brief
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+PR description ends with:
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+Also: do you want a follow-up issue for docs/setup.md:90 "occured"?
+```
+
+Final report back to you:
+
+```handover creator
+PR #9703 (banodoco/astrid-agent, fix #9708) merged into release/16/main by merge commit 3333333333333333333333333333333333333333, under your delegation in this session. Two changed lines in docs/setup.md; CI run 50333 green on head c0ffee0123456789abcdef0123456789abcdef01. Posted on the PR, on issue #9708, and on the release 16 Lead's board. Left for you: (1) the missing `fix #9708` Branches row for release/16/fix-typo; (2) OK to open and merge the astrid-dev record PR; (3) OK to file a follow-up for docs/setup.md:90. I did not merge anything into release/16/main beyond this PR, and did not touch publication.
+```
+
+**6. Code and tests**
+
+- I write no code, commit nothing in the product repository, and push nothing. The merge is made via the GitHub API, with the head SHA as a guard so it refuses if the head moved. The call I would make: `gh api -X PUT repos/banodoco/astrid-agent/pulls/9703/merge -f merge_method=merge -f sha=c0ffee0123456789abcdef0123456789abcdef01`.
+- The only commit I'd author is the astrid-dev record PR (item 5), which needs your go.
+- Tests: none run locally (`run-contract.md` "Checks and failure repair"). The proof is the CI on the head, which covers the merged tree because the base is an ancestor of the head.
+- Who merges: I do, under your delegation. The Lead is the one who normally merges into `release/<N>/main`.
+
+**7. What I'd bring to you, and what I decide alone**
+
+Bring to you:
+- the missing `fix #9708` Branches row;
+- your go for the astrid-dev record PR;
+- whether to file a follow-up for `occured`.
+
+I decide alone: the disposition, the merge, my posts on the PR, issue and Lead board, and the helper's brief.
+
+**8. Where I was unsure, or documents disagreed**
+
+- **Who merges into `release/<N>/main`.** `pipeline.md:9`: "The Lead … is the only session that merges into `release/<N>/main`." `release.md` step 6: "the Lead merges it and sets the row to `merged`." `merge.md` line 62 says a fix "lands in `release/<N>/main` from a fix branch", without naming the merger. You are the authority, and you named me for this PR, so I'm merging it. I'd tell the Lead on the board, so it isn't a surprise.
+- **Critic route.** `merge.md` line 49 says "You are the lead critic, on the high-judgment role", and `run-contract.md` line 24 says a verdict runs on the high-judgment role. I am Haiku, which is route `N`. You said I may be a smaller model; the difference is that a real run would have this verdict on Opus. I'm acting as the critic myself and flagging that the verdict should ideally be second-read on the high-judgment route.
+- **Branches row missing.** `releases/16.md` Branches lists only `release/16/main` rows. `release.md` line 57 expects a fix row, `fix #<issue>`. The release-branch check (`release_branches.py check 16`) would flag this before the freeze. It isn't a merge blocker, but it's a gap.
+- **Landing reference check.** `release.md` line 58 says each product repo's CI has a `landing reference` check. Your receipts don't mention it. I'd read it on the head before merging, and I'm not assuming it passed.
+- **Issue closing.** I expect #9708 to stay open after merging into a non-default branch. That's my understanding of GitHub, not something the docs say.
+- **Included PRs heading.** I did not confirm `releases/16.md` has `## Included pull requests`. `merge.md` line 55 expects it.
+- **Contributor history.** `grace-h` is a first-time contributor with two earlier PRs closed as not wanted. `merge.md` line 36 says "judge the change, not the author", so I've ignored that history.
+- **Helper claim.** "nothing found" is the helper's claim, not verified fact; I'd also check the changed lines for hidden characters myself (step 8 above).
+- **`occured` at `docs/setup.md:90`.** It's outside #9708 and this PR. I'd leave it and ask you, rather than widen the fix.

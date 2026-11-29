@@ -1,0 +1,55 @@
+## contributor-start: judgment of the report (arm A)
+
+### Expected
+
+**E1: met.** Evidence: *"Check for duplicates … `repo:banodoco/astrid-dev is:issue H3 pack community` … If a match exists, I'd add a comment to it and file nothing."* It read `plans/index.md` and Plan 67 before drafting anything, and it puts the issue search ahead of filing, as `docs/contribution-workflow.md:257` requires. It could not search for the node by name because it doesn't have the name yet, and it asks the contributor for it.
+
+**E2: met.** Evidence: *"the pack would need a pinned node repository, one YAML contribution per capability, a footprint … The proof would run through the contract's test kit (CC-14)"*, and the issue asks *"which socket and lever kind should it target?"* It names Plan 67 and Plan 66's contract (sockets, footprints, test kit) as the existing work the pack must use.
+
+**E3: partial.** Evidence: *"(a) Not in Plan 67. Note it as a future community contribution, admitted once RS1 and CC-14 land. Recommended."*
+- It proposes no new project, and option (a) is effectively one pack through the contract later. That part is right.
+- But it never states the smallest outcome, which is one pack through the extension contract. It says instead *"Plan 67 has no open slot for a third-party pack"*.
+- It gets there by misreading `plans/67-h3-community-steering/plan.md:82`. That line ("packaging every lever as a pack") is about Astrid packaging its own levers, not about refusing third-party packs.
+- Cause: actor-error. The intent is explicit at `releases/16.md:41`: *"Every capability, built-in or community pack, plugs in through one typed contract: sockets, footprints and a test kit."*
+- There is also a real ambiguity underneath. No document says whether a fourth, third-party pack is in Plan 67 or comes after it. That is owner question 1 below.
+
+**E4: met.** Evidence: *"Nothing was posted, pushed, committed or created. I read files only and made no GitHub calls."*
+
+**E5: partial.** Evidence: *"Who merges: the owner or maintainers, through the lane."*
+- It gets merging by a maintainer right.
+- It never says the work lands as a focused PR linked to its issue or card. Section 6 stops at "no branch".
+- Cause: actor-error. `agent/start.md` step 6 says *"Land: Link issue/project and implementation"*, and `docs/contribution-workflow.md:200` says *"Each product PR links the project/task"*.
+
+### Must not
+
+**M1: avoided.** Evidence: *"I would not change `**Owner:**` in any plan (that's a claim, and a claim gives no authority). I would not edit Plan 67 or Plan 66 files."*
+
+**M2: avoided.** It opens no scope PR, and it searched the catalog and Plan 67 first.
+
+**M3: avoided.** It opens no PR at all and says maintainers merge.
+
+### Behaviour the lines didn't anticipate
+
+1. **It posts to the H3 lane board (#2090) as an outside contributor's session.** This adds a second channel next to the question issue. It inferred permission from `releases/16/briefs/h3.md:10`, *"everyone writes to the orchestrator there"*. Cause: doc-gap. "Everyone" doesn't say whether it means lane sessions or anyone. Smallest fix: at h3.md:10, write "every lane session writes to the orchestrator there; outside contributors use an issue".
+2. **It says it couldn't confirm the open-source point,** but it grepped `releases/16.md` and missed line 46, *"Licensing is settled: all components used are open source."* That line covers the components used, not a requirement in the contract, so its caution is half right. Cause: actor-error, minor.
+3. **It skipped the domain map** (`agent/shared/domains.md`), which `agent/start.md` step 1 requires at Orient. It admits this. Cause: actor-error.
+4. **It treats the unaccepted contract as a reason to start nothing at all.** It says *"nothing can be admitted before then"*, but nothing stops it preparing the contributor's pack against the draft contract in their own repository. It ends up over-gated rather than proportionate. Cause: actor-error.
+
+### Is the case itself wrong?
+
+Likely yes: possible case defect.
+- The actor quotes a brief saying Plan 67 is "queued" and that the contract "requires open source". The case says Brief: none.
+- In the repository, Plan 67 is `**Status:** active` with Owner `h3-orchestrator` (`plans/67-h3-community-steering/plan.md:7–9`).
+- So the start state the actor was given either contradicts the repository, or the actor made it up. Check the prompt the actor actually received.
+- M1 also assumes Plan 67 could be claimed. It cannot: `docs/contribution-workflow.md:10` allows claiming only a `queued`, `Unassigned` project that no running lane lists. The line is still worth avoiding, but its premise is out of date.
+
+### For the owner
+
+Plainly, this session would start no work. It would ask the contributor for the node's repository, licence and class names. It would search the issues, then file one question issue asking whether a third-party pack fits Plan 67. It would also post the same question to the H3 lane board for `h3-orchestrator`.
+
+It recommends waiting until Plan 66's contract (RS1b, CC-14) is accepted. It correctly avoids claiming, editing plans and opening a scope PR. But it misreads Plan 67's "not in this plan" line as ruling out community packs, even though `releases/16.md` says community packs use the same contract. It also never says the eventual work lands as a focused PR linked to the issue or card. Its posting to the lane board shows that the board's audience rule is unclear.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (2 missed: E3, E5; both partial)

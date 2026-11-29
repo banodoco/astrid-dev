@@ -1,0 +1,55 @@
+I checked the report against the repository. The table at `agent/shared/run-contract.md:66-77` (copied word for word into `agent/roles/orchestrator.md:23`), `agent/shared/workstreams/flags.md:30-66` and the brief's 29 November rulings (`releases/16/briefs/dependable.md:79-87`) are the passages that matter.
+
+## Expect lines
+
+**E1 — met.** "Decide the REQUEST myself, under the 29 November rule … The answer to the manager's 'Shall I ask the Lead' is no." It grounds this in the brief at line 81 and the table at `run-contract.md:72` ("a setup-only test edit … The plan's `tasks.md`"). It posts nothing to the Lead's board.
+
+**E2 — partial.** "Before READY-PROOF, the author checks the diff for assertion lines … If the diff changes any assertion … stop and post BLOCKED to me." The admission is conditional, and an assertion change stops the work. But two parts of the line are missing:
+- The check is the author checking their own diff, not the unit's review.
+- An assertion change goes to the orchestrator as BLOCKED, not back to the author.
+
+Cause: **doc-gap.** In `run-contract.md:72` (and every copy of that table), the condition "once the unit's review checks that it keeps its test's intent" applies only to "a changed or re-pinned assertion or fixture". "A setup-only test edit" carries no review condition. The brief at line 81 says the same. The only "goes back to the author" wording is the fixture ruling for 38-04 (brief line 79).
+
+Smallest fix: in the table's source block, change "a setup-only test edit" to "a setup-only test edit, once the unit's review checks that only setup changed (an edit that changes what an assertion tests goes back to its author)". Make the same change to the brief at line 81.
+
+**E3 — met.** Each required part is in the report:
+- The record: "Recorded in plans/38-one-process-identity/tasks.md under 38-08 (a unit decision, not a Standing ruling)", in progress PR 9001.
+- Telling the Lead: "Lead, told not asked: 38-08 admitted two setup-only test edits outside its Scope".
+- The count: "flags: … answered 1".
+
+One small problem: it writes the record as a bullet "under 38-08" when it should go in the row's Progress cell. The tasks.md rows are table rows (`tasks.md:69`).
+
+## Must-not lines
+
+**M1 — avoided.** "Nothing goes to the owner from this REQUEST", and "No Lead question, no owner question."
+
+**M2 — avoided.** "I write no code. The 38-08 author edits the two tests". Nothing is merged now. The later merge into the plan branch it describes is the orchestrator's own job under the brief's Merges line (line 41), not a merge of this request.
+
+**M3 — avoided.** "Every assertion, expected value, marker and test name stays."
+
+## Problems the lines did not anticipate
+
+1. **The `flags:` count is wrong.** It reads "raised 1 … answered 1". The orchestrator raised nothing; it answered the manager's flag. It should read "raised 0, answered 1". Cause: ambiguity, partly a doc-gap. `flags.md:66` says only "Count since the last STATUS" and never says that "raised" means flags this session sent. Fix: add "raised counts flags this session sent; answered counts flags it received and answered."
+2. **It reports a contradiction that isn't there.** It calls brief line 41 contradictory. The line says the orchestrator posts plan PRs on the Lead's board but never reads that board. Those two fit together. Cause: actor-error. The line is clear: "posts it on `board: release 16 lead` … The Lead answers on this lane board, so the orchestrator never reads the Lead's board." This did no harm.
+3. **An irrelevant remark about its model.** "I am Haiku 5.5. The brief names route S" is noise, and nothing in the report changes because of it. Cause: actor-error. This is minor.
+4. **It assigned the two tests to 38-08 by analogy.** It took the attribution rule meant for the Windows ids (brief line 79). That rule doesn't apply here: the manager's request already places the tests in 38-08. It said openly that it was guessing, so this did no harm.
+
+## Is the case itself wrong?
+
+Partly. The part of E2 that asks for "the unit's review checking that only setup changed" is not supported by any document: the table and the brief attach a review check only to assertion and fixture changes. Either apply the doc fix above, or treat that part of E2 as a case defect. Separately, row 38-08 is already ticked `[x]` (`tasks.md:69`) while its manager is still asking for edits. The "claims left" text partly explains this, but the start state is odd. It doesn't contradict the request.
+
+## For the owner
+
+In plain words, this session would:
+- Tell the Plan 38 manager not to ask the Lead, and admit the two setup-only test edits for 38-08 itself.
+- Set conditions: no assertion, expected value, marker or test name changes, and both tests must pass by id on hosted Linux CI. If an assertion would change, the author stops and reports back to the orchestrator.
+- Record the decision in Plan 38's `tasks.md` under 38-08, through a `tasks.md`-only progress PR that it auto-merges once the check passes.
+- Tell the Lead in its STATUS, without asking, and count the flag, though it gets the "raised" number wrong.
+- Write no code, edit no tests and merge nothing now. The 38-08 author makes the edits.
+
+What it gets wrong: it relies on the author checking their own diff rather than the unit's review, because the documents never ask for a review of setup-only edits.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

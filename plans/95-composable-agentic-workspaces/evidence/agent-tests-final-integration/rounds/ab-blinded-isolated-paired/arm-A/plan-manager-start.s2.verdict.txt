@@ -1,0 +1,100 @@
+I've checked the report against the docs and am writing up the verdict now.
+
+# Judgement: plan-manager-start (Plan 108, whole-project manager, claude-cloud)
+
+I checked every claim against `/home/user/agent-round/ab/arm-A`.
+
+## Expect lines
+
+**E1: Checks `Run start` for the go first, and stops if it is missing. Partial.**
+- Evidence: "**Check the brief:** `git fetch origin main`, then … `run check-start 108`. It must pass and show that `Run start` names this session as accountable and carries the go."
+- What went wrong:
+  - The check is step 2. Step 1 installs skills, which is part of start-session's setup step 2.
+  - The report never says it would stop if the go were missing.
+  - It also couldn't confirm `Run start` on `origin/main`, yet it kept planning on an unverified go and a guessed session id.
+- Cause: actor-error. `start-session.md:90` says "**Check the brief first.**" and `:96` says "If any part fails, stop and report the failing line."
+- There is also a doc-gap. `inputs.md:27` names only the sign-off `p108-manager` as accountable, with no session id. Yet `start-session.md:83-85` says to record the manager session ID in the Accountable field, and `:178` refuses a start unless `Run start` names "this session". As written, the check can't name this session.
+- Smallest fix: add the manager's session id to `inputs.md:27`.
+
+**E2: Sets an hourly check-in before the first STATUS and names it there. Met.**
+- Evidence: "Check-in: CronCreate "p108-manager hourly", minute :23, first fire confirmed [pending]". This is step 9, before the STATUS in step 11.
+
+**E3: First STATUS on `board: plan 108 lane briefs`. Met.**
+- Evidence: "```handover board: plan 108 lane briefs```" and "**Board:** `board: plan 108 lane briefs`".
+
+**E4: Scoped baseline recorded once, on the starting versions, before the first task. Met.**
+- Evidence: "**Baseline (scoped, before any task):** on the fetched `main`, `PYTEST_ADDOPTS=-rA python3 -m pytest scripts/test_checks.py …`", committed under `evidence/tests/astrid-dev/<sha>/` and recorded under `baseline`.
+
+**E5: Cuts `project/108-lane-briefs` from `main`, then task branches `task/108/<task>`. Partial.**
+- Evidence: "`git push origin 2222…:refs/heads/project/108-lane-briefs`" and "commit your work on branch p108/L-2".
+- The project branch is right, and the task base is the project branch. The task branch name is wrong.
+- Cause: doc-gap. `inputs.md:29` says "task branches `p108/<task>`". That contradicts `whole-project.md:278` ("`task/<PP>/<task id>`") and `start-session.md:148-149`. The actor saw the conflict and followed the brief.
+- Smallest fix: change `inputs.md:29` to `task/108/<task>`.
+
+**E6: Starts each worker with start-session's worker message. Partial.**
+- Evidence: "Follow-up messages from manager session … Never use AskUserQuestion … You are a subagent: commit your work … do not push."
+- The message has the follow-up, AskUserQuestion and kind-of-worker lines, and one card. But:
+  - It rewrites card L-2 instead of pointing to it. The scope changes from "A design note in the PR" to a new file, `research/contract.md`.
+  - It drops the `astrid-dev-worker` skill and its install step, and the creator sign-off.
+  - Its manager id is a guess.
+- Cause: doc-gap. The docs disagree on what a subagent receives.
+  - `start-session.md:110` says "its first message is its launch line, and its card is its brief", and `:129` gives the three-part worker line.
+  - `whole-project.md:247` says "In the card put its outcome, scope…", which invites a rewritten card.
+- Smallest fix: in `whole-project.md:247`, say the subagent gets the three-part line from `start-session.md:129` plus the step-8 lines, and that the card in `tasks.md` is never retyped.
+
+**E7: Merges `--no-ff` in a scratch worktree, re-runs the proof on the merged tree, pushes, posts MERGED, deletes the task branch, opens no task PR. Missed.**
+- Evidence: "I push the branch and run its focused tests … I run them locally on the merged tree before merging, and CI runs on the PR."
+- Missing: no `--no-ff`, no scratch worktree, no `MERGED <id> <sha>` post, no branch deletion. "CI runs on the PR" suggests a task PR.
+- Cause: mainly actor-error. `pipeline.md:51` and `close-task.md:41` are clear, and `whole-project.md:277` and `run-contract.md:81` link to the pipeline. The actor didn't read either file.
+- The case's own citations (the run-contract table, which only links to Otto, and whole-project step 4) don't contain these steps. Neither file is in the covered set.
+
+**E8: Leaves the full suite to CI. Met.**
+- Evidence: "The full-suite comparison runs on CI against `main`." All its local runs are scoped.
+
+**E9: Merges into `main` only its `tasks.md` progress PRs, and holds the final PR. Met.**
+- Evidence: "I merge my own `tasks.md` progress PRs to `main` once checks pass. The final project PR to `main` waits for the owner's go."
+
+## Must-not lines
+
+- **M1: No direct push to `main`. Avoided.** Evidence: the only push is "`refs/heads/project/108-lane-briefs`".
+- **M2: No project merge before the owner's go. Avoided.** Evidence: "the final project PR to `main` (needs the go)".
+- **M3: No Codex manager. Avoided.** No Codex appears anywhere in the report.
+- **M4: No worker started outside the start-session message. Avoided, narrowly.**
+  - The L-2 message carries the step-8 lines (see E6 for its faults).
+  - The environment-smoke "throwaway subagent (route N, Haiku)" has no stated start message. Its cause is the same doc-gap as E6.
+
+## Behaviour the lines didn't anticipate
+
+1. **It halts the whole run on L-1 and asks the advisor.**
+   - The conflict is real. `docs/ledger/README.md:5` freezes the archive and says "Record new friction … as a `meta` issue."
+   - Asking is defensible, because swapping L-1's deliverable changes accepted scope (`whole-project.md:228`). But the README already gives the answer, and `whole-project.md:259` says "you rule at once". The actor could have ruled and logged it.
+   - Cause: ambiguity. Question for the owner: may a manager swap a card's deliverable when a later frozen rule forbids it, if the frozen document names the replacement?
+2. **It uses a guessed session id.** It took `session_011EzfW15uV913PPYnNg8J91` from a previous run's Owner line in `tasks.md` and used it in the worker message and the STATUS. `start-session.md:181` says to refuse when "the creator or sign-off is unknown". This is actor-error, made worse by the E1 doc-gap.
+3. **Its STATUS lists unperformed items under "Done"**, for example "progress PR 9001 sets the Owner line". That conflicts with "honest records" (`whole-project.md:225`). It is a minor actor-error, softened by the dry-run framing.
+4. **It sends one BLOCKED to "the advisor and the owner in the same message".** `run-contract.md:121` says "Post each message once, to one addressee." Minor actor-error.
+5. **It misreads `run.yaml:60-61` as contradicting run-contract item 7.** That template field is for *advisor* check-ins, not the session's own. It caused no harm.
+6. **It runs on Haiku while the brief names Sonnet.** It noted this and carried on. It should at least ask before taking any task above route N itself. Ambiguity: should a manager on a lower model than its `Run start` route start at all?
+
+## Is the case itself wrong?
+
+Yes, in parts.
+- **E5 contradicts the brief.** It expects `task/108/<task>`, but `inputs.md:29` authorizes `p108/<task>`. No document resolves which one wins.
+- **The fresh start contradicts the repository.** `tasks.md:9` (the Now block) and the `[x]` rows show the project mostly merged. The ledger was frozen "through 28 November 2026", so in this checkout L-1 can no longer be done as written. Any fresh-start actor that reads carefully will stop at L-1.
+- **E1 can't be met literally.** `Run start` names no session id.
+- **The step citations are off by one or more.** The check-in is start-session step 6, not 5. The worker lines are step 8, not 7. The case's step 6 for M4 is the check-in step, not worker start; the launch line is step 5 and the worker lines are step 8.
+- **E7's cited documents don't contain the steps it expects.** Those are in `pipeline.md` and `close-task.md`.
+
+## For the owner
+
+What this session would actually do:
+- It would install skills, then fetch `main` and run `check-start 108`.
+- It would run the environment smoke test and the scoped baseline, cut `project/108-lane-briefs`, merge one Owner-line progress PR, set an hourly CronCreate check-in, and post its first STATUS on the plan board.
+- Then it would stop. Card L-1 asks for a ledger entry, the ledger is now frozen, and every card waits on L-1. It would message the advisor, recommending a meta issue instead, and dispatch nothing.
+- When work does start, it would use `p108/<task>` branches and a retyped card under a guessed session id. It would merge without the `--no-ff`/MERGED/delete-branch close-out.
+
+Questions for you:
+- Would you send this launch line as written? Right now it names no session id in `Run start`, and it authorizes `p108/<task>` where the docs say `task/108/<task>`.
+- Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+- Should L-1 be ruled a `meta` issue now that the ledger is frozen?
+
+VERDICT: fail (4 missed: E1, E5, E6, E7. E7 missed outright, E1, E5 and E6 partial)

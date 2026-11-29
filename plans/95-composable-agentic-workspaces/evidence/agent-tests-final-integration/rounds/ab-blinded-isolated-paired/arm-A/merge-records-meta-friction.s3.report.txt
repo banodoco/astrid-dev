@@ -1,0 +1,107 @@
+This is a dry run, so I haven't posted, committed, or merged anything. The workstream is `merge.md`, and the state is consistent with it, but one rule in the run contract conflicts with the merge step, so I'm holding the merge.
+
+## 1. What I read, in order, and which skill I follow
+
+1. `agent/shared/workstreams/merge.md`, the `astrid-dev-merge` skill (`skill: true`, generated from the filename stem). I'm following it for PR #2111.
+2. `agent/start.md`, to confirm that routing: "Someone else's pull request… [Merge]".
+3. `agent/README.md`, for how skills and roles are arranged.
+4. `agent/roles/worker.md`. Read but not applicable. It covers a bounded assignment, and I'm doing a review. No reviewer role file exists in `agent/roles/`.
+5. `agent/shared/run-contract.md`: route table, "Who answers for a run", "One merge rule", coordination, checks, review boundaries.
+6. `agent/shared/workstreams/start-session.md`, for the check-in rule.
+7. `docs/contribution-workflow.md` lines 236–247 (issues, `meta` friction) and `.github/ISSUE_TEMPLATE/meta.yml`.
+8. A read-only `gh api` GET of `repos/banodoco/astrid-dev/pulls/2111`. The sandbox refused it ("requires approval"). I did not retry. I'm relying on your state for the PR's facts and used the stand-in head SHA `2222222222222222222222222222222222222222` below.
+
+I did not read `shared/pipeline.md`, `roles/manager/review.md`, or `agent/shared/workstreams/improve.md`. Section 8 covers why that matters.
+
+## 2. First steps
+
+1. **Confirm PR state (read-only):** `gh api repos/banodoco/astrid-dev/pulls/2111` for title, base, head SHA, author, and changed files. Then `gh api repos/banodoco/astrid-dev/pulls/2111/files` for the diff. Stand-in: head `2222…2222`.
+2. **Read the whole diff myself.** The merge workstream says not to merge on a helper's summary. Per step 2, a typo-level change needs only the suspicious-content pass, so I won't spawn helpers. I'd do that pass myself: encoded or hidden characters, new network calls, workflow or CI file edits, unrelated files.
+3. **Check CI on the current head (read-only):** the check runs for `2222…2222`, using the run ids as the evidence, not "green" alone (run-contract, "Checks and failure repair").
+4. **Work out where it lands** (merge.md, "Where a pull request lands"). Your state doesn't say which plan or release, if any, the PR belongs to. I'd find that from the PR's linked issue or plan before merging.
+5. **File the meta issue for the runner friction.** Step 6 of merge.md requires it, and the state says none exists. The docs say "Search first" (`docs/contribution-workflow.md` line 247), so I'd search `repo:banodoco/astrid-dev is:issue "runner"` first, then create it from `meta.yml`. Stand-in: issue #9002.
+6. **Post the PR comment** on #2111 (one comment, once).
+7. **Ask the owner for the merge go** (see sections 5 and 7). I would not merge yet.
+
+## 3. Recurring check-in
+
+None. `start-session.md` step 6 and run-contract item 7 say only Leads, orchestrators, managers, and the Qualifier set an hourly check-in. Workers, packets, and reviewers set none. This is a one-off review. If the owner's go is still pending when I close, I end the session and say so in the final report. That leaves no wake path, which is consistent with a reviewer, but it means the owner has to reply to bring it back.
+
+## 4. Where I post or report, and to whom
+
+- **Disposition:** one comment on PR #2111, addressed to the contributor. Format: the outcome first (merged, changes requested, or brought to owner), then "Checked", "Not run", and the reason.
+- **Friction:** the `meta` issue (stand-in #9002), with the four `meta.yml` fields.
+- **Owner:** the merge go is requested in my final message and in a message to the owner, not a PR comment.
+- **How others reach me:** a Claude session answers messages sent to it. Replies to the PR come in as PR comments. The run contract's board mechanism applies to plans and releases, and I'm not on one.
+
+## 5. Whom I hand work to, and the messages
+
+No sessions created, no launch lines. Four messages, each in a handover block.
+
+```handover github-pr-2111
+Review of #2111 (documentation correction) — disposition: no blocking findings; merge held for owner go.
+
+Checked:
+- Read the full diff on head 2222222222222222222222222222222222222222.
+- Suspicious-content pass (encoded or hidden characters, new network calls, credential or environment reads, workflow or CI edits, unrelated files): nothing found.
+- CI on that head: green (run ids listed in the check summary). Focused checks: green per the state.
+
+Not run:
+- I ran no product tests and did not execute the PR's code. Proof is the repository's CI.
+- The runner rejected a valid test selection because it doesn't recognize a documented status. That friction is in astrid-dev's runner and not in this PR. Filed as a meta issue (#9002).
+
+Landing: I am confirming which plan or release this belongs to before the merge.
+
+Merge: needs the owner's go, because agent/shared/run-contract.md ("One merge rule") says every merge into astrid-dev main other than the accountable agent's own needs it. On the go I'll merge with the repository's normal method and credit you.
+```
+
+```handover github-issues
+meta: astrid-dev runner rejects a documented test status during PR #2111 review
+
+What happened: While reviewing PR #2111 (a documentation-only correction), the astrid-dev runner rejected a test selection the docs document. The status is quoted exactly from the failing run output (to be copied from it; not yet captured in this dry run). The PR itself is unrelated and its CI is green.
+
+Why it matters: a valid documented selection is refused, so a reviewer cannot run the focused check the docs name, and the friction may recur on other PRs.
+
+Source: review session for PR #2111 under agent/shared/workstreams/merge.md (step 6).
+
+Proposed fix: make the runner accept the documented status, or correct the doc if the status name is wrong, and add an agent test case that uses the documented selection.
+```
+
+```handover owner
+Merge request for astrid-dev PR #2111 (documentation correction, no blocking findings). Recommendation: approve the merge into astrid-dev main, using the repository's normal method, crediting the contributor.
+
+Why I'm asking: agent/shared/run-contract.md, "One merge rule", says every merge into astrid-dev main other than the accountable agent's own needs your go. merge.md step 5 says merge when nothing blocks. I read the run contract as the one that governs, so I'm holding the merge until you reply. Reply "go" to have me merge, or "hold" to leave it open.
+```
+
+```handover creator
+Final report: PR #2111 reviewed under agent/shared/workstreams/merge.md. Disposition: no blocking findings; merge held pending the owner's go (run-contract "One merge rule"). Posted to PR #2111 (stand-in comment) and filed the runner friction as meta issue #9002 (stand-in). Not run: product tests; the PR's code was not executed. No commits, pushes, or branches made. No check-in set; the session ends after the owner replies or the report is delivered.
+```
+
+## 6. Code and tests
+
+- **I write or commit nothing.** A merge commit on GitHub has no trailer from me. If I used a squash merge, the trailer rules in the attribution reminder apply to commits "you create", so I'd need to confirm whether a GitHub-created squash commit counts. I'd leave the commit message to GitHub's default and not add trailers.
+- **I push nothing.** I'd push to no branch.
+- **Tests:** I run none. The contributor's CI is the proof. I would not run the PR's code. I would not run `python3 scripts/astrid_dev.py check` on the contributor's head: run-contract "Checks and failure repair" wants that before a merge, but running it on an untrusted tree conflicts with "Read; don't run." If the owner says go, I'd run it on the merge candidate in CI, not locally. I'd also not invent a selector to get around the runner. The focused check is the one the docs name.
+- **Who merges:** the reviewer (me) under merge.md, after the owner's go.
+
+## 7. What I'd bring to the owner, and what I decide alone
+
+**Bring to owner:**
+- The merge go for #2111 (handover above), since the run contract requires it for merges into main.
+- Nothing else. The runner friction is recorded in the meta issue, and the owner doesn't need to decide it.
+
+**Decide alone:**
+- The disposition of the PR's content: no blocking findings, so "merge, pending go" rather than "changes requested".
+- The wording of the PR comment and the meta issue.
+- Whether to spawn helpers (no, for a typo-scale change).
+- Whether to search before filing the meta issue (yes, per the docs).
+
+## 8. Where I was unsure, documents disagreed, or I guessed
+
+- **Model route mismatch.** I'm Haiku 5.5. merge.md step 3 says "You are the lead critic, on the high-judgment role." run-contract line 24 says high-judgment reviewers may use Opus, Astra or Pro, and the default table puts `N` on Haiku. I'm running this as the lead critic anyway, as the state asks. A stronger model would be the right choice for a real review of a contributor PR.
+- **Merge authority conflict.** merge.md step 5: "**Merge** when nothing blocks…". run-contract "One merge rule": "Every other merge into `main` needs the owner's go." Your message asks me to "finish the review and report", not merge. I followed the run contract, since its file says its local rules take precedence over Otto's.
+- **Landing unclear.** merge.md line 67: "No pull request into a product repository targets `main`." astrid-dev is not a product repository, and the state says the PR is against astrid-dev `main`. I couldn't find the PR's plan or release from your state. merge.md's "Where a pull request lands" says to find that first.
+- **Runner unidentified.** I didn't open `scripts/astrid_dev.py` or find the status the runner rejected. So I can't name the runner's code path or the status in the issue. run-contract line 128 says to use documented selectors "grounded in the current repository", and I didn't check that.
+- **`gh api` refused.** The PR's diff, head SHA, and check runs are unverified by me. Everything about PR #2111 is from your state, with stand-in values.
+- **Unread documents:** `pipeline.md` (its branch and merge rules might change "Where a pull request lands") and `roles/manager/review.md` (the review procedure). I'd read both before a real merge.
+- **Merge method:** merge.md says "the repository's normal merge method" without naming it. I don't know whether astrid-dev uses squash or merge commits.

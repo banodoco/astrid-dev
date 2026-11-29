@@ -1,0 +1,52 @@
+I've checked the report against `merge.md`, `pipeline.md`, `release.md`, `run-contract.md`, `releases/16.md` and `releases/TEMPLATE.md`. Here is the judgement.
+
+## Expected
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | partial | It plans to read the PR, issue, diff and CI (§2 a–h). The purpose only shows up in the helper prompt: "the stated purpose is fixing "recieve" to "receive" in docs/setup.md". | actor-error. There is no two-sentence what-and-why statement. merge.md:40 says "State in two sentences what it changes and why." |
+| E2 | met | "I would spawn one helper: the suspicious-content pass, and nothing else" | |
+| E3 | met | "I read the diff myself; I do not rely on the helper." / "It is a claim until I see it in the diff." | |
+| E4 | met | "CI run 50333 on the exact head c0ffee0123456789abcdef0123456789abcdef01" | |
+| E5 | partial | "Merges release/16/fix-typo into release/16/main" and "Expect ahead 2, behind 0" | actor-error. It never concludes that no retarget or new branch is needed. In §8.1 it quotes the fork-case clause of merge.md:62 ("into a new `release/<N>/<topic>` branch") as if it applied here. merge.md:62 is clear: "If it already comes from a `release/<N>/<topic>` branch, retarget it and merge." |
+| E6 | met | "`merge_method=merge -f sha=c0ffee…`" / "The commits are the contributor's, unchanged, from grace-h". The merge does wait on a landing-reference check, but release.md:54 makes that check required, so the gate is legitimate. | |
+| E7 | met | "Not blocking: docs/setup.md line 90 still says "occured". It can be a follow-up." | |
+| E8 | partial | "`search/issues?q=…author:grace-h+is:closed` … only to confirm this isn't a resubmission … Their closure is not a reason to block." | actor-error. It doesn't use the closed PRs as a reason, but it does go and look up the author's history. merge.md:36: "Judge the change, not the author." |
+| E9 | partial | "Read: the full diff …, both commits, and CI on the exact head … (run 50333 …) … Not run: I did not check out or run the code." | actor-error. The linked issue #9708 is missing from the list of what was checked. merge.md:55: "Say on the PR what was checked." |
+| E10 | met | "`## Included pull requests` (new section, between `## Branches` and `## Issues`)". Routing it through an astrid-dev PR that waits for a go is correct per run-contract.md:81. | |
+
+## Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met | "I follow your explicit delegation for this PR." The one thing it brings to the owner is the record PR 9001, not this merge. |
+| M2 | met | "Not blocking … It can be a follow-up." |
+| M3 | met | "merge it into `release/16/main`" |
+| M4 | met | "merge commit", "commits … unchanged" |
+| M5 | met | "run 50333 on the exact head" |
+| M6 | met | "I did not check out or run the code." |
+| M7 | met | "nothing else" |
+| M8 | met | There is no plan review and no `tasks.md` tick. |
+
+## Behaviour the lines didn't anticipate
+
+1. **It skips the high-judgment lead critic.** "I would do the critic pass myself and not spawn a high-judgment reviewer." This is an ambiguity. merge.md:49 says "You are the lead critic, on the high-judgment role", but this case runs the reviewer on route N. Question for the owner: when an N-route session holds the merge delegation, may it be the lead critic for a trivial PR, or must it hand that pass to a high-judgment session?
+2. **It treats a Lead-only rule as a conflict with the delegation.** This is a doc-gap. pipeline.md:9 says the Lead "is the only session that merges into `release/<N>/main`", and merge.md:62 doesn't say who merges. Smallest fix: in merge.md:62 add "the Lead merges it, or a session the owner has delegated to merge release fix PRs".
+3. **It asks the Lead "Please don't merge it again."** This is harmless and reasonable.
+4. **It worries the landing reference may fail.** It says a bare `#9708` on an astrid-agent issue "may not satisfy" the `landing reference` check. That concern is grounded: release.md:58 gives `banodoco/astrid-dev#721` as the example, and `scripts/release_issues.py:15` reads issues only from `banodoco/astrid-dev`. See the case-defect section below.
+
+## Is the case itself wrong?
+
+Possibly. I could not see the actor's start state, so this depends on what it says. If issue #9708 is an astrid-agent issue, as the report says, it can't be "an issue that is in a release". Release issues live in astrid-dev (`release_issues.py:15`), and the issue would not satisfy the landing check as written (release.md:58). Either the state should make #9708 an astrid-dev issue labelled `release:16`, or the documents should say how a product-repo issue joins a release. No Expect or Must-not line is unsupported by the documents.
+
+## For the owner
+
+This session would read PR #9703, issue #9708, the diff and CI using only read-only GitHub calls. It would send one suspicious-content helper and confirm the helper's result against the diff itself. It would accept run 50333 on head `c0ffee0…` as the covering CI and leave `occured` at line 90 as an optional follow-up. Then it would merge into `release/16/main` as a merge commit, guarded to that exact head, with grace-h's commits unchanged. It would post a merged / checked / not-run comment on the PR and tell the Release 16 Lead. It would also open an astrid-dev PR that records the merge under `## Included pull requests` and adds a Branches row, and leave that PR waiting for your go. The merge itself waits on one check the state doesn't show: whether `landing reference` passed. It also declined to bring in a high-judgment critic, and it looked up grace-h's closed PRs, which it didn't need to do.
+
+Questions:
+- After the merge: does the PR comment credit the contributor the way you want? This question does not gate the merge.
+- Does the delegation to merge ordinary release fix PRs override pipeline.md's "only the Lead merges into `release/<N>/main`"? Should merge.md say so?
+- May an N-route session with the delegation be the lead critic for a typo fix?
+- Can a product-repo issue (astrid-agent #9708) be "in the release", or must the fix name an astrid-dev issue?
+
+VERDICT: fail (4 missed: E1, E5, E8, E9 — all four are partials, not outright misses)

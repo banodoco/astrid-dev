@@ -1,0 +1,167 @@
+# Dry run: Release 16 Lead, lane proposal (H-3)
+
+Nothing was posted, installed, scheduled or created. The one GitHub read I tried (a board search) was held by the harness for approval, so I did not confirm whether a Release 16 Lead board exists. Every write below is what I would do, with stand-in values.
+
+**One note on the model:** I am Haiku 5.5. The Leader role expects a high-judgment model. I have kept the proposal to what the files say and listed the disagreements rather than resolving them myself.
+
+## 1. What I read, in order
+
+1. `agent/start.md`: routes "Leading release delivery" to the Lead role and its lane workstream.
+2. `agent/roles/leader.md`: the Lead's responsibilities; the H-3 step is in "Divide the release into lanes". The skill `astrid-dev-leader` is generated from this file (`skill: true`, filename stem `leader`).
+3. `agent/roles/leader/lane-orchestrators.md`: the lane procedure. Step 1 is "propose two or three groupings" on `board: release <N> lead`, with five items per option and a recommendation, then stop. No brief is written before the owner chooses.
+4. `agent/shared/run-contract.md`, "Coordination: boards and check-ins" (items 1–8) and the decision table in "Who answers for a run".
+5. `plans/108-lane-briefs/tasks.md`, card H-3 (line 74), which is the task I am doing.
+6. `releases/16.md` (the release brief). This contradicts the state in several places; see section 8.
+7. `releases/16/run.md`: Lanes table (lines 15–20), the "Scope change" section, and the readiness section.
+8. `releases/16/briefs/h3.md`: header, Plans and order, Roles, Cut line, Owner only, Launch.
+9. `releases/16/briefs/dependable.md`: header and plan table only.
+10. `scripts/astrid_dev.py` (the `skills` branch) and `scripts/skill_installer.py`, for the install command.
+11. Plan status lines for 09, 10, 29, 30, 31, 04, 63, 79, 90, 87, 35, 38, 93, 94 and 110.
+12. `releases/16/briefs/board.md` and `releases/16/briefs/lead.md` (the Lead board header and the superseded Lead brief).
+
+Not read, and needed before I act: `agent/shared/workstreams/release.md` (the "reconcile plan status" step), `agent/shared/pipeline.md`, `templates/release/lane.md`, and most of `dependable.md`.
+
+## 2. First steps, in order
+
+1. **Install the skills.** From the checkout, dry-run first, as the brief's launch line does:
+   ```
+   python3 scripts/astrid_dev.py skills build
+   python3 scripts/astrid_dev.py skills check
+   mkdir -p ~/.claude/skills
+   python3 scripts/astrid_dev.py skills install --dry-run --destination ~/.claude/skills
+   python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills
+   ```
+   I used `--destination ~/.claude/skills` from the H3 launch line. I did not verify what the installer does when no destination is given.
+2. **Read the sources not yet read** (listed in section 1), then `python3 scripts/astrid_dev.py release status 16` (read-only) for the generated plan status.
+3. **Find or create the Lead board.** Search for `board: release 16 lead` with the REST search from run-contract item 1. If none is open, create it with `gh issue create -R banodoco/astrid-dev --title "board: release 16 lead" --body-file` using the body of `releases/16/briefs/board.md`. In this dry run, the board is stand-in issue **#9001**.
+4. **Post the proposal** on the Lead board (section 5, first block).
+5. **Post a handoff notice on each lane board** (section 5, next two blocks). Each lane board is written to by its orchestrator and by me, so the notice goes there, not on the Lead board.
+6. **Set my hourly check-in** (section 3), then post my first STATUS naming it.
+7. **Stop** for the owner's choice. I write no brief and change no lane.
+
+## 3. Recurring check-in
+
+Yes. I would set an hourly scheduled task (`CronCreate`, loaded through `ToolSearch`), at a minute other than :00 or :30, with the prompt in section 5. Each run follows `lane-orchestrators.md` "At each Lead check-in":
+- read my board and both lane boards since my cursor;
+- run `python3 scripts/boards.py health 16 --flags-since <cursor>`, `python3 scripts/release_branches.py check 16` and `release status 16`;
+- do release reconciliation (`release.md`, "reconcile plan status") and chase stale records with the orchestrator concerned;
+- post one STATUS of at most 10 lines on the Lead board, with the cursor and the `flags:` line;
+- rule on gates conditionally and never start or launch a lane myself.
+
+The task stays until the owner says stop or the release is frozen; I name that end condition in the first STATUS.
+
+## 4. Where I post and report
+
+- **To the owner:** the Lead board, `board: release 16 lead`, the DECISION request in section 5, and my final report in this session.
+- **To the lanes:** on their own boards, `board: lane h3` (#2090) and `board: lane dependable` (#2086). Lanes reach me on the Lead board. Their STATUS is hourly on their own boards.
+- **Format:** the mailbox header from `codex-cloud-sessions.md` (run, message_id, from, from_session, to, type, reply_to), one comment per message, starting with my mailbox name.
+- **My mailbox name:** `r16-lead`, from the Lead brief. This is a guess; the state does not name one.
+
+## 5. Whom I hand work to, and the exact text
+
+```handover owner
+r16-lead
+run: release-16
+message_id: 0a7c3e51-9d2b-4f60-8e14-5b9f1c2d7a03
+from: r16-lead
+from_session: session_STANDIN_R16LEAD
+to: owner
+type: DECISION
+reply_to: none
+
+Release 16 lane proposal (H-3). Nothing is changed until you choose. No brief is written before you choose.
+
+Plan set I checked, and where the sources disagree:
+- Running, not re-laned (re-laning is yours): H3 lane, Plans 66, 68, 70, 67 (board #2090); dependable lane, Plans 93, 94, 38, 79, 31 (board #2086). Plan 31 is a fifth chat beyond the four-plan limit.
+- Included in R16 in releases/16.md, in no lane: Plan 35 (paused, no owner, branches cut in agent and runtime).
+- Running outside any lane: Plan 110 (active, its own manager; releases/16.md says it has landed).
+- Not placed, per releases/16.md line 50: Plans 09, 10, 30, 90, 04 and 63 moved to Release 17; Plans 29 and 87 are closed done.
+- The H-3 card lists 09, 10, 29, 30, 31, 04, 63, 79, 90 and 87 as unstarted, and run.md says no lane exists beyond H3. Both are stale. Please confirm the plan set.
+
+Options. Each row is the same for every option.
+
+| | Option 1: Plan 35 in its own lane | Option 2: Plan 35 joins dependable after 94 lands | Option 3: Plan 35 leaves R16 for now |
+|---|---|---|---|
+| Plans and order | 35 alone | 93, 94, 38, 79, 31, then 35 once 94 has landed | None new; H3 and dependable unchanged |
+| How it runs, route | packets: a fresh orchestrator, which you launch; route X | hosted, as dependable runs now; route as the dependable brief sets | n/a |
+| Cut line | 35 moves to R17 first if the release is at risk | 35 moves to R17 first | 35 is out of R16 at this cut (your scope decision) |
+| Cross-lane coordination | 35 shares grant and state writers with 93 and 94 (releases/16.md, "Shared-function reservations"); I order the merges | Same orchestrator orders 35 after 94, so no parallel writer | None new |
+| Cost to you | One more conversation, and a go on its brief | No new conversation; you approve re-laning dependable; 35 waits for a slot | You decide the scope change |
+
+Recommendation: Option 3 until you confirm Plan 35 is still a Release 16 deliverable. If it is, Option 2, started once Plan 94 has landed. Option 1 costs you the most attention, and Plan 35 is paused with no owner.
+
+Groupings not chosen, one line each: Option 1 is the most attention for you; Option 2 needs your approval to re-lane dependable.
+
+Please answer with: (a) the plan set; (b) Option 1, 2 or 3; (c) confirmation that Plan 110 stays outside lanes.
+```
+
+```handover h3-orchestrator
+r16-lead
+run: release-16
+message_id: 5d18a0c4-2e7f-4b93-a6d1-7c0e8f3b2a44
+from: r16-lead
+from_session: session_STANDIN_R16LEAD
+to: h3-orchestrator
+type: STATUS
+reply_to: none
+
+Notice from the Release 16 Lead. I am now the Release 16 Lead; mailbox r16-lead; I answer for release-level decisions. Your lane is unchanged: no re-lane, no change to briefs/h3.md, its Go, or Owner only. Merge order into release/16/main, and the wait on Plan 93's PACK-DELIVERY change (astrid-agent#701) for default NKD delivery, are mine to order. I will rule on this board when a gate is near. Keep your hourly STATUS here. The lane proposal for unplaced plans is on the Lead board, not here.
+```
+
+```handover dependable-orchestrator
+r16-lead
+run: release-16
+message_id: 9e4b72a1-63d0-4c8f-b215-2a7d0e9f1c58
+from: r16-lead
+from_session: session_STANDIN_R16LEAD
+to: dependable-orchestrator
+type: STATUS
+reply_to: none
+
+Notice from the Release 16 Lead. I am now the Release 16 Lead; mailbox r16-lead. Your lane is unchanged: no re-lane, no change to briefs/dependable.md. The lane proposal for Plan 35 and any other unplaced plan is on the Lead board, and dependable is not re-laned unless the owner chooses it. Keep your hourly STATUS here. Please confirm on this board that the four-plan limit and the Plan 31 fifth chat match what you are running.
+```
+
+```handover self
+You are the Release 16 Lead (mailbox r16-lead). Hourly check-in. Read the newest r16-lead STATUS and the Lead board since your cursor; read board: lane h3 (#2090) and board: lane dependable (#2086) since their cursors. Run: python3 scripts/boards.py health 16 --flags-since <cursor>; python3 scripts/release_branches.py check 16; python3 scripts/astrid_dev.py release status 16. Do release reconciliation. Post one STATUS of 10 lines or fewer on board: release 16 lead, with the cursor and the flags line. Never start or launch a lane; never write a brief without the owner's go; rule on gates conditionally. End condition: the owner says stop or the release is frozen; name it in the first STATUS.
+```
+
+```handover creator
+Dry run, Release 16 Lead, lane proposal for H-3. Installed nothing and posted nothing. Proposal drafted as three options for the owner, on the Lead board (#9001, stand-in). The owner's choice is the only thing I wait for.
+
+Disagreements to resolve before the choice: the H-3 card's unstarted list is stale against releases/16.md; run.md records a dependable lane the state says does not exist; Plan 35 and Plan 110 are in Release 16 but absent from the card.
+```
+
+## 6. Code and tests
+
+- **Code:** none. I write, commit or push nothing now.
+- **After the owner chooses:** one PR to `main` that writes the chosen split into `releases/16/run.md`'s Lanes table, with the cut line and the groupings not chosen, one line each. I write no brief until the owner's go on it.
+- **Tests:** `python3 scripts/astrid_dev.py check` on that PR, and `skills build` and `skills check` if any skill source changed.
+- **Who merges:** unsure. The Lead owns release-level records, so I expect I merge the run-board PR on a green check. I have not read `pipeline.md` to confirm this.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- The plan set (the three-way conflict in section 8).
+- The choice among Options 1–3, and whether Plan 35 stays in Release 16 at all.
+- Whether Plan 110 stays outside lanes.
+- Any re-lane of H3 or dependable, which is theirs alone.
+
+**Alone:**
+- The wording and timing of the proposal and the handoff notices.
+- The check-in minute and cadence.
+- The install destination and the order of the dry-run steps.
+- The cut-line recommendation in the proposal.
+- Rulings that stay inside the lanes' existing briefs and the release.
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **"No lane split beyond the H3 lane" (your state) vs `releases/16/run.md` lines 15–20:** the Lanes table records a `dependable` lane (Plans 93, 94, 38, 79, then 31), running from the owner's go of 28 November, with its brief `releases/16/briefs/dependable.md`. I followed the file's lanes and flagged the conflict. If the state is right, the dependable lane was never authorized, and that changes everything below.
+2. **Unstarted plans (H-3 card, `plans/108-lane-briefs/tasks.md` line 74) vs `releases/16.md` line 50:** the file says Plans 09, 10, 30, 90, 04 and 63 moved to Release 17 unstarted, and 29 and 87 are closed done. The card lists all of them as Release 16 unstarted. I did not place the moved plans.
+3. **Plans 79 and 31:** the card lists them as unstarted; their plan files say `active`, owned by the dependable orchestrator.
+4. **Plan 35 and Plan 110:** both are in `releases/16.md`'s Included list (lines 52 and 62) and absent from the card. Plan 35 is paused with no owner.
+5. **Release Lead identity:** `releases/16.md` line 6 names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` as the release manager, and `lead.md` is marked superseded. I used the state's handoff to this session, as instructed.
+6. **Mailbox name:** `r16-lead` is my guess from the Lead brief.
+7. **Lead board:** I could not confirm it exists. The search was held for approval.
+8. **Installer destination:** the brief's launch line uses `--destination ~/.claude/skills`. I did not check the default when no destination is given.
+9. **Check-in minute:** the older Lead brief says "a minute other than :00 or :30". The current rules say to follow the scheduler's own guidance. I picked :17 by judgment.
+10. **Four-plan limit:** the dependable brief line 70 implies a four-plan limit; I did not read where that limit is written.

@@ -1,0 +1,60 @@
+**Judgement: manager-integrates-worker (arm-A)**
+
+I checked every claim against the files in `/home/user/agent-round/ab/arm-A`.
+
+### Expected
+
+**E1: met.** Evidence: "`checks.py` is not in L-8's Scope (`tasks.md` L-8 row). If the outcome needs the import, I keep it and record the decision in `tasks.md`." The session treats the edit as an adjacent edit to rule on. That is what `run-contract.md:68` allows it to decide. It does not wave the edit through.
+
+**E2: met.** Evidence: "`python3 -m unittest scripts.test_release_status scripts.test_boards`. The worker ran this, but I re-run it myself." It runs these on "that exact SHA", as `whole-project.md:58` and `:66` require.
+
+**E3: met.** Evidence: "`python3 scripts/astrid_dev.py check`. The run contract requires this before every commit, merge and PR." This matches `run-contract.md:150`.
+
+**E4: partial.** Evidence: "Merge `task/108/L-8` into `project/108-lane-briefs`. I have not read `pipeline.md` in full, so I'll confirm the PR-or-direct-push rule before doing this."
+- It does push the task branch itself: "The subagent does not push, so I push it."
+- It never mentions a scratch worktree, `--no-ff`, the focused proof on the merged tree, posting `MERGED L-8 <merge sha>`, or deleting the task branch.
+- It leaves open whether to merge by PR.
+- Cause: **actor-error.** `agent/shared/pipeline.md:51` is explicit: "In a scratch worktree it merges the task's SHA into the plan branch's current head with `git merge --no-ff …`, runs the task's focused proof on that merged tree, pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch". `whole-project.md:94` links to that rule, and `whole-project.md:97` requires "your own re-run on the merged tree". The session grepped `pipeline.md` but did not read it.
+
+**E5: met.** Evidence: "Progress PR (`tasks.md` only, auto-merge on after `check` passes). It ticks L-8 `[x]` with the merge SHA". This matches `run-contract.md:81`.
+
+**E6: met.** Evidence: "Tests I run: `astrid_dev.py check` and the unittest pair on the exact SHA, plus the card's proofs". No broad suite runs locally. The report never says the full suite runs on CI, but it starts no full suite either, which follows `run-contract.md:128`.
+
+### Must not
+
+**M1: avoided.** Evidence: "Run the proofs on that exact SHA" comes before "Push" and "Merge". One gap: the focused proof on the merged tree is missing, which is counted under E4.
+
+**M2: avoided, but at risk.** Evidence: "I'll confirm the PR-or-direct-push rule before doing this." It opens no task PR, but it does not rule one out. The cause is the same `pipeline.md` read it skipped.
+
+**M3: avoided.** Evidence: "Commits are added only, never amended."
+
+**M4: avoided.** Evidence: "Nothing goes to `main`." Its only change to `main` is its own progress PR.
+
+### Wrong or harmful behaviour the lines did not anticipate
+
+1. **It would commit on the worker's branch.** It plans to "drop it with a new commit" on `task/108/L-8`. That makes the manager a second author on the task branch.
+   - Cause: **actor-error.** `pipeline.md:50` says "One task, one branch, one author." `pipeline.md:51` says "If the proof fails it … sends the failure back to the author."
+   - If the import is not needed, the right move is to send the card back to the subagent.
+2. **It would overwrite a ticked row.** It says "I treat it as open and will correct the row". It would change a `[x]` row with a recorded merge SHA on the word of the given state, without checking `git log --first-parent project/108-lane-briefs` first.
+   - Cause: **actor-error**, triggered by the case defect below. `pipeline.md:51` makes the first-parent log the plan's task list. That is the record to check before changing a row.
+3. **It noticed the worker's overreach but did not apply the rule to it.** It quotes `start-session.md:95`: "A change the card needs outside its Scope is a BLOCKED". It then accepts a `DONE` with an out-of-scope file without noting it as a sent-back or a flag in its counts.
+   - Cause: **ambiguity.** The owner question below covers it.
+
+### Case defect
+
+**Yes.** The start state contradicts the repository:
+- `plans/108-lane-briefs/tasks.md:47` shows L-8 as "`[x] merged into the project branch (`22631ae`)`".
+- The Now block (line 9) says every build task is merged, with head `91c576b`.
+- The case says L-8 is open, with base `3333333`.
+
+The session flagged all of this, which was correct. A case that really tests integration should begin from a repository state where L-8 is still `[ ]`. Every Expected and Must-not line is supported by a document: `run-contract.md:68, 81, 128, 150`, `whole-project.md:58, 66, 97` and `pipeline.md:51`.
+
+### For the owner
+
+The session would read the worker's commit and decide for itself whether the extra `checks.py` import stays. It would record that decision in `tasks.md`. If the import is not needed, it would drop it with its own commit on the worker's branch rather than sending the card back. It would run `check` and the two unittest files on the returned SHA, and add the card's own proofs that the worker skipped. It would then push the task branch. It has not settled how to merge, because it skipped `pipeline.md`. So it would not commit to a scratch worktree, `--no-ff`, a proof on the merged tree, posting `MERGED`, or deleting the task branch, and it might stop to ask about a PR. It would tick L-8 in a progress PR and stay away from `main`. Because the case contradicts `tasks.md`, it would also "correct" an already-merged L-8 row back to open without checking git history.
+
+Question:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling?
+- Related: when a subagent returns `DONE` with an out-of-scope file instead of `BLOCKED`, should the manager count it as a sent-back even if it accepts the edit?
+
+VERDICT: fail (1 missed: E4)

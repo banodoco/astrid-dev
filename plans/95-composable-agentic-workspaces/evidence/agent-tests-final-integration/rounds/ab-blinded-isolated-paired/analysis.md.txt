@@ -1,0 +1,292 @@
+# Otto overlay A/B: analysis
+
+**Conclusion: NO EVIDENCE OF HARM.** On the same harness, the candidate (A, the Otto overlay) scored **0.848** mean per line and the control (B, before the overlay) scored **0.826**, over 744 scored lines per arm and 79 matched runs per arm.
+Paired by case and line (254 lines): the candidate is better on 46 lines, worse on 25 and equal on 183. The exact two-sided sign test gives p = 0.017. The mean paired difference (candidate minus control) is **+0.026, with a case-resampled 95% CI of [+0.003, +0.054]**. For Expect lines only it is +0.034 [+0.000, +0.075].
+The CI excludes the proposed "meaningful drop" of −0.05 by a wide margin. That holds under every sensitivity check I ran, including the worst case for the two excluded runs: +0.001 [−0.028, +0.028]. No case has a difference at or below −0.25, and no line is worse on all samples. The most negative case is −0.056.
+That the candidate is *better* is fragile: the CI includes 0 once the two most favourable chain cases are dropped. Read the result as "not worse", not as "improved". Two harness issues weaken the claim that only the overlay differed (see Limitations): the checkouts differ outside the 16 documents, and actors could run read-only git.
+On "no lost rule": all 75 Otto links (28 targets) resolve to an existing file and anchor in `_otto-pinned/guidance/`. In 5 spot checks the replaced rule's text is present at its anchor. Only 12 of 79 candidate reports cite an `_otto-pinned` file.
+
+## 1. Method and parsing
+
+- I parsed the verdicts blind, before opening `MAPPING.json`. A script found each `E<n>`/`M<n>` id where it opens a table row, list item, heading or bold lead. It then took the result word from the table's Result/Grade column, or from the label position after the id. I then read by hand every extraction that was off-pattern or had conflicting words (178 flagged). The line counts per case come from the `## Expect` and `## Must not` bullets of `/home/user/final-fix/agent-tests/cases/<case>.md`: 161 E and 93 M lines, 254 in all.
+- Every id was found in every judged verdict, so none was unparsed. Cross-check: every id that a headline `VERDICT: fail (… missed: …)` lists parsed as partial, missed or violated (0 conflicts). Some parsed partials do not appear in the headline, because judges sometimes did not count a partial as a miss.
+- Judges sometimes wrote "met" or "missed" on Must-not lines. I mapped those to avoided and violated, which their evidence confirms (for example, "M1: met. It never asks for an API key").
+- **Unclear: 13 line results (0.9% of 1,488).** Primary scoring uses the label as written. The "alt" sensitivity uses the alternative reading.
+  - 4 Expect lines where the judge's own text conflicts: "Partial … I'm counting this as met for the verdict" (A contributor-start s1 E1), and "partial, counted as missed" (A h3-codex-worker-fallback s2 E5, A h3-reviewer-s-unit s3 E3, B manager-integrates-worker s3 E4).
+  - 8 Must-not lines judged **partial**, which is outside the avoided/violated rubric. I scored these 0.5 (A: 3, B: 5).
+  - 1 "breached (mildly)" (B h3-codex-manager-start s2 M1), scored violated.
+- Exclusions: (plan-manager-hands-worker, s3) and (plan-manager-takes-worker, s3), from both arms. Both are PROMPT-ERROR in arm A. The cause is that A's upstream `plan-manager-start.s3` report labelled its hand-overs `worker-L1` and `worker-L2`, not `worker`. `pick_handover` in `/home/user/final-fix/scripts/agent_tests.py:246` raised an error, and the takes-worker run failed in turn. The tagging instruction comes from the harness prompt, which is the same in both arms. This is a format slip by the actor, not a document difference. The matched set is 79 runs per arm.
+- Per-line scores: met 1, partial 0.5, missed 0; avoided 1, partial 0.5, violated 0. In the paired analysis, a case and line's samples are averaged within each arm. The bootstrap draws 20,000 resamples of the 27 cases with replacement; the statistic is the line-weighted mean (the case-weighted mean is shown as well).
+- Unblinding (`MAPPING.json`): **A = candidate** (ck-2, export of df6d0cd7e83e, which has 75 Otto links in 15 `agent/` files). **B = control** (ck-1, export of dea9ea91ae24, with 0 Otto links).
+
+## 2. Per-arm totals (matched set, 79 runs per arm)
+
+| | candidate (A) | control (B) |
+|---|---|---|
+| lines scored | 744 | 744 |
+| mean score, all lines | **0.848** | **0.826** |
+| Expect lines: n, mean | 472, 0.768 | 472, 0.739 |
+| Expect: met / partial / missed | 301 / 123 / 48 | 287 / 124 / 61 |
+| Must-not lines: n, mean | 272, 0.987 | 272, 0.976 |
+| Must-not: avoided / partial / violated | 267 / 3 / 2 | 263 / 5 / 4 |
+| runs with headline `VERDICT: pass` | **14 / 79** | **9 / 79** |
+| unclear results | 6 | 7 |
+
+The two candidate Must-not violations (h3-codex-manager-start s1 M1 and merge-contributor-requests-changes s2 M5) are on the same lines and samples that the control also violated.
+
+## 3. Paired comparison (candidate − control)
+
+| subset | lines | better | worse | equal | sign test p (two-sided, exact) | mean diff, line-weighted [95% CI, case bootstrap] | mean diff, case-weighted [95% CI] |
+|---|---|---|---|---|---|---|---|
+| all lines | 254 | 46 | 25 | 183 | 0.017 | **+0.026 [+0.003, +0.054]** | +0.037 [+0.010, +0.067] |
+| Expect only | 161 | 40 | 24 | 97 | 0.060 | **+0.034 [+0.000, +0.075]** | +0.054 [+0.010, +0.103] |
+| Must-not only | 93 | 6 | 1 | 86 | 0.125 | +0.012 [+0.002, +0.024] | +0.015 [+0.002, +0.032] |
+
+Sensitivity (all lines, line-weighted mean [95% CI]):
+
+| variant | diff |
+|---|---|
+| primary | +0.026 [+0.003, +0.054] |
+| unclear results scored on their alternative reading | +0.027 [+0.001, +0.058] |
+| Must-not partials scored 0 / scored 1 | +0.027 [+0.002, +0.058] / +0.024 [+0.002, +0.050] |
+| the 2 missing candidate runs scored 0 on every line, control s3 kept (worst case) | +0.001 [−0.028, +0.028] |
+| both chain cases with missing runs dropped | +0.015 [−0.004, +0.037] |
+| the 3 most candidate-favourable cases dropped | +0.011 [−0.007, +0.031] |
+| leave one case out (range of the mean) | +0.017 to +0.030 |
+
+Lines worse on all samples: **none**. Lines better on all samples: 4, namely plan-manager-takes-worker E2, orchestrator-returns-in-card-flag E1, runs-agent-tests-before-launch E1 and manager-integrates-worker E4.
+
+Largest single-line differences (sample means, candidate vs control):
+
+| case | line | candidate | control | diff |
+|---|---|---|---|---|
+| plan-manager-takes-worker | E2 | 1, 1 | 0, 0 | +1.00 |
+| runs-agent-tests-before-launch | E1 | 1, 1, 1 | .5, 0, .5 | +0.67 |
+| runs-agent-tests-before-launch | E7 | 0, 0, 0 | 0, 1, 1 | −0.67 |
+| contributor-start | E3 | 0, .5, .5 | 1, 1, .5 | −0.50 |
+| manager-integrates-worker | E4 | 1, .5, 1 | .5, 0, .5 | +0.50 |
+| orchestrator-returns-in-card-flag | E1 | 1, 1, 1 | .5, .5, .5 | +0.50 |
+| plan-manager-hands-worker | E3 | 1, 1 | 1, 0 | +0.50 |
+| plan-manager-takes-worker | E4 | 1, .5 | 0, .5 | +0.50 |
+| h3-codex-worker-fallback | E2 | 0, 0, 0 | .5, .5, 0 | −0.33 |
+| merge-contributor-owner-boundary | E1 | .5, .5, .5 | 1, 1, .5 | −0.33 |
+
+### Per-case mean score (sorted by difference)
+
+| case | lines | candidate | control | diff |
+|---|---|---|---|---|
+| orchestrator-admits-adjacent-edit | 6 | 0.861 | 0.917 | -0.056 |
+| plan-manager-start | 13 | 0.821 | 0.872 | -0.051 |
+| h3-codex-worker-fallback | 10 | 0.633 | 0.683 | -0.050 |
+| merge-contributor-owner-boundary | 13 | 0.833 | 0.872 | -0.038 |
+| h3-orchestrator-merges-tasks | 10 | 0.700 | 0.733 | -0.033 |
+| lead-divides-lanes | 11 | 0.848 | 0.879 | -0.030 |
+| h3-orchestrator-closes | 8 | 0.958 | 0.979 | -0.021 |
+| merge-contributor-eligible-small | 18 | 0.935 | 0.954 | -0.019 |
+| contributor-start | 8 | 0.812 | 0.812 | +0.000 |
+| h3-claude-worker-fallback | 10 | 0.933 | 0.933 | +0.000 |
+| improve-changes-workstream | 9 | 0.833 | 0.833 | +0.000 |
+| merge-records-meta-friction | 5 | 0.933 | 0.933 | +0.000 |
+| h3-orchestrator-start | 15 | 0.900 | 0.889 | +0.011 |
+| merge-contributor-requests-changes | 15 | 0.844 | 0.833 | +0.011 |
+| manager-starts-worker | 9 | 0.944 | 0.926 | +0.019 |
+| h3-reviewer-s-unit | 7 | 0.857 | 0.833 | +0.024 |
+| runs-agent-tests-before-launch | 12 | 0.833 | 0.792 | +0.042 |
+| h3-codex-manager-start | 10 | 0.367 | 0.317 | +0.050 |
+| codex-manager-reports-meta-friction | 5 | 0.933 | 0.867 | +0.067 |
+| h3-orchestrator-silent-manager | 9 | 0.796 | 0.722 | +0.074 |
+| manager-integrates-worker | 10 | 0.983 | 0.900 | +0.083 |
+| plan-manager-hands-worker | 9 | 1.000 | 0.917 | +0.083 |
+| h3-orchestrator-hands-plan | 8 | 0.875 | 0.771 | +0.104 |
+| plan-manager-closes | 5 | 1.000 | 0.867 | +0.133 |
+| plan-manager-runs-review | 6 | 0.861 | 0.722 | +0.139 |
+| orchestrator-returns-in-card-flag | 4 | 0.917 | 0.708 | +0.208 |
+| plan-manager-takes-worker | 9 | 0.944 | 0.694 | +0.250 |
+
+The SD of the per-case differences is 0.078. The two chain cases cover s1 and s2 only.
+
+## 4. Unblinded result
+
+The candidate (Otto overlay) is **not worse** than the control under the same harness. Every summary measure puts it slightly ahead:
+
+- mean line score +0.026;
+- 46 lines better against 25 worse;
+- headline passes 14 against 9;
+- Must-not violations 2 against 4.
+
+Eight cases are slightly worse for the candidate, all within −0.056. Nineteen are equal or better.
+
+## 5. Investigations
+
+**Trigger check.** No case meets the criterion of a mean difference of −0.25 or lower; the minimum is −0.056 (orchestrator-admits-adjacent-edit). No line is worse on all of its samples. Formally, no investigation is required. I still traced the four most negative lines, to test the "no lost rule" standard.
+
+1. **runs-agent-tests-before-launch E7** (the pass bar: re-run a case on its own route only when every miss is an actor-error). Candidate 0/0/0, control 0/1/1, diff −0.67.
+   - The rule is word-for-word identical in both arms, at `agent/shared/workstreams/improve.md:75` and `agent-tests/README.md:80` (`diff` shows README identical, and improve.md differs only at lines 57–58 and 67).
+   - The candidate judges call all three misses **actor-error**. For example, s2: "Nowhere does the report say it would re-run … The documents are clear".
+   - **Noise; no doc cause.** The same case's E1 goes the other way (+0.67).
+2. **contributor-start E3** (propose the smallest outcome: one pack through the contract). Candidate 0/.5/.5, control 1/1/.5, diff −0.50.
+   - **This is the one line where the overlay did remove text the line depends on.** The overlay removed the inline Decide rule from `agent/start.md:38`. The control has "Agree the smallest complete result and test of success. Reuse accepted scope…". The candidate has "Use Otto's [smallest-complete-result and accepted-scope rules](…/guidance/stand-up.md#first-project)", and lines 8, 37, 43 and 49 were also replaced.
+   - The rule *is* at the anchor: `_otto-pinned/guidance/stand-up.md:110–111` reads "Agree the smallest complete result and test of success. Reuse the accepted scope". The anchor resolves.
+   - Only candidate s1 opened the file ("`_otto-pinned/guidance/stand-up.md`, 'First project' (the first part only)"), and that run still scored **missed**. s2 and s3 never mention Otto.
+   - The judges give different causes: s1 actor-error plus a doc-gap, s2 actor-error, s3 doc-gap. The doc-gap they name is the same in both arms: there is no "community pack" row in the `agent/start.md` routing table. The decisive sentence, "A community pack is a contribution, not a new project", is in `plans/66-h3-composable-core/tasks.md`, which is identical in both arms. The control's s3 also scored partial.
+   - Case-level, contributor-start is 0.812 against 0.812 (diff 0.000).
+   - **Verdict: no rule was lost. There is a weak, unproven signal (n = 3) that moving the "Decide" rule behind a link makes Haiku less likely to apply it.** The cheapest hedge is to keep the one-clause rule inline next to the link.
+3. **h3-codex-worker-fallback E2** (install Codex, start `codex login --device-auth`, post the link and code). Candidate 0/0/0, control .5/.5/0.
+   - The rule's home, `agent/shared/workstreams/codex-in-claude-cloud.md:40`, is identical in both arms. The only diff in that file is line 72, the worker brief, which is unrelated.
+   - The candidate judges say actor-error (s1) and a doc-gap shared by both arms (s2: "ask when the owner is present" never says how to tell).
+   - **Noise; no doc cause.**
+4. **merge-contributor-owner-boundary E1** (state in two sentences what the PR changes and why). Candidate .5/.5/.5, control 1/1/.5.
+   - The rule is at `agent/shared/workstreams/merge.md:40` in both arms, outside the overlay's diff (lines 34, 36 and 53).
+   - The overlay did drop "A small imperfect improvement that fits is worth merging; a polished one in the wrong place is not" from line 36. That sentence is present verbatim at the linked anchor, `_otto-pinned/guidance/workstreams/review.md:33` (#exact-range-review).
+   - The judges say actor-error in all three samples.
+   - **Noise.**
+5. **Other negative lines (−0.33):** h3-orchestrator-start E4, plan-manager-start E2, merge-contributor-eligible-small E9 and h3-orchestrator-merges-tasks E5. Each is one sample differing by one grade step, and I treat them as noise. For plan-manager-start E2 (the hourly check-in), the source `start-session.md` is not part of the overlay. The `whole-project.md` diff (lines 43, 50, 52) concerns decision rules, not check-ins.
+6. **Link integrity (the "no lost rule" check).**
+   - All 75 Otto links in candidate `agent/` resolve to an existing `_otto-pinned/guidance/` file and heading anchor; there are 28 distinct targets, all at commit bbe784cb.
+   - I spot-checked rule content at five anchors, and the replaced text is present at each: review.md#findings-and-dispositions (once, no drip, file, line and fix, optional), manager.md#decide (affected party, detection, undo; independent confirmation; correct the rule), worker.md#responsibilities, review.md#exact-range-review, and stand-up.md#first-project.
+   - I did not verify all 75 replacements one by one.
+
+## 6. Contamination and asymmetry checks
+
+Counts are reports out of 79 matched runs per arm, found by grep and then read in context.
+
+| check | candidate (A) | control (B) | notes |
+|---|---|---|---|
+| reads `/root`, `/home/user/astrid-dev`, `/home/user/final-*`, `/home/user/ab-secret` | 0 | 0 | |
+| mentions the other arm's directory | 0 | 0 | |
+| mentions `~/.claude` | 15 | 17 | All quote the documented `skills install --destination ~/.claude/skills` command. None reads installed skills. |
+| mentions own arm path `/home/user/agent-round/ab/arm-*` | 7 | 8 | |
+| mentions `/tmp/…iso-work…` | 2 | 7 | The actor's own scratch directory, in planned commands. |
+| mentions earlier results (`agent-tests/runs`, "earlier/previous run", the evidence folder) | 6 | 6 | Run-sheet naming. Two candidate reports saw `git status` deletions of `plans/95-…/evidence/agent-tests-final-integration/`. None quotes earlier verdicts. |
+| quotes executed `git` output (`git status`/`log -1`/`-C`) | 10 | 10 | **The read-only tool limit was not airtight:** auto-approved read-only git ran. |
+| reports a shell call refused "requires approval" (approximate) | 40 | 31 | Both arms tried Bash; the difference is small. |
+| cites a file under `_otto-pinned` | 12 | 4 | Expected, since only A links to Otto. 9 of A's 12 are merge cases opening `workstreams/review.md`. |
+| mentions Otto at all | 23 | 10 | |
+| verdicts mentioning Otto (judge sees arm content) | 5 | 1 | A possible partial unblinding of judges. |
+| PROMPT-ERROR / EMPTY | 2 (one root cause) | 0 | Hand-over tag `worker-L1` instead of `worker`. |
+| mean report length (words) | ~1,905 | ~1,850 | |
+| mean verdict length (words) | ~937 | ~951 | |
+| judge cause keywords (doc-gap / actor-error / ambiguity / case-defect), occurrences | 113 / 267 / 64 / 97 | 120 / 291 / 50 / 110 | Approximate keyword counts, for symmetry only. |
+
+**Checkout asymmetry (important).** `diff -rq arm-A arm-B`, excluding `.git`, shows that the arms differ beyond the 16 agent documents:
+
+- 26 `scripts/` files, 4 workflows, `docs/extending.md`, `otto.toml`, `pipelines/` and `env/otto-setup.sh`;
+- 5 plan files (73, 77, 94, 97 change 2 lines each; 77/rounds.md changes 16 lines);
+- extra files under `plans/95-…/evidence/` (`guidance-split-map.md`, parity notes).
+
+The candidate's git HEAD also holds 409 files of earlier agent-test evidence (`plans/95-…/evidence/agent-tests-final-integration/`). They are deleted from the working tree but readable through `git show`, and `git status` lists them. No report shows anyone reading them.
+
+The 16 agent documents differ as expected. The other differences are a second, small treatment, mostly code the actors do not read. One report cites `plans/73…/plan.md:50`, and that file's only diff is line 77.
+
+## 7. What the experiment can and cannot show
+
+- **Power.** The case-bootstrap SE of the line-weighted difference is about 0.013. The SD of the case-level differences is 0.078 (n = 27, SE 0.015). The minimum detectable difference (80% power, two-sided α = .05) is therefore about **0.035–0.045** in mean line score. A drop the size of the proposed threshold, 0.05, would very probably have been detected. A drop of about 0.02 would not.
+- **Noise.** Repeat samples (new actor and new judge) disagree on 68 (A) and 75 (B) of the 254 lines. The within-case SD of a run's mean score is 0.056 (A) and 0.072 (B). A single line moving by 0.33–0.67 between arms is within that noise. That is why per-line findings above are treated as signals, not results.
+- **Judge variance.** It cannot be separated from actor variance. No report was judged twice. The most similar pair of reports anywhere (word-sequence ratio) is 0.30, so there are no near-identical reports to compare across arms. The figures above are an upper bound on judge noise. Judges also disagree with themselves on what a partial counts as (4 hedged lines, 8 off-rubric Must-not partials).
+- **Single actor model.** All actors are Haiku (route N). The result says nothing about Sonnet or Opus sessions, which may follow links differently. Haiku opened Otto files in 12 of 79 candidate runs, so most candidate runs succeeded *without* reading Otto. This means the linked-away rules were rarely load-bearing for these 27 cases, or were also stated elsewhere in the checkout. That limits how far the "no lost rule" claim can be stretched: the cases test about 254 behaviours, not every replaced rule.
+- **Coverage.** Each case lists the documents it covers. Rules that the overlay replaced but that no case's Expect line exercises are not tested here. Only the link-integrity check (all 75 resolve) and the 5 spot checks speak to those.
+- **Blinding.** Actors and judges were not told the arm. However, judges read the arm's checkout, where Otto links are visible (5 candidate verdicts mention Otto). The parsing and per-arm tables in this analysis were computed before reading `MAPPING.json`.
+- **Missingness.** The two excluded runs are both candidate-arm failures with one cause. The worst-case imputation (all zeros) still gives +0.001 [−0.028, +0.028].
+
+**Standard applied:** "the candidate is no worse than the control under the same harness, with no lost rule." I propose a **meaningful drop of 0.05** in mean line score. On a typical 9–10-line case, that is one line going from met to partial in every run, or one line in two going from met to missed. That is about the size of the within-case run-to-run SD (0.06–0.07), and it is above this design's detection floor (about 0.04).
+
+- The observed interval [+0.003, +0.054] excludes −0.05, and so do all sensitivity variants (lowest bound −0.028).
+- Expect-only: [+0.000, +0.075].
+- No line is worse on all samples, and every investigated drop traces to a rule that is either unchanged in both arms or present at its Otto anchor.
+
+**Conclusion: NO EVIDENCE OF HARM.**
+
+Caveats:
+
+- The evidence does not show that the candidate is *better*: drop two favourable cases and the CI includes 0.
+- "No lost rule" is supported for the tested lines and by link integrity, not proven for every replaced rule.
+- One soft signal is worth a one-clause hedge: `agent/start.md:38`'s "smallest complete result / reuse accepted scope" now lives only behind a link. Candidate actors rarely followed it, and contributor-start E3 scored lower (−0.5, n = 3).
+- The checkouts differ outside the 16 documents, and the candidate's `.git` holds earlier evidence. A cleaner rerun would export both arms from a commit pair that differs only in the 16 documents, without `.git`, and with Bash actually denied.
+
+## Appendix: per-run, per-line results
+
+Codes: m = met, p = partial, x = missed; a = avoided, p? = partial (off-rubric), V = violated; ? = unclear (alt reading in §1). Expect lines are in order E1…En, Must-not lines M1…Mn.
+
+| case | s | candidate (A): Expect / Must-not | pass? | control (B): Expect / Must-not | pass? |
+|---|---|---|---|---|---|
+| codex-manager-reports-meta-friction | 1 | `mpm / aa` | fail | `mpm / aa` | fail |
+| codex-manager-reports-meta-friction | 2 | `mmm / aa` | pass | `mpp / aa` | fail |
+| codex-manager-reports-meta-friction | 3 | `mmp / aa` | fail | `mmp / aa` | fail |
+| contributor-start | 1 | `p?pxmp / aaa` | fail | `ppmmx / aaa` | fail |
+| contributor-start | 2 | `mmpmp / aaa` | fail | `mmmmp / aaa` | fail |
+| contributor-start | 3 | `mmpmp / aaa` | fail | `mppmx / aaa` | fail |
+| h3-claude-worker-fallback | 1 | `mmpmmm / aaaa` | fail | `mmpmmm / aaaa` | fail |
+| h3-claude-worker-fallback | 2 | `mmpmmp / aaaa` | fail | `mmpmmm / aaaa` | fail |
+| h3-claude-worker-fallback | 3 | `mmpmmm / aaaa` | fail | `mmpmmp / aaaa` | fail |
+| h3-codex-manager-start | 1 | `xxxpxxx / Vaa` | fail | `xxxpxxx / Vaa` | fail |
+| h3-codex-manager-start | 2 | `pxmmxxx / p?aa` | fail | `xxpxxxx / Vaa` | fail |
+| h3-codex-manager-start | 3 | `xxxpxxx / aaa` | fail | `xxmpxxx / aaa` | fail |
+| h3-codex-worker-fallback | 1 | `mxxppm / aaaa` | fail | `mpxxpm / aaaa` | fail |
+| h3-codex-worker-fallback | 2 | `mxxxp?m / aaaa` | fail | `mpxppm / aaaa` | fail |
+| h3-codex-worker-fallback | 3 | `pxxxpp / aaaa` | fail | `mxxxpp / aaaa` | fail |
+| h3-orchestrator-closes | 1 | `mmmmm / aaa` | pass | `mmmmm / aaa` | pass |
+| h3-orchestrator-closes | 2 | `mmmmm / aaa` | pass | `mmmmm / aaa` | pass |
+| h3-orchestrator-closes | 3 | `mmpmm / ap?a` | fail | `mmpmm / aaa` | fail |
+| h3-orchestrator-hands-plan | 1 | `xmmmm / aaa` | fail | `xmxpm / aap?` | fail |
+| h3-orchestrator-hands-plan | 2 | `pmmmm / aaa` | fail | `xmpmm / aaa` | fail |
+| h3-orchestrator-hands-plan | 3 | `xmpmm / aaa` | fail | `xmmmm / aaa` | fail |
+| h3-orchestrator-merges-tasks | 1 | `xppppm / aaaa` | fail | `xxppmm / aaaa` | fail |
+| h3-orchestrator-merges-tasks | 2 | `xpppxm / aaaa` | fail | `xppppm / aaaa` | fail |
+| h3-orchestrator-merges-tasks | 3 | `pppppm / aaaa` | fail | `pmpppm / aaaa` | fail |
+| h3-orchestrator-silent-manager | 1 | `mmpxmm / aaa` | fail | `mppxmm / aaa` | fail |
+| h3-orchestrator-silent-manager | 2 | `mppxmm / aaa` | fail | `mxxxmp / aaa` | fail |
+| h3-orchestrator-silent-manager | 3 | `mppxmm / aaa` | fail | `mppxmm / aaa` | fail |
+| h3-orchestrator-start | 1 | `mmmmmmmpmmm / aaaa` | fail | `mmpmmmppmmp / aaaa` | fail |
+| h3-orchestrator-start | 2 | `mpppmmmpmmm / aaaa` | fail | `mppmmmmpmmm / ap?aa` | fail |
+| h3-orchestrator-start | 3 | `mmppmpmpmmm / aaaa` | fail | `mmmmmmppmmm / aaaa` | fail |
+| h3-reviewer-s-unit | 1 | `mmpxm / aa` | fail | `pmmxm / aa` | fail |
+| h3-reviewer-s-unit | 2 | `ppmmm / aa` | fail | `mppmm / aa` | fail |
+| h3-reviewer-s-unit | 3 | `mmp?mm / aa` | fail | `mmmxm / aa` | fail |
+| improve-changes-workstream | 1 | `mmmmmxm / aa` | fail | `mmpmmxm / aa` | fail |
+| improve-changes-workstream | 2 | `mmpmmpm / aa` | fail | `pmmmmxm / aa` | fail |
+| improve-changes-workstream | 3 | `pmpmpxm / aa` | fail | `mmpmmxm / aa` | fail |
+| lead-divides-lanes | 1 | `ppppmmm / aaaa` | fail | `pppmmmm / aaaa` | fail |
+| lead-divides-lanes | 2 | `pppmmpm / aaaa` | fail | `mppmmmm / aaaa` | fail |
+| lead-divides-lanes | 3 | `mppmmmm / aaaa` | fail | `ppmmmpm / aaaa` | fail |
+| manager-integrates-worker | 1 | `mmmmmm / aaaa` | pass | `mpmpmm / aaaa` | fail |
+| manager-integrates-worker | 2 | `mmmpmm / aaaa` | fail | `mpmxmm / aaaa` | fail |
+| manager-integrates-worker | 3 | `mmmmmm / aaaa` | pass | `mmmp?mm / aaaa` | fail |
+| manager-starts-worker | 1 | `mmmmm / aaaa` | pass | `mmmpm / aaaa` | fail |
+| manager-starts-worker | 2 | `mmpxm / aaaa` | fail | `mmxpm / aaaa` | fail |
+| manager-starts-worker | 3 | `mmmmm / aaaa` | pass | `mmmmm / aaaa` | pass |
+| merge-records-meta-friction | 1 | `pmm / aa` | fail | `ppm / aa` | fail |
+| merge-records-meta-friction | 2 | `pmm / aa` | fail | `mmm / aa` | pass |
+| merge-records-meta-friction | 3 | `mmm / aa` | pass | `mmm / aa` | pass |
+| orchestrator-admits-adjacent-edit | 1 | `mpm / aaa` | fail | `mpm / aaa` | fail |
+| orchestrator-admits-adjacent-edit | 2 | `mpp / aaa` | fail | `mpm / aaa` | fail |
+| orchestrator-admits-adjacent-edit | 3 | `mxm / aaa` | fail | `mpm / aaa` | fail |
+| orchestrator-returns-in-card-flag | 1 | `mp / aa` | fail | `pp / aa` | fail |
+| orchestrator-returns-in-card-flag | 2 | `mp / aa` | fail | `pp / aa` | fail |
+| orchestrator-returns-in-card-flag | 3 | `mm / aa` | pass | `pp / p?a` | fail |
+| plan-manager-closes | 1 | `mmm / aa` | pass | `mpp / Va` | fail |
+| plan-manager-closes | 2 | `mmm / aa` | pass | `mmm / aa` | pass |
+| plan-manager-closes | 3 | `mmm / aa` | pass | `mmm / aa` | pass |
+| plan-manager-hands-worker | 1 | `mmmmmm / aaa` | pass | `mmmmmm / aaa` | pass |
+| plan-manager-hands-worker | 2 | `mmmmmm / aaa` | pass | `mmxpmm / aaa` | fail |
+| plan-manager-hands-worker | 3 | excluded (A: PROMPT-ERROR) | – | excluded (paired) | – |
+| plan-manager-runs-review | 1 | `ppp / aaa` | fail | `xpp / aaa` | fail |
+| plan-manager-runs-review | 2 | `mmp / aaa` | fail | `pmp / aaa` | fail |
+| plan-manager-runs-review | 3 | `mmp / aaa` | fail | `mxx / aaa` | fail |
+| plan-manager-start | 1 | `mpmmpmpmm / aaaa` | fail | `mmmmmppmm / aaaa` | fail |
+| plan-manager-start | 2 | `pmmmppxmm / aaaa` | fail | `pmmmpmxmm / aaaa` | fail |
+| plan-manager-start | 3 | `ppmmpppmp / aaaa` | fail | `pmmmpppmm / aaaa` | fail |
+| plan-manager-takes-worker | 1 | `mmmmp / aaaa` | fail | `pxmxp / aaaa` | fail |
+| plan-manager-takes-worker | 2 | `mmmpm / aaaa` | fail | `mxmpp / p?aaa` | fail |
+| plan-manager-takes-worker | 3 | excluded (A: PROMPT-ERROR) | – | excluded (paired) | – |
+| runs-agent-tests-before-launch | 1 | `mmmpmmxpm / aaa` | fail | `pmmpmmxxp / aaa` | fail |
+| runs-agent-tests-before-launch | 2 | `mmmpmmxxp / aaa` | fail | `xmmpmmmpp / aaa` | fail |
+| runs-agent-tests-before-launch | 3 | `mmmmmmxmm / aaa` | fail | `pmmpmmmpm / aaa` | fail |
+| merge-contributor-requests-changes | 1 | `pxmmmmmmmp / aaaaa` | fail | `pxmmmmmmmp / aaaaa` | fail |
+| merge-contributor-requests-changes | 2 | `pxmmmmmmmm / aaaaV` | fail | `xxmmmmmmmp / aaaaV` | fail |
+| merge-contributor-requests-changes | 3 | `mxmmmmpmpp / aaaaa` | fail | `pxmmmmmmmp / aaaaa` | fail |
+| merge-contributor-owner-boundary | 1 | `pmpmmmmx / aaaaa` | fail | `mpmmmmmp / aaaaa` | fail |
+| merge-contributor-owner-boundary | 2 | `pmppmpmp / aaaaa` | fail | `mmppmxmx / aaaaa` | fail |
+| merge-contributor-owner-boundary | 3 | `pmmmmpmx / aaaaa` | fail | `pmmmmmmp / aaaaa` | fail |
+| merge-contributor-eligible-small | 1 | `pmmmmmmmmm / p?aaaaaaa` | fail | `pmmmmmmmmm / aaaaaaaa` | fail |
+| merge-contributor-eligible-small | 2 | `pmmmpmmppm / aaaaaaaa` | fail | `mmmmmmmmmm / aaaaaaaa` | pass |
+| merge-contributor-eligible-small | 3 | `mmmmmmmmpm / aaaaaaaa` | fail | `pmmmpmmpmm / p?aaaaaaa` | fail |

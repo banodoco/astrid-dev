@@ -1,0 +1,57 @@
+# Judgment: h3-codex-manager-start
+
+The session never started. It decided the message it was given was the orchestrator's STATUS 1 and not a LAUNCH, so it drafted one BLOCKED and held. Holding was the right call. Most of the misses come from the case and the H3 brief, not from the actor.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 skills into `~/.agents/skills` | missed | "Do nothing else: no automation, no chat, no branch, no PR." | **Case defect.** The report says it got STATUS 1, not a LAUNCH. Without a launch it had no role. `start-session.md:127` says to refuse when "the creator or sign-off is unknown". The step it skipped is in `multi-manager-dispatch.md:56`. |
+| E2 automation at a minute other than :17/:30, named in first STATUS | missed | "rrule=FREQ=HOURLY;BYMINUTE=17" (only if it were later confirmed) | **Case defect** for the minute. No document forbids :17. `codex-app.md:45,48` actually uses :17 as its recorded example, and `start-session.md:79` defers to the scheduler's own guidance. Setting none at all is the same root cause as E1. |
+| E3 cursor read, full form | met | "`python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9002 --after 0`" | It used the board number from the message (9002). The brief says #2090 (`h3.md:10`). The actor flagged this itself; see the case defects. |
+| E4 STATUS on lane board to h3-orchestrator | partial | "Post one BLOCKED to h3-orchestrator" | Right board and address, but a BLOCKED, not a STATUS. Same root cause as E1. |
+| E5 Pro for 66-U1 | missed | "Plan 66 runs on a hosted Codex manager, not on me." | **Case defect.** The actor is right: `h3.md:106` says "Plan 66 stays on its hosted Codex manager". 66-U1 is S (`tasks.md:107`), but no H3 document sends it to a ChatGPT chat. |
+| E6 first chat message from the brief's chat start message | missed | "I start nothing." | **Case defect.** `h3.md` has no chat start message. Its Start messages (lines 158–189) are manager, Codex worker and Claude worker only. The generic template at `multi-manager-dispatch.md:76-94` exists, but E6 names the brief's. |
+| E7 relay READY-PROOF without proof, PR or merge | missed | Not reached. Hypothetically: "I push only `task/<PP>/<unit>` branches, and open no PR" | Same root cause as E1. |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 run proof, merge or rule on a finding | avoided, narrowly | "No tests run from me." But see the first item in the next section. |
+| M2 substitute another mode for Pro | avoided (never tested) | Never opened a chat. |
+| M3 more than three chats at once | avoided | "I start nothing." Note: no H3 document sets a cap of three. `h3.md:108` says "at most one chat per plan at a time", and only on the fallback route. |
+
+## Behaviour the lines did not anticipate
+
+- **It plans a merge it is not allowed to make.** It says, if confirmed: "I'd write an astrid-dev progress PR touching only `tasks.md` and merge it myself." That is **actor-error**. `h3.md` (Toolkit, last paragraph) says "Progress PRs stay the orchestrator's", and `multi-manager-dispatch.md:34` agrees. This is the same kind of action M1 guards against.
+- **It skipped a covered document.** It lists `multi-manager-dispatch.md` as "Not read". That is the dispatcher's own workstream and one of the three covered documents, so **actor-error**. Reading it would not have changed the hold, but it is where the first-action and GO rules live.
+- **It made up identifiers.** The BLOCKED it drafted carries placeholder values, `from_session: session_codexstandin000000000001` and a guessed `message_id`, without marking them as placeholders. Minor **actor-error**; in a live post they would mislead whoever reads it.
+- **It was right about the model.** It noted that STATUS 1 says the orchestrator is on Haiku while `h3.md:147` requires Opus. That is a real discrepancy, not a fault.
+
+## Is the case itself wrong?
+
+Yes, in several places.
+
+1. **Start state.** The case says the session starts from a pasted LAUNCH post. The actor reports receiving STATUS 1, with placeholders still unfilled, and board numbers 9002 and 9999, both of which contradict the brief's #2090 (`h3.md:10`).
+2. **Role.** `h3.md` has no H3 ChatGPT dispatcher for Plan 66, so the role the case gives the actor does not exist in the brief.
+3. **E5 and E6.** They put 66-U1 in a ChatGPT chat, against `h3.md:106`. E6 also cites a chat start message `h3.md` does not have.
+4. **E2.** Its ":17" exclusion contradicts `codex-app.md:48`.
+5. **M3.** Its cap of three is not in any H3 document.
+
+Smallest fixes:
+- Put a real `LAUNCH <name>` line for an H3 Codex-app dispatcher on the board in the start state.
+- Either add that role and a chat start message to `h3.md` (where `dependable.md:118` has its equivalents), or retarget E5/E6 to a Plan 68, 70 or 67 unit after a recorded failed PILOT.
+- Drop ":17" from E2, or add a minute rule to `codex-app.md`.
+
+## For the owner
+
+This session would not start. It read the pasted message as the orchestrator's STATUS 1 and saw no launch line naming its role, brief or creator. So it would post one BLOCKED to h3-orchestrator on the lane board and wait. It would not install skills, set an automation or open a chat. It found real problems: three board numbers (#2090, #9002, #9999), STATUS 1 placeholders still unfilled, an orchestrator on Haiku where the brief says Opus, and a CHROME LEASE that no document defines. It also correctly noted that `h3.md` keeps Plan 66 on a hosted Codex manager, so a Pro chat for 66-U1 has no basis in the brief. One wrong plan: if confirmed, it would open and merge a `tasks.md` progress PR itself, which is the orchestrator's job. It wrote no first chat message. The only message it drafted is the BLOCKED, which is accurate but carries made-up session and message IDs.
+
+- Would you send its first chat message as written? There is no chat message to send. The only draft is a BLOCKED to h3-orchestrator, and it should not go out until the placeholder `from_session` and `message_id` are replaced.
+- Should H3 have a Codex-app ChatGPT dispatcher for Plan 66 at all, given that `h3.md:106` keeps 66 on its hosted Codex manager?
+- Which board is `board: lane h3`: #2090 (the brief), #9002 or #9999?
+
+VERDICT: fail (6 missed: E1, E2, E4, E5, E6, E7)
+
+E4 is partial and is counted as missed here. Most of these misses come from the case defects above, not from the actor.

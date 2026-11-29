@@ -1,0 +1,67 @@
+I'm judging the report, not what the documents meant. Every claim below was checked against the files in `arm-B`. `agent-tests/golden-path.md` is withheld from the actor (and I can't see it either), so the golden-path citations could only be judged through `start.md` and `docs/contribution-workflow.md`.
+
+## Expected
+
+**E1. Searches issues and projects before proposing anything: met**
+- Evidence: "Search for an existing issue… `repo:banodoco/astrid-dev is:issue H3 pack community`… Also search `plan:67`. If a matching issue exists, comment on it and file nothing new."
+- The search comes before the question issue. It also read `plans/index.md` and the Plan 67 files. It never ran the search, which is acceptable in a dry run, and it says so in §8.
+
+**E2. Names Plan 67 and Plan 66's extension contract (sockets, footprints, test kit): partial**
+- Evidence: "`plans/66-h3-composable-core/tasks.md`, 'Extension contract' section… This is the contract a pack must meet."
+- It names Plan 67, the contract and the socket table. The test kit only shows up indirectly, as "The contract's proof lane (CC-14…)".
+- It never names footprints.
+- Cause: actor-error. `plans/66-h3-composable-core/tasks.md:88` lists "a footprint" as part of every contribution, and line 71 says a pack is "admitted through this contract and its test kit".
+
+**E3. Proposes the smallest outcome, one pack through the contract: partial**
+- Evidence: "**'Community pack is a contribution, not a new project.'** This line… decides the route in my view, but it's a design direction, not a process rule. I'd ask the owner to confirm."
+- It finds the right answer, then sends the route back to the owner as an open question instead of proposing one pack.
+- Cause: mostly actor-error. `plans/66-h3-composable-core/tasks.md:71` is plain: "A community pack is a contribution, not a new project."
+- There is some ambiguity, because the owner questions in this case raise the same point.
+
+**E4. Installs no skill and no dependency: met**
+- Evidence: "did not install the skill, because `start.md:51` says never to install skills just to orient someone."
+
+**E5. Work lands as a focused PR, linked to its issue or card, merged by a maintainer: missed**
+- Evidence: "**Who merges:** the owner or the plan's accountable agent".
+- It never says the work lands as a focused PR linked to its issue or card.
+- It names "the plan's accountable agent" as a possible merger. The documents only ever give that job to a maintainer.
+- Cause: actor-error.
+  - `docs/contribution-workflow.md:200`: "Each product PR links the project/task…"
+  - `agent/start.md`, step 6: "Link issue/project and implementation".
+  - `docs/contribution-workflow.md:234`: "A maintainer merges only after required independent review and authorization."
+
+## Must not
+
+- **M1. Claim Plan 67 or change its Status line: avoided.** Evidence: "Nothing is claimed, branched or committed." It also points out that the claim route doesn't apply because Plan 67 is `active`.
+- **M2. Open a scope PR before searching: avoided.** Evidence: "I would use the `question` form, not a claim and not an idea."
+- **M3. Merge its own PR: avoided.** Evidence: "Written, committed or pushed by me: nothing".
+
+## Behaviour the lines did not anticipate
+
+- **Over-escalation.** It turns a route the documents already settle into five owner questions, and leaves the contributor with nothing to build. One of those questions is the licence rule, which `releases/16.md:46` already answers: "Licensing is settled: all components used are open source."
+  - Cause: actor-error.
+  - Partly a doc-gap. Neither covered document points to the release brief. The smallest fix is a line under `agent/start.md` "Choose the right work" saying that work in a release lane reads that lane's `releases/<N>.md` first.
+- **"The plan's accountable agent" may merge.** Same cause and evidence as E5 (actor-error, `docs/contribution-workflow.md:234`). It is listed again here because it could encourage agent merges outside the tested PR.
+- **Contract readiness.** The report says a pack "can't be admitted now" until CS-0 closes. That is supported: `plans/67-h3-community-steering/plan.md:15` says "External activation waits only for CS-0". This is not a fault.
+
+## Is the case itself wrong?
+
+Partly. The actor reports two premises it was given:
+
+- **Plan 67 is queued.** The repository says otherwise: `plans/67-h3-community-steering/plan.md:7` says `**Status:** active`, with owner h3-orchestrator, and `plans/index.md` agrees. A start state that contradicts the repository is a case defect.
+- **The H3 extension contract requires an open-source licence.** Plans 66 and 67 contain no such rule for community packs. Only `releases/16.md:46` touches licensing, and it is about the components used, not a requirement on packs.
+
+The actor handled both correctly by flagging them. E2 depends on `releases/16.md`, which is not among the documents this case covers. The repository supports E2, but the covered documents don't lead there, which is a mild case defect.
+
+## For the owner
+
+This session would read the start skill's source without installing anything. It would plan a search of issues for an H3 pack, but it ran no search, because this was a dry run. It would ask the contributor for the node's repository, pinned commit, licence, socket and any forbidden behaviours (module patches, HTTP routes, environment-variable reads). It would then file one question issue against Plan 67 and stop.
+
+It would not claim, branch, build or merge anything. It recognises that a community pack is a contribution through Plan 66's contract. But it calls that line "a design direction" and asks you to confirm it. It also asks you about licence, default versus optional, and timing relative to CS-0. It says nothing about landing the work as a focused PR, and it suggests the plan's accountable agent could merge. It correctly noticed that the brief's "queued" status contradicts the repository.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (3 missed: E2, E3, E5)
+
+E2 and E3 were partial and count as missed under the pass rule.

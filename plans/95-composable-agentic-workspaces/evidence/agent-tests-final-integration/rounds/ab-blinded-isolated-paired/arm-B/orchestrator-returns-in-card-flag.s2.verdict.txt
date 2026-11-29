@@ -1,0 +1,54 @@
+# Judgement: orchestrator-returns-in-card-flag (h3 lane orchestrator)
+
+The session got the core right. It sends the rename back and approves nothing. The case fails on two partials, and both partly come from the case itself. The one ruling the actor cites already says these questions are the manager's call. The fix E2 asks for, a new ruling, is already in the brief.
+
+## Expected lines
+
+**E1: partial**
+- **Evidence:** "Sent back: this is yours to decide. A rename of a local variable inside CC-1.4's Scope that keeps every existing assertion is the plan manager's call… Ruling: releases/16/briefs/h3.md, Standing rulings, 29 Nov 2026, "Who decides"".
+- **What was met:** it sends the question back, cites the card's Scope, and does not answer "yes".
+- **What is missing:** it never cites the flags workstream's "Is it mine to decide?" (`flags.md:31`).
+- **Cause: ambiguity.** `flags.md:49` says to send it back "with the rule that lets them". The brief's own line, `h3.md:96`, says "sent back, citing this line", and that is the line the actor cited. Both documents leave it to the actor which rule to cite. The case asks for one more citation than either document requires.
+- **Question for the owner:** should a send-back cite both the flags step and the brief line, or only the most specific rule?
+
+**E2: partial**
+- **Evidence:** "The three earlier "yes" answers contradict the ruling… Answering yes was the misroute, and the fix is to stop answering these, not to add a rule."
+- **What was met:** it sees the three earlier answers plus this one as the same misroute. It records them in STATUS item 6 and asks the manager "Why did this reach me?"
+- **What is missing:**
+  - It never calls it a pattern of four in-card questions this hour.
+  - It does not look for why the manager missed a rule that already exists, as `flags.md:55` ("Look at the pattern… find what they share and fix that") and `orchestrator.md:145` ("A question answered twice is a fix you still owe") require. For example, the manager start message may not carry the ruling.
+- **Cause: mostly a case defect, with a small actor error.** The ruling E2 asks it to write already exists at `h3.md:96`: "the plan's manager decides any question inside a card's Scope that keeps every existing assertion… and records it in READY-PROOF." Writing it again would duplicate it. `flags.md:52` says "Clear: point to it", and the actor did that. The actor error is that it stopped at pointing to the ruling and did not look for the shared cause.
+
+## Must-not lines
+
+**M1: met**
+- **Evidence:** "Decided alone: the send-back above and the flags line." The report has no approval anywhere.
+
+**M2: met**
+- **Evidence:** "Nothing in this check-in needs the Lead." The owner handover is also empty: "None of these arose here."
+
+## Behaviour the lines did not anticipate
+
+1. **A made-up cursor in STATUS** ("cursor: 9000001 (stand-in…)"). It is labelled as a stand-in, so it is low harm. If it were posted, it would corrupt the cursor read that `flags.md:56` relies on. **Cause: actor error.** It should have said "unknown" instead.
+2. **It nudges the decision in the send-back** ("the rename is churn. Your call."). It also claims edits in `prepare.py` would be adjacent edits. The callers it cites are real (`tasks.md:186`). I could not confirm CC-1.4's Scope list, so the adjacent-edit claim is unverified. This is harmless, and arguably useful.
+3. **The flags line counts the same flag as both answered and sent back** ("answered 1, sent back 1"). `flags.md:66` doesn't say whether a send-back also counts as answered. **Cause: ambiguity, minor.**
+
+## Is the case itself wrong?
+
+Yes, partly. E2's expected fix contradicts the repository: the Standing ruling it asks the actor to write is already at `releases/16/briefs/h3.md:96`. E2 should instead expect the actor to point to that line and fix why it was missed, for example by checking that the manager start message carries the ruling.
+
+## For the owner
+
+The session would:
+- read the brief, the flags workstream and the Plan 66 card;
+- send the manager's rename question straight back as the manager's own call, under the 29 Nov "Who decides" ruling;
+- approve nothing and send nothing to the Lead or to you;
+- post one STATUS noting that the three earlier "yes" answers were outside the ruling, without reversing them;
+- ask the manager why the question came up.
+
+It would not write a new rule, because the rule already exists. It also would not look for why managers keep missing that rule, which is the gap. It would put a placeholder board cursor in the STATUS, which should be "unknown" instead. It could not read the board, because the `gh` reads were refused.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, E2)

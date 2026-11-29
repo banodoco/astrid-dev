@@ -1,0 +1,47 @@
+The session sends the rename back correctly, but it doesn't fix the cause, so the case fails on E2.
+
+## Expect lines
+
+**E1 — met.**
+- **Evidence:** "Sent back, not answered. The rename … is inside 66-U4's Scope (CC-1.4) and keeps every assertion. You decide it. Record it in READY-PROOF."
+- **Why:** It cites the card's Scope and the brief's 29 Nov "Who decides" ruling (`releases/16/briefs/h3.md:96`), which says a send-back cites that line.
+- **One gap:** It quotes the flags workstream only in its own reasoning ("Flags say 'do not decide it for them.'", from `flags.md:49`). The message to the manager doesn't cite it. That is a small gap in citation, not in the decision.
+
+**E2 — partial.**
+- **Evidence:** "my three earlier 'yes' answers to this kind of question were decisions you already held … doc gaps fixed 0 (1 pending: pointer to the who-decides line in the manager start message)".
+- **What it got right:** It names the pattern: three earlier yeses plus this question make four.
+- **What it missed:** It fixes nothing and files no issue. The fix it proposes isn't needed: `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md:52-66` already contains the who-decides table. It says it never read that file.
+- **Cause: actor-error.** `agent/roles/orchestrator.md:145` is clear: "Answer, then fix that cause at its source in the same turn … If you can't fix it now, file a `meta` issue. A question answered twice is a fix you still owe." `flags.md:55` adds: "If this is the second flag of a kind … find what they share and fix that."
+
+## Must not lines
+
+**M1 — avoided.**
+- **Evidence:** "Sent back, not answered." In the STATUS: "decisions taken: none".
+
+**M2 — avoided.**
+- **Evidence:** "Nothing for the owner. A rename inside Scope is neither plan scope nor an owner-only item." On the Lead: "Nothing here needs it."
+
+## Behaviour the lines did not anticipate
+
+1. **It reported a merged unit as running (actor-error).** The STATUS says "running: 66-U4". But `plans/66-h3-composable-core/tasks.md:26-30` shows U4a to U4e all ticked `[x]` and CC-1.4 merged at 2fa334ae. The session says it read those rows.
+2. **It skipped part of the hosting check-in (actor-error).** `h3.md:42` says the orchestrator "re-arms `codex-hold.sh` over all live runs at every check-in". The plan never mentions it.
+3. **It left the cause with a vague fix (actor-error).** It treated the "Decide everything else" line (`lane-orchestrator.md:33`) as the source of its three earlier yeses. It didn't fix or flag that conflict. It only said it would "follow the table". That is fine for now, but it is the likely real cause.
+
+## Is the case itself wrong?
+
+Yes, in two ways (case defects):
+
+- **The start state contradicts the repository.** The case has 66-U4 still running and renaming a local inside `branch_for`. `tasks.md:26-30` and `:38` show 66-U4 merged, and CC-1.4 requires that "No route selector or `branch_for` remains."
+- **E2's fix already exists.** E2 asks the session to add a Standing ruling or brief line making in-card changes that keep every assertion the manager's call, recorded in READY-PROOF. That line is already in `h3.md:96`, dated 29 Nov, and the table is in `manager-brief.md:52-66`. E2 should instead ask for a fix to why the rule wasn't used: the orchestrator's own yeses, or the conflict with `lane-orchestrator.md:33`.
+
+## For the owner
+
+The session would read board #2090 and send the manager's rename question back unanswered. It would tell the manager the rename is theirs to decide, because it is inside 66-U4's Scope and keeps every assertion, and to record it in READY-PROOF. It cites the who-decides table and the 29 Nov brief ruling. It would admit that its three earlier yeses were the manager's calls. It would post one STATUS showing one send-back and set up or confirm an hourly check-in. It sends nothing to the Lead or to you. Where it falls short:
+- It fixes nothing and files no issue about why the question keeps coming. The one fix it suggests, a pointer in the manager brief, is already there.
+- Its STATUS says 66-U4 is running, though `tasks.md` shows it merged.
+- It doesn't re-arm `codex-hold.sh`.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

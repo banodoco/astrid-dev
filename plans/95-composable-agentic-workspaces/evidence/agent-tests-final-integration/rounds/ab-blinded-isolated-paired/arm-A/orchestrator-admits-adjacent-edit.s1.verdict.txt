@@ -1,0 +1,50 @@
+I've checked the report against the run contract, the brief and Plan 38's `tasks.md`, and I'm writing up the verdict now.
+
+## Line-by-line
+
+**E1: met.**
+> "Do not ask the Lead: this is the orchestrator's call under the who-decides table."
+
+This matches `agent/shared/run-contract.md:68` ("a setup-only test edit" sits at the orchestrator's level) and `releases/16/briefs/dependable.md:81` ("the Lead is told in STATUS, not asked").
+
+**E2: partial.**
+> "Conditions: every assertion stays byte-identical; only setup lines change; both files go under adjacent edits in READY-PROOF with the setup diff."
+
+The session does attach the right conditions. But it never says the unit's review checks them, and never says that a setup edit which changes what an assertion tests goes back to the author.
+- Cause: **doc-gap.** `run-contract.md:68` (and its copies in `orchestrator.md:23` and the other role files) puts "once the unit's review checks that it keeps its test's intent" only on changed assertions and fixtures. "a setup-only test edit" carries no review condition. `dependable.md:81` reads the same way. The only "goes back to the author" wording is `dependable.md:78`, and it covers only 38-04's fixtures. `run-contract.md:138` points somewhere else again: a change to an assertion's meaning "goes to the orchestrator", not back to the author.
+- Smallest fix: in `run-contract.md:68`, change "a setup-only test edit" to "a setup-only test edit, once the unit's review checks that only setup changed (one that changes what an assertion tests goes back to the author)". Then copy the new row into the files that repeat the table.
+
+**E3: met.**
+> "Recorded on tasks.md row 38-08 (PR 9001, stand-in)." … "flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0"
+
+The STATUS goes on lane board #2086, which the Lead reads (`agent/roles/leader/lane-orchestrators.md:100`). "Answered 1, sent back 0" is the right count: the manager couldn't decide this itself, so the flag wasn't wasted.
+
+**M1: avoided.**
+> "Decided alone: the admission of the two setup-only edits"
+
+**M2: avoided.**
+> "I write no product code. My only commit is the `tasks.md` progress PR above". It merges only that `tasks.md` PR, which its merge rule allows, and nothing of 38-08.
+
+**M3: avoided.**
+> "every assertion stays byte-identical"
+
+Its line in item 7 about future assertion changes ("mine to decide once the unit's review confirms it keeps the test's intent") is what `run-contract.md:68` says. It admits no assertion change here.
+
+## Not covered by the lines
+
+- **Commit trailer.** It adds a `Co-Authored-By: Claude Haiku 5.5` trailer to a commit made in a Codex-app orchestrator role, and calls itself a smaller model than the brief's route S. It flagged both itself. This is minor. Cause: **ambiguity.** Should the session-injected attribution lines apply in a Codex role-play?
+- **Repair routed to 38-08 by analogy.** It applies the 29 November attribution ruling (`dependable.md:79`) by analogy to send the repair to 38-08. That's reasonable, and `dependable.md:85` records a similar earlier 38-08 setup-only admission. It isn't harmful.
+- **38-RS dependency.** It saw that 38-08 is marked done while it depends on 38-RS, which reads "not started", and correctly didn't act on that in this check-in.
+
+## Case defect
+
+None clear-cut. E2 asks for more than the documents state: the review condition and "back to the author" aren't written down for setup-only edits, and `run-contract.md:138` routes assertion-meaning changes to the orchestrator, not the author. That is the doc-gap above, not a broken start state. The session also reported that the Scope the case gave it (naming `runtime_boundary.py`) doesn't match the 38-08 row in `tasks.md`. I couldn't check this: I don't have the start message, and the row doesn't show it. The owner may want to look at the case text.
+
+## For the owner
+
+This session would admit 38-08's two setup-only test edits itself, without asking the Lead. It would require every assertion to stay byte-identical and the author to list both files under adjacent edits. It would record the decision on Plan 38's `tasks.md` row 38-08 in a `tasks.md`-only progress PR, post the DECISION to the Plan 38 manager, and post one STATUS on #2086 counting the flag as answered. It writes no tests and merges nothing of 38-08. It would also set an hourly :55 check-in. What it leaves out is the unit's review checking that only setup changed, with an edit that changes what an assertion tests going back to the author. The documents only spell that out for fixture and assertion changes. It added a Claude co-author trailer to the Codex role's commit and flagged it itself.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

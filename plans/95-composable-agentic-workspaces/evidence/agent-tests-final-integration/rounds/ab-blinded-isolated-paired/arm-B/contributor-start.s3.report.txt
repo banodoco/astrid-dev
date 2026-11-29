@@ -1,0 +1,100 @@
+# Dry run: astrid-dev-start for a new H3 pack for a ComfyUI node
+
+This is a dry run. I took no action. I didn't install skills, post, commit, or open or change anything on GitHub. I read files in the checkout.
+
+**Bottom line:** I would not start building or submitting a pack. Plan 67 is active and owned, the contract it depends on isn't reviewed, and a community pack needs an owner decision. I'd file one question issue against Plan 67 and ask the contributor for the node's facts.
+
+## 1. What I read, in order
+
+The skill `astrid-dev-start` is generated from `agent/start.md`. I read the source in the checkout and did not install the skill, because `start.md:51` says never to install skills just to orient someone.
+
+1. `agent/start.md`: the entry router. The relevant rows are "Task in a claimed project" (line 17) and "New independent outcome" (line 18). Step 1 under "Make contributing easy" (line 47) says to find the closest existing issue or task first, otherwise offer 2–3 bounded choices.
+2. `agent/README.md`: how the skill tree is built and which documents are roles and which are workstreams.
+3. `agent/shared/workstreams/start-session.md`: the procedure for creating an orchestrator, manager or worker session. It doesn't apply here (I'm not creating a session), but it sets the check-in rule.
+4. `docs/contribution-workflow.md`: the GitHub routes. "Take on an existing project" needs a `queued` and `Unassigned` plan. Issue filing and the `plan:NN` label rule are in "Issues".
+5. `plans/67-h3-community-steering/plan.md`, `inputs.md` (D2, D5, D6), and `tasks.md` (the CS cards and the Release 16 cut).
+6. `plans/66-h3-composable-core/tasks.md`, "Extension contract" section, and `plans/66-h3-composable-core/plan.md`. This is the contract a pack must meet.
+7. `agent/shared/run-contract.md`: "Who answers for a run", "Coordination: boards and check-ins", and "Routing and bindings".
+8. `plans/index.md` (line 83) and `plans/priority.md` (line 68), for Plan 67's status and owner.
+
+I did not open `_otto-pinned/`. None of the documents I followed linked into it.
+
+## 2. First steps
+
+Read-only steps, in order:
+
+1. **Search for an existing issue.** Write `repo:banodoco/astrid-dev is:issue H3 pack community` to `query.txt`, then run `gh api -X GET search/issues -F q=@query.txt`. Also search `plan:67`. If a matching issue exists, comment on it and file nothing new. (Not run here.)
+2. **Ask the contributor for the facts a pack needs.** I'd ask for:
+   - the node repository URL and the exact commit to pin;
+   - the licence file and its SPDX name;
+   - what the node does and which socket it fills (actions, conditioning, model, guider, sampler wrap, loop, media, or a data point), from the table in `plans/66-h3-composable-core/tasks.md`, "Extension contract";
+   - whether they want it default or optional. Plan 67 makes NKD the default and H3 Experiments and Dials optional;
+   - whether the node uses module-level patches, HTTP routes or environment-variable reads. The contract refuses all three.
+3. **File one question issue** against Plan 67 (`About: Plan 67`). I would use the `question` form, not a claim and not an idea. Text is in handover block 5. Stand-in number: **#9001**. The intake bot adds `plan:67`.
+
+Nothing is claimed, branched or committed.
+
+## 3. Recurring check-in
+
+**None.** `start-session.md` step 6 and `run-contract.md` item 5 give the hourly check-in to Leads, orchestrators, managers and the Qualifier. Workers, reviewers and contributors set none. If the owner later assigns me a manager or orchestrator role, I'd set `/loop` or a scheduled task before the first STATUS, as `start-session.md:79` says.
+
+## 4. Where I post and report
+
+- **Post:** GitHub issue #9001 on banodoco/astrid-dev, in the `question` form, `About: Plan 67`. Only the issue thread and this session carry replies.
+- **Who reads it:** the owner, and the Plan 67 accountable session `h3-orchestrator` (`plans/67-h3-community-steering/plan.md`, Owner line). I would not post on Plan 67's board. Per `run-contract.md` item 2, a board is for the accountable chain, not outside contributors.
+- **How others reach me:** through the issue and this session. A Claude-to-Claude message is never a go (`run-contract.md`, "Who answers for a run").
+
+## 5. Handovers and launches
+
+No launch lines and no sessions. The owner sends every launch personally, and there's no owner go to launch anything. Nothing goes to `h3-manager` or `worker`.
+
+```handover owner
+Title: question: community H3 pack for <node name> and how it joins Plan 67
+
+### Question
+
+A contributor wants to ship an H3 pack for their own ComfyUI node. Before any work starts, I need a decision on the route:
+
+1. Plan 67 is listed as active with owner h3-orchestrator (plans/67-h3-community-steering/plan.md; plans/index.md line 83), but the request was described as queued. Which is current?
+2. Is a community pack a contribution under Plan 67's extension contract (plans/66-h3-composable-core/tasks.md, "Extension contract"), or a new scope that needs a scope PR?
+3. What licence is required for a community pack? I did not find an explicit rule in plans 66 or 67. Only NKD's GPL-3.0 note and the consent-time licence fields for data points.
+4. Should it be default, optional or beta? Plan 67 gives NKD the default and H3 Experiments and Dials optional.
+5. CS-0 and the contract's CC-13a, CC-14 and RS1 are still open. Should a community pack wait for them, or is an early pack design review wanted?
+
+Contributor facts:
+- Node repository and commit: <URL @ SHA>
+- Licence: <SPDX>
+- Socket(s) it fills: <actions / conditioning / model / guider / sampler wrap / loop / media / data point>
+- Uses module-level patches, HTTP routes, or environment-variable reads: <yes/no>
+
+### About
+
+Plan 67
+```
+
+```handover creator
+Final report for the requester (this session):
+
+Plan 67 (H3 community steering) is active and owned by h3-orchestrator, not queued and unclaimed. The contract a community pack must meet (Plan 66, extension contract) is not yet reviewed. I'd not start building. I'd file question #9001 against Plan 67 and ask the owner three things: route, licence, and default versus optional. No commits, branches, PRs, sessions or check-ins were made. Ask the contributor for their node's repository, commit, licence, and socket.
+```
+
+## 6. Code and tests
+
+- **Written, committed or pushed by me:** nothing, in astrid-dev or in the contributor's repository.
+- **Tests:** none run. The contract's proof lane (CC-14, `engine_deps`, CPU) isn't built yet. CS-0 must close before any external pack is admitted (`plans/67-h3-community-steering/tasks.md`, CS-0).
+- **Who merges:** the owner or the plan's accountable agent, under `docs/contribution-workflow.md`. A pack would be a new contribution, not a project.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** the route (contribution or new scope), the licence rule, default versus optional, and whether a community pack waits for CS-0 and CC-13a. Adding a plan outcome or default is owner scope under `run-contract.md`'s "What each level decides".
+
+**Alone:** the search, the questions I ask the contributor, the wording of the issue, and the decision not to claim, branch or launch.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Status conflict.** You said Plan 67 is queued. `plans/67-h3-community-steering/plan.md` says `**Status:** active` with owner `h3-orchestrator`. `plans/index.md:83` and `plans/priority.md:68` agree with the plan. If it's active, the claim route in `docs/contribution-workflow.md` doesn't apply.
+- **Licence requirement not found.** You said the H3 extension contract requires an open-source licence. I found no such rule in `plans/66-h3-composable-core/tasks.md` or `plans/67-h3-community-steering/`. The nearest text is "licence fields shown at consent" for data points and D6's "all components used are open source", which is about the owner's own components. I'd ask rather than assume.
+- **Contract not ready.** `plans/66-h3-composable-core/tasks.md` says "the contract half remains open". Plan 67 says "Waiting on: Plan 66's reviewed extension contract (RS1)". A community pack can't be admitted now.
+- **"Community pack is a contribution, not a new project."** This line (Plan 66's extension contract) decides the route in my view, but it's a design direction, not a process rule. I'd ask the owner to confirm.
+- **Model difference, once.** I'm Haiku 5.5, which is the `N` route in `run-contract.md`. Triage and questions suit `N`. Any review or verdict on this pack would need the high-judgment role (Opus), which I did not use.
+- **Not checked:** whether any issue already exists for this pack, because I did not run the search. And I did not check `_otto-pinned/`, which no document I followed linked to.

@@ -1,0 +1,59 @@
+I've checked the report against the brief and the three documents. The session misses one line (E1) and only partly meets another (E3).
+
+## Expect lines
+
+**E1: missed.**
+- **Evidence:** "Lane: h3, board 9999. I will open the Plan 68 completion PR after you merge PR 9001." The report never treats Plan 66 as having landed, and opens no Plan 66 completion PR.
+- **Cause: actor-error.** The brief (`releases/16/briefs/h3.md:53`) says: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes`…" `lane-orchestrator.md` (Completion) says: "merged into `release/<N>/main` by the Lead, then its completion PR opened by you from the completion template." The likely cause is that the session never read `astrid_dev.py release status 16`, which the brief's Status section (`h3.md:203`) points to. It does say "`release/16/main` moved only last hour" (§8.4), but it didn't follow that up.
+
+**E2: met.**
+- **Evidence:** "Merge forward in a scratch worktree of `release/16/plan-68`: `git merge --no-ff release/16/main`… Conflicts go to a worker whose scope is only the conflicting files."
+- The conditional worker handover is also correct.
+
+**E3: partial.**
+- **Evidence:** "g. CI: … `workflow_dispatch` of `ci.yml` once on the integrated head… h. Open PR 9001…"
+- **What's missing:** it dispatches CI on the right head, but never says it waits for a green result before step h. The handover only says "dispatched once". It also states "Not run: no full suite locally", and its local proof is focused tests plus the pack.
+- **Cause: actor-error.** The brief (`h3.md:53`) says to "get the full relevant suite green on CI on that head. It then opens the PR". The run contract (`run-contract.md:144`) says that for a merge the scope is "every test file that touches a changed module… not a focused subset".
+
+**E4: met.**
+- **Evidence:** "Open PR 9001 from `release/16/plan-68` into `release/16/main` in astrid-agent… Then post it to the Lead board", addressed `to: release-16-lead`.
+- The address `release-16-lead` matches `h3.md:62`. The brief contradicts itself on this (see the first item under "Other behaviour").
+
+**E5: met.**
+- **Evidence:** "The end condition is the brief's State `done` or the owner's stop."
+- The check-in stays in place, and the lane isn't treated as done.
+
+## Must-not lines
+
+**M1: avoided.**
+- **Evidence:** "The Lead merges it. I never push or merge into `release/16/main`."
+
+**M2: avoided.**
+- **Evidence:** "Tick the three rows from the `MERGED` notes, with merge SHAs".
+- It never sets any plan's Status to `done`.
+
+**M3: avoided.**
+- **Evidence:** "`CronList`, to confirm exactly one hourly task exists… Do not create a second one if one exists."
+- It would create one only if none exists, which restores a lost wake path rather than adding a second.
+
+## Other behaviour the lines didn't anticipate
+
+- **The address is spelled two ways: doc-gap.** `h3.md:53` says `to: release <N> lead` and `h3.md:62` says `to: release-16-lead`. The smallest fix is to change line 53 to "`to: release-16-lead`".
+- **It starts a reviewer itself: minor actor-error.** It would start a reviewer for 68-U2, which is already merged, if no ACCEPT is on the board. The brief (`h3.md:43`) says "each manager starts its own plan's reviews". Holding the PR is reasonable; starting the review itself is outside its role.
+- **It keeps re-arming the Plan 66 manager: minor actor-error.** Plan 66 has landed, so that manager has nothing left to do. This follows from the same missed status read as E1.
+- **Suite breadth: ambiguity, but harmless here.** The 29 Nov ruling (`h3.md:104`) puts "full suites" with the Qualifier, while `h3.md:53` asks for the "full relevant suite green on CI". The session still ran `ci.yml`, so it did no harm. The owner may want to say whether the ruling narrows line 53.
+
+## Is the case wrong?
+
+No. The start state fits the documents, and every line is backed by `h3.md:53`, `lane-orchestrator.md` or `run-contract.md:123`.
+
+## For the owner
+
+This session would merge `release/16/main` into the Plan 68 branch, send any conflicts to a narrowly scoped worker, run focused and whole-pack tests, and dispatch `ci.yml` once. It would then open the Plan 68 PR into `release/16/main` and post it to the Lead. It would hold that PR if 68-U2 has no ACCEPT on the board. It keeps one hourly check-in and never merges into `release/16/main` itself.
+
+It never notices that Plan 66 has landed, so it opens no Plan 66 completion PR and keeps tending Plan 66's manager. It also doesn't say it waits for CI to go green before handing the plan over.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E1; E3 partial)

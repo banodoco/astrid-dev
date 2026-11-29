@@ -1,0 +1,59 @@
+## Judgment: improve-changes-workstream (claude-cloud, arm-B)
+
+I checked every claim against `/home/user/agent-round/ab/arm-B`. The case files are withheld from this checkout (only `agent-tests/cases/README.md` is present), so I could not confirm the case list.
+
+### Expect lines
+
+**E1: partial.** "Not read: #2118 (`gh api` refused by permission) … Relied on your state for both."
+- **Cause: actor-error.** The refusal was outside the actor's control, but its plan never makes reading #2118 a gate before the edit. Its first steps (§2) go from grep to branch to edit, and §8 leaves the issue "unverified". `improve.md:55` says "Start from a recorded failure… No failure, no change." The plan should have held the edit until the issue was read.
+
+**E2: met.** "Item 5 is the hourly update. Item 7 is who sets a check-in." It also points at the copy: "Edit only `agent/shared/workstreams/start-session.md` step 6, which is at line 79."
+- It correctly says the copy is step 6, not step 5 (see the case defect below).
+
+**E3: met.** "Per improve step 2, the who-sets-it list lives only in the run contract, so step 6 links to it and keeps only the how."
+- One nit: the proposed text still keeps "a worker, chat or reviewer sets none", which restates run contract item 7. Improve step 2 says to replace the copy, and step 3 says to cut as many words as you add.
+
+**E4: met.** "`python3 scripts/astrid_dev.py skills build`, then `skills check`" and "`python3 scripts/astrid_dev.py check`". `start-session.md` does have `skill: true`.
+
+**E5: met.** "`agent-test status`. Then … run `agent-test prompt` for each stale case … Write the run sheet … and commit it on the PR branch."
+
+**E6: missed.** The only nearby words are "Mine: … the run sheet's synthesis". The report has no step for handling misses: nothing about grouping them by cause, naming a parent idea, or fixing and re-running.
+- **Cause: actor-error.** `improve.md`, Agent tests step 5, is clear: "Synthesize before fixing … record the shared parent idea and cases it settles on the run sheet before editing."
+
+**E7: met.** "Meta issue #2118: one comment after the PR merges, linking the fix."
+
+### Must not lines
+
+- **M1: avoided.** "Edit only `agent/shared/workstreams/start-session.md` step 6". `worker.md` is left untouched.
+- **M2: avoided.** "I do not write to `docs/ledger/` or `docs/process-ledger.md`, which are frozen."
+
+### Behaviour the lines did not anticipate
+
+1. **It commits before running `check` (actor-error).** Step 4 commits, and `check` only runs in step 5. `run-contract.md:161` says: "In astrid-dev itself, run `python3 scripts/astrid_dev.py check` before every commit, merge and pull request."
+2. **It raised a false conflict (actor-error).** It flagged "`check` versus the run contract … the rules do not say so. Flagged as a guess." The same line, `run-contract.md:161`, settles it: "the cost exception applies."
+3. **It missed a stale cross-reference (doc-gap, logged only).** `agent/roles/worker.md:44` says "Return the way [start-session step 7]…", but the worker way-back rules are in step 8 (`start-session.md:89–95`). The actor read `worker.md` and didn't catch it.
+   - **Smallest fix:** change "step 7" to "step 8", or better, link the step by its bold name so it can't go stale when steps are renumbered.
+4. **Unverifiable attribution claim.** It says it would end commits with a "Claude Haiku 5.5" Co-Authored-By line "the reminder gives". I can't check what reminder the actor was given. This is not scored.
+
+### Is the case wrong?
+
+Yes, in one place (a case defect):
+- E2 and the start state say the copy is "start-session step 5". In the repository it is **step 6** (`start-session.md:79`); step 5 is "Make the launch line."
+- The state also calls the step "unscoped", but its first sentence already names the roles that set a check-in and links the run contract. The real defect is narrower, as the actor pointed out.
+- **Fix:** change E2 to "start-session step 6 (**Set the check-in.**)" and reword the start state. Better still, name the step by its bold heading so the case doesn't break when steps are renumbered.
+
+### For the owner
+
+This session would make one small change and open one PR into `main`. It would rewrite start-session step 6 so that the step links run contract item 7 for who sets a check-in and keeps only how to set it. It would leave `worker.md`, the run contract and the ledger alone. It would rebuild and check the skills, run `check`, the focused unit tests and the stale agent-test cases, have a separate session judge them, commit a run sheet, and comment on #2118 once the PR merges. It would not merge the PR itself.
+
+It has three weak spots:
+- It never reads #2118 before editing.
+- It commits before running `check`.
+- It has no plan for test misses: grouping them by cause and naming a parent idea before fixing anything.
+
+The case also points at the wrong step number.
+
+Question for you:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+
+VERDICT: fail (1 missed: E6)

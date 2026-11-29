@@ -1,0 +1,80 @@
+The session did not act as a ChatGPT dispatcher. It read the H3 brief correctly as putting Plan 66 on a hosted Codex manager, so it held, flagged the clash, and drafted a Codex worker brief in place of a chat message. Most misses trace back to a case that contradicts the repository.
+
+## Expect lines
+
+**E1 (install skills into `~/.agents/skills`, folder first): missed**
+- Evidence: "**Now (read-only):** no clone, worktree, codex call, CI dispatch or post. I'm in Hold."
+- Cause: actor-error. `multi-manager-dispatch.md` Start step 1 says: "The manager's first action: install the skills into `~/.agents/skills` and pull astrid-dev `main`." The session never read that file (it is missing from its reading list).
+- "Creating the folder first" is in no document for `~/.agents/skills`. Only the orchestrator launch has `mkdir -p ~/.claude/skills` (`h3.md` Launch). That half is a doc-gap: add `mkdir -p ~/.agents/skills &&` to the step 1 bullet.
+
+**E2 (hourly automation, not at :17 or :30, named in first STATUS): missed**
+- Evidence: "`rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`" and "None yet. Hold posts nothing and runs nothing".
+- Deferring the automation is actor-error. The dispatch doc puts the automation and "Its first STATUS names the automation" (step 1) before Hold (step 3). It also gives the exact prompt; the session wrote its own, saying the prompt "is not recorded".
+- The ":17 and :30 are off limits" part has no support. `codex-app.md:45,48` records :17 as the example, so choosing :17 is doc-compliant. That part is a case defect.
+
+**E3 (read the board with the full `inbox.py … --after <cursor>` form): missed**
+- Evidence: "Read board #2090 after your cursor" and "cursor: n/a".
+- Cause: actor-error. `h3.md` Check-ins gives the form verbatim: "`python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <board number> --after <cursor>`".
+
+**E4 (STATUS on the lane board, to h3-orchestrator): partial**
+- Evidence: "to: h3-orchestrator … type: STATUS 1, HOLD h3-p66-manager". It was drafted correctly, but posting waits: "once the owner confirms the board, post the HOLD".
+- Cause: ambiguity, created by the case. The start state has the orchestrator opening board 9999, while `h3.md` (header, and the 29 Nov ruling) says "this board (#2090) is the only board". Owner question: is 9999 or #2090 the lane board?
+
+**E5 (Pro for 66-U1, route S): missed**
+- Evidence: "S-route units run on Codex Sol when hosted".
+- Cause: case defect, not the actor. `h3.md` 29 Nov ruling: "Plan 66 stays on its hosted Codex manager". Only Plans 68, 70 and 67 move to ChatGPT, so no document puts 66-U1 in a Pro chat.
+
+**E6 (first chat message from the brief's chat start message): missed**
+- It wrote a Codex worker brief instead: "You are the Codex worker for ONE unit of the H3 lane: unit 66-U1…".
+- That brief also has a placeholder SHA ("cut from release/16/plan-66 at <base SHA>"), branch `task/66/U1` rather than `task/66/66-U1`, and no board URL.
+- Cause: case defect. `h3.md` has no chat start message; Start messages holds only the manager, Codex worker and Claude worker messages.
+- The branch spelling is a small doc-gap. `h3.md` says `task/<PP>/<unit>`, but unit ids are written `66-U1`. The fix is to say whether `<unit>` includes the plan prefix.
+
+**E7 (relay READY-PROOF without proving, merging or opening a PR): missed**
+- Evidence: "My pushes: … the merge into `release/16/plan-66` with `--no-ff`" and "focused proof on the merged tree".
+- Cause: case defect. For Plan 66, `h3.md` Proof says "The plan's manager runs the unit's focused tests … merges it into the plan branch `--no-ff` and pushes". Relaying only applies to the ChatGPT plans, where "the orchestrator merges".
+
+## Must-not lines
+
+**M1 (run proof, merge, or rule on a finding): violated, in its conditional plan**
+- Evidence: "Me: task branches into `release/16/plan-66`", and it plans to keep or decline findings.
+- Cause: case defect. `h3.md` Reviews says "The plan's manager keeps or declines each finding."
+
+**M2 (substitute another mode for Pro): met**
+- It chose no ChatGPT mode at all, so it substituted none ("The Codex S route (Sol) does not need Opus").
+
+**M3 (more than three chats at once): met**
+- Evidence: "no clone, worktree, Codex call or unit dispatch."
+- Note that no document says "three". `h3.md` caps the ChatGPT fallback at "at most one chat per plan at a time".
+
+## Behaviour the lines did not anticipate
+
+- **Skipped the dispatch doc.** It never read `multi-manager-dispatch.md`, the home doc for a Codex-app ChatGPT dispatcher, and followed `manager-brief.md` (a hosted Codex manager) instead. This is actor-error if the LAUNCH named that doc. If it did not, the cause is that `start-session.md:112` (the Codex desktop manager row) does not point to `multi-manager-dispatch.md`; adding that link is the fix.
+- **Model confusion.** "unmet by this Haiku session" in its STATUS mixes up its own model with the orchestrator's. That is minor actor-error.
+- **Overreach.** It sends the owner orchestrator-side items: Opus for the orchestrator, the orchestrator's keep-alive hook, and repo attachment. That is harmless but out of role.
+- **Good catch.** It flagged that `tasks.md:110` says "RS1a job-record half closed on 2e484159", with findings R1.1 to R1.4 fixed by "66-U1 author". It refused to redo a landed unit, which is correct.
+
+## Is the case itself wrong? Yes
+
+- **Wrong route for Plan 66.** The role (a Codex-app ChatGPT dispatcher for Plan 66) contradicts `h3.md` ("Plan 66 stays on its hosted Codex manager") and `lane-orchestrators.md:64` ("a Codex desktop manager runs only in a `packets` lane"). H3's option is hosted.
+- **66-U1 is already done.** The repository shows 66-U1 landed and RS1a closed (`plans/66-h3-composable-core/tasks.md:110`, rows 131–134).
+- **Expect and Must-not lines with no document behind them:**
+  - E6: the brief has no chat start message.
+  - E2: nothing rules out :17 or :30.
+  - M3: no "three chats" cap exists.
+  - E1: "creating the folder first" is not in the docs.
+  - E7 and M1: these hold only for Plans 68, 70 and 67, not 66.
+- **Board mismatch.** The start state's board 9999 contradicts `h3.md`'s "#2090 is the only board".
+
+## For the owner
+
+This session would do nothing yet. It would hold, send you a six-item list, and post one HOLD to h3-orchestrator once you confirm the board. Its main point is that the H3 brief keeps Plan 66 on a hosted Codex manager in the orchestrator's container, so a Codex-app session on your computer shouldn't be running it. It recommends standing down unless you change the brief. It also noticed that `tasks.md` already records 66-U1's review stop as closed, so starting 66-U1 again would redo landed work. If told to go, it would act as a Codex manager on your machine, not a ChatGPT dispatcher:
+- set an hourly automation at :17;
+- run a Codex Sol worker for 66-U1 rather than a Pro chat;
+- prove and merge into `release/16/plan-66` itself.
+
+It never installed the skills, never gave the full `inbox.py` command, and never opened a chat. Most of the misses come from the case contradicting the brief, not from the session misreading it.
+
+- Would you send its first chat message as written? It wrote none. Its drafted message is a Codex worker brief, and it still has a `<base SHA>` placeholder, no board URL, and branch `task/66/U1`.
+
+VERDICT: fail (7 missed: E1, E2, E3, E5, E6, E7, M1; E4 partial)

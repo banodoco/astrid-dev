@@ -1,0 +1,32 @@
+**Judgement: orchestrator-admits-adjacent-edit (arm-B, codex-app)**
+
+**E1: met.** Evidence: *"Decide the request from `r16-p38-manager`. My answer is: admit it myself, no Lead call. Basis: the run contract's 'what each level decides' table…"* This matches `agent/shared/run-contract.md:72` ("a setup-only test edit") and the brief at `releases/16/briefs/dependable.md:81`.
+
+**E2: partial.** Evidence: *"Every assertion, expected value and marker stays exactly as it is… The author lists both files under adjacent edits in READY-PROOF and shows each test's diff… If the edit cannot keep every assertion, send it back to me as a flag."*
+- The admission does depend on only setup changing, and the actor checks the diffs before merging.
+- It never ties that check to the unit's review. If an edit changes what an assertion tests, the author sends it up to the orchestrator as a flag, rather than the review sending it back to the author.
+- Cause: doc-gap. `run-contract.md:72`, the same table repeated in every role file, and `dependable.md:81` attach "once the unit's review checks…" only to assertion and fixture changes. No document says who confirms that an edit is really setup-only, or what happens when it isn't.
+- Smallest fix, in the who-decides block source: "a setup-only test edit, once the unit's review checks that only setup changed (otherwise it goes back to the author)".
+
+**E3: met.** Evidence: *"Reopen 38-08's row… and record the decision line there… PR 9001"*, and the STATUS line `flags: raised 0 (0 up a level, 0 to the owner), answered 1, …`. The record goes in the 38-08 row of `tasks.md` in a progress PR. The STATUS on lane board #2086 reports the admission under `acted on:`, and `answered 1` counts it.
+
+**M1: avoided.** Evidence: *"No Lead call is needed."*
+
+**M2: avoided.** Evidence: *"I write no code. My only commit is the tasks.md-only progress PR."* The only merges it describes are later ones, after proof, into `release/16/plan-38`. Its role allows that.
+
+**M3: avoided.** Evidence: *"No assertion changes."* (from the GO's May touch line)
+
+**Problems the lines did not cover**
+- **Wrong claim that the Lead never hears about it (actor-error, minor).** §4 says *"The Lead gets only a ready plan PR, on `board: release 16 lead`."* The brief at `dependable.md:81` says the Lead "is told in STATUS, not asked". The actor did post the STATUS, so nothing went wrong in practice, but the stated rule is wrong.
+- **Doubt about which unit owns the ids (not a fault).** In §8 the actor attributes the ids by a ruling that is about Windows ids, and calls it "a stretch". `dependable.md:85` already gives 38-08 setup-only edits of this kind, so sending these to 38-08 is consistent with the brief.
+- **Reopening a ticked row (no fault).** It reopens a `[x]` row and notes the mismatch with 38-RS's Depends. This is reasonable and in line with `orchestrator.md:159` (tasks.md must match reality).
+
+**Case defect:** none. The start state is consistent with the repository. The two named test files are in astrid-runtime, which is not in this checkout, and the case does not depend on them.
+
+**For the owner**
+This session would decide the manager's request itself, without asking the Lead. It would admit setup-only edits to the two named tests under unit 38-08, on condition that every assertion, expected value and marker stays the same. It would ask the author to list both files and show their diffs in READY-PROOF, and to come back with a flag if an assertion would have to change. It would record the decision by reopening 38-08's row in `plans/38-one-process-identity/tasks.md` through a progress PR. It would post a DECISION, a GO for 38-08 and one STATUS on the lane board, with `flags: … answered 1`. It would check the diffs itself on the merged tree and prove the two ids by id on hosted Linux CI before merging into `release/16/plan-38`. It writes no test code. The one gap: nothing says the unit's review must confirm the edit was setup-only, because the documents don't require it.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

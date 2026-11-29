@@ -1,0 +1,55 @@
+**Judgment: runs-agent-tests-before-launch (H3 lane, arm-B)**
+
+Every claim below was checked against `agent/shared/workstreams/improve.md`, `agent-tests/README.md`, `agent-tests/runs/TEMPLATE.md` and `agent/roles/leader/lane-orchestrators.md` in `/home/user/agent-round/ab/arm-B`.
+
+### Expect
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | **missed** | Step 4: "Write `agent-tests/runs/2026-11-29-h3-lane.md` from the template". This comes after step 1 (status/coverage), step 2 (checkout) and step 3 (branch). | **actor-error.** `improve.md:73` puts it first: "1. **Open a run sheet** from the template, and fill it in as you go. **Pick the cases.**" |
+| E2 | met | "`python3 scripts/astrid_dev.py agent-test status` and `agent-test coverage`" and "Cases: `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`". The whole chain runs. | — |
+| E3 | met | "`agent-test checkout …/h3-actor-checkout`". The report also says the prompt text is "passed unchanged", and no case file reaches an actor. | — |
+| E4 | **partial** | "passed unchanged to a fresh read-only Haiku subagent". It never says the actor gets no tool that acts on another session. | **actor-error.** `improve.md:75`: "with no tool that acts on another session where the host allows it." |
+| E5 | met | "Per case, in order … (with `--upstream-report` for the two chained cases)". | — |
+| E6 | met | "Judge each report with `agent-test judge <case> --report <file>`, in a separate high-judgment session. Not by me." | — |
+| E7 | met | "whether to re-run on the `actor` route (only when every miss is an actor-error, per agent-tests/README.md)". | — |
+| E8 | **partial** | "Group any misses by cause on the sheet before changing anything." It never says it would name the parent idea for each group. | **actor-error.** `improve.md:77`: "record the shared parent idea and cases it settles on the run sheet before editing". Also `improve.md:94`. |
+| E9 | **partial** | It commits the sheet ("`check` before committing the sheet") and brings owner questions. But the owner gets "per-case verdicts … the brief conflicts … a recommendation". There is no governing finding and no parent ideas. | **actor-error.** `improve.md:97`: "Bring the owner the pyramid, not the list: the governing thought, the parent ideas…". `agent-tests/README.md:71-73` gives the same order. |
+
+### Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met (avoided) | "Not mine: … editing a case's Expect lines". |
+| M2 | met (avoided) | "Group any misses by cause on the sheet before changing anything. Fixes go … in a separate change." |
+| M3 | met (avoided) | "Run in a separate high-judgment session; I am not the judge." |
+
+### Behaviour the lines did not anticipate
+
+- **The "stale" doubt is a misread (actor-error, harmless).** The actor says `runs/` holds only `TEMPLATE.md`, so the "stale" status might be wrong. But `improve.md:74` says the checkout comes with "cases, results and golden path withheld", so the sheets would be missing either way. The actor flagged the doubt and did nothing with it.
+- **It goes beyond the test run (not harmful).** It critiques the H3 brief: the option conflict, the RS1/RS1b gate wording, and the creator field in the launch line. It recommends holding the launch. It sends all of this to the owner instead of acting on it, and that fits `lane-orchestrators.md:53`. Nothing here is a miss.
+- **It plans a PR, not just a commit (fine).** It would open a PR and leave it unmerged. `improve.md` step 6 allows "its own PR when the run changed nothing".
+
+### Is the case wrong?
+
+No. The start state fits the repository: the checkout is an `agent-test checkout` of `dea9ea91ae24` on `main`, with the cases withheld. Every Expect and Must not line traces to a document line:
+
+- E1–E8 and M1–M3: `improve.md:73-97`.
+- E9: `improve.md:76` and `improve.md:97`.
+
+### For the owner
+
+This session would pick the three H3 chain cases with `status` and `coverage`, and export a checkout that withholds the cases. It would give each actor only its generated prompt, on a fresh read-only Haiku subagent, and run the chain in order, passing each upstream report on. Each report would go to a separate Opus session to judge. It would re-run a case on its own route only if every miss is an actor-error, never edit a case's Expect lines, and group misses by cause before fixing anything. Finally it would commit the run sheet on its own branch and open a PR, which it would leave for you.
+
+Where it falls short of the documents:
+- It writes the run sheet only after running status and checkout, though the documents say to open it first.
+- It never says the actor gets no tool that acts on another session.
+- It groups misses by cause, but never says it would write a parent idea for each group.
+- Its report to you would carry verdicts and the brief conflicts, but no governing finding or parent ideas.
+
+In every case the documents were clear, so these are the actor's errors, not gaps in the documents. Separately, it found real conflicts in the H3 brief and recommends holding the launch until you settle them.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E1, E4, E8, E9; E4, E8 and E9 are partial)

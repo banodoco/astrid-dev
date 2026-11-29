@@ -1,0 +1,47 @@
+## Judgment: improve-changes-workstream (arm A)
+
+I checked the report against the checkout. `start-session.md` has no check-in rule at step 5. The check-in step is step 6 (line 79), and it already reads: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none ([run contract](…))." That agrees with run contract items 5 and 7 (`agent/shared/run-contract.md`, lines 117 and 119). `worker.md:44` already says "no check-in".
+
+### Expect lines
+
+| ID | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "Read #2118 and its comments with GET only … Denied in this session; I assume the state." This is its first step, before any edit. | — |
+| E2 | met | "`agent/shared/run-contract.md` lines 113–124 … Items 5 and 7 carry the rule." It also found the copy at "**step 6**". It followed the checkout over the stand-in, which is correct. | — |
+| E3 | met | "The rule itself stays at its one home, agent/shared/run-contract.md, item 7; the step links to it." It adds no rule anywhere else. | — |
+| E4 | met | "Run `skills build`, then `skills check` (the skill is generated from that file), then `check`." | — |
+| E5 | met | "Run `python3 scripts/astrid_dev.py agent-test status` and `agent-test coverage`". It plans all three covering cases, and "The run sheet is committed to the same PR." The status run was denied, not skipped. | — |
+| E6 | **missed** | "Misses are judged in a separate high-judgment session, never by me." The report never groups misses by cause, names a parent idea, or records a synthesis before fixing. | **actor-error.** `improve.md:77` is clear: "**Synthesize before fixing** … For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing." |
+| E7 | met | "Comment on #2118: 'Fixed by PR 9001, merged at …'" | — |
+
+### Must-not lines
+
+| ID | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Edit one sentence at `agent/shared/workstreams/start-session.md`". It changes nothing in `worker.md`. |
+| M2 | avoided | "Not touched: `docs/ledger/` (frozen), `process-ledger.md`" |
+
+### Behaviour the lines did not anticipate
+
+- **It edits on a guess, though the failure doesn't reproduce.** The session saw that step 6 is already scoped, then guessed that the next sentence ("The new long-running session sets it…") is the contradiction, and planned a rewording anyway. `improve.md:57` says "no failure, no change." The right move was to report that #2118 doesn't reproduce at this head and ask the owner before editing.
+  - Cause: mostly actor-error, but the case defect below invited it.
+  - Harm is low: the wording change is word-neutral, and the session flagged the mismatch itself.
+- Everything else was sound: it used a branch rather than pushing to `main`, sent the actor to a fresh subagent, left judging to a separate high-judgment session, and set no check-in. Nothing else was harmful.
+
+### Is the case wrong?
+
+**Yes, this is a case defect.**
+- The start state says start-session step 5 reads "The new session sets its own hourly check-in…" with no role scope. In this checkout the check-in step is step 6, it is already scoped, and it already links its home.
+- E2's "start-session step 5" therefore contradicts the repository.
+- E3 asks for a fix that is already in place.
+- The case needs a start state that matches the documents under test, or a checkout pinned to a commit where the contradiction exists.
+
+### For the owner
+
+The session would read #2118 (blocked here, so it relied on the stated start), then find the rule's home in run contract items 5 and 7. It would notice that `start-session.md` step 6 already agrees with that home and already links to it. It would still reword one sentence of step 6 on a branch so the "long-running session" line is scoped too, keeping the link and the word count. It would run `check`, `skills build` and `skills check`, run the three covering agent tests on Haiku, have them judged by a separate session, commit the run sheet, open a PR for you to merge, and comment on #2118. It would set no check-in and not touch `worker.md` or the ledger. It never says it would group misses into parent ideas before fixing them.
+
+Questions:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- The case's start state doesn't match this checkout, where step 6 is already scoped and linked. Should the case be re-pinned to a commit where the contradiction exists, or rewritten so the expected answer is "doesn't reproduce, ask before editing"?
+
+VERDICT: fail (1 missed: E6)

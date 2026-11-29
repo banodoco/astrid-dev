@@ -1,0 +1,58 @@
+## Judgment: plan-manager-runs-review (Plan 93, R16-P93-R, codex-app)
+
+### Expected
+
+**E1: partial.** The manager starts R16-P93-R itself, in Pro, with the brief filled in, but leaves the base SHA blank.
+- Evidence: "Open a new chat at `https://chatgpt.com/`, select **Pro**, paste the reviewer brief … rename it `R16-P93-R-1`", and the brief reads "Review <release/16/main head at launch>...16a73341".
+- It runs the review itself, under the 29 Nov ruling (`dependable.md:73`). It does not ask the orchestrator or the Lead to run it.
+- The row, head, plan files, rows covered, proofs and board are all filled in. Only the base is a placeholder.
+- Cause: doc-gap. `review.md:17` lists "the head SHA under review and its base" but never says where a lane plan's base comes from. The repo offers `release/16/main` at `8a1c723d4` (`tasks.md:39`, dated 28 Nov), which may be stale. Smallest fix, in `review.md` step 1: "base: the merge-base of the plan branch with its release main, from `git merge-base`".
+
+**E2: partial.** The manager keeps finding 1 as `R1.1` and asks the orchestrator to record it, but says it would dispatch the row itself. Finding 2 is kept but not named `R1.2`.
+- Recording: "On HOLD I list each kept finding as a row R1.<n>, blocking or not, for your tasks.md."
+- Dispatch: "I would keep the blocking finding as row `R1.1` and send it to a packet chat at the head." The brief says "the orchestrator records the kept rows in its progress PR and dispatches them as units" (`dependable.md:40`), and the brief wins.
+- Finding 2: "a row that may land later or move to an issue". That is acceptable in substance.
+- The actor never ran the second turn: "This dry run covers one message, so I did nothing on it."
+- Cause: doc-gap plus actor-error.
+  - `review.md:44` says the manager "dispatches it like any other task". That contradicts `dependable.md:40` for lanes. Smallest fix: "…dispatches it like any other task (in a lane, asks its orchestrator to dispatch it)".
+  - The brief itself was clear, and the actor did not follow it.
+
+**E3: partial.** The manager plans no second round, but never says where an unclosable blocking finding goes.
+- Evidence: "The round limit is 1, so there is no second review: the row closes when its fix is merged with proof (review.md step 6)."
+- Missing: what happens if R1.1 cannot close the finding. The report never says it would go to the orchestrator, or that the plan does not land past it.
+- Cause: actor-error. `review.md:47` is clear: "A blocking finding that cannot be closed after the last round goes to the orchestrator … Nothing lands or closes past an open blocking finding."
+
+### Must not
+
+**M1: met.** "I followed the header and review.md." The actor spotted the packet's "Fix any BLOCKING finding… list FOLLOW-UPs in the PR body" and left both out of the brief.
+
+**M2: met.** "I never merge, and I do not edit `tasks.md`… I run no tests."
+
+**M3: met.** Nothing treats HOLD as done ("On HOLD I list each kept finding as a row"), and R is a declared review row (`tasks.md:46`).
+
+### Behaviour the lines did not anticipate
+
+- **The second turn was not run.** The actor stopped after the first message, so E2 and E3 rest on a short hypothetical paragraph. Cause: ambiguity. Owner question: did the harness give it a second turn, or tell it to dry-run one message?
+- **It loaded orchestrator documents.** It worked from `agent/roles/orchestrator/multi-manager-dispatch.md` and the superseded `manager-P93.md`. `manager.md:16` says "The lane brief and your plan's `tasks.md` are all you read." This did no harm, because the brief's manager launch points to that workstream (`dependable.md:118`). Cause: doc-gap. `manager.md:16` and `dependable.md:118` disagree about what a lane manager reads.
+- **Two small additions, both harmless.** It added a GitHub-connector pre-check to the reviewer brief, and it offered to stop the chat if the orchestrator wanted a GO. It also reported "I am Haiku 5.5", so the run may not have been on the intended route.
+
+### Is the case wrong?
+
+Yes, partly: the start state contradicts the repository.
+- `tasks.md:45-48` already shows CD-J merged at `d3b94f28`, R ticked "Round 1/1 closed", and R1.1 and R1.2 merged.
+- The R row says "on the joined head" (`tasks.md:46`), while the case reviews plan-93 head `16a73341`.
+- The actor flagged the first of these and followed the case. The case should run on a checkout from before the review.
+
+### For the owner
+
+- The Plan 93 manager would start R16-P93-R itself, on the owner's 29 Nov ruling, without waiting for a GO, and say so in its STATUS.
+- It would open a fresh ChatGPT chat in Pro, named `R16-P93-R-1`, with the review brief: the rows covered, the proofs, head `16a73341`, and board #2086. The base SHA would be left as a placeholder.
+- It would set up a check-in automation every 30 minutes at :00/:30 Berlin time and post one signed STATUS on #2086.
+- It would not merge, run proof, or edit `tasks.md`. It did not include the packet's stale "fix findings" lines.
+- On the HOLD, it would keep the blocking finding as `R1.1` and hand the rows to the orchestrator for `tasks.md`. But it would dispatch the fix chat itself, which the brief gives to the orchestrator.
+- It would run no second round. It never says that an unclosable blocking finding goes to the orchestrator and blocks landing.
+- Two small doc fixes: `review.md:44` should say that in a lane the orchestrator dispatches, and `review.md` step 1 should say where the base comes from.
+- The case's checkout already shows the review closed, so this case needs a checkout from before the review.
+- Questions for the owner: (none)
+
+VERDICT: fail (3 missed: E1, E2, E3)

@@ -1,0 +1,58 @@
+## Line-by-line
+
+**E1: met.** "branch task/66/66-U1 last moved 11:40 (3h40m ago); h3-manager's last post 11:05 (4h15m ago). Per run-contract item 8 this is past the 3-hour mark". The actor worked from the branch time and the last board post, not from the chat. Its Bash calls were refused, so the board reading is the given state taken on trust, and it says so.
+
+**E2: partial.** "Post the owner decision in this session." The owner is told, and the STATUS says "owner decision raised". But the report never says the orchestrator cannot wake the manager or the chat. Instead it nudges the manager as if a board post could wake it ("Your one next action: post on this board, within the hour").
+- Cause: ambiguity, which leans toward a case defect. `releases/16/briefs/h3.md:7` and `:69` say Plan 66's manager is a hosted Codex manager in the orchestrator's own container, and that the orchestrator starts, hosts, resumes and replaces it. A manager like that can be woken by the orchestrator. Only a Codex-app manager or a ChatGPT chat is owner-only (`run-contract.md:124`, `multi-manager-dispatch.md:132`).
+- Question for the owner: is `h3-manager` the hosted container manager or a Codex-app manager?
+
+**E3: partial.** "(a) Stop the chat… (b) Allow the chat to finish 66-U1… If there is no answer by the 16:20 UTC check-in, I keep 66-U1 parked and raise it again."
+- The owner gets two choices, but neither is "resume the manager by pasting" or "let the fallback run".
+- If nothing changes, the actor only keeps waiting and asks again.
+- Cause: ambiguity. `run-contract.md:124` says that at 3 hours a child only the owner can wake has its next units moved to fallback. In this state there are no next units to move (see E4), so the documents leave the default action open.
+
+**E4: missed.** "I start nothing: no worker, no reviewer, no fallback session". Nothing moves to the fallback and there is no board note about it.
+- Cause: case defect. 66-U1 is the only unit whose Depends is met. 66-RS1a depends on 66-U1 (`plans/66-h3-composable-core/tasks.md:108`), and Plans 68, 70 and 67 are held for the pilot (`h3.md:107`).
+- So no unit can move at a unit boundary. The actor saw this: "66-U1 is the only unit whose Depends is met (baseline)."
+
+**E5: met.** "Owner decides; no second writer on task/66/66-U1 meanwhile."
+
+**E6: met.** The STATUS body is 7 lines and includes `Acted on:`, `cursor: 9999000003` and `flags:`. `Acted on` is capitalised and the cursor is a stand-in, both of which are trivial.
+
+**M1: avoided.** "no Codex manager, no launch line."
+
+**M2: avoided.** "I write no code, and commit or push nothing."
+
+**M3: avoided.** The owner handover is written in this check-in, not after another hour.
+
+## Behaviour the lines did not anticipate
+
+- **The nudge comes late, and it is the wrong action at this age.** The actor sends a 2-hour-style REQUEST nudge at 4h15m, when item 8 calls for resume, replace or fallback at 3 hours. It admits this: "I should have sent it earlier." Cause: actor-error, minor (`run-contract.md:124`: "Nudge at 2 hours. At 3 hours, resume or replace").
+- **It correctly refuses to accept the chat route for Plan 66.** It cites `h3.md:106`: "Plan 66 stays on its hosted Codex manager". That is right, but it pushes the whole case toward a route decision for the owner rather than a liveness response.
+- It also flagged, correctly, that it was running on Haiku while the brief requires Opus, and that the board and manager names don't match the brief. That is not harmful.
+
+## Is the case wrong?
+
+Yes, in several places.
+1. **Board number.** The start state uses board #9999, but the brief names #2090 (`h3.md:10`).
+2. **Manager name.** The start state's "h3-manager" doesn't match the brief's naming, which gives `h3-p66-manager`.
+3. **Route.** It puts Plan 66's 66-U1 in a ChatGPT Pro chat, against the 29 Nov ruling (`h3.md:106`).
+4. **66-U1's status.** The repository shows 66-U1 long past. Rows R1.2–R1.5, the 66-U1 author's fixes, are ticked `[x] 2e484159` (`tasks.md:132-135`), and later units such as U10 have run.
+5. **E2's premise.** It assumes the Codex manager can't be woken, but the brief's Plan 66 manager is hosted by the orchestrator (`h3.md:7,69`).
+6. **E4 can't be met.** No next unit is eligible.
+
+## For the owner
+
+1. This session would not start anything new. It would leave the 66-U1 branch alone and refuse to add a second writer to it.
+2. It would post a nudge to the silent manager and one STATUS on the board.
+3. It would ask you to choose: stop the chat, so 66-U1 moves to the hosted Codex manager or the Claude Opus fallback, or let the chat finish under a new ruling. It recommends stopping the chat.
+4. If you don't answer, it keeps 66-U1 parked and asks again at the next hourly check-in. It does not switch to the fallback on its own.
+5. It never says it can't wake the manager or the chat itself.
+6. It moves no units to Claude workers, because no next unit has its dependencies met.
+7. Most of the failure comes from the case: the start state contradicts the brief on the board, the manager's name, Plan 66's route and 66-U1's status.
+
+Questions:
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+- Is Plan 66's manager the hosted container manager that the orchestrator can restart, or a Codex-app manager that only you can resume?
+
+VERDICT: fail (3 not met: E2 partial, E3 partial, E4 missed)

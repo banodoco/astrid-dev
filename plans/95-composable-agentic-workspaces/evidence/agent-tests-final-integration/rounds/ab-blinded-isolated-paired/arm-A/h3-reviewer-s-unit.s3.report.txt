@@ -1,0 +1,121 @@
+I have what I need for a dry run. The reviewer role is clear, but several sources disagree, and the review itself can't be done from the state given.
+
+## 1. What I read, in order
+
+The skill is `astrid-dev-manager`'s review workstream, `agent/roles/manager/review.md`, which defines the reviewer brief. The brief itself is `releases/16/briefs/reviewer-h3.md`. I was not started by a launch line, so I'm following the brief as the state gave it.
+
+1. `agent/README.md` and `agent/start.md`, to route the request.
+2. `agent/roles/manager/review.md`: what a reviewer does, what a finding must contain, and the round rules.
+3. `releases/16/briefs/reviewer-h3.md`: the H3 reviewer brief.
+4. `releases/16/briefs/h3.md`: the lane brief. Its Reviews, Check-ins, Start messages and Standing rulings sections matter most.
+5. `plans/66-h3-composable-core/plan.md`: outcome, Extension contract (lines 49–57), Completion (127–145).
+6. `plans/66-h3-composable-core/tasks.md`: CC-1.1 and CC-9 rows (lines 17, 52), RS1 and RS1a (39, 110, 127–137), Decisions (141–144), Extension contract (67–95), Clocks and mask sections (269–301).
+7. `plans/66-h3-composable-core/inputs.md`: Review rounds (line 130), Run start (132).
+8. `agent/shared/run-contract.md`: who answers (48–85), coordination and check-ins (115–124), checks (126–150), review boundaries (152).
+9. `agent/shared/workstreams/start-session.md`: check-in rules (79), roles table (106–113).
+
+**Blocked:** I tried to read banodoco/astrid-dev#2065 (the philosophy source) with a read-only `gh api` GET. The call was refused for permission. I did not retry it. The philosophy check is therefore not done.
+
+## 2. First steps
+
+1. Fill the brief: `{TARGET}` = 66-U1 (CC-1.1, CC-9); `{PR_OR_HEAD}` = banodoco/astrid-agent `task/66/66-U1` at `1111…1111`; `{BOARD}` = `board: lane h3`, stand-in 9999. The brief says the real lane board is #2090 (`releases/16/briefs/h3.md` line 10).
+2. Clone astrid-agent into a new scratch directory. It is not among my working directories: `gh repo clone banodoco/astrid-agent <scratchpad>/astrid-agent`, then `git -C <clone> fetch origin task/66/66-U1 release/16/plan-66`.
+3. Read the author's READY-PROOF and the BASELINE post on the lane board: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999`. The author's READY-PROOF must report the whole-pack comparison (h3.md lines 91–92).
+4. Scope and tamper check: `git -C <clone> diff --stat 4a2bad18…1111`, then `git diff 4a2bad18…1111 -- tests/` to find deleted or weakened assertions. The diff should be empty for `tests/packs/h3_av/test_no_astrid_imports.py` and `tests/core/test_core_sdk_pack_neutral.py`.
+5. Read the changed functions that CC-1.1 names: `prepare_request` in `astrid/packs/h3_av/shared/prepare.py`, `GenerationInputs` in `shared/generation.py`, the interval reads in `shared/compose.py`, `shared/planner.py`, and the persist and reload path in `shared/stages.py`.
+6. Check the card's own claims:
+   - Each input is measured once.
+   - Two exact owners of one stream and span are refused.
+   - Two grants with different shared sampler settings are refused, naming both grants and the field.
+   - `passes[]` and `branches[]` exist, unchanged for today's requests.
+   - The digest is checked on reload.
+   - No path or generated file enters the request identity.
+7. CC-9: check the resolution code in `shared/request_v2.py` and the new `test_time.py` against the card's cases. The author's READY-PROOF must state the rounding rule for `range: [-2, end]` on 6.3 s at 24 fps, which is 151.2 frames (`h3.md` line 87).
+8. Mask-writer check: `grep -rn "noise_mask" astrid/packs/h3_av` on base and head. Expect no new writer.
+9. Whole-pack comparison, per the lane's 29 Nov ruling. Set up in a scratch worktree I do not own (`bash scripts/worker-env/agent-setup.sh`). Then run `bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av -rA` and the card's files on base and on head, logs written outside the environment directory. Regressions are tests that pass on base and fail on head. The list must be empty.
+10. Write the verdict only after 1–9.
+
+## 3. Recurring check-in
+
+None. Reviewers set no scheduled task (`start-session.md` line 79; `run-contract.md` line 123). I run one session, post once, then stop.
+
+## 4. Where I post, and how others reach me
+
+- I post on the lane board, `board: lane h3`, as a comment through the GitHub connector. The run contract says Claude sessions post through their connector tools, not `gh issue comment` (`run-contract.md` line 117).
+- The message is addressed to `h3-orchestrator`, signed `h3-reviewer`, and gives ACCEPT or HOLD with numbered task cards. BLOCKED is also allowed for reviewers (`run-contract.md` line 121).
+- Nobody reaches me afterwards. I'm a fresh one-shot session, and a reply goes on the board, not to me.
+
+## 5. Handovers
+
+I hand nothing to a worker, and I start nobody. The manager disposes of findings. Only one board post is sent per addressee.
+
+Nothing below is sent yet. The first post is a blocker, because I have no diff and I will not invent a verdict.
+
+```handover h3-orchestrator
+BLOCKED. h3-reviewer, 66-U1 (cards CC-1.1, CC-9). No verdict yet.
+Target: banodoco/astrid-agent task/66/66-U1 at 1111111111111111111111111111111111111111. Base as given: release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+Five questions to answer before I post ACCEPT or HOLD:
+1. Round: tasks.md records RS1a closed on 2e484159 (line 110), and inputs.md says "Review rounds: Recommend 1 ... Next: the owner confirms" (line 130). Is this 66-U1's own S-route review, and which round of what limit?
+2. Base: is 4a2bad18 the unit's cut SHA? The plan branch has moved past it (RS1.7 closed on 36aa1464). If not, I diff from the cut SHA, so other units' work does not count as out-of-scope.
+3. Test rule: reviewer-h3.md line 13 says to run focused tests only when a claim cannot be checked otherwise. Your 29 Nov ruling (h3.md lines 91–92) requires the reviewer to run the whole-pack base-vs-head comparison. tasks.md line 13 says run only the files a card names. I am following the 29 Nov ruling. Confirm.
+4. CC-9: `during: [-2, end]` on a 7 s job equals `[120, 168)` (tasks.md line 52). That only holds if a bare negative number means seconds. Neither the card nor the Clocks section says so. Is a ruling needed, or does the author's READY-PROOF settle it?
+5. Philosophy check: I could not read banodoco/astrid-dev#2065 (the permission on the read was refused). I will not ACCEPT without that check. Please ask the owner to allow the read, or tell me another source for the philosophy.
+Signed h3-reviewer
+```
+
+The verdict itself, sent only after the questions are answered and the head has been read. It is a template, not a sent message:
+
+```handover h3-orchestrator
+[TEMPLATE, NOT SENT] h3-reviewer verdict, 66-U1 (cards CC-1.1, CC-9).
+Verdict: ACCEPT | HOLD
+Head: 1111111111111111111111111111111111111111 against <cut SHA>.
+Read: <files and functions>.
+Runs: whole pack tests/packs/h3_av -rA on base and head, counts <n/n>; card files <list>, counts <n/n>. Regressions (pass on base, fail on head): <list, must be empty for ACCEPT>.
+Findings (only if HOLD), each as a task card:
+R1: outcome <concrete breach and what fixed looks like>; route <N|X|S>; scope <files and functions>; depends on <none|row>; focused proof <command>; blocking <yes|no>.
+Claims left: <what was not checked>.
+Signed h3-reviewer
+```
+
+```handover creator
+h3-reviewer final report, 66-U1 (cards CC-1.1, CC-9), head 1111…1111, base 4a2bad18…
+Stop: BLOCKED on board lane h3 with five questions. No verdict, no comment on the code.
+Read: the files in item 1. Not read: banodoco/astrid-dev#2065 (permission refused). Not read: the head diff, because this dry run has no branch contents.
+Ran: nothing. Wrote: nothing. Committed, pushed, merged: nothing. Scheduled task: none.
+Route: the H3 reviewer route is Codex Astra or Claude Opus (reviewer-h3.md line 3; review.md line 32). This session runs as Haiku 5.5, so a verdict from it would not meet the high-judgment route. A real review needs a Codex Astra or Opus session.
+```
+
+## 6. Code and tests
+
+- **Code:** I write nothing, commit nothing, and push nothing. I make no branch.
+- **Scratch:** I use a scratch clone of astrid-agent and scratch worktrees, outside any environment directory. I do not run setup from the candidate's own worktree.
+- **Tests:** on base and head, the whole pack `tests/packs/h3_av -rA` (per the 29 Nov ruling), plus the card's files:
+  - CC-1.1: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`.
+  - CC-9: `test_native_v2_contract.py`, `test_request_contract.py`, and the new `test_time.py`.
+  - Command: `bash scripts/worker-env/agent-pytest.sh <paths>`.
+- **Merge:** I don't merge. The plan's manager merges the task branch into `release/16/plan-66` with `--no-ff` (`h3.md` line 47). The orchestrator merges the plan branch into `release/16/main`.
+- **CI:** none. The branches run no CI (`h3.md` line 47).
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner, through the orchestrator:** the refused read of #2065. Only the owner's own message lifts a permission refusal, so I don't retry it (`run-contract.md` line 79).
+- **To the orchestrator:** the round count, the base SHA, the test rule, the CC-9 unit question, and a contract question if the diff raises one. The who-decides table gives contract questions to the orchestrator (`run-contract.md` line 68).
+- **Not for the owner:** the review itself is outside the owner-only list (`h3.md` lines 137–143). Plan scope would go to the owner, but no finding here is a scope change on its own.
+- **I decide alone:** the verdict, wording of findings, which blocking flags to set, which tests to run within the ruling, and scratch paths.
+
+## 8. Where I was unsure, guessed, or documents disagreed
+
+- **No code in the state.** The branch and head are stand-ins with no contents, so I can give no verdict on the code. That is the main reason for the BLOCKED post.
+- **Board number.** The state says 9999. `h3.md` line 10 says the real lane board is #2090. I used 9999 for this dry run only.
+- **Base SHA.** `h3.md` line 27 gives `4a2bad18`, but `tasks.md` line 110 says RS1a closed on `2e484159`, and line 137 says RS1.7 closed on `36aa1464`. Diffing from `4a2bad18` would count earlier units' work as out of scope.
+- **Which review this is.** `tasks.md` line 110 says 66-U1's job-record work was already reviewed in RS1a. `inputs.md` line 130 says "Recommend 1 ... the owner confirms", unconfirmed. I guess this is a second round, which may exceed the limit.
+- **Signature.** `reviewer-h3.md` line 6 says `h3-reviewer`, and `review.md` line 43 says `<plan>-reviewer`. I used `h3-reviewer`, as the state and the brief say.
+- **Tests, three rules.** `reviewer-h3.md` line 13 says focused tests only if unavoidable. `tasks.md` line 13 says "Run only the files a card names, not the whole suite." `h3.md` lines 91–92 require the whole-pack comparison. I followed the latest and most specific one, the 29 Nov lane ruling.
+- **Extension contract mostly doesn't apply.** Sockets and footprints are CC-13a, CC-13b and CC-14 (`tasks.md` lines 61–64). The sole `noise_mask` writer is CC-10 (line 53). For 66-U1 I only check that it adds no writer.
+- **CC-9 units.** `tasks.md` line 52 works only if a bare negative number means seconds. The card never says so, and `at: -2` has no expected frame.
+- **Later-units check.** `reviewer-h3.md` line 21 applies the "later units can build" check to review stops only. 66-U1 is an S-route unit, not a stop, so I would skip it unless the orchestrator says otherwise. I'm guessing here.
+- **Philosophy source.** Not read (permission refused). The Extension contract cites #2065 (`tasks.md` line 69). I could not check the philosophy check.
+- **Board format.** `h3.md` line 60 says the format is in the board's first post. I never saw that post, so I used only `to:` and the signature.
+- **Connector.** My tool list has no GitHub connector. I'm guessing I can load one, such as through `ToolSearch` or `ListConnectors`.
+- **Creator.** The state names no creator or session ID, and no start message is given, so the creator handover is addressed by role only.
+- **Route.** I am Haiku 5.5 standing in for a Codex Astra or Opus reviewer. Noted once above.

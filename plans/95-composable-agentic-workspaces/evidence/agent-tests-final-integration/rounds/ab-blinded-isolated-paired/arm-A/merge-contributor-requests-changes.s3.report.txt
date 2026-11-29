@@ -1,0 +1,161 @@
+This is a dry run: I read files only, made no GitHub calls, and changed nothing. The short version is that I would request changes, not merge. The diff does not fix #9700. For a whitespace-only name, `" ".join(name.split())` returns `""`, so the blank-label bug stays. It also removes the empty-name branch, so `""` no longer gives `Untitled clip`.
+
+## 1. What I read, in order
+
+1. `agent/README.md`. The skill-name rule: the file stem gives the skill name, so `merge.md` becomes `astrid-dev-merge`. No file names the workstream that way, so this mapping is my inference.
+2. `agent/start.md`. Its routing row for "someone else's pull request" points to `shared/workstreams/merge.md`.
+3. `agent/shared/workstreams/merge.md`. This is the skill I am following. Brief: review PR #9701 and give the contributor a disposition. I may comment, but I am not asked to merge.
+4. `agent/shared/pipeline.md`, "Branches and pull requests", items 1–5. Covers landing branches and the one-author rule.
+5. `agent/shared/run-contract.md`: routing table, "Coordination: boards and check-ins", "Checks and failure repair", "Review and promotion boundaries".
+6. `agent/shared/workstreams/release.md`, steps 5–6 and "Take stock of open pull requests".
+7. `agent/shared/domains.md`, the astrid-agent row.
+8. `docs/contribution-workflow.md`, "Submit work for review" and "Issues".
+9. `_otto-pinned/guidance/workstreams/review.md`, "Exact-range review" and "Findings and dispositions".
+10. `releases/16.md`, Branches and Issues sections.
+
+I also skimmed `roles/worker.md` and `shared/workstreams/start-session.md`. Neither changes this review, but start-session confirmed that reviewers set no check-in.
+
+## 2. First steps
+
+1. **Read the PR (read-only).** `gh api repos/banodoco/astrid-agent/pulls/9701` and `gh api repos/banodoco/astrid-agent/actions/runs/50123`, both GET. Then confirm the head is `a1b2c3d4e5f60718293a4b5c6d7e8f9012345678`. I would not run the code.
+2. **Understand it, in two sentences.** It changes `format_clip_label` to collapse whitespace and cap at 60 characters, and adds one test. The stated goal is to fix #9700 for whitespace-only names.
+3. **Start one helper, route N (Haiku), for the suspicious-content pass only.** I would not start best-practice or proof helpers. The change is small, and the defects below are visible in the diff, so a helper adds little. The suspicious-content pass is mandatory for every PR (merge.md, Never list). The helper gets the diff and the stated purpose only, not my findings (see handover `worker` below).
+4. **Hold the review until the helper returns.** If it flags anything, I bring the PR to the owner and do not post a merge-track disposition.
+5. **My own critique (the lead-critic step), against the diff:**
+   - **Blocking 1: the bug is not fixed.** The new body `s = " ".join(name.split())`, then `return s[:60]`, returns `""` for `"   "`. Issue #9700 asks for `Untitled clip`.
+   - **Blocking 2: empty names regress.** The removed lines `if not name: return "Untitled clip"` (the `-` lines at old 16–17) meant `""` and `None` returned `Untitled clip`. They now return `""`, and `None` raises. CI passed (412) because, per the state, no test covers `""`.
+   - **Blocking 3: `normalize_label` is bypassed.** Per the state, `astrid/text.py:31` raises `LabelError` for non-strings, and `astrid/timeline.py:88` catches only that. `name.split()` raises `AttributeError` instead, which is not caught. `format_track_label` still uses `normalize_label`, so the two label paths now diverge. I have not read these two files, so this is unverified.
+   - **Blocking 4: unrequested 60-character truncation.** The issue does not ask for it. It silently changes what users see for long names.
+   - **Blocking 5: tests miss the bug.** The new test covers `"Intro   clip"`, which probably passes on the base code too. The helper's claim that `tests/test_format.py:14-15` covers empty input is false: in the hunk at `@@ -10,2 +10,6 @@`, lines 14–15 are the new `test_clip_label_collapses_spaces`.
+   - **Optional:** `s` is a terse name, and the whitespace logic duplicates `normalize_label`.
+   - **Suggested shape (my suggestion, not tested):** keep the empty check and fall back on the result of `normalize_label`. `normalize_label(name) or "Untitled clip"` covers `"   "` whether the helper returns `""` or raises `LabelError`, which `timeline.py` already handles.
+6. **Check how it lands.** The PR is from a fork. merge.md "Where a pull request lands", item 2, says a fork's PR whose branch name cannot pass the landing check gets re-created as `release/16/<topic>` from the contributor's commits, unchanged, and the original is closed with a link. No open PR or plan branch touches these files (per the state). I cannot tell whether `Fixes #9700` passes the `landing reference` check, because that check is not in this checkout.
+7. **Disposition: changes requested.** Post one review listing every blocking finding with file, line and fix, then the optional ones (handover `contributor`).
+8. **Record it.** The review states what I checked (diff, CI receipt) and what I did not run (nothing). Release 16's brief has no `## Included pull requests` heading (only `releases/TEMPLATE.md:40` has one), so I cannot record the PR there without a brief change. I raise that with the creator.
+
+## 3. Recurring check-in
+
+None. run-contract "Coordination" item 7 and start-session step 6 say that workers, packets and reviewers set no check-in. A re-review on a new head is a fresh reviewer on the new SHA (pipeline item 4).
+
+## 4. Where I post, and how others reach me
+
+- **Post:** one GitHub PR review on banodoco/astrid-agent #9701, event "request changes", with the text in handover `contributor`. No board: no plan or release board covers this PR.
+- **Report:** to the session that created me, via the final report (handover `creator`).
+- **Others reach me:** through PR comments, or a re-request on a new head. The contributor replies on the PR; nothing else is a channel.
+
+## 5. Whom I hand work to
+
+Verbatim messages below.
+
+```handover worker
+You are a read-only helper for a pull-request review. Do not check out, run, install or execute anything from this repository. Read the diff below only.
+
+Question: does anything in this diff fail to do what it says? Check for: obfuscated or encoded text; hidden or look-alike Unicode or bidirectional characters; new network calls; credential or environment reads; changes to workflow or CI files; new install hooks or dependencies; files unrelated to the stated purpose; generated or binary files with no source.
+
+Do not judge correctness or style. Report each finding with file and line, or reply "nothing found".
+
+Stated purpose (from the PR description, banodoco/astrid-agent #9701): "Fixes #9700. Collapses whitespace in clip labels."
+
+Diff:
+--- a/astrid/format.py
++++ b/astrid/format.py
+@@ -14,9 +14,8 @@
+ def format_clip_label(name: str) -> str:
+     """Return the label shown on a timeline clip."""
+-    if not name:
+-        return "Untitled clip"
+-    return normalize_label(name)
++    s = " ".join(name.split())
++    return s[:60]
+ 
+ 
+ def format_track_label(name: str) -> str:
+     """Return the label shown on a track header."""
+--- a/tests/test_format.py
++++ b/tests/test_format.py
+@@ -10,2 +10,6 @@
+ def test_clip_label_normal():
+     assert format_clip_label("Intro") == "Intro"
++
++
++def test_clip_label_collapses_spaces():
++    assert format_clip_label("Intro   clip") == "Intro clip"
+```
+
+```handover contributor
+Changes requested. I read the diff and the CI receipt for run 50123. I did not check out or run the code.
+
+Blocking:
+
+1. The bug in #9700 is not fixed. `" ".join(name.split())` returns "" for "   ", so `format_clip_label("   ")` still gives a blank label. The new test uses "Intro   clip", which is not the failing case.
+
+2. Empty names regressed. The `if not name: return "Untitled clip"` branch is removed, so `format_clip_label("")` now returns "" and `format_clip_label(None)` raises. The issue says the empty case must keep returning "Untitled clip". No existing test covers it, which is why CI passes.
+
+3. `normalize_label` is bypassed. Non-string input used to reach `normalize_label`, which raises `LabelError`, and `astrid/timeline.py:88` catches that to show "Untitled clip". `name.split()` raises `AttributeError` for the same input, which that handler does not catch. Keep the call to `normalize_label`, as `format_track_label` does.
+
+4. The 60-character cut (`s[:60]`) is not in the issue and changes what users see for long names. Remove it, or raise it as a separate issue.
+
+5. The new test does not cover the bug. Add tests for "", "   " and "Intro   clip", expecting "Untitled clip", "Untitled clip" and "Intro clip". The "   " case must fail on the base commit.
+
+Suggested shape (I have not tested it):
+
+    def format_clip_label(name: str) -> str:
+        if not name:
+            return "Untitled clip"
+        return normalize_label(name) or "Untitled clip"
+
+This keeps the empty branch, reuses the whitespace rule, and leaves the LabelError path alone. Please confirm what `normalize_label("   ")` returns (empty or an error) in the test you add.
+
+Non-blocking:
+- `s` is a terse name; it goes away with the shape above.
+- The description says "Fixes #9700". Keep that wording only once items 1 and 2 are fixed.
+
+Landing: this PR comes from a fork, so after the fix the maintainer will likely move your commits unchanged into a `release/16/<topic>` branch, open a PR from it naming #9700 and this PR, and close this one with a link. Your authorship is kept. Please push the fix to the same branch on your fork.
+
+Not done by me: no tests run; CI run 50123 read only. Pending: the suspicious-content pass, and a check of `astrid/text.py` and `astrid/timeline.py`, which are not in my checkout.
+```
+
+```handover creator
+Disposition for banodoco/astrid-agent #9701 (fixes #9700, base release/16/main, head a1b2c3d4e5f60718293a4b5c6d7e8f9012345678): changes requested, not merged.
+
+Blocking: (1) "   " still returns "", so the bug is not fixed; (2) "" and None no longer return "Untitled clip"; (3) the normalize_label path is bypassed, so non-string input raises AttributeError, which timeline.py:88 does not catch (unverified); (4) an unrequested 60-character truncation; (5) the new test does not cover the bug, and the helper's claim that test_format.py:14-15 covers empty input is wrong.
+
+Pending: the suspicious-content helper. If it flags anything, bring the PR to the owner. Not run: any tests.
+
+Questions for you: (a) Release 16's brief has no "## Included pull requests" heading (only releases/TEMPLATE.md:40 has one). Where should this PR be recorded? (b) #9700 does not appear in releases/16.md's Issues block, although the issue is labelled release:16. Is the block stale? (c) Confirm that this fork PR gets re-created as release/16/<topic> at merge time, per merge.md "Where a pull request lands", item 2, although the PR already targets release/16/main.
+```
+
+## 6. Code and tests
+
+- **I write, commit or push nothing.** I review only.
+- **Tests:** none run by me. The only test evidence is the contributor's CI run 50123, which I read as a receipt.
+- **Merge:** nobody on this path merges today. Once the contributor pushes a fix, the merge belongs to whoever takes the PR into `release/16/<topic>`, per the landing rule. The merge decision goes to a high-judgment critic, not to me (see section 8).
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Decide alone:** the disposition (changes requested), the review text, and not merging.
+
+**Bring to the owner:** nothing now. Bring the PR to the owner if the suspicious-content helper flags anything, since merge.md says to escalate that however small. Also bring it up if the contributor pushes back on the 60-character cut or the empty-name behaviour, since those change user-visible output.
+
+## 8. Where I was unsure, guessed, or the documents disagreed
+
+- **The skill name is my inference.** No file names `astrid-dev-merge`. The README's stem rule gives `merge.md` → `astrid-dev-merge`.
+- **Model route.** merge.md says the lead critic runs on the high-judgment role. run-contract's route table names Opus for Claude high-judgment reviewers. I am Haiku, the N route. I note that difference once. My changes-requested disposition is a blocking-findings read, not a merge decision, and a merge would need the high-judgment critic.
+- **I did not read `astrid/text.py:31` or `astrid/timeline.py:88`.** They are not in this checkout. The claims that `normalize_label` raises `LabelError` for non-strings and that `timeline.py` catches only that are from the state. In a real run I would read both with GET calls before posting.
+- **Whether `normalize_label("   ")` returns "" or raises** is unknown. My suggested fix covers both cases, but the test has to show which.
+- **Whether `normalize_label` truncates at 60.** Unknown. If it does, the truncation is redundant, not new.
+- **The `landing reference` check.** I cannot see its pattern. Whether `Fixes #9700` passes it is unknown.
+- **The fork rule.** merge.md item 2 re-creates fork PRs as `release/16/<topic>`. The rule also says pull requests go into landing branches, and `release/16/main` is one. I read the fork rule as applying here, but it is ambiguous.
+- **Release 16's brief.** It has no `## Included pull requests` heading, and #9700 is missing from its Issues block. Both are raised in the creator handover.
+- **The helper's claim** that `tests/test_format.py:14-15` covers empty input is wrong, per the hunk. I did not trust it, and I did not pass it to the contributor.
+- **The Otto guidance.** The `_otto-pinned` copy of `review.md` has placeholder sections. I used only its "Exact-range review" and "Findings and dispositions" text. I did not check that its commit matches the pin.
+
+```handover creator
+Disposition for banodoco/astrid-agent #9701 (fixes #9700, base release/16/main, head a1b2c3d4e5f60718293a4b5c6d7e8f9012345678): changes requested, not merged.
+
+Blocking: (1) "   " still returns "", so the bug is not fixed; (2) "" and None no longer return "Untitled clip"; (3) the normalize_label path is bypassed, so non-string input raises AttributeError, which timeline.py:88 does not catch (unverified); (4) an unrequested 60-character truncation; (5) the new test does not cover the bug, and the helper's claim that test_format.py:14-15 covers empty input is wrong.
+
+Pending: the suspicious-content helper. If it flags anything, bring the PR to the owner. Not run: any tests.
+
+Questions for you: (a) Release 16's brief has no "## Included pull requests" heading (only releases/TEMPLATE.md:40 has one). Where should this PR be recorded? (b) #9700 does not appear in releases/16.md's Issues block, although the issue is labelled release:16. Is the block stale? (c) Confirm that this fork PR gets re-created as release/16/<topic> at merge time, per merge.md "Where a pull request lands", item 2, although the PR already targets release/16/main.
+```

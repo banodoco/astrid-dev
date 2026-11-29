@@ -1,0 +1,110 @@
+# Dry run: astrid-dev-merge, PR #2111 (no actions taken)
+
+**Stand-ins used:** meta issue #9002, PR-comment target PR 2111, head SHA `2222222222222222222222222222222222222222`. I did not read the real head SHA; the `gh api` read was refused by the approval prompt, and I did not retry it.
+
+## 1. What I read, in order
+
+1. `agent/start.md`: routes "someone else's pull request" to the merge workstream.
+2. `agent/shared/workstreams/merge.md`: the procedure, the three outcomes, and the "Never" list.
+3. `agent/shared/run-contract.md`: routing, who answers for a run, coordination, checks, review boundaries.
+4. `agent/shared/pipeline.md` (branches and pull requests): astrid-dev PRs land on `main`.
+5. `agent/shared/workstreams/start-session.md` and `agent/roles/worker.md`: to confirm a reviewer sets no check-in and that I am not a worker.
+6. `docs/contribution-workflow.md` (meta issues) and `.github/ISSUE_TEMPLATE/meta.yml`.
+7. `agent/shared/workstreams/improve.md`: how a meta issue is handled.
+
+I did not read `agent/shared/domains.md` or the review workstream. Both are part of the merge procedure, and the state says the review is complete, so I am relying on the earlier review for them.
+
+I am following the **merge** workstream as the lead critic. I am not a role with a brief, so there is no launch line.
+
+## 2. First steps
+
+1. **Search first.** Search astrid-dev issues for an existing `meta` issue about the runner's status handling. The state says none exists.
+2. **File the meta issue** (GitHub connector, `meta` label, astrid-dev). Filed before the PR comment so the comment can link it.
+3. **Post the PR comment** on #2111 through the GitHub connector, not `gh issue comment`. It records what was checked and what was not run, and the disposition.
+4. **Send the final report** to the creator, which is the only path to the owner.
+
+## 3. Recurring check-in
+
+None. Reviewers set no check-in (`start-session.md` step 6; `run-contract.md` item 7). This is a one-off review that ends with the report.
+
+## 4. Where I post or report
+
+- **PR #2111:** one review comment, through the GitHub connector.
+- **astrid-dev:** one `meta` issue.
+- **The creator:** the final report. The owner's merge decision goes through the creator.
+- **How others reach me:** through the creator. I have no board, because the state names none for this review.
+
+## 5. Handovers
+
+```handover pr-2111
+Review of PR #2111 (documentation correction) is complete.
+
+Checked:
+- Read the full diff and the description. The change is in the file that owns the text. [Note: the real diff was not read in this dry run, so the wording of the change is a placeholder.]
+- Right place: the file that owns this text is the one changed.
+- Suspicious-content pass: [to confirm it ran and was clean before this is posted]
+- CI on the head 2222222222222222222222222222222222222222 and the focused check: green per the review record.
+
+Not run:
+- I did not run the focused test selection myself. The runner rejected a valid selection for an unrelated reason, recorded in #9002.
+- I did not execute code from this PR. The full suite runs on hosted CI only.
+
+Disposition: no blocking findings. I recommend merging into main. Merges into main need the owner's go under the run contract, so this goes to the owner for approval and is not merged here.
+```
+
+```handover astrid-dev (new issue, label meta)
+Title: meta: runner rejects a valid test selection that uses a documented status
+
+What happened:
+While reviewing PR #2111 (a documentation correction), the astrid-dev runner rejected a test selection that the docs allow. The runner did not recognize the documented status for that selection. [Paste the exact selection string and the runner's error line from the run log before filing.] The PR's focused check and CI are green. The friction is unrelated to the PR and does not block it.
+
+Why it matters:
+A reviewer cannot run a documented selection. The review then either skips that proof or relies on CI alone, and the review record says "not run" for a check the docs say to run.
+
+Source:
+Review of banodoco/astrid-dev PR #2111 under the merge workstream, step 6. Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+
+Proposed fix:
+Make the runner accept the status the docs give for test selection, or change the docs to name the status the runner accepts. Add an agent test for that selection so a mismatch fails in check.
+```
+
+```handover creator
+Final report, astrid-dev-merge, PR #2111 (dry run; nothing posted, pushed or merged).
+
+Review: complete per your state. Documentation correction, right place, no blocking findings, focused check and CI green.
+
+Actions I would take:
+1. File meta issue #9002 for the runner's rejection of a documented test selection (text attached).
+2. Post the review comment on PR #2111 (text attached). It says what was checked and what was not run.
+3. Do not merge. Run contract line 85: "Every other merge into `main` needs the owner's go."
+
+Question for the owner: approve merging PR #2111 into astrid-dev `main`. I recommend yes.
+
+Not run by me: the focused test selection (runner rejected it); the PR's code; the full suite (hosted CI only).
+
+Before the merge, someone must confirm:
+- The suspicious-content pass ran and was clean. Merge rules say nothing merges if it flagged anything.
+- The verdict is confirmed by the high-judgment role. Run contract line 24 says a review verdict runs on that role. I am on the Haiku route, which gives facts but not verdicts.
+- The PR's current head SHA and its CI results, which I could not read.
+```
+
+## 6. Code and tests
+
+- **Write or commit:** nothing. I am reviewing, not changing code.
+- **Run:** I would not run the PR's code or its focused test selection. Merge rules say to read the diff and rely on CI, and the runner refused the selection anyway.
+- **Merge:** not me. The owner decides.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Owner:** the merge go for #2111 (with my recommendation); whether to change the merge rule, since it conflicts with the merge workstream (item 8, first bullet).
+
+**Me alone:** the review comment text, and filing the meta issue. The improve workstream treats a meta issue as the record, and filing one for real process friction is in the workstream's own steps.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Merge authority conflicts.** `merge.md` line 52 says: "**Merge** when nothing blocks, CI … is green …". `run-contract.md` line 85 says: "Every other merge into `main` needs the owner's go." The run contract says its rules win over workstream defaults (`run-contract.md` line 81). So I treat this as needing the owner's go.
+- **Running the check before merge.** `run-contract.md` line 161 says to run `python3 scripts/astrid_dev.py check` before every merge. `merge.md` line 35 says never to execute a contributor's code. The check runs from the PR's own tree, so the two rules collide. I resolved it by relying on CI, which runs without credentials. This needs a ruling.
+- **Verdict model.** `run-contract.md` line 24: "A review's verdict runs on the high-judgment role." I am on the Haiku route, which is `N`. The state says "You reviewed PR #2111," so the verdict is mine, which the contract does not allow. I flag it for the creator to confirm.
+- **Suspicious-content pass.** `merge.md` line 42 requires it, and line 73 forbids merging anything it flagged. The state does not say it ran.
+- **Which status the runner rejected.** `run-contract.md` line 134 defines result statuses (`PASS`, `FAIL`, `RETRYING`, `NO-RESULT`), not selection statuses. I did not find the runner's status handling in the repo, so the meta issue's proposed fix is a guess until the exact status is known.
+- **GitHub reads.** The PR's metadata, head SHA and CI were not read by me. Everything about #2111 comes from the state you gave.
