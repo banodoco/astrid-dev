@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import subprocess
+import sys
 
 import checks
 
@@ -219,6 +220,8 @@ def main(argv=None, *, root=ROOT, registry=None):
     if bool(args.base) != bool(args.event or args.body_file):
         parser.error("--base and one of --event or --body-file must be supplied together")
     context = checks.Context(Path(root), args.base, args.event, args.body_file)
+    if not args.base and not checks._ledger_git_root(Path(root)):
+        print("WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable", file=sys.stderr)
     failed = False
     for entry in entries:
         if entry.trigger == "always" or args.base:
