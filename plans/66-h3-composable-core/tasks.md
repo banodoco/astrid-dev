@@ -79,6 +79,8 @@ Owner direction, 28 November 2026, after three independent reviews against NKD, 
 
 ## Execution units
 
+Manager process note: proof helpers must not run agent-setup or reset an environment from a candidate worktree that owns it; write raw logs and diffs outside environment directories.
+
 Units of at most three human engineering days, including focused proof, replace the earlier 21-packet queue. Card details below remain the acceptance record. Estimates are planning figures, not measurements.
 
 | Unit | Cards | Days | Depends on | Route |
