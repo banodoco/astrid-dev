@@ -9,6 +9,8 @@ Measured 2026-11-29 for Plan 95. All values below are copied from command output
 | PROJECT (integrated candidate) | `/home/user/final-fix` | `6ab7c706a74f37073d503d1001669bbbec50cd41` (`git rev-parse HEAD`) |
 | CONTROL (clean current main) | `/home/user/ot22-main` (detached worktree of `origin/main`) | `80dc0601d8d577218c9866a2b8feb86c928de54f` (`git rev-parse origin/main` after `git fetch -q origin main`) |
 
+**Reproduction on the pushed head.** The independent review reproduced oracles 1 to 6 and the skill-package difference on the later head `3a1e2a12` against `main` `dea9ea91` with the same results (888 tests OK), after `main` moved from the control above and after the pin moved to Otto `0f908d14`; the container paths in this file are from the machine that ran it.
+
 Both trees had empty `git status --short` before and after the runs. The Python environment was `/home/user/venv-final` with `GIT_CONFIG_COUNT=0`.
 
 ## Part 1: parity oracles
