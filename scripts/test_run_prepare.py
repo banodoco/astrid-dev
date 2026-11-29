@@ -339,6 +339,16 @@ def test_self_review_does_not_complete_challenge(tmp_path, capsys):
     assert 'Challenge status ambiguous' in capsys.readouterr().out
 
 
+def test_explicit_negation_of_independent_critic_is_rejected(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'inputs.md').write_text(
+        '**Challenge:** Reviewed — no independent critic reviewed this plan.\n\n'
+        '## Owner decisions\n\nNone\n'
+    )
+    assert run(tmp_path, 123) == 1
+    assert 'Challenge status ambiguous' in capsys.readouterr().out
+
+
 def test_scope_owner_precedes_title_and_all_named_remotes_are_probed(tmp_path, capsys):
     folder = fixture(tmp_path)
     (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| B App migration | N | - | `astrid-runtime` `src/svc.py` |\n| C App and pack | N | - | App and astrid-runtime `src/shared.py` |\n')
@@ -434,6 +444,18 @@ def ready_plan(tmp_path, scope, references=''):
     git(tmp_path, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
     git(tmp_path, 'remote', 'add', 'origin', 'git@github.com:owned/astrid-dev.git')
     return folder, release
+
+
+def test_actual_plan_111_completed_challenge_with_quoted_pending_is_accepted(tmp_path, capsys):
+    folder, _ = ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+    inputs = folder / 'inputs.md'
+    _, rest = inputs.read_text().split('\n\n## Owner decisions\n', 1)
+    inputs.write_text('''**Challenge:** Reviewed — [independent critique](https://github.com/banodoco/astrid-dev/issues/2120#issuecomment-7247716033) on 28 November 2026 checked the field contract, preflight and ORS-4 scope. Findings and dispositions:
+- Detect actual open owner decisions and incomplete critique, not only the literal word "Pending"; show live state rather than asserting a historical snapshot.
+''' + '\n\n## Owner decisions\n' + rest)
+    git(tmp_path, 'commit', '-am', 'record completed independent critique')
+    assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 0
+    assert 'Challenge:' in capsys.readouterr().out
 
 
 class RecordingRemote(Probe):
@@ -566,7 +588,7 @@ def test_unbulleted_owner_decision_blocks_alongside_dated_decision(tmp_path, cap
     assert 'BLOCKER: owner decision entry unrecognized: D2' in capsys.readouterr().out
 
 
-@pytest.mark.parametrize('oid', ['bogus', 'a' * 41, 'z' * 40])
+@pytest.mark.parametrize('oid', ['bogus', 'a' * 41, 'z' * 40, '0' * 40])
 def test_malformed_branch_oid_cannot_prove_landing(tmp_path, capsys, oid):
     ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
 

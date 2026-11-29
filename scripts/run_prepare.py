@@ -120,7 +120,7 @@ def remote_heads(result):
     heads = {}
     for line in result.stdout.splitlines():
         match = REMOTE_HEAD.fullmatch(line)
-        if not match or match[2] in heads:
+        if not match or set(match[1]) == {'0'} or match[2] in heads:
             return None
         heads[match[2]] = match[1].lower()
     return heads
@@ -156,13 +156,23 @@ def challenge_status(inputs):
         return summary, 'independent Challenge pending or not established'
     text = ' '.join((summary + details).split())
     unfinished = re.search(
-        r'\b(?:pending|outstanding|self[- ]review|await(?:ing|s)?|'
+        r'\b(?:outstanding|self[- ]review|await(?:ing|s)?|'
         r'(?:still|yet to) (?:need\w*|require\w*|await\w*|obtain\w*|review|take place|run|happen)|'
         r'not (?:yet |the required )?(?:independent|complete(?:d)?|done|obtained|recorded|reviewed|happened)|'
         r'(?:no|next:)\s+(?:\w+\s+){0,3}independent (?:review|critique)|'
         r'independent (?:review|critique)[^.?!]*(?:\brequired|\bscheduled|\bto be (?:done|run|obtained)|\bwill (?:run|happen|take place|be completed)))\b',
         text, re.I,
     )
+    # A quoted mention of the workflow label describes terminology, not the
+    # state of this review (for example, “the literal word Pending”).
+    if re.search(r'(?<!["\'“‘])\bpending\b(?!["\'”’])', text, re.I):
+        unfinished = True
+    if re.search(
+        r'\bno\s+(?:\w+\s+){0,3}independent\s+(?:\w+\s+){0,2}'
+        r'(?:review(?:er)?|critic|critique)\s+(?:has\s+)?(?:not\s+)?'
+        r'(?:reviewed|checked|completed|conducted|verified)\b', text, re.I,
+    ):
+        unfinished = True
     if unfinished:
         return summary, 'Challenge status ambiguous: ' + summary
     if status[1].casefold() == 'not needed':
@@ -170,9 +180,11 @@ def challenge_status(inputs):
     # Links can point to requests or scheduled reviews. Require an affirmative
     # statement of completed independent review in the field itself.
     completion = ' '.join((status[2] + details).split())
+    completion = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', completion)
     completed = re.search(
         r'\bindependent (?:\w+(?:-\w+)? ){0,3}(?:'
-        r'(?:review|critique) (?:(?:was|has been) )?(?:completed|recorded|conducted|held|found|returned)|'
+        r'(?:review|critique) (?:(?:was|has been) )?(?:completed|recorded|conducted|held|found|returned|checked)|'
+        r'(?:review|critique)[^.!?]{0,120}\b(?:checked|completed|conducted|held|returned)|'
         r'(?:critic|advisor|reviewer|agent) (?:checked|reviewed|verified|(?:completed|conducted|returned) (?:the |a |its )?(?:review|critique|findings))'
         r')\b|(?:^|\b(?:was|has been) )reviewed independently\b',
         completion, re.I,
