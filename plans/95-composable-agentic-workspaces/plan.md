@@ -10,7 +10,7 @@
 
 **Estimate:** About 12 engineering days (10–14) after Plans 71–73 land: pipelines about 2.5, organisation guidance about 3, project templates about 1.5, extraction and config about 3, Dev migration about 2, reviews about 1. The critical path to the tagged Otto v0.1.0 that Plan 96 waits on is about 7 days of elapsed work.
 
-**Waiting on:** the acting Lead finishing OT-19 part d and then the adopted path on the [run board](run.md#now-28-nov-2026); the owner's own sign-off on OT-18's before and after; astrid-dev `main` merges of the project branch need the owner's go at the end (OT-24).
+**Waiting on:** the acting Lead finishing the OT-21 slices and then OT-22, the Otto `v0.1.0` tag, R and OT-24 as the [run board](run.md#now-28-nov-2026) sets out. The owner's go for OT-24, the tag and OT-18's sign-off was given on 29 November 2026 ([Authority](run.md#authority)).
 
 **Run route:** astrid-dev-only
 
