@@ -1,0 +1,214 @@
+........................................................................ [ 38%]
+........................................................................ [ 76%]
+.............................................                            [100%]
+==================================== PASSES ====================================
+------------------ left out of this run by lane (15 entries) -------------------
+[integration] run by CI job lanes-integration
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_attached_fixture_repeats_owned_cleanup_and_rejects_unowned_controls[/api/free-payload4]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_attached_fixture_repeats_owned_cleanup_and_rejects_unowned_controls[/interrupt-payload3]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_attached_fixture_repeats_owned_cleanup_and_rejects_unowned_controls[/queue-payload0]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_attached_fixture_repeats_owned_cleanup_and_rejects_unowned_controls[/queue-payload1]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_attached_fixture_repeats_owned_cleanup_and_rejects_unowned_controls[/queue-payload2]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_f02_cli_dry_run_preserves_unreachable_saved_human_target
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_f02_sdk_bound_target_failure_is_read_only[env]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_f02_sdk_bound_target_failure_is_read_only[global]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_f02_sdk_bound_target_failure_is_read_only[repo]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_f02_sdk_bound_target_failure_is_read_only[request]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_f02_successful_dry_run_keeps_saved_identity_and_does_not_admit[env]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_f02_successful_dry_run_keeps_saved_identity_and_does_not_admit[global]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_f02_successful_dry_run_keeps_saved_identity_and_does_not_admit[request]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_public_image_command_registers_view_bytes_and_canonical_receipt[catalog]
+  DESELECTED tests/core/generation/test_generate_target_journey.py::test_public_image_command_registers_view_bytes_and_canonical_receipt[saved]
+=========================== short test summary info ============================
+PASSED tests/core/generation/test_desktop_rungs.py::test_denied_installation_evidence_never_advances_ladder[registry]
+PASSED tests/core/generation/test_desktop_rungs.py::test_denied_installation_evidence_never_advances_ladder[config]
+PASSED tests/core/generation/test_desktop_rungs.py::test_denied_installation_evidence_never_advances_ladder[stat_executable]
+PASSED tests/core/generation/test_desktop_rungs.py::test_denied_installation_evidence_never_advances_ladder[stat_data_dir]
+PASSED tests/core/generation/test_desktop_rungs.py::test_denied_installation_evidence_never_advances_ladder[partial_registry]
+PASSED tests/core/generation/test_desktop_rungs.py::test_classifier_to_ladder[running-None-None]
+PASSED tests/core/generation/test_desktop_rungs.py::test_classifier_to_ladder[closed-reachable-closed]
+PASSED tests/core/generation/test_desktop_rungs.py::test_classifier_to_ladder[stale-installed-stale_registration]
+PASSED tests/core/generation/test_desktop_rungs.py::test_classifier_to_ladder[wrong_responder-identified-not_comfyui]
+PASSED tests/core/generation/test_desktop_rungs.py::test_classifier_to_ladder[wrong_install-identified-not_this_install]
+PASSED tests/core/generation/test_desktop_rungs.py::test_classifier_to_ladder[denied-reachable-access_denied]
+PASSED tests/core/generation/test_desktop_rungs.py::test_classifier_to_ladder[ambiguous-identified-cannot_tell_which_install]
+PASSED tests/core/generation/test_desktop_rungs.py::test_classifier_to_ladder[incomplete-installed-discovery_incomplete]
+PASSED tests/core/generation/test_desktop_rungs.py::test_unsupported_desktop_no_probe
+PASSED tests/core/generation/test_desktop_rungs.py::test_running_api_incompatible_has_no_attach_or_offer
+PASSED tests/core/generation/test_desktop_rungs.py::test_consent_marker_round_trips_and_mirror_is_not_read_only
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8000-timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8000-wrapped_timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8000-chained_timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8000-unknown]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8000-wrapped_unknown]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8188-timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8188-wrapped_timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8188-chained_timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8188-unknown]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[False-8188-wrapped_unknown]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8000-timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8000-wrapped_timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8000-chained_timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8000-unknown]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8000-wrapped_unknown]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8188-timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8188-wrapped_timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8188-chained_timeout]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8188-unknown]
+PASSED tests/core/generation/test_desktop_rungs.py::test_inconclusive_desktop_stops_at_reachability_with_one_retry[True-8188-wrapped_unknown]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_bound_sdk_and_cli_payload[running-None]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_bound_sdk_and_cli_payload[closed-closed]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_bound_sdk_and_cli_payload[stale-stale_registration]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_bound_sdk_and_cli_payload[wrong_responder-not_comfyui]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_bound_sdk_and_cli_payload[wrong_install-not_this_install]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_bound_sdk_and_cli_payload[denied-access_denied]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_bound_sdk_and_cli_payload[ambiguous-cannot_tell_which_install]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_bound_sdk_and_cli_payload[incomplete-discovery_incomplete]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[http://127.0.0.1:8000-registry]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[http://127.0.0.1:8000-config]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[http://127.0.0.1:8000-stat_executable]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[http://127.0.0.1:8000-stat_data_dir]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[http://127.0.0.1:8000-partial_registry]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[auto-registry]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[auto-config]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[auto-stat_executable]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[auto-stat_data_dir]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_installation_denial_public_payload_and_no_writes[auto-partial_registry]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_redirect_is_incomplete_without_destination_request[refusing]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_redirect_is_incomplete_without_destination_request[responding]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_direct_refusal_ignores_proxy_and_retains_no_write_offer
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_slow_transport_respects_pinokio_budget[headers]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_slow_transport_respects_pinokio_budget[body]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_does_not_retry_while_scan_worker_is_outstanding
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_optional_failure_preserves_incomplete_and_no_writes[error0]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_optional_failure_preserves_incomplete_and_no_writes[error1]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_optional_failure_preserves_incomplete_and_no_writes[error2]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_optional_failure_preserves_incomplete_and_no_writes[error3]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_optional_failure_preserves_incomplete_and_no_writes[error4]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_empty_discovery_optional_failure_preserves_incomplete_and_no_writes[error5]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_unbound_attach_proposal_repeated_decline_and_explicit_yes
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_manual_open_reprobe_is_same_address_and_does_not_attach
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_multiple_running_choices_never_offer_attach
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_explicit_save_refuses_unidentified[wrong_install]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_explicit_save_refuses_unidentified[wrong_responder]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_explicit_save_refuses_unidentified[ambiguous]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_explicit_save_refuses_unidentified[incomplete]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_explicit_legacy_save_closed_retains_prior_semantics
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_save_cannot_bind_discovered_candidate
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_absence_requires_complete_positive_observations[ConnectionRefusedError-no_install_found-True]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_absence_requires_complete_positive_observations[TimeoutError-timeout-False]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_absence_requires_complete_positive_observations[PermissionError-access_denied-False]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_absence_requires_complete_positive_observations[OSError-discovery_incomplete-False]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_scan_error_never_becomes_absence
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_explicit_url_unknown_filesystem_identity
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inspect_and_execution_agree_on_precedence
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_setup_first_image_uses_rechecked_endpoint[manual_open-local-None]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_setup_first_image_uses_rechecked_endpoint[linux_choice-attached-http://127.0.0.1:8188]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_setup_declined_attachment_keeps_execution_default
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[auto-timeout]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[auto-wrapped_timeout]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[auto-chained_timeout]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[auto-unknown]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[auto-wrapped_unknown]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[http://127.0.0.1:8000-timeout]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[http://127.0.0.1:8000-wrapped_timeout]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[http://127.0.0.1:8000-chained_timeout]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[http://127.0.0.1:8000-unknown]
+PASSED tests/core/generation/test_generate_targets_desktop.py::test_inconclusive_desktop_public_retry_and_unchanged_placement[http://127.0.0.1:8000-wrapped_unknown]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_healthy_target
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_refused_target_and_explicit_save
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_managed_keeps_unprobed_shape
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_targets_without_save_do_not_import_legacy_settings[auto]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_targets_without_save_do_not_import_legacy_settings[runpod]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_stable_cli_facade_payload[False]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_stable_cli_facade_payload[True]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_snapshot_selection_precedence[http://127.0.0.1:18100-http://127.0.0.1:18101-True-True-True-request-18100]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_snapshot_selection_precedence[auto-http://127.0.0.1:18101-True-True-True-env-18101]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_snapshot_selection_precedence[auto-None-True-True-True-settings-18102]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_snapshot_selection_precedence[auto-None-False-True-True-repo-18103]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_snapshot_selection_precedence[auto-None-False-False-True-global-18104]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_snapshot_selection_precedence[auto-None-False-False-False-discovery-8188]
+PASSED tests/core/generation/test_generate_targets_ladder.py::test_runtime_endpoint_wins_over_invalid_lower_priority_target
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_set_placement_saves_attached_endpoint_on_a_non_default_port
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_set_placement_is_reported_by_generate_targets_cli
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_unset_placement_undoes_it_in_one_command
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_set_placement_refuses_what_normalize_target_refuses[https://127.0.0.1:9123]
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_set_placement_refuses_what_normalize_target_refuses[http://example.com:9123]
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_set_placement_refuses_what_normalize_target_refuses[ftp://127.0.0.1:9123]
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_set_placement_refuses_what_normalize_target_refuses[http://127.0.0.1:99999]
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_set_placement_refuses_what_normalize_target_refuses[not a url]
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_set_placement_leaves_the_toml_byte_identical
+PASSED tests/core/generation/test_settings_set_placement.py::test_settings_set_placement_creates_no_toml_when_none_exists
+PASSED tests/core/generation/test_settings_set_placement.py::test_saved_placement_resolves_for_workflow_dry_run_without_placement_flag
+PASSED tests/core/generation/test_settings_set_placement.py::test_set_and_unset_keep_a_saved_policy_and_report_previous
+PASSED tests/core/generation/test_settings_set_placement.py::test_set_drops_a_device_from_another_kind_and_reports_it
+PASSED tests/core/generation/test_settings_set_placement.py::test_set_keeps_a_device_when_the_placement_was_already_attached
+PASSED tests/core/generation/test_settings_set_placement.py::test_unset_removes_the_device_and_leaves_only_the_policy
+PASSED tests/core/generation/test_settings_set_placement.py::test_cli_set_names_a_dropped_device_and_says_it_is_not_restorable
+PASSED tests/core/generation/test_settings_set_placement.py::test_cli_set_prints_one_line_naming_previous_and_the_restore_command
+PASSED tests/core/generation/test_settings_set_placement.py::test_cli_set_with_no_previous_placement_restores_with_unset
+PASSED tests/core/generation/test_settings_set_placement.py::test_cli_unset_restores_the_endpoint_it_removed
+PASSED tests/core/generation/test_preflight_installed_target.py::test_installed_managed_engine_does_not_require_legacy_comfy_cli
+PASSED tests/core/generation/test_preflight_installed_target.py::test_uninstalled_managed_target_preserves_structural_preflight
+PASSED tests/core/generation/test_preflight_installed_target.py::test_unowned_installed_engine_blocks_without_falling_back
+PASSED tests/core/generation/test_preflight_installed_target.py::test_explicit_attached_url_never_adopts_registered_engine
+PASSED tests/core/generation/test_preflight_installed_target.py::test_missing_managed_engine_does_not_adopt_agent_venv
+PASSED tests/core/generation/test_target_rungs.py::test_healthy_endpoint_only
+PASSED tests/core/generation/test_target_rungs.py::test_existing_root_and_unknown_version
+PASSED tests/core/generation/test_target_rungs.py::test_missing_root_stops_before_probe[removed]
+PASSED tests/core/generation/test_target_rungs.py::test_missing_root_stops_before_probe[file]
+PASSED tests/core/generation/test_target_rungs.py::test_wrapped_and_unexpected_failures[error0-not_answering-person]
+PASSED tests/core/generation/test_target_rungs.py::test_wrapped_and_unexpected_failures[error1-access_denied-agent]
+PASSED tests/core/generation/test_target_rungs.py::test_wrapped_and_unexpected_failures[error2-not_answering-person]
+PASSED tests/core/generation/test_target_rungs.py::test_reachable_but_not_identified[stats0]
+PASSED tests/core/generation/test_target_rungs.py::test_reachable_but_not_identified[stats1]
+PASSED tests/core/generation/test_target_rungs.py::test_reachable_but_not_identified[stats2]
+PASSED tests/core/generation/test_target_rungs.py::test_reachable_but_not_identified[stats3]
+PASSED tests/core/generation/test_target_rungs.py::test_identified_but_incompatible[schema0]
+PASSED tests/core/generation/test_target_rungs.py::test_identified_but_incompatible[schema1]
+PASSED tests/core/generation/test_target_rungs.py::test_identified_but_incompatible[schema2]
+PASSED tests/core/generation/test_target_rungs.py::test_only_a_human_owned_endpoint_is_accepted[record0]
+PASSED tests/core/generation/test_target_rungs.py::test_only_a_human_owned_endpoint_is_accepted[record1]
+PASSED tests/core/generation/test_target_rungs.py::test_only_a_human_owned_endpoint_is_accepted[None]
+PASSED tests/core/generation/test_target_rungs.py::test_default_probe_unwraps_permission_denial
+PASSED tests/core/generation/test_target_rungs.py::test_default_probe_uses_bounded_existing_client
+PASSED tests/core/generation/test_target_rungs.py::test_default_probe_is_looked_up_at_call_time
+PASSED tests/core/generation/test_target_rungs.py::test_reason_table_and_unknown_reason_default
+PASSED tests/core/generation/test_target_rungs.py::test_http_error_has_priority_across_bounded_exception_links
+PASSED tests/core/generation/test_readiness_ladder.py::test_legacy_envelopes_are_unchanged
+PASSED tests/core/generation/test_readiness_ladder.py::test_new_ladder_order_owners_and_validation
+PASSED tests/core/generation/test_readiness_ladder.py::test_with_rung_is_a_deep_copy_and_validates
+PASSED tests/core/generation/test_readiness_ladder.py::test_observed_prefix_ready_without_later_rungs[installed]
+PASSED tests/core/generation/test_readiness_ladder.py::test_observed_prefix_ready_without_later_rungs[reachable]
+PASSED tests/core/generation/test_readiness_ladder.py::test_observed_prefix_ready_without_later_rungs[identified]
+PASSED tests/core/generation/test_readiness_ladder.py::test_observed_prefix_ready_without_later_rungs[compatible]
+PASSED tests/core/generation/test_readiness_ladder.py::test_observed_prefix_ready_without_later_rungs[computes]
+PASSED tests/core/generation/test_readiness_ladder.py::test_observed_prefix_ready_without_later_rungs[workflow_ready]
+PASSED tests/core/generation/test_readiness_ladder.py::test_empty_issues_do_not_make_an_unchecked_rung_ready
+PASSED tests/core/generation/test_readiness_ladder.py::test_failed_rung_retains_reason_message_and_one_action[installed-target_not_installed]
+PASSED tests/core/generation/test_readiness_ladder.py::test_failed_rung_retains_reason_message_and_one_action[reachable-target_unreachable]
+PASSED tests/core/generation/test_readiness_ladder.py::test_failed_rung_retains_reason_message_and_one_action[identified-target_not_identified]
+PASSED tests/core/generation/test_readiness_ladder.py::test_failed_rung_retains_reason_message_and_one_action[compatible-target_incompatible]
+PASSED tests/core/generation/test_readiness_ladder.py::test_failed_rung_retains_reason_message_and_one_action[computes-target_not_computing]
+PASSED tests/core/generation/test_readiness_ladder.py::test_failed_rung_retains_reason_message_and_one_action[workflow_ready-workflow_not_ready]
+PASSED tests/core/generation/test_readiness_ladder.py::test_first_stop_and_default_endpoint
+PASSED tests/core/generation/test_readiness_ladder.py::test_person_action_choices_and_alternative_are_copied
+PASSED tests/core/generation/test_readiness_ladder.py::test_invalid_action_shapes[human-Open-kwargs0]
+PASSED tests/core/generation/test_readiness_ladder.py::test_invalid_action_shapes[person--kwargs1]
+PASSED tests/core/generation/test_readiness_ladder.py::test_invalid_action_shapes[person-Open-kwargs2]
+PASSED tests/core/generation/test_readiness_ladder.py::test_invalid_action_shapes[person-Open-kwargs3]
+PASSED tests/core/generation/test_readiness_ladder.py::test_invalid_action_shapes[agent-Check-kwargs4]
+PASSED tests/core/generation/test_readiness_ladder.py::test_invalid_action_shapes[agent-Check-kwargs5]
+PASSED tests/core/generation/test_readiness_ladder.py::test_invalid_action_shapes[agent-Check-kwargs6]
+PASSED tests/core/generation/test_readiness_ladder.py::test_invalid_action_shapes[agent-Check-kwargs7]
+PASSED tests/core/generation/test_readiness_ladder.py::test_no_stop_can_have_an_attach_action_but_cannot_hide_other_issues
+PASSED tests/core/generation/test_readiness_ladder.py::test_envelope_rejects_malformed_ladders_and_unrelated_fixes
+PASSED tests/core/generation/test_readiness_ladder.py::test_error_round_trip_and_reprojection_are_idempotent[person]
+PASSED tests/core/generation/test_readiness_ladder.py::test_error_round_trip_and_reprojection_are_idempotent[agent]
+PASSED tests/core/generation/test_readiness_ladder.py::test_stop_issue_uses_current_observation_once[error-failed]
+PASSED tests/core/generation/test_readiness_ladder.py::test_stop_issue_uses_current_observation_once[error-unchecked]
+PASSED tests/core/generation/test_readiness_ladder.py::test_stop_issue_uses_current_observation_once[warning-failed]
+PASSED tests/core/generation/test_readiness_ladder.py::test_stop_issue_uses_current_observation_once[warning-unchecked]
+189 passed, 15 deselected in 7.99s
+
+EXIT=0

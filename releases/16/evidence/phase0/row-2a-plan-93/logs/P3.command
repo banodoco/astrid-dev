@@ -1,0 +1,1 @@
+tests/core/generation/test_target_rungs.py tests/core/generation/test_readiness_ladder.py tests/core/generation/test_target_launch.py tests/core/generation/test_preflight_installed_target.py::test_explicit_attached_url_never_adopts_registered_engine tests/core/generation/test_preflight_installed_target.py::test_uninstalled_managed_target_preserves_structural_preflight
