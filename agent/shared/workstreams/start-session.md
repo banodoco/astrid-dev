@@ -26,6 +26,7 @@ A new session, or a launch line ready to hand over, that is set up for its role,
    - **Plan outside a lane:** the plan's `Run start` line names this session and carries the owner's go, not `Pending`, and the plan's check passes.
    - **Worker:** its card names a route, its focused proof and its manager; every dependency the card lists is merged; and the card is not ruled closed.
    - **Any role:** the plan is in no other active lane (the `lane-briefs` check covers this for lane briefs).
+   - **The host:** the brief names where the session runs (a Codex app thread on the owner's computer, a Claude cloud session hosting Codex, a Codex Cloud chat) and the workstream that sets it up. The launch line goes only to that host. Choose the host from what the owner asked for (if they want Codex to do the work and expect a Codex sign-in, that is a Claude cloud session hosting Codex), and say in the hand-over where to paste it.
    If any part fails, stop and report the failing line. Do not start the session, and do not work around the check.
 
 2. **Set the session up** before its first message:
