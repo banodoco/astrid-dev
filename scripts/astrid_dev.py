@@ -59,6 +59,15 @@ def main(argv=None, *, root=ROOT, registry=None):
                 def git_read(*command):
                     return subprocess.run(["git", *command], cwd=checkout, capture_output=True, timeout=10)
 
+                origin = git_read("remote", "get-url", "origin")
+                from run_prepare import github_identity
+                if origin.returncode:
+                    print("ERROR run check-start: checkout has no origin for banodoco/astrid-dev")
+                    return 1
+                if github_identity(origin.stdout.decode("utf-8")) != "banodoco/astrid-dev":
+                    print("ERROR run check-start: origin does not match banodoco/astrid-dev")
+                    return 1
+
                 pinned = git_read("rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
                 if pinned.returncode:
                     print("ERROR run check-start: cannot resolve fetched origin/main; fetch the Run start first")
@@ -98,7 +107,17 @@ def main(argv=None, *, root=ROOT, registry=None):
                 relative_plan = f"plans/{folder_name}/plan.md"
                 relative_inputs = f"plans/{folder_name}/inputs.md"
                 contents = {}
-                for relative in (relative_plan, relative_inputs):
+                relative_tasks = f"plans/{folder_name}/tasks.md"
+                for relative in (relative_plan, relative_inputs, relative_tasks):
+                    entry = git_read("ls-tree", revision, "--", relative)
+                    entry_text = entry.stdout.decode("utf-8").strip() if not entry.returncode else ""
+                    if not entry_text:
+                        print(f"ERROR run check-start: {relative} is missing from fetched origin/main")
+                        return 1
+                    mode = entry_text.split(None, 1)[0] if entry_text else ""
+                    if mode not in {"100644", "100755"}:
+                        print(f"ERROR run check-start: {relative} must be a regular file in fetched origin/main")
+                        return 1
                     result = git_read("cat-file", "blob", f"{revision}:{relative}")
                     if result.returncode:
                         print(f"ERROR run check-start: {relative} is missing from fetched origin/main")
