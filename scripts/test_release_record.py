@@ -14,7 +14,7 @@ import release_record as rr
 from records import release_brief
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "release-record"
-RECORD = (FIXTURES / "16.md").read_text(encoding="utf-8")
+RECORD = (FIXTURES / "16.md.txt").read_text(encoding="utf-8")
 EXPECTED = (FIXTURES / "rendered-manifest.json").read_bytes()
 SOURCE = json.loads(EXPECTED)["source"]["sha"]
 
