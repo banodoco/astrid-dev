@@ -80,6 +80,15 @@ The manager writes or checks each section from the worker's report and the check
 
 The plan branch lands in `release/<NN>/main` by [release steps 5–6](../../shared/workstreams/release.md#how-a-release-runs), unless the owner chose per-item fix branches. Close each issue with its check's red and green results once the fix is on the release branch.
 
+## The later list
+
+Everything decided "later" goes on the board's **Later** list as it happens: the item or cause, its evidence, and why it waited. The list is closed out when the plan finishes, before the plan PR. Each entry goes one of three ways:
+- **An issue.** A bounded fix with a known check is filed in the next release, with its check and evidence.
+- **A follow-up plan.** Something that needs its own outcome, budget and stages is planned through [Plan](../../shared/workstreams/plan.md).
+- **Discussion with the owner.** A choice only the owner can make goes in the plan's completion report, and is raised at the release's go.
+
+An entry is never dropped silently. Record each one's disposition and link on the list.
+
 ## Stop
 
 - **Freeze.** Stop dispatching at the release's freeze. Open items move to the next release's sweep. A sweep does not gate qualification.

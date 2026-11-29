@@ -33,3 +33,9 @@ No waves recorded. Record each real wave as the workstream says. Do not record a
 | Cause | Note | Symptoms | Parent idea | Kind | Route |
 | --- | --- | --- | --- | --- | --- |
 | | | | | | |
+
+## Later
+
+| Entry | Evidence | Why later | Disposition at close |
+| --- | --- | --- | --- |
+| | | | |

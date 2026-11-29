@@ -75,3 +75,10 @@ The Runtime comparison was done by Codex Luna on 29 November 2026: no failure oc
 | --- | --- | --- | --- | --- | --- |
 | Restart deadlock | to file | #759, #1472–#1476, #1501, #1502, #1514; the stuck render on 29 November 2026 | A local task whose executor died stays `cancel_requested` for good: its lease expired, a fresh Runtime boot kept it, and `restart` refuses while any task is busy. So the only way out is to kill the Runtime | structural | discussion → owner |
 | Renderer metadata | to file | `storage.py:632` | The storage estimate always records `renderer: rendering.remotion`, whichever renderer runs, so diagnosis reads the wrong renderer | structural | discussion → owner |
+
+## Later
+
+| Entry | Evidence | Why later | Disposition at close |
+| --- | --- | --- | --- |
+| Restart deadlock (Causes table) | [I17 attempt 0](attempts/I17.md#attempt-0): a task left `cancel_requested` after its pack host died survives a Runtime boot and blocks `restart` | It is a structural Runtime cause, and it belongs with the stuck-recovery cluster (#1472–#1476, #1501, #1502, #1514) | pending |
+| Storage estimate names the wrong renderer | `astrid/core/rendering/storage.py:632` always records `rendering.remotion` | It misleads diagnosis but blocks no check | pending |

@@ -53,7 +53,7 @@ All five were accepted and fixed: the rules moved into the sweep workstream, tri
   - wave 1, which validates those fixes red then green, including whether FFmpeg can be the default renderer.
 - **Plan SHA:** the astrid-dev commit that records this line.
 - **Accountable:** `session_011EzfVz1fxxQPePJoDyr17s`, the manager, on route S, in auto permission mode. It is the session that did the work and knows its evidence.
-- **Workers:** Claude subagents, escalating as the [sweep workstream](../../agent/roles/manager/sweep.md#escalate-dont-repeat) says. Codex is reachable from them.
+- **Workers:** Codex workers, escalating Luna → Terra → Sol → Astra as the [sweep workstream](../../agent/roles/manager/sweep.md#escalate-dont-repeat) says, with Claude subagents where Codex cannot run. The owner allowed Codex full access, `-s danger-full-access`, for this run on 29 November 2026 ("they give you permission to give Codex full access as well"). That lets Codex restart the scratch Runtime and profile every level of a render.
 - **Release and landing:**
   - astrid-agent, astrid-runtime and astrid-app: `release/16/plan-112`, cut from `release/16/main`, with task branches `task/112/<id>`;
   - astrid-dev: this pack's progress on the session branch until its scope PR.
