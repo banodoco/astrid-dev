@@ -67,6 +67,7 @@ Choose the specific operating pattern. Every workstream inherits the responsibil
 - [execute one packet in ChatGPT](manager/chatgpt-packet.md) — Implement one bounded packet in a fresh ChatGPT session and return task branches and evidence for its dispatcher's proof.
 - [run a loop plan](manager/live-loop.md) — Run a loop plan whose end state is known but whose tasks come from each live round of scenarios, strategist advice and fixes.
 - [run a plan's reviews](manager/review.md) — Run a plan's reviews: at each review row the plan declares, start an independent high-judgment reviewer with one brief, and turn its findings into tasks to farm out.
+- [Run a sweep plan](manager/sweep.md) — Run a sweep plan, a board of known fixes each with its own failing check, in waves of a few items at a time until every item is verified, landed or reclassified.
 - [manage a whole project](manager/whole-project.md) — Manage a complete accepted plan, including worker coordination, tested integration, progress records and project closure.
 <!-- workstreams:end -->
 

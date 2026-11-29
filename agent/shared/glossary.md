@@ -44,6 +44,10 @@ One meaning per word; two meanings, two terms.
 
 **loop plan:** a plan whose end state is known but whose tasks come from each round's live measurement; its `tasks.md` has a few setup cards and one standing loop card, run by the [live-loop workstream](../roles/manager/live-loop.md).
 
+**sweep plan:** a plan whose items are known fixes, each with a fixed-check that fails before work starts; its `items.md` board holds every item, and one standing wave task runs them a few at a time by the [sweep workstream](../roles/manager/sweep.md). [Triage](workstreams/triage.md) creates and feeds it.
+
+**cause note:** an `idea` issue recording that several issues are symptoms of one deeper cause: the symptoms, the parent idea, its kind and the options; settled by discussion and an owner choice, not by a fix wave ([Triage](workstreams/triage.md)).
+
 **project pack:** `plans/<NN-name>/`: `plan.md`, `inputs.md`, `tasks.md`.
 
 **product pack:** a capability bundle in Astrid's agent repository.

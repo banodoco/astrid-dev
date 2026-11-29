@@ -38,6 +38,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [Release qualification](shared/workstreams/release-qualification.md)
 - [Astrid development release](shared/workstreams/release.md)
 - [Start a session](shared/workstreams/start-session.md)
+- [Triage a set of issues](shared/workstreams/triage.md)
 <!-- shared-workstreams:end -->
 
 ## Author a document
