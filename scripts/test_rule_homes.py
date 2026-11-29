@@ -33,5 +33,22 @@ class RuleHomesTests(unittest.TestCase):
             self.assertEqual(len(rule_homes.errors(root)), 1)
 
 
+class LayoutTests(unittest.TestCase):
+    def test_real_tree_has_only_roles_and_workstreams(self):
+        self.assertEqual(rule_homes.layout_errors(ROOT), [])
+
+    def test_a_loose_folder_fails_and_an_owner_folder_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "agent/guides/x").mkdir(parents=True)
+            (root / "agent/guides/x/README.md").write_text("x", encoding="utf-8")
+            (root / "agent/shared/workstreams/w").mkdir(parents=True)
+            (root / "agent/shared/workstreams/w.md").write_text("w", encoding="utf-8")
+            (root / "agent/shared/workstreams/w/tool.sh").write_text("t", encoding="utf-8")
+            found = rule_homes.layout_errors(root)
+            self.assertEqual(len(found), 1)
+            self.assertIn("agent/guides/x/README.md", found[0])
+
+
 if __name__ == "__main__":
     unittest.main()
