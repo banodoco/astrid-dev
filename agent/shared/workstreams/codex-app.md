@@ -63,6 +63,13 @@ Open a new chat in Chrome and name it:
 2. Paste the owner-authorized resume message into **Ask ChatGPT** and select **Send**.
 3. Check that the conversation shows the message and **Thinking**.
 
+## Share Chrome
+
+Managers on one computer share one Chrome. They take it in short, exclusive bursts, leasing it on banodoco/astrid-dev#2086, the board the dependable lane's managers already use:
+1. Before any Chrome use, read #2086. If a `CHROME LEASE` there has no later release, wait.
+2. Otherwise post `CHROME LEASE <name>: <purpose>. Please leave shared Chrome untouched until release.`, do one short burst, then post `Chrome lease <comment id> released` on #2086 and name it in your next STATUS.
+3. A manager that is waiting for work needs no Chrome and takes no lease.
+
 ## Not yet recorded
 
 - The exact text of the hourly automation's prompt is not recorded; the comment names only what the prompt points to.
