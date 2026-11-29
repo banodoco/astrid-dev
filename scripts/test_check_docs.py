@@ -414,6 +414,22 @@ class LedgerTests(unittest.TestCase):
             self.assertTrue(any(new_name in error and 'new process-ledger entries are frozen' in error for error in errors))
             (folder / new_name).unlink()
 
+            non_markdown = folder / 'notes.txt'
+            non_markdown.write_text('No new archive files.\n', encoding='utf-8')
+            self.assertTrue(any('docs/ledger/notes.txt' in error and 'does not accept new files' in error
+                                for error in ledger_errors(root)))
+            non_markdown.unlink()
+
+            nested = folder / 'nested'
+            nested.mkdir()
+            nested_entry = nested / '2026-11-09-new.md'
+            nested_entry.write_text('Nested files are outside the frozen archive.\n', encoding='utf-8')
+            self.assertTrue(any('docs/ledger/nested/2026-11-09-new.md' in error
+                                and 'does not accept new files' in error
+                                for error in ledger_errors(root)))
+            nested_entry.unlink()
+            nested.rmdir()
+
             (folder / fix_name).write_text(fix.replace('Original fix.', 'Rewritten archive.'), encoding='utf-8')
             self.assertTrue(any('frozen entry changed beyond its Resolved by field' in error
                                 for error in ledger_errors(root)))
