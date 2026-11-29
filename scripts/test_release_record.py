@@ -1,0 +1,201 @@
+"""Focused proof of the R16+ Final release record contract."""
+import contextlib
+import io
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import checks
+import release_record as rr
+from records import release_brief
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "release-record"
+RECORD = (FIXTURES / "16.md").read_text(encoding="utf-8")
+EXPECTED = (FIXTURES / "rendered-manifest.json").read_bytes()
+SOURCE = json.loads(EXPECTED)["source"]["sha"]
+
+
+def record_with(**changes):
+    payload = rr._payload(release_brief(RECORD))
+    payload.update(changes)
+    start = RECORD.index("\x60\x60\x60json\n") + len("\x60\x60\x60json\n")
+    end = RECORD.index("\n\x60\x60\x60", start)
+    return RECORD[:start] + json.dumps(payload, indent=2) + RECORD[end:]
+
+
+def step_record(kind, version):
+    versions = rr._payload(release_brief(RECORD))["versions"]
+    versions["16"] = version
+    return record_with(kind=kind, version=version, versions=versions).replace(
+        "**Kind:** minor", f"**Kind:** {kind}")
+
+
+class FinalRecordTests(unittest.TestCase):
+    def test_fixture_and_exact_render_bytes(self):
+        self.assertEqual(rr.final_errors(16, RECORD, "0.0.15"), [])
+        self.assertEqual(rr.render(16, RECORD, SOURCE, "0.0.15").encode("utf-8"), EXPECTED)
+
+    def test_non_semver_version(self):
+        for value in (16, "0.1", "01.1.0", "0.1.0-beta", "0.1.0+build"):
+            with self.subTest(value=value):
+                self.assertTrue(any("version must be x.y.z" in e for e in
+                                    rr.final_errors(16, record_with(version=value))))
+
+    def test_kind_steps(self):
+        for kind, valid, invalid in (
+            ("patch", "0.0.16", "0.0.17"),
+            ("minor", "0.1.0", "0.2.0"),
+            ("major", "1.0.0", "2.0.0"),
+        ):
+            with self.subTest(kind=kind):
+                self.assertEqual(rr.final_errors(16, step_record(kind, valid), "0.0.15"), [])
+                errors = rr.final_errors(16, step_record(kind, invalid), "0.0.15")
+                self.assertTrue(any(f"for {kind} after" in e for e in errors), errors)
+        self.assertEqual(rr.final_errors(16, step_record("major", "3.0.0"), "2.4.9"), [])
+        self.assertEqual(rr.final_errors(16, step_record("minor", "2.5.0"), "2.4.9"), [])
+
+    def test_kind_must_match_explicit_header(self):
+        self.assertIn("kind must match **Kind**", rr.final_errors(16, record_with(kind="patch")))
+        self.assertIn("kind must match **Kind**", rr.final_errors(
+            16, RECORD.replace("**Kind:** minor\n", "")))
+
+    def test_pins(self):
+        for key in ("app", "agent", "runtime"):
+            for value in ("a" * 39, "A" * 40, "g" * 40, 1):
+                with self.subTest(key=key, value=value):
+                    self.assertTrue(any(e.startswith(key + " must") for e in
+                                        rr.final_errors(16, record_with(**{key: value}))))
+        for digest in ("sha256:" + "a" * 63, "sha256:" + "g" * 64, "a" * 64):
+            self.assertTrue(any(e.startswith("runtime_schema_digest") for e in
+                                rr.final_errors(16, record_with(runtime_schema_digest=digest))))
+
+    def test_required(self):
+        self.assertEqual(rr.final_errors(16, record_with(required=None)), [])
+        for required in ({"release": 17, "reason": "fix"}, {"release": 15, "reason": ""},
+                         {"release": 15, "reason": "  "}, {"release": True, "reason": "fix"},
+                         {"release": "15", "reason": "fix"}, 15):
+            with self.subTest(required=required):
+                self.assertTrue(any(e.startswith("required") for e in
+                                    rr.final_errors(16, record_with(required=required))))
+
+    def test_version_map_gap_decrease_equality_and_numeric_order(self):
+        original = rr._payload(release_brief(RECORD))["versions"]
+        gap = dict(original)
+        del gap["4"]
+        decrease = dict(original, **{"10": "0.0.8"})
+        equal = dict(original, **{"10": "0.0.9"})
+        mismatch = dict(original, **{"16": "0.0.16"})
+        invalid = dict(original, **{"9": "nine"})
+        for values, message in ((gap, "keys"), (decrease, "increasing"),
+                                (equal, "increasing"), (mismatch, "equal version"),
+                                (invalid, "semver")):
+            with self.subTest(message=message):
+                self.assertTrue(any(message in e for e in
+                                    rr.final_errors(16, record_with(versions=values))))
+        reversed_map = dict(reversed(list(original.items())))
+        self.assertEqual(rr.render(16, record_with(versions=reversed_map), SOURCE).encode(), EXPECTED)
+
+    def test_missing_fields_tools_and_duplicate_json(self):
+        self.assertTrue(rr.final_errors(16, RECORD.replace('"version": "0.1.0",', "", 1)))
+        self.assertTrue(rr.final_errors(16, record_with(tools=[])))
+        duplicate = RECORD.replace('"version": "0.1.0",', '"version": "0.1.0",\n  "version": "0.1.0",', 1)
+        self.assertTrue(any("duplicate JSON key" in e for e in rr.final_errors(16, duplicate)))
+
+    def test_draft_not_validated_or_rendered(self):
+        draft = RECORD.replace("**State:** Final", "**State:** Draft")
+        self.assertEqual(rr.final_errors(16, draft), [])
+        with self.assertRaisesRegex(ValueError, "Final record"):
+            rr.render(16, draft, SOURCE)
+        with self.assertRaisesRegex(ValueError, "source"):
+            rr.render(16, RECORD, "A" * 40)
+
+    def test_final_immutability_including_legacy_boundary(self):
+        draft = RECORD.replace("**State:** Final", "**State:** Draft")
+        self.assertEqual(rr.change_errors(16, draft, RECORD), [])
+        self.assertEqual(rr.change_errors(16, RECORD, RECORD), [])
+        for candidate in (None, draft, RECORD + "\n", RECORD.replace("0.1.0", "0.1.1"),
+                          RECORD.replace("Fixture for", "Changed fixture for")):
+            self.assertTrue(rr.change_errors(16, RECORD, candidate))
+        for n in range(12, 16):
+            old = record_with(version=n, kind="PENDING")
+            self.assertEqual(rr.final_errors(n, old), [])
+            self.assertEqual(rr.change_errors(n, old, None), [])
+            self.assertIsNone(rr.final_version(old))
+
+
+class CheckoutTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="release-record-")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.git("init", "-q")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "user.email", "fixture@example.invalid")
+        (self.root / "releases").mkdir()
+        (self.root / "releases/TEMPLATE.md").write_text("template\n", encoding="utf-8")
+        self.path = self.root / "releases/16.md"
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+
+    def commit_record(self, body):
+        self.path.write_text(body, encoding="utf-8")
+        self.git("add", "releases")
+        self.git("commit", "-qm", "fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def cli(self, args):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            status = rr.main(args, root=self.root)
+        return status, stdout.getvalue(), stderr.getvalue()
+
+    def test_cli_uses_exact_source_not_working_tree_and_refuses_draft(self):
+        draft = self.commit_record(RECORD.replace("**State:** Final", "**State:** Draft"))
+        final = self.commit_record(RECORD)
+        self.path.write_text(RECORD.replace("**State:** Final", "**State:** Draft"), encoding="utf-8")
+        status, output, _ = self.cli(["render", "16", "--source", final])
+        self.assertEqual(status, 0)
+        self.assertEqual(output, rr.render(16, RECORD, final))
+        self.assertNotEqual(self.cli(["render", "16", "--source", draft])[0], 0)
+        out = self.root / "manifest.json"
+        self.assertEqual(self.cli(["render", "16", "--source", final, "--out", str(out)])[0], 0)
+        self.assertEqual(out.read_bytes(), output.encode("utf-8"))
+        self.path.write_text(record_with(version="not-semver"), encoding="utf-8")
+        self.assertNotEqual(self.cli(["check", "16"])[0], 0)
+        self.path.write_text(RECORD, encoding="utf-8")
+        self.assertEqual(self.cli(["check", "16"])[0], 0)
+
+    def test_registered_check_catches_changed_and_deleted_base_final(self):
+        base = self.commit_record(RECORD)
+        with patch.object(checks, "_catalog_ready", return_value=True):
+            for candidate in (RECORD + "\n", None):
+                if candidate is None:
+                    self.path.unlink()
+                else:
+                    self.path.write_text(candidate, encoding="utf-8")
+                errors = checks._release_documents(SimpleNamespace(root=self.root, base=base))
+                self.assertIn("releases/16.md: Final release record cannot be changed or deleted", errors)
+            self.path.write_text(RECORD, encoding="utf-8")
+            errors = checks._release_documents(SimpleNamespace(root=self.root, base=base))
+            self.assertNotIn("releases/16.md: Final release record cannot be changed or deleted", errors)
+
+    def test_registered_check_uses_previous_final_semver_skipping_legacy_and_draft(self):
+        previous = (step_record("patch", "0.0.14")
+                    .replace("# Release 16", "# Release 14").replace("**Release:** 16", "**Release:** 14"))
+        (self.root / "releases/14.md").write_text(previous, encoding="utf-8")
+        (self.root / "releases/15.md").write_text(RECORD.replace("**State:** Final", "**State:** Draft"),
+                                                 encoding="utf-8")
+        (self.root / "releases/13.md").write_text(record_with(version=13), encoding="utf-8")
+        self.path.write_text(step_record("patch", "0.0.16"), encoding="utf-8")
+        with patch.object(checks, "_catalog_ready", return_value=True):
+            errors = checks._release_documents(SimpleNamespace(root=self.root, base=None))
+        self.assertTrue(any("releases/16.md: version must be 0.0.15 for patch" in e for e in errors), errors)
+
+
+if __name__ == "__main__":
+    unittest.main()
