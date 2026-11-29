@@ -29,10 +29,10 @@ The governing idea: **a flag is a symptom.** Answer the question, and also ask w
 ## Raising a flag
 
 1. **Is it mine to decide?** If my card, brief or role lets me decide it, I decide it and record it in my READY-PROOF or STATUS. That includes anything inside my card's Scope that keeps every existing assertion, and anything my brief's Standing rulings already cover. Asking for permission I already have is the commonest wasted flag.
-2. **Is this the level that owns it?**
-   - A scope change, a changed assertion, a contract or a cross-plan question goes to the orchestrator in a lane, or to the plan's manager outside one.
-   - A release-wide, cross-lane or landing-order question goes to the Lead.
-   - Only what is on the brief's Owner only list, or on the run contract's stop-and-ask list (publication, money, access, credentials, anything irreversible), goes to the owner.
+2. **Is this the level that owns it?** The run contract's [what each level decides](../run-contract.md#who-answers-for-a-run) is the one table.
+   - An adjacent edit, a changed assertion or fixture, a contract question inside the plan, or a proof run goes to the orchestrator in a lane, or to the plan's manager outside one.
+   - Landing order, a dependency or pin between plans, the proof venue, or a cross-lane question goes to the Lead, addressed by its board name (`release-<N>-lead`).
+   - Only plan scope, or what is on the brief's Owner only list or the run contract's stop-and-ask list (publication, money, access, credentials, anything irreversible), goes to the owner.
    - Never skip a level, except for something only the owner can do.
 3. **Write it whole, once.** Give:
    - the decision needed;
@@ -53,7 +53,17 @@ The governing idea: **a flag is a symptom.** Answer the question, and also ask w
 3. **Already permitted?** If they asked for permission their card, brief or role already gives, say so and cite where.
 4. **Answer once, at the right home.** A conditional ruling ("if X, do A; otherwise B") covers more than one case. Record it where its reach belongs: the brief's Standing rulings, the plan's `tasks.md`, or the skill. Then post one DECISION linking it.
 5. **Look at the pattern.** If this is the second flag of a kind, or several failures share a machine, a dependency, a rule or a tool, find what they share and fix that. The [adherence workstream](../../roles/leader/adherence.md#steps) step "Look above the stalls" lists where to look.
-6. **Never leave a flag unanswered.** At each check-in, list every flag addressed to you since the last one and confirm each has an answer. Your cursor is the last comment you read, never your own post.
+6. **Never leave a flag unanswered.** Answer each flag by your next check-in, sooner if it says it can't wait an hour. At each check-in, list every flag addressed to you since the last one, under any name your board uses for you, and confirm each has an answer. Your cursor is the last comment you read, never your own post.
+
+## Counts
+
+Every STATUS from a Lead, orchestrator, manager or the Qualifier carries one line:
+
+```text
+flags: raised <n> (<n> up a level, <n> to the owner), answered <n>, sent back <n>, doc gaps fixed <n>
+```
+
+Count since the last STATUS. "Sent back" is a flag returned because the sender could decide it. The [adherence workstream](../../roles/leader/adherence.md#steps) reads these counts.
 
 ## Limits
 

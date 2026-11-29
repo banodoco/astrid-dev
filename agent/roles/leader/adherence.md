@@ -36,7 +36,7 @@ The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for e
    - **Qualifier:** works only through its named host; posts one line per landing; never fixes plan code.
    - **Lead:** answers every request addressed to it within the hour; merges plan PRs only after a by-id comparison; keeps its cursor on the last comment it read.
 
-   - **Every role, on flags** ([flags workstream](../../shared/workstreams/flags.md)): how many flags it raised, how many it could have decided itself, how many went to the wrong level, how many lacked a default, and how many repeated a kind already answered; and, as a receiver, how many it answered instead of sending back, and how many doc gaps it fixed. Over-asking and under-equipping show up here as counts.
+   - **Every role, on flags** ([flags workstream](../../shared/workstreams/flags.md), whose [`flags:` line](../../shared/workstreams/flags.md#counts) each STATUS carries): how many flags it raised, how many it could have decided itself, how many went to the wrong level, how many lacked a default, and how many repeated a kind already answered; and, as a receiver, how many it answered instead of sending back, and how many doc gaps it fixed. Over-asking and under-equipping show up here as counts.
 
    Each line cites its home. A duty with no home is itself a finding.
 2. **One auditor per live session.** Each reads every post that session made in the window, and marks each checklist line met, missed or broken, with the comment ids. The output is a table, not prose.
@@ -58,7 +58,7 @@ The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for e
    - **Stall:** rule on it on the lane's board: replace the author, re-scope, or move the work.
 6. **Look above the stalls.** When two or more units stall or keep failing, ask what they share before ruling on each. A cause above them is the real finding, and fixing it once unblocks them all. Look for:
    - **one venue:** the same proof machine, CI pool or browser harness under every failure (for example, a reload that the guard is built to hold, timing out in every real-browser run);
-   - **one dependency:** a plan, pin or review they all wait on, possibly further up than any of them names;
+   - **one dependency:** a plan, pin or review they all wait on, possibly further up than any of them names (for example, a pin whose row still depends on rows moved to the next release);
    - **one rule:** guidance that sends every small question up a level, so decisions queue (a long run of scope questions and answers with nothing merging), or that no one owns;
    - **one host or tool:** chats hitting limits, sessions losing state, a sign-in or scheduler that is missing.
 

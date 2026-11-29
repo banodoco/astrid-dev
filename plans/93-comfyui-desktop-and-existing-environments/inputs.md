@@ -42,7 +42,7 @@ The estimate follows the critique's 4–6 days, plus the ladder contract, which 
 
 **Proof and limits:** plan.md's [Completion](plan.md#completion), on CPU fixtures, which prove classification, next actions and refusal. The Windows NVIDIA Desktop witness is later work. Running Portable, Git and Pinokio installs are regression checks, not qualification.
 
-**Review rounds:** Pending — recommend RS1 at most 1 on the ladder, because CD-2 to CD-5 and Plan 94 build on it, and R at most 1. Next: the owner confirms (D4).
+**Review rounds:** RS1 at most 1 on the ladder, because CD-2 to CD-5 and Plan 94 build on it, and R at most 1. Decided 28 November 2026 by the Release 16 Lead on D4's recorded recommendation ([dependable brief](../../releases/16/briefs/dependable.md#standing-rulings)).
 
 **Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits.
 
