@@ -1,0 +1,2 @@
+tests/test_fail_closed_g28.py::test_existing_server_poll_terminalizes_without_client_reads
+tests/test_skip_policy.py::test_no_test_file_skips_by_hand
