@@ -30,12 +30,33 @@ Everything in [whole project](whole-project.md) still applies: progress, decisio
 
 - **Fixed-check.** Each item has one rebuildable check: a test, a command and its expected output, a render, or a message that must no longer appear. A documentation fix is checked by an [agent-test](../../../agent-tests/README.md) case.
   - The check never needs the owner's projects, a real GPU or paid services. An item that does is marked `needs-gpu` or `needs-paid`, and waits for an authorized run.
-- **Route.** The item's route follows the [run contract](../../shared/run-contract.md#routing-and-bindings):
-  - `N` for ordinary fixes;
-  - `X` for very hard ones.
-
-  Work that would need `S` is a cause, not an item.
+- **Fixed-check for a target.** Some items have a target end state rather than a single bug, for example "a media-only film renders within 2× of plain FFmpeg, frame-exact". Their check is a measurement with a threshold. Record the measurement each time.
+- **Route.** The item's route is where its first attempt starts. Begin one band below your estimate, never below `N`. The bands are those of the [run contract](../../shared/run-contract.md#routing-and-bindings).
 - **States.** `triaged` → `red` → `fixing` → `verified` → `landed`. An item can also be `reclassified`, with a note saying where it went.
+
+## Escalate, don't repeat
+
+Each attempt runs on its own branch and worktree, cut from the plan branch's current head.
+- **If the attempt turns the check green,** it goes to verification.
+- **If it fails,** log it and discard its changes, unless it measurably moved the check. Partial progress toward a target counts as a move; keep it, and base the next attempt on it.
+- **The next attempt goes one band up:** `N` → `X` → `S`, then the run's high-judgment role ([run contract](../../shared/run-contract.md#routing-and-bindings)).
+
+  Every attempt gets the item's evidence so far: the check, each earlier attempt's result and what it learned. It does not get the earlier attempt's diff unless that diff was kept.
+- **If the high-judgment attempt also fails,** stop. The item becomes a cause note, with options, or is deferred, as triage would route it.
+
+Each attempt leaves a record the next one starts from. An item that takes more than one attempt gets `attempts/<item id>.md` in the plan folder. Each attempt appends one section to it:
+- **Hypothesis:** what this attempt believed the cause was.
+- **Change:** what it changed, and its branch and SHA.
+- **Result:** the check's result, with the measurement for a target.
+- **Why it fell short:** the evidence, not an opinion.
+- **Ruled out:** causes this attempt disproved.
+- **Next:** the question the next attempt should answer first.
+
+**Read the attempts before escalating.** Compare the records. When successive attempts change different places, or each attempt's **Next** points at a different layer, the item is not one fix. Decide which kind it is:
+- **Layered.** Each change moved the check further, and the layers stack in one order. Split the item into ordered sub-items (`I17a`, `I17b`, …). Each has its own check and lands in order, and the parent's check stays as the target.
+- **A cause.** The changes do not converge: fixing one place moves the failure somewhere else, or the same fact turns out to be decided in several places. Stop escalating, and send the item to triage as a cause note with the attempt record as its evidence.
+
+The manager writes or checks each section from the worker's report and the check output. The next attempt's brief includes the whole file verbatim, and tells the worker to start from **Next** and not to retry anything under **Ruled out**. The board's Attempts table indexes the record: one row per attempt, linking its section.
 
 ## The wave
 
@@ -46,7 +67,7 @@ Everything in [whole project](whole-project.md) still applies: progress, decisio
 
    Items whose scopes overlap share a slot or go in sequence.
 2. **Red first.** Run each item's check on the plan branch's current base and record the failure. A check that cannot be made to fail sends its item back to triage: either the check is wrong, or the problem is not real.
-3. **Fix** each item as an ordinary [Iterate](../../shared/workstreams/iterate.md) task on its route. A fix that grows into a contract change, or adds another special case, stops, and its item goes back to triage as a possible cause.
+3. **Fix** each item as an ordinary [Iterate](../../shared/workstreams/iterate.md) task, starting at its route and [escalating](#escalate-dont-repeat) on failure. A fix that grows into a contract change, or adds another special case, stops, and its item goes back to triage as a possible cause.
 4. **Verify together.** Merge the wave's fixes into the plan branch, in a batch, as [release step 4](../../shared/workstreams/release.md#how-a-release-runs) lands tasks. Then run the wave's checks there, plus earlier checks whose scope the wave touched. A failure sends its item back to `fixing`.
 5. **Record the wave** in `items.md`: its items, base, red and green results, and reclassifications. Then refill.
 

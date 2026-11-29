@@ -44,7 +44,29 @@ All five were accepted and fixed: the rules moved into the sweep workstream, tri
 
 **Review rounds:** None. The fixes are bounded, and each one is proved by its own check. The workstreams that run them had their critique before greenlight (see Challenge).
 
-**Run start:** Pending — No run is authorized. Next: when the owner starts a run outside a lane, record the fields in the [template](../../templates/project/inputs.md) once in this line.
+**Run start:**
+
+- **Go:** the owner, 29 November 2026, in Claude session `session_011EzfVz1fxxQPePJoDyr17s`. They said "we should merge all the stuff we have done onto [the plan branch] … add everything we've already done into this plan as already done tasks … go through that process … where they basically validate the fixes", and that the plan is included in Release 16.
+- **Covers:**
+  - cutting `release/16/plan-112`;
+  - recording the already-done fixes as board items, each with its symptom, cause and fixed-check;
+  - wave 1, which validates those fixes red then green, including whether FFmpeg can be the default renderer.
+- **Plan SHA:** the astrid-dev commit that records this line.
+- **Accountable:** `session_011EzfVz1fxxQPePJoDyr17s`, the manager, on route S, in auto permission mode. It is the session that did the work and knows its evidence.
+- **Workers:** Claude subagents, escalating as the [sweep workstream](../../agent/roles/manager/sweep.md#escalate-dont-repeat) says. Codex is reachable from them.
+- **Release and landing:**
+  - astrid-agent, astrid-runtime and astrid-app: `release/16/plan-112`, cut from `release/16/main`, with task branches `task/112/<id>`;
+  - astrid-dev: this pack's progress on the session branch until its scope PR.
+- **May do alone:**
+  - cut and push the plan and task branches;
+  - merge a task after its proof passes on the merged tree;
+  - record waves and attempts on the board.
+- **Needs the owner:**
+  - opening the plan PRs into `release/16/main`, which the Release 16 Lead merges;
+  - filing the cause notes;
+  - waves after wave 1.
+- **Advisor:** none.
+- **Check-ins:** none. The session reports in its own conversation.
 
 ## Owner decisions
 

@@ -22,6 +22,12 @@ No waves recorded. Record each real wave as the workstream says. Do not record a
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | | | |
 
+### Attempts
+
+| Item | Attempt | Route and model | Branch | Check result | Kept | Learned |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |
+
 ## Causes
 
 | Cause | Note | Symptoms | Parent idea | Kind | Route |
