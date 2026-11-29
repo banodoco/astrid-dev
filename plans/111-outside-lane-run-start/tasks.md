@@ -40,3 +40,15 @@ D1–D3 are decided and the run is recorded on `Run start`; the critique runs fi
 The recorded Run start authorizes this astrid-dev-only run within its stated limits; do not infer authority to close a vision gap, change a release, or merge the project into main.
 
 **ORS-6 agent-test disposition, 29 November 2026:** `runs-agent-tests-before-launch` failed at pre-ORS-6 baseline and was not caused by ORS-6; its case-route discrepancy is tracked in [#2150](https://github.com/banodoco/astrid-dev/issues/2150). Keep the recorded failure. The Plan 108 historical chain remains unchanged and is tracked separately in [#2160](https://github.com/banodoco/astrid-dev/issues/2160). Further H3 comparison is in progress under the [host ruling](https://github.com/banodoco/astrid-dev/issues/2120#issuecomment-7248828859).
+
+### Integrated shakedown findings
+
+These precede the agreed final review and do not consume its round.
+
+| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
+| S-1 Match padded plan IDs and report ambiguous scopes honestly | N | ORS-4 | `scripts/run_prepare.py` and its tests | Padded selection and release membership, lane collision, repeated manifest warnings | [x] merge `2200e20e`; 97 merged tests passed |
+| S-2 Pin the manager's full brief and repository identity | N | ORS-3 | `scripts/astrid_dev.py` and launch tests | Reject dirty/missing/symlinked tasks, fork origin and symlink Git modes | [x] merge `b8ff92b9`; 89 merged tests passed |
+| S-3 Prevent frozen archive tampering or resolution reversal | X | ORS-6 | `scripts/check_docs.py` and its tests | Tamper, squash and fill/clear probes; retain pinned goldens | [ ] Blocked on [history-free export ruling](https://github.com/banodoco/astrid-dev/issues/2120#issuecomment-7249363835) |
+| S-4 Supply outside-lane manager permission mode | N | ORS-2 | start-session and the Run start contract | The manager setup gets a recorded permission mode without changing lane contract | [ ] Blocked on [host ruling](https://github.com/banodoco/astrid-dev/issues/2120#issuecomment-7249303404) |
+| S-5 Run all new tests in CI | N | ORS-3, ORS-4 | `.github/workflows/docs.yml` if approved | Preserve unittest suite; install pytest and collect both new test files | [ ] Blocked on [workflow scope ruling](https://github.com/banodoco/astrid-dev/issues/2120#issuecomment-7249249890); draft PR CI failed missing pytest |
