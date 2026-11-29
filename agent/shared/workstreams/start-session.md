@@ -25,13 +25,13 @@ A new session, or a launch line ready to hand over, that is set up for its role,
 
 Use this sequence when the owner is starting a plan's manager outside a lane. It prepares authority and the manager session; the procedure below still governs the manager's setup and launch line.
 
-1. Run the read-only preflight, `python3 scripts/astrid_dev.py run prepare <PP>`, and resolve any blockers before asking the owner to decide. Its report separates blockers from warnings.
-2. Ask the owner once for the open items from the preflight and plan, each with a recommendation. Do not ask again for recorded decisions.
-3. Record the owner's go and the completed fields in the plan's `inputs.md` `Run start`, then open and merge the planning PR to `main`.
-4. Set up the manager using the Manager column in the table below. Create it with a placeholder prompt such as "Wait for the owner's launch message." Record its session ID in `Run start` and merge that update by PR.
-5. Only after the `Run start` PR is merged on `main`, hand the owner the three-part launch line specified under **Make the launch line** below, or start a hosted Codex manager with its one-line start message. The manager's **Check the brief first** check below must pass before it starts work.
+1. Run the read-only preflight, `python3 scripts/astrid_dev.py run prepare <PP>`. Separate technical or source blockers, which must be resolved before proceeding, from pending owner decisions, which are questions for step 2; retain warnings in the report.
+2. Ask the owner once for all open decisions from the preflight and plan, including any decision that the preflight reports as a blocker. Give each item a recommendation. Do not ask again for recorded decisions.
+3. After the owner answers, set up the manager using the Manager column in the table below. Create it with a placeholder prompt such as "Wait for the owner's launch message." It remains idle and has no authority to start work.
+4. Record the owner's go, the completed fields and the new session ID in the plan's `inputs.md` `Run start`. Open and merge one planning PR with this complete record to `main`.
+5. Only after that `Run start` PR is merged on `main`, hand the owner the three-part launch line specified under **Make the launch line** below. For a hosted Codex manager, its three-part start message is a bounded delegate message, not a launch or a go; send it only through the owner-authorized route described in [Who answers for a run](../run-contract.md#who-answers-for-a-run). The manager's **Check the brief first** check below must pass before it starts work.
 
-The owner sends the launch personally. A placeholder session is idle and has no authority to begin work.
+The owner sends launches personally. A placeholder session is idle and has no authority to begin work.
 
 1. **Check the brief first.** Fetch `origin/main` and confirm the brief is there. Then:
    - **Lane brief:** `python3 scripts/astrid_dev.py check` passes (the `lane-briefs` check), its `**Go:**` is not `Pending`, and its State is `running`. A `prepared` brief can have a placeholder session created, but its launch line is not handed over.
