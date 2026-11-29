@@ -678,7 +678,7 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
         elif label == "Go" and re.search(
                 r"(?:\b(?:pending|tbd|todo|none|no[- ]go|awaiting authorization)\b"
                 r"|\bno run (?:is )?authorized\b|\brun (?:is )?not (?:yet )?authorized\b"
-                r"|^\s*not (?:yet )?authorized\b|^\s*no\s*[.!]?\s*$"
+                r"|^\s*not (?:yet )?authorized\b|^\s*no[.!]?(?:\s|$)"
                 r"|\b(?:refus(?:e|ed|es)|den(?:y|ied|ies)|declin(?:e|ed|es))\b[^.\n]*(?:permission to start|run|launch|start)\b"
                 r"|[\"“‘']\s*no[.!]?\s*[\"”’'])",
                 matches[0], re.I):

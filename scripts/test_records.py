@@ -57,14 +57,23 @@ class MarkdownRecordTests(unittest.TestCase):
         self.assertEqual(run_start_errors(current_plan, "plans/111-outside-lane-run-start/inputs.md"), [])
         for no_go in ("No run is authorized", "No-go", "Not authorized", "None", "No", "No."):
             with self.subTest(no_go=no_go):
-                go_value = no_go if no_go.endswith(".") else no_go + "."
-                declaration = "**Run start:** Go: " + go_value + " " + " ".join(
+                declaration = "**Run start:** Go: " + no_go + " " + " ".join(
                     f"{label}: value." for label in RUN_START_FIELDS if label != "Go")
                 errors = run_start_errors(declaration, "plans/01-x/inputs.md", require_authorized=True)
                 self.assertTrue(any("affirmative authorization" in error for error in errors), errors)
         blank_go = "**Run start:** Go: \n- **Covers:** value\n"
         self.assertTrue(any("**Go:**" in error for error in
                             run_start_errors(blank_go, "plans/01-x/inputs.md")))
+
+    def test_complete_run_start_rejects_bare_no_and_no_period(self):
+        for go in ("No", "No."):
+            with self.subTest(go=go):
+                declaration = "**Run start:** owner-authorized.\n" + "\n".join(
+                    f"- **{label}:** {go if label == 'Go' else 'recorded value'}"
+                    for label in RUN_START_FIELDS)
+                errors = run_start_errors(declaration, "plans/01-x/inputs.md", require_authorized=True)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("affirmative authorization", errors[0])
 
     def test_strict_run_start_rejects_template_and_refusal_but_accepts_restrictions(self):
         root = Path(__file__).resolve().parents[1]
