@@ -88,7 +88,11 @@ def scope_paths(cells, full_ids=(), variables=None):
             r'\b(?:each|every|all|shared|common)\b[^|;,.]{0,100}\b(?:code|files?|imports?|elements?|sources?|digests?|timing)\b', prose, re.I,
         ) or re.search(r'\b(?:each|every|all)\s+[\w.-]+\s+(?:sourceClosure|digest)', normalized, re.I) or repeated_manifests
         if broad_scope:
-            unknown.append((task, prose.strip() or cell.strip()))
+            detail = prose.strip() or cell.strip()
+            if repeated_manifests:
+                detail += ('; repeated manifest: ' if detail else 'repeated manifest: ')
+                detail += ', '.join(sorted(repeated_manifests))
+            unknown.append((task, detail))
         for value in CODE.findall(cell):
             if value in repeated_manifests:
                 continue

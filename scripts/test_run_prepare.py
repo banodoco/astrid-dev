@@ -43,6 +43,7 @@ def test_repeated_root_manifest_is_unchecked_not_counted_as_concrete_path(scope)
     found, unknown = scopes(f'| Task | Scope |\n| --- | --- |\n| APD-3 | {scope} |')
     assert not any(path == 'element.yaml' for _, path in found)
     assert any(item.startswith('APD-3:') for item in unknown)
+    assert any('element.yaml' in item for item in unknown)
 
 
 def test_release_membership_matches_zero_padded_plan_row():
