@@ -69,6 +69,8 @@ Each attempt leaves a record the next one starts from. An item that takes more t
 - Each helper's answer is recorded under its attempt, in a **Helper findings** list: the question, the answer with file:line evidence, and the helper's route. The attempt's **Ruled out** and **Next** cite those findings.
 - The next attempt's brief carries them with the rest of the record, so no tier re-reads what a helper already mapped.
 
+**One writer per worktree.** Never start a second worker on a worktree that has a live one. To stop a worker, stop its whole process group (for example, `kill -- -<pgid>`), not only the shell that launched it, and confirm no process is still running in that worktree before starting again.
+
 The manager writes or checks each section from the worker's report and the check output. The next attempt's brief includes the whole file verbatim, and tells the worker to start from **Next** and not to retry anything under **Ruled out**. The board's Attempts table indexes the record: one row per attempt, linking its section.
 
 ## The wave
