@@ -31,6 +31,10 @@ def main(argv=None, *, root=ROOT, registry=None):
 
     from agent_tests import add_arguments as add_agent_test_arguments
     add_agent_test_arguments(commands.add_parser("agent-test", help="Agent tests: declared cases for role documents"))
+    run_command = commands.add_parser("run", help="Plan run preparation")
+    run_subcommands = run_command.add_subparsers(dest="run_action", required=True)
+    prepare = run_subcommands.add_parser("prepare", help="Read-only readiness report")
+    prepare.add_argument("number", type=int)
     release_command = commands.add_parser("release", help="Release coordination tools")
     release_subcommands = release_command.add_subparsers(dest="release_action", required=True)
     status = release_subcommands.add_parser("status", help="Reconcile included plan records")
@@ -45,6 +49,9 @@ def main(argv=None, *, root=ROOT, registry=None):
     body.add_argument("--body-file", type=Path)
     args = parser.parse_args(argv)
     entries = checks.REGISTRY if registry is None else registry
+    if args.command == "run":
+        from run_prepare import run
+        return run(Path(root), args.number)
     if args.command == "projects":
         from project_query import run
         try:
