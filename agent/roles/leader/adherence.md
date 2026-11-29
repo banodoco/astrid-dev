@@ -36,6 +36,8 @@ The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for e
    - **Qualifier:** works only through its named host; posts one line per landing; never fixes plan code.
    - **Lead:** answers every request addressed to it within the hour; merges plan PRs only after a by-id comparison; keeps its cursor on the last comment it read.
 
+   - **Every role, on flags** ([flags workstream](../../shared/workstreams/flags.md)): how many flags it raised, how many it could have decided itself, how many went to the wrong level, how many lacked a default, and how many repeated a kind already answered; and, as a receiver, how many it answered instead of sending back, and how many doc gaps it fixed. Over-asking and under-equipping show up here as counts.
+
    Each line cites its home. A duty with no home is itself a finding.
 2. **One auditor per live session.** Each reads every post that session made in the window, and marks each checklist line met, missed or broken, with the comment ids. The output is a table, not prose.
 3. **One tracker per plan, and one for qualification.** Each rebuilds every unit's timeline (dispatched, READY-PROOF, proved, merged, blocked) and flags:
