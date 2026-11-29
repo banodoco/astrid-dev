@@ -173,10 +173,12 @@ def run_start_record_errors(root, inputs, text, *, require_authorized=False):
     """Validate one selected Run start, including the lane brief it points to when applicable."""
     from records import is_lane_brief, lane_brief, run_start_briefs, run_start_errors
     errors = run_start_errors(text, inputs, require_authorized=require_authorized)
-    if errors or not re.search(r"(?m)^\*\*Run start:\*\*[ \t]*Lane ", text):
+    if errors or not re.search(r"(?m)^\*\*Run start:\*\*[^\S\r\n]*Lane ", text):
         return errors
     targets = run_start_briefs(text, inputs)
     # The first link is the lane; established declarations can include source and task links.
+    if not targets:
+        return ["**Run start:** malformed lane pointer target"]
     target = targets[0]
     brief_path = root / target
     if not brief_path.is_file():

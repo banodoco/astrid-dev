@@ -79,6 +79,22 @@ class MarkdownRecordTests(unittest.TestCase):
         self.assertEqual(run_start_errors(declaration("Start now. No paid work. [Owner](source.md)"),
                                           "plans/01-x/inputs.md", require_authorized=True), [])
 
+    def test_strict_run_start_preserves_real_paths_links_and_scope_restrictions(self):
+        root = Path(__file__).resolve().parents[1]
+        plan = (root / "plans/111-outside-lane-run-start/inputs.md").read_text(encoding="utf-8")
+        self.assertEqual(run_start_errors(plan, "plans/111-outside-lane-run-start/inputs.md", require_authorized=True), [])
+        def declaration(go):
+            return "**Run start:** " + " ".join(
+                f"{label}: {go if label == 'Go' else 'value'}." for label in RUN_START_FIELDS)
+        for go in ("Owner 29 Nov: Start now. <https://example.org>",
+                   "Owner 29 Nov: Start now; paid work is not authorized.",
+                   "Owner 29 Nov: Start the run, no paid work."):
+            with self.subTest(go=go):
+                self.assertEqual(run_start_errors(declaration(go), "plans/01-x/inputs.md", require_authorized=True), [])
+        for go in ('Owner 29 Nov: “No.”', 'Owner 29 Nov: "No"', "The run is not authorized"):
+            with self.subTest(go=go):
+                self.assertTrue(run_start_errors(declaration(go), "plans/01-x/inputs.md", require_authorized=True))
+
     def test_run_start_strict_mode_rejects_missing_and_duplicate_after_heading(self):
         self.assertIn("missing", run_start_errors("# Inputs\n", "plans/01-x/inputs.md",
                                                    require_authorized=True)[0])

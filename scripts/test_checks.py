@@ -312,7 +312,7 @@ class ProjectCatalogContractTests(unittest.TestCase):
                        "[Source](source.md) and [tasks](tasks.md).\n")
             good = brief(lane="alpha", state="running", go="Owner go", rows=(("66-alpha", "16"),))
             target.write_text(good, encoding="utf-8")
-            for space in (" ", "  ", "\t"):
+            for space in (" ", "  ", "\t", "\u00a0"):
                 self.assertEqual(checks.run_start_record_errors(root, inputs, pointer.format(space=space),
                                                                 require_authorized=True), [])
                 target.unlink()
@@ -327,6 +327,24 @@ class ProjectCatalogContractTests(unittest.TestCase):
                               encoding="utf-8")
             self.assertTrue(checks.run_start_record_errors(root, inputs, pointer.format(space=" "),
                                                             require_authorized=True))
+
+    def test_selected_lane_rejects_malformed_fragment_without_exception(self):
+        pointer = ("**Run start:** Lane [alpha](../../releases/16/briefs/alpha.md#bad fragment): "
+                   "the brief records the owner's go, authority and limits.\n")
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertTrue(checks.run_start_record_errors(Path(directory), "plans/66-alpha/inputs.md", pointer,
+                                                            require_authorized=True))
+
+    def test_historical_lane_members_pass_structural_validation(self):
+        root = Path(__file__).resolve().parents[1]
+        for path in root.glob("plans/*/inputs.md"):
+            text = path.read_text(encoding="utf-8")
+            # These plans were closed and removed from their former lane.
+            if "**Run start:** Lane " not in text or path.parent.name in {
+                    "29-update-and-release", "87-render-works"}:
+                continue
+            with self.subTest(path=path):
+                self.assertEqual(checks.run_start_record_errors(root, path.relative_to(root).as_posix(), text), [])
 
     def test_catalog_reports_each_malformed_priority_line(self):
         from test_records import ProjectRecordTests as Records
