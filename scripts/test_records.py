@@ -55,9 +55,9 @@ class MarkdownRecordTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         current_plan = (root / "plans/111-outside-lane-run-start/inputs.md").read_text(encoding="utf-8")
         self.assertEqual(run_start_errors(current_plan, "plans/111-outside-lane-run-start/inputs.md"), [])
-        for no_go in ("No run is authorized", "No-go", "Not authorized", "None"):
+        for no_go in ("No run is authorized", "No-go", "Not authorized", "None", "No", "No."):
             with self.subTest(no_go=no_go):
-                declaration = "**Run start:** Go: " + no_go + ". " + " ".join(
+                declaration = "**Run start:** Go: " + no_go + " " + " ".join(
                     f"{label}: value." for label in RUN_START_FIELDS if label != "Go")
                 errors = run_start_errors(declaration, "plans/01-x/inputs.md", require_authorized=True)
                 self.assertTrue(any("affirmative authorization" in error for error in errors), errors)
