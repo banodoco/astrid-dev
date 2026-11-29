@@ -85,6 +85,10 @@ Dated and append-only; this is the one home for this lane's rulings.
   - **Records** (from the board): 38-08 may make setup-only edits in `test_profile_services.py::test_runtime_stop_allows_declared_trees_to_finish_their_shutdown` and `test_zero_shim_boundary.py::test_start_does_not_inject_checkout_into_child` (7256387143). LM-5 may wire the pending-upload lifecycle into `external-drop-utils.ts::handleFileDrop`; LM-8b registers through the same guard API (7256387143). 38-08's author was replaced at `149fed35` on its card's route, N (7257865832).
   - **Plan 93 landed** in Agent `release/16/main` at `d3b94f28` on the by-id gate (7253459918, then CI 46270022043). Every other plan merges `release/16/main` forward; 94-F and 94-H start now.
   - **Review rounds:** Plans 93 and 94 at most one round per review row, as their `tasks.md` rows say (the Lead's 28 November ruling on D4 and D6); their `inputs.md` lines record it.
+- 29 Nov 2026 (owner): **hosted Linux CI is the standing proof venue,** and each level proves narrowly ([who proves what](../../../agent/shared/pipeline.md#who-proves-what)).
+  - **Focused proofs:** a unit's focused tests run on hosted Linux CI. Until the Qualifier's focused-proof workflow (R16-Q-F, [qualification](../qualification.md#rulings-for-the-qualifier)) lands, they run as `ci.yml` dispatches on reviewed scratch trees, under the proof-runs ruling above. Once it lands, every focused proof runs on it: the author's on its task branch, and the orchestrator's on the merged scratch ref. The owner's computer is for quick checks only, never the proof of record.
+  - **Claims left:** every READY-PROOF and MERGED post says `claims left: none` or lists them, and the orchestrator copies them into the row's Progress cell.
+  - **Breadth belongs to the Qualifier:** full suites, journeys, install and update, and cross-plan rows. A plan runs `ci.yml` once, on its plan PR, and the Qualifier compares it by id.
 
 ## Context
 
@@ -119,8 +123,8 @@ You are <chat name>, the ChatGPT author of ONE unit of the dependable lane. Foll
 Unit: <unit> in plans/<PP>-<slug>/tasks.md on main. Outcome: <one line>. May touch: <the card's Scope>, and the fixtures its tests pin to. Must not touch: anything else.
 Repository: banodoco/<repo>. Base: release/16/plan-<PP> at <sha>. Commit on task/<PP>/<unit>, cut from that SHA, and push it. Open no pull request.
 First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/<repo>; if not, post BLOCKED.
-Focused tests: <the card's proof command>. Run them here only if you can without cloning or building; otherwise say so. The orchestrator runs them on the merged tree.
-Board: <board URL>. Post STATUS once your branch is pushed; end by posting READY-PROOF <repo> task/<PP>/<unit> <sha> <tests run, or "not run" and why>, or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>. Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another unit.
+Focused tests: <the card's proof command>. Put them on your last commit as a trailer line, `Proof: <the command>`, so hosted CI runs them on your push. Run them here only if you can without cloning or building; otherwise say so. The orchestrator runs them on the merged tree.
+Board: <board URL>. Post STATUS once your branch is pushed; end by posting READY-PROOF <repo> task/<PP>/<unit> <sha> <tests run with the CI run id, or "not run" and why> claims left: <none, or what these tests cannot show>, or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>. Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another unit.
 ```
 
 **Continuation message,** sent by a manager into a chat that already holds an in-flight unit:
