@@ -109,6 +109,15 @@ def main(argv=None, *, root=ROOT, registry=None):
                 contents = {}
                 relative_tasks = f"plans/{folder_name}/tasks.md"
                 for relative in (relative_plan, relative_inputs, relative_tasks):
+                    entry = git_read("ls-tree", revision, "--", relative)
+                    entry_text = entry.stdout.decode("utf-8").strip() if not entry.returncode else ""
+                    if not entry_text:
+                        print(f"ERROR run check-start: {relative} is missing from fetched origin/main")
+                        return 1
+                    mode = entry_text.split(None, 1)[0] if entry_text else ""
+                    if mode not in {"100644", "100755"}:
+                        print(f"ERROR run check-start: {relative} must be a regular file in fetched origin/main")
+                        return 1
                     result = git_read("cat-file", "blob", f"{revision}:{relative}")
                     if result.returncode:
                         print(f"ERROR run check-start: {relative} is missing from fetched origin/main")

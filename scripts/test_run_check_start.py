@@ -284,6 +284,21 @@ def test_check_start_pins_tasks_record(tmp_path, capsys):
     assert "tasks.md differs from fetched origin/main" not in output
 
 
+def test_check_start_rejects_pinned_tasks_symlink_mode(tmp_path, capsys):
+    folder = put_plan(tmp_path, "111-example", "**Run start:** Pending\n")
+    task_blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=tmp_path,
+                               input="Tasks\n", check=True, capture_output=True, text=True).stdout.strip()
+    git(tmp_path, "update-index", "--cacheinfo", f"120000,{task_blob},plans/111-example/tasks.md")
+    git(tmp_path, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+        "commit", "-m", "symlink tasks")
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(tmp_path, "config", "core.symlinks", "false")
+
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "plans/111-example/tasks.md must be a regular file in fetched origin/main" in output
+
+
 def test_check_start_rejects_missing_or_fork_origin(tmp_path, capsys):
     put_plan(tmp_path, "111-example", "**Run start:** Pending\n")
     git(tmp_path, "remote", "remove", "origin")
