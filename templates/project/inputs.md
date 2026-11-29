@@ -23,7 +23,7 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 - **Go:** the owner's words, date and link to where they were given.
 - **Covers:** phase or task IDs.
 - **Plan SHA:** the astrid-dev commit the run starts from.
-- **Accountable:** session ID and manager route with a one-line reason ([who answers](../../agent/shared/run-contract.md#who-answers-for-a-run)).
+- **Accountable:** session ID, manager route, permission mode and a one-line reason ([who answers](../../agent/shared/run-contract.md#who-answers-for-a-run)).
 - **Workers:** Codex or Claude, and the account check from [start-session step 10](../../agent/shared/workstreams/start-session.md#procedure).
 - **Release and landing:** per repository, the release branch and plan branch, or the [landing rule for repositories without release branches](../../agent/shared/pipeline.md#branches-and-pull-requests); or `astrid-dev-only`.
 - **May do alone:** what the run may do without asking.
