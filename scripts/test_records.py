@@ -25,10 +25,83 @@ from records import (
     section,
     section_after_match,
     split_table_row,
+    run_start_errors,
+    RUN_START_FIELDS,
 )
 
 
 class MarkdownRecordTests(unittest.TestCase):
+    def test_run_start_pending_lane_and_complete_declarations(self):
+        pending = "**Run start:** Pending — no run is authorized.\n"
+        self.assertEqual(run_start_errors(pending, "plans/01-x/inputs.md"), [])
+        self.assertIn("Pending", run_start_errors(pending, "plans/01-x/inputs.md", require_authorized=True)[0])
+        lane = "**Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits.\n"
+        self.assertEqual(run_start_errors(lane, "plans/01-x/inputs.md"), [])
+        self.assertTrue(run_start_errors(lane.replace("../../releases/16/briefs/h3.md", "../../releases/16/briefs/wrong.md"),
+                                         "plans/01-x/inputs.md"))
+        fields = ["**Run start:** Accepted by owner. "] + [f"- **{label}:** value" for label in RUN_START_FIELDS]
+        self.assertEqual(run_start_errors("\n".join(fields), "plans/01-x/inputs.md"), [])
+
+    def test_run_start_reports_each_missing_field(self):
+        fields = ["**Run start:** Accepted by owner. "] + [f"- **{label}:** value" for label in RUN_START_FIELDS]
+        for missing in RUN_START_FIELDS:
+            with self.subTest(missing=missing):
+                declaration = "\n".join(line for line in fields if f"**{missing}:**" not in line)
+                errors = run_start_errors(declaration, "plans/01-x/inputs.md")
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(f"**{missing}:**", errors[0])
+
+    def test_run_start_supports_existing_inline_form_and_rejects_no_go_or_blank_values(self):
+        root = Path(__file__).resolve().parents[1]
+        current_plan = (root / "plans/111-outside-lane-run-start/inputs.md").read_text(encoding="utf-8")
+        self.assertEqual(run_start_errors(current_plan, "plans/111-outside-lane-run-start/inputs.md"), [])
+        for no_go in ("No run is authorized", "No-go", "Not authorized", "None", "No", "No."):
+            with self.subTest(no_go=no_go):
+                declaration = "**Run start:** Go: " + no_go + " " + " ".join(
+                    f"{label}: value." for label in RUN_START_FIELDS if label != "Go")
+                errors = run_start_errors(declaration, "plans/01-x/inputs.md", require_authorized=True)
+                self.assertTrue(any("affirmative authorization" in error for error in errors), errors)
+        blank_go = "**Run start:** Go: \n- **Covers:** value\n"
+        self.assertTrue(any("**Go:**" in error for error in
+                            run_start_errors(blank_go, "plans/01-x/inputs.md")))
+
+    def test_strict_run_start_rejects_template_and_refusal_but_accepts_restrictions(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/project/inputs.md").read_text(encoding="utf-8")
+        template = template.replace("Pending — No run is authorized.", "owner-authorized.")
+        self.assertTrue(run_start_errors(template, "plans/01-x/inputs.md", require_authorized=True))
+        def declaration(go):
+            return "**Run start:** " + " ".join(
+                f"{label}: {go if label == 'Go' else 'value'}." for label in RUN_START_FIELDS)
+        for go in ("<owner's words, date, link>", "The owner refused permission to start"):
+            with self.subTest(go=go):
+                self.assertTrue(run_start_errors(declaration(go), "plans/01-x/inputs.md", require_authorized=True))
+        self.assertEqual(run_start_errors(declaration("Start now. No paid work. [Owner](source.md)"),
+                                          "plans/01-x/inputs.md", require_authorized=True), [])
+
+    def test_strict_run_start_preserves_real_paths_links_and_scope_restrictions(self):
+        root = Path(__file__).resolve().parents[1]
+        plan = (root / "plans/111-outside-lane-run-start/inputs.md").read_text(encoding="utf-8")
+        self.assertEqual(run_start_errors(plan, "plans/111-outside-lane-run-start/inputs.md", require_authorized=True), [])
+        def declaration(go):
+            return "**Run start:** " + " ".join(
+                f"{label}: {go if label == 'Go' else 'value'}." for label in RUN_START_FIELDS)
+        for go in ("Owner 29 Nov: Start now. <https://example.org>",
+                   "Owner 29 Nov: Start now; paid work is not authorized.",
+                   "Owner 29 Nov: Start the run, no paid work."):
+            with self.subTest(go=go):
+                self.assertEqual(run_start_errors(declaration(go), "plans/01-x/inputs.md", require_authorized=True), [])
+        for go in ('Owner 29 Nov: “No.”', 'Owner 29 Nov: "No"', "The run is not authorized"):
+            with self.subTest(go=go):
+                self.assertTrue(run_start_errors(declaration(go), "plans/01-x/inputs.md", require_authorized=True))
+
+    def test_run_start_strict_mode_rejects_missing_and_duplicate_after_heading(self):
+        self.assertIn("missing", run_start_errors("# Inputs\n", "plans/01-x/inputs.md",
+                                                   require_authorized=True)[0])
+        duplicate = ("**Run start:** Pending — no run is authorized.\n\n## Later\n"
+                     "**Run start:** Pending — no run is authorized.\n")
+        self.assertIn("duplicated", run_start_errors(duplicate, "plans/01-x/inputs.md")[0])
+
     def test_heading_missing_policy_and_exact_prefix(self):
         text = "# Main\n## Sub\n"
         self.assertEqual(heading(text), "Main")

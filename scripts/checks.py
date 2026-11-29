@@ -127,6 +127,78 @@ def _active_plans_in_releases(context):
     return [*errors, *active_plan_errors(active, briefs)]
 
 
+def _run_start_structure(context):
+    """Validate only new or edited declarations; old prose stays valid until edited."""
+    if not context.base:
+        return []
+    from records import git_show
+    root = context.root
+    errors = []
+    for inputs in sorted((root / "plans").glob("*/inputs.md")):
+        relative = inputs.relative_to(root).as_posix()
+        current = inputs.read_text(encoding="utf-8")
+        previous = git_show(root, context.base, relative, missing="none") or ""
+        def declaration(text):
+            lines = text.splitlines()
+            declarations = []
+            for start, line in enumerate(lines):
+                if not line.startswith("**Run start:**"):
+                    continue
+                content = [line]
+                for following in lines[start + 1:]:
+                    if not following.strip():
+                        continue
+                    field = re.match(r"^[-*] \*\*(.+?):\*\*", following)
+                    if field and field.group(1) in RUN_START_CHECK_FIELDS:
+                        content.append(following)
+                    else:
+                        break
+                declarations.append("\n".join(content))
+            return declarations
+        if declaration(current) == declaration(previous):
+            continue
+        if declaration(previous) and not declaration(current):
+            errors.append(f"{relative}: **Run start:** was removed; retain a declaration or Pending sentinel")
+            continue
+        errors.extend(f"{relative}: {message}" for message in run_start_record_errors(root, relative, current))
+    return errors
+
+
+RUN_START_CHECK_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
+                          "Release and landing", "May do alone", "Needs the owner",
+                          "Advisor", "Check-ins")
+
+
+def run_start_record_errors(root, inputs, text, *, require_authorized=False):
+    """Validate one selected Run start, including the lane brief it points to when applicable."""
+    from records import is_lane_brief, lane_brief, run_start_briefs, run_start_errors
+    errors = run_start_errors(text, inputs, require_authorized=require_authorized)
+    if errors or not re.search(r"(?m)^\*\*Run start:\*\*[^\S\r\n]*Lane ", text):
+        return errors
+    targets = run_start_briefs(text, inputs)
+    # The first link is the lane; established declarations can include source and task links.
+    if not targets:
+        return ["**Run start:** malformed lane pointer target"]
+    target = targets[0]
+    brief_path = root / target
+    if not brief_path.is_file():
+        return [f"**Run start:** lane brief does not exist: {target}"]
+    body = brief_path.read_text(encoding="utf-8")
+    if not is_lane_brief(body):
+        return [f"**Run start:** pointer target is not a lane brief: {target}"]
+    brief = lane_brief(body, target)
+    if brief["errors"]:
+        return [f"**Run start:** pointed lane brief is malformed: {target}"]
+    if brief["lane"] != Path(target).stem:
+        return [f"**Run start:** lane header does not match brief filename: {target}"]
+    plan_folder = Path(inputs).parent.name
+    if not any(row["path"] == f"plans/{plan_folder}/plan.md" for row in brief["plans"]):
+        return [f"**Run start:** pointed lane brief does not include plans/{plan_folder}/plan.md"]
+    if require_authorized and brief["state"] != "running":
+        return [f"**Run start:** pointed lane brief must be running to launch; it is {brief['state']}"]
+    return []
+
+
 LANE_BRIEF_PATH = re.compile(r"releases/[0-9]+/briefs/[a-z0-9-]+\.md")
 LANE_ACTIVE_STATES = ("prepared", "running", "paused")
 
@@ -614,6 +686,7 @@ def _project_delivery(context: Context) -> list[str]:
 
 REGISTRY: tuple[Check, ...] = (
     Check('plan-catalog', 'always', 'Parse the plan catalog', _catalog),
+    Check('run-start-structure', 'always', 'Validate new or edited outside-lane Run start declarations', _run_start_structure),
     Check('unique-project-numbers', 'always', 'Require unique project numbers', _unique_project_numbers),
     Check('release-documents', 'always', 'Validate release documents', _release_documents),
     Check('active-plans-in-releases', 'always', 'Require every active plan in an unpublished release brief', _active_plans_in_releases),
