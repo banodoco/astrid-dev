@@ -61,6 +61,8 @@ Plans tag each task with its route, and execution uses that same tag. Normally *
 | Outside a lane: a Codex manager [hosted in a Claude session](../roles/orchestrator.md#use-codex-from-claude-cloud) (only by choice) | The hosting session | Codex dispatches, judges and integrates the tasks; the host does everything Codex can't |
 | One agent doing a small project itself | That agent | None |
 
+**How a question or blocker travels between levels,** raised and answered, is the [flags workstream](workstreams/flags.md).
+
 **It is recorded where everyone can read it, once:** the `Run start` line in the plan's [`inputs.md`](../../templates/project/inputs.md) names the accountable session, what it may do without asking, what still needs the owner's go, and the advisor if there is one. In a lane, `Run start` is a pointer to the lane brief, and the brief holds the rest. The Lead writes the brief and each plan's pointer in one PR, and records the owner's go in the brief's `**Go:**` before the launch. The orchestrator never writes `Run start`. Outside a lane, the session preparing the run writes it with the owner's go, in the owner's words.
 
 **A brief changes defaults, and says so.** A role or workstream document gives defaults. A run's brief may change any of them within the owner's go, naming the change in its Roles, Merges or How it runs; where it does, the brief wins. The safety, proof and permission rules in this contract win over both.
