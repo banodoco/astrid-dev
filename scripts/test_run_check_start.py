@@ -273,6 +273,75 @@ class TestRunCases(_TestCase):
         assert result == 0
         assert "Selected Run start structure passes" in output
         assert before == {path.relative_to(tmp_path): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+    def test_check_start_rejects_each_current_template_instruction(self):
+        """Current field instructions cannot pass as a populated run declaration."""
+        declaration = """**Run start:** owner-authorized
+- **Go:** The owner authorized this run on 28 November 2026 (https://example.invalid/go).
+- **Covers:** T1 and T2.
+- **Plan SHA:** astrid-dev main at commit `abcdef1234567890`.
+- **Accountable:** session `session_1234567890`, manager route X, for the implementation scope.
+- **Workers:** Codex workers after checking the account in the execution environment.
+- **Release and landing:** astrid-dev-only; branch `project/111-example` from the named Plan SHA.
+- **May do alone:** edit the declared checks and documentation.
+- **Needs the owner:** merge to main or any scope change.
+- **Advisor:** none.
+- **Check-ins:** hourly until the project PR is ready.
+"""
+        placeholders = {
+            "Go": "the owner's words, date and link to where they were given",
+            "Covers": "phase or task IDs",
+            "Plan SHA": "the astrid-dev commit the run starts from",
+            "Accountable": "session ID, manager route, permission mode and a one-line reason",
+            "Workers": "Codex or Claude, and the account check from",
+            "Release and landing": "per repository, the release branch and plan branch, or the landing rule",
+            "May do alone": "what the run may do without asking",
+            "Needs the owner": "what still needs the owner's go",
+            "Advisor": "session ID or none",
+            "Check-ins": "cadence and end condition",
+        }
+        folder = put_plan(tmp_path, "111-example", declaration)
+        for label, placeholder in placeholders.items():
+            with self.subTest(label=label):
+                start, rest = declaration.split(f"- **{label}:** ", 1)
+                _, suffix = rest.split("\n", 1)
+                candidate = start + f"- **{label}:** {placeholder}\n" + suffix
+                update_inputs(tmp_path, folder, candidate)
+                result, output = invoke(tmp_path, 111, capsys)
+                assert result == 1
+                assert f"**{label}:**" in output
+    def test_check_start_rejects_accountable_template_in_real_plan_110_record(self):
+        inputs = (Path(__file__).resolve().parents[1] /
+                  "plans/110-app-demo-primitive/inputs.md").read_text(encoding="utf-8")
+        before, rest = inputs.split("Accountable: ", 1)
+        _, after = rest.split(" Workers:", 1)
+        declaration = (before + "Accountable: session ID, manager route, permission mode and a one-line reason"
+                       " Workers:" + after)
+        put_plan(tmp_path, "110-example", declaration)
+        result, output = invoke(tmp_path, 110, capsys)
+        assert result == 1
+        assert "**Accountable:** still holds template instructions" in output
+    def test_check_start_allows_owner_restriction_explicitly_about_another_plan(self):
+        declaration = """**Run start:** owner-authorized
+- **Go:** Owner, 29 November 2026 ([decision](https://example.org/110)): “Start Plan 110. Do not start Plan 111.”
+- **Covers:** T1.
+- **Plan SHA:** astrid-dev main at commit `abcdef1234567890`.
+- **Accountable:** session `session_1234567890`, manager route X, for the implementation scope.
+- **Workers:** Codex workers after checking the account in the execution environment.
+- **Release and landing:** astrid-dev-only; branch `project/110-example` from the named Plan SHA.
+- **May do alone:** edit the declared checks and documentation.
+- **Needs the owner:** merge to main or any scope change.
+- **Advisor:** none.
+- **Check-ins:** hourly until the project PR is ready.
+"""
+        put_plan(tmp_path, "110-example", declaration)
+        result, output = invoke(tmp_path, 110, capsys)
+        assert result == 0, output
+        assert "Selected Run start structure passes" in output
+        update_inputs(tmp_path, tmp_path / "plans/110-example",
+                      declaration.replace("Do not start Plan 111", "Do not start Plan 110"))
+        result, output = invoke(tmp_path, 110, capsys)
+        assert result == 1
+        assert "must record the owner's affirmative authorization" in output
     def test_check_start_enforces_historical_unchanged_declaration(self):
         """The launch check validates the chosen record even though global checks skip old lines."""
         folder = put_plan(tmp_path, "111-example", "**Run start:** old unstructured record\n")

@@ -645,16 +645,16 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
     block = "\n".join(block_lines)
     errors = []
     template_fields = {
-        "Go": "the owner's words, date and link to where they were given.",
-        "Covers": "phase or task IDs.",
-        "Plan SHA": "the astrid-dev commit the run starts from.",
-        "Accountable": "session ID and manager route with a one-line reason",
+        "Go": "the owner's words, date and link to where they were given",
+        "Covers": "phase or task IDs",
+        "Plan SHA": "the astrid-dev commit the run starts from",
+        "Accountable": "session ID, manager route, permission mode and a one-line reason",
         "Workers": "Codex or Claude, and the account check from",
         "Release and landing": "per repository, the release branch and plan branch, or the",
-        "May do alone": "what the run may do without asking.",
-        "Needs the owner": "what still needs the owner's go.",
-        "Advisor": "session ID or none.",
-        "Check-ins": "cadence and end condition.",
+        "May do alone": "what the run may do without asking",
+        "Needs the owner": "what still needs the owner's go",
+        "Advisor": "session ID or none",
+        "Check-ins": "cadence and end condition",
     }
     field_names = "|".join(re.escape(name) for name in RUN_START_FIELDS)
     inline_prefix = r"(?:(?<=\*\*Run start:\*\* )|(?:^|[.;][\"”’']?)\s+)"
@@ -684,7 +684,13 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
                 r"|\bnot authorized to (?:start|run|launch)\b"
                 r"|\b(?:refus(?:e|ed|es)|den(?:y|ied|ies)|declin(?:e|ed|es))\b[^.\n]*(?:permission to start|run|launch|start)\b"
                 r"|[\"“‘']\s*no[.!]?\s*[\"”’'])",
-                matches[0], re.I):
+                re.sub(
+                    r"\bdo not (?:start|run|launch)\s+Plan\s+(\d+)\b",
+                    lambda match: ("permission recorded" if
+                                   (selected_plan := re.search(r"(?:^|/)plans/(\d+)-", path, re.I))
+                                   and match.group(1) != selected_plan.group(1)
+                                   else "do not start"),
+                    matches[0], flags=re.I), re.I):
             errors.append("**Run start:** **Go:** must record the owner's affirmative authorization")
     return errors
 
