@@ -345,6 +345,7 @@ class TestRunCases(_TestCase):
         for refusal in ("Do not start Plan 0110.",
                         "Do not start Plan 111 or Plan 110.",
                         "Do not start Plan 111 or 110.",
+                        "Do not start Plan 111; or 110.",
                         "Do not start Plan 111 and do not start this run.",
                         "Do not start this run."):
             with self.subTest(refusal=refusal):

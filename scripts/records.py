@@ -616,7 +616,7 @@ def _go_has_refusal(value: str, path: str) -> bool:
         return match.group(0)
 
     value = re.sub(
-        r"\bdo not (?:start|run|launch)\s+Plan\s+(?P<number>\d+)\b(?P<tail>[^.!?;\n]*)",
+        r"\bdo not (?:start|run|launch)\s+Plan\s+(?P<number>\d+)\b(?P<tail>[^.\n]*)",
         ignore_unrelated_plan_clause, value, flags=re.I)
     return bool(re.search(
         r"(?:\b(?:pending|tbd|todo|none|no[- ]go|awaiting authorization)\b"
