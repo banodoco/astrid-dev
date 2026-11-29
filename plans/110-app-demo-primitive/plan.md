@@ -10,7 +10,7 @@
 
 **Estimate:** 6.5–8 engineering days (App seams 0.5–1, stepped clock and playback 1–1.5, shared-model imports 0.5, director grammar, events and build-up replay 1.5–2, output, project loading and runner integration 1–1.5, anchor-aware camera and proof film 1, examples, tests and docs 1); re-size at review against the actual release base.
 
-**Waiting on:** independent critique of this revision; owner decisions D2–D5 and D7–D9 in [inputs](inputs.md#owner-decisions); release placement and branches (astrid-app has none beyond `release/16/main`, poms_packs has no release branches).
+**Waiting on:** independent critique of this revision and the greenlight that follows it. D2–D5 and D7–D9 are decided (29 November 2026); the plan is placed in [Release 16](../../releases/16.md).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -57,7 +57,7 @@ This is not Plan 24's dockable workspace, Plan 46's agent-control authority, Pla
 
 APD-1 (App seams), APD-2 (stepped clock and playback) and APD-3 (shared-model imports) start in parallel. APD-4 (director grammar and events) needs all three. APD-5 (output and runner) follows. APD-6 (public example and tests) and APD-7 (collaboration film) prove it. APD-9 (anchor-aware camera and the zoom proof film) follows APD-5 in parallel with them. APD-8 (docs) runs alongside. One final review R. APD-2 begins with a half-day check that the Remotion player and the Three.js preview frame behave under a paused clock; if the player does not, it falls back to the current seek-per-frame playback and reports which feel goals that loses. See [tasks](tasks.md).
 
-Before the run starts: place the plan in a release and cut the App's branches (D8); record where pack work lands (D7) and how the owner's own pushes to the same paths are handled (D9); freeze the plan SHA that the critique and the run both use; compare unlanded plans touching `src/app/demo`, `timeline-transfer.ts`, `astrid_video/shared` or `render_project.py`; and record the bases in [inputs](inputs.md#source-identities). Prepare the run with [Plan 111](../111-outside-lane-run-start/plan.md)'s outside-lane path once it lands; until then, follow `start-session.md` and fill every field Plan 111 lists. Verify Chromium, ffmpeg and the App's Vite build first.
+Before the run starts: the plan is in Release 16 and astrid-app already has `release/16/main` (D8); record where pack work lands (D7) and how the owner's own pushes to the same paths are handled (D9); freeze the plan SHA that the critique and the run both use; compare unlanded plans touching `src/app/demo`, `timeline-transfer.ts`, `astrid_video/shared` or `render_project.py`; and record the bases in [inputs](inputs.md#source-identities). Prepare the run with [Plan 111](../111-outside-lane-run-start/plan.md)'s outside-lane path once it lands; until then, follow `start-session.md` and fill every field Plan 111 lists. Verify Chromium, ffmpeg and the App's Vite build first.
 
 ## Interfaces and handoff
 

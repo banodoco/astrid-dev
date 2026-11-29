@@ -55,7 +55,10 @@ Packets the run added, with their state as of 28 November 2026 (evidence: Otto m
 | P95-19d | OT-19 part 4: Dev check runner and view engine | Merged into `project/95-otto` (PR #2054, `aa6f3855`) after proof. |
 | P95-ANCHOR | Recognise explicit `<a id>` fragment targets in Otto's `link-anchors` (Otto PR #20) | Closed and parked post-v0.1 as Otto issues #22 and #23; no scanner change accepted |
 | P95-ANCHOR-POLICY | An audited ratchet for historical broken links | Draft, not started; parked (run board ruling 1) |
-| P95-20, P95-21 and 21a to 21f | OT-20 and OT-21 | Drafts on `p95/packets-20-21`, not on `main`, not ready |
+| P95-20 | OT-20 | Merged into `project/95-otto` (PR #2113, `5634c8ad`); pre-overlay skill manifest captured |
+| P95-21b | OT-21 slice B | Merged into `project/95-otto` (PR #2115, `3f4afb65`); historical HOLDs remain |
+| P95-21a, 21c, 21d | OT-21 | a in proof; c held for upstream guide move; d Step 1 running |
+| P95-21e, 21f | OT-21 | Drafts not yet dispatched |
 
 ### Open items found by the 28 November sense check
 
