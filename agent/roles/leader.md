@@ -50,9 +50,9 @@ Enter through [astrid-dev](../start.md). The **Lead is the release manager named
 7. **Decide once, at decision level.** Waiting between sessions, not the work itself, is what makes a release slow. Rule with the condition and the next step attached, so the next move needs no second message from you. Pre-authorize a merge on a stated result rather than asking to see the result. Settle the question in front of you; don't redesign the process mid-run.
 8. **Ship when safe.**
    - **What blocks:** only harm. That is lost or corrupted work; a broken install, update or rollback; wrong output on a real path; a project that won't open or save; or a broken promise of this release.
-   - **Everything else:** file it as an issue, mark it as a known issue, and move on. Classify each finding within the hour, without holding a landing while you decide.
+   - **Everything else:** file it as an issue, mark it as a known issue, and move on. Issues that can be fixed and checked one at a time join the release's sweep through [Triage](../shared/workstreams/triage.md). Classify each finding within the hour, without holding a landing while you decide.
    - **Raise the bar where the record says to.** Code that deletes or replaces users' files, or whose reviews keep finding harm, gets a full hosted run before it lands.
-   - **Freezing:** name the short list of what may still land. Everything else goes to the next release.
+   - **Freezing:** name the short list of what may still land. Everything else goes to the next release, including open sweep items; the sweep's Later list is closed out before its plan PR ([sweep](manager/sweep.md#the-later-list)).
 
 They apply in every workstream.
 
