@@ -46,6 +46,12 @@ The Runtime comparison was done by Codex Luna on 29 November 2026: no failure oc
 | Item | Attempt | Route and model | Branch | Check result | Kept | Learned |
 | --- | --- | --- | --- | --- | --- | --- |
 | I17 | 0 | S, manager diagnosis | — | default render took Remotion (over 3 min); forced FFmpeg succeeded in 56 s | — | [record](attempts/I17.md#attempt-0) |
+| I17 | 1 | X, Claude Sonnet | `task/112/I17-a1` | routing green live; speed red (58.7 s) | kept, split into I17a and I17b | [record](attempts/I17.md#attempt-1) |
+| I17b | 1 | N, Codex Luna | `task/112/I17b-a1` | blocked by I18 | instrumentation patch kept | [record](attempts/I17b.md#attempt-1) |
+| I18 | 0 | S, manager diagnosis | — | `tasks clear` unresolved | — | [record](attempts/I18.md#attempt-0) |
+| I17a | #2293 | **Routing.** The default `timelines render` picks the renderer by availability in the generic host, not by content | render | X | astrid-agent `astrid/core/rendering/routing.py`, `generic_host.py` `_route_omitted_selector`; `task/112/I17-a1` | `pytest tests/test_generic_host.py -k omitted_selector_is_chosen_by_the_timeline_content`, plus live: `renderer_selection.selector == rendering.ffmpeg` | 1 | verified |
+| I17b | #2294 | **Overhead.** About 46 s of the 58.7 s default render is outside ffmpeg | render | N | to be found; see [attempts](attempts/I17b.md) | A live default render of the film in at most 18 s wall, with 2,500 frames and PSNR of at least 40 dB | 1 | fixing |
+| I18 | #759, #1472–#1476, #1501, #1502, #1514 | **Restart deadlock.** A local task whose executor died stays `cancel_requested` for good. `restart` refuses without naming a fix, and `tasks clear` returns `unresolved` | runtime lifecycle | X | astrid-runtime; see [attempts](attempts/I18.md) | The disposable-root life-cycle test (a)–(d) in the [record](attempts/I18.md) | 1 | fixing |
 
 ## Items
 
@@ -80,5 +86,5 @@ The Runtime comparison was done by Codex Luna on 29 November 2026: no failure oc
 
 | Entry | Evidence | Why later | Disposition at close |
 | --- | --- | --- | --- |
-| Restart deadlock (Causes table) | [I17 attempt 0](attempts/I17.md#attempt-0): a task left `cancel_requested` after its pack host died survives a Runtime boot and blocks `restart` | It is a structural Runtime cause, and it belongs with the stuck-recovery cluster (#1472–#1476, #1501, #1502, #1514) | pending |
+| ~~Restart deadlock~~ moved to I18: it blocks I17b's check | [I17 attempt 0](attempts/I17.md#attempt-0): a task left `cancel_requested` after its pack host died survives a Runtime boot and blocks `restart` | It is a structural Runtime cause, and it belongs with the stuck-recovery cluster (#1472–#1476, #1501, #1502, #1514) | pending |
 | Storage estimate names the wrong renderer | `astrid/core/rendering/storage.py:632` always records `rendering.remotion` | It misleads diagnosis but blocks no check | pending |
