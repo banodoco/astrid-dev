@@ -80,12 +80,18 @@ def scope_paths(cells, full_ids=(), variables=None):
     for task, cell in cells:
         values = []
         prose = CODE.sub('', cell)
+        normalized = cell.replace('`', '')
+        repeated_manifests = set(re.findall(
+            r'\b(?:each|every|all)\s+([\w.-]+\.(?:yaml|yml|json|toml))\b', normalized, re.I,
+        ))
         broad_scope = re.search(
             r'\b(?:each|every|all|shared|common)\b[^|;,.]{0,100}\b(?:code|files?|imports?|elements?|sources?|digests?|timing)\b', prose, re.I,
-        ) or re.search(r'\b(?:each|every|all)\s+`[^`]+`\s+(?:sourceClosure|digest)', cell, re.I)
+        ) or re.search(r'\b(?:each|every|all)\s+[\w.-]+\s+(?:sourceClosure|digest)', normalized, re.I) or repeated_manifests
         if broad_scope:
-            unknown.append((task, prose.strip()))
+            unknown.append((task, prose.strip() or cell.strip()))
         for value in CODE.findall(cell):
+            if value in repeated_manifests:
+                continue
             if value.casefold() in full_ids:
                 continue
             value = value.split(':', 1)[0]
@@ -216,7 +222,7 @@ def challenge_status(inputs):
 
 def release_membership(text, release, number, folder):
     brief = records.release_brief(text, strict=False)
-    members = [plan for plan in brief['plans'] if plan['number'] == str(number)]
+    members = [plan for plan in brief['plans'] if int(plan['number']) == int(number)]
     # Detect a target membership even when its row has malformed Markdown.
     headings = records.matching_sections(text, r'^## Included plans[ \t]*$')
     included = '\n'.join(records.section_after_match(text, heading, boundary=r'^## ') for heading in headings)

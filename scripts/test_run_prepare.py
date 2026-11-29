@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from run_prepare import Probe, run, scopes
+from run_prepare import Probe, release_membership, run, scopes
 
 
 BRANCH_OID = 'a' * 40
@@ -33,6 +33,22 @@ def test_scope_expansion_and_uncertainty():
     found, unknown = scopes('| Task | Scope |\n| --- | --- |\n| A | pack `a/{b,c}.ts`, `$FX/x`, `src/a.ts:fn` |')
     assert found == [('A', 'a/b.ts'), ('A', 'a/c.ts'), ('A', 'src/a.ts')]
     assert unknown == ['A: $FX/x']
+
+
+@pytest.mark.parametrize('scope', [
+    'pack `element.yaml` `sourceClosureSha256` regenerate each `element.yaml` `sourceClosureSha256` with the existing tool',
+    'pack update each `element.yaml`',
+])
+def test_repeated_root_manifest_is_unchecked_not_counted_as_concrete_path(scope):
+    found, unknown = scopes(f'| Task | Scope |\n| --- | --- |\n| APD-3 | {scope} |')
+    assert not any(path == 'element.yaml' for _, path in found)
+    assert any(item.startswith('APD-3:') for item in unknown)
+
+
+def test_release_membership_matches_zero_padded_plan_row():
+    text = ('# Release 17 — Test\n\n**Release:** 17\n**State:** Draft\n\n'
+            '## Included plans\n\n- [Plan 04](../plans/04-installer-consent/plan.md) — Consent.\n')
+    assert release_membership(text, '17', 4, '04-installer-consent') == ('Draft', False)
 
 
 @pytest.mark.parametrize('scope', [
