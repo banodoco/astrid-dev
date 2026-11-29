@@ -17,8 +17,38 @@ LANE_SECTIONS = ("Start.", "Dispatch.", "Proof.", "Reviews.", "Merges.", "Check-
 LINK = re.compile(r"\]\([^)]+\)")
 
 
+# The agent tree holds roles and workstreams (owner, 29 November 2026); the few shared references below
+# are linked from everywhere. Any other file must sit in a folder named after a sibling document.
+REFERENCES = {"README.md", "start.md", "shared/run-contract.md", "shared/glossary.md",
+              "shared/domains.md", "shared/pipeline.md"}
+
+
+def layout_errors(root: Path) -> list[str]:
+    agent = root / "agent"
+    if not agent.is_dir():
+        return []
+    found = []
+    for path in sorted(p for p in agent.rglob("*") if p.is_file()):
+        rel = path.relative_to(agent).as_posix()
+        parts = rel.split("/")
+        if rel in REFERENCES:
+            continue
+        if parts[0] == "roles" and len(parts) in (2, 3) and rel.endswith(".md"):
+            if len(parts) == 2 or (agent / "roles" / f"{parts[1]}.md").exists():
+                continue
+        if parts[:2] == ["shared", "workstreams"] and len(parts) == 3 and rel.endswith(".md"):
+            continue
+        # A supporting file: its folder must be named after a sibling .md document.
+        folder = path.parent
+        if folder != agent and (folder.parent / f"{folder.name}.md").exists():
+            continue
+        found.append(f"agent/{rel}: the agent tree holds roles and workstreams only; put this file in a folder named "
+                     f"after the document it belongs to (agent/README.md, 'Link, don't restate')")
+    return found
+
+
 def errors(root: Path) -> list[str]:
-    found: list[str] = []
+    found: list[str] = layout_errors(root)
     lane = root / LANE_TEMPLATE
     if lane.exists():
         lines = lane.read_text(encoding="utf-8").splitlines()

@@ -68,9 +68,9 @@ def mapped_target(match: str, kind: str) -> str | None:
         "skills/astrid-dev/references/domains.md": "agent/shared/domains.md",
         "skills/shared/run-contract.md": "agent/shared/run-contract.md",
         "skills/shared/glossary.md": "agent/shared/glossary.md",
-        "skills/shared/templates/run.yaml": "agent/shared/templates/run.yaml",
-        "skills/shared/templates/decisions-ledger.md": "agent/shared/templates/decisions-ledger.md",
-        "skills/shared/workstreams/astrid-dev-release/references/sources.md": "agent/shared/release-sources.md",
+        "skills/shared/templates/run.yaml": "agent/shared/run-contract/run.yaml",
+        "skills/shared/templates/decisions-ledger.md": "agent/shared/run-contract/decisions-ledger.md",
+        "skills/shared/workstreams/astrid-dev-release/references/sources.md": "agent/shared/workstreams/release/sources.md",
         "skills/roles/astrid-dev-plan": "agent/shared/workstreams/plan.md",
         "skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud.md": "agent/shared/workstreams/codex-in-claude-cloud.md",
         "skills/roles/astrid-dev-lead/workstreams/multi-manager-release.md": "agent/roles/leader/lane-orchestrators.md",
@@ -90,7 +90,16 @@ def mapped_target(match: str, kind: str) -> str | None:
         path,
     )
     if cloud:
-        return f"agent/guides/{cloud[1]}/{cloud[2]}"
+        kind, name = cloud[1], cloud[2]
+        if kind == "codex-cloud":
+            if name == "README.md":
+                return "agent/roles/orchestrator/codex-cloud-sessions.md"
+            if name == "inbox.py":
+                return "agent/shared/run-contract/inbox.py"
+            return f"agent/roles/orchestrator/codex-cloud-sessions/{name}"
+        if name == "README.md":
+            return "agent/shared/workstreams/codex-in-claude-cloud.md"
+        return f"agent/shared/workstreams/codex-in-claude-cloud/{name}"
     stream = re.fullmatch(r"skills/(?:shared/workstreams|capabilities)/astrid-dev-([a-z0-9-]+)(?:/SKILL\.md)?", path)
     if stream and stream[1] in SHARED_NAMES:
         return f"agent/shared/workstreams/{stream[1]}.md"

@@ -21,7 +21,7 @@ Every project's board is the astrid-dev issue titled `board: release NN ...` ([r
 
 ### Qualification
 
-The Qualifier's bar and coverage map are `releases/NN/qualification.md` ([workstream](../../agent/shared/release-qualification.md)).
+The Qualifier's bar and coverage map are `releases/NN/qualification.md` ([workstream](../../agent/shared/workstreams/release-qualification.md)).
 
 ### Issue list
 

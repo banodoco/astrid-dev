@@ -20,7 +20,7 @@ description: Map of Astrid code repositories and responsible development domains
 | Cloud execution versus fully hosted projects | [cloud V1 Plan 25](../../plans/25-cloud-assist-v1/plan.md) retains local project custody; [hosted V2 Plan 26](../../plans/26-fully-hosted-v2/plan.md) moves durable project state into hosted infrastructure |
 | Shared knowledge and agent learning | [Hivemind protocol Plan 22](../../plans/22-hivemind-protocol/plan.md), [agent learning Plan 23](../../plans/23-agent-learning-integration/plan.md), [Hivemind](https://github.com/banodoco/hivemind) |
 | Bugs, small fixes and user incidents | [Astrid Dev issues](https://github.com/banodoco/astrid-dev/issues) are the tracking unit, not projects. Use [Bug fixing](workstreams/bugfix.md) for recovery and [Iterate](workstreams/iterate.md) for focused repair |
-| Integration, releases, public deployments | [Release skill](workstreams/release.md) and product-owned [release references](release-sources.md) |
+| Integration, releases, public deployments | [Release skill](workstreams/release.md) and product-owned [release references](workstreams/release/sources.md) |
 
 ## Cross-repository order
 

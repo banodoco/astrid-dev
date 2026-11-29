@@ -51,7 +51,7 @@ A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for
 
 **Its own lane** when a plan:
 - is a loop or taste plan, worked in rounds until it is right: it absorbs its orchestrator, and a plan sharing the lane starves;
-- needs a quiet machine: measure in a [separate session](../guides/measurement-box/README.md);
+- needs a quiet machine: measure in a [separate session](../shared/workstreams/measurement.md);
 - would put a third manager on one machine at once.
 
 **Start a fresh session at a landing** once a lane's session has used about half its context; a long session loses its early decisions. Never hand over mid-plan.

@@ -97,9 +97,9 @@ Release path:
 
 ### Starting a manager
 
-Follow [codex-in-cloud](../../agent/guides/codex-in-claude-cloud/README.md). For each manager:
+Follow [codex-in-cloud](../../agent/shared/workstreams/codex-in-claude-cloud.md). For each manager:
 1. Make a workdir with the clones plus a `run/` folder.
-2. Write `run/prompt.md` from [manager-brief.md](../../agent/guides/codex-in-claude-cloud/manager-brief.md), and prepend the kickoff below.
+2. Write `run/prompt.md` from [manager-brief.md](../../agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md), and prepend the kickoff below.
 3. Start it:
    `CODEX_EFFORT=high CODEX_MAX_THREADS=8 setsid nohup <astrid-dev>/skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud/codex-runner.sh <workdir> <workdir>/run/prompt.md <workdir>/run 6 gpt-6-luna >/dev/null 2>&1 </dev/null &`
 4. Add the run folder to `~/codex/runs.txt`.
