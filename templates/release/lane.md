@@ -28,7 +28,7 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 **Option:** <hosted or packets>
 
-`hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec` (Claude workers as fallback), or a Codex manager it hosts when this brief says so. `packets` is the ChatGPT web-chat route: one Codex desktop manager (name it, e.g. `h3-manager`) runs in the Codex app on the owner's computer, the orchestrator posts its launch on the lane board and the owner pastes it, and it opens one ChatGPT chat per unit (N High, X Extra High, S Pro) by the TOOLKIT steps on astrid-dev #2030. Fallbacks, in order: `codex exec` workers run by the orchestrator's Claude session, then Claude workers.
+`hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec` (Claude workers as fallback), or a Codex manager it hosts when this brief says so. `packets`: [the ChatGPT chat route](../../agent/roles/orchestrator/multi-manager-dispatch.md); this brief names only its values (who dispatches each plan, the chat cap, who proves, merges and starts reviews).
 
 - **Start.** As the [start-session workstream](../../agent/shared/workstreams/start-session.md#procedure) says: open the lane board first, then post one STATUS. <Only this lane's own startup checks, each posted as one STATUS line: passed or failed.>
 - **Dispatch.** As the [dispatch workstream](../../agent/roles/orchestrator/multi-manager-dispatch.md) says, with routes and modes from the [run contract](../../agent/shared/run-contract.md#routing-and-bindings). <Only this lane's choices: the in-flight cap, and whether the first unit runs alone.>
