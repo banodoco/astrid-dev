@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from run_prepare import Probe, run, scopes
+from run_prepare import Probe, release_membership, run, scopes
 
 
 BRANCH_OID = 'a' * 40
@@ -35,6 +35,35 @@ def test_scope_expansion_and_uncertainty():
     assert unknown == ['A: $FX/x']
 
 
+@pytest.mark.parametrize('scope', [
+    'pack `element.yaml` `sourceClosureSha256` regenerate each `element.yaml` `sourceClosureSha256` with the existing tool',
+    'pack update each `element.yaml`',
+])
+def test_repeated_root_manifest_is_unchecked_not_counted_as_concrete_path(scope):
+    found, unknown = scopes(f'| Task | Scope |\n| --- | --- |\n| APD-3 | {scope} |')
+    assert not any(path == 'element.yaml' for _, path in found)
+    assert any(item.startswith('APD-3:') for item in unknown)
+    assert any('element.yaml' in item for item in unknown)
+
+
+def test_release_membership_matches_zero_padded_plan_row():
+    text = ('# Release 17 — Test\n\n**Release:** 17\n**State:** Draft\n\n'
+            '## Included plans\n\n- [Plan 04](../plans/04-installer-consent/plan.md) — Consent.\n')
+    assert release_membership(text, '17', 4, '04-installer-consent') == ('Draft', False)
+
+
+@pytest.mark.parametrize('scope', [
+    'App `src/a.ts`; regenerate each `element.yaml` sourceClosureSha256',
+    'App `src/a.ts`; shared timing code for the player-aligned contract',
+])
+def test_unspecified_scope_prose_is_reported_as_unchecked(tmp_path, capsys, scope):
+    fixture(tmp_path)
+    tasks = tmp_path / 'plans/123-example/tasks.md'
+    tasks.write_text(f'| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| A | N | - | {scope} |\n')
+    assert run(tmp_path, 123) == 1
+    assert 'WARNING: scope not checkable: A:' in capsys.readouterr().out
+
+
 def test_blockers_are_reported_and_no_files_changed(tmp_path, capsys):
     fixture(tmp_path)
     before = git(tmp_path, 'status', '--porcelain')
@@ -53,6 +82,30 @@ def test_missing_and_unmerged_plan(tmp_path, capsys):
     (folder / 'plan.md').write_text('changed')
     assert run(tmp_path, 123) == 1
     assert 'plan records differ' in capsys.readouterr().out
+
+
+def test_zero_padded_plan_number_matches_numeric_id(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    padded = folder.with_name('001-installer-consent')
+    folder.rename(padded)
+    other = tmp_path / 'plans/10-unrelated'
+    other.mkdir()
+    (other / 'plan.md').write_text('unrelated')
+    # Inject a missing record to prove the padded folder was selected.
+    (padded / 'tasks.md').unlink()
+    assert run(tmp_path, 1) == 1
+    out = capsys.readouterr().out
+    assert 'expected one plan 1' not in out
+    assert 'cannot read plan records' in out
+
+
+def test_zero_padded_and_unpadded_duplicates_remain_ambiguous(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    padded = folder.with_name('0123-duplicate')
+    padded.mkdir()
+    (padded / 'plan.md').write_text('duplicate')
+    assert run(tmp_path, 123) == 1
+    assert 'expected one plan 123, found 2' in capsys.readouterr().out
 
 
 def test_live_probes_report_missing_landing(tmp_path, capsys):
@@ -274,6 +327,30 @@ def test_queued_lane_member_overlap_is_reported(tmp_path, capsys):
     out = capsys.readouterr().out
     assert 'possible overlap 124-other' in out
     assert 'lane releases/17/briefs/lane.md includes overlapping' in out
+
+
+def test_selected_plan_in_active_lane_is_a_blocker(tmp_path, capsys):
+    fixture(tmp_path)
+    briefs = tmp_path / 'releases/17/briefs'
+    briefs.mkdir(parents=True)
+    (briefs / 'lane.md').write_text('''# Lane
+
+**Lane:** sample
+**Releases:** 17
+**State:** running
+**Go:** given
+**Orchestrator:** test
+**Reviewer:** test
+**Board:** test
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [Plan 123](../../../plans/123-example/plan.md) | 17 | queued | test |
+''')
+    assert run(tmp_path, 123) == 1
+    assert 'selected plan already belongs to active lane releases/17/briefs/lane.md' in capsys.readouterr().out
 
 
 def test_dev_only_and_task_outcome_repository_context(tmp_path, capsys):

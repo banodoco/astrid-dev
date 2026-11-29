@@ -79,7 +79,23 @@ def scope_paths(cells, full_ids=(), variables=None):
     variables = variables or {}
     for task, cell in cells:
         values = []
+        prose = CODE.sub('', cell)
+        normalized = cell.replace('`', '')
+        repeated_manifests = set(re.findall(
+            r'\b(?:each|every|all)\s+([\w.-]+\.(?:yaml|yml|json|toml))\b', normalized, re.I,
+        ))
+        broad_scope = re.search(
+            r'\b(?:each|every|all|shared|common)\b[^|;,.]{0,100}\b(?:code|files?|imports?|elements?|sources?|digests?|timing)\b', prose, re.I,
+        ) or re.search(r'\b(?:each|every|all)\s+[\w.-]+\s+(?:sourceClosure|digest)', normalized, re.I) or repeated_manifests
+        if broad_scope:
+            detail = prose.strip() or cell.strip()
+            if repeated_manifests:
+                detail += ('; repeated manifest: ' if detail else 'repeated manifest: ')
+                detail += ', '.join(sorted(repeated_manifests))
+            unknown.append((task, detail))
         for value in CODE.findall(cell):
+            if value in repeated_manifests:
+                continue
             if value.casefold() in full_ids:
                 continue
             value = value.split(':', 1)[0]
@@ -210,7 +226,7 @@ def challenge_status(inputs):
 
 def release_membership(text, release, number, folder):
     brief = records.release_brief(text, strict=False)
-    members = [plan for plan in brief['plans'] if plan['number'] == str(number)]
+    members = [plan for plan in brief['plans'] if int(plan['number']) == int(number)]
     # Detect a target membership even when its row has malformed Markdown.
     headings = records.matching_sections(text, r'^## Included plans[ \t]*$')
     included = '\n'.join(records.section_after_match(text, heading, boundary=r'^## ') for heading in headings)
@@ -275,7 +291,14 @@ def release_placements(root, probe, main_sha, live_verified, number, folder, blo
 def run(root: Path, number: int, *, probe=None):
     probe = probe or Probe()
     blockers, warnings, info = [], [], []
-    matches = sorted((root / 'plans').glob(f'{number}-*/plan.md'))
+    # Plan folder numbers are numeric identifiers; their display form may be
+    # zero-padded (for example, plans/01-installer-consent).
+    matches = sorted(
+        path for path in (root / 'plans').glob('*/plan.md')
+        if re.fullmatch(r'\d+', path.parent.name.split('-', 1)[0])
+        and int(path.parent.name.split('-', 1)[0]) == number
+        and '-' in path.parent.name
+    )
     if len(matches) != 1:
         print(f'BLOCKER: expected one plan {number}, found {len(matches)}')
         return 1
@@ -527,15 +550,23 @@ def run(root: Path, number: int, *, probe=None):
 
     lane_files = sorted((root / 'releases').glob('*/briefs/*.md'))
     lane_members = set()
+    selected_lane_memberships = []
     for lane_file in lane_files:
         try:
             lane_text = lane_file.read_text()
             if records.is_lane_brief(lane_text):
                 lane = records.lane_brief(lane_text, lane_file.relative_to(root).as_posix())
                 if lane['state'] in ('prepared', 'running', 'paused'):
-                    lane_members.update(item['path'] for item in lane['plans'] if item['path'])
+                    lane_path = lane_file.relative_to(root).as_posix()
+                    for item in lane['plans']:
+                        if item['path']:
+                            lane_members.add(item['path'])
+                            if item['path'] == relpaths[0]:
+                                selected_lane_memberships.append(lane_path)
         except (OSError, ValueError) as exc:
             warnings.append(f'{lane_file.relative_to(root)}: lane membership not checked: {exc}')
+    for lane_path in selected_lane_memberships:
+        blockers.append(f'selected plan already belongs to active lane {lane_path}')
     overlapping_plans = set()
     for other in sorted((root / 'plans').glob('*/plan.md')):
         if other == matches[0]:
