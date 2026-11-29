@@ -79,6 +79,7 @@ A skill is read cold by the cheapest model that may hold the role. Write it so t
   | Release branches, freeze and publication | [release workstream](shared/workstreams/release.md#how-a-release-runs) |
   | The qualification bar | [release qualification](shared/workstreams/release-qualification.md) |
   | Starting a session and its check-in | [start-session](shared/workstreams/start-session.md#procedure) |
+  | Checking that running sessions follow their guidance | [leader: sense-check](roles/leader/sense-check.md) |
 
   A template never leaves a blank for one of these rules; it links the home and asks only for the instance's choices.
 - **Shorter after, not longer.** A fix that only adds words usually hides a missing parent. Look for it first ([synthesize, don't react](shared/workstreams/improve.md#synthesize-dont-react)).

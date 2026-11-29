@@ -1,0 +1,63 @@
+---
+description: Check how well every running session is following its own role's guidance, find stalled work and false claims, and turn what is found into doc fixes, corrections or rulings.
+---
+
+# sense-check the running release
+
+## When to use
+
+The day a lane or the Qualifier launches, once a day while a release runs, the day before the freeze, and whenever the owner doubts that a session is doing its job. It is the Lead's audit of the run, not of the code.
+
+## Outcome
+
+A one-page result on the Lead board. It names what each session did that its guidance asks for and what it missed or broke, every stalled unit, and every claim the repositories contradict. Each finding is routed: a doc gap fixed at its rule's home, an actor error corrected on its board, or a stall ruled on.
+
+## Inputs
+
+The rule-homes index in [agent/README.md](../../README.md), each role's page and the workstream it runs, each lane's brief and the release's `qualification.md`, the boards (Lead, lanes, Qualifier) for the window checked, and the repositories' branches, pull requests and CI runs.
+
+## Procedure
+
+Write the yardstick from the guidance, audit each session and each plan against it with cheap helpers, check the claims against the repositories, then synthesize and route.
+
+## Completion
+
+The result is posted on the Lead board; every doc-gap finding has a fix PR or an issue; every actor error has one correction on its board; every stall has a ruling; and the run sheet records what was checked.
+
+The governing idea: **judge each session against what its own role should be doing, not against what seems sensible.** A session that follows its guidance and gets a bad result points at the guidance. A session that departs from its guidance points at the session.
+
+## Steps
+
+The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for every claim. The judgment and the routing are the Lead's, or one high-judgment session's ([routes](../../shared/run-contract.md#routing-and-bindings)).
+
+1. **The yardstick (one helper, then the Lead edits it).** From the rule-homes index, each role's page, its workstream, the lane briefs and `qualification.md`, write one short checklist per role in the run: the duties it must do, the things it must never do, and the time limits. For example:
+   - **Manager:** a STATUS on its cadence with `acted on:` and a cursor; runs its plan's reviews ([review workstream](../manager/review.md)); keeps or declines each finding; never merges or proves.
+   - **Orchestrator:** proves each unit on the merged tree; answers READY-PROOF within the brief's limit; records kept review rows; hands each ready plan to the Lead; never runs a review.
+   - **Qualifier:** works only through its named host; posts one line per landing; never fixes plan code.
+   - **Lead:** answers every request addressed to it within the hour; merges plan PRs only after a by-id comparison; keeps its cursor on the last comment it read.
+
+   Each line cites its home. A duty with no home is itself a finding.
+2. **One auditor per live session.** Each reads every post that session made in the window, and marks each checklist line met, missed or broken, with the comment ids. The output is a table, not prose.
+3. **One tracker per plan, and one for qualification.** Each rebuilds every unit's timeline (dispatched, READY-PROOF, proved, merged, blocked) and flags:
+   - a unit with no change for two hours;
+   - a request unanswered after an hour;
+   - a HOLD with no task row;
+   - a chat retried more than three times;
+   - a plan waiting on another plan past the date its brief or the Lead set.
+4. **One fact-checker per repository.** Each checks claims against the repository itself:
+   - every `MERGED <sha>` is on the branch it names;
+   - `tasks.md` ticks match real merges;
+   - every CI run cited exists, on the SHA cited, with the result claimed.
+
+   A confident claim the repository contradicts is the most serious finding there is.
+5. **Synthesize** the tables as [improve](../../shared/workstreams/improve.md#synthesize-dont-react) says. Merge duplicates and rank by harm. Sort each finding:
+   - **Doc gap:** the guidance is missing, unclear or contradictory, and two sessions read it differently. Fix it at its rule's one home, and add or update an [agent test](../../shared/workstreams/improve.md#agent-tests) that would have caught it.
+   - **Actor error:** the guidance is clear and the session departed from it. Post one correction on that session's board, citing the home.
+   - **Stall:** rule on it on the lane's board: replace the author, re-scope, or move the work.
+6. **Report and record.** Post the one-page result on the Lead board: what is working, the ranked findings with their routes, and the owner's decisions. Record the run as an [agent-test run sheet](../../../agent-tests/runs/TEMPLATE.md), naming the commit read and the window.
+
+## Limits
+
+- It reads; it never edits a plan's code or merges anything.
+- A finding about the owner's own decisions goes to the owner as a question, not as a correction.
+- Run it on a window of at most a day, so each auditor's reading stays within its context.
