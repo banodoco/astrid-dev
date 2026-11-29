@@ -11,7 +11,9 @@ from records import (
     PLACEHOLDERS_COMPLETION,
     PLACEHOLDERS_GAP,
     PLACEHOLDERS_PLANNING,
+    RUN_START_FIELDS,
     release_brief,
+    run_start_errors,
 )
 from otto.git import git_output, git_result, git_show
 from otto.markdown import (
@@ -25,8 +27,6 @@ from otto.markdown import (
     section_by_heading as section,
     section_after_match,
     split_table_row,
-    run_start_errors,
-    RUN_START_FIELDS,
 )
 
 
