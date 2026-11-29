@@ -174,6 +174,9 @@ def run(root: Path, number: int, *, probe=None):
         else:
             heads = {line.split()[-1].removeprefix('refs/heads/') for line in remote_refs.stdout.splitlines() if line.split()}
             info.append(f'{repo}: reachable ({len(heads)} heads)')
+            release_heads = {head for head in heads if head.startswith('release/')}
+            if not release_heads:
+                info.append(f'{repo}: no release branches advertised; work lands by PR to main and the release pins the shipped commit')
         if not releases and not dev_only and remote_refs.returncode == 0:
             candidates = sorted(set(re.findall(r'release/(\d+)/main', decisions or '')), key=int)
             for candidate in candidates:
@@ -181,17 +184,12 @@ def run(root: Path, number: int, *, probe=None):
                 info.append(f'{repo}: proposed {branch} ' + ('exists' if branch in heads else 'absent') + ' (proposal, not placement)')
         if releases and not dev_only:
             release_file, brief = releases[0]
-            landing = f"release/{brief['number']}/main"
-            # ORS-1 supplies the canonical rule; no rule is inferred from history.
-            # Integration point: ORS-2 owns the canonical rule text. Until that
-            # contract can be recognized unambiguously, never guess from prose.
-            if repo == 'poms_packs':
-                blockers.append('poms_packs: landing rule cannot yet be parsed; review pipeline and release pin manually')
-                landing = None
-            if landing and remote_refs.returncode == 0 and landing not in heads:
-                blockers.append(f'{repo}: required landing {landing} missing on remote')
-            elif landing and remote_refs.returncode == 0:
-                info.append(f'{repo}: landing {landing} exists')
+            if remote_refs.returncode == 0:
+                landing = f"release/{brief['number']}/main" if release_heads else 'main'
+                if landing not in heads:
+                    blockers.append(f'{repo}: required landing {landing} missing on remote')
+                else:
+                    info.append(f'{repo}: landing {landing} exists')
             info.append(f'{repo}: plan branches are to be created; their absence is not a blocker')
         source = sources.get(repo)
         candidates = [root.parent / repo, root.parent.parent / repo]

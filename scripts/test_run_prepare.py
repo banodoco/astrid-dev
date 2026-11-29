@@ -1,6 +1,8 @@
 from pathlib import Path
 import subprocess
 
+import pytest
+
 from run_prepare import Probe, run, scopes
 
 
@@ -61,7 +63,7 @@ def test_live_probes_report_missing_landing(tmp_path, capsys):
     class Fake(Probe):
         def git(self, root, *args):
             if args[0] == 'ls-remote':
-                return subprocess.CompletedProcess(args, 0, 'abc\trefs/heads/main\n', '')
+                return subprocess.CompletedProcess(args, 0, 'abc\trefs/heads/main\ndef\trefs/heads/release/16/main\n', '')
             return super().git(root, *args)
     assert run(tmp_path, 123, probe=Fake()) == 1
     out = capsys.readouterr().out
@@ -141,3 +143,50 @@ https://github.com/example/astrid-app/tree/main/src/a.ts
     assert 'landing release/17/main exists' in out
     assert '1 commits since' in out
     assert 'change' in out
+
+
+@pytest.mark.parametrize(('heads', 'expected', 'missing'), [
+    (['main'], 'poms_packs: landing main exists', False),
+    (['other'], 'poms_packs: required landing main missing', True),
+    (['main', 'release/16/main'], 'poms_packs: required landing release/17/main missing', True),
+    (['main', 'release/16/plan-123'], 'poms_packs: required landing release/17/main missing', True),
+    (['main', 'release/17/main'], 'poms_packs: landing release/17/main exists', False),
+])
+def test_pack_landing_rules(tmp_path, capsys, heads, expected, missing):
+    folder = fixture(tmp_path)
+    (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| A | N | - | pack `astrid_video/a.py` |\n')
+    (folder / 'inputs.md').write_text('**Challenge:** Accepted — independent review completed.\n\n## Owner decisions\n\n- D1 — yes. **Decided 1 January 2026:** yes.\n\nhttps://github.com/example/poms_packs/tree/main/astrid_video/a.py\n')
+    releases = tmp_path / 'releases'
+    releases.mkdir()
+    (releases / '17.md').write_text('# Release 17 — Test\n\n**Release:** 17\n**State:** Draft\n\n## Included plans\n\n- [Plan 123](../plans/123-example/plan.md) — Test.\n')
+    git(tmp_path, 'add', '.')
+    git(tmp_path, 'commit', '-m', 'ready')
+    git(tmp_path, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    git(tmp_path, 'remote', 'add', 'origin', 'https://github.com/example/astrid-dev')
+    class Reachable(Probe):
+        def git(self, cwd, *args):
+            if args[0] == 'ls-remote':
+                if args[-1] == 'refs/heads/main':
+                    return subprocess.CompletedProcess(args, 0, git(tmp_path, 'rev-parse', 'HEAD') + '\trefs/heads/main\n', '')
+                return subprocess.CompletedProcess(args, 0, ''.join('abc\trefs/heads/' + head + '\n' for head in heads), '')
+            return super().git(cwd, *args)
+    assert run(tmp_path, 123, probe=Reachable()) == int(missing)
+    out = capsys.readouterr().out
+    assert expected in out
+    if not any(head.startswith('release/') for head in heads):
+        assert 'no release branches advertised' in out
+        assert 'release pins the shipped commit' in out
+
+
+def test_no_placement_reports_pack_has_no_release_branches(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| A | N | - | pack `astrid_video/a.py` |\n')
+    with (folder / 'inputs.md').open('a') as f:
+        f.write('\nhttps://github.com/example/poms_packs/tree/main/astrid_video/a.py\n')
+    class Reachable(Probe):
+        def git(self, cwd, *args):
+            if args[0] == 'ls-remote':
+                return subprocess.CompletedProcess(args, 0, 'abc\trefs/heads/main\n', '')
+            return super().git(cwd, *args)
+    assert run(tmp_path, 123, probe=Reachable()) == 1
+    assert 'poms_packs: no release branches advertised' in capsys.readouterr().out
