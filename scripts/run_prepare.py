@@ -167,6 +167,10 @@ def challenge_status(inputs):
         status[2], records.PLACEHOLDERS_PLANNING | {'because'}, trim=' .-—–`*', empty=True,
     )):
         return summary, 'Challenge status ambiguous: Not needed requires a reason'
+    else:
+        # A declared Not needed outcome is justified by its reason; review
+        # completion rules apply only when the declaration says Reviewed.
+        return summary, None
     statement = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', status[2])
     # In a finding, the quoted term can describe an earlier representation.
     # Keep quoted Pending everywhere else, including the status statement.
@@ -175,6 +179,8 @@ def challenge_status(inputs):
         '', details, flags=re.I,
     )
     text = ' '.join((statement + ' ' + details).split())
+    if re.search(r'\b(?:current\s+)?status\s*:\s*(?:partial|incomplete)\b', text, re.I):
+        return summary, 'Challenge status ambiguous: ' + summary
     review = r'\bindependent(?:\s+\w+(?:-\w+)?){0,3}\s+(?:review|critique|critic|advisor|reviewer|agent)\b'
     completion_verbs = r'(?:completed|recorded|conducted|held|found|returned|checked|reviewed|verified|done|obtained|happened)'
     unfinished = re.search(
