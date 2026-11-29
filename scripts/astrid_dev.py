@@ -35,6 +35,8 @@ def main(argv=None, *, root=ROOT, registry=None):
     run_subcommands = run_command.add_subparsers(dest="run_action", required=True)
     prepare = run_subcommands.add_parser("prepare", help="Read-only readiness report")
     prepare.add_argument("number", type=int)
+    start_check = run_subcommands.add_parser("check-start", help="Validate the selected plan's Run start before launch")
+    start_check.add_argument("number", type=int)
     release_command = commands.add_parser("release", help="Release coordination tools")
     release_subcommands = release_command.add_subparsers(dest="release_action", required=True)
     status = release_subcommands.add_parser("status", help="Reconcile included plan records")
@@ -50,6 +52,29 @@ def main(argv=None, *, root=ROOT, registry=None):
     args = parser.parse_args(argv)
     entries = checks.REGISTRY if registry is None else registry
     if args.command == "run":
+        if args.run_action == "check-start":
+            plans = Path(root) / "plans"
+            matches = sorted(path for path in plans.glob(f"{args.number:02d}-*") if path.is_dir())
+            if not matches:
+                print(f"ERROR run check-start: no plan folder found for {args.number:02d}; check plans/<PP>-<slug>/")
+                return 1
+            if len(matches) != 1:
+                names = ", ".join(path.name for path in matches)
+                print(f"ERROR run check-start: expected exactly one plan for {args.number:02d}, found {len(matches)}: {names}")
+                return 1
+            inputs = matches[0] / "inputs.md"
+            try:
+                text = inputs.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as exc:
+                print(f"ERROR run check-start: cannot read {inputs.relative_to(root)}: {exc}")
+                return 1
+            errors = checks.run_start_record_errors(Path(root), inputs.relative_to(root).as_posix(), text,
+                                                    require_authorized=True)
+            for error in errors:
+                print(f"ERROR run check-start {inputs.relative_to(root)}: {error}")
+            if not errors:
+                print(f"Run start is valid for launch: {inputs.relative_to(root)}")
+            return int(bool(errors))
         from run_prepare import run
         return run(Path(root), args.number)
     if args.command == "projects":

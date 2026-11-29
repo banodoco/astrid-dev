@@ -35,7 +35,7 @@ The owner sends launches personally. A placeholder session is idle and has no au
 
 1. **Check the brief first.** Fetch `origin/main` and confirm the brief is there. Then:
    - **Lane brief:** `python3 scripts/astrid_dev.py check` passes (the `lane-briefs` check), its `**Go:**` is not `Pending`, and its State is `running`. A `prepared` brief can have a placeholder session created, but its launch line is not handed over.
-   - **Plan outside a lane:** the plan's `Run start` names this session as accountable, carries the owner's go and passes the plan's check. **Hosted Codex delegate:** verify instead that `Run start` names the existing host session that created this delegate, and that the host's start message delegates work within the recorded go; the plan check must pass against that named accountable host.
+   - **Plan outside a lane:** after fetching and merging the Run start record, run `python3 scripts/astrid_dev.py run check-start <PP>` from the fetched `main` checkout. It must pass for the uniquely selected plan. Then verify that `Run start` names this session as accountable and carries the owner's go. **Hosted Codex delegate:** run the same selected-plan check; verify instead that `Run start` names the existing host session that created this delegate, and that the host's start message delegates work within the recorded go. Preserve the host's identity as accountable.
    - **Worker:** its card names a route, its focused proof and its manager; every dependency the card lists is merged; and the card is not ruled closed.
    - **Any role:** the plan is in no other active lane (the `lane-briefs` check covers this for lane briefs).
    If any part fails, stop and report the failing line. Do not start the session, and do not work around the check.
@@ -112,6 +112,7 @@ Every session started from this workstream has a brief that passed its check and
 **Refuse to start, and report, when:**
 - the brief is missing from `origin/main` or is not merged;
 - its check fails (`lane-briefs` for a lane brief, the plan's check otherwise);
+- a plan's selected `Run start` fails `python3 scripts/astrid_dev.py run check-start <PP>` after the record is fetched and merged;
 - a lane brief's `**Go:**` is `Pending` or missing, or its State is not `running`;
 - a plan outside a lane has no `Run start` line naming this session as accountable with the owner's go; for a hosted Codex delegate, refuse unless it can verify that `Run start` names its actual accountable host and that the host delegated this work within the recorded go;
 - a worker's card names no route, no proof or no manager, or a dependency is not merged;
