@@ -79,9 +79,10 @@ A skill is read cold by the cheapest model that may hold the role. Write it so t
   | Release branches, freeze and publication | [release workstream](shared/workstreams/release.md#how-a-release-runs) |
   | The qualification bar | [release qualification](shared/workstreams/release-qualification.md) |
   | Starting a session and its check-in | [start-session](shared/workstreams/start-session.md#procedure) |
-  | Checking that running sessions follow their guidance | [leader: sense-check](roles/leader/sense-check.md) |
+  | Checking that running sessions follow their guidance | [leader: adherence](roles/leader/adherence.md) |
 
   A template never leaves a blank for one of these rules; it links the home and asks only for the instance's choices.
+- **One name, one document.** No two documents under `agent/` share a title or a file name, and none reuses the name of an existing workstream, section or step (such as improve's "Audit"). A new document gets a name nothing else uses.
 - **Shorter after, not longer.** A fix that only adds words usually hides a missing parent. Look for it first ([synthesize, don't react](shared/workstreams/improve.md#synthesize-dont-react)).
 
 A role or workstream is proved by its [agent tests](../agent-tests/README.md): cases that give a fresh session only its starting message and check what it does.
