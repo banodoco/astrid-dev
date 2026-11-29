@@ -35,7 +35,7 @@ A third high-judgment review on 8 Nov 2026, after Plan 29's lessons ([planning s
 - A worker setup script for the App (RL-0) lets workers run the proofs. Proofs that need other repositories are labelled hosted.
 - The plan is phased, because it is over ten days.
 
-**Review rounds:** Pending — recommend at most three. This is release and security work, and it moves the trust root for code users run into astrid-dev. Next: the owner confirms the number.
+**Review rounds:** The Release 16 slice has at most one closing round, R16-31-R, after its frozen rehearsal. The historical whole-plan recommendation was at most three rounds. [Release 16 review card](tasks.md#release-16-slice).
 
 **Ambiguity pass:** Pending. The tasks include X and S, and other agents will run them, so N helpers run one per task group before the plan starts, resolving choices from code and listing only real owner decisions. It waits for the start because Release 10 and the Green mains rule change the files it reads. Next: run it when the owner gives the go.
 

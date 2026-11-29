@@ -59,6 +59,15 @@ class SignalTest(unittest.TestCase):
         self.assertEqual(bh.flags_line(ctx(posts)), [])
 
 
+class ClosedLineTest(unittest.TestCase):
+    def test_merged_without_closed_line_after_the_rule(self):
+        posts = [c(1, 90, "MERGED 66-U2 old"), c(2, 20, "MERGED 66-U3 sha\nclosed: proof 1, review 2, tree matches, claims left: none, branch deleted, worktree removed"),
+                 c(3, 10, "MERGED 66-U5 sha")]
+        found = bh.closed_line(ctx(posts, closed_since=NOW - timedelta(minutes=60)))
+        self.assertEqual([f.refs for f in found], [["3"]])
+        self.assertEqual(bh.closed_line(ctx(posts)), [])
+
+
 class RecordsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
