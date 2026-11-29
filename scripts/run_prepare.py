@@ -154,49 +154,46 @@ def challenge_status(inputs):
     status = re.fullmatch(r'(Reviewed|Not needed|Accepted)\s*[—–:-]\s*(.+)', summary, re.I)
     if not status:
         return summary, 'independent Challenge pending or not established'
-    text = ' '.join((summary + details).split())
+    statement = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', status[2])
+    # In a finding, the quoted term can describe an earlier representation.
+    # Keep quoted Pending everywhere else, including the status statement.
+    details = re.sub(
+        r'\bnot only the literal word\s+(?:`Pending`|"Pending"|\'Pending\'|“Pending”|‘Pending’)',
+        '', details, flags=re.I,
+    )
+    text = ' '.join((statement + ' ' + details).split())
+    review = r'\bindependent(?:\s+\w+(?:-\w+)?){0,3}\s+(?:review|critique|critic|advisor|reviewer|agent)\b'
+    completion_verbs = r'(?:completed|recorded|conducted|held|found|returned|checked|reviewed|verified|done|obtained|happened)'
     unfinished = re.search(
-        r'\b(?:outstanding|self[- ]review|await(?:ing|s)?|'
+        r'\b(?:pending|outstanding|self[- ]review|await(?:ing|s)?|'
         r'(?:still|yet to) (?:need\w*|require\w*|await\w*|obtain\w*|review|take place|run|happen)|'
         r'not (?:yet |the required )?(?:independent|complete(?:d)?|done|obtained|recorded|reviewed|happened)|'
-        r'(?:no|next:)\s+(?:\w+\s+){0,3}independent (?:review|critique)|'
-        r'independent (?:review|critique)[^.?!]*(?:\brequired|\bscheduled|\bto be (?:done|run|obtained)|\bwill (?:run|happen|take place|be completed)))\b',
+        r'(?:no|next:)\s+(?:\w+\s+){0,3}independent (?:review|critique))\b',
         text, re.I,
-    )
-    # A literal-word mention describes terminology rather than review status.
-    # Quotation alone does not: a status can itself be quoted.
-    status_text = re.sub(r'\bliteral\s+word\s+["\'“‘]?pending["\'”’]?', '', text, flags=re.I)
-    if re.search(r'\bpending\b', status_text, re.I):
-        unfinished = True
-    if re.search(
-        r'\bindependent\s+(?:review|critique)\b[^.?!;]*?\b(?:not|never)\s+'
-        r'(?:yet\s+)?(?:been\s+)?(?:checked|completed|conducted|held|returned|recorded|done|reviewed)\b',
+    ) or re.search(
+        review + r'[^.?!;]*\b(?:(?:not|never|cannot|can[’\']t|hasn[’\']t|wasn[’\']t|hadn[’\']t)\b[^.?!;]*\b'
+        + completion_verbs + r'|requested|required|scheduled|planned|to be (?:done|run|obtained)|'
+        r'will (?:run|happen|take place|be completed))\b',
         text, re.I,
-    ):
-        unfinished = True
-    if re.search(
-        r'\bno\s+(?:\w+\s+){0,3}independent\s+(?:\w+\s+){0,2}'
-        r'(?:review(?:er)?|critic|critique)\s+(?:has\s+)?(?:not\s+)?'
-        r'(?:reviewed|checked|completed|conducted|verified)\b', text, re.I,
-    ):
-        unfinished = True
+    ) or re.search(r'\b(?:no|without)\s+(?:\w+\s+){0,3}' + review, text, re.I)
     if unfinished:
         return summary, 'Challenge status ambiguous: ' + summary
     if status[1].casefold() == 'not needed':
         return summary, None
-    # Links can point to requests or scheduled reviews. Require an affirmative
-    # statement of completed independent review in the field itself.
-    completion = ' '.join((status[2] + details).split())
-    completion = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', completion)
-    completed = re.search(
-        r'\bindependent (?:\w+(?:-\w+)? ){0,3}(?:'
-        r'(?:review|critique) (?:(?:was|has been) )?(?:completed|recorded|conducted|held|found|returned|checked)|'
-        r'(?:review|critique)[^.!?]{0,120}\b(?:checked|completed|conducted|held|returned)|'
-        r'(?:critic|advisor|reviewer|agent) (?:checked|reviewed|verified|(?:completed|conducted|returned) (?:the |a |its )?(?:review|critique|findings))'
-        r')\b|(?:^|\b(?:was|has been) )reviewed independently\b',
-        completion, re.I,
+    # A date may separate the subject and its verb. Arbitrary intervening
+    # prose could contain qualifiers that turn the completion into a claim
+    # about the future, a question, or a negation.
+    completed = re.match(
+        r'(?:(?:an?|the) )?independent (?:[\w-]+ ){0,3}(?:'
+        r'(?:review|critique)(?: on \d{1,2} [A-Za-z]+ \d{4})? (?:(?:was|has been) )?'
+        r'(?:(?:fully|formally|independently) )?(?:completed|recorded|conducted|held|found|returned|checked)|'
+        r'(?:critic|advisor|reviewer|agent) (?:checked|reviewed|verified|(?:completed|conducted|returned) '
+        r'(?:the |a |its )?(?:review|critique|findings)))\b|'
+        r'(?:(?:the (?:plan|draft|scope) )?(?:was|has been) )?reviewed independently\b',
+        statement, re.I,
     )
-    if not completed:
+    first_clause = re.match(r'[^.!?;]*([.!?;]|$)', statement)
+    if not completed or first_clause[1] == '?':
         return summary, 'Challenge status ambiguous: independent review not documented'
     return summary, None
 

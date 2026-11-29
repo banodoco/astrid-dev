@@ -403,6 +403,10 @@ def test_changed_main_release_cannot_hide_membership(tmp_path, capsys, replaceme
     'Reviewed — a review was discussed.\n\nThe independent critique is outstanding.',
     'Reviewed — independent critique was not checked.',
     'Reviewed — independent critique has not been completed.',
+    'Reviewed — independent critique was not independently checked.',
+    'Reviewed — independent critique has not yet been fully completed.',
+    'Reviewed — independent critique on 28 November 2026 was not independently checked.',
+    'Reviewed — independent review was completed.\n\nThe independent critique has not yet been fully completed.',
     'Reviewed — independent review was completed, but the independent critique is "pending".',
     'Reviewed — independent review was completed, but the independent critique is “Pending”.',
 ])
