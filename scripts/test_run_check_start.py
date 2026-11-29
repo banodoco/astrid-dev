@@ -63,7 +63,7 @@ def test_check_start_accepts_valid_selected_plan_read_only(tmp_path, capsys):
     before = {path.relative_to(tmp_path): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 0
-    assert "Run start is valid for launch" in output
+    assert "Selected Run start structure passes" in output
     assert before == {path.relative_to(tmp_path): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
 
 

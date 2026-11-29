@@ -73,7 +73,7 @@ def main(argv=None, *, root=ROOT, registry=None):
             for error in errors:
                 print(f"ERROR run check-start {inputs.relative_to(root)}: {error}")
             if not errors:
-                print(f"Run start is valid for launch: {inputs.relative_to(root)}")
+                print(f"Selected Run start structure passes: {inputs.relative_to(root)}")
             return int(bool(errors))
         from run_prepare import run
         return run(Path(root), args.number)
