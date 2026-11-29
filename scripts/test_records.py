@@ -51,6 +51,27 @@ class MarkdownRecordTests(unittest.TestCase):
                 self.assertEqual(len(errors), 1, errors)
                 self.assertIn(f"**{missing}:**", errors[0])
 
+    def test_run_start_supports_existing_inline_form_and_rejects_no_go_or_blank_values(self):
+        root = Path(__file__).resolve().parents[1]
+        current_plan = (root / "plans/111-outside-lane-run-start/inputs.md").read_text(encoding="utf-8")
+        self.assertEqual(run_start_errors(current_plan, "plans/111-outside-lane-run-start/inputs.md"), [])
+        for no_go in ("No run is authorized", "No-go", "Not authorized", "None"):
+            with self.subTest(no_go=no_go):
+                declaration = "**Run start:** Go: " + no_go + ". " + " ".join(
+                    f"{label}: value." for label in RUN_START_FIELDS if label != "Go")
+                errors = run_start_errors(declaration, "plans/01-x/inputs.md", require_authorized=True)
+                self.assertTrue(any("affirmative authorization" in error for error in errors), errors)
+        blank_go = "**Run start:** Go: \n- **Covers:** value\n"
+        self.assertTrue(any("**Go:**" in error for error in
+                            run_start_errors(blank_go, "plans/01-x/inputs.md")))
+
+    def test_run_start_strict_mode_rejects_missing_and_duplicate_after_heading(self):
+        self.assertIn("missing", run_start_errors("# Inputs\n", "plans/01-x/inputs.md",
+                                                   require_authorized=True)[0])
+        duplicate = ("**Run start:** Pending — no run is authorized.\n\n## Later\n"
+                     "**Run start:** Pending — no run is authorized.\n")
+        self.assertIn("duplicated", run_start_errors(duplicate, "plans/01-x/inputs.md")[0])
+
     def test_heading_missing_policy_and_exact_prefix(self):
         text = "# Main\n## Sub\n"
         self.assertEqual(heading(text), "Main")

@@ -131,7 +131,7 @@ def _run_start_structure(context):
     """Validate only new or edited declarations; old prose stays valid until edited."""
     if not context.base:
         return []
-    from records import git_show, run_start_errors
+    from records import git_show
     root = context.root
     errors = []
     for inputs in sorted((root / "plans").glob("*/inputs.md")):
@@ -140,15 +140,60 @@ def _run_start_structure(context):
         previous = git_show(root, context.base, relative, missing="none") or ""
         def declaration(text):
             lines = text.splitlines()
-            start = next((i for i, line in enumerate(lines) if line.startswith("**Run start:**")), None)
-            if start is None:
-                return ""
-            end = next((i for i in range(start + 1, len(lines)) if re.match(r"^#{1,6}\s", lines[i])), len(lines))
-            return "\n".join(lines[start:end]).strip()
+            declarations = []
+            for start, line in enumerate(lines):
+                if not line.startswith("**Run start:**"):
+                    continue
+                content = [line]
+                for following in lines[start + 1:]:
+                    if not following.strip():
+                        continue
+                    field = re.match(r"^[-*] \*\*(.+?):\*\*", following)
+                    if field and field.group(1) in RUN_START_CHECK_FIELDS:
+                        content.append(following)
+                    else:
+                        break
+                declarations.append("\n".join(content))
+            return declarations
         if declaration(current) == declaration(previous):
             continue
-        errors.extend(f"{relative}: {message}" for message in run_start_errors(current, relative))
+        if declaration(previous) and not declaration(current):
+            errors.append(f"{relative}: **Run start:** was removed; retain a declaration or Pending sentinel")
+            continue
+        errors.extend(f"{relative}: {message}" for message in run_start_record_errors(root, relative, current))
     return errors
+
+
+RUN_START_CHECK_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
+                          "Release and landing", "May do alone", "Needs the owner",
+                          "Advisor", "Check-ins")
+
+
+def run_start_record_errors(root, inputs, text, *, require_authorized=False):
+    """Validate one selected Run start, including the lane brief it points to when applicable."""
+    from records import is_lane_brief, lane_brief, run_start_briefs, run_start_errors
+    errors = run_start_errors(text, inputs, require_authorized=require_authorized)
+    if errors or not re.search(r"(?m)^\*\*Run start:\*\* Lane ", text):
+        return errors
+    targets = run_start_briefs(text, inputs)
+    if len(targets) != 1:
+        return ["**Run start:** lane pointer must contain exactly one brief link"]
+    target = targets[0]
+    brief_path = root / target
+    if not brief_path.is_file():
+        return [f"**Run start:** lane brief does not exist: {target}"]
+    body = brief_path.read_text(encoding="utf-8")
+    if not is_lane_brief(body):
+        return [f"**Run start:** pointer target is not a lane brief: {target}"]
+    brief = lane_brief(body, target)
+    if brief["errors"]:
+        return [f"**Run start:** pointed lane brief is malformed: {target}"]
+    plan_folder = Path(inputs).parent.name
+    if not any(row["path"] and Path(row["path"]).parent.name == plan_folder for row in brief["plans"]):
+        return [f"**Run start:** pointed lane brief does not include plans/{plan_folder}/plan.md"]
+    if require_authorized and brief["state"] != "running":
+        return [f"**Run start:** pointed lane brief must be running to launch; it is {brief['state']}"]
+    return []
 
 
 LANE_BRIEF_PATH = re.compile(r"releases/[0-9]+/briefs/[a-z0-9-]+\.md")

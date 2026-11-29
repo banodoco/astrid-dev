@@ -255,6 +255,51 @@ class ProjectCatalogContractTests(unittest.TestCase):
             with patch("records.git_show", return_value=historical):
                 self.assertEqual(checks._run_start_structure(context), [])
 
+    def test_run_start_scope_ignores_side_note_but_rejects_deletion_and_later_duplicate(self):
+        from unittest.mock import patch
+        root = Path(__file__).resolve().parents[1]
+        existing = (root / "plans/111-outside-lane-run-start/inputs.md").read_text(encoding="utf-8")
+        declaration = next(line for line in existing.splitlines() if line.startswith("**Run start:**"))
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory)
+            plan = temp / "plans/111-test/inputs.md"
+            plan.parent.mkdir(parents=True)
+            prior = "# Inputs\n\n" + declaration + "\n\n## Owner decisions\n\nPending.\n"
+            plan.write_text(prior.replace("**Run start:**", "**Run start:**", 1) +
+                            "\n**Check-in update:** Separate note.\n", encoding="utf-8")
+            context = checks.Context(temp, base="base")
+            with patch("records.git_show", return_value=prior):
+                self.assertEqual(checks._run_start_structure(context), [])
+                plan.write_text("# Inputs\n\n## Owner decisions\n\nPending.\n", encoding="utf-8")
+                self.assertTrue(any("was removed" in error for error in checks._run_start_structure(context)))
+                plan.write_text(prior + "\n## Later\n\n" + declaration + "\n", encoding="utf-8")
+                self.assertTrue(any("duplicated" in error for error in checks._run_start_structure(context)))
+
+    def test_selected_run_start_validates_lane_target_type_membership_and_state(self):
+        from test_lane_briefs import brief
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inputs = "plans/66-alpha/inputs.md"
+            pointer = ("# Inputs\n\n**Run start:** Lane [alpha](../../releases/16/briefs/alpha.md): "
+                       "the brief records the owner's go, authority and limits.\n")
+            target = root / "releases/16/briefs/alpha.md"
+            target.parent.mkdir(parents=True)
+            errors = checks.run_start_record_errors(root, inputs, pointer, require_authorized=True)
+            self.assertTrue(any("does not exist" in error for error in errors), errors)
+            target.write_text("# Not a lane brief\n", encoding="utf-8")
+            errors = checks.run_start_record_errors(root, inputs, pointer, require_authorized=True)
+            self.assertTrue(any("not a lane brief" in error for error in errors), errors)
+            target.write_text(brief(lane="alpha", state="prepared", go="Owner go"), encoding="utf-8")
+            errors = checks.run_start_record_errors(root, inputs, pointer, require_authorized=True)
+            self.assertTrue(any("must be running" in error for error in errors), errors)
+            target.write_text(brief(lane="alpha", state="running", go="Owner go", rows=(("66-alpha", "16"),)),
+                              encoding="utf-8")
+            self.assertEqual(checks.run_start_record_errors(root, inputs, pointer, require_authorized=True), [])
+            target.write_text(brief(lane="alpha", state="running", go="Owner go", rows=(("67-beta", "16"),)),
+                              encoding="utf-8")
+            errors = checks.run_start_record_errors(root, inputs, pointer, require_authorized=True)
+            self.assertTrue(any("does not include plans/66-alpha/plan.md" in error for error in errors), errors)
+
     def test_catalog_reports_each_malformed_priority_line(self):
         from test_records import ProjectRecordTests as Records
         with tempfile.TemporaryDirectory() as directory:
