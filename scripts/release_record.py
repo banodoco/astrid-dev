@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Final release records and render their install manifest (no publication)."""
+"""Validate Final release records and render or verify their install manifest (no publication)."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,8 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 from records import git_result, git_show, key_value_lines, release_brief
 
@@ -170,6 +172,62 @@ def render(number: int, body: str, source: str, previous_version: str | None = N
     return json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
 
 
+MANIFEST_PATH = "public/install-manifest.json"
+
+
+def _manifest_json(raw):
+    return json.loads(raw, object_pairs_hook=_unique_object,
+                      parse_constant=_invalid_constant)
+
+
+def _require_manifest(raw, expected, label):
+    actual = _manifest_json(raw)
+    # Ignore formatting and object key order, but do not conflate JSON booleans
+    # with numbers (Python's ordinary equality considers True equal to 1).
+    if json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError(f"{label} manifest differs from render")
+
+
+def verify(rendered: str, *, app: Path | None = None, ref: str | None = None,
+           served_url: str | None = None):
+    """Read back the generated copy and/or served manifest without changing either."""
+    if (app is None) != (ref is None) or ref == "":
+        raise ValueError("--app and --ref must be supplied together")
+    if app is None and not served_url:
+        raise ValueError("verify requires --app with --ref and/or --served-url")
+    expected = _manifest_json(rendered)
+    if app is not None:
+        # Resolve once so a moving ref cannot mix different commits across checks.
+        resolved = git_result(app, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
+        head = resolved.stdout.strip()
+        if resolved.returncode or not _matches(SHA, head):
+            raise ValueError("App ref must identify a commit")
+        pinned = expected["app"]["sha"]
+        identity = git_result(app, "cat-file", "-t", pinned)
+        if identity.returncode or identity.stdout.strip() != "commit":
+            raise ValueError("record's app must identify an App commit")
+        ancestor = git_result(app, "merge-base", "--is-ancestor", pinned, head)
+        if ancestor.returncode:
+            raise ValueError("record's app is not an ancestor of App ref (or ancestry unavailable)")
+        changed = git_result(app, "diff", "--no-renames", "--name-only", "-z", pinned, head, "--")
+        if changed.returncode or changed.stdout.split("\0") != [MANIFEST_PATH, ""]:
+            raise ValueError("App diff must change only " + MANIFEST_PATH)
+        _require_manifest(git_show(app, head, MANIFEST_PATH), expected, "App")
+    if served_url is not None:
+        if urlsplit(served_url).scheme not in ("http", "https"):
+            raise ValueError("--served-url must be HTTP(S)")
+        with urlopen(served_url, timeout=30) as response:
+            raw = response.read()
+        actual = _manifest_json(raw)
+        required = expected["required"]
+        if required is not None:
+            served = actual.get("required") if isinstance(actual, dict) else None
+            floor = served.get("release") if isinstance(served, dict) else None
+            if type(floor) is not int or floor < required["release"]:
+                raise ValueError("served required.release is below the record's floor or missing")
+        _require_manifest(raw, expected, "served")
+
+
 def _records(root: Path, source: str | None = None):
     if source is None:
         return {int(p.stem): p.read_text(encoding="utf-8")
@@ -197,9 +255,15 @@ def main(argv=None, *, root=ROOT):
     renderer.add_argument("number", type=int)
     renderer.add_argument("--source", required=True)
     renderer.add_argument("--out", type=Path)
+    verifier = commands.add_parser("verify")
+    verifier.add_argument("number", type=int)
+    verifier.add_argument("--source", required=True)
+    verifier.add_argument("--app", type=Path)
+    verifier.add_argument("--ref")
+    verifier.add_argument("--served-url")
     args = parser.parse_args(argv)
     try:
-        source = args.source if args.command == "render" else None
+        source = args.source if args.command in ("render", "verify") else None
         if source is not None and not _matches(SHA, source):
             raise ValueError("source must be a 40-character lowercase hex SHA")
         records = _records(Path(root), source)
@@ -215,7 +279,9 @@ def main(argv=None, *, root=ROOT):
                 raise ValueError("; ".join(errors))
         else:
             rendered = render(number, body, source, previous)
-            if args.out:
+            if args.command == "verify":
+                verify(rendered, app=args.app, ref=args.ref, served_url=args.served_url)
+            elif args.out:
                 args.out.write_bytes(rendered.encode("utf-8"))
             else:
                 sys.stdout.write(rendered)

@@ -197,5 +197,115 @@ class CheckoutTests(unittest.TestCase):
         self.assertTrue(any("releases/16.md: version must be 0.0.15 for patch" in e for e in errors), errors)
 
 
+    def app_fixture(self):
+        temp = tempfile.TemporaryDirectory(prefix="release-app-")
+        self.addCleanup(temp.cleanup)
+        app = Path(temp.name)
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=app, text=True).strip()
+
+        git("init", "-q")
+        git("config", "user.name", "Fixture")
+        git("config", "user.email", "fixture@example.invalid")
+        (app / "public").mkdir()
+        manifest = app / rr.MANIFEST_PATH
+        manifest.write_text("{}\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-qm", "initial")
+        initial = git("rev-parse", "HEAD")
+        (app / "product.txt").write_text("qualified\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-qm", "qualified App")
+        pin = git("rev-parse", "HEAD")
+        body = record_with(app=pin)
+        source = self.commit_record(body)
+        rendered = rr.render(16, body, source)
+        return app, git, manifest, initial, source, rendered
+
+    def app_verify_args(self, app, source, ref="HEAD"):
+        return ["verify", "16", "--source", source, "--app", str(app), "--ref", ref]
+
+    def test_verify_matching_app_copy_and_served_json(self):
+        app, git, manifest, _, source, rendered = self.app_fixture()
+        # Equivalent JSON, deliberately not byte-for-byte identical to render.
+        manifest.write_text(json.dumps(json.loads(rendered), sort_keys=True), encoding="utf-8")
+        git("commit", "-qam", "generated copy")
+        ref = git("rev-parse", "HEAD")
+        manifest.write_text("{}", encoding="utf-8")  # working tree is not the requested ref
+        args = self.app_verify_args(app, source, ref)
+        self.assertEqual(self.cli(args)[0], 0)
+        with patch.object(rr, "urlopen", return_value=io.BytesIO(rendered.encode())) as get:
+            self.assertEqual(self.cli(args + ["--served-url", "https://example.invalid/manifest"])[0], 0)
+            get.assert_called_once_with("https://example.invalid/manifest", timeout=30)
+
+    def test_verify_refuses_hand_edited_app_copy(self):
+        app, git, manifest, _, source, rendered = self.app_fixture()
+        edited = json.loads(rendered)
+        edited["version"] = "0.1.1"
+        manifest.write_text(json.dumps(edited), encoding="utf-8")
+        git("commit", "-qam", "hand edit")
+        status, _, error = self.cli(self.app_verify_args(app, source))
+        self.assertEqual(status, 1)
+        self.assertIn("App manifest differs from render", error)
+
+    def test_verify_refuses_extra_changed_app_file(self):
+        app, git, manifest, _, source, rendered = self.app_fixture()
+        manifest.write_text(rendered, encoding="utf-8")
+        (app / "product.txt").write_text("unqualified\n", encoding="utf-8")
+        git("commit", "-qam", "copy plus product change")
+        status, _, error = self.cli(self.app_verify_args(app, source))
+        self.assertEqual(status, 1)
+        self.assertIn("App diff must change only", error)
+
+    def test_verify_refuses_nonancestor_app(self):
+        app, git, manifest, initial, source, rendered = self.app_fixture()
+        git("checkout", "--detach", initial)
+        # Recreate identical qualified product bytes on a divergent commit.
+        (app / "product.txt").write_text("qualified\n", encoding="utf-8")
+        manifest.write_text(rendered, encoding="utf-8")
+        git("add", ".")
+        git("commit", "-qm", "divergent copy")
+        status, _, error = self.cli(self.app_verify_args(app, source))
+        self.assertEqual(status, 1)
+        self.assertIn("not an ancestor", error)
+
+    def test_verify_served_floor_and_exact_json(self):
+        source = self.commit_record(RECORD)
+        expected = json.loads(rr.render(16, RECORD, source))
+        args = ["verify", "16", "--source", source, "--served-url", "https://example.invalid/manifest"]
+
+        def served(value):
+            with patch.object(rr, "urlopen", return_value=io.BytesIO(json.dumps(value).encode())):
+                return self.cli(args)
+
+        self.assertEqual(served(expected)[0], 0)
+        for required in (None, dict(expected["required"], release=14)):
+            status, _, error = served(dict(expected, required=required))
+            self.assertEqual(status, 1)
+            self.assertIn("served required.release", error)
+        for edited in (dict(expected, version="0.1.1"), dict(expected, schema_version=True),
+                       dict(expected, required=dict(expected["required"], release=16))):
+            status, _, error = served(edited)
+            self.assertEqual(status, 1)
+            self.assertIn("served manifest differs from render", error)
+
+    def test_verify_requires_targets_and_paired_app_ref(self):
+        source = self.commit_record(RECORD)
+        args = ["verify", "16", "--source", source]
+        for extra in ([], ["--app", str(self.root)], ["--ref", "HEAD"]):
+            with self.subTest(extra=extra):
+                self.assertEqual(self.cli(args + extra)[0], 1)
+
+    def test_verify_refuses_invalid_served_json_and_read_failure(self):
+        source = self.commit_record(RECORD)
+        args = ["verify", "16", "--source", source, "--served-url", "https://example.invalid/manifest"]
+        for raw in (b"not json", b'{"release": 16, "release": 16}'):
+            with patch.object(rr, "urlopen", return_value=io.BytesIO(raw)):
+                self.assertEqual(self.cli(args)[0], 1)
+        with patch.object(rr, "urlopen", side_effect=OSError("unavailable")):
+            self.assertEqual(self.cli(args)[0], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
