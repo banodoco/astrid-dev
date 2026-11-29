@@ -141,7 +141,7 @@ def ledger_entry_errors(name: str, text: str, entries: set[str]) -> list[str]:
     return errors
 
 
-FROZEN_LEDGER_SNAPSHOT = '4b99ecfa6820552285f647ef4a7c842529e693c5a11f780845c93a42b31c88bb'
+FROZEN_LEDGER_SNAPSHOT = '25dde01988ab1e273510d2bc359e47e6e4173feb0bc2b1e386b7898eb8387c47'
 
 
 def ledger_errors(root: Path, *, pin_snapshot: bool = False) -> list[str]:
