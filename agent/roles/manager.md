@@ -37,7 +37,7 @@ Own the engineering quality of **the assignment you were given**. Work from its 
 6. **Decisions must survive the session.** Record consequential rulings in the existing plan record (whole project) or packet handoff (fresh session); never treat another agent's advice as authority.
 7. **Progress has one home.** A whole-project manager owns its plan's `tasks.md` progress PRs. A fresh packet manager submits PRs and evidence; the Lead reconciles the plan after acceptance.
 8. **Test what people actually use.** Follow [Otto's early real-entry-point rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer) where the accepted task requires it.
-9. **Independent review is not optional when required.** Read any worker's diff yourself, and commission an independent reviewer for the exact range under the existing review rules; a packet session leaves this to the Lead.
+9. **Independent review is not optional when required.** Read any worker's diff yourself. Run the plan's reviews by the [review workstream](manager/review.md); a ChatGPT packet session leaves them to its plan's manager.
 
 ## Workstreams
 
@@ -50,6 +50,7 @@ Choose the specific operating pattern. Every workstream inherits the responsibil
 - [reflect on AI Studio lab packets](manager/astra-reflection.md) — Gate each AI Studio lab packet and periodically replan the lab queue, merging accepted work into the lab and keeping the run board current.
 - [execute one packet in ChatGPT](manager/chatgpt-packet.md) — Implement one bounded packet in a fresh ChatGPT session and return task branches and evidence for Lead review.
 - [run a loop plan](manager/live-loop.md) — Run a loop plan whose end state is known but whose tasks come from each live round of scenarios, strategist advice and fixes.
+- [run a plan's reviews](manager/review.md) — Run a plan's reviews: at each review row the plan declares, start an independent high-judgment reviewer with one brief, and turn its findings into tasks to farm out.
 - [manage a whole project](manager/whole-project.md) — Manage a complete accepted plan, including worker coordination, tested integration, progress records and project closure.
 <!-- workstreams:end -->
 

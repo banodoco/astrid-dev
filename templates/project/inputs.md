@@ -16,7 +16,7 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Proof and limits:** Pending — Acceptance evidence and supported contexts are not yet known. Next: specify observable results, meaningful failure cases and unresolved assumptions.
 
-**Review rounds:** Pending — None for a simple, bounded project; otherwise recommend a number and say why ([guide](../../agent/shared/run-contract.md#review-and-promotion-boundaries)). Next: the owner confirms.
+**Review rounds:** Pending — None for a simple, bounded project; otherwise recommend a number and say why ([guide](../../agent/shared/run-contract.md#review-and-promotion-boundaries)); the plan's manager runs them by the [review workstream](../../agent/roles/manager/review.md). Next: the owner confirms.
 
 **Run start:** Pending — No run is authorized. Next: when the owner starts a run, record the date, the phase or tasks it covers, the accountable session ([who that is](../../agent/shared/run-contract.md#who-answers-for-a-run)), what it may do without asking, what still needs the owner's go, and the advisor session if there is one. In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief.
 
@@ -26,7 +26,7 @@ Number each decision the owner must make (`D1`, `D2`, …) with the options and 
 
 ## Source identities
 
-Before code work, record the actual repository/ref/SHA, retained changes, base versus donors, and intended integration destination: for a plan in Release 14 or later, the branch `release/<NN>/plan-<PP>` in each repository the plan changes, cut from that repository's `release/<NN>/main`. Never guess or confuse historical snapshots with the current source.
+Before code work, record the actual repository/ref/SHA, retained changes, base versus donors, and intended integration destination: for a plan in Release 14 or later, its plan branch in each repository it changes ([branches](../../agent/shared/pipeline.md#branches-and-pull-requests)). Never guess or confuse historical snapshots with the current source.
 
 ## References
 

@@ -17,7 +17,7 @@ Checks for every astrid-dev PR here: `python3 scripts/astrid_dev.py check` and `
 
 ## run.yaml
 
-`.otto/` is gitignored, so create the run's `run.yaml` on the new machine from [`skills/shared/templates/run.yaml`](../../agent/shared/templates/run.yaml), under `plans/77-saving-holds-on-a-heavy-timeline/.otto/runs/<run-id>/`.
+`.otto/` is gitignored, so create the run's `run.yaml` on the new machine from [`skills/shared/templates/run.yaml`](../../agent/shared/run-contract/run.yaml), under `plans/77-saving-holds-on-a-heavy-timeline/.otto/runs/<run-id>/`.
 
 **Bindings.** These follow the [run contract's routing table](../../agent/shared/run-contract.md#routing-and-bindings) (`N` Luna, `X` Terra, `S` Sol, `T` Astra; reviews, plan judgment and advice on Astra) with the newest IDs a ChatGPT-login Codex accepted on 21 November 2026, each answering a one-line `codex exec` with that effort. Fill them in as below; if the owner gives other bindings, theirs win. Before dispatch, re-check each with `codex exec -m <id> -c model_reasoning_effort='"<effort>"' --skip-git-repo-check -s read-only "Reply with just OK." < /dev/null`, and set `availability: verified` only for those that answer. Refused on that login: `gpt-6.2-luna`, `gpt-6.1-luna`, `gpt-6.2-terra`, `gpt-6-terra`, `gpt-6.1-astra`.
 

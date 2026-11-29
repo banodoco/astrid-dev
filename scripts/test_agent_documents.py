@@ -204,20 +204,21 @@ class AgentDocumentTests(unittest.TestCase):
         }
         required_references = {
             "README.md",
-            "guides/codex-cloud/README.md",
-            "guides/codex-in-claude-cloud/README.md",
-            "guides/codex-in-claude-cloud/manager-brief.md",
             "roles/leader/lane-orchestrators.md",
             "roles/manager/chatgpt-packet.md",
             "roles/manager/whole-project.md",
             "roles/orchestrator/codex-cloud-sessions.md",
             "roles/orchestrator/multi-manager-dispatch.md",
+            "shared/workstreams/codex-app.md",
             "shared/workstreams/codex-in-claude-cloud.md",
+            "shared/workstreams/codex-in-claude-cloud/manager-brief.md",
+            "shared/workstreams/measurement.md",
+            "shared/workstreams/release-qualification.md",
+            "shared/workstreams/release/sources.md",
             "shared/domains.md",
             "shared/glossary.md",
-            "shared/release-sources.md",
             "shared/run-contract.md",
-            "shared/templates/decisions-ledger.md",
+            "shared/run-contract/decisions-ledger.md",
         }
         self.assertTrue(set(required_skills).issubset(by_path), sorted(set(required_skills) - set(by_path)))
         self.assertTrue(required_references.issubset(by_path), sorted(required_references - set(by_path)))

@@ -1,6 +1,6 @@
 # Release 16 — qualification bar
 
-**Proposed by** the Release 16 Lead (the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`) on 28 November 2026, from [Release 15's bar](../15/qualification.md) and the [workstream](../../agent/shared/release-qualification.md). The owner asked for it to be written on 28 November. **It binds once the owner agrees it;** until then it is the Qualifier's working bar. Run by the Release 16 Qualifier (mailbox `r16-qualifier`), launched on 29 November on its own board, `board: release 16 qualification`.
+**Proposed by** the Release 16 Lead (the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`) on 28 November 2026, from [Release 15's bar](../15/qualification.md) and the [workstream](../../agent/shared/workstreams/release-qualification.md). The owner asked for it to be written on 28 November. **It binds once the owner agrees it;** until then it is the Qualifier's working bar. Run by the Release 16 Qualifier (mailbox `r16-qualifier`) on its own board, `board: release 16 qualification`; the owner gave the go to launch it on 29 November 2026.
 
 The Qualifier finds, measures, records and reports. **It never decides that a failure is acceptable:** acceptance is the Lead's recommendation and the owner's call. The owner reserves publishing, paid runs, GPU use, her machine, install and media, and changes to this bar.
 
@@ -57,8 +57,8 @@ A row is closed only by evidence in `evidence/qualification-<sha8>/` (Phase 1), 
 | 2c | Large media streams, original untouched, recovery | 1 | Plan 79 LM-1 to LM-6, LM-R | the same on an installed candidate | re-run | when Plan 79's plan PR opens |
 | 2d | H3: behaviour preserved, contract, default NKD | 1 | Plan 66 CC-13a to CC-15 and the `engine_deps` lane; Plan 67 R | default NKD on a fresh install | re-run | when the H3 plan PRs open |
 | 2e | One real generate on a GPU | 1 | — | needs the owner's go and budget | new | prepared now; run with her go |
-| 3 | Update through Update now from Release 15, then rollback | 1 | Release 15's update-rollback harness; Plan 29's 29-J1 design (`direct-linux-r15-update-now`) | the Update now leg and the Release 15 start | new | now: its inputs are stable |
-| 4 | Agent writes open in the App | 1 | Release 15's contract harness (R15-Q-01, R15-Q-03) | none | re-run | dry-run now; run at the freeze |
+| 3 | Update through Update now from Release 15, then rollback | 1 | Release 15's rollback driver (`scripts/journey_update_rollback.py`, from Release 14 by `install --update`); Plan 29's 29-J1 design (`direct-linux-r15-update-now`) | a Release 15 start, the Update now leg, the product rollback and the re-update, as one journey | new | now: written on interim tuples; run on the frozen candidate |
+| 4 | Agent writes open in the App | 1 | — (Release 15's harness R15-Q-01/Q-03 never landed; corrected 29 Nov) | a harness that passes every Agent timeline write through the App's real parser and loader, offline | new | now, as an offline packet; run at the freeze |
 | 5 | Versions and floor | 1 | Plan 31 R16-31-1, -3 to -6 | after-update display on an installed candidate | re-run | when Plan 31's App units land |
 | 6 | Nothing harmful | 1 | judgement across every row | — | — | Phase 1 |
 | 7 | Owner's go on exact SHAs | 1 | Plan 31 R16-31-G | — | N/A to the Qualifier (owner) | at publication |
@@ -66,9 +66,21 @@ A row is closed only by evidence in `evidence/qualification-<sha8>/` (Phase 1), 
 | T2b | Release 15 headlines: heavy save, 616 render | 2 | Release 15's `saves/` and `renders/` method | a quiet Linux machine | re-run | at the freeze, if a machine is free |
 | T2c | Speed against target | 2 | Plan 89 and Plan 82 methods | — | re-run | at the freeze |
 
+## Rulings for the Qualifier
+
+Dated and append-only; the Lead answers the Qualifier's questions here.
+
+- 29 Nov 2026 (Release 16 Lead, answering #2235 7256490901 and 7256533625):
+  - **Evidence:** Phase 0 reference sets go to `releases/16/evidence/reference-r15/`, and Phase 1 results to `releases/16/evidence/qualification-<sha8>/`. Each lands as an astrid-dev PR from `task/16Q/<id>` that the Lead merges. Harness code in a product repository lands on a fix branch `release/16/q-<topic>` into that repository's `release/16/main`, through the Lead, like any fix.
+  - **Row 1d:** run the local fast suite by id (`env/vc-pytest.sh` with the `FAST_PYTEST` paths and `FAST_POLICY_TESTS` selectors, `-rA`) on `55c39482` and on the candidate, and compare with `env/baseline-diff.py`. An empty hosted id list is not a pass.
+  - **Row 4 is new:** an offline, no-network harness, built and owned by the Qualifier (Codex workers), landing as above.
+  - **Row 3:** the product's own rollback is the update transaction rolling back on a failed candidate health check, as the existing driver forces; no reinstall. The Qualifier owns the combined journey (start from Release 15, Update now, forced failure and rollback, re-update to the candidate), written from Plan 29's 29-J1 design as a new `journey.yml` row; Plan 29 is closed.
+  - **"Timeline identical wherever Release 15 can represent it":** compare the App's own projection of the saved bundle (row 4's parser and loader) before update, after rollback, and after re-update, on a small fixture the journey creates (image, video and audio clips and one edit). Fields Release 15 does not know are listed, not compared.
+  - **An integrated manifest** (release 16, floor 15) exists only at the freeze. Until then, render an interim one in a scratch App checkout with Plan 31's R16-31-1 render (on astrid-dev `release/16/plan-31`), from the current `release/16/main` heads, and push nothing. Interim results are diagnostic and count for nothing at Phase 1.
+
 ## When each part happens
 
-Each part starts when what it depends on stops moving ([workstream](../../agent/shared/release-qualification.md#phases)):
+Each part starts when what it depends on stops moving ([workstream](../../agent/shared/workstreams/release-qualification.md#phases)):
 
 - **Now (28–29 Nov):** this bar; the Runtime and VibeComfy reference ids; rows 3 and 4 scripted and dry-run on today's `release/16/main`; T2a dispatched once.
 - **As each plan's PR into `release/16/main` opens:** that plan's row (2a to 2d, 5) is written against its completion list, and run when it lands. Each landing re-runs rows 3 and 4; one line to `release-16-lead` on the Lead board (pass, fail, or the new failure ids).
@@ -83,8 +95,10 @@ Each part starts when what it depends on stops moving ([workstream](../../agent/
 
 ## Launch
 
-The Lead starts the Qualifier as a Claude cloud session with this message:
+**Host (owner, 29 November 2026; corrected the same day):** the Qualifier is a Claude cloud session that hosts Codex, by the [Codex-in-Claude workstream](../../agent/shared/workstreams/codex-in-claude-cloud.md), shape "Codex workers". The Claude session is only the host: it posts on the boards, keeps its hourly check-in, and starts and checks `codex exec` runs. Every piece of qualification work (reading and diffing CI logs, writing journey scripts, running checks) is a `codex exec` worker on its card's route, never a Claude sub-agent. One-time setup is that workstream's: install `codex`, then `codex login --device-auth`, posting the sign-in link and code in its own reply for the owner. Its hourly check-in is the session's own scheduled check-in, at :35 ([waking rule](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)). Installed journeys run on hosted CI (`journey.yml`, the App's Direct Journey); anything that needs a GPU, money, the owner's computer or a real Windows or macOS machine waits for the owner's go.
+
+The owner pastes this into a new Claude Code cloud session on banodoco/astrid-dev:
 
 ```text
-You are the Release 16 Qualifier; sign comments r16-qualifier. Follow agent/shared/release-qualification.md in banodoco/astrid-dev; your bar and rules are releases/16/qualification.md on main, which wins where they differ. You report to release-16-lead. First: open board: release 16 qualification, post its link on banodoco/astrid-dev#2030 to release-16-lead, create an hourly check-in, and post STATUS 1 with your plan for "Now".
+You are the Release 16 Qualifier, a Claude cloud session that hosts Codex; sign comments r16-qualifier. Follow agent/shared/workstreams/release-qualification.md, hosting Codex by agent/shared/workstreams/codex-in-claude-cloud.md (Codex workers). Your bar, rules and host are releases/16/qualification.md on banodoco/astrid-dev main, which wins where they differ. Do every piece of qualification work as a codex exec worker; never start a Claude sub-agent. You report to release-16-lead on banodoco/astrid-dev#2030. First: do the workstream's one-time setup and show me the Codex sign-in link and code in your reply; then open (or continue) board: release 16 qualification, set your hourly check-in at :35, and post STATUS with your plan for "Now". Each check starts by pulling astrid-dev main.
 ```

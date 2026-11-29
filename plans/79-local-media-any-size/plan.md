@@ -30,6 +30,8 @@ Today a local file over 64 MiB cannot be placed on a timeline from the SDK or th
 - **One message.** Every refusal for size names the real limit and its owner, and the docs agree.
 - **The editor does not lose an upload silently** when the page is reloaded mid-upload ([astrid-app #255](https://github.com/banodoco/astrid-app/issues/255)).
 
+**Chat upload, and no asset-panel picker (owner, 29 November 2026).** The chat window takes several large images or videos at once; each becomes a gallery generation and is attached to the message, as when one is picked from the gallery. The editor's asset panel no longer offers a local-file picker. Both change only the App and reuse the streamed import the gallery drop already uses (LM-7, LM-8a, LM-8b).
+
 **Astrid keeps its private copy.** The original file is read and never moved, changed or deleted, as today.
 
 **Not included, deliberately:** using the file in place at its own path. The owner asked what stops that; the answer is in [inputs.md](inputs.md#planning-evidence), and it is now its own plan, [Plan 80](../80-use-media-in-place/plan.md). Also not included: Runtime store changes, the saving plans' digest work, generated-media limits and remote-machine uploads.
@@ -66,6 +68,7 @@ The Runtime already does the hard part: its `media-imports` route streams the re
 - **The handle:** a handle from `astrid media import` is placed on a timeline; two catalog entries for one digest are still refused as ambiguous.
 - **Untouched original:** after each case the source file's bytes, path and modified time are unchanged.
 - **Limits of the proof:** one operating system for the live run unless the owner asks for more; Windows long paths and network drives are not proven here. Landing in `release/15/main` and publishing remain the owner's.
+- **Chat upload:** three videos over 1 GiB chosen in the chat composer at once become three gallery generations, appear attached to the message, and the agent's turn carries their generation ids. The editor's asset panel has no local-file picker.
 
 ## Proposed Release 16 reconciliation — 25 November 2026
 

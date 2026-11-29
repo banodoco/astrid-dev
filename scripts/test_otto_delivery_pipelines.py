@@ -73,7 +73,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
             "active-plans-in-releases", "lane-briefs", "strategy-consistency",
             "catalog-paths", "gap-structure", "plan-files", "subjects",
             "obsolete-sources", "canonical-principles", "obsolete-templates",
-            "agent-tests", "ledger", "markdown-links", "link-anchors",
+            "agent-tests", "ledger", "rule-homes", "markdown-links", "link-anchors",
             "public-vision-content", "workstream-structure", "project-delivery",
             "generated-views", "generated-skills-untracked", "completion-assessment",
             "gap-boundary-assessment", "project-planning-evidence", "pack-shape",
@@ -85,7 +85,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
         self.assertEqual([entry.id for entry in entries], [
             "dev-record-contracts", "dev-project-addresses", "dev-lane-briefs",
             "dev-obsolete-sources", "dev-obsolete-templates", "dev-agent-tests",
-            "dev-ledger", "dev-mandatory-markdown-links", "dev-workstream-structure",
+            "dev-ledger", "dev-rule-homes", "dev-mandatory-markdown-links", "dev-workstream-structure",
             "dev-generated-skills-untracked", "dev-completion-assessment",
             "dev-gap-boundary-assessment", "dev-project-planning-evidence",
             "dev-new-pack-shape",

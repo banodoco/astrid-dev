@@ -841,8 +841,7 @@ class SharedBlockTests(unittest.TestCase):
                   for doc in documents if routing_table_headers(doc.body)}
         self.assertEqual(owners, {"agent/shared/run-contract.md": 1})
         consumers = {
-            "guides/codex-in-claude-cloud/README.md": "../../shared/run-contract.md#routing-and-bindings",
-            "guides/codex-in-claude-cloud/manager-brief.md": "../../shared/run-contract.md#routing-and-bindings",
+            "shared/workstreams/codex-in-claude-cloud/manager-brief.md": "../../run-contract.md#routing-and-bindings",
             "roles/leader/lane-orchestrators.md": "../../shared/run-contract.md#routing-and-bindings",
             "roles/manager/astra-reflection.md": "../../shared/run-contract.md#routing-and-bindings",
             "roles/orchestrator.md": "../shared/run-contract.md#routing-and-bindings",
