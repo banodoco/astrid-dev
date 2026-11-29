@@ -266,3 +266,67 @@ def test_queued_lane_member_overlap_is_reported(tmp_path, capsys):
     out = capsys.readouterr().out
     assert 'possible overlap 124-other' in out
     assert 'lane releases/17/briefs/lane.md includes overlapping' in out
+
+
+def test_dev_only_and_task_outcome_repository_context(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'plan.md').write_text('**Status:** queued\n**Run route:** astrid-dev-only\n')
+    (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| ORS-3 Check | N | - | `scripts/records.py`, `agent/shared/run.md` |\n')
+    run(tmp_path, 123)
+    out = capsys.readouterr().out
+    assert 'scope repository uncheckable' not in out
+    assert 'astrid-dev: remote identity unavailable' in out
+    (folder / 'plan.md').write_text('**Status:** queued\n')
+    (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| APD-3 The pack\'s models | N | - | every import under `astrid_video/shared` |\n')
+    run(tmp_path, 123)
+    out = capsys.readouterr().out
+    assert 'scope repository uncheckable' not in out
+    assert 'poms_packs: remote identity unavailable' in out
+
+
+def test_path_does_not_imply_app_and_marketing_is_explicit(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| A | N | - | `src/app/campaign.ts` |\n| B | N | - | astrid-marketing `src/app/campaign.ts` |\n')
+    run(tmp_path, 123)
+    out = capsys.readouterr().out
+    assert 'scope repository uncheckable: A: src/app/campaign.ts' in out
+    assert 'astrid-marketing: remote identity unavailable' in out
+    assert 'astrid-app: remote identity unavailable' not in out
+
+
+def test_wildcard_repository_is_probed_even_without_concrete_paths(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| A | N | - | App `src/a.ts` |\n| B | N | - | astrid-runtime `services/*` |\n')
+    with (folder / 'inputs.md').open('a') as f:
+        f.write('\nhttps://github.com/example/astrid-app/tree/main/src/a.ts\nhttps://github.com/example/astrid-runtime/tree/main/services/x\n')
+    class OfflineRuntime(Probe):
+        def git(self, cwd, *args):
+            if args[0] == 'ls-remote':
+                return subprocess.CompletedProcess(args, int('astrid-runtime' in args[2]), '', '')
+            return super().git(cwd, *args)
+    assert run(tmp_path, 123, probe=OfflineRuntime()) == 1
+    out = capsys.readouterr().out
+    assert 'scope not checkable: B: services/*' in out
+    assert 'astrid-runtime: remote unreachable or uncheckable' in out
+
+
+def test_deleted_main_release_placement_is_reported(tmp_path, capsys):
+    fixture(tmp_path)
+    releases = tmp_path / 'releases'
+    releases.mkdir()
+    content = '# Release {n} — Test\n\n**Release:** {n}\n**State:** Draft\n\n## Included plans\n\n- [Plan 123](../plans/123-example/plan.md) — Test.\n'
+    for n in (17, 18):
+        (releases / f'{n}.md').write_text(content.format(n=n))
+    git(tmp_path, 'add', '.')
+    git(tmp_path, 'commit', '-m', 'placements')
+    git(tmp_path, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    (releases / '18.md').unlink()
+    assert run(tmp_path, 123) == 1
+    assert 'releases/18.md: main contains plan placement but working-tree record is missing' in capsys.readouterr().out
+
+
+def test_self_review_does_not_complete_challenge(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'inputs.md').write_text('**Challenge:** Reviewed — self-review only, independent critique still required.\n\n## Owner decisions\n\nNone\n')
+    assert run(tmp_path, 123) == 1
+    assert 'Challenge status ambiguous' in capsys.readouterr().out

@@ -105,13 +105,13 @@ def run(root: Path, number: int, *, probe=None):
     challenge = records.field_match(inputs, 'Challenge', style='bold')
     if not challenge or not (re.match(r'(Reviewed|Not needed)\s*[—–:-]\s*\S', challenge.group(1), re.I) or re.match(r'Accepted\s*[—–:-]\s*independent (?:review|critique) (?:completed|recorded)\b', challenge.group(1), re.I)):
         blockers.append('independent Challenge pending or not established')
-    elif re.search(r'\b(pending|not (?:yet |the required )?independent)\b', challenge.group(1), re.I):
+    elif re.search(r'\b(pending|not (?:yet |the required )?independent|self[- ]review|independent (?:review|critique) (?:is )?still required|still (?:requires|needs) (?:an? )?independent)\b', challenge.group(1), re.I):
         blockers.append('Challenge status ambiguous: ' + challenge.group(1))
     else:
         info.append('Challenge: ' + challenge.group(1))
 
     paths, unresolved = scopes(tasks)
-    warnings.extend('scope not checkable: ' + item for item in unresolved)
+    blockers.extend('scope not checkable: ' + item for item in unresolved)
     identities = records.section(inputs, 'Source identities', missing='none') or ''
     sources = {}
     for line in identities.splitlines():
@@ -129,27 +129,55 @@ def run(root: Path, number: int, *, probe=None):
     remote = probe.git(root, 'remote', 'get-url', 'origin')
     if not remote.returncode:
         refs.setdefault('astrid-dev', remote.stdout.strip())
-    # A path is associated only if its prefix or task cell clearly identifies a repository.
+    # The route applies only when stated exactly in the plan header.
+    header = re.split(r'^## ', plan, maxsplit=1, flags=re.M)[0]
+    route_fields = re.findall(r'^\*\*Run route:\*\*\s*([^\n]*)$', header, re.M)
+    dev_only = route_fields == ['astrid-dev-only']
+    # A path is associated only if task metadata identifies one repository.
     aliases = {'app': 'astrid-app', 'pack': 'poms_packs', 'astrid-app': 'astrid-app',
                'astrid-runtime': 'astrid-runtime', 'astrid-agent': 'astrid-agent',
-               'poms_packs': 'poms_packs', 'astrid-dev': 'astrid-dev'}
+               'poms_packs': 'poms_packs', 'astrid-dev': 'astrid-dev',
+               'astrid-marketing': 'astrid-marketing'}
+    aliases.update({name.lower(): name for name in refs})
     task_cells = {}
     for line in tasks.splitlines():
         row = records.split_table_row(line)
         if line.strip().startswith('|') and len(row) >= 4:
             task_cells[row[0]] = row[3]
+    def task_repositories(task, cell):
+        # Quoted paths are not repository labels: src/app/ can belong to
+        # any repository. Task outcome and unquoted scope prose supply context.
+        prose = re.sub(r'`[^`]*`', '', task + ' ' + cell).lower()
+        return {v for k, v in aliases.items() if re.search(rf'(?<![\w/-]){re.escape(k)}(?![\w/-])', prose)}
+
     mapped = {}
+    # Reachability still needs checking when the only scope is uncheckable.
+    for task, cell in task_cells.items():
+        named = task_repositories(task, cell)
+        if len(named) == 1:
+            mapped.setdefault(next(iter(named)), [])
     for task, path in paths:
-        cell = task_cells.get(task, '')
-        prefix = cell.lower().strip()
-        named = {v for k, v in aliases.items() if re.search(rf'(?<![\w-]){re.escape(k)}(?![\w-])', prefix)}
-        repo = next(iter(named)) if len(named) == 1 else None
+        named = task_repositories(task, task_cells.get(task, ''))
+        repo = next(iter(named)) if len(named) == 1 else ('astrid-dev' if not named and dev_only else None)
         if repo is None:
             blockers.append(f'scope repository uncheckable: {task}: {path}')
         else:
             mapped.setdefault(repo, []).append((task, path))
 
     releases = []
+    tracked_releases = probe.git(root, 'ls-tree', '-r', '--name-only', 'refs/remotes/origin/main', '--', 'releases/')
+    if tracked_releases.returncode:
+        blockers.append('release placement on main cannot be enumerated')
+    else:
+        for name in tracked_releases.stdout.splitlines():
+            if re.fullmatch(r'releases/\d+\.md', name) and not (root / name).exists():
+                recorded = probe.git(root, 'show', f'refs/remotes/origin/main:{name}')
+                if recorded.returncode:
+                    blockers.append(f'{name}: deleted release record could not be checked')
+                else:
+                    old = records.release_brief(recorded.stdout, strict=False)
+                    if any(p['number'] == str(number) for p in old['plans']):
+                        blockers.append(f'{name}: main contains plan placement but working-tree record is missing')
     for release_file in sorted((root / 'releases').glob('[0-9]*.md')):
         brief = records.release_brief(release_file.read_text(), strict=False)
         member = [p for p in brief['plans'] if p['number'] == str(number)]
@@ -163,10 +191,6 @@ def run(root: Path, number: int, *, probe=None):
             recorded = probe.git(root, 'show', f'refs/remotes/origin/main:{relative}')
             if not live_verified or recorded.returncode or recorded.stdout != release_file.read_text():
                 blockers.append(f'{relative}: placement is not verified against live main; working-tree placement is provisional')
-    # The route is an exact header field, not a mention in plan prose or inputs.
-    header = re.split(r'^## ', plan, maxsplit=1, flags=re.M)[0]
-    route_fields = re.findall(r'^\*\*Run route:\*\*\s*([^\n]*)$', header, re.M)
-    dev_only = route_fields == ['astrid-dev-only']
     if route_fields and not dev_only:
         blockers.append('Run route header is unrecognized or duplicated')
     # ORS-3 integration: validate any selected non-Pending Run start with
