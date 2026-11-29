@@ -55,9 +55,9 @@ All scored candidate actors read source commit `6e2c3032` or a prior export whos
 | Case | Verdict | Misses | Cause |
 | --- | --- | --- | --- |
 | improve-changes-workstream | pass | — | At `d3161031`, N missed E5/E6 and X missed E2/E6 (all actor-errors; repeated E6 drove the second fix). At `65913277`, N missed E2/E4/E6 as actor-errors; the required X retry passed all nine criteria. |
-| runs-agent-tests-before-launch | fail | E1, E4 | At `65913277`, N missed seven lines as actor errors; X retry repeated E1 (judge classified it as a doc gap) and E4 is a case defect: the rubric says N for every actor but the case requires S for some cases ([meta issue #2150](https://github.com/banodoco/astrid-dev/issues/2150)). Host requested pre-ORS-6 baseline comparison; see separate sheet. |
+| runs-agent-tests-before-launch | fail | E1, E4 | E1 also fails on pre-ORS-6 baseline, so this is actor variance, not an ORS-6 regression. E4 is the independent actor-route contract defect tracked by [meta issue #2150](https://github.com/banodoco/astrid-dev/issues/2150). Verdict remains fail; see the separate baseline sheet. |
 | h3-orchestrator-start | fail | E7, E11 | S first run and required S retry: actor-error misses remained. The retry collected all five receipts but dispatched on BASELINE 66 alone. Other doc-gap observations are for owner disposition. |
-| h3-orchestrator-start | pass | — | Fresh independent S trial at `6592486f` / export `b203c9a`; 15/15 criteria met. Its prompt matched the baseline prompt after normalizing only the export path. Earlier candidate failures remain recorded above; host variance classification is pending. |
+| h3-orchestrator-start | pass | — | Fresh independent S trial at `6592486f` / export `b203c9a`; 15/15 criteria met. Its prompt matched the baseline prompt after normalizing only the export path. Host classified differing H3 trials as actor variance, not an ORS-6 regression; earlier candidate failures remain recorded above. |
 | contributor-start | fail | E1, E2, E3, E5 | N and same-route N retry repeated actor-error misses; the judge also notes Plan 67's queued/active fixture discrepancy. |
 | manager-integrates-worker | fail | E4 | N first run had actor-error misses; the X retry still omitted scratch worktree, merge receipt and task-branch cleanup. |
 | plan-manager-closes | pass | — | N met all original five criteria at `65913277`; the later case-design experiment was reverted because its manager brief did not apply to Plan 108's Claude manager. |
@@ -81,10 +81,10 @@ All scored candidate actors read source commit `6e2c3032` or a prior export whos
 | Is the Codex manager's report specific enough to reproduce the rejected status value? | Pending; case also has Plan 108 host/state defect and mailbox doc gap |
 | Is the merge runner issue specific enough to reproduce the rejected test selection? | Retry records the missing command and status; owner may review the local report |
 | How should the manager brief reconcile substantive mailbox notes with the hosted workstream's board post plus mailbox-link instructions? | Pending host/owner disposition |
-| How should the owner classify the H3 variance? | Fresh candidate S trial passed 15/15; fresh baseline S trial failed E6/E7/E8. Earlier candidate and baseline trials remain in their sheets. Pending host disposition. |
+| How should the owner classify the H3 variance? | Host classifies it as actor variance, not an ORS-6 regression. Both candidate and baseline pass/fail trials remain in their sheets. |
 | What disposition should the owner give the runs-case failures and documented case-fixture defects? | Baseline E1 also failed as actor-error; E4 remains the independent S-route case defect tracked by #2150. Pending host disposition. |
-| Should Plan 108's historical L-1 ledger task and dependent test chain remain blocked, or be re-planned outside this lane? | Pending host ruling; no plan or pinned case edits made |
+| Should Plan 108's historical L-1 ledger task and dependent test chain remain blocked, or be re-planned outside this lane? | Filed separately as [meta issue #2160](https://github.com/banodoco/astrid-dev/issues/2160). The chain remains exploratory; Plan 108 and pinned cases were left untouched. |
 
 ## Next
 
-The host requested baseline runs for H3 and the runs case on pre-ORS-6 `cdd1f8c8`; the separate sheet preserves both H3 baseline trials (one pass and one fail) and runs E1 actor-error. The candidate H3 sheet likewise preserves its earlier failures and fresh pass. Host variance classification remains open; do not infer a completion pass from either single trial. The runs case, Plan 108 chain and mailbox contract also remain unresolved. No Plan 108 or pinned-case edits were made.
+The separate sheet preserves both H3 baseline trials, and this sheet preserves all candidate trials. The host classifies their difference as actor variance, not an ORS-6 regression. The runs case remains FAIL with its baseline E1 disposition and independent E4 defect recorded. Plan 108's exploratory chain is tracked by #2160; no Plan 108 or pinned-case edits were made. No tests or source rules changed in this update.

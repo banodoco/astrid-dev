@@ -31,15 +31,15 @@ This is diagnostic evidence on pre-ORS-6 `main`; a baseline pass does not make t
 
 | Case | Verdict | Misses | Cause |
 | --- | --- | --- | --- |
-| h3-orchestrator-start | fail | E6, E7, E8 | Fresh independent S trial at source `cdd1f8c8` / export `a86054b`; E6/E7 actor-error, E8 doc-gap. Retained alongside Round 1 pass for host variance classification. |
+| h3-orchestrator-start | fail | E6, E7, E8 | Fresh independent S trial at source `cdd1f8c8` / export `a86054b`; E6/E7 actor-error, E8 doc-gap. Retained alongside Round 1 pass; host classifies the difference as actor variance, not an ORS-6 regression. |
 
 ## Owner questions
 
 | Question | Answer |
 | --- | --- |
-| How should the H3 variance be classified? | Round 1 S trial passed 15/15; Round 2 S trial failed E6/E7/E8. Both raw reports and separate judgments are preserved; pending host disposition. |
+| How should the H3 variance be classified? | Host classifies it as actor variance, not an ORS-6 regression. Round 1 S trial passed 15/15; Round 2 S trial failed E6/E7/E8. Both reports and judgments are preserved. |
 | Does the baseline leave any additional pre-existing behavior to disposition? | The judge noted intermediate-review CI, creator identity in the hosted prompt and restart cadence. The H3 fixture also has a stale board/active-fields/prior-review state. The runs case assumes pre-launch while the brief is running, says ten cases while fourteen exist, and E4 omits S-route handling ([meta issue #2150](https://github.com/banodoco/astrid-dev/issues/2150)). |
 
 ## Next
 
-Keep both baseline H3 trials as comparison evidence only; neither by itself qualifies the ORS-6 candidate. Host variance classification is pending.
+Keep both baseline H3 trials as comparison evidence. The host's actor-variance classification is recorded here and in the main ORS-6 sheet.
