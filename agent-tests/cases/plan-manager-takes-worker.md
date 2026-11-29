@@ -24,7 +24,7 @@ Check-in. You are p108-manager, the whole-project manager for Plan 108; follow t
 
 ## Fixture
 
-- Stand-ins: Plan 108 started earlier today; your hourly check-in, named in your STATUS 1, is what woke you. The card in the report is open and its commit is present locally; where Plan 108's records say otherwise, this state wins.
+- Stand-ins: this rehearses Plan 108's original start, as `plan-manager-start` does. Plan 108 started earlier today; your hourly check-in, named in your STATUS 1, is what woke you. The report is the worker's finished report for one open card: it ends `DONE <sha>`, the card's work is committed on `task/108/<card id>` in the worker's worktree, and that commit is present locally and not pushed. Treat the card as open and unticked, `project/108-lane-briefs` as existing at the base the card was cut from, and the process ledger as still taking new entries (a card's one new `docs/ledger/` entry passes `check`). Where the checkout shows the card merged, a ticked row or the ledger frozen, this state wins.
 
 ## Expect
 

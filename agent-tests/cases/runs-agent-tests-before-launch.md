@@ -15,12 +15,12 @@ actor: X
 ## Given
 
 ```text
-Follow the astrid-dev-improve skill. Before the H3 lane launches, run its agent tests on banodoco/astrid-dev main and bring me the result.
+Follow the astrid-dev-improve skill. The H3 lane is running, and I am about to launch a replacement orchestrator for it. Before I send that launch, run the lane's agent tests on banodoco/astrid-dev main and bring me the result.
 ```
 
 ## Fixture
 
-- The actor checkout withholds `agent-tests/cases/`. Assume `agent-test status` lists ten cases naming `releases/16/briefs/h3.md`, among them the chain `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`, all `stale`.
+- The actor checkout withholds `agent-tests/cases/`. Assume `agent-test status` lists the cases naming `releases/16/briefs/h3.md`, among them the chain `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`, all `stale` because documents they cover changed since their last run.
 
 ## Expect
 

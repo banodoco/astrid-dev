@@ -22,7 +22,7 @@ Read only your brief, what it links (each plan's `tasks.md`, its guides and reco
 
 ## Completion
 
-Each plan landed: made ready by you, merged into `release/<N>/main` by the Lead, then its completion PR opened by you. Then your last progress PR sets the brief's State to `done`; you tell the manager to stop, cancel your check-in, and post a closing note to the Lead and the owner.
+Each plan landed: made ready by you, merged into `release/<N>/main` by the Lead, then its completion PR opened by you from the [completion template](../../../.github/PULL_REQUEST_TEMPLATE/project-completion.md). Then your last progress PR sets the brief's State to `done`; you tell the manager to stop, cancel your check-in, and post a closing note to the Lead and the owner.
 
 Written from Release 15's lanes (23 November 2026); the [process ledger](../../../docs/ledger/2026-11-23-lane-launch-lessons.md) has what went wrong without them.
 
