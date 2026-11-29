@@ -560,11 +560,11 @@ def run(root: Path, number: int, *, probe=None):
                     continue
                 content = probe.git(root, 'show', f'{main_sha}:{lane_path}')
                 if content.returncode:
-                    warnings.append(f'{lane_path}: lane membership not checked in origin/main')
+                    blockers.append(f'origin/main lane membership cannot be verified: {lane_path} could not be read')
                 else:
                     lane_sources.add((lane_path, content.stdout))
         else:
-            warnings.append('origin/main lane briefs could not be listed; lane membership may be incomplete')
+            blockers.append('origin/main lane membership cannot be verified: lane briefs could not be listed')
     # Also include local additions and edits: prepare runs against the user's
     # working tree, whose uncommitted lane state must remain visible.
     for path in sorted((root / 'releases').glob('*/briefs/*.md')):
@@ -625,7 +625,10 @@ def run(root: Path, number: int, *, probe=None):
             except (OSError, UnicodeError) as exc:
                 warnings.append(f'{task_path}: overlap not checked: {exc}')
         plan_observations.add((plan_path, plan_text, task_text))
-    for other_plan_path, other_plan_text, other_tasks_text in sorted(plan_observations):
+    for other_plan_path, other_plan_text, other_tasks_text in sorted(
+        plan_observations,
+        key=lambda item: (item[0], item[1], item[2] is not None, item[2] or ''),
+    ):
         if other_plan_path == relpaths[0]:
             continue
         try:

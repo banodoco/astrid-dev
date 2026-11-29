@@ -575,6 +575,61 @@ https://github.com/example/astrid-app/tree/main/src/a.ts
         out = capsys.readouterr().out
         assert 'possible overlap 124-other B: src/a.ts / src/a.ts' in out
         assert 'lane releases/17/briefs/lane.md includes overlapping [Plan 124]' in out
+    def test_live_main_active_plan_tasks_survive_local_task_deletion(self):
+        ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+        other = tmp_path / 'plans/124-other'
+        other.mkdir(parents=True)
+        (other / 'plan.md').write_text('**Project:** Other\n**Goal:** Test\n**Status:** active\n**Owner:** Test\n**Estimate:** 1 day\n**Waiting on:** None\n')
+        tasks = other / 'tasks.md'
+        tasks.write_text('| Task | Scope | Route |\n| --- | --- | --- |\n| B | App `src/a.ts` | N |\n')
+        git(tmp_path, 'add', '.')
+        git(tmp_path, 'commit', '-m', 'add active plan and tasks')
+        git(tmp_path, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+        tasks.unlink()
+
+        assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 0
+        assert 'possible overlap 124-other B: src/a.ts / src/a.ts' in capsys.readouterr().out
+    def test_lane_main_source_failures_block_readiness(self):
+        ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+        lane = tmp_path / 'releases/17/briefs/lane.md'
+        lane.parent.mkdir(parents=True)
+        lane.write_text('''# Lane
+
+**Lane:** sample
+**Releases:** 17
+**State:** running
+**Go:** given
+**Orchestrator:** test
+**Reviewer:** test
+**Board:** test
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [Plan 123](../../../plans/123-example/plan.md) | 17 | queued | test |
+''')
+        git(tmp_path, 'add', '.')
+        git(tmp_path, 'commit', '-m', 'add running lane')
+        live_main = git(tmp_path, 'rev-parse', 'HEAD')
+        git(tmp_path, 'update-ref', 'refs/remotes/origin/main', live_main)
+
+        class LaneSourceFailure(RecordingRemote):
+            failure = 'listing'
+
+            def git(self, cwd, *args):
+                if self.failure == 'listing' and args[0] == 'ls-tree' and args[-1] == 'releases':
+                    return subprocess.CompletedProcess(args, 1, '', 'injected ls-tree failure')
+                if self.failure == 'show' and args[0] == 'show' and args[-1].endswith('/briefs/lane.md'):
+                    return subprocess.CompletedProcess(args, 1, '', 'injected show failure')
+                return super().git(cwd, *args)
+
+        for failure in ('listing', 'show'):
+            probe = LaneSourceFailure(tmp_path)
+            probe.live_main = live_main
+            probe.failure = failure
+            assert run(tmp_path, 123, probe=probe) == 1
+            assert 'origin/main lane membership cannot be verified' in capsys.readouterr().out
     def test_dev_only_and_task_outcome_repository_context(self):
         folder = fixture(tmp_path)
         (folder / 'plan.md').write_text('**Status:** queued\n**Run route:** astrid-dev-only\n')
