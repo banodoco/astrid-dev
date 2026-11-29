@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** The owner asked, on 29 November 2026 in the session that wrote this pack, for the following:
+**Scope decision:** Accepted — the owner asked, on 29 November 2026 in [the session that wrote this pack](https://claude.ai/code/session_011EzfVz1fxxQPePJoDyr17s), for the following:
 - a wave-based way to fix bugs and frictions, with a test for each, managed a few at a time;
 - a triage step that tells fixes from symptoms of deeper problems;
 - the result to go into Release 16, prepared but not started ("you're not to execute this just yet").
@@ -28,7 +28,7 @@ Rejected alternatives:
 - a plain issue list, which has no check, no waves and no cause routing;
 - extending the loop template, whose tasks are discovered rather than known, with a different stop rule.
 
-**Challenge:** An independent high-judgment critique of the first draft (29 November 2026) found five problems:
+**Challenge:** Reviewed — [an independent high-judgment critique](./evidence/critique-2026-11-29.md) of the first draft (29 November 2026) found five problems:
 - a contradiction in how fixes land;
 - no freeze rule;
 - rules copied into every pack instead of having one home;
@@ -46,27 +46,16 @@ All five were accepted and fixed: the rules moved into the sweep workstream, tri
 
 **Run start:**
 
-- **Go:** the owner, 29 November 2026, in Claude session `session_011EzfVz1fxxQPePJoDyr17s`. They said "we should merge all the stuff we have done onto [the plan branch] … add everything we've already done into this plan as already done tasks … go through that process … where they basically validate the fixes", and that the plan is included in Release 16.
-- **Covers:**
-  - cutting `release/16/plan-112`;
-  - recording the already-done fixes as board items, each with its symptom, cause and fixed-check;
-  - wave 1, which validates those fixes red then green, including whether FFmpeg can be the default renderer.
+- **Go:** the owner, 29 November 2026, in Claude session `session_011EzfVz1fxxQPePJoDyr17s`: "we should merge all the stuff we have done onto [the plan branch] … add everything we've already done into this plan as already done tasks … go through that process … where they basically validate the fixes", with the plan included in Release 16.
+- **Covers:** cutting `release/16/plan-112`; recording the already-done fixes as board items, each with symptom, cause and fixed-check; wave 1, which validates them red then green, including FFmpeg as the default renderer (I17) and the restart deadlock (I18).
 - **Plan SHA:** the astrid-dev commit that records this line.
-- **Accountable:** `session_011EzfVz1fxxQPePJoDyr17s`, the manager, on route S, in auto permission mode. It is the session that did the work and knows its evidence.
-- **Workers:** Codex workers, escalating Luna → Terra → Sol → Astra as the [sweep workstream](../../agent/roles/manager/sweep.md#escalate-dont-repeat) says, with Claude subagents where Codex cannot run. The owner allowed Codex full access, `-s danger-full-access`, for this run on 29 November 2026 ("they give you permission to give Codex full access as well"). That lets Codex restart the scratch Runtime and profile every level of a render.
-- **Release and landing:**
-  - astrid-agent, astrid-runtime and astrid-app: `release/16/plan-112`, cut from `release/16/main`, with task branches `task/112/<id>`;
-  - astrid-dev: this pack's progress on the session branch until its scope PR.
-- **May do alone:**
-  - cut and push the plan and task branches;
-  - merge a task after its proof passes on the merged tree;
-  - record waves and attempts on the board.
-- **Needs the owner:**
-  - opening the plan PRs into `release/16/main`, which the Release 16 Lead merges;
-  - filing the cause notes;
-  - waves after wave 1.
+- **Accountable:** `session_011EzfVz1fxxQPePJoDyr17s`, the manager, on route S in auto permission mode; it did the work and holds its evidence.
+- **Workers:** Codex, escalating Luna → Terra → Sol → Astra per the [sweep workstream](../../agent/roles/manager/sweep.md#escalate-dont-repeat), with Claude subagents where Codex cannot run. The owner allowed Codex full access (`-s danger-full-access`) for this run on 29 November 2026.
+- **Release and landing:** astrid-agent, astrid-runtime and astrid-app land on `release/16/plan-112`, cut from `release/16/main`, with task branches `task/112/<id>`; the plan branch lands once in `release/16/main` by the plan PR (D2); astrid-dev lands by pull request to `main`.
+- **May do alone:** cut and push the plan and task branches; merge a task after its proof passes on the merged tree; record waves and attempts on the board.
+- **Needs the owner:** opening the plan PRs into `release/16/main`, which the Release 16 Lead merges; filing the cause notes; waves after wave 1.
 - **Advisor:** none.
-- **Check-ins:** none. The session reports in its own conversation.
+- **Check-ins:** none; the session reports in its own conversation.
 
 ## Owner decisions
 
