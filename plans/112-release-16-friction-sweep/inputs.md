@@ -72,11 +72,7 @@ All five were accepted and fixed: the rules moved into the sweep workstream, tri
 
 D1. **Release placement.** Decided on 29 November 2026: Release 16. The owner said "This should go into release 16". The [brief](../../releases/16.md) lists this plan. It does not gate qualification. At the freeze (Thursday 3 December 2026, 09:00 Europe/Berlin), dispatch stops and open items move to Release 17, the hardening release.
 
-D2. **Landing route.** The options:
-- **(a)** The waves land in batches on `release/16/plan-112`, which is where they are verified together. The plan branch lands once in `release/16/main` before the freeze, by release steps 5–6.
-- **(b)** Each item gets its own `fix #<issue>` branch and row, re-proved on the combined tree.
-
-Recommendation: (a). It reuses the plan rows already in the brief, and it is the only option where waves are verified together.
+D2. **Landing route.** Decided on 29 November 2026, as option (a). The owner said: "We should have a branch for this kind of specific project … and then once this whole project is done, that's when we should merge back to release 16 main." Waves land in batches on `release/16/plan-112`, which is where they are verified together. The plan branch lands once in `release/16/main`, by release steps 5–6. Option (b), per-item fix branches, is not used.
 
 D3. **Owner.** Who is accountable for running this sweep: the Release 16 Lead, or a named manager. Pending.
 

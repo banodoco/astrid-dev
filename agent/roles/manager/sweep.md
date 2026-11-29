@@ -56,6 +56,13 @@ Each attempt leaves a record the next one starts from. An item that takes more t
 - **Layered.** Each change moved the check further, and the layers stack in one order. Split the item into ordered sub-items (`I17a`, `I17b`, …). Each has its own check and lands in order, and the parent's check stays as the target.
 - **A cause.** The changes do not converge: fixing one place moves the failure somewhere else, or the same fact turns out to be decided in several places. Stop escalating, and send the item to triage as a cause note with the attempt record as its evidence.
 
+**Now, later, or a plan of its own.** A new sub-item or cause needs a decision about when it happens. Record the decision and its reason in the attempt record:
+- **Now:** it blocks the item's check, the evidence to fix it is fresh, and it fits in the sweep's time before the freeze.
+- **Later:** it does not block the check, or it waits on another plan. File it, with its evidence, as an issue in the next release.
+- **Its own plan:** it needs its own outcome, budget and stages. A sign is that profiling shows the time is spread across many repeated small costs, not one fault; [Plan 54](../../../plans/54-warm-latency/plan.md) is the model. Use [Plan](../../shared/workstreams/plan.md) for it, with the attempt record as its evidence.
+
+**Measure overhead before fixing it.** Take a stage-by-stage trace of the whole user action, from the command to the result, and count the repeated work in each stage: reads, hashes, copies, probes and round trips. Use the [measurement workstream](../../shared/workstreams/measurement.md) for clean timings. Fix the largest stage first, with a CPU or count proof as Plan 54 does.
+
 The manager writes or checks each section from the worker's report and the check output. The next attempt's brief includes the whole file verbatim, and tells the worker to start from **Next** and not to retry anything under **Ruled out**. The board's Attempts table indexes the record: one row per attempt, linking its section.
 
 ## The wave
