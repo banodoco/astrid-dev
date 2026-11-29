@@ -65,6 +65,7 @@ Plans tag each task with its route, and execution uses that same tag. Normally *
 
 **What each level decides.** Decide at the lowest level that owns the question, and record it; send up only what is above you.
 
+<!-- block-source:who-decides:start -->
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
@@ -73,6 +74,7 @@ Plans tag each task with its route, and execution uses that same tag. Normally *
 | The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
+<!-- block-source:who-decides:end -->
 
 **It is recorded where everyone can read it, once:** the `Run start` line in the plan's [`inputs.md`](../../templates/project/inputs.md) follows the field contract there. In a lane, `Run start` is a pointer to the lane brief, and the brief holds the rest. The Lead writes the brief and each plan's pointer in one PR, and records the owner's go in the brief's `**Go:**` before the launch. The orchestrator never writes `Run start`. Outside a lane, the session preparing the run writes it with the owner's go, in the owner's words.
 
@@ -129,7 +131,7 @@ When work proceeds without the owner (for example, a contributor or agent helpin
 
 Locally, run only explicitly scoped, feature-focused test runs; never broad, auto-discovered, repository-wide, full affected, or opt-in suites. The full relevant suite runs on hosted CI, only at the moments the [table below](#when-a-test-run-is-load-bearing) names ([how](workstreams/green.md#using-github-actions)). Pure planning and research do not execute product checks unless specifically requested. Editing planning documents or check code still requires the appropriate local documentation validators and focused unit tests before submitting a PR; that validation is not permission to execute product tests. Use a documented narrow command/selector grounded in the current repository and task; do not invent test names, selectors, or commands.
 
-Record each proof's exact command, candidate SHA/tree, relevant inputs/environment, actual inner command status and diagnostic output, result, and limitations. Judge the inner build/test/install command, not a wrapper's transport status. Interpret statuses such as 125 or 127 only according to the runner and command's documented semantics; they are not universal meanings. Use `PASS`, `FAIL`, `RETRYING` (infrastructure retry in progress), and `NO-RESULT` (missing evidence). A pass applies only to the exact candidate and inputs it names.
+Record each proof's exact command, candidate SHA/tree, relevant inputs/environment, actual inner command status and diagnostic output, result, and limitations. Judge the inner build/test/install command, not a wrapper's transport status. Interpret statuses such as 125 or 127 only according to the runner and command's documented semantics; they are not universal meanings. Use `PASS`, `FAIL`, `RETRYING` (infrastructure retry in progress), and `NO-RESULT` (missing evidence). A pass applies only to the exact candidate and inputs it names. A `tasks.md` Progress cell that reports a CI result names the run id and the ids that failed or newly failed, never only "passed" or "all green": a summary can overstate, an id list can be checked.
 
 Preserve the initial failure and its exact command/candidate. If a check fails, repair its in-scope cause and rerun that same actual failing check on the repaired candidate. Keep product failures distinct from infrastructure failures. Transient capacity, readiness, network, eviction, or missing-result failures may be retried with the same inputs; invalid requests must be corrected. After two failures with the same signature, do not run unchanged again: first change or diagnose the cause, fixture, environment, or input. Do not mask a failure, replace it with a broader check, or claim an unrun check passed.
 

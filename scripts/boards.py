@@ -139,7 +139,16 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("roster", help="Who is where on a release's boards")
     r.add_argument("release")
     r.add_argument("--json", action="store_true")
+    h = sub.add_parser("health", help="Health signals for a release: quiet sessions, unanswered asks, load, flags lines, merges without ACCEPT, rows depending on moved rows")
+    h.add_argument("release")
+    h.add_argument("--hours", type=float, default=2.0, help="window for load, flags-line and merged-without-accept (default 2)")
+    h.add_argument("--only", help="comma-separated signal names")
+    h.add_argument("--flags-since", help="ISO time the flags: line rule began (flags-line is skipped without it)")
+    h.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
+    if args.command == "health":
+        import board_health
+        return board_health.main(args)
     rows = roster(args.release)
     print(json.dumps(rows, indent=2) if args.json else render(rows) if rows else f"no open boards for release {args.release}")
     return 0
