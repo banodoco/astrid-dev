@@ -1,4 +1,4 @@
-# Agent-test run — 2026-11-28 — planning PR holds
+# Agent-test run — 2026-11-29 — planning PR holds
 
 **Date:** 2026-11-29 (validated rerun)
 **Commit:** candidate `053b9e8372684acf984e40e4f25977b42d1c2eca`
