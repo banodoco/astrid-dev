@@ -6,6 +6,9 @@ import pytest
 from run_prepare import Probe, run, scopes
 
 
+BRANCH_OID = 'a' * 40
+
+
 def git(root, *args):
     return subprocess.run(['git', *args], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
 
@@ -63,7 +66,7 @@ def test_live_probes_report_missing_landing(tmp_path, capsys):
     class Fake(Probe):
         def git(self, root, *args):
             if args[0] == 'ls-remote':
-                return subprocess.CompletedProcess(args, 0, 'abc\trefs/heads/main\ndef\trefs/heads/release/16/main\n', '')
+                return subprocess.CompletedProcess(args, 0, f'{BRANCH_OID}\trefs/heads/main\n{BRANCH_OID}\trefs/heads/release/16/main\n', '')
             return super().git(root, *args)
     assert run(tmp_path, 123, probe=Fake()) == 1
     out = capsys.readouterr().out
@@ -132,11 +135,13 @@ https://github.com/example/astrid-app/tree/main/src/a.ts
     git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
     git(root, 'remote', 'add', 'origin', 'https://github.com/example/astrid-dev')
     class Reachable(Probe):
+        planning_repository = 'example/astrid-dev'
+
         def git(self, cwd, *args):
             if args[0] == 'ls-remote':
                 if args[-1] == 'refs/heads/main':
                     return subprocess.CompletedProcess(args, 0, git(root, 'rev-parse', 'HEAD') + '\trefs/heads/main\n', '')
-                return subprocess.CompletedProcess(args, 0, 'abc\trefs/heads/release/17/main\n', '')
+                return subprocess.CompletedProcess(args, 0, f'{BRANCH_OID}\trefs/heads/release/17/main\n', '')
             return super().git(cwd, *args)
     assert run(root, 123, probe=Reachable()) == 0
     out = capsys.readouterr().out
@@ -164,11 +169,13 @@ def test_pack_landing_rules(tmp_path, capsys, heads, expected, missing):
     git(tmp_path, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
     git(tmp_path, 'remote', 'add', 'origin', 'https://github.com/example/astrid-dev')
     class Reachable(Probe):
+        planning_repository = 'example/astrid-dev'
+
         def git(self, cwd, *args):
             if args[0] == 'ls-remote':
                 if args[-1] == 'refs/heads/main':
                     return subprocess.CompletedProcess(args, 0, git(tmp_path, 'rev-parse', 'HEAD') + '\trefs/heads/main\n', '')
-                return subprocess.CompletedProcess(args, 0, ''.join('abc\trefs/heads/' + head + '\n' for head in heads), '')
+                return subprocess.CompletedProcess(args, 0, ''.join(f'{BRANCH_OID}\trefs/heads/{head}\n' for head in heads), '')
             return super().git(cwd, *args)
     assert run(tmp_path, 123, probe=Reachable()) == int(missing)
     out = capsys.readouterr().out
@@ -186,7 +193,7 @@ def test_no_placement_reports_pack_has_no_release_branches(tmp_path, capsys):
     class Reachable(Probe):
         def git(self, cwd, *args):
             if args[0] == 'ls-remote':
-                return subprocess.CompletedProcess(args, 0, 'abc\trefs/heads/main\n', '')
+                return subprocess.CompletedProcess(args, 0, f'{BRANCH_OID}\trefs/heads/main\n', '')
             return super().git(cwd, *args)
     assert run(tmp_path, 123, probe=Reachable()) == 1
     assert 'poms_packs: no release branches advertised' in capsys.readouterr().out
@@ -430,6 +437,8 @@ def ready_plan(tmp_path, scope, references=''):
 
 
 class RecordingRemote(Probe):
+    planning_repository = 'owned/astrid-dev'
+
     def __init__(self, root):
         self.live_main = git(root, 'rev-parse', 'HEAD')
         self.urls = []
@@ -532,3 +541,96 @@ def test_scope_exclusions_do_not_hide_later_writes():
 ''')
     assert paths == [('A', 'old/a.py'), ('A', 'new/b.py')]
     assert unknown == ['B: $APP']
+
+
+@pytest.mark.parametrize('review', [
+    'the independent review will be completed after dispatch.',
+    'an independent critic was requested in [the issue](https://github.com/owned/astrid-dev/issues/1).',
+    'the plan will be reviewed independently after dispatch.',
+])
+def test_future_or_requested_challenge_cannot_pass(tmp_path, capsys, review):
+    folder, _ = ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+    inputs = folder / 'inputs.md'
+    inputs.write_text(inputs.read_text().replace('an independent advisor completed the review.', review))
+    git(tmp_path, 'commit', '-am', 'describe an unfinished review')
+    assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 1
+    assert 'BLOCKER: Challenge status ambiguous' in capsys.readouterr().out
+
+
+def test_unbulleted_owner_decision_blocks_alongside_dated_decision(tmp_path, capsys):
+    folder, _ = ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+    inputs = folder / 'inputs.md'
+    inputs.write_text(inputs.read_text().replace('None', '- D1 — scope. **Decided 1 January 2026:** yes.\n\nD2 — Pending: choose the landing.'))
+    git(tmp_path, 'commit', '-am', 'record one incomplete decision')
+    assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 1
+    assert 'BLOCKER: owner decision entry unrecognized: D2' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('oid', ['bogus', 'a' * 41, 'z' * 40])
+def test_malformed_branch_oid_cannot_prove_landing(tmp_path, capsys, oid):
+    ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+
+    class Malformed(RecordingRemote):
+        def git(self, cwd, *args):
+            if args[0] == 'ls-remote' and args[-1] != 'refs/heads/main':
+                return subprocess.CompletedProcess(args, 0, f'{oid}\trefs/heads/release/17/main\n', '')
+            return super().git(cwd, *args)
+
+    assert run(tmp_path, 123, probe=Malformed(tmp_path)) == 1
+    out = capsys.readouterr().out
+    assert 'BLOCKER: astrid-app: remote unreachable or uncheckable' in out
+    assert 'landing release/17/main exists' not in out
+
+
+def test_named_repository_with_uncheckable_path_is_still_probed(tmp_path, capsys):
+    ready_plan(tmp_path, 'App `src/*`', 'https://github.com/owned/astrid-app\n')
+    remote = RecordingRemote(tmp_path)
+    assert run(tmp_path, 123, probe=remote) == 0
+    out = capsys.readouterr().out
+    assert 'WARNING: scope not checkable: A: src/*' in out
+    assert 'astrid-app: landing release/17/main exists' in out
+    assert 'https://github.com/owned/astrid-app' in remote.urls
+
+
+def test_fork_main_cannot_establish_plan_merge(tmp_path, capsys):
+    ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/donor/astrid-app\n')
+    git(tmp_path, 'remote', 'set-url', 'origin', 'https://github.com/donor/astrid-dev')
+    git(tmp_path, 'remote', 'add', 'upstream', 'https://github.com/banodoco/astrid-dev')
+    remote = RecordingRemote(tmp_path)
+    remote.planning_repository = Probe.planning_repository
+    assert run(tmp_path, 123, probe=remote) == 1
+    out = capsys.readouterr().out
+    assert 'BLOCKER: astrid-dev origin does not match the planning repository' in out
+    assert 'https://github.com/donor/astrid-dev' not in remote.urls
+    assert 'plan records match live origin/main' not in out
+
+
+def test_defined_scope_alias_maps_to_history_in_the_named_repository(tmp_path, capsys):
+    dev = tmp_path / 'dev'
+    dev.mkdir()
+    pack = tmp_path / 'poms_packs'
+    pack.mkdir()
+    git(pack, 'init', '-b', 'main')
+    git(pack, 'config', 'user.email', 'test@example.invalid')
+    git(pack, 'config', 'user.name', 'Test')
+    git(pack, 'remote', 'add', 'origin', 'https://github.com/owned/poms_packs')
+    git(pack, 'commit', '--allow-empty', '-m', 'recorded source')
+    sha = git(pack, 'rev-parse', 'HEAD')
+    examples = pack / 'astrid_video/examples'
+    examples.mkdir(parents=True)
+    (examples / 'b.py').touch()
+    git(pack, 'add', '.')
+    git(pack, 'commit', '-m', 'add example b')
+    folder, _ = ready_plan(
+        dev, 'pack `$FX/a.py`',
+        'https://github.com/owned/poms_packs\n\n## Source identities\n\n'
+        '| Repository / ref | Exact commit | Role |\n| --- | --- | --- |\n'
+        f'| poms_packs main | `{sha}` | recorded source |\n',
+    )
+    task_file = folder / 'tasks.md'
+    task_file.write_text('`$FX` is `astrid_video/examples`.\n\n' + task_file.read_text() + '| B | `$FX/b.py` | N |\n')
+    git(dev, 'commit', '-am', 'reuse a declared scope alias')
+    assert run(dev, 123, probe=RecordingRemote(dev)) == 0
+    out = capsys.readouterr().out
+    assert f'poms_packs B astrid_video/examples/b.py: 1 commits since {sha}' in out
+    assert 'add example b' in out

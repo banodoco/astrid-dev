@@ -20,9 +20,13 @@ GITHUB_REFERENCE = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?
 REPOSITORY_ID = re.compile(r'(?<![\w./-])([\w.-]+/[\w.-]+)(?![\w./-])')
 SCOPE_REPOSITORY_ID = re.compile(r'(?:^|;)\s*`?([\w.-]+/[\w.-]+)`?(?=\s*:|\s+`)')
 CODE = re.compile(r'`([^`]+)`')
+REMOTE_HEAD = re.compile(r'([0-9a-f]{40}|[0-9a-f]{64})\trefs/heads/(\S+)', re.I)
+SCOPE_VARIABLE = re.compile(r'`(\$[A-Z][A-Z0-9_]*)/')
 
 
 class Probe:
+    planning_repository = 'banodoco/astrid-dev'
+
     def git(self, root, *args):
         try:
             return subprocess.run(['git', *args], cwd=root, text=True, capture_output=True,
@@ -61,8 +65,18 @@ def scope_cells(text):
     return cells, unknown
 
 
-def scope_paths(cells, full_ids=()):
-    found, unknown = [], []
+def scope_variables(text):
+    preamble = re.split(r'^[ \t]*\|', text, maxsplit=1, flags=re.M)[0]
+    definitions = {}
+    for name, path in re.findall(r'`(\$[A-Z][A-Z0-9_]*)` is `([\w.-]+(?:/[\w.-]+)+/?)`', preamble):
+        if not any(part in ('.', '..') for part in path.split('/')):
+            definitions.setdefault(name, set()).add(path.rstrip('/'))
+    return {name: next(iter(paths)) for name, paths in definitions.items() if len(paths) == 1}
+
+
+def scope_paths(cells, full_ids=(), variables=None):
+    found, unknown, expansions = [], [], {}
+    variables = variables or {}
     for task, cell in cells:
         values = []
         for value in CODE.findall(cell):
@@ -72,28 +86,44 @@ def scope_paths(cells, full_ids=()):
             if '/' in value or value.startswith('$') or re.fullmatch(r'(?:\.?[\w-][\w.-]*\.\w+|[A-Z][A-Z0-9_-]+|Makefile|Dockerfile)', value):
                 values.append(value)
         if not values:
-            unknown.append(f'{task}: {cell}')
-        for value in values:
+            unknown.append((task, cell))
+        for original in values:
+            prefix, _, rest = original.partition('/')
+            value = variables[prefix] + '/' + rest if prefix in variables and rest else original
             brace = re.fullmatch(r'([^{}]*)\{([^{}]+)\}([^{}]*)', value)
             paths = [brace[1] + part + brace[3] for part in brace[2].split(',')] if brace else [value]
             for path in paths:
                 if re.search(r'[$*?<>\[\]{}\\\s]', path) or path.startswith(('/', '-')) or any(part in {'.', '..'} for part in path.split('/')):
-                    unknown.append(f'{task}: {path}')
+                    unknown.append((task, original if original != value else path))
                 else:
                     found.append((task, path))
-    return found, unknown
+                    if original != value:
+                        expansions[task, path] = original
+    return found, unknown, expansions
 
 
 def scopes(text):
     """Return concrete paths and unresolved expressions for overlap checking."""
     cells, errors = scope_cells(text)
-    paths, unknown = scope_paths(cells)
-    return paths, errors + unknown
+    paths, unknown, _ = scope_paths(cells, variables=scope_variables(text))
+    return paths, errors + [f'{task}: {value}' for task, value in unknown]
 
 
 def github_identity(url):
     match = GITHUB_REMOTE.fullmatch(url.strip())
     return match[1].casefold() if match else None
+
+
+def remote_heads(result):
+    if result is None or result.returncode:
+        return None
+    heads = {}
+    for line in result.stdout.splitlines():
+        match = REMOTE_HEAD.fullmatch(line)
+        if not match or match[2] in heads:
+            return None
+        heads[match[2]] = match[1].lower()
+    return heads
 
 
 def task_repositories(task, cell, aliases, full_ids):
@@ -128,24 +158,26 @@ def challenge_status(inputs):
     unfinished = re.search(
         r'\b(?:pending|outstanding|self[- ]review|await(?:ing|s)?|'
         r'(?:still|yet to) (?:need\w*|require\w*|await\w*|obtain\w*|review|take place|run|happen)|'
-        r'not (?:yet |the required )?(?:independent|complete(?:d)?|done|obtained|recorded|happened)|'
+        r'not (?:yet |the required )?(?:independent|complete(?:d)?|done|obtained|recorded|reviewed|happened)|'
         r'(?:no|next:)\s+(?:\w+\s+){0,3}independent (?:review|critique)|'
-        r'independent (?:review|critique)[^.?!]*(?:\brequired|\bscheduled|\bto be (?:done|run|obtained)|\bwill (?:run|happen|take place)))\b',
+        r'independent (?:review|critique)[^.?!]*(?:\brequired|\bscheduled|\bto be (?:done|run|obtained)|\bwill (?:run|happen|take place|be completed)))\b',
         text, re.I,
     )
     if unfinished:
         return summary, 'Challenge status ambiguous: ' + summary
     if status[1].casefold() == 'not needed':
         return summary, None
-    # The planning check uses a source reference for Reviewed; explicit
-    # completion in the plan itself also makes the status observable here.
-    documented = re.search(r'https?://\S+|\]\((?:\.?\.?/)[^)]+\)|\b[0-9a-f]{40}\b', text, re.I)
+    # Links can point to requests or scheduled reviews. Require an affirmative
+    # statement of completed independent review in the field itself.
+    completion = ' '.join((status[2] + details).split())
     completed = re.search(
-        r'\bindependent(?:ly)?\b[^.!?]*(?:\b(?:completed|recorded|conducted|checked|reviewed|found|held|returned)\b)',
-        text, re.I,
+        r'\bindependent (?:\w+(?:-\w+)? ){0,3}(?:'
+        r'(?:review|critique) (?:(?:was|has been) )?(?:completed|recorded|conducted|held|found|returned)|'
+        r'(?:critic|advisor|reviewer|agent) (?:checked|reviewed|verified|(?:completed|conducted|returned) (?:the |a |its )?(?:review|critique|findings))'
+        r')\b|(?:^|\b(?:was|has been) )reviewed independently\b',
+        completion, re.I,
     )
-    reviewed_source = documented and re.search(r'\b(?:advisor|critic|critique|review\w*|fresh (?:agent|session))\b', status[2] + details, re.I)
-    if not completed and not (status[1].casefold() == 'reviewed' and reviewed_source):
+    if not completed:
         return summary, 'Challenge status ambiguous: independent review not documented'
     return summary, None
 
@@ -235,17 +267,22 @@ def run(root: Path, number: int, *, probe=None):
     main_sha = main.stdout.strip() if not main.returncode else None
     origin = probe.git(root, 'remote', 'get-url', 'origin')
     origin_url = origin.stdout.strip() if not origin.returncode else ''
+    if origin_url and github_identity(origin_url) != probe.planning_repository:
+        blockers.append(f'astrid-dev origin does not match the planning repository {probe.planning_repository}')
+        origin_url = ''
+        main_sha = None
     live_main = probe.git(root, 'ls-remote', '--heads', origin_url, 'refs/heads/main') if origin_url else None
-    advertised = re.fullmatch(r'([0-9a-f]{40,64})\s+refs/heads/main', live_main.stdout.strip()) if live_main and not live_main.returncode else None
-    if advertised and main_sha != advertised[1]:
-        available = probe.git(root, 'cat-file', '-e', f'{advertised[1]}^{{commit}}')
+    planning_heads = remote_heads(live_main)
+    advertised = planning_heads['main'] if planning_heads and set(planning_heads) == {'main'} else None
+    if advertised and main_sha != advertised:
+        available = probe.git(root, 'cat-file', '-e', f'{advertised}^{{commit}}')
         if not available.returncode:
-            main_sha = advertised[1]
-    live_verified = bool(advertised and main_sha == advertised[1])
+            main_sha = advertised
+    live_verified = bool(advertised and main_sha == advertised)
     if not advertised:
         blockers.append('plan merge cannot be verified against live origin/main')
     elif not live_verified:
-        blockers.append(f'local origin/main is stale or unavailable; plan merge against live main {advertised[1]} not checked')
+        blockers.append(f'local origin/main is stale or unavailable; plan merge against live main {advertised} not checked')
     if not main_sha:
         blockers.append('plan merge on origin/main cannot be checked: local origin/main unavailable')
     else:
@@ -271,7 +308,10 @@ def run(root: Path, number: int, *, probe=None):
         if not entries and decisions.strip().casefold() != 'none':
             blockers.append('owner decisions cannot be parsed; review section manually')
         for line in decisions.splitlines():
-            if line.strip().startswith(('- ', '* ', '+ ')) and not re.match(r'^-\s+(?:\*\*)?D\d+\b', line):
+            if re.match(r'^-\s+(?:\*\*)?D\d+\b', line):
+                continue
+            candidate = re.match(r'^(?:[>#+*|-]+\s*|\d+[.)]\s+)?[`*_]*D\d+\b', line.strip(), re.I)
+            if candidate or line.strip().startswith(('- ', '* ', '+ ')):
                 blockers.append('owner decision entry unrecognized: ' + line.strip())
         seen = set()
         for key, entry in entries:
@@ -322,17 +362,29 @@ def run(root: Path, number: int, *, probe=None):
     for _, cell in cells:
         full_ids.update(identity.casefold() for identity in SCOPE_REPOSITORY_ID.findall(cell)
                         if identity.casefold().rsplit('/', 1)[1] in aliases.values())
-    paths, unresolved = scope_paths(cells, full_ids)
-    blockers.extend('scope not checkable: ' + item for item in scope_errors + unresolved)
+    variables = scope_variables(tasks)
+    paths, unresolved, expansions = scope_paths(cells, full_ids, variables)
+    blockers.extend('scope not checkable: ' + item for item in scope_errors)
     mapped, task_owners, scoped_identities = {}, {}, {}
-    # Reachability still needs checking when the only scope is uncheckable.
     for task, cell in cells:
         named, qualified = task_repositories(task, cell, aliases, full_ids)
         task_owners.setdefault(task, set()).update(named or ({'astrid-dev'} if dev_only else set()))
-        for repo in task_owners[task]:
-            mapped.setdefault(repo, [])
         for identity in qualified:
             scoped_identities.setdefault(identity.rsplit('/', 1)[1], set()).add(identity)
+    variable_owners = {}
+    for task, cell in cells:
+        for variable in set(SCOPE_VARIABLE.findall(cell)) & variables.keys():
+            variable_owners.setdefault(variable, set()).update(task_owners[task])
+    for task, cell in cells:
+        if not task_owners[task]:
+            for variable in SCOPE_VARIABLE.findall(cell):
+                task_owners[task].update(variable_owners.get(variable, ()))
+        # Reachability still needs checking when the paths cannot be checked.
+        for repo in task_owners[task]:
+            mapped.setdefault(repo, [])
+    for task, value in unresolved:
+        output = warnings if len(task_owners[task]) == 1 else blockers
+        output.append(f'scope not checkable: {task}: {value}')
     for task, path in paths:
         named = task_owners[task]
         if len(named) == 1:
@@ -353,6 +405,7 @@ def run(root: Path, number: int, *, probe=None):
         info.append('Run route: astrid-dev-only')
     if dev_only and any(repo != 'astrid-dev' for repo in mapped):
         blockers.append('astrid-dev-only route conflicts with product repository scopes')
+    checked_paths = set()
     for repo, entries in sorted(mapped.items()):
         evidence = remote_identities.get(repo, set())
         qualified = scoped_identities.get(repo, set())
@@ -382,10 +435,9 @@ def run(root: Path, number: int, *, probe=None):
             blockers.append(f'{repo}: remote identity unavailable; reachability and landing cannot be checked')
             warnings.append(f'{repo}: scope history not checked (remote identity unavailable)')
             continue
-        remote_refs = probe.git(root, 'ls-remote', '--heads', url)
-        refs = [line.split() for line in remote_refs.stdout.splitlines()]
-        reachable = not remote_refs.returncode and all(len(line) == 2 and line[1].startswith('refs/heads/') for line in refs)
-        heads = {line[1].removeprefix('refs/heads/') for line in refs} if reachable else set()
+        remote_refs = remote_heads(probe.git(root, 'ls-remote', '--heads', url))
+        reachable = remote_refs is not None
+        heads = set(remote_refs) if reachable else set()
         release_heads = sorted(head for head in heads if re.fullmatch(r'release/\d+/main', head))
         if not reachable:
             blockers.append(f'{repo}: remote unreachable or uncheckable')
@@ -436,8 +488,12 @@ def run(root: Path, number: int, *, probe=None):
             if result.returncode:
                 warnings.append(f'{repo} {task} {path}: history not checked (identity/ref unavailable)')
             else:
+                checked_paths.add((task, path))
                 commits = result.stdout.splitlines()
                 info.append(f'{repo} {task} {path}: {len(commits)} commits since {sha} on local {ref}' + (': ' + '; '.join(commits) if commits else ''))
+    for (task, path), original in expansions.items():
+        if (task, path) not in checked_paths and len(task_owners[task]) == 1:
+            warnings.append(f'scope not checkable: {task}: {original} (resolved to {path}; history unavailable)')
     if not mapped:
         blockers.append('changed repositories could not be established from task scopes')
 
