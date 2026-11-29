@@ -15,15 +15,27 @@ A new session, or a launch line ready to hand over, that is set up for its role,
 
 ## Inputs
 
-- The role and its brief: for a lane orchestrator, `releases/<N>/briefs/<lane>.md` on `main`; for a plan's manager outside a lane, the plan's `inputs.md` `Run start` line and `tasks.md`; for a Codex manager (hosted in the orchestrator's container, or a Codex desktop manager the owner launches on their own computer), the lane brief and `tasks.md`; for a worker, its card in `plans/<PP>-<slug>/tasks.md` on the plan branch.
+- The role and its brief: for a lane orchestrator, `releases/<N>/briefs/<lane>.md` on `main`; for a plan's manager outside a lane, the plan's `inputs.md` `Run start` line and `tasks.md`; for a Codex manager hosted in a lane, the lane brief and `tasks.md`; for a Codex manager hosted outside a lane, the plan's `Run start` and `tasks.md`; for a Codex desktop manager the owner launches on their own computer, its lane brief and `tasks.md`; for a worker, its card in `plans/<PP>-<slug>/tasks.md` on the plan branch.
 - The creator's session id and sign-off name.
 - The owner's go, in the owner's own words in the brief or the plan (see [Who answers for a run](../run-contract.md#who-answers-for-a-run)).
 
 ## Procedure
 
+### Prepare a plan run outside a lane
+
+Use this sequence when the owner is starting a plan's manager outside a lane. It prepares authority and the manager session; the procedure below still governs the manager's setup and launch line.
+
+1. Run the read-only preflight, `python3 scripts/astrid_dev.py run prepare <PP>`. Separate technical or source blockers, which must be resolved before proceeding, from pending owner decisions, which are questions for step 2; retain warnings in the report.
+2. Ask the owner once for all open decisions from the preflight and plan, including any decision that the preflight reports as a blocker. Give each item a recommendation. Do not ask again for recorded decisions.
+3. After the owner answers, set up the manager using the Manager column in the table below. For a new standalone manager session, create an idle placeholder with a prompt such as "Wait for the owner's launch message." If the run uses a Codex manager hosted in the already accountable host session, reuse that host; do not create a placeholder or substitute a delegate's identity for the host's.
+4. Record the owner's go and completed fields in the plan's `inputs.md` `Run start`. Its Accountable session is the new standalone manager's session ID, or the existing host session ID for a hosted Codex manager. Open and merge one planning PR with this complete record to `main`.
+5. Only after that `Run start` PR is merged on `main`, hand the owner the three-part launch line specified under **Make the launch line** below. For a hosted Codex manager, its three-part start message is a bounded delegate message, not a launch or a go; send it only through the owner-authorized route described in [Who answers for a run](../run-contract.md#who-answers-for-a-run). The manager's **Check the brief first** check below must pass before it starts work.
+
+The owner sends launches personally. A placeholder session is idle and has no authority to begin work. A hosted Codex manager's start message addresses a bounded delegate; it does not change the accountable host recorded in `Run start`.
+
 1. **Check the brief first.** Fetch `origin/main` and confirm the brief is there. Then:
    - **Lane brief:** `python3 scripts/astrid_dev.py check` passes (the `lane-briefs` check), its `**Go:**` is not `Pending`, and its State is `running`. A `prepared` brief can have a placeholder session created, but its launch line is not handed over.
-   - **Plan outside a lane:** the plan's `Run start` line names this session and carries the owner's go, not `Pending`, and the plan's check passes.
+   - **Plan outside a lane:** the plan's `Run start` names this session as accountable, carries the owner's go and passes the plan's check. **Hosted Codex delegate:** verify instead that `Run start` names the existing host session that created this delegate, and that the host's start message delegates work within the recorded go; the plan check must pass against that named accountable host.
    - **Worker:** its card names a route, its focused proof and its manager; every dependency the card lists is merged; and the card is not ruled closed.
    - **Any role:** the plan is in no other active lane (the `lane-briefs` check covers this for lane briefs).
    If any part fails, stop and report the failing line. Do not start the session, and do not work around the check.
@@ -88,6 +100,7 @@ A new session, or a launch line ready to hand over, that is set up for its role,
 |---|---|---|---|
 | Lane orchestrator | `releases/<N>/briefs/<lane>.md` | The brief; each plan's `tasks.md` and `Run start` pointer; its lane board | The owner |
 | Manager, outside a lane | Plan `inputs.md` `Run start`, and `tasks.md` | The plan, `tasks.md`, the [run contract](../run-contract.md) | The owner, through `Run start`; the orchestrator advises |
+| Codex manager outside a lane (hosted delegate) | Plan `inputs.md` `Run start`, and `tasks.md` | The plan and task list, bounded by the go and authority in `Run start` | The existing accountable host named in `Run start` |
 | Codex manager, in a lane (hosted in the orchestrator's container) | The lane brief and `tasks.md` | The same, under its Roles and Merges | The lane orchestrator (its host) |
 | Codex desktop manager, in a lane (launched by the owner on their own computer; not the hosted one above) | The lane brief and `tasks.md` | The same, under its Roles and Merges | The lane orchestrator: it posts the three-part launch line on the lane board as `LAUNCH <name>` and tells the owner; the owner pastes it into the Codex app; the orchestrator then waits for its first STATUS |
 | Worker | `plans/<PP>-<slug>/tasks.md`, its card | Its card, its one repository, the [worker rules](../../roles/worker.md) | Its creator, named in its start message |
@@ -100,7 +113,7 @@ Every session started from this workstream has a brief that passed its check and
 - the brief is missing from `origin/main` or is not merged;
 - its check fails (`lane-briefs` for a lane brief, the plan's check otherwise);
 - a lane brief's `**Go:**` is `Pending` or missing, or its State is not `running`;
-- a plan outside a lane has no `Run start` line naming this session with the owner's go;
+- a plan outside a lane has no `Run start` line naming this session as accountable with the owner's go; for a hosted Codex delegate, refuse unless it can verify that `Run start` names its actual accountable host and that the host delegated this work within the recorded go;
 - a worker's card names no route, no proof or no manager, or a dependency is not merged;
 - the plan is in another active lane;
 - the creator or sign-off is unknown, so the line cannot be completed;
