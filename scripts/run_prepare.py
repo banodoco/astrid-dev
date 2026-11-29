@@ -79,6 +79,12 @@ def scope_paths(cells, full_ids=(), variables=None):
     variables = variables or {}
     for task, cell in cells:
         values = []
+        prose = CODE.sub('', cell)
+        broad_scope = re.search(
+            r'\b(?:each|every|all|shared|common)\b[^|;,.]{0,100}\b(?:code|files?|imports?|elements?|sources?|digests?|timing)\b', prose, re.I,
+        ) or re.search(r'\b(?:each|every|all)\s+`[^`]+`\s+(?:sourceClosure|digest)', cell, re.I)
+        if broad_scope:
+            unknown.append((task, prose.strip()))
         for value in CODE.findall(cell):
             if value.casefold() in full_ids:
                 continue
@@ -275,7 +281,14 @@ def release_placements(root, probe, main_sha, live_verified, number, folder, blo
 def run(root: Path, number: int, *, probe=None):
     probe = probe or Probe()
     blockers, warnings, info = [], [], []
-    matches = sorted((root / 'plans').glob(f'{number}-*/plan.md'))
+    # Plan folder numbers are numeric identifiers; their display form may be
+    # zero-padded (for example, plans/01-installer-consent).
+    matches = sorted(
+        path for path in (root / 'plans').glob('*/plan.md')
+        if re.fullmatch(r'\d+', path.parent.name.split('-', 1)[0])
+        and int(path.parent.name.split('-', 1)[0]) == number
+        and '-' in path.parent.name
+    )
     if len(matches) != 1:
         print(f'BLOCKER: expected one plan {number}, found {len(matches)}')
         return 1
@@ -527,15 +540,23 @@ def run(root: Path, number: int, *, probe=None):
 
     lane_files = sorted((root / 'releases').glob('*/briefs/*.md'))
     lane_members = set()
+    selected_lane_memberships = []
     for lane_file in lane_files:
         try:
             lane_text = lane_file.read_text()
             if records.is_lane_brief(lane_text):
                 lane = records.lane_brief(lane_text, lane_file.relative_to(root).as_posix())
                 if lane['state'] in ('prepared', 'running', 'paused'):
-                    lane_members.update(item['path'] for item in lane['plans'] if item['path'])
+                    lane_path = lane_file.relative_to(root).as_posix()
+                    for item in lane['plans']:
+                        if item['path']:
+                            lane_members.add(item['path'])
+                            if item['path'] == relpaths[0]:
+                                selected_lane_memberships.append(lane_path)
         except (OSError, ValueError) as exc:
             warnings.append(f'{lane_file.relative_to(root)}: lane membership not checked: {exc}')
+    for lane_path in selected_lane_memberships:
+        blockers.append(f'selected plan already belongs to active lane {lane_path}')
     overlapping_plans = set()
     for other in sorted((root / 'plans').glob('*/plan.md')):
         if other == matches[0]:
