@@ -4,9 +4,11 @@ The live state of Plan 95's run, rewritten by the orchestrator at each check-in.
 
 ## Now (28 Nov 2026)
 
-**OT-21b checkpoint.** P95-21b PR #2115 merged to `project/95-otto` as `3f4afb6590acfb9677886aee7c286ea28fcbd5fb` after 776 tests, both checks, hosted checks and exact-pin rendered-link review. Only the generated `astrid-dev-start` and `astrid-dev-leader` packages changed, corresponding to their edited source files. The 50 unresolved historical D05 rows remain HOLD, not retired. OT-21a is in integrated proof; OT-21c is held because upstream moved an assigned guide; OT-21d is performing Step 1. Main through `a9de7526` is being integrated and proved before repinning 21c.
+**OT-21a checkpoint.** P95-21a PR #2114 merged to `project/95-otto` as `036a9880812cbd9bf2cb23fe9c72f1a9df333950` after 776 tests, legacy/generic/PR-context checks, stable skills and pinned rendered-link review. Its required local route table and Dev-specific authority remain. The [D05 historical audit](evidence/parity/ot21b-d05-dispositions.md) separates surviving, superseded and unverified residual clauses for final review; it does not claim unverified rules were fixed. P95-21c is held for a moved upstream guide, 21d is in review and 21e is performing Step 1. Main advanced again in #2127; integrate and compare current inputs before OT-22.
 
-**OT-20 checkpoint.** P95-20 PR #2113 merged to `project/95-otto` as `5634c8ad1933cb40d35c053c0cf0c05739f4af24` after 776 tests, legacy and generic checks, hosted checks and paired parity. The [pre-overlay skill manifest](evidence/parity/ot20-pre-overlay-skills.sha256) hashes to `be3fd42ad445a18b2d84be0a925682a87e40fa61a2c403452e6c3aba581a86f9`. The generated Plan 31 catalog refresh merged separately in PR #2116. OT-21a is in integrated review; OT-21b has merged; OT-21c is held for current-main reconciliation and OT-21d is doing Step 1. Main has since advanced in #2112; reconcile those shared release-guidance changes before OT-22.
+**OT-21b checkpoint.** P95-21b PR #2115 merged to `project/95-otto` as `3f4afb6590acfb9677886aee7c286ea28fcbd5fb` after 776 tests, both checks, hosted checks and exact-pin rendered-link review. Only the generated `astrid-dev-start` and `astrid-dev-leader` packages changed, corresponding to their edited source files. The 50 unresolved historical D05 rows remain HOLD, not retired. The subsequent OT-21a checkpoint above records the current state. Main through `a9de7526` is being integrated and proved before repinning 21c.
+
+**OT-20 checkpoint.** P95-20 PR #2113 merged to `project/95-otto` as `5634c8ad1933cb40d35c053c0cf0c05739f4af24` after 776 tests, legacy and generic checks, hosted checks and paired parity. The [pre-overlay skill manifest](evidence/parity/ot20-pre-overlay-skills.sha256) hashes to `be3fd42ad445a18b2d84be0a925682a87e40fa61a2c403452e6c3aba581a86f9`. The generated Plan 31 catalog refresh merged separately in PR #2116. The subsequent OT-21a checkpoint above records the current state. Main has since advanced in #2112 and #2127; reconcile shared release guidance before OT-22.
 
 **Latest acting Lead checkpoint.** P95-LINK-SCOPE merged to Otto `main` via [PR #21](https://github.com/banodoco/otto/pull/21), merge `bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e`; the exact submitted head passed 448 local tests and hosted Python/CodeQL after an intermittent skill-polling failure also observed on its base. That intermittent issue is not claimed fixed. P95-ANCHOR and the optional baseline are parked as [Otto #22](https://github.com/banodoco/otto/issues/22) and [#23](https://github.com/banodoco/otto/issues/23), and PR #20 is closed. The acting Lead dispatches directly; no replacement manager is needed. The owner ruled branch protection is not required ([mailbox](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7245433782)). P95-19d merged to `project/95-otto` as `aa6f38559d76fd8b71f1568d358297a768cacc43` after its legacy proof passed. The owner-directed main integration is pushed at `8d8caf3a13a2b15e26d058164965b71fdb92209f` and passed the 767-test full suite; like-input parity against main `e1d9febfd1ebaa9b5bc0c357ba8743eb39505325` is recorded in [the rebaseline](evidence/parity/rebaseline-2026-11-28.md). The read-only OT-21 inventory found source drift, which the Lead has routed to per-slice crosswalks ([inventory](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7246697505)). The owner directed main-to-project integration and parity re-baselining immediately after 19d, before OT-20/21 implementation. The owner subsequently delegated needed permissions while asking for no further questions; that does not imply a personally reviewed OT-18 verdict.
 
@@ -58,7 +60,7 @@ On 28 November 2026 the owner delegated five open rulings to a Claude Code sessi
 4. **Parity drift:** re-baseline the oracles from like inputs at a recorded `main` SHA in `evidence/parity/`, keeping OT-1's summary as history. Every oracle that changed is recorded with its reason, and R reviews that difference. Other Completion 1 requirements are unchanged.
 5. **Otto visibility:** `banodoco/otto` was anonymously readable (public) on 28 November. Its branch protection is unverified: the acting Lead checks and reports.
 
-Not ruled: OT-18's before and after sign-off, and the final go at OT-24, both the owner's own.
+On 29 November 2026 the owner answered the open question whether "assume permission for actions needed to finish" covers the final steps with "YES YOU HAVE ALL PERMISSION". That settles, for this run: the **OT-24 final go** (merging `project/95-otto` into astrid-dev `main` once its required checks pass and R has been answered), the **Otto `v0.1.0` tag** (ruling 2), and **OT-18's sign-off**, which is delegated to the acting Lead's judgment, not a claim that the owner personally reviewed the before and after. It stays inside the owner-authorized dev-tooling exception in [inputs](inputs.md#owner-decisions) D3: no product repository, no Astrid release, no publication outside this run's scope and no spend; real-machine changes and any edit to an existing test assertion in astrid-dev remain out of bounds unless the owner says otherwise. The quality gates are unchanged: OT-22 parity, the R review and the required checks still have to pass.
 
 On 25 November 2026, in orchestrator session `session_011EzfW1Urc5P4hpm2SvVy5d`, the owner approved Plan 95 to run once Plans 71–73 were on `main`, decided D2 to D5 ([inputs](inputs.md#owner-decisions)), and said the plan should simply run. The owner-authorized dev-tooling exception covers astrid-dev, the public `banodoco/otto` and the private `banodoco/astrid-marketing`, and nothing else: no product repository, no Astrid release, no publication or spend.
 
@@ -109,7 +111,7 @@ Post one STATUS with each as passed or failed; dispatch nothing until the orches
 
 ## Dispatch queue
 
-Cap: three Running or Review at once (ruling 6). P95-20 and P95-21b are merged; P95-21a is in integrated review, P95-21c is held for main integration and P95-21d is performing Step 1. Merged packets are listed once, not repeated per card.
+Cap: three Running or Review at once (ruling 6). P95-20, P95-21a and P95-21b are merged; 21c is held for upstream reconciliation, 21d is in review and 21e is performing Step 1. Merged packets are listed once, not repeated per card.
 
 | Packet | Source tasks | State | Route |
 |---|---|---|---|
@@ -121,8 +123,9 @@ Cap: three Running or Review at once (ruling 6). P95-20 and P95-21b are merged; 
 | `P95-ANCHOR-POLICY` | Historical-link ratchet | Parked as Otto #23 | X |
 | `P95-20` | OT-20 | Merged in PR #2113 (`5634c8ad`) with pre-overlay manifest captured | X |
 | `P95-21b` | OT-21 | Merged in PR #2115 (`3f4afb65`); historical D05 HOLDs remain | X |
-| `P95-21a`, `P95-21c`, `P95-21d` | OT-21 | a in proof; c held for upstream move; d Step 1 running; packet source `896d2016`, Otto pin `bbe784cb` | X |
-| `P95-21e`, `P95-21f` | OT-21 | Drafts on `p95/packets-20-21`, not yet dispatched | X |
+| `P95-21a` | OT-21 | Merged in PR #2114 (`036a9880`) | X |
+| `P95-21c`, `P95-21d`, `P95-21e` | OT-21 | c held for upstream move; d in review; e Step 1 running; packet source `896d2016`, Otto pin `bbe784cb` | X |
+| `P95-21f` | OT-21 | Draft not yet dispatched | X |
 | [P95-RV](packets/P95-RV.md) | RS1 (done), R | On REQUEST only | S |
 
 ## Manager launch message

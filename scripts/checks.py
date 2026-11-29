@@ -121,7 +121,7 @@ def _active_plans_in_releases(context):
                                if line.startswith('**Run start:**')), ''))):
                 errors.append(f"{path.relative_to(root)}: astrid-dev-only active run requires an explicit owner-authorized Run start in inputs.md, or a Run start pointer to a running lane brief")
             continue
-        active[path.parent.name[:2]] = path.parent.name
+        active[path.parent.name.split('-', 1)[0]] = path.parent.name
     briefs = [release_brief(read(root, p.relative_to(root)), strict=False)
               for p in sorted((root / 'releases').glob('[0-9]*.md')) if p.stem.isdigit()]
     return [*errors, *active_plan_errors(active, briefs)]

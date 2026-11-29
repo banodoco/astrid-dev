@@ -209,6 +209,21 @@ class ProjectCatalogContractTests(unittest.TestCase):
             (root / "releases/14.md").write_text(brief.format(state="Final"), encoding="utf-8")
             self.assertEqual(len(self.errors(root, "active-plans-in-releases")), 2)
 
+    def test_active_plan_numbers_are_the_whole_folder_prefix(self):
+        from test_records import ProjectRecordTests as Records
+        brief = ("# Release 14 — Local speed\n\n**Release:** 14\n**State:** Draft\n\n## Highlight\n\nA sentence.\n\n"
+                 "## Included plans\n\n- [Plan 110](../plans/110-alpha/plan.md) — Alpha.\n")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            Records.write(root, "110-alpha", Records.plan(Status="active"))
+            Records.write(root, "111-beta", Records.plan(Status="active"))
+            (root / "releases").mkdir()
+            (root / "releases/14.md").write_text(brief, encoding="utf-8")
+            errors = self.errors(root, "active-plans-in-releases")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("plans/111-beta/plan.md", errors[0])
+            self.assertIn("plan 111 ", errors[0])
+
     def test_dev_only_release_exception_needs_authorized_run_start(self):
         from test_records import ProjectRecordTests as Records
         with tempfile.TemporaryDirectory() as directory:
