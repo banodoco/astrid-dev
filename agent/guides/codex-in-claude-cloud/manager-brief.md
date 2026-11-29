@@ -40,7 +40,7 @@ Send X and S work to sub-agents, and run independent tasks at the same time. **K
 - **Add commits only:** never force-push, rebase or amend. Put no model name in a commit message. ([Run contract](../../shared/run-contract.md#scope-source-identity-and-state), for reference.)
 - **Manage skill under Codex:** its cloud-session rules (one-repo sessions, allow lists, `list_sessions`, `send_message`, `AskUserQuestion`) don't apply; their intent does: one repository's scope per brief, one worktree per task, commits only, evidence for every claim. The mailbox stands in for `send_message`.
 - **Checks:** never edit, skip or weaken a test, a fixture or a check to get a pass. If a card would make a pinned test untrue, the worker stops and reports the lines; you rule at once.
-- **Worktrees:** every worker brief names its own `git worktree add` path and `<worktree>.env` under this directory. Delete them once the task lands.
+- **Worktrees:** every worker brief names its own `git worktree add` path and `<worktree>.env` under this directory. Delete them once the task lands. Write proof logs and diffs outside every `<worktree>.env`, and never run `agent-setup` or any environment reset from a worktree that owns an environment (it deletes everything inside it, including the raw evidence behind a reported count); a proof helper that needs a clean environment makes its own.
 - **Tests** (the [run contract's table](../../shared/run-contract.md#when-a-test-run-is-load-bearing) says when; the plan says which):
   - A worker runs only its task's focused proof.
   - The local baseline covers only the plan's test inventory and the focused-proof files, at the starting SHAs, with `-rA`, sorted by `astrid-dev/env/baseline-diff.py`.
