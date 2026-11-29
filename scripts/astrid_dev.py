@@ -59,7 +59,7 @@ def main(argv=None, *, root=ROOT, registry=None):
                 def git_read(*command):
                     return subprocess.run(["git", *command], cwd=checkout, capture_output=True, timeout=10)
 
-                pinned = git_read("rev-parse", "--verify", "origin/main^{commit}")
+                pinned = git_read("rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
                 if pinned.returncode:
                     print("ERROR run check-start: cannot resolve fetched origin/main; fetch the Run start first")
                     return 1
@@ -87,7 +87,11 @@ def main(argv=None, *, root=ROOT, registry=None):
                 if not PLAN_FOLDER.fullmatch(folder_name):
                     print(f"ERROR run check-start: invalid plan folder plans/{folder_name}; use <PP>-<lowercase-slug>")
                     return 1
-                folder = checkout / "plans" / folder_name
+                plans = checkout / "plans"
+                if plans.is_symlink() or not plans.is_dir() or plans.resolve().parent != checkout:
+                    print("ERROR run check-start: plans/ must be a normal directory inside the checkout")
+                    return 1
+                folder = plans / folder_name
                 if folder.is_symlink() or not folder.is_dir() or folder.resolve().parent != (checkout / "plans").resolve():
                     print(f"ERROR run check-start: plan folder plans/{folder_name} must be a normal directory inside plans/")
                     return 1
@@ -109,24 +113,15 @@ def main(argv=None, *, root=ROOT, registry=None):
                         print(f"ERROR run check-start: {relative} differs from fetched origin/main; fetch and merge the selected plan first")
                         return 1
                 text = contents[relative_inputs].decode("utf-8")
-                lane_briefs = None
-                if "**Run start:** Lane " in text:
-                    from records import run_start_briefs, run_start_errors
-                    pointer_errors = run_start_errors(text, relative_inputs, require_authorized=True)
-                    if pointer_errors:
-                        for error in pointer_errors:
-                            print(f"ERROR run check-start {relative_inputs}: {error}")
-                        return 1
-                    targets = run_start_briefs(text, relative_inputs)
-                    if targets:
-                        target = targets[0]
-                        result = git_read("cat-file", "blob", f"{revision}:{target}")
-                        lane_briefs = {target: result.stdout.decode("utf-8") if result.returncode == 0 else None}
+                def load_pinned_lane(target):
+                    result = git_read("cat-file", "blob", f"{revision}:{target}")
+                    return result.stdout.decode("utf-8") if result.returncode == 0 else None
+
+                errors = checks.run_start_record_errors(checkout, relative_inputs, text,
+                                                        require_authorized=True, lane_brief_loader=load_pinned_lane)
             except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
                 print(f"ERROR run check-start: cannot read selected records from fetched origin/main: {exc}")
                 return 1
-            errors = checks.run_start_record_errors(checkout, relative_inputs, text,
-                                                    require_authorized=True, pinned_lane_briefs=lane_briefs)
             for error in errors:
                 print(f"ERROR run check-start {relative_inputs}: {error}")
             if not errors:

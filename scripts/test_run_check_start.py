@@ -237,3 +237,53 @@ def test_check_start_rejects_uncommitted_local_authorization(tmp_path, capsys):
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 1
     assert "plans/111-example/inputs.md differs from fetched origin/main" in output
+
+
+def test_check_start_pins_lane_with_whitespace_after_label(tmp_path, capsys):
+    target = tmp_path / "releases/99/briefs/sample.md"
+    target.parent.mkdir(parents=True)
+    target.write_text(lane_brief(), encoding="utf-8")
+    pointer = "**Run start:**{}Lane [sample](../../releases/99/briefs/sample.md): the brief records the owner's go, authority and limits.\n"
+    folder = put_plan(tmp_path, "111-example", pointer.format("  "))
+    (folder / "tasks.md").write_text("Tasks\n", encoding="utf-8")
+    for whitespace in ("  ", "\t", "\u00a0"):
+        target.write_text(lane_brief(), encoding="utf-8")
+        update_inputs(tmp_path, folder, pointer.format(whitespace))
+        target.write_text(lane_brief("running", "owner authorized 29 November 2026"), encoding="utf-8")
+        result, output = invoke(tmp_path, 111, capsys)
+        assert result == 1
+        assert "pointed lane brief must be running to launch; it is prepared" in output
+        assert "structure passes" not in output
+
+
+def test_check_start_ignores_shadowing_local_origin_main_branch(tmp_path, capsys):
+    target = tmp_path / "releases/99/briefs/sample.md"
+    target.parent.mkdir(parents=True)
+    target.write_text(lane_brief("running", "owner authorized 29 November 2026"), encoding="utf-8")
+    folder = put_plan(tmp_path, "111-example", "**Run start:** Pending\n")
+    (folder / "tasks.md").write_text("Tasks\n", encoding="utf-8")
+    commit_fixture(tmp_path)
+    (folder / "inputs.md").write_text("**Run start:** Lane [sample](../../releases/99/briefs/sample.md): the brief records the owner's go, authority and limits.\n", encoding="utf-8")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "local override")
+    git(tmp_path, "branch", "origin/main")
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "inputs.md differs from fetched origin/main" in output
+    assert "structure passes" not in output
+
+
+def test_check_start_rejects_external_plans_directory_symlink(tmp_path, capsys):
+    target = tmp_path / "releases/99/briefs/sample.md"
+    target.parent.mkdir(parents=True)
+    target.write_text(lane_brief("running", "owner authorized 29 November 2026"), encoding="utf-8")
+    folder = put_plan(tmp_path, "111-example", "**Run start:** Lane [sample](../../releases/99/briefs/sample.md): the brief records the owner's go, authority and limits.\n")
+    (folder / "tasks.md").write_text("Tasks\n", encoding="utf-8")
+    commit_fixture(tmp_path)
+    external = tmp_path.parent / f"{tmp_path.name}-external-plans"
+    shutil.move(str(tmp_path / "plans"), external)
+    (tmp_path / "plans").symlink_to(external, target_is_directory=True)
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "plans/ must be a normal directory" in output
+    assert "structure passes" not in output
