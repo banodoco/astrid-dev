@@ -34,7 +34,7 @@ def scopes(text):
         if cell.strip() == 'read-only':
             continue
         for value in re.findall(r'`([^`]+)`', cell):
-            if '/' not in value and not value.startswith('$'):
+            if '/' not in value and not value.startswith('$') and not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*\.[A-Za-z0-9]+', value):
                 continue
             value = value.split(':', 1)[0]
             if '$' in value or '*' in value or '<' in value:
@@ -47,7 +47,7 @@ def scopes(text):
                     unknown.append(f'{row[0]}: {path}')
                 else:
                     found.append((row[0], path))
-        if not re.search(r'`[^`]*[/\$][^`]*`', cell):
+        if not re.search(r'`(?:[^`]*[/\$][^`]*|[A-Za-z0-9_][A-Za-z0-9_.-]*\.[A-Za-z0-9]+)`', cell):
             unknown.append(f'{row[0]}: {cell}')
     return found, unknown
 
@@ -72,6 +72,8 @@ def run(root: Path, number: int, *, probe=None):
     main = probe.git(root, 'rev-parse', '--verify', 'refs/remotes/origin/main^{commit}')
     origin = probe.git(root, 'remote', 'get-url', 'origin')
     live_main = probe.git(root, 'ls-remote', '--heads', origin.stdout.strip(), 'refs/heads/main') if not origin.returncode else None
+    live_verified = bool(live_main and not live_main.returncode and live_main.stdout.strip()
+                         and not main.returncode and live_main.stdout.split()[0] == main.stdout.strip())
     if live_main is None or live_main.returncode or not live_main.stdout.strip():
         blockers.append('plan merge cannot be verified against live origin/main')
     elif main.returncode == 0 and live_main.stdout.split()[0] != main.stdout.strip():
@@ -101,7 +103,7 @@ def run(root: Path, number: int, *, probe=None):
                 continue
             blockers.append('owner decision open or ambiguous: ' + entry)
     challenge = records.field_match(inputs, 'Challenge', style='bold')
-    if not challenge or re.match(r'(Pending|Partial)\b', challenge.group(1), re.I):
+    if not challenge or not (re.match(r'(Reviewed|Not needed)\s*[—–:-]\s*\S', challenge.group(1), re.I) or re.match(r'Accepted\s*[—–:-]\s*independent (?:review|critique) (?:completed|recorded)\b', challenge.group(1), re.I)):
         blockers.append('independent Challenge pending or not established')
     elif re.search(r'\b(pending|not (?:yet |the required )?independent)\b', challenge.group(1), re.I):
         blockers.append('Challenge status ambiguous: ' + challenge.group(1))
@@ -128,7 +130,9 @@ def run(root: Path, number: int, *, probe=None):
     if not remote.returncode:
         refs.setdefault('astrid-dev', remote.stdout.strip())
     # A path is associated only if its prefix or task cell clearly identifies a repository.
-    aliases = {'app': 'astrid-app', 'pack': 'poms_packs'}
+    aliases = {'app': 'astrid-app', 'pack': 'poms_packs', 'astrid-app': 'astrid-app',
+               'astrid-runtime': 'astrid-runtime', 'astrid-agent': 'astrid-agent',
+               'poms_packs': 'poms_packs', 'astrid-dev': 'astrid-dev'}
     task_cells = {}
     for line in tasks.splitlines():
         row = records.split_table_row(line)
@@ -138,30 +142,43 @@ def run(root: Path, number: int, *, probe=None):
     for task, path in paths:
         cell = task_cells.get(task, '')
         prefix = cell.lower().strip()
-        repo = next((v for k, v in aliases.items() if re.match(rf'{k}\b', prefix)), None)
-        if path.startswith('astrid_video/') or path.startswith('tests/packs/astrid_video/'):
-            repo = 'poms_packs'
-        elif path.startswith('src/'):
-            repo = 'astrid-app'
-        if repo is None and len(sources) == 1:
-            repo = next(iter(sources))
+        named = {v for k, v in aliases.items() if re.search(rf'(?<![\w-]){re.escape(k)}(?![\w-])', prefix)}
+        repo = next(iter(named)) if len(named) == 1 else None
         if repo is None:
-            warnings.append(f'scope repository uncheckable: {task}: {path}')
+            blockers.append(f'scope repository uncheckable: {task}: {path}')
         else:
             mapped.setdefault(repo, []).append((task, path))
 
     releases = []
     for release_file in sorted((root / 'releases').glob('[0-9]*.md')):
         brief = records.release_brief(release_file.read_text(), strict=False)
-        if any(p['number'] == str(number) for p in brief['plans']) and brief['state'] != 'Final':
+        member = [p for p in brief['plans'] if p['number'] == str(number)]
+        if member and (brief['state'] not in ('Draft', 'Final') or brief['number'] != release_file.stem
+                       or brief['title_number'] != release_file.stem or brief['errors']
+                       or any(p['folder'] != folder.name for p in member) or len(member) != 1):
+            blockers.append(f'{release_file.relative_to(root)}: release placement or plan identity is ambiguous')
+        if member and brief['state'] != 'Final':
             releases.append((release_file, brief))
-    dev_only = bool(re.search(r'Run route:\s*astrid-dev-only', plan + '\n' + inputs, re.I))
+            relative = release_file.relative_to(root).as_posix()
+            recorded = probe.git(root, 'show', f'refs/remotes/origin/main:{relative}')
+            if not live_verified or recorded.returncode or recorded.stdout != release_file.read_text():
+                blockers.append(f'{relative}: placement is not verified against live main; working-tree placement is provisional')
+    # The route is an exact header field, not a mention in plan prose or inputs.
+    header = re.split(r'^## ', plan, maxsplit=1, flags=re.M)[0]
+    route_fields = re.findall(r'^\*\*Run route:\*\*\s*([^\n]*)$', header, re.M)
+    dev_only = route_fields == ['astrid-dev-only']
+    if route_fields and not dev_only:
+        blockers.append('Run route header is unrecognized or duplicated')
+    # ORS-3 integration: validate any selected non-Pending Run start with
+    # records.run_start_errors(..., require_authorized=False) after it lands.
     if not releases and not dev_only:
         blockers.append('no unpublished release placement')
     elif len(releases) > 1:
         blockers.append('multiple unpublished release placements; select the intended landing')
     elif dev_only:
         info.append('Run route: astrid-dev-only')
+    if dev_only and any(repo != 'astrid-dev' for repo in mapped):
+        blockers.append('astrid-dev-only route conflicts with product repository scopes')
     for repo, entries in sorted(mapped.items()):
         url = refs.get(repo)
         if not url:
@@ -174,7 +191,7 @@ def run(root: Path, number: int, *, probe=None):
         else:
             heads = {line.split()[-1].removeprefix('refs/heads/') for line in remote_refs.stdout.splitlines() if line.split()}
             info.append(f'{repo}: reachable ({len(heads)} heads)')
-            release_heads = {head for head in heads if head.startswith('release/')}
+            release_heads = {head for head in heads if re.fullmatch(r'release/\d+/main', head)}
             if not release_heads:
                 info.append(f'{repo}: no release branches advertised; work lands by PR to main and the release pins the shipped commit')
         if not releases and not dev_only and remote_refs.returncode == 0:
@@ -219,13 +236,24 @@ def run(root: Path, number: int, *, probe=None):
     if not mapped:
         blockers.append('changed repositories could not be established from task scopes')
 
+    lane_files = sorted((root / 'releases').glob('*/briefs/*.md'))
+    lane_members = set()
+    for lane_file in lane_files:
+        try:
+            lane_text = lane_file.read_text()
+            if records.is_lane_brief(lane_text):
+                lane = records.lane_brief(lane_text, lane_file.relative_to(root).as_posix())
+                if lane['state'] in ('prepared', 'running', 'paused'):
+                    lane_members.update(item['path'] for item in lane['plans'] if item['path'])
+        except (OSError, ValueError) as exc:
+            warnings.append(f'{lane_file.relative_to(root)}: lane membership not checked: {exc}')
     overlapping_plans = set()
     for other in sorted((root / 'plans').glob('*/plan.md')):
         if other == matches[0]:
             continue
         try:
             fields = records.project_fields(other.read_text())
-            if fields['Status'] != 'active':
+            if fields['Status'] != 'active' and other.relative_to(root).as_posix() not in lane_members:
                 continue
             other_tasks = other.parent / 'tasks.md'
             if not other_tasks.exists():
@@ -241,7 +269,7 @@ def run(root: Path, number: int, *, probe=None):
                 warnings.append(f'{other.parent.name}: some scopes uncheckable for overlap')
         except (OSError, ValueError) as exc:
             warnings.append(f'{other.parent.name}: overlap not checked: {exc}')
-    for lane_file in sorted((root / 'releases').glob('*/briefs/*.md')):
+    for lane_file in lane_files:
         try:
             lane_text = lane_file.read_text()
             if not records.is_lane_brief(lane_text):

@@ -149,7 +149,7 @@ https://github.com/example/astrid-app/tree/main/src/a.ts
     (['main'], 'poms_packs: landing main exists', False),
     (['other'], 'poms_packs: required landing main missing', True),
     (['main', 'release/16/main'], 'poms_packs: required landing release/17/main missing', True),
-    (['main', 'release/16/plan-123'], 'poms_packs: required landing release/17/main missing', True),
+    (['main', 'release/16/plan-123'], 'poms_packs: landing main exists', False),
     (['main', 'release/17/main'], 'poms_packs: landing release/17/main exists', False),
 ])
 def test_pack_landing_rules(tmp_path, capsys, heads, expected, missing):
@@ -173,7 +173,7 @@ def test_pack_landing_rules(tmp_path, capsys, heads, expected, missing):
     assert run(tmp_path, 123, probe=Reachable()) == int(missing)
     out = capsys.readouterr().out
     assert expected in out
-    if not any(head.startswith('release/') for head in heads):
+    if not any(head.startswith('release/') and head.endswith('/main') for head in heads):
         assert 'no release branches advertised' in out
         assert 'release pins the shipped commit' in out
 
@@ -190,3 +190,79 @@ def test_no_placement_reports_pack_has_no_release_branches(tmp_path, capsys):
             return super().git(cwd, *args)
     assert run(tmp_path, 123, probe=Reachable()) == 1
     assert 'poms_packs: no release branches advertised' in capsys.readouterr().out
+
+
+def test_route_must_be_exact_header_not_prose(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'plan.md').write_text('**Status:** queued\n\n## Notes\nRun route: astrid-dev-only\n')
+    assert run(tmp_path, 123) == 1
+    assert 'no unpublished release placement' in capsys.readouterr().out
+    (folder / 'plan.md').write_text('**Status:** queued\n**Run route:** astrid-dev-only\n')
+    run(tmp_path, 123)
+    out = capsys.readouterr().out
+    assert 'Run route: astrid-dev-only' in out
+    assert 'no unpublished release placement' not in out
+
+
+def test_unrecognized_challenge_blocks(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'inputs.md').write_text('**Challenge:** Awaiting independent review\n\n## Owner decisions\n\nNone\n')
+    assert run(tmp_path, 123) == 1
+    assert 'Challenge pending or not established' in capsys.readouterr().out
+
+
+def test_worktree_only_release_is_provisional(tmp_path, capsys):
+    fixture(tmp_path)
+    releases = tmp_path / 'releases'
+    releases.mkdir()
+    (releases / '17.md').write_text('# Release 17 — Test\n\n**Release:** 17\n**State:** Draft\n\n## Included plans\n\n- [Plan 123](../plans/123-example/plan.md) — Test.\n')
+    assert run(tmp_path, 123) == 1
+    assert 'working-tree placement is provisional' in capsys.readouterr().out
+
+
+def test_ambiguous_release_state_and_identity_block(tmp_path, capsys):
+    fixture(tmp_path)
+    releases = tmp_path / 'releases'
+    releases.mkdir()
+    (releases / '17.md').write_text('# Release 17 — Test\n\n**Release:** 17\n**State:** Unknown\n\n## Included plans\n\n- [Plan 123](../plans/123-other/plan.md) — Test.\n')
+    assert run(tmp_path, 123) == 1
+    assert 'release placement or plan identity is ambiguous' in capsys.readouterr().out
+
+
+def test_ambiguous_repository_and_root_file_are_reported(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| A | N | - | App and astrid-runtime `src/x.py`, `README.md` |\n')
+    assert run(tmp_path, 123) == 1
+    out = capsys.readouterr().out
+    assert 'scope repository uncheckable: A: src/x.py' in out
+    assert 'scope repository uncheckable: A: README.md' in out
+
+
+def test_queued_lane_member_overlap_is_reported(tmp_path, capsys):
+    fixture(tmp_path)
+    other = tmp_path / 'plans/124-other'
+    other.mkdir()
+    (other / 'plan.md').write_text('**Project:** Other\n**Goal:** Test\n**Status:** queued\n**Owner:** Test\n**Estimate:** 1 day\n**Waiting on:** None\n')
+    (other / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| B | N | - | App `src/a.ts` |\n')
+    briefs = tmp_path / 'releases/17/briefs'
+    briefs.mkdir(parents=True)
+    (briefs / 'lane.md').write_text('''# Lane
+
+**Lane:** sample
+**Releases:** 17
+**State:** running
+**Go:** given
+**Orchestrator:** test
+**Reviewer:** test
+**Board:** test
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [Plan 124](../../../plans/124-other/plan.md) | 17 | queued | test |
+''')
+    run(tmp_path, 123)
+    out = capsys.readouterr().out
+    assert 'possible overlap 124-other' in out
+    assert 'lane releases/17/briefs/lane.md includes overlapping' in out
