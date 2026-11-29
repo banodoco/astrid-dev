@@ -15,7 +15,7 @@ Explain what this release is trying to achieve, why it matters now, and what a g
 
 ## Approach
 
-Describe the intended sequence, key trade-offs, dependencies, qualification, and things deliberately excluded. Update this as the work evolves. Do not imply that listing a plan authorizes its implementation or publication.
+Describe the intended sequence, key trade-offs, dependencies, qualification, and things deliberately excluded. Say whether the release has a sweep plan for its known bugs and frictions, and where its items come from ([Triage](../agent/shared/workstreams/triage.md)). Update this as the work evolves. Do not imply that listing a plan authorizes its implementation or publication.
 
 ## Included plans
 
