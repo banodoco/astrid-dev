@@ -51,6 +51,7 @@ Each attempt leaves a record the next one starts from. An item that takes more t
 - **Why it fell short:** the evidence, not an opinion.
 - **Ruled out:** causes this attempt disproved.
 - **Next:** the question the next attempt should answer first.
+- **Helper findings:** for an `X`, `S` or high-judgment attempt, each `N` helper's question and answer, with its evidence.
 
 **Read the attempts before escalating.** Compare the records. When successive attempts change different places, or each attempt's **Next** points at a different layer, the item is not one fix. Decide which kind it is:
 - **Layered.** Each change moved the check further, and the layers stack in one order. Split the item into ordered sub-items (`I17a`, `I17b`, …). Each has its own check and lands in order, and the parent's check stays as the target.
@@ -62,6 +63,11 @@ Each attempt leaves a record the next one starts from. An item that takes more t
 - **Its own plan:** it needs its own outcome, budget and stages. A sign is that profiling shows the time is spread across many repeated small costs, not one fault; [Plan 54](../../../plans/54-warm-latency/plan.md) is the model. Use [Plan](../../shared/workstreams/plan.md) for it, with the attempt record as its evidence.
 
 **Measure overhead before fixing it.** Take a stage-by-stage trace of the whole user action, from the command to the result, and count the repeated work in each stage: reads, hashes, copies, probes and round trips. Use the [measurement workstream](../../shared/workstreams/measurement.md) for clean timings. Fix the largest stage first, with a CPU or count proof as Plan 54 does.
+
+**Higher tiers lead, `N` helpers read.**
+- An attempt on `X`, `S` or the high-judgment role keeps its own budget for judgment. It hands reading, code mapping, reproductions and mechanical checks to `N` helpers (Codex Luna, or Claude Haiku), one bounded question each, read-only unless the question needs a scratch reproduction. This is the run contract's rule for `X` and `S` tasks; the attempt's brief states it.
+- Each helper's answer is recorded under its attempt, in a **Helper findings** list: the question, the answer with file:line evidence, and the helper's route. The attempt's **Ruled out** and **Next** cite those findings.
+- The next attempt's brief carries them with the rest of the record, so no tier re-reads what a helper already mapped.
 
 The manager writes or checks each section from the worker's report and the check output. The next attempt's brief includes the whole file verbatim, and tells the worker to start from **Next** and not to retry anything under **Ruled out**. The board's Attempts table indexes the record: one row per attempt, linking its section.
 
