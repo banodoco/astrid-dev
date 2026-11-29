@@ -330,3 +330,205 @@ def test_self_review_does_not_complete_challenge(tmp_path, capsys):
     (folder / 'inputs.md').write_text('**Challenge:** Reviewed — self-review only, independent critique still required.\n\n## Owner decisions\n\nNone\n')
     assert run(tmp_path, 123) == 1
     assert 'Challenge status ambiguous' in capsys.readouterr().out
+
+
+def test_scope_owner_precedes_title_and_all_named_remotes_are_probed(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'tasks.md').write_text('| Task | Route | Depends on | Scope |\n| --- | --- | --- | --- |\n| B App migration | N | - | `astrid-runtime` `src/svc.py` |\n| C App and pack | N | - | App and astrid-runtime `src/shared.py` |\n')
+    with (folder / 'inputs.md').open('a') as f:
+        f.write('\nhttps://github.com/example/astrid-app/tree/main/src/x\nhttps://github.com/example/astrid-runtime/tree/main/src/x\n')
+    class OfflineRuntime(Probe):
+        def git(self, cwd, *args):
+            if args[0] == 'ls-remote':
+                return subprocess.CompletedProcess(args, int('astrid-runtime' in args[2]), '', '')
+            return super().git(cwd, *args)
+    assert run(tmp_path, 123, probe=OfflineRuntime()) == 1
+    out = capsys.readouterr().out
+    assert 'astrid-runtime: remote unreachable or uncheckable' in out
+    assert 'scope repository uncheckable: B App migration' not in out
+    assert 'scope repository uncheckable: C App and pack' in out
+
+
+def test_actual_plan_110_scope_and_non_scope_expressions(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    original = (Path(__file__).resolve().parent.parent / 'plans/110-app-demo-primitive/tasks.md').read_text()
+    (folder / 'tasks.md').write_text(original)
+    run(tmp_path, 123)
+    out = capsys.readouterr().out
+    assert 'scope repository uncheckable: APD-2' not in out
+    assert 'scope repository uncheckable: APD-8' not in out
+    assert 'scope not checkable: APD-6 Public example, negative fixtures and tests in the pack: $APP' not in out
+    assert 'scope repository uncheckable: APD-7 Collaboration film written from the docs and schema alone: effects.tsx' not in out
+    assert 'scope repository uncheckable: APD-7 Collaboration film written from the docs and schema alone: capture.mjs' not in out
+    assert 'scope not checkable: APD-6 Public example, negative fixtures and tests in the pack: $FX/passing-shapes/' in out
+
+
+@pytest.mark.parametrize('replacement', [
+    '# Release 18 — Test\n\n**Release:** 18\n**State:** Draft\n\n## Included plans\n\nNone yet\n',
+    '# Release 18 — Test\n\n**Release:** 18\n**State:** Final\n\n## Included plans\n\n- [Plan 123](../plans/123-example/plan.md) — Test.\n',
+])
+def test_changed_main_release_cannot_hide_membership(tmp_path, capsys, replacement):
+    fixture(tmp_path)
+    releases = tmp_path / 'releases'
+    releases.mkdir()
+    for n in (17, 18):
+        (releases / f'{n}.md').write_text(f'# Release {n} — Test\n\n**Release:** {n}\n**State:** Draft\n\n## Included plans\n\n- [Plan 123](../plans/123-example/plan.md) — Test.\n')
+    git(tmp_path, 'add', '.')
+    git(tmp_path, 'commit', '-m', 'placements')
+    git(tmp_path, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    (releases / '18.md').write_text(replacement)
+    assert run(tmp_path, 123) == 1
+    assert 'releases/18.md: main contains plan placement but working-tree record differs' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('challenge', [
+    'Reviewed — the independent critique has not happened.',
+    'Reviewed — a review was discussed.\n\nThe independent critique is outstanding.',
+])
+def test_outstanding_challenge_anywhere_in_field_blocks(tmp_path, capsys, challenge):
+    folder = fixture(tmp_path)
+    (folder / 'inputs.md').write_text(f'**Challenge:** {challenge}\n\n## Owner decisions\n\nNone\n')
+    assert run(tmp_path, 123) == 1
+    assert 'Challenge status ambiguous' in capsys.readouterr().out
+
+
+def test_conflicting_full_repository_identities_block(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    with (folder / 'inputs.md').open('a') as f:
+        f.write('\nhttps://github.com/owned/astrid-app/tree/main/src/a\nhttps://github.com/donor/astrid-app/tree/main/src/a\n')
+    assert run(tmp_path, 123) == 1
+    out = capsys.readouterr().out
+    assert 'astrid-app: conflicting remote identities' in out
+    assert 'https://github.com/owned/astrid-app' in out
+    assert 'https://github.com/donor/astrid-app' in out
+
+
+def test_reviewed_without_documented_independent_review_blocks(tmp_path, capsys):
+    folder = fixture(tmp_path)
+    (folder / 'inputs.md').write_text('**Challenge:** Reviewed — review scheduled.\n\n## Owner decisions\n\nNone\n')
+    assert run(tmp_path, 123) == 1
+    assert 'independent review not documented' in capsys.readouterr().out
+
+
+def ready_plan(tmp_path, scope, references=''):
+    folder = fixture(tmp_path)
+    (folder / 'tasks.md').write_text(f'| Task | Scope | Route |\n| --- | --- | --- |\n| A | {scope} | N |\n')
+    (folder / 'inputs.md').write_text(
+        '**Challenge:** Reviewed — an independent advisor completed the review.\n\n'
+        '## Owner decisions\n\nNone\n\n## References\n\n' + references
+    )
+    releases = tmp_path / 'releases'
+    releases.mkdir()
+    release = releases / '17.md'
+    release.write_text('# Release 17 — Test\n\n**Release:** 17\n**State:** Draft\n\n'
+                       '## Included plans\n\n- [Plan 123](../plans/123-example/plan.md) — Test.\n')
+    git(tmp_path, 'add', '.')
+    git(tmp_path, 'commit', '-m', 'ready')
+    git(tmp_path, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    git(tmp_path, 'remote', 'add', 'origin', 'git@github.com:owned/astrid-dev.git')
+    return folder, release
+
+
+class RecordingRemote(Probe):
+    def __init__(self, root):
+        self.live_main = git(root, 'rev-parse', 'HEAD')
+        self.urls = []
+
+    def git(self, cwd, *args):
+        if args[0] != 'ls-remote':
+            return super().git(cwd, *args)
+        self.urls.append(args[2])
+        refs = (f'{self.live_main}\trefs/heads/main\n' if args[-1] == 'refs/heads/main'
+                else f'{self.live_main}\trefs/heads/release/17/main\n')
+        return subprocess.CompletedProcess(args, 0, refs, '')
+
+
+def test_donor_only_reference_cannot_prove_target_reachability(tmp_path, capsys):
+    ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/donor/astrid-app/tree/main/src/a.ts\n')
+    remote = RecordingRemote(tmp_path)
+    assert run(tmp_path, 123, probe=remote) == 1
+    out = capsys.readouterr().out
+    assert 'donor/astrid-app does not establish the target repository' in out
+    assert remote.urls == ['git@github.com:owned/astrid-dev.git']
+
+
+def test_short_scope_with_no_origin_owner_has_only_provisional_remote(tmp_path, capsys):
+    ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/donor/astrid-app/tree/main/src/a.ts\n')
+    git(tmp_path, 'remote', 'set-url', 'origin', str(tmp_path / 'mirror'))
+    assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 1
+    out = capsys.readouterr().out
+    assert 'donor/astrid-app cannot be confirmed as the target' in out
+    assert '(provisional target)' in out
+
+
+def test_qualified_scope_in_reordered_table_selects_exact_remote(tmp_path, capsys):
+    ready_plan(tmp_path, '`other-owner/astrid-app` `src/a.ts`',
+               'https://github.com/owned/astrid-app/tree/main/src/a.ts\n')
+    remote = RecordingRemote(tmp_path)
+    assert run(tmp_path, 123, probe=remote) == 0
+    out = capsys.readouterr().out
+    assert 'astrid-app: reachable at other-owner/astrid-app' in out
+    assert remote.urls == ['git@github.com:owned/astrid-dev.git', 'https://github.com/other-owner/astrid-app']
+
+
+def test_fork_checkout_with_same_basename_cannot_supply_history(tmp_path, capsys):
+    dev = tmp_path / 'dev'
+    dev.mkdir()
+    donor = tmp_path / 'astrid-app'
+    donor.mkdir()
+    git(donor, 'init', '-b', 'main')
+    git(donor, 'config', 'user.email', 'test@example.invalid')
+    git(donor, 'config', 'user.name', 'Test')
+    git(donor, 'remote', 'add', 'origin', 'git@github.com:donor/astrid-app.git')
+    git(donor, 'commit', '--allow-empty', '-m', 'donor history')
+    sha = git(donor, 'rev-parse', 'HEAD')
+    ready_plan(dev, 'App `src/a.ts`',
+               '## Source identities\n\n| Repository / ref | Exact commit | Role |\n'
+               '| --- | --- | --- |\n'
+               f'| astrid-app main | `{sha}` | recorded source |\n\n'
+               'https://github.com/owned/astrid-app/tree/main/src/a.ts\n')
+    remote = RecordingRemote(dev)
+    assert run(dev, 123, probe=remote) == 0
+    out = capsys.readouterr().out
+    assert 'WARNING: astrid-app: scope history not checked (checkout origin identity does not match)' in out
+    assert '0 commits since' not in out
+
+
+def test_live_main_placement_is_checked_even_if_tracking_ref_is_older(tmp_path, capsys):
+    _, release = ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+    newer = release.with_name('18.md')
+    newer.write_text(release.read_text().replace('Release 17', 'Release 18').replace('Release:** 17', 'Release:** 18'))
+    git(tmp_path, 'add', str(newer))
+    git(tmp_path, 'commit', '-m', 'add another release placement')
+    remote = RecordingRemote(tmp_path)
+    newer.write_text(newer.read_text().split('- [Plan')[0] + 'None yet\n')
+    assert run(tmp_path, 123, probe=remote) == 1
+    out = capsys.readouterr().out
+    assert 'Release 18: Draft placement on live main' in out
+    assert 'releases/18.md: main contains plan placement but working-tree record differs' in out
+    assert 'multiple unpublished release placements' in out
+
+
+@pytest.mark.parametrize('included', [
+    '- [Plan 123](../plans/123-example/plan.md)\n',
+    'None yet\n\n## Included plans\n\n- [Plan 123](../plans/123-example/plan.md) — Test.\n',
+])
+def test_malformed_second_release_membership_blocks(tmp_path, capsys, included):
+    _, release = ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+    malformed = release.with_name('18.md')
+    malformed.write_text('# Release 18 — Test\n\n**Release:** 18\n**State:** Draft\n\n'
+                         '## Included plans\n\n' + included)
+    git(tmp_path, 'add', str(malformed))
+    git(tmp_path, 'commit', '-m', 'malformed release placement')
+    assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 1
+    assert 'releases/18.md: release placement or plan identity is ambiguous' in capsys.readouterr().out
+
+
+def test_scope_exclusions_do_not_hide_later_writes():
+    paths, unknown = scopes('''| Task | Scope |
+| --- | --- |
+| A | pack `old/a.py`; no `old/untouched.py`; new `new/b.py` (requires `$APP`) |
+| B | `$APP` |
+''')
+    assert paths == [('A', 'old/a.py'), ('A', 'new/b.py')]
+    assert unknown == ['B: $APP']

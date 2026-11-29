@@ -9,6 +9,19 @@ from pathlib import Path
 import records
 
 
+REPOSITORY_ALIASES = {
+    'app': 'astrid-app', 'pack': 'poms_packs', 'astrid-app': 'astrid-app',
+    'astrid-runtime': 'astrid-runtime', 'astrid-agent': 'astrid-agent',
+    'poms_packs': 'poms_packs', 'astrid-dev': 'astrid-dev',
+    'astrid-marketing': 'astrid-marketing',
+}
+GITHUB_REMOTE = re.compile(r'(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?', re.I)
+GITHUB_REFERENCE = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?(?=/|[\s)>\x60]|$)', re.I)
+REPOSITORY_ID = re.compile(r'(?<![\w./-])([\w.-]+/[\w.-]+)(?![\w./-])')
+SCOPE_REPOSITORY_ID = re.compile(r'(?:^|;)\s*`?([\w.-]+/[\w.-]+)`?(?=\s*:|\s+`)')
+CODE = re.compile(r'`([^`]+)`')
+
+
 class Probe:
     def git(self, root, *args):
         try:
@@ -19,37 +32,186 @@ class Probe:
             return subprocess.CompletedProcess(args, 1, '', str(exc))
 
 
-def scopes(text):
-    """Read task-table Scope cells; return paths and unresolved expressions."""
-    rows = [records.split_table_row(line) for line in text.splitlines() if line.strip().startswith('|')]
-    header = next((i for i, row in enumerate(rows) if 'Scope' in row), None)
-    if header is None:
-        return [], ['task Scope table missing']
-    col = rows[header].index('Scope')
+def scope_cells(text):
+    """Read contiguous task tables using their Scope column, in source order."""
+    cells, unknown = [], []
+    scope_col = None
+    for line in text.splitlines():
+        if not line.strip().startswith('|'):
+            scope_col = None
+            continue
+        row = records.split_table_row(line)
+        if row[0].split(' / ')[0] == 'Task' and 'Scope' in row:
+            scope_col = row.index('Scope')
+            continue
+        if scope_col is None or re.fullmatch(r':?-+:?', row[0]):
+            continue
+        if not row[0] or len(row) <= scope_col:
+            unknown.append(f'malformed task Scope row: {line.strip()}')
+            continue
+        cell = row[scope_col].strip()
+        if cell.casefold() != 'read-only':
+            # Excluded paths and required checkouts are outside the changes.
+            clauses = re.split(r';(?=(?:[^`]*`[^`]*`)*[^`]*$)', cell)
+            cell = ';'.join(clause for clause in clauses if not re.match(r'\s*(?:no|excluding|except)\s+', clause, re.I))
+            cell = re.sub(r'\b(?:needs|requires)\s+`\$APP`', '', cell, flags=re.I)
+            cells.append((row[0], cell))
+    if not cells and not unknown:
+        unknown.append('no writable task Scope cells found')
+    return cells, unknown
+
+
+def scope_paths(cells, full_ids=()):
     found, unknown = [], []
-    for row in rows[header + 2:]:
-        if len(row) <= col or not row[0] or re.fullmatch(r'-+', row[0]):
-            continue
-        cell = row[col]
-        if cell.strip() == 'read-only':
-            continue
-        for value in re.findall(r'`([^`]+)`', cell):
-            if '/' not in value and not value.startswith('$') and not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*\.[A-Za-z0-9]+', value):
+    for task, cell in cells:
+        values = []
+        for value in CODE.findall(cell):
+            if value.casefold() in full_ids:
                 continue
             value = value.split(':', 1)[0]
-            if '$' in value or '*' in value or '<' in value:
-                unknown.append(f'{row[0]}: {value}')
-                continue
+            if '/' in value or value.startswith('$') or re.fullmatch(r'(?:\.?[\w-][\w.-]*\.\w+|[A-Z][A-Z0-9_-]+|Makefile|Dockerfile)', value):
+                values.append(value)
+        if not values:
+            unknown.append(f'{task}: {cell}')
+        for value in values:
             brace = re.fullmatch(r'([^{}]*)\{([^{}]+)\}([^{}]*)', value)
-            paths = [brace.group(1) + part + brace.group(3) for part in brace.group(2).split(',')] if brace else [value]
+            paths = [brace[1] + part + brace[3] for part in brace[2].split(',')] if brace else [value]
             for path in paths:
-                if '{' in path or '}' in path or path.startswith('/') or '..' in path.split('/'):
-                    unknown.append(f'{row[0]}: {path}')
+                if re.search(r'[$*?<>\[\]{}\\\s]', path) or path.startswith(('/', '-')) or any(part in {'.', '..'} for part in path.split('/')):
+                    unknown.append(f'{task}: {path}')
                 else:
-                    found.append((row[0], path))
-        if not re.search(r'`(?:[^`]*[/\$][^`]*|[A-Za-z0-9_][A-Za-z0-9_.-]*\.[A-Za-z0-9]+)`', cell):
-            unknown.append(f'{row[0]}: {cell}')
+                    found.append((task, path))
     return found, unknown
+
+
+def scopes(text):
+    """Return concrete paths and unresolved expressions for overlap checking."""
+    cells, errors = scope_cells(text)
+    paths, unknown = scope_paths(cells)
+    return paths, errors + unknown
+
+
+def github_identity(url):
+    match = GITHUB_REMOTE.fullmatch(url.strip())
+    return match[1].casefold() if match else None
+
+
+def task_repositories(task, cell, aliases, full_ids):
+    # Use explicit Scope names first. Parenthetical notes can describe
+    # dependencies, inputs and implementation details in other repositories.
+    code_labels = CODE.sub(
+        lambda m: m[1] if m[1].casefold() in aliases or m[1].casefold() in full_ids else '', cell,
+    )
+    while re.search(r'\([^()]*\)', code_labels):
+        code_labels = re.sub(r'\([^()]*\)', '', code_labels)
+    qualified = {name.casefold() for name in REPOSITORY_ID.findall(code_labels)} & full_ids
+    prose = REPOSITORY_ID.sub('', code_labels)
+    explicit = {repo for name, repo in aliases.items() if re.search(rf'(?<![\w/-]){re.escape(name)}(?![\w/-])', prose, re.I)}
+    explicit.update(identity.rsplit('/', 1)[1] for identity in qualified)
+    if explicit:
+        return explicit, qualified
+    title = CODE.sub('', task)
+    return {repo for name, repo in aliases.items() if re.search(rf'(?<![\w/-]){re.escape(name)}(?![\w/-])', title, re.I)}, set()
+
+
+def challenge_status(inputs):
+    fields = records.named_field_matches(inputs, ('Challenge',), value_pattern=r'([^\n]*)')
+    if len(fields) != 1:
+        return None, 'independent Challenge pending or not established (missing or duplicate field)'
+    challenge = fields[0]
+    summary = challenge[2].strip()
+    details = records.section_after_match(inputs, challenge, boundary=r'^(?:\*\*[^\n]+:\*\*|#{1,6} )')
+    status = re.fullmatch(r'(Reviewed|Not needed|Accepted)\s*[—–:-]\s*(.+)', summary, re.I)
+    if not status:
+        return summary, 'independent Challenge pending or not established'
+    text = ' '.join((summary + details).split())
+    unfinished = re.search(
+        r'\b(?:pending|outstanding|self[- ]review|await(?:ing|s)?|'
+        r'(?:still|yet to) (?:need\w*|require\w*|await\w*|obtain\w*|review|take place|run|happen)|'
+        r'not (?:yet |the required )?(?:independent|complete(?:d)?|done|obtained|recorded|happened)|'
+        r'(?:no|next:)\s+(?:\w+\s+){0,3}independent (?:review|critique)|'
+        r'independent (?:review|critique)[^.?!]*(?:\brequired|\bscheduled|\bto be (?:done|run|obtained)|\bwill (?:run|happen|take place)))\b',
+        text, re.I,
+    )
+    if unfinished:
+        return summary, 'Challenge status ambiguous: ' + summary
+    if status[1].casefold() == 'not needed':
+        return summary, None
+    # The planning check uses a source reference for Reviewed; explicit
+    # completion in the plan itself also makes the status observable here.
+    documented = re.search(r'https?://\S+|\]\((?:\.?\.?/)[^)]+\)|\b[0-9a-f]{40}\b', text, re.I)
+    completed = re.search(
+        r'\bindependent(?:ly)?\b[^.!?]*(?:\b(?:completed|recorded|conducted|checked|reviewed|found|held|returned)\b)',
+        text, re.I,
+    )
+    reviewed_source = documented and re.search(r'\b(?:advisor|critic|critique|review\w*|fresh (?:agent|session))\b', status[2] + details, re.I)
+    if not completed and not (status[1].casefold() == 'reviewed' and reviewed_source):
+        return summary, 'Challenge status ambiguous: independent review not documented'
+    return summary, None
+
+
+def release_membership(text, release, number, folder):
+    brief = records.release_brief(text, strict=False)
+    members = [plan for plan in brief['plans'] if plan['number'] == str(number)]
+    # Detect a target membership even when its row has malformed Markdown.
+    headings = records.matching_sections(text, r'^## Included plans[ \t]*$')
+    included = '\n'.join(records.section_after_match(text, heading, boundary=r'^## ') for heading in headings)
+    references_plan = re.search(rf'\bPlan\s+0*{number}\b|plans/0*{number}-[^/)\s]+/plan\.md', included, re.I)
+    if not members and not references_plan:
+        return None, False
+    header = re.split(r'^## ', text, maxsplit=1, flags=re.M)[0]
+    malformed = (
+        brief['state'] not in ('Draft', 'Final')
+        or len(records.named_field_matches(header, ('State',))) != 1
+        or brief['number'] != release or brief['title_number'] != release
+        or brief['errors'] or len(members) != 1 or members[0]['folder'] != folder
+    )
+    return brief['state'], bool(malformed)
+
+
+def release_placements(root, probe, main_sha, live_verified, number, folder, blockers, info):
+    files = {path.relative_to(root).as_posix() for path in (root / 'releases').glob('*.md')
+             if re.fullmatch(r'\d+\.md', path.name)}
+    tracked_files = set()
+    if main_sha:
+        tracked = probe.git(root, 'ls-tree', '-r', '--name-only', main_sha, '--', 'releases/')
+        if tracked.returncode:
+            blockers.append('release placement on main cannot be enumerated')
+        else:
+            tracked_files.update(name for name in tracked.stdout.splitlines() if re.fullmatch(r'releases/\d+\.md', name))
+    placements = []
+    for name in sorted(files | tracked_files):
+        path = root / name
+        merged_state, merged_ambiguous = None, False
+        merged_text = None
+        if name in tracked_files:
+            recorded = probe.git(root, 'show', f'{main_sha}:{name}')
+            if recorded.returncode:
+                blockers.append(f'{name}: release record on main could not be checked')
+            else:
+                merged_text = recorded.stdout
+                merged_state, merged_ambiguous = release_membership(merged_text, path.stem, number, folder)
+        try:
+            current_text = path.read_text() if name in files else None
+        except (OSError, UnicodeError):
+            blockers.append(f'{name}: working-tree release record could not be read')
+            current_text = None
+        current_state, current_ambiguous = release_membership(current_text, path.stem, number, folder) if current_text is not None else (None, False)
+        if merged_ambiguous or current_ambiguous:
+            blockers.append(f'{name}: release placement or plan identity is ambiguous')
+        if (merged_state or merged_ambiguous) and current_text != merged_text:
+            change = 'is missing' if current_text is None else 'differs'
+            blockers.append(f'{name}: main contains plan placement but working-tree record {change}')
+        if (current_state or current_ambiguous) and current_state != 'Final' and (not live_verified or merged_text != current_text):
+            blockers.append(f'{name}: placement is not verified against live main; working-tree placement is provisional')
+        if merged_state == 'Draft' and not merged_ambiguous:
+            provenance = 'live main' if live_verified else 'local origin/main'
+            info.append(f'Release {path.stem}: Draft placement on {provenance}')
+            placements.append(path.stem)
+        elif current_state == 'Draft' and not current_ambiguous:
+            info.append(f'Release {path.stem}: Draft placement in the working tree')
+            placements.append(path.stem)
+    return placements
 
 
 def run(root: Path, number: int, *, probe=None):
@@ -64,133 +226,121 @@ def run(root: Path, number: int, *, probe=None):
         plan = matches[0].read_text()
         inputs = (folder / 'inputs.md').read_text()
         tasks = (folder / 'tasks.md').read_text()
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         print(f'BLOCKER: cannot read plan records: {exc}')
         return 1
     info.append('Live working-tree report; remote refs and attached checkouts are observations, not execution bases.')
     relpaths = [str((folder / name).relative_to(root)) for name in ('plan.md', 'inputs.md', 'tasks.md')]
     main = probe.git(root, 'rev-parse', '--verify', 'refs/remotes/origin/main^{commit}')
+    main_sha = main.stdout.strip() if not main.returncode else None
     origin = probe.git(root, 'remote', 'get-url', 'origin')
-    live_main = probe.git(root, 'ls-remote', '--heads', origin.stdout.strip(), 'refs/heads/main') if not origin.returncode else None
-    live_verified = bool(live_main and not live_main.returncode and live_main.stdout.strip()
-                         and not main.returncode and live_main.stdout.split()[0] == main.stdout.strip())
-    if live_main is None or live_main.returncode or not live_main.stdout.strip():
+    origin_url = origin.stdout.strip() if not origin.returncode else ''
+    live_main = probe.git(root, 'ls-remote', '--heads', origin_url, 'refs/heads/main') if origin_url else None
+    advertised = re.fullmatch(r'([0-9a-f]{40,64})\s+refs/heads/main', live_main.stdout.strip()) if live_main and not live_main.returncode else None
+    if advertised and main_sha != advertised[1]:
+        available = probe.git(root, 'cat-file', '-e', f'{advertised[1]}^{{commit}}')
+        if not available.returncode:
+            main_sha = advertised[1]
+    live_verified = bool(advertised and main_sha == advertised[1])
+    if not advertised:
         blockers.append('plan merge cannot be verified against live origin/main')
-    elif main.returncode == 0 and live_main.stdout.split()[0] != main.stdout.strip():
-        blockers.append('local origin/main is stale; plan merge against live main not checked')
-    if main.returncode:
+    elif not live_verified:
+        blockers.append(f'local origin/main is stale or unavailable; plan merge against live main {advertised[1]} not checked')
+    if not main_sha:
         blockers.append('plan merge on origin/main cannot be checked: local origin/main unavailable')
     else:
-        diff = probe.git(root, 'diff', '--quiet', 'refs/remotes/origin/main', '--', *relpaths)
-        tracked = probe.git(root, 'ls-tree', '-r', '--name-only', 'refs/remotes/origin/main', '--', *relpaths)
-        if diff.returncode or tracked.returncode or set(tracked.stdout.splitlines()) != set(relpaths):
+        recorded = [probe.git(root, 'show', f'{main_sha}:{path}') for path in relpaths]
+        if any(result.returncode or result.stdout != current for result, current in zip(recorded, (plan, inputs, tasks))):
             blockers.append('plan records differ from local origin/main; merged plan not established')
         else:
-            info.append('plan records match local origin/main (remote-tracking ref may be stale)')
+            ref = 'live origin/main' if live_verified else 'local origin/main only'
+            info.append(f'plan records match {ref} at {main_sha}')
 
+    scope_decisions = records.named_field_matches(inputs, ('Scope decision',))
+    if scope_decisions and (len(scope_decisions) != 1 or not re.match(r'Accepted\s*[—–:-]\s*\S', scope_decisions[0][2], re.I)):
+        blockers.append('owner Scope decision pending or ambiguous')
+
+    decision_sections = records.matching_sections(inputs, r'^## Owner decisions[ \t]*$')
+    if len(decision_sections) > 1:
+        blockers.append('owner decisions section duplicated; review each section manually')
     decisions = records.section(inputs, 'Owner decisions', missing='none')
     if decisions is None:
         blockers.append('owner decisions section missing; cannot assess decisions')
     else:
-        entries = re.findall(r'^-\s+(D\d+\b[^\n]*)', decisions, re.M)
-        if not entries and decisions.strip().lower() not in ('none', 'none yet'):
+        entries = re.findall(r'^-\s+(?:\*\*)?(D\d+)\b([^\n]*)', decisions, re.M)
+        if not entries and decisions.strip().casefold() != 'none':
             blockers.append('owner decisions cannot be parsed; review section manually')
         for line in decisions.splitlines():
-            if line.strip().startswith('- ') and not re.match(r'^-\s+D\d+\b', line):
+            if line.strip().startswith(('- ', '* ', '+ ')) and not re.match(r'^-\s+(?:\*\*)?D\d+\b', line):
                 blockers.append('owner decision entry unrecognized: ' + line.strip())
-        for entry in entries:
-            if re.search(r'\*\*Decided\b', entry, re.I):
-                continue
-            blockers.append('owner decision open or ambiguous: ' + entry)
-    challenge = records.field_match(inputs, 'Challenge', style='bold')
-    if not challenge or not (re.match(r'(Reviewed|Not needed)\s*[—–:-]\s*\S', challenge.group(1), re.I) or re.match(r'Accepted\s*[—–:-]\s*independent (?:review|critique) (?:completed|recorded)\b', challenge.group(1), re.I)):
-        blockers.append('independent Challenge pending or not established')
-    elif re.search(r'\b(pending|not (?:yet |the required )?independent|self[- ]review|independent (?:review|critique) (?:is )?still required|still (?:requires|needs) (?:an? )?independent)\b', challenge.group(1), re.I):
-        blockers.append('Challenge status ambiguous: ' + challenge.group(1))
+        seen = set()
+        for key, entry in entries:
+            if key in seen:
+                blockers.append(f'owner decision duplicated: {key}')
+            seen.add(key)
+            stamp = re.search(r'\bDecided (?:on )?\(?\d{1,2} [A-Za-z]+ \d{4}\)?:', entry, re.I)
+            choice = entry[stamp.end():].strip().removeprefix('**').strip() if stamp else ''
+            if not choice or re.match(r'\b(?:pending|tbd|undecided)\b|^\?', choice, re.I):
+                blockers.append('owner decision open or ambiguous: ' + key + entry)
+    challenge, challenge_error = challenge_status(inputs)
+    if challenge_error:
+        blockers.append(challenge_error)
     else:
-        info.append('Challenge: ' + challenge.group(1))
+        info.append('Challenge: ' + challenge)
 
-    paths, unresolved = scopes(tasks)
-    blockers.extend('scope not checkable: ' + item for item in unresolved)
     identities = records.section(inputs, 'Source identities', missing='none') or ''
-    sources = {}
+    sources, remote_identities = {}, {}
     for line in identities.splitlines():
+        if not line.strip().startswith('|'):
+            continue
         cells = records.split_table_row(line)
-        if line.strip().startswith('|') and len(cells) >= 2:
-            name = re.match(r'([\w.-]+)\s+([^\s]+)', cells[0])
-            sha = re.search(r'\b[0-9a-f]{40}\b', cells[1])
-            if name and sha:
-                sources[name.group(1)] = (name.group(2).strip('`'), sha.group())
+        if len(cells) < 2:
+            continue
+        name = re.fullmatch(r'(`?(?:[\w.-]+/)?[\w.-]+`?)\s+(`?[^\s`]+`?)', cells[0])
+        sha = re.fullmatch(r'`?([0-9a-f]{40})`?', cells[1])
+        if name and sha:
+            identity = name[1].strip('`').casefold()
+            repo = identity.rsplit('/', 1)[-1]
+            sources.setdefault(repo, set()).add((identity, name[2].strip('`'), sha[1]))
+            if '/' in identity:
+                remote_identities.setdefault(repo, set()).add(identity)
     if not sources:
         warnings.append('Source identities missing or unparseable; scope history not checked')
-    refs = {}
-    for owner, repo in re.findall(r'https://github\.com/([^/\s)]+)/([\w.-]+)/(?:tree|blob)/', inputs):
-        refs[repo] = f'https://github.com/{owner}/{repo}'
-    remote = probe.git(root, 'remote', 'get-url', 'origin')
-    if not remote.returncode:
-        refs.setdefault('astrid-dev', remote.stdout.strip())
+    for identity in GITHUB_REFERENCE.findall(inputs + '\n' + plan):
+        identity = identity.casefold()
+        remote_identities.setdefault(identity.rsplit('/', 1)[1], set()).add(identity)
+    dev_identity = github_identity(origin_url)
+    if dev_identity:
+        remote_identities.setdefault('astrid-dev', set()).add(dev_identity)
     # The route applies only when stated exactly in the plan header.
     header = re.split(r'^## ', plan, maxsplit=1, flags=re.M)[0]
     route_fields = re.findall(r'^\*\*Run route:\*\*\s*([^\n]*)$', header, re.M)
     dev_only = route_fields == ['astrid-dev-only']
-    # A path is associated only if task metadata identifies one repository.
-    aliases = {'app': 'astrid-app', 'pack': 'poms_packs', 'astrid-app': 'astrid-app',
-               'astrid-runtime': 'astrid-runtime', 'astrid-agent': 'astrid-agent',
-               'poms_packs': 'poms_packs', 'astrid-dev': 'astrid-dev',
-               'astrid-marketing': 'astrid-marketing'}
-    aliases.update({name.lower(): name for name in refs})
-    task_cells = {}
-    for line in tasks.splitlines():
-        row = records.split_table_row(line)
-        if line.strip().startswith('|') and len(row) >= 4:
-            task_cells[row[0]] = row[3]
-    def task_repositories(task, cell):
-        # Quoted paths are not repository labels: src/app/ can belong to
-        # any repository. Task outcome and unquoted scope prose supply context.
-        prose = re.sub(r'`[^`]*`', '', task + ' ' + cell).lower()
-        return {v for k, v in aliases.items() if re.search(rf'(?<![\w/-]){re.escape(k)}(?![\w/-])', prose)}
-
-    mapped = {}
+    aliases = REPOSITORY_ALIASES | {name: name for name in remote_identities.keys() | sources.keys()}
+    cells, scope_errors = scope_cells(tasks)
+    full_ids = set().union(*remote_identities.values())
+    for _, cell in cells:
+        full_ids.update(identity.casefold() for identity in SCOPE_REPOSITORY_ID.findall(cell)
+                        if identity.casefold().rsplit('/', 1)[1] in aliases.values())
+    paths, unresolved = scope_paths(cells, full_ids)
+    blockers.extend('scope not checkable: ' + item for item in scope_errors + unresolved)
+    mapped, task_owners, scoped_identities = {}, {}, {}
     # Reachability still needs checking when the only scope is uncheckable.
-    for task, cell in task_cells.items():
-        named = task_repositories(task, cell)
-        if len(named) == 1:
-            mapped.setdefault(next(iter(named)), [])
+    for task, cell in cells:
+        named, qualified = task_repositories(task, cell, aliases, full_ids)
+        task_owners.setdefault(task, set()).update(named or ({'astrid-dev'} if dev_only else set()))
+        for repo in task_owners[task]:
+            mapped.setdefault(repo, [])
+        for identity in qualified:
+            scoped_identities.setdefault(identity.rsplit('/', 1)[1], set()).add(identity)
     for task, path in paths:
-        named = task_repositories(task, task_cells.get(task, ''))
-        repo = next(iter(named)) if len(named) == 1 else ('astrid-dev' if not named and dev_only else None)
-        if repo is None:
-            blockers.append(f'scope repository uncheckable: {task}: {path}')
+        named = task_owners[task]
+        if len(named) == 1:
+            mapped[next(iter(named))].append((task, path))
         else:
-            mapped.setdefault(repo, []).append((task, path))
+            blockers.append(f'scope repository uncheckable: {task}: {path}')
 
-    releases = []
-    tracked_releases = probe.git(root, 'ls-tree', '-r', '--name-only', 'refs/remotes/origin/main', '--', 'releases/')
-    if tracked_releases.returncode:
-        blockers.append('release placement on main cannot be enumerated')
-    else:
-        for name in tracked_releases.stdout.splitlines():
-            if re.fullmatch(r'releases/\d+\.md', name) and not (root / name).exists():
-                recorded = probe.git(root, 'show', f'refs/remotes/origin/main:{name}')
-                if recorded.returncode:
-                    blockers.append(f'{name}: deleted release record could not be checked')
-                else:
-                    old = records.release_brief(recorded.stdout, strict=False)
-                    if any(p['number'] == str(number) for p in old['plans']):
-                        blockers.append(f'{name}: main contains plan placement but working-tree record is missing')
-    for release_file in sorted((root / 'releases').glob('[0-9]*.md')):
-        brief = records.release_brief(release_file.read_text(), strict=False)
-        member = [p for p in brief['plans'] if p['number'] == str(number)]
-        if member and (brief['state'] not in ('Draft', 'Final') or brief['number'] != release_file.stem
-                       or brief['title_number'] != release_file.stem or brief['errors']
-                       or any(p['folder'] != folder.name for p in member) or len(member) != 1):
-            blockers.append(f'{release_file.relative_to(root)}: release placement or plan identity is ambiguous')
-        if member and brief['state'] != 'Final':
-            releases.append((release_file, brief))
-            relative = release_file.relative_to(root).as_posix()
-            recorded = probe.git(root, 'show', f'refs/remotes/origin/main:{relative}')
-            if not live_verified or recorded.returncode or recorded.stdout != release_file.read_text():
-                blockers.append(f'{relative}: placement is not verified against live main; working-tree placement is provisional')
+    releases = release_placements(root, probe, main_sha, live_verified, number, folder.name, blockers, info)
     if route_fields and not dev_only:
         blockers.append('Run route header is unrecognized or duplicated')
     # ORS-3 integration: validate any selected non-Pending Run start with
@@ -204,54 +354,85 @@ def run(root: Path, number: int, *, probe=None):
     if dev_only and any(repo != 'astrid-dev' for repo in mapped):
         blockers.append('astrid-dev-only route conflicts with product repository scopes')
     for repo, entries in sorted(mapped.items()):
-        url = refs.get(repo)
+        evidence = remote_identities.get(repo, set())
+        qualified = scoped_identities.get(repo, set())
+        url = None
+        identity = None
+        if len(qualified) > 1 or (not qualified and len(evidence) > 1):
+            urls = ', '.join(f'https://github.com/{item}' for item in sorted(qualified or evidence))
+            blockers.append(f'{repo}: conflicting remote identities: {urls}')
+        elif repo == 'astrid-dev':
+            if qualified and qualified != {dev_identity}:
+                blockers.append('astrid-dev: Scope identity does not match origin')
+            else:
+                identity, url = dev_identity, origin_url
+        elif qualified:
+            identity = next(iter(qualified))
+        elif evidence:
+            reference = next(iter(evidence))
+            if dev_identity and reference.split('/')[0] != dev_identity.split('/')[0]:
+                blockers.append(f'{repo}: {reference} does not establish the target repository; use its full identity in Scope')
+            else:
+                identity = reference
+                if not dev_identity:
+                    blockers.append(f'{repo}: {reference} cannot be confirmed as the target; use its full identity in Scope')
+        if identity and not url:
+            url = f'https://github.com/{identity}'
         if not url:
             blockers.append(f'{repo}: remote identity unavailable; reachability and landing cannot be checked')
+            warnings.append(f'{repo}: scope history not checked (remote identity unavailable)')
             continue
         remote_refs = probe.git(root, 'ls-remote', '--heads', url)
-        if remote_refs.returncode:
+        refs = [line.split() for line in remote_refs.stdout.splitlines()]
+        reachable = not remote_refs.returncode and all(len(line) == 2 and line[1].startswith('refs/heads/') for line in refs)
+        heads = {line[1].removeprefix('refs/heads/') for line in refs} if reachable else set()
+        release_heads = sorted(head for head in heads if re.fullmatch(r'release/\d+/main', head))
+        if not reachable:
             blockers.append(f'{repo}: remote unreachable or uncheckable')
-            heads = set()
         else:
-            heads = {line.split()[-1].removeprefix('refs/heads/') for line in remote_refs.stdout.splitlines() if line.split()}
-            info.append(f'{repo}: reachable ({len(heads)} heads)')
-            release_heads = {head for head in heads if re.fullmatch(r'release/\d+/main', head)}
-            if not release_heads:
-                info.append(f'{repo}: no release branches advertised; work lands by PR to main and the release pins the shipped commit')
-        if not releases and not dev_only and remote_refs.returncode == 0:
-            candidates = sorted(set(re.findall(r'release/(\d+)/main', decisions or '')), key=int)
-            for candidate in candidates:
+            provisional_ref = ' (provisional target)' if repo != 'astrid-dev' and not (qualified or dev_identity) else ''
+            info.append(f'{repo}: reachable at {identity or "origin"} ({len(heads)} heads)' + provisional_ref)
+            if release_heads:
+                info.append(f'{repo}: advertised release branches: ' + ', '.join(release_heads))
+            else:
+                info.append(f'{repo}: no release branches advertised; the landing rule requires a PR to main and the release pins the shipped commit')
+        if (not releases or not live_verified) and not dev_only and reachable:
+            proposed = sorted(set(re.findall(r'release/(\d+)/main', decisions or '')), key=int)
+            for candidate in proposed:
                 branch = f'release/{candidate}/main'
                 info.append(f'{repo}: proposed {branch} ' + ('exists' if branch in heads else 'absent') + ' (proposal, not placement)')
-        if releases and not dev_only:
-            release_file, brief = releases[0]
-            if remote_refs.returncode == 0:
-                landing = f"release/{brief['number']}/main" if release_heads else 'main'
+        if len(releases) == 1 and not dev_only:
+            if reachable:
+                landing = f'release/{releases[0]}/main' if release_heads else 'main'
+                provisional = ' (placement has not been verified against live main)' if not live_verified else ''
                 if landing not in heads:
-                    blockers.append(f'{repo}: required landing {landing} missing on remote')
+                    blockers.append(f'{repo}: required landing {landing} missing on remote' + provisional)
                 else:
-                    info.append(f'{repo}: landing {landing} exists')
+                    info.append(f'{repo}: landing {landing} exists' + provisional)
             info.append(f'{repo}: plan branches are to be created; their absence is not a blocker')
-        source = sources.get(repo)
-        candidates = [root.parent / repo, root.parent.parent / repo]
-        checkout = next((p for p in candidates if (p / '.git').exists()), None)
-        if repo == 'astrid-dev':
-            checkout = root
-        if not source or not checkout:
+        source = {item for item in sources.get(repo, set()) if item[0] in {repo, identity}}
+        checkouts = [root] if repo == 'astrid-dev' else [p / repo for p in (root.parent, root.parent.parent) if (p / repo / '.git').exists()]
+        if len(source) != 1 or not checkouts:
             warnings.append(f'{repo}: scope history not checked (source identity or attached checkout unavailable)')
             continue
-        ref, sha = source
-        checkout_origin = probe.git(checkout, 'remote', 'get-url', 'origin')
-        origin_name = checkout_origin.stdout.strip().rstrip('/').removesuffix('.git').split('/')[-1]
-        if checkout_origin.returncode or origin_name != repo:
+        _, ref, sha = next(iter(source))
+        checkout = None
+        for candidate in checkouts:
+            remote = probe.git(candidate, 'remote', 'get-url', 'origin')
+            remote_url = remote.stdout.strip()
+            if not remote.returncode and (github_identity(remote_url) == identity if identity else remote_url == url):
+                checkout = candidate
+                break
+        if not checkout:
             warnings.append(f'{repo}: scope history not checked (checkout origin identity does not match)')
             continue
-        ancestor = probe.git(checkout, 'merge-base', '--is-ancestor', sha, ref)
-        if ancestor.returncode:
+        tip = probe.git(checkout, 'rev-parse', '--verify', '--end-of-options', f'{ref}^{{commit}}')
+        tip_sha = tip.stdout.strip()
+        if tip.returncode or probe.git(checkout, 'merge-base', '--is-ancestor', sha, tip_sha).returncode:
             warnings.append(f'{repo}: scope history not checked (source is not a verified ancestor of local {ref})')
             continue
         for task, path in entries:
-            result = probe.git(checkout, 'log', '--format=%h %s', f'{sha}..{ref}', '--', path)
+            result = probe.git(checkout, '--literal-pathspecs', 'log', '--full-history', '--format=%h %s', f'{sha}..{tip_sha}', '--', path)
             if result.returncode:
                 warnings.append(f'{repo} {task} {path}: history not checked (identity/ref unavailable)')
             else:
