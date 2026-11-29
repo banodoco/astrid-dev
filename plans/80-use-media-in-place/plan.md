@@ -2,69 +2,76 @@
 
 **Project:** Use media in place
 
-**Goal:** A creator or agent uses media already on the computer without uploading it or paying for a second copy on disk: first by an instant clone where the file system allows, and later, if the owner still wants it, by linking to the file where it is.
+**Goal:** A creator or agent uses a file or a whole folder from anywhere on the computer by naming or pasting its path, with no upload and, on a Mac with the footage on Astrid's disk, no second copy.
 
 **Status:** queued
 
 **Owner:** Unassigned
 
-**Estimate:** Phase 1, the clone, 4 to 6 engineering days. Phase 2, true links for agents, more than the 22 days first drafted; it is re-estimated by its contract task (LK-1). Phase 3, the editor and automatic copy-in, is deferred and not estimated.
+**Estimate:** 7 to 9 engineering days, on top of Plan 79's LM-1 to LM-3. The desktop shell's dropped-path handoff and Linux cloning are deferred and not estimated. True links are not part of this plan.
 
-**Waiting on:** [Plan 79](../79-local-media-any-size/plan.md) landing, whose streaming copy is the fallback, then a manager for phase 1. Phase 2 waits on the owner's decision D7, taken after she has used the clone, and on the saving plans ([63](../63-dependable-saving/plan.md), [75](../75-fast-saving/plan.md), [77](../77-saving-holds-on-a-heavy-timeline/plan.md)). Decisions are in [inputs.md](inputs.md#owner-decisions).
+**Waiting on:** [Plan 79](../79-local-media-any-size/plan.md) LM-1 (with its Agent pin), LM-2 and LM-3 landing for the Agent and Runtime tasks, and LM-4, LM-8a and LM-8b for the App task; the owner's decisions D8 (the 5 GiB limit) and D9 (the Runtime pin), in [inputs.md](inputs.md#owner-decisions); then a manager.
 
-**Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
+**Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
-**Vision gaps:** [F-003 — Creative execution isn't yet dependable end to end](../../vision/gaps/F-003-creative-execution.md) (primary): a creator's footage is usable where it already lives. [F-002 — User control and recovery aren't fully proven](../../vision/gaps/F-002-safe-user-control.md) (supporting): the creator decides what Astrid may read. Neither route names this plan, so there is no `Contributes to closure` line.
+**Vision gaps:** [F-003 — Creative execution isn't yet dependable end to end](../../vision/gaps/F-003-creative-execution.md) (primary): a creator's footage is usable from where it already lives. [F-002 — User control and recovery aren't fully proven](../../vision/gaps/F-002-safe-user-control.md) (supporting): Astrid reads only what the creator names or drops.
 
 ## Outcome and scope
 
-Today every clip is copied into Astrid's store before it can be used. The copy is safe, but it doubles the disk space, takes time for large footage, and is the step where size limits and lost uploads appear.
+Today about six routes carry media to the Runtime's store, and they disagree. `astrid media import` streams any size, but its result cannot be placed on a timeline; adding by path to a timeline is capped at 64 MiB and read whole into memory; a folder import collides on files with the same name in different subfolders and stops at the first failure; the editor cannot take a folder at all; every file is copied, even where the file system could clone it for free. The inventory is in [research/upload-paths.md](research/upload-paths.md).
 
-**Phase 1 — the clone.** When an agent or the CLI adds a file that is on the same volume as Astrid's store, and the file system can clone (APFS on macOS, Btrfs and reflink-enabled XFS on Linux, ReFS on Windows), the Runtime clones it into the store instead of receiving its bytes. A clone is instant and uses no extra disk until one of the two files changes. Astrid's copy is a snapshot: later edits to the original do not reach it. Everywhere else it falls back to Plan 79's streaming copy. Nothing about a clip's identity, saving, preview, render or export changes.
+**Included:**
 
-**Phase 2 — true links, for agents.** A file is linked by its path and read where it is, with one folder the creator grants, changed and missing states, relink, and an explicit copy-in command. This reverses an earlier decision (D7) and changes what a clip's identity means, so it starts with a written contract and a review stop.
+- **One placeable media import.** `astrid media import` of a file the Runtime can decode goes through the Runtime's validated `media-imports` route, like the editor and the SDK, and returns ids the timeline can place directly. Importing the same file again gives the same clip, not a second one. Other files are imported as today and say they are not placeable. Trim, crop, mask and generation keep their own import unchanged.
+- **Folders.** Importing a folder walks it, keys each file by its path inside the folder, skips hidden and non-media files with a reason, keeps going after a failure, and returns one result per file.
+- **Clone first.** When the Agent and the Runtime are on the same machine, `media import` and timeline add first ask the Runtime to clone the named file into its store. On macOS (APFS), with the file on the store's volume, this is instant and uses no extra disk. The Runtime only clones, from a descriptor it has checked; it never copies a creator's file itself. Anywhere a clone is not possible (another volume, Linux, Windows, a privacy refusal, a changed file), the Agent streams the file, as Plan 79 does. The result says which happened.
+- **A path pasted into chat.** The chat agent imports a file or folder whose path is in the creator's own message, and places what it imported.
+- **Folder drops in the editor.** A folder dropped onto the chat composer becomes one gallery generation per media file, attached to the message; a folder dropped onto the timeline places its media files as a drop of those files does today. A browser never learns a dropped file's path, so this stays an upload until the desktop shell exists (D5).
 
-**Phase 3 — deferred.** The editor's states, relink and folder browser, and automatic copy-in for export and rented machines.
+**Deferred:** in-place drops from the editor, once [Plan 101](../101-native-astrid-application/plan.md)'s desktop shell can pass a dropped file's path to the clone route; Linux cloning on Btrfs and reflink XFS, which a cloud worker cannot prove. Neither is estimated here.
 
-**Not included:** watching folders for new files, proxies or transcoding of linked media, links on rented or remote machines, and network-drive reliability beyond showing "missing".
+**Not included, deliberately:** true links that read the file where it is on every later use. Making them safe is 20 to 30 days of store, commit and backup work ([inputs.md](inputs.md#planning-evidence)), and the owner's D7 is not taken. Also not included: a file browser served by the Runtime (D5), the Runtime copying or walking a creator's folders itself, cloning in detached authoring apply, files above the Runtime's limit (D8), Windows ReFS cloning, and network drives and cloud placeholder files beyond a clear refusal and the streaming fallback.
+
+**Astrid never writes to, moves or deletes a source file.**
 
 ## Existing work and decision
 
-Astrid had this once. A storage mode called `external_local` kept paths to the user's files, with relocation and fingerprint checks, and it was retired on purpose: a saved path gave the application continuing authority to read that location, so local execution was narrowed to bytes the Runtime owns. No data-loss incident was found behind that decision. Phase 2 brings the authority back in a narrower form, and the owner should decide that knowingly (D7).
+The Runtime already validates, stores and catalogs media on one route, removes abandoned staging files at start, and has a macOS clone helper (`runtime_protocol/fsclone.py`), used today only by workspace adoption. Plan 79 makes the Agent stream on that route and places a stored object by its catalog entry. This plan reuses all of it: one new Runtime route that clones and then hands the snapshot to the existing `import_media` pipeline unchanged, and Agent and App changes that send media imports the same way. No timeline, selection or commit contract changes.
 
-The independent critique recommended building the clone first. It gives most of the disk and time saving on eligible volumes, keeps every guarantee the saving plans rely on, and the Runtime already has a clone helper. The findings, the options and the critique are in [inputs.md](inputs.md#planning-evidence).
+The first version of this plan proposed a clone phase and then true links with a new linked-media contract. Eight code inventories and two independent critiques, on 29 November 2026, found that a Runtime that copies files itself saves little over the Agent streaming them, that the clone is the only real saving, and that true links are much larger than drafted. The owner chose this smaller design the same day. Sources, options, critiques and the owner's words are in [inputs.md](inputs.md#planning-evidence).
 
 ## Sequence and readiness
 
-1. **Phase 1: LK-0,** after Plan 79's streaming import exists. It measures the disk used, the time taken and that editing the original leaves Astrid's copy unchanged.
-2. **The owner decides** whether phase 2 is still wanted, having used the clone (D6).
-3. **Phase 2: LK-1, the contract, then RS1,** a review stop. Then one granted folder (LK-2), link and read (LK-3), commit rules (LK-4), the CLI and SDK (LK-5), preview and render (LK-6), and an explicit copy-in command (LK-7).
-4. **LK-8, the live proof, then R.**
+1. **Plan 79's LM-1, LM-2 and LM-3** land first: the streaming fallback, the streamed client and catalog placement.
+2. **IP-1** (one placeable media import and folders, Agent) and **IP-2** (the clone route, Runtime) in parallel. Before RS1, IP-2's real clone test runs once on a Mac.
+3. **RS1,** a review stop on the clone route's security boundary.
+4. **IP-3** (the Agent clones first) after RS1, IP-1 and the D9 pin. **IP-5** (the chat agent's instructions) after IP-1. **IP-4** (folder drops in the editor) whenever Plan 79's App tasks have landed.
+5. **IP-6, the live proof,** on a Mac and on Linux, then **R**.
 
-**Real dependencies:** Plan 79 for LK-0. For phase 2, Plan 63's outcomes: LK-4 needs two new ones, "temporarily unavailable" and "stale selection", and must not slow the commit path that Plans 75 and 77 are measuring.
+**Constraints:** the clone's live proof needs a Mac with Astrid's store and the footage on one APFS volume; the cloud worker proves the route with the clone mocked. Plan 63's import outcomes and replay, Plan 75's commit timing and Plan 77's parked-drop retry must not change.
 
-**Unresolved:** D7, and D2 to D5. D1 and D6 were decided on 21 November 2026: the clone first. Recording this plan authorizes no implementation. Task details are in [tasks.md](tasks.md).
+**Unresolved:** D8 before IP-2, and D9 before IP-3. Recording this plan authorizes no implementation. Task details are in [tasks.md](tasks.md).
 
 ## Interfaces and handoff
 
-**Consumes:** the Runtime's import validation and catalog publication, its clone helper (`runtime_protocol/fsclone.py`), and Plan 79's streaming import. For phase 2, the media selection and commit contract as Plan 63 leaves it. Exact commits are recorded at run start.
+**Consumes:** the Runtime's `media-imports` route and `import_media` pipeline, its staging area and start-up sweep, its clone helper, and Plan 79's streamed media import and catalog placement, at the commits recorded in [inputs.md](inputs.md#source-identities) at run start.
 
-**Produces:** phase 1, a same-host import that clones, with no new record type. Phase 2, a linked-media record and its rules in the Runtime's `contract/` folder, with an executable schema, and commands to link, relink and copy in. **Compatibility limits, published before any link is accepted:** a project with linked media is not portable until its files are copied in; a linked file larger than the Runtime's object limit, or deleted or overwritten, cannot later be exported, recovered or sent to a rented machine. Older Agents and editors must refuse a linked selection clearly.
+**Produces:**
+
+- A Runtime route, `POST /v1/projects/{project}/media-imports/clones`, that imports media by cloning a named local file after checking the identity the caller observed, with typed refusals (`clone-unsupported`, `source-unreadable`, `source-changed`, `too-large`) that leave nothing behind. It is recorded in the Runtime's `contract/openapi/workspace-v1.yaml` and its generated clients, and the browser door does not forward it. Plan 101's shell can call it for a dropped path.
+- `astrid media import` returning a placeable result (`object_id`, `digest`, `filename`, `generation_id`, `variant_id`, and `cloned` or `streamed`), one result per file for a folder, and a `variant:<id>` handle the timeline accepts.
+
+**Compatibility:** older Agents keep working, since the existing routes are unchanged. A single file's `media import` result keeps its fields and gains the new ones; a folder's result changes to one entry per file, with its path. A clone is a snapshot: later edits to the original do not reach Astrid's copy.
 
 ## Completion
 
-**Phase 1:**
+- **Clone:** on a Mac with the footage on the store's volume, a multi-gigabyte file is imported from the CLI in seconds, the store's allocated space grows by far less than the file's size, the result says `cloned`, and the clip is placed, saved, reopened and played.
+- **Fallback:** on Linux ext4, and on a Mac across volumes, the same command succeeds by streaming and says `streamed`.
+- **Same file twice:** importing the same file again returns the same clip, and it places without an ambiguity refusal.
+- **Folder:** a folder with two files of the same name in different subfolders, a hidden file and a text file imports both media files, reports the skipped ones, and both place.
+- **Chat:** a folder path pasted into the creator's chat message is imported and its clips placed.
+- **Editor:** a folder dropped onto the chat composer becomes one gallery generation per media file, attached to the message; a folder dropped onto the timeline places its media files.
+- **Boundary and negative cases:** the hosted page cannot reach the clone route through the door; a file that differs from the identity the Agent sent, or that is swapped after the Runtime opened it, is refused and nothing is imported; a symlink, a directory or a device named as the file is refused.
+- **Untouched original:** after each case the source file's bytes, path and modified time are unchanged.
 
-- **Works:** on an eligible volume, a multi-gigabyte file is added from the CLI in seconds; the store's allocated space grows by far less than the file's size; the clip plays and renders.
-- **Snapshot:** the original is edited afterwards; Astrid's clip is unchanged.
-- **Fallback:** on a volume that cannot clone, or across volumes, the same command succeeds by streaming, and says which it did.
-- **Untouched original:** Astrid never writes to, moves or deletes the source file.
-
-**Phase 2, to be made exact by LK-1:**
-
-- **Works:** a file in the granted folder is linked and placed from the CLI, plays and renders, and the store has not grown by its size.
-- **Changed and missing:** each is flagged; a timeline with a missing link still opens and saves; accepting new content makes a new revision that undo can reverse.
-- **Boundary:** a path outside the granted folder, through a symlink or a case alias, is refused.
-- **Negative case:** a file swapped or edited in place is never rendered as the original.
-
-**Limits of the proof:** one operating system per phase unless the owner asks for more, so cross-platform behaviour is not priced here. Landing and publishing remain the owner's.
+**Limits of the proof:** macOS for the clone and Linux for the fallback; Windows, network drives and cloud placeholder files are not proven. Landing in the release and publishing remain the owner's.

@@ -58,6 +58,7 @@ class Context:
     root: Path = ROOT
     hours: float = 2.0
     flags_since: datetime | None = None
+    closed_since: datetime | None = None
     lead_names: tuple[str, ...] = ()
 
 
@@ -188,6 +189,15 @@ def merged_without_accept(ctx: Context) -> list[Finding]:
     return out
 
 
+def closed_line(ctx: Context) -> list[Finding]:
+    """A MERGED post without the `closed:` line ([close a task](../agent/shared/workstreams/close-task.md)),
+    since the rule began."""
+    if ctx.closed_since is None:
+        return []
+    return [Finding("closed-line", p.sender, f"MERGED on #{p.board} without a closed: line", [str(p.id)])
+            for p in ctx.posts if p.type == "MERGED" and p.at >= ctx.closed_since and not re.search(r"(?mi)^\s*closed:", p.body)]
+
+
 TASK_ID = re.compile(r"^\|\s*([A-Za-z0-9][A-Za-z0-9.]*(?:-[A-Za-z0-9.]+)*)\b")
 MOVED = re.compile(r"^(?:\[[ x~]\]\s*)?Release (\d+)\b")
 
@@ -263,9 +273,10 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "load": load,
     "flags-line": flags_line,
     "merged-without-accept": merged_without_accept,
+    "closed-line": closed_line,
     "moved-dependency": moved_dependency,
 }
-BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept"}
+BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line"}
 
 
 def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
@@ -313,7 +324,8 @@ def main(args) -> int:
     needs_boards = not only or bool(set(only) & BOARD_SIGNALS)
     posts = collect(args.release) if needs_boards else []
     flags_since = datetime.fromisoformat(args.flags_since.replace("Z", "+00:00")) if args.flags_since else None
-    ctx = Context(args.release, datetime.now(timezone.utc), posts, ROOT, args.hours, flags_since,
+    closed_since = datetime.fromisoformat(args.closed_since.replace("Z", "+00:00")) if getattr(args, "closed_since", None) else None
+    ctx = Context(args.release, datetime.now(timezone.utc), posts, ROOT, args.hours, flags_since, closed_since,
                   (f"release-{args.release}-lead", "h3-lead"))
     found = run(ctx, only)
     print(json.dumps([asdict(f) for f in found], indent=2) if args.json else render(found))
