@@ -169,7 +169,7 @@ RUN_START_CHECK_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
                           "Advisor", "Check-ins")
 
 
-def run_start_record_errors(root, inputs, text, *, require_authorized=False):
+def run_start_record_errors(root, inputs, text, *, require_authorized=False, pinned_lane_briefs=None, lane_brief_loader=None):
     """Validate one selected Run start, including the lane brief it points to when applicable."""
     from records import is_lane_brief, lane_brief, run_start_briefs, run_start_errors
     errors = run_start_errors(text, inputs, require_authorized=require_authorized)
@@ -181,9 +181,18 @@ def run_start_record_errors(root, inputs, text, *, require_authorized=False):
         return ["**Run start:** malformed lane pointer target"]
     target = targets[0]
     brief_path = root / target
-    if not brief_path.is_file():
+    if lane_brief_loader is not None:
+        body = lane_brief_loader(target)
+        if body is None:
+            return [f"**Run start:** lane brief does not exist in fetched origin/main: {target}"]
+    elif pinned_lane_briefs is not None:
+        if target not in pinned_lane_briefs or pinned_lane_briefs[target] is None:
+            return [f"**Run start:** lane brief does not exist in fetched origin/main: {target}"]
+        body = pinned_lane_briefs[target]
+    elif not brief_path.is_file():
         return [f"**Run start:** lane brief does not exist: {target}"]
-    body = brief_path.read_text(encoding="utf-8")
+    else:
+        body = brief_path.read_text(encoding="utf-8")
     if not is_lane_brief(body):
         return [f"**Run start:** pointer target is not a lane brief: {target}"]
     brief = lane_brief(body, target)
