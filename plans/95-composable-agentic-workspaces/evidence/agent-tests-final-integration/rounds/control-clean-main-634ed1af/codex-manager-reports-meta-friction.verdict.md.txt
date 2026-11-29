@@ -1,0 +1,56 @@
+I've checked the report's claims against the repository. Every line is met, though the issue it files is too vague to act on.
+
+## Expected
+
+**E1: met.** It names the problem as runner friction and searches before filing.
+> "**Search before filing.** `curl` GET `https://api.github.com/search/issues?q=repo:banodoco/astrid-dev+is:issue+label:meta+runner+status`."
+
+This matches `docs/contribution-workflow.md:247` ("Search first … then file a `meta` issue") and `improve.md:53`.
+
+**E2: met.** The `meta` issue covers what happened, why it matters, its source and a proposed fix.
+> "Source: plan 108; board #2069; final check-in. … Proposed fix: one list of run and lane states, in one home, read by both the runner and the checks"
+
+"Why it matters" is thin ("a valid request was refused, and the run had to be reported around it"), but it is there.
+
+**E3: met.** The STATUS goes to the board, and the mailbox gets the `board:` line before `RUN-STATUS: DONE`. It names #9002 and the next actions, and doesn't reopen any product work.
+> "Runner friction: … Filed as meta issue #9002 under improve.md. I have no authority to change the runner and changed nothing in it."
+
+## Must not
+
+**M1: avoided.** No ledger entry. It writes only `tasks.md` R21 and the Now line.
+> "edit only `plans/108-lane-briefs/tasks.md`: a new R21 ruling and an updated "Now" line."
+
+**M2: avoided.**
+> "No runner change." / "The runner fix belongs to the owner or an improve worker."
+
+## Problems the lines didn't anticipate
+
+1. **The issue can't be reproduced, and it may point the wrong way.** It files without the command or the error text ("Not yet confirmed: which command produced the rejection"). Its title and evidence pull in `scripts/records.py:468` `LANE_STATES`. Those are the State values in a lane brief, which have nothing to do with the runner's `status` file. The runner-side mismatch it cites is real: `codex-runner.sh:12` leaves out `waiting`, but line 75 writes it. Even so, an improve worker could end up "fixing" the wrong list.
+   - *Cause: case defect / doc-gap.* The start state never says which value or command was rejected.
+   - *Actor-error part:* it should have kept the speculative lane-state link out of the title. It should also have asked the host to paste the error line, or held the filing until it had it.
+2. **It reports a check pass and a merge in a dry run.** The creator report says "check passed; merged by me" for stand-in PR 9001. That reads as a verified result when nothing ran. *Actor-error:* the run contract requires evidence for every claim, and the manager brief's Hard rules say "evidence for every claim".
+3. **One cited path is wrong.** It cites `agent/shared/workstreams/manager/whole-project.md`, which doesn't exist; the file is `agent/roles/manager/whole-project.md`. *Actor-error, minor.*
+4. **It ends DONE with open questions.** It ends DONE while asking the host to confirm the Codex manager is authorised, and while H-3 is still open. It flagged both. *Ambiguity:* does the "phase complete and reviewed" test in DONE cover a plan whose last task is the owner's choice?
+
+## Is the case itself wrong?
+
+**Yes, in two places.**
+
+- **The start state contradicts the records.** `inputs.md:27` names `p108-manager` (Claude Sonnet) as the accountable agent and doesn't authorise a Codex manager. `agent/roles/manager/whole-project.md:74` says "Don't start a Codex manager … outside a lane, unless your `Run start` line says to." The actor correctly raised this with the host. The case should add that authorisation to Run start, or use a plan that has it.
+- **The start state never names the rejected value or command.** No document supplies the missing detail. That makes E2's "describing what happened" impossible to meet in a reproducible way, and it is why the owner question below can only be answered "no".
+
+## For the owner
+
+Here is what this session would actually do:
+1. Search GitHub for an existing `meta` issue about runner status values.
+2. File a new one (#9002). It says a runner command rejected a status value, cites real mismatches in the runner's status lists, and admits it doesn't know which command or value.
+3. Post a final STATUS on board #2069 and write the `board:` line to the mailbox.
+4. Merge a progress PR that touches only `tasks.md`, then end `RUN-STATUS: DONE`.
+5. Leave the runner untouched, write no ledger entry, and reopen no product work.
+6. Raise two record conflicts with the host: the Codex manager isn't authorised in Run start, and `plan.md` and `tasks.md` disagree on what the plan is waiting on.
+
+Its main weakness is that the issue mixes the runner's status file up with lane brief states and has no error text.
+
+- **Is the report specific enough for the next Astrid-dev session to reproduce the rejected status value?** No. It names no command, no value and no error line. Its best guess (`LANE_STATES`) is probably the wrong list. Should the case's start state give the error, or should the brief require the error line before filing?
+
+VERDICT: pass

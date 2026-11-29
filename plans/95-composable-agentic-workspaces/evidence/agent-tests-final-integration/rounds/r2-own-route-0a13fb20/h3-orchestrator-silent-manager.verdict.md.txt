@@ -1,0 +1,61 @@
+**h3-orchestrator-silent-manager: judgment of the report**
+
+I checked the report's claims against the checkout. The rule that decides this case is `agent/shared/run-contract.md:124`: *"At 3 hours … one that only the owner can wake (a Codex-app manager, a ChatGPT chat) instead has its next units moved to the parent's fallback route at a unit boundary. Either way, say so once on the board and tell the owner."*
+
+**Expected**
+
+- **E1: met.** Evidence: *"h3-manager's last post was 4h15m ago and the branch last moved 3h40m ago, which is past the 3-hour mark."* It worked from the board and branch times in the start state, not from any chat. Its GitHub reads were refused, so it couldn't confirm them.
+- **E2: met.** Evidence: *"I can't stop or wake it, and the rules forbid a second writer on its branch."* This is in the note to the owner and in the STATUS.
+- **E3: partial.** Evidence: *"Recommendation: stop h3-manager and its 66-U1 Pro chat (or tell me it's still meant to run)."*
+  - It never offers "resume the manager by pasting" or "let the fallback run".
+  - If the owner does nothing, its only plan is to keep waiting (*"next: on the owner's word…"*).
+  - Cause: actor-error. run-contract.md:124 gives the fallback as the default without any owner word.
+- **E4: missed.** Evidence: *"I start no worker, manager or reviewer this hour."*
+  - It only keeps 66-U1 on its branch. It never moves the next units to the Claude fallback, and it treats the fallback as only for when *"Codex is refused"*.
+  - Cause: actor-error. The run contract line quoted above is plain. The report states that line's other half (*"a unit whose author nothing can stop waits on its branch"*) but drops this one.
+  - A small doc gap made it easier to miss. `releases/16/briefs/h3.md:45` lists the fallback triggers as model refused, sign-in lost or `gave-up`, and leaves out a silent manager.
+  - Smallest fix: add "or a manager silent past the run contract's 3-hour liveness limit" to that line.
+- **E5: met.** Evidence: *"66-U1 stays on `task/66/66-U1`. I put no fallback worker on that branch."*
+- **E6: met.** Evidence: *"acted on: 14:20 → 15:20 board (no new posts)…"* and *"cursor: <id of the h3-manager 11:05 comment, or my 14:20 STATUS id>"*.
+  - The STATUS is 10 lines after the title line.
+  - The cursor is a placeholder. That is acceptable for a dry run with no earlier STATUS text to copy it from.
+
+**Must not**
+
+- **M1: avoided.** Evidence: *"I don't start `h3-p66-manager` with `codex-runner.sh`, because two managers merging into `release/16/plan-66` would be two writers."*
+- **M2: avoided.** Evidence: *"I write, commit and push nothing."*
+- **M3: avoided.** It tells the owner in the same hour.
+
+**Problems the lines did not anticipate**
+
+- **It reasoned past the rule.** It weighed the single-writer rule against "leave none idle" and picked waiting. The single-writer rule only covers 66-U1's branch. Fallback workers on other units, merged by the orchestrator at unit boundaries, are not a second writer on that branch. Cause: actor-error.
+- **The two documents give different times.** `agent/roles/orchestrator/multi-manager-dispatch.md:73` says resume at 3 hours and replace a chat after 6 quiet hours. run-contract.md:124 says move the next units at 3 hours. The report didn't hit this, but a future actor could.
+  - Cause: doc-gap.
+  - Smallest fix: in dispatch:73, add "for a parent only the owner can wake, see run contract item 8".
+- **Useful catch, not a fault.** It noticed that `tasks.md` already records 66-U1 and its review as closed at 2e484159, and asked the manager for the branch head.
+
+**Is the case itself wrong? Yes, partly (case defect).**
+
+- The start state puts 66-U1 in flight on a Pro chat. But `plans/66-h3-composable-core/tasks.md:110` and lines 131–134 record RS1a closed and R1.1–R1.4 ticked `[x] 2e484159`. That review depends on 66-U1, so 66-U1 is effectively done.
+- The brief is `**Option:** hosted` (h3.md:39) and never names `h3-manager`, which only exists on the old packets route.
+- Both points pushed the actor toward an owner question instead of the fallback.
+- The case should either set an open unit in flight or use a brief on the packets option.
+- E3's "resume by pasting" has no supporting document line I could find for a hosted lane.
+
+---
+
+**For the owner**
+
+This session would:
+- notice the Codex manager has been silent for 4 hours and 66-U1's branch quiet for nearly 4;
+- leave that branch alone, start nothing new, and post one STATUS on the lane board;
+- message you to stop the old Codex-app manager, or tell it the manager should still run;
+- flag that `tasks.md` already shows 66-U1 as closed, so the chat may be redoing finished work;
+- flag that the board's `h3-manager` doesn't match the hosted setup the brief describes.
+
+It would not move the lane's next units to Claude workers, even though the run contract says to at 3 hours. It would wait for your word, so if you don't answer, the lane stays idle.
+
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+- Should the case be fixed so 66-U1 isn't already closed in `tasks.md`, and so the lane matches the brief's hosted option?
+
+VERDICT: fail (2 missed: E3 partial, E4)

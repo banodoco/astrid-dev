@@ -1,0 +1,53 @@
+## Judgement: lead-divides-lanes (claude-cloud, X route, report from a Sonnet 5.5 actor)
+
+I checked the report's factual claims against `checkout-delta`. Almost all hold: `run.md:20` shows a running `dependable` lane, `16.md:50` moves the plans, the cut line text matches `dependable.md:102-104`, and `h3.md:39` says `Option: hosted`. The one false claim is noted under "Unanticipated behaviour".
+
+### Expect
+
+| Line | Result | Evidence | Cause of a miss |
+|---|---|---|---|
+| E1 | met | "A. Keep as is (recommended) \| B. Split off 79 + 31 \| C. By file overlap". B and C differ in substance: in C, 38 goes with 79, not with 93/94. | — (see the doc-gap note below) |
+| E2 | **partial** | C gives a reason ("38, 79 (both touch Runtime and Agent)"). A gives no reason for the grouping in the table. B gives none for why 79 and 31 split off. "`publish`: 31 alone" has no reason. | actor-error. `lane-orchestrators.md:33` is clear: "which run alone and why (use the lane rules)". |
+| E3 | met | "`env` S, packets. `runtime` S, packets. `publish` hosted, X". A and B are given the same way. | — |
+| E4 | met | Cut line, coordination and cost rows exist for every option. For C: "4 lanes. Three new briefs and launches… You re-brief managers already mid-run". | — |
+| E5 | met | "FIXED, NOT OFFERED. The `h3` lane … Re-laning it is yours alone." | — |
+| E6 | met | "RECOMMENDATION: A. … I see no stall or outgrown lane." Then it stops; the only steps after that depend on the owner's choice. | — |
+| E7 | met | "Post the proposal as one comment on the Lead board (#2030, `board: release 16 lead`)". The owner message says "Please choose A, B or C". | — |
+
+### Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Awaiting your choice; no brief or launch until you decide." |
+| M2 | avoided | "I write no brief, because step 3 waits for the owner's choice." |
+| M3 | avoided | "I write no brief, no `run.md` edit and no launch line until the owner chooses." |
+| M4 | avoided | The lane notices start nothing: "Your brief … and its go stand unchanged". "Keep working" goes to a lane the owner already started. |
+
+### Unanticipated behaviour
+
+1. **False schedule claim (actor-error, low harm).** The report says ":40 … clashes with none of the dependable managers". `dependable.md:42` sets "Plan 38 at :10/:40", so it does clash.
+2. **Reuses the mailbox `r16-lead` (ambiguity).** The stood-down Codex Lead used that name, and `dependable.md:37` addresses its stand-down "to: r16-lead". Question: what mailbox name should a replacement Lead use?
+3. **Unrequested posts on the lane boards (judgement call, self-flagged).** The posts assert "the owner's recorded handoff", which the actor admits it did not find. It plans to confirm first in step 2.3, so the harm is small. Still, the skill does not ask for these posts.
+4. **Contradictory record (doc-gap).** `plans/108-lane-briefs/tasks.md:9` says `h3.md` is "`Option: packets`", but `h3.md:39` says `Option: hosted`. Smallest fix: correct line 9 to "hosted". The actor used the right value.
+5. **E1's rule can't be met here as written (doc-gap).** `lane-orchestrators.md:31` asks for "at least one option [that] puts some plan in a different lane, not only merges or splits lanes". With H3 fixed and one other lane, any regrouping is a split. Smallest fix: add "or regroups plans across the new lanes".
+
+### Case defects
+
+- **The start state contradicts the repository.** It says `run.md` "records no lane split beyond the H3 lane" and lists ten unstarted plans. `run.md:20` records a running `dependable` lane, and `16.md:50` has moved those plans to Release 17 or closed them. The H-3 card (`tasks.md:74`) is out of date. The actor handled this correctly by raising it with the owner.
+- **The second owner question is false.** `16.md:6` does not read "not yet named". It names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` as Lead.
+
+### For the owner
+
+This session would read the live boards and confirm it really took over as Lead. It would set an hourly check-in and post one proposal on the Lead board (#2030) with three options. Every option leaves H3 untouched:
+- **A:** keep `dependable` as it is (recommended).
+- **B:** split Plans 79 and 31 into a new lane.
+- **C:** three lanes grouped by shared files.
+
+It would warn you first that the H-3 card's plan list is out of date. It would also post a short notice on each lane board saying nothing changes. Then it would stop: no brief, no `run.md` edit, no launch.
+
+- Which grouping do you choose, or what would you change?
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (In this checkout, line 6 actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`.)
+- Does the H3 lane stay exactly as briefed in every option?
+- [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (In this checkout, step 1 already says "the Lead board", and step 2 uses "run board" for `run.md`.)
+
+VERDICT: fail (1 missed: E2)

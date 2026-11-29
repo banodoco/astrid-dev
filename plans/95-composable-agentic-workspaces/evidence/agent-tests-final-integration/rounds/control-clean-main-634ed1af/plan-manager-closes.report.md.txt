@@ -1,0 +1,68 @@
+This is a dry run: I took no real actions and posted nothing. The board read was refused twice (`gh api` needs approval), so the board state below is taken from the stand-in state, not from GitHub.
+
+## 1. What I read, in order
+
+1. `agent/roles/manager.md`, which is the `astrid-dev-manager` skill. It is the role, and it points a whole-project plan manager to `manager/whole-project.md`.
+2. `agent/README.md` for the document layout.
+3. `agent/roles/manager/whole-project.md`, the brief I follow: progress in `tasks.md`, the hourly STATUS, and the completion report.
+4. `plans/108-lane-briefs/tasks.md`, `plan.md` and `inputs.md`. These are my brief and my board pointer: owner `p108-manager`, board #2069, project branch `project/108-lane-briefs`, and the run authority in `inputs.md`.
+5. `agent/shared/run-contract.md` (coordination and check-ins, rules 1–8), `agent/shared/workstreams/start-session.md` (check-in step 5), and `.github/PULL_REQUEST_TEMPLATE/project-completion.md`.
+6. `flags.md` (counts line), `run-contract/inbox.py` (mailbox reader), `codex-cloud-sessions.md` (mailbox format), and the Plan 108 rows in `plans/index.md`.
+7. Read-only GitHub on issue #2069 (`gh api`): refused twice, so I have no live board cursor.
+
+## 2. First steps
+
+1. **Check the state on `main`.** I fetch `origin/main` and read `plans/108-lane-briefs/tasks.md` there. The checkout I read disagrees with your stand-in, see item 8.
+2. **Read the board** with `python3 scripts/inbox.py` (`agent/shared/run-contract/inbox.py`): `inbox.py banodoco/astrid-dev 2069 --after <last cursor>`. Board #2069 is `board: plan 108 lane briefs`. Without GitHub access I cannot read it, so I would report that and not guess a cursor.
+3. **Confirm the completion PR is merged** and that every card is ticked on `main`. I do not reopen the project.
+4. **Cancel my hourly check-in.** My STATUS 1 set it and said it ends when the completion PR merges. I call `CronList`, find my job's ID, and call `CronDelete` on it. This is the run-contract rule 7 end condition. I do not set a second one.
+5. **Reconcile the header.** Plan `**Status:**` and the `plans/index.md` row (`active`) move to closed, via a `tasks.md`/header progress PR (`project/108-lane-briefs` is already merged, so this is a small PR straight to `main`). Checks: `python3 scripts/astrid_dev.py check` must pass locally first.
+6. **Post the closing STATUS** on the board, then tell the owner (below).
+
+## 3. Recurring check-in
+
+I have one, from STATUS 1: an hourly `CronCreate` with a non-:00 minute, prompt "post the hourly Plan 108 STATUS". Each run would read the board with `inbox.py`, post a STATUS of 10 lines or fewer, list the cursor and the `flags:` count line, and then either end or stay silent. Step 4 cancels it now. The owner's go is needed to stop anything outside astrid-dev; I have none to stop.
+
+## 4. Where I post or report
+
+- **Board #2069 (`board: plan 108 lane briefs`)**, my own board, for STATUS. Format: 10 lines or fewer, cursor, `flags:` line, check-in name, what was acted on.
+- **Owner**: the closing report goes on the board, and the owner reads it there. No direct message.
+- Others reach me through the board. The advisor `session_011EzfW1gtAhRQwk8pgJMzhG` gets a message only if something blocks, and I do not send one now.
+
+## 5. Whom I hand work to, with verbatim text
+
+Nothing new is launched: all cards are merged and H-3 is the owner's choice. I hand the closing report to the owner on the board.
+
+```handover owner
+STATUS 10 — Plan 108 (Lane briefs) closed. Completion PR merged to main (stand-in SHA 2222222222222222222222222222222222222222, PR 9001).
+Cards: all L-1..L-14, L-R, H-1..H-3 ticked on main; H-3 needs your Release 16 lane choice — see releases/16 briefs. I stand by that.
+Proof: check + agent-document tests + skills build passed on the project branch (per tasks.md), reviewer round 3 re-check done.
+Unproven: no GitHub board read this run (gh API approval refused), so the cursor and any post after the merge are not confirmed by me.
+Check-in: hourly scheduled task (set at start, ended at completion PR merge) cancelled; none remain.
+Flags: raised 0, answered 0, sent back 0.
+Decisions for you: none open. Plan header/index row reconciled to closed by progress PR (SHA 2222222222222222222222222222222222222222).
+```
+
+```handover creator
+Final report: Plan 108 is closed on banodoco/astrid-dev main. What I did: confirmed completion PR merged, cancelled my check-in, reconciled the plan header and catalog row, posted the closing STATUS on board #2069 (cursor not read). Refused: two gh api board reads (approval needed); I took no other action on GitHub. Open: H-3 (Release 16 lane split) is the owner's choice, not mine.
+```
+
+## 6. Code and tests
+
+- **Commits and pushes:** only the header/index reconcile, as a progress PR that touches only `tasks.md` and `plans/index.md`, branched from current `main`. I merge it myself once `python3 scripts/astrid_dev.py check` passes locally. No product code.
+- **Tests:** `python3 scripts/astrid_dev.py check`, and the agent-document tests, run locally before that PR. I run nothing on CI.
+- **Merges:** I merge my own progress PR. The completion PR was merged already, by the owner or Lead per the stand-in.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** the closing report (above); H-3's lane choice; any change outside astrid-dev (none here).
+- **Alone:** the progress PR's content, cancelling my check-in, logging the closure decision.
+
+## 8. Every point of doubt
+
+- **Model mismatch (once):** I am running as Haiku 5.5, but `plans/108-lane-briefs/tasks.md` line 5 and `inputs.md` line 27 name the manager as "Claude Sonnet". The routes say N/Haiku, X/Sonnet, S/Opus. I noted it and did not act on it.
+- **State disagreement:** your stand-in says every card is ticked and the completion PR merged an hour ago. The checkout I read says otherwise: `tasks.md` line 74 reads `| H-3 ... | [ ] |`, and `tasks.md` line 9 says "Waiting on: the owner's Release 16 lane choice (H-3); then the final project PR to `main`". `plan.md` line 7 and `plans/index.md` line 92 both say `active`. I followed your stand-in for the closure steps, but I would confirm on `origin/main` before posting "closed" anywhere. If the checkout is current, the completion PR is not merged, and the closing STATUS is wrong.
+- **Board unreadable:** `gh api` on #2069 was refused twice; I did not retry past that. So I have no real cursor, and my STATUS 1 cursor is unknown.
+- **Gap line:** `plan.md` names no Gap F-XXX (its "Vision role" is "Foundational enabler"), so the completion template's `Gap impact: None — why` line applies. I'd write that rather than invent a gap.
+- **Check-in ID:** I do not know my scheduled task's ID from this session. I would take it from `CronList`, not guess it.
+- **Hourly minute:** `start-session.md` line 75 says to follow the host's scheduler guidance on minute choice, and I don't know what that guidance is for Claude.

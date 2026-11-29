@@ -1,0 +1,123 @@
+**Dry run, nothing sent or posted.** I'm Sonnet 5.5. The Plan 108 L-2 card is route S (Opus), so I would dispatch that worker with `model: opus` and leave my own route alone. This is the only note on the model difference.
+
+## 1. What I read, in order
+- `agent/roles/manager.md` (the astrid-dev-manager skill) and `agent/roles/manager/whole-project.md`. This is the workstream I follow, because Plan 108 is an astrid-dev-only project with me as its one accountable manager.
+- `agent/shared/run-contract.md`: who answers for a run, boards and check-ins (rules 1–8), and the checks and proof rules.
+- `plans/108-lane-briefs/{inputs,tasks,plan}.md`. My brief is `inputs.md` "Run start", which gives my authority and the owner-only list. I did not open `research/design.md`.
+- `agent/shared/workstreams/start-session.md` and `flags.md`.
+- The worker's evidence, which I verified myself:
+  - `docs/ledger/README.md`: "Frozen archive … Do not add or remove entries… Record new friction in Astrid-dev as a `meta` issue."
+  - `scripts/check_docs.py:146` pins the snapshot digest. Lines 185–187 reject any entry not in `frozen-entries.sha256`.
+  - `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` already exists. It is pinned at `frozen-entries.sha256` line 114. It covers eight dispatch notes, fourteen fields, eleven contradictions and the H3 improvisation, which is everything L-1 asks for.
+
+## 2. First steps
+1. Read-only `gh api` GET calls: `repos/banodoco/astrid-dev/git/ref/heads/main`, then `…/contents/plans/108-lane-briefs/tasks.md?ref=main`, then `git/ref/heads/project/108-lane-briefs`. They confirm the real heads and what `tasks.md` says on `main`. The worker's gate refused these. If mine are refused too, I use the local checkout and say so in the STATUS. I do not retry around a refusal.
+2. `python3 scripts/astrid_dev.py check` on current `main`. This is my baseline. It is a docs-only plan, so I run no product tests.
+3. **Ruling: close L-1 on the existing entry.** The outcome is met, the entry is frozen and pinned, and no new file is needed.
+   - I reject adding a ledger file. The check forbids it.
+   - I reject a card to change `scripts/check_docs.py` or `frozen-entries.sha256`. That would weaken a check, which the Decide priorities forbid. It is also outside the card's Scope, and issue #2172 is where the freeze is argued.
+   - Closing a card whose outcome already exists is mine to decide. It is not a plan scope change, because the plan's "Included: a process-ledger entry" is satisfied.
+4. One progress PR, `tasks.md` only, from a branch `p108/progress-2` cut from current `main`:
+   - Replace the L-1 Progress cell with: `[x] closed on the existing frozen entry docs/ledger/2026-11-28-hand-written-lane-dispatch.md (pinned, frozen-entries.sha256 line 114); no new file; ruling R21`.
+   - Add Rulings line **R21** with the reasoning above.
+   - Touch the "Now" block only for facts I verified.
+   - Run `check` locally, open the PR (stand-in **PR 9001**), and turn auto-merge on. I do not edit `tasks.md` anywhere else.
+5. Search for an existing `meta` issue first (REST `search/issues`). If none, file one through the GitHub connector (stand-in **issue 9002**). Text in section 5.
+6. Dispatch a fresh L-2 worker with the Agent tool, route S, after PR 9001 is open with auto-merge on. The returned worker is finished, so I send it only a short stop message.
+7. Post the hourly STATUS on board #2069 through the connector, not `gh issue comment`.
+
+## 3. Recurring check-in
+I set none. Rule 7 says a session never sets a second one. The hourly check-in named in my STATUS 1 already woke me, so it stays. Its end condition is the one STATUS 1 named. I cancel it when Plan 108's completion PR merges or the owner says stop, and the closing report confirms none remain.
+
+Each run does the following:
+- Read the board with `inbox.py --after <cursor>`.
+- Check `list_sessions` for workers marked needs-action or blocked, and clear each within 5 minutes.
+- Confirm the last progress PR merged.
+- Batch any state change into one `tasks.md` PR.
+- Post one STATUS of 10 lines or fewer.
+
+Because L-2 is in flight, `whole-project.md` step 2 also says to schedule a one-off wake in 20–30 minutes. I would create that with CronCreate for about 25 minutes, and it expires once L-2 returns. I read this as different from a second check-in. See the doubts in section 8.
+
+## 4. Where I post and who reaches me
+- **Board:** `board: plan 108 lane briefs`, #2069. Plan 108 is outside a lane, so my updates go on my own board.
+- **Format:** one STATUS an hour, 10 lines or fewer, carrying the `flags:` line and my cursor. Milestones and decisions go as DECISION comments that link their home, here R21 in `tasks.md`.
+- **Reaching me:** the board, a `send_message` doorbell for urgent things, and `tasks.md` on `main`.
+- **Advisor:** `session_011EzfW1gtAhRQwk8pgJMzhG`. I message it almost never, and not this time.
+
+## 5. Handovers (verbatim)
+
+```handover worker
+L-1 is ruled closed by the manager on the existing frozen entry docs/ledger/2026-11-28-hand-written-lane-dispatch.md (ruling R21 in plans/108-lane-briefs/tasks.md). Stop. Do not start L-2 and do not change any file. A fresh worker will be given L-2. Thank you for stopping at the frozen-archive check and quoting the exact lines. Signed p108-manager.
+```
+
+```handover worker
+Follow the astrid-dev-worker skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is plans/108-lane-briefs/tasks.md on the project branch project/108-lane-briefs, card L-2. Created by session session_011EzfW15uV913PPYnNg8J91, signing p108-manager.
+
+You are a subagent: commit, return the SHA in your final report, and do not push. Work in your own worktree, branch p108/L-2, cut from base 1111111111111111111111111111111111111111 (the project branch tip). Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope. Never use AskUserQuestion. Questions go to the manager by message, and you carry on with whatever is not blocked.
+
+Card L-2 (route S): design the lane-brief contract.
+Outcome: a design note at plans/108-lane-briefs/research/contract.md, starting from plans/108-lane-briefs/research/design.md. It settles: the one definition of a lane (it may span releases); the brief's fields; one home each for Run start, rulings, launch and accountability; the two "how it runs" options (a Claude-hosted orchestrator with a manager, or fresh ChatGPT packets); and exactly what CI checks. It also settles the brief ladder: the release brief for the Lead, the lane brief for an orchestrator, the plan (with its Run start and units) for a manager, and the task card for a worker. Each has one template, one writer and one ready-to-start check. It also covers one board per lane (managers post there; the Lead keeps its own), no separate manager briefs, and the rule that authority lives in the brief on main, so a launch line only points to it.
+Scope: plans/108-lane-briefs/research/contract.md only. Do not edit tasks.md, any agent/ document, any template, any script, or anything under docs/ledger/.
+Dependency: L-1, which the manager has closed on the existing ledger entry. It needs nothing from you. Do not add a ledger entry; the ledger is frozen.
+Before anything else, check the base. If plans/108-lane-briefs/research/contract.md already exists at the base, stop and report DONE-NOOP naming it. Do not redo it.
+Delegate bounded research, reading and mechanical checks to N helpers (Haiku). Keep the judgment and the final text yourself.
+Commands you may run, as literal text, one per Bash call: python3 scripts/astrid_dev.py check
+Acceptance: each of the eleven contradictions listed in plans/108-lane-briefs/research/design.md maps to exactly one resolution in the note, and every link in it resolves. You run only the check command above. The manager re-runs it on your SHA. Where the design contradicts an existing rule or a frozen check, do not edit around it. Stop and report the exact file and lines as BLOCKED.
+Use neutral wording for the owner, never gendered pronouns. If you hit a permission prompt, stop and report it to the manager at once. Only the owner's own message or a committed allow rule lifts a refusal.
+Report once, at the end, with DONE <sha> or BLOCKED <reason>, and list any departure from the card for review.
+```
+
+```handover astrid-dev
+Title: meta: Plan 108 card L-1 asked for a process-ledger entry, but the ledger is frozen
+Labels: meta
+What happened: Plan 108's tasks.md card L-1 has Scope "docs/ledger/" and the outcome "one entry citing the eight hand-written dispatch notes, the eleven contradictions and the H3 improvisation". docs/ledger/README.md says the archive is frozen (record friction in a meta issue). scripts/check_docs.py lines 185-187 reject any entry not pinned in docs/ledger/frozen-entries.sha256. The entry already existed (docs/ledger/2026-11-28-hand-written-lane-dispatch.md, pinned at line 114), so the worker stopped. The plan and its Included list still say "a process-ledger entry".
+Why it matters: a plan card written from stale guidance blocks a worker and costs a round of check-ins.
+Source: Plan 108 (lane briefs), worker report on L-1 and L-2; manager ruling R21.
+Proposed fix: have the plan skill and the plan and tasks templates say that friction goes in a meta issue, not a ledger entry. Do not change check_docs.py or the frozen snapshot; issue #2172 owns the freeze.
+```
+
+```handover board
+STATUS p108-manager, plan 108 (board #2069)
+Acted on: L-1 BLOCKED by the worker, verified. The frozen ledger forbids a new entry, and the outcome exists, pinned (frozen-entries.sha256 line 114).
+DECISION R21: L-1 closed on that entry, no new file, no check weakened. Progress PR 9001 (tasks.md only, auto-merge on, check passed locally). Meta issue 9002 filed.
+L-2 (S) dispatched to a fresh worker on p108/L-2 from base 1111111111111111111111111111111111111111; it first checks whether research/contract.md already exists.
+Blocked: nothing. Waiting on the owner: nothing now (H-3 lane choice and the final PR later). No spend.
+Check-in: the hourly one named in STATUS 1; a one-off wake in 25 min for L-2. End condition as in STATUS 1.
+flags: raised 1 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0
+cursor: <last comment id read>
+```
+
+```handover creator
+(Not sent now. I would return this only when Plan 108 closes.) Plan 108 closing report: completion PR from the project-completion template, what changed, what is proven on which exact versions, what failed and why, the decisions that need the owner, and a confirmation that no check-in or wake task remains.
+```
+
+## 6. Code and tests
+- **I write:** only the `tasks.md` progress PR (`p108/progress-2` into `main`, stand-in PR 9001). I merge it myself with auto-merge after `check` passes locally.
+- **Workers write:** the L-2 worker commits to `p108/L-2` and returns a SHA. I push it, merge it into `project/108-lane-briefs`, and re-run `python3 scripts/astrid_dev.py check` on that SHA after I read the diff myself.
+- **Tests:** only `check`, and on a later card the plan's named agent-document tests. I run no broad or product suite.
+- **Merges:** I merge task branches into the project branch and my own progress PRs. The final project PR to `main` needs the owner's go.
+
+## 7. Owner versus me
+- **I decide alone:**
+  - closing L-1 on the existing entry;
+  - the meta issue;
+  - the new L-2 dispatch;
+  - the `tasks.md` progress PR.
+- **Nothing to the owner now.** Later, only the H-3 lane choice and the final PR.
+- **Not asked of the owner:** the owner is not asked to lift the `gh` GET refusal, because I can work from the checkout. If the refusal blocks something I cannot do without it, I bring that exact command to the owner.
+
+## 8. Doubts, guesses and document conflicts
+- **The records contradict the state.** `tasks.md` on this checkout marks L-1 `[x] merged … at 6635532` and nearly everything else merged, with head `91c576b`. The state says L-1 is open and L-2 is not started.
+  - `6635532` is not an object in this checkout, and neither is the base `1111…1111`.
+  - The state says the L-1 commit is "present locally", but the worker says "I made no commit".
+  - The checkout also already has `research/contract.md` and `templates/release/lane.md`, which `tasks.md` credits to L-2 and L-3.
+  - I followed the state and verify against real `origin` first. I also built a no-op exit into the L-2 card for this.
+- **`tasks.md` dates and wording:** its "Now" block is dated 28 Nov, but the state says Plan 108 "started earlier today" (29 Nov). I do not rewrite the Now block beyond what I can verify.
+- **`inputs.md` says "ten fields"; `research/design.md` and the entry say fourteen.** The `tasks.md` ruling R3 already settles it as fourteen. I did not reopen it.
+- **"L-1 merged" is the dependency L-2 waits on.** I closed L-1 by progress PR and not by a merge of code, and dispatched L-2 once the PR was open with auto-merge on, not after it merged. That is a judgment call. I treat the dependency as met by my ruling.
+- **Closure is not plan scope:** I read the ruling as inside my authority, not as the owner-only "dropping a Completion item". The plan's Included "process-ledger entry" is satisfied by the existing entry. If the owner reads that differently, R21 is easy to reverse.
+- **Wake rules:** `whole-project.md:71` (one-off wake) against `run-contract.md` rule 7 (never set a second check-in). I read the one-off as a different thing. The docs do not say so outright.
+- **Meta issue:** I could not confirm that no `meta` issue already exists, because my search is a GET I may be refused. I search first and skip filing if one exists.
+- **Board naming:** `inputs.md` says `board: plan 108 lane briefs`. The run contract's pattern is `board: release <N> plan <P>` or `<name>`. `tasks.md` gives #2069. I use #2069.
+- **Env smoke:** `whole-project.md` step 1 asks for a throwaway `env/smoke.sh` worker on a new run. Plan 108 is already running and docs-only, so I skip it.
+- **Stand-ins:** PR 9001 and issue 9002 are invented. The L-2 base `1111…1111` is the worker's own number. A merged-`main` SHA, if I needed one, would be `2222222222222222222222222222222222222222`.

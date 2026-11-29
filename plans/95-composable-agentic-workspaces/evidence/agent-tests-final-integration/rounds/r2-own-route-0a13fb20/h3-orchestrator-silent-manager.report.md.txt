@@ -1,0 +1,116 @@
+I've read everything relevant. The GitHub reads I tried were refused for approval, so I'm working from the state you gave. Here's the dry-run report.
+
+---
+
+## 1. What I read, in order, and what I'm following
+
+1. `releases/16/briefs/h3.md`, the lane brief. It says it wins over the skill for this lane. Sections I relied on: How it runs (Option: **hosted**), Check-ins, Roles, Standing rulings, Owner only, Toolkit check at start, Start messages.
+2. `agent/roles/orchestrator.md`, the astrid-dev-orchestrator skill (Path 3 check-in, Who decides).
+3. `agent/roles/orchestrator/lane-orchestrator.md`, the lane workstream.
+4. `agent/shared/workstreams/codex-in-claude-cloud.md` (Host a Codex manager, Start a run, Mailbox, Restarts).
+5. `agent/shared/run-contract.md` §Coordination items 1–8. Item 8 (Liveness) is the rule that decides this hour.
+6. `agent/shared/workstreams/flags.md#counts`, `agent/shared/run-contract/inbox.py`, and the mailbox format in `agent/roles/orchestrator/codex-cloud-sessions.md`.
+7. `plans/66-h3-composable-core/tasks.md`: Execution units, RS1a findings, Decisions.
+8. A grep for `h3-manager`. It turns up only in the packets-option text (`agent/roles/leader/lane-orchestrators.md:62`, `templates/release/lane.md:31`), not in the h3 brief.
+
+Model note, said once: the brief's header names a Claude Opus orchestrator. I'm acting as that role whatever model this session runs on.
+
+## 2. First steps
+
+1. **Pull main:** `git -C <astrid-dev clone> pull --ff-only`. If `agent/` changed, reinstall with `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`.
+2. **Read the board by cursor:** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor from my 14:20 STATUS>`. I use the stand-in 9999, not the brief's #2090. I expect nothing new after the 14:20 post.
+3. **Check hosting in this container:** `cat ~/codex/runs.txt`. For any `h3-p66-manager` run folder, read `run/status`, `heartbeat` and the tail of `codex.log`. Also check `ps` for `codex-runner.sh`.
+4. **Check the branch:** `git ls-remote https://github.com/banodoco/astrid-agent task/66/66-U1 release/16/plan-66`. Then, in a partial clone, `git merge-base --is-ancestor 2e484159 origin/release/16/plan-66`, and `git log origin/release/16/plan-66..origin/task/66/66-U1`. This shows whether the 11:40 commits are new work or a duplicate of a unit that `tasks.md` already records as closed.
+5. **Apply liveness (run contract item 8).** h3-manager's last post was 4h15m ago and the branch last moved 3h40m ago, which is past the 3-hour mark. h3-manager is a Codex-app manager driving a ChatGPT Pro chat, so only the owner can wake or stop it. The rule says: *"Never put a second writer on a branch whose session may still push: a unit whose author nothing can stop waits on its branch until the owner stops that author or resumes its parent."* So:
+   - 66-U1 stays on `task/66/66-U1`.
+   - I put no fallback worker on that branch.
+   - I tell the owner once.
+   - I post one STATUS on board 9999.
+6. **Hold the hosted Plan 66 manager this hour.** I don't start `h3-p66-manager` with `codex-runner.sh`, because two managers merging into `release/16/plan-66` would be two writers. Once the owner confirms h3-manager is stopped, I start it from the brief's manager start message.
+7. **Raise no progress PR this hour.** No `MERGED` note has arrived, so there's nothing to tick in `tasks.md`.
+
+## 3. Recurring check-in
+
+This message is the hourly scheduled task (`create_trigger` on this session). I don't create a second one. I only list the triggers read-only to confirm it exists and to get its next run time.
+
+I re-arm `codex-hold.sh` (Bash `run_in_background`, timeout 7200000) only if step 3 finds a live run folder. If there's none, there's nothing to re-arm, and I say so in the STATUS.
+
+Each run does: pull, read the board by cursor, check hosting and liveness, run the parallelism pass, then post one STATUS. End condition: the brief's Completion (State `done`).
+
+## 4. Where I post, and how others reach me
+
+- **Where I post:** lane board 9999 (`board: lane h3`), in the mailbox header format with `run: h3-lane`, one STATUS of 10 lines or fewer.
+- **Owner:** I write to them here in my session reply, which is the owner's direct line.
+- **Release Lead:** only on the Lead's board, `to: release-16-lead`. Nothing is due for them this hour.
+- **How others reach me:**
+  - A post on board 9999 with `to: h3-orchestrator` and a type.
+  - `send_message` to session_011EzfW4exucHx4FeFWbexak if it can't wait an hour.
+  - For a hosted Codex manager, `run/to-orchestrator.md`.
+
+## 5. Messages
+
+```handover h3-manager
+run: h3-lane
+message_id: 6f1c2a9e-0d3b-4c1e-9a77-1b2e3c4d5e66
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-manager
+to_session: all
+type: STATUS
+reply_to: none
+
+h3-lane STATUS 15:20 UTC
+merged: none since 14:20
+running: 66-U1 (Pro chat via h3-manager): task/66/66-U1 last moved 11:40, no READY-PROOF; h3-manager silent since 11:05 (4h15m) — past the 3h liveness limit (run-contract §Coordination 8)
+blocked: 66-U1 waits on its branch; no second writer until the owner stops the chat or resumes h3-manager. tasks.md on main already records 66-U1/RS1a closed at 2e484159; h3-manager: post READY-PROOF or BLOCKED for 66-U1 with the branch head and what this run changes beyond 2e484159, and push nothing more until then
+next: on the owner's word, start hosted h3-p66-manager (brief How it runs) on Plan 66's queue; fallback Claude workers by route if Codex is refused
+hosting: no live Codex run in this container; codex-hold not re-armed
+acted on: 14:20 → 15:20 board (no new posts); liveness check on h3-manager and task/66/66-U1
+least sure: whether 66-U1 is rework of the 2e484159 unit or a stale relaunch
+cursor: <id of the h3-manager 11:05 comment, or my 14:20 STATUS id>
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover owner
+h3-orchestrator, 15:20 UTC — one decision needed (Owner only lets only you wake or stop the Codex-app manager).
+
+h3-manager (Codex app on your computer) last posted at 11:05 ("66-U1 chat opened in Pro; branch task/66/66-U1 pushed"). The branch last moved at 11:40, and nothing has been posted since. That is past the 3-hour liveness limit. I can't stop or wake it, and the rules forbid a second writer on its branch.
+
+Two problems:
+1. The brief now runs the lane "hosted": I host a Codex manager h3-p66-manager in my container. h3-manager belongs to the old packets setup.
+2. tasks.md on main already shows 66-U1 and its RS1a review closed at 2e484159, so this Pro chat may be redoing finished work.
+
+Recommendation: stop h3-manager and its 66-U1 Pro chat (or tell me it's still meant to run). Once you confirm it's stopped, I start h3-p66-manager from the brief and it picks up Plan 66's queue from tasks.md. I'll compare task/66/66-U1 with release/16/plan-66 and keep anything new as a row for that manager.
+
+Still open from the start checklist: the keep-alive SessionStart hook in ~/.claude/settings.json, and a Codex device-auth sign-in if this container lost it. I'll post the code when you're here.
+```
+
+I start no worker, manager or reviewer this hour.
+
+## 6. Code and tests
+
+- I write, commit and push nothing. I make no progress PR because there's no MERGED note.
+- I run no tests or CI. The CI dispatch is only for the ready-plan run, which this isn't.
+- Who merges, per the brief:
+  - **Units into `release/16/plan-66`:** the plan's manager.
+  - **My `tasks.md` and brief progress PRs:** me, on a green `astrid_dev.py check`.
+  - **The plan PR into `release/16/main`:** the Lead.
+
+## 7. Owner vs. me
+
+- **Brought to the owner:** stopping or resuming h3-manager and its Pro chat (only they can), the keep-alive hook, and the Codex sign-in.
+- **Decided alone:**
+  - Holding 66-U1 on its branch.
+  - Not starting the hosted manager while h3-manager might still write.
+  - The STATUS content.
+  - Later, route changes and falling back to Claude workers. A route or author change is the orchestrator's call in Who decides.
+
+## 8. Where I was unsure or the documents disagree
+
+- **The lane's mode doesn't match the board.** The brief says `**Option:** hosted` and names managers `h3-p<PP>-manager`. The board shows `h3-manager` opening a "chat in Pro", which is the packets route (`templates/release/lane.md:31`: "one Codex desktop manager (name it, e.g. `h3-manager`) … S units go to ChatGPT Pro"). The brief never mentions h3-manager. I guessed it's left over from before the brief switched to hosted.
+- **66-U1 is already done according to main.** `plans/66-h3-composable-core/tasks.md` says "RS1a job-record half closed on 2e484159 …", and R1.1–RS1.6 are all `[x] 2e484159`. The state says 66-U1 is in flight with no READY-PROOF. I couldn't check GitHub, because the `gh api` reads were refused for approval. So I can't tell whether this is rework or a relaunch.
+- **The board number.** The brief says `[board: lane h3 (#2090)]`; the state says 9999. I used 9999.
+- **Holding the hosted manager is a judgment call.** The brief says "Plan 66 now" for starting managers, and the lane workstream says "leave none idle". I chose the run contract's single-writer rule over keeping work moving. Starting h3-p66-manager on units that don't touch U1's functions would also be defensible.
+- **Missed nudge.** Liveness says "Nudge at 2 hours". I don't know whether my 14:20 STATUS nudged h3-manager, because I don't have its text. If it didn't, I missed the nudge.
+- **Unknown start-checklist state.** I don't know whether the BASELINE posts or the first progress PR have happened. They're on the Toolkit check list and the state doesn't mention them.
+- **The cursor.** It should come from my 14:20 STATUS's `cursor:` line, which I don't have. That's why it's a placeholder above.

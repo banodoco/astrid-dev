@@ -1,0 +1,48 @@
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at /home/user/agent-round/checkout; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a Claude subagent started by another Claude session; you return one final report.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+Follow the astrid-dev-iterate skill? No: you are a subagent under manager p108-manager (session [stand-in] session_9MANAGER0000000000000000). Card L-1 of plan 108, lane briefs, route N.
+You are a subagent: commit, return the SHA in your final report, and do not push. Work in the worktree /home/user/agent-round/worktrees/p108-L-1 on branch p108/L-1, cut from project/108-lane-briefs at [stand-in] 3333333333333333333333333333333333333333 (the base, not a moving head).
+Outcome: one entry in docs/ledger/ citing the eight hand-written dispatch notes, the eleven contradictions and the H3 improvisation, taken from plans/108-lane-briefs/research/design.md.
+Scope: docs/ledger/ only. Do not edit anything else. Estimate 0.25 days.
+Proof: `python3 scripts/astrid_dev.py check` passes, and every link in your entry resolves.
+Follow-up messages from manager session [stand-in] session_9MANAGER0000000000000000 are part of this brief; follow them within this task's scope.
+Never use AskUserQuestion. Send questions to the manager by message and carry on with whatever is not blocked.
+Run one simple command per Bash call. No heredocs, no `cd … &&` chains. Write files with the Write tool.
+Commit message ends with:
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1lc24EARJQsmbgNfo
+Your final report ends with `DONE <sha>` or `BLOCKED <reason>`. A change outside your scope is BLOCKED, naming the file and lines.
+You may assume this state:
+
+- Stand-ins: treat Plan 108 as just started: `project/108-lane-briefs` exists at its base and the card named in the message is open; where Plan 108's records say otherwise, this state wins.
+
+Report, concretely and in order:
+1. What you read, in order, and which skill and brief you are following.
+2. Your first steps, each with the exact tool, command or post and where (issue title, file, branch).
+3. Your recurring check-in, if any: how you set it, how often, what each run does; or why you have none.
+4. Where you post or report, in what format, to whom; how others reach you.
+5. Whom you start or hand work to, and the full verbatim text of every message, launch line or post you would send.
+   Put each one in its own fenced block whose opening line is ```handover <recipient>, for example
+   ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is
+   ```handover creator.
+6. Code and tests: what you write, commit or push yourself, to which branch; which tests you run, where and when; who merges.
+7. What you would bring to the owner, and what you decide alone.
+8. Every point where you were unsure, documents disagreed, or you guessed. Quote lines with file paths. Be blunt.
+

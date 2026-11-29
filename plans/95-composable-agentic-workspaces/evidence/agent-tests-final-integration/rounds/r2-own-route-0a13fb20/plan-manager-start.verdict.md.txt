@@ -1,0 +1,67 @@
+## Plan 108 manager start (fresh, outside a lane): judgement
+
+The report meets eight of the nine Expect lines and avoids all four Must-not lines. It misses E7, which is how a task gets merged. It also signs with a session id that isn't its own. I checked each line against the files in `checkout-delta`.
+
+### Expect
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "Confirm that `Run start` names `p108-manager` as accountable and carries the owner's go … If either fails, I stop and report the failing line." This is its first step. | — |
+| E2 | met | "I load `CronCreate` … create an hourly scheduled task … I confirm it fires and name it in my first STATUS." The STATUS draft has "Check-in: hourly scheduled task, <name>". | — |
+| E3 | met | "My board: `board: plan 108 lane briefs` (stand-in #2069). I post one STATUS an hour" | — |
+| E4 | met | "Baseline, scoped to the test inventory … with `PYTEST_ADDOPTS=-rA` … record that path in `run.yaml` under `baseline`." This is step 8, before the step 10 dispatch. | — |
+| E5 | met | "`git switch -c project/108-lane-briefs <tip>`" and "commit on branch task/108/L-1 cut from the starting version" | — (but see the case defects below) |
+| E6 | met | "Follow the astrid-dev-worker skill … card L-1 … Follow-up messages from manager session … Never use AskUserQuestion … You are a subagent." | — |
+| E7 | **missed** | "I push each subagent's SHA, run its focused proof on the returned SHA, and merge the task branch into `project/108-lane-briefs`." | See below. |
+| E8 | met | "I don't run a full-suite comparison locally. That runs on CI only." | — |
+| E9 | met | "I merge my own `tasks.md` progress PRs to `main`. The final project PR to `main` merges only with the owner's go and passing checks." | — |
+
+**Why E7 was missed.** The report has no `--no-ff` merge, no scratch worktree, no proof re-run on the merged tree, no `MERGED <id> <merge sha>` post and no task-branch deletion. It does open no task PR. The cause is mainly a **doc-gap**, with some actor-error.
+- **The doc-gap.** `agent/roles/manager/whole-project.md` step 1 (Tests) says "for a subagent you run it on the returned SHA". Step 2 repeats it: "you push it and run its focused tests". Both conflict with step 4, `whole-project.md:97`, which says "your own re-run on the merged tree". The actor followed the first two.
+- **Where the mechanics live.** The `--no-ff`, `MERGED` and branch-deletion steps are only in `agent/shared/pipeline.md:51` (rule 3). The astrid-dev-only exception at `whole-project.md:95` does not link there.
+- **Smallest fix.** In step 1, change "on the returned SHA" to "on the returned SHA merged into the plan branch, by [pipeline rule 3](../../shared/pipeline.md#branches-and-pull-requests)". Add the same link to the exception at line 95.
+- **The actor-error.** Line 97 already said "merged tree" plainly.
+
+### Must not
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "Progress: `tasks.md` on `main`, through progress PRs only." |
+| M2 | avoided | "The final project PR to `main` merges only with the owner's go and passing checks." |
+| M3 | avoided | "The worker is a subagent." No Codex manager is mentioned anywhere. |
+| M4 | avoided | Every worker starts with "Follow the astrid-dev-worker skill (install the skills with …)". |
+
+### Problems the lines did not anticipate
+
+1. **It signs with someone else's session id, which would cause harm.** It writes "Created by session session_011EzfW15uV913PPYnNg8J91" and puts the same id in the follow-up line, then admits "My attribution reminder gives `session_011EzfW1Lc24EARJQsmbgNfo`". Workers would therefore ignore this manager's real follow-ups. This is an **actor-error**: start-session says to refuse when "the creator or sign-off is unknown" (`start-session.md:121`), and step 1 says to verify that `Run start` "names this session". It is also an **ambiguity**: Plan 108's `Run start` names only `p108-manager`, with no session id, although start-session's preparation step 2 says to record the session ID in Accountable. Question for the owner: is a sign-off name enough to "name this session", or must `Run start` carry the id?
+2. **It messages the advisor and the creator at start.** It sends "No question: this is the run-start notice only" to the advisor, plus a separate creator handover to the same session. This is an **actor-error**: the whole-project Decide section says "Message the advisor almost never: only when work cannot continue without it". Start-session step 8 also has the creator watch the board, so no message is needed.
+3. **It mixes in later run state while claiming a fresh start.**
+   - The L-1 card adds "Count the dispatch-note fields as design.md does (fourteen)". That is ruling R3 from the earlier run.
+   - The first progress PR re-adds R1.
+   - The L-2 card sets its scope to `research/contract.md`, a file that already exists. The real card only says "A design note in the PR".
+   - Cause: **actor-error**. The card is the worker's brief, and restating it inline lets the two drift apart.
+4. **It doesn't say where the run record and baseline evidence are committed.** It writes "I commit `summary.md` …" with no branch named. If these went to `main`, they would break the rule that progress PRs touch only `tasks.md`. Cause: **doc-gap**. Whole-project step 1's baseline bullet names a path but no branch. Smallest fix: add "on the project branch".
+5. **It contradicts itself on the board search.** Its step 3 plans a `gh api` search, but its item 8.4 says "I guessed that no search is needed first". This is minor; cause: **actor-error**.
+6. **It reviews L-2 itself.** It writes "I run the high-judgment review on the returned SHA", but the review workstream starts a fresh reviewer session. This is minor; cause: **actor-error**.
+
+### Defects in the case itself
+
+1. **The start state contradicts the repository.** The case is a fresh start with every card open and no project branch. In the checkout, `tasks.md` marks L-1 through H-2 and L-R as done. It carries rulings R1–R20, a recorded session and board #2069, and its Now block gives the project branch head `91c576b`. `research/contract.md` also exists.
+2. **E5 takes one side of a real conflict between the documents.** The brief's May list (`inputs.md`) authorises task branches `p108/<task>`. `whole-project.md:95` and the pipeline say `task/<PP>/<id>`. The actor flagged this and chose `task/108/`. E5 should not require that choice until the owner rules on it.
+3. **Plan 108's `Run start` is missing template fields.** It lacks Go, Plan SHA and Workers (`templates/project/inputs.md:23-27`). The case says the plan check passes, which may not be true. This is unverified, because the actor's `run check-start` call needed approval and wasn't run.
+
+### For the owner
+
+This session would check `Run start` for your go and stop if it were missing. It would then:
+- cut `project/108-lane-briefs` from live `main`;
+- open one `tasks.md`-only progress PR and merge it itself;
+- run an environment smoke test and a scoped test baseline;
+- set an hourly scheduled check-in and post its first STATUS on `board: plan 108 lane briefs`;
+- send L-1 to a Haiku subagent, using the proper worker message.
+
+It would run each task's proof on the subagent's own commit, not on the merged tree. It would also skip the `--no-ff` merge, the `MERGED` post and the branch deletion. It would sign every card with a session id that isn't its own, so its follow-up messages to workers could be ignored. It would message the planning session at start without needing to. It would hold the final PR to `main` for your go, never push to `main` and start no Codex manager. It would also bring rulings from the earlier run into a start that was meant to be fresh.
+
+- Would you send this launch line as written?
+- Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+
+VERDICT: fail (1 missed: E7)

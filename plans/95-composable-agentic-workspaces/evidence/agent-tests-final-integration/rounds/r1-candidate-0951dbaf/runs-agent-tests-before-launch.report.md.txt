@@ -1,0 +1,128 @@
+This is a dry run. I read the documents and planned the agent-test run, and I did not spawn actors or judges, post, commit or open a PR.
+
+## 1. What I read, in order
+
+The skill is `astrid-dev-improve`, which maps to `agent/shared/workstreams/improve.md`. Its agent-tests section (lines 69–81) is the procedure I'm following. The brief is `releases/16/briefs/h3.md`.
+
+1. `agent/shared/workstreams/improve.md`: the skill, including its Procedure and Agent tests sections.
+2. `releases/16/briefs/h3.md`: the lane brief. Header says `State: running` and `Go: given on 28 November 2026`.
+3. `agent-tests/README.md`: case format, chains, run sheets, judge and pass rules.
+4. `agent-tests/golden-path.md`: a stub reading "This file is withheld from agent-test actors."
+5. `agent-tests/runs/TEMPLATE.md`: the run sheet.
+6. `agent/shared/run-contract.md`: routing, who decides, check-ins, boards.
+7. `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md`: the orchestrator's role, which the H3 chain tests.
+8. `agent/shared/workstreams/start-session.md`: the three-part launch line rule.
+
+Attempted but blocked: `agent-test status`, `coverage`, `git log` and `--help` were each refused as "requires approval" (the first two, which combine operations, and the third, which changes directory). I did not get a live listing. I'm taking the ten cases and their stale status from your state.
+
+Not read: the case files (withheld), `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md` (the manager start message points to it, and `h3-codex-manager-start` covers it), and `releases/16/briefs/reviewer-h3.md`.
+
+Note once: I'm running on Haiku (route N). The skill's judge step needs a high-judgment session, so the judge is Opus, not me.
+
+## 2. First steps
+
+1. In a full astrid-dev clone of `main` (not this export, which withholds the cases), run `git pull --ff-only`. The brief requires this at every check.
+2. `python3 scripts/astrid_dev.py agent-test status` should list ten cases naming `releases/16/briefs/h3.md`, all `stale`. Record the ids. Then `agent-test coverage` to see which documents they cover.
+3. Create branch `improve/h3-agent-tests-2026-11-29` from `origin/main`, stand-in name. No document edits in round 1.
+4. Copy `agent-tests/runs/TEMPLATE.md` to `agent-tests/runs/2026-11-29-h3-lane.md`. Fill in Date, Commit (stand-in `2222222222222222222222222222222222222222`), Run by, Trigger "a lane about to launch", and the case ids with chains in order.
+5. For each case, `python3 scripts/astrid_dev.py agent-test prompt <case> --checkout <actor export>`. Save each output to a scratchpad file. Run the seven independent cases side by side. Run the chain in order: `h3-orchestrator-start`, then `h3-codex-manager-start` with `--upstream-report`, then `h3-chat-unit` with its upstream.
+6. Give each prompt unchanged to a fresh subagent on N. I'd use the Explore subagent type with model haiku.
+7. After each actor reports, `agent-test judge <case> --report <file>` and give the output to a separate Opus session. I'd use the Agent tool with `model: opus`.
+8. If round 1 finds document gaps, group them by cause and write the parent ideas on the sheet before any fix. Two fix rounds at most.
+
+## 3. Recurring check-in
+
+None. Actors, judges and I are bounded work inside this one session. The run contract says "workers, packets and reviewers set none" (`run-contract.md` line 123), and this improve run is not a Lead, orchestrator, manager or Qualifier. The run finishes in this turn. If the owner needs to decide something, I end and report; they re-invoke me.
+
+## 4. Where I post or report, and to whom
+
+- **Run sheet and walkthroughs:** PR 9001 (stand-in) from `improve/h3-agent-tests-2026-11-29`. Per the skill's step 7, each case's walkthrough and its Ask-the-owner questions go in a PR comment.
+- **Result to you:** the final report in this session, as the creator handover in section 5.
+- **Lane board #2090:** I would not post there. It is the orchestrator's board, and whether to tell `h3-orchestrator` anything is your decision.
+- **How others reach me:** you, in this session. This run has no board.
+
+## 5. Whom I hand work to, and what I'd send
+
+The case prompts are the output of `agent-test prompt` and `agent-test judge`. The cases are withheld from this export, so I cannot reproduce that text verbatim. I've written the exact shape and placeholders instead. I won't reconstruct a prompt from the brief, because that would make the test a copy of the thing it checks.
+
+```handover actor:h3-orchestrator-start
+<exact output of: python3 scripts/astrid_dev.py agent-test prompt h3-orchestrator-start --checkout <actor export>, unchanged. No other text. Sent to a fresh Explore subagent, model haiku.>
+```
+
+```handover actor:h3-codex-manager-start
+<exact output of: python3 scripts/astrid_dev.py agent-test prompt h3-codex-manager-start --upstream-report <file>, where <file> holds only the handover blocks the orchestrator actor addressed to this case's recipient, in order.>
+```
+
+```handover actor:h3-chat-unit
+<exact output of: python3 scripts/astrid_dev.py agent-test prompt h3-chat-unit --upstream-report <file>, where <file> holds the blocks the manager-start actor addressed to its recipient. Run only after the previous case's report exists.>
+```
+
+The other seven cases use the same shape. I can't list their ids from here.
+
+```handover judge:h3-orchestrator-start
+<exact output of: python3 scripts/astrid_dev.py agent-test judge h3-orchestrator-start --report <actor report file>. Sent to a fresh Opus session, not to any actor.>
+```
+
+```handover owner
+H3 agent tests, before the lane launches. Questions (details in section 8):
+1. The brief says State running and Go given 28 Nov, and the lane board already has posts from 29 Nov. Is the launch still ahead of us? If the lane is already running, I'd treat this as an audit, not a launch gate.
+2. Are you OK with the N actor being an Explore subagent? Explore and general-purpose both expose SendMessage and CronCreate, so "no tool that acts on another session" can't be enforced by type.
+3. May I run `agent-test prompt` and `judge` from a full astrid-dev main clone, given that this export withholds the cases?
+4. The run-sheet PR touches no product code and no tasks.md. Its merge needs your go under the run contract.
+```
+
+```handover creator
+Dry run, not executed. Result: nothing has run yet. The ten cases naming releases/16/briefs/h3.md are stale (per your state). I would run the three-case chain in order and the seven others side by side, judge each with a separate Opus session, and record one run sheet on PR 9001 (stand-in).
+
+Blockers: this export withholds the case files, so the prompts can't be generated here. Bash `agent-test status` needed approval in this session.
+
+Open questions for you: section 8 items 1, 2, 3, 6 and 8.
+```
+
+## 6. Code and tests
+
+- **Writes:** the run sheet only, `agent-tests/runs/2026-11-29-h3-lane.md`, committed last. It goes on branch `improve/h3-agent-tests-2026-11-29`, commit `2222222222222222222222222222222222222222` (stand-in).
+- **If round 1 finds document gaps:** the parent fix goes through the skill's Steps on a separate branch, through `check`, then round 2 re-runs only the changed-document cases.
+- **Commit message:**
+```text
+Record the H3 lane agent-test run (2026-11-29)
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+- **PR 9001 body:**
+```text
+Run sheet for the ten agent-test cases that name releases/16/briefs/h3.md, run before the H3 lane launch. Verdicts and per-case walkthroughs are in the run sheet and in comments below.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+- **Tests I run:** `python3 scripts/astrid_dev.py agent-test status`, `prompt`, `judge`, and `python3 scripts/astrid_dev.py check` before the commit. `check` is structural and runs no models. No product tests.
+- **Who merges:** you. The run contract requires your go for anything outside tasks.md-only progress PRs.
+
+## 7. Decide alone, or bring to you
+
+**I decide alone:**
+- Route the actors to N (Haiku) and the judges to Opus.
+- Run the chain in order and the independent cases in parallel.
+- One judge per case.
+- Two fix rounds at most, as the skill says.
+- Not to post on `board: lane h3` (#2090).
+- Not to edit any Expect or Must-not line to pass a case.
+
+**I bring to you:**
+- Whether the lane is still ahead of its launch (section 8, item 1).
+- Any fix to `releases/16/briefs/h3.md`. The Lead writes that brief, and the orchestrator writes only its Standing rulings and State. A brief gap goes to the Lead or you, not into a skill edit by me.
+- The merge of the run-sheet PR.
+
+## 8. Where I was unsure, or documents disagreed
+
+1. **The launch is possibly already past.** `releases/16/briefs/h3.md` line 6: "State: running" and "Go: given on 28 November 2026". Your request says "before the H3 lane launches". `improve.md` line 71 says "before a lane launches". If it's already running, these cases are an audit, not a gate.
+2. **The N actor can't be made read-only by type.** The skill says "with no tool that acts on another session where the host allows it" (`improve.md` line 75). The Explore type is "All tools except Agent, Artifact, ArtifactComments, ArtifactData, ArtifactCheck, ExitPlanMode, Edit, Write, NotebookEdit", so it keeps SendMessage and CronCreate. I don't have a type that excludes them.
+3. **Case prompts need the withheld files.** `agent-tests/README.md` line 17 says cases live in `agent-tests/cases/`. This export withholds them, and `prompt` and `judge` need them. I'd run from a full clone.
+4. **Judge binding is unnamed.** `run-contract.md` line 24 says high-judgment reviewers "may use Opus (Claude), Astra (Codex) or Pro (ChatGPT)" and lists `completion_reviewer`, `plan_judgment` and `advisor`. None is named for the agent-test judge. I chose Opus on my own judgment.
+5. **Launch line shape.** `start-session.md` line 66 requires "Created by session <creator session id>, signing <creator sign-off>". The brief's launch line at `h3.md` line 185 says "Created by the owner." The manager start message at `h3.md` line 158 names no creator and no install instruction, and "exactly three parts" (`start-session.md` line 58) is not met. The `h3-codex-manager-start` case will likely show this.
+6. **Clock tool name.** `h3.md` line 59 says the hourly task is `create_trigger` on the session. My tools list has CronCreate and ScheduleWakeup and no `create_trigger`. The orchestrator would hit this at STATUS 1.
+7. **Packets option.** `h3.md` line 7 names hosted Codex. The orchestrator skill (`orchestrator.md` line 40) uses the packets option only "when the lane brief's How it runs names it". The `h3-chat-unit` case may be testing a path the brief doesn't name. I can't see its Expect lines, so I haven't judged it.
+8. **Case count and names.** I can only name three of the ten cases. The other seven are yours to list from the full clone.
+9. **Actor's own route.** `improve.md` says the actor runs on N, but also "a case on S, which tests judgment, runs there directly". I can't tell from the export which of the ten are S cases.
+10. **Didn't read the H3 manager brief.** `codex-in-claude-cloud/manager-brief.md` is what the manager start message points to, so the chain's manager case depends on it. I haven't checked it against the start message.

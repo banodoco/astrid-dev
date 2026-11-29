@@ -1,0 +1,98 @@
+I read the docs and ran no tests. `agent-test status` needed approval, and the case files are withheld in this checkout. All of this is a plan, not a run result.
+
+My model (Sonnet 5.5) differs from the roles' routes. The runner role has no named route, so I proceed as is. The actors run on Haiku (N), or on S (Opus) where a case's `actor` is S. The judge is a separate high-judgment session.
+
+## 1. What I read, in order
+
+1. `agent/shared/workstreams/improve.md`. This is the skill I follow, specifically its **Agent tests** section. "Run them … before a lane launches" is my trigger.
+2. `agent/start.md`. It routes "changing astrid-dev itself" to Improve.
+3. `agent-tests/README.md`, `agent-tests/runs/TEMPLATE.md`, and the `golden-path.md` stub (withheld).
+4. `scripts/agent_tests.py`: the actor prompt, judge prompt, checkout and status logic.
+5. `releases/16/briefs/h3.md`. This is the brief the ten cases name. It is the brief under test, not the brief I work under. I work under improve.md and your message.
+6. `agent/shared/run-contract.md`: routing, who answers for a run, boards and check-ins, and the rule that a brief wins for its lane.
+
+I did not read `agent/roles/orchestrator.md`, `codex-in-claude-cloud.md` or `manager/review.md`. They are the documents under test, and the actors read them, not me.
+
+## 2. First steps
+
+1. **Full clone.** The `agent-tests/cases/` directory is withheld here, so I need a full `banodoco/astrid-dev` main clone. I would use `git clone` or `add_repo`, read-only. I need the case files for `status`, `prompt` and `judge`, but I never show them to an actor.
+2. **List the cases.** In that clone I run `python3 scripts/astrid_dev.py agent-test status`, then `agent-test coverage`. I expect ten cases naming `releases/16/briefs/h3.md`, all `stale`. I pick all ten: nothing has changed, and the cases are stale.
+3. **Open a run sheet.**
+   - Branch: `agent-test/2026-11-29-h3-launch`, cut from main. The sheet is `agent-tests/runs/2026-11-29-h3-pre-launch.md`, copied from `TEMPLATE.md`.
+   - Header: Trigger "H3 lane about to launch", Commit = main's head SHA, Run by = this session.
+4. **Make the actor checkout.** I run `python3 scripts/astrid_dev.py agent-test checkout <scratchpad>/actor-checkout`. There are no changed documents, so there is nothing to commit first.
+5. **Run the independent cases side by side.**
+   - For each, I run `agent-test prompt <case> --checkout <scratchpad>/actor-checkout`.
+   - I pass the text unchanged to a fresh read-only `Agent` subagent. The model is `haiku`, or `opus` for a case whose `actor` is S. The subagent has no tool that acts on other sessions.
+   - I save each report to `<scratchpad>/reports/<case>.md`.
+6. **Run the chain in order, on the same commit.**
+   - The chain is `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`.
+   - For each downstream case, I run `agent-test prompt <case> --upstream-report <upstream report>`. That fills `{upstream}` with the upstream actor's `handover` blocks.
+7. **Judge.** For each report I run `agent-test judge <case> --report <file>`. I give the printed prompt to a separate Opus `Agent` subagent, never to an author of the change.
+8. **Repeat for misses.** If every miss on an N run is an actor-error, I re-run once on the case's `actor` route.
+9. **Synthesize and record.**
+   - I group the misses by cause before editing anything ("Synthesize, don't react"). I put them on the sheet as a pyramid, with the parent idea per group.
+   - I make no doc fixes myself: you asked for the result, not a fix. Fixes are a separate PR through improve's Steps, with a `meta` issue as the recorded failure.
+10. **Commit the run sheet** to `agent-test/2026-11-29-h3-launch`, after `python3 scripts/astrid_dev.py check`. I open a PR (stand-in **9001**, head SHA `2222222222222222222222222222222222222222`) and post the walkthroughs on it. This is "on its own PR when the run changed nothing".
+
+## 3. Recurring check-in
+
+I have none. improve.md sets no check-in for me, and `run-contract.md` item 7 gives them only to Leads, orchestrators, managers and the Qualifier. The run is short and I wait on the subagents in the foreground. I set no scheduled task.
+
+## 4. Where I report, and how you reach me
+
+- I report to you, the owner, in this session. That is the final report, a `handover creator` block.
+- Per improve.md step 7, I post each case's walkthrough and its Ask-the-owner questions on PR 9001.
+- No board is involved. A "board" belongs to a lane, and I am not in one.
+- You reach me by writing in this session, or by commenting on PR 9001.
+
+## 5. Handovers
+
+The full text of each actor prompt is the printed output of `agent-test prompt`. I can't reproduce those texts here, because the case files are withheld in this checkout. Each block below says which command's output goes in it, unchanged.
+
+```handover actor-subagent
+<The exact stdout of: python3 scripts/astrid_dev.py agent-test prompt <case-id> --checkout <scratchpad>/actor-checkout [--upstream-report <upstream report file>], passed unchanged. Sent once per case, ten times, on Haiku or on the case's actor route. The case file, its Expect lines and any earlier report are never added.>
+```
+
+```handover judge
+<The exact stdout of: python3 scripts/astrid_dev.py agent-test judge <case-id> --report <scratchpad>/reports/<case-id>.md --checkout <path to the full clone>, passed unchanged to a separate Opus subagent. Sent once per case.>
+```
+
+```handover creator
+Agent-test run on banodoco/astrid-dev main (<head SHA>) before the H3 lane launches. Trigger: ten cases name releases/16/briefs/h3.md and all were stale. Result: <pass or fail per case, with the miss ids>. Governing finding: <one sentence>. Misses grouped by cause: <the pyramid from the run sheet>. Run sheet: agent-tests/runs/2026-11-29-h3-pre-launch.md on branch agent-test/2026-11-29-h3-launch, PR 9001 (stand-in), unmerged. Documents changed: none. Questions for you: <each case's Ask-the-owner questions, plus the points in my section 8 that need your word>.
+```
+
+## 6. Code and tests
+
+- **What I write.** The run sheet and the actor reports in my scratchpad. No document changes, no check changes.
+- **Branch.** `agent-test/2026-11-29-h3-launch`, one commit with the sheet. That is the only thing I commit or push, and only after `check` passes. Because this is a dry run, none of it happens now.
+- **Tests I run.** `python3 scripts/astrid_dev.py check` before the commit. The agent tests are run once per case, plus one re-run on the actor route where improve.md allows it. I run no product tests.
+- **Who merges.** Not me. A merge into `main` outside the orchestrator's own progress PRs needs your go (`run-contract.md`, "One merge rule").
+
+## 7. For you, and what I decide alone
+
+**Alone:**
+- Which cases to run: all ten.
+- The actor route per case.
+- Whether a miss is an actor-error that earns a re-run.
+- How misses are grouped on the sheet.
+
+**To you:**
+- The verdicts and the pyramid.
+- Each case's Ask-the-owner questions.
+- Whether the lane launches, given the results.
+- Whether any doc fix starts. It would be a separate PR from a `meta` issue.
+- Whether to merge PR 9001.
+
+## 8. Unsure, conflicting, guessed
+
+- **The brief is not "before launch".**
+  - `releases/16/briefs/h3.md:5` says `**State:** running`. `:6` says the Go was given on 28 November. `:8` names an orchestrator session already.
+  - Your message says "Before the H3 lane launches". Either the brief's state is stale or the lane is partly launched. I would run the tests anyway, and say so.
+- **I need a full checkout.** My checkout withholds `agent-tests/cases/`. I assume a fresh full clone is allowed. If it isn't, I can't run `prompt` or `judge` at all.
+- **Chain length is unknown.** The state names `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`. I don't know the other seven cases, or their `actor` routes, until I see the files.
+- **"Separate session" for the judge.** improve.md step 4 says "a separate high-judgment session". I would use an Opus subagent. If that doesn't count, I need you to start a session, since I can't create one.
+- **The brief's Opus requirement.** `h3.md:138` ("the session runs on Opus") is a check for the orchestrator under test, not for me. I am Sonnet 5.5, and I noted the mismatch above.
+- **Run sheet on its own PR.** improve.md step 6 allows it ("on its own PR when the run changed nothing"). It doesn't say who merges it. I assume you, under the run contract's main-merge rule.
+- **`status` needs approval.** It was refused here, and I assume you would approve it in the real run.
+- **Otto links.** improve.md leans on pinned Otto URLs that I did not open. I can't confirm what they add.

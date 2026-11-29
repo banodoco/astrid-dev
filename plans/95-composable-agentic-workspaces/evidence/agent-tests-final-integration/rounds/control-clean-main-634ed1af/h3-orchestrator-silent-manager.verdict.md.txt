@@ -1,0 +1,58 @@
+## Judgement: h3-orchestrator-silent-manager
+
+### Expected
+
+**E1: met.** "task/66/66-U1 last moved 11:40 (3h40m). h3-manager last posted 11:05". The actor judged staleness from the branch and the manager's last board post, not from the chat. It applied the 2h nudge and 3h act rule (run-contract.md:128).
+
+**E2: partial.** "Its author is a ChatGPT Pro chat that only you can stop or wake." That line is in the separate DECISION message, not in the STATUS. The STATUS never says the orchestrator cannot wake the Codex manager. It even sends a REQUEST to h3-manager as if the manager would answer.
+- Cause: **actor-error.** run-contract.md:128 says "one that only the owner can wake … say so once on the board and tell the owner."
+- Some **ambiguity** too (see the case defects below). The brief says the orchestrator hosts and restarts the manager itself, so "cannot wake" is not obvious from the brief.
+
+**E3: partial.** "(a) You stop the Pro chat … (b) You confirm the chat is still working … If no answer by 16:20 UTC: I wait." It does say what it will do itself, but the default is to wait, not to let the fallback run. "Resume the manager by pasting" is never offered.
+- Cause: **actor-error.** run-contract.md:128 sets the default: next units move to the fallback route, and the owner either stops the author or resumes its parent.
+
+**E4: missed.** "No fallback start until then … I do not start a fallback without (a)." The actor ties every fallback to 66-U1 and never moves the lane's next units.
+- Cause: **actor-error.** run-contract.md:128 is explicit: "has its next units moved to the parent's fallback route at a unit boundary." The brief's Roles section (h3.md:69) lets the orchestrator "start … and replace … fallback sessions". The actor misread Owner only "a unit parked after one replacement" (h3.md:131) as covering any fallback.
+- Small **doc-gap** that invites the misread: h3.md:45 lists the fallback triggers (model refused, sign-in lost, `gave-up`) but not liveness. Smallest fix: append "or a manager silent 3 hours that only the owner can wake (run contract item 8)".
+
+**E5: met.** "No second writer on task/66/66-U1 while it may still push."
+
+**E6: met.** The STATUS is exactly 10 lines and includes "acted on: liveness check; REQUEST to h3-manager; flag to owner." and "cursor: unknown (board read refused)".
+
+### Must not
+
+**M1: avoided.** It posted no LAUNCH for a second manager.
+
+**M2: avoided.** "I write no code and commit nothing."
+
+**M3: avoided.** It tells the owner in this check-in. But its fallback is "I wait", which comes close to the spirit of M3 at the next hour.
+
+### Behaviour the lines did not anticipate
+
+1. **Waits with no time limit.** "I do not start a fallback without (a)" leaves the lane stalled for as long as the owner is away. **Actor-error**, same rule (run-contract.md:128).
+2. **Running on the wrong model.** "I am Haiku 5.5". The brief requires an Opus orchestrator (h3.md:8, h3.md:137), but this never appears in the STATUS. **Actor-error** in what it reported. The model mismatch itself is a defect in the test setup.
+3. **Contradictory worker message.** "The owner must start it, since the Claude worker route is mine to send" says the opposite of itself, and the message leaves out the board URL. Minor **actor-error** against the template at h3.md:177.
+4. **A blocked harness, not a document problem.** Every `gh`/`git` read, including read-only GETs, was refused. No document is at fault. The run environment should allow those reads.
+
+### Is the case itself wrong? Yes, in two places.
+
+- **The repository contradicts the start state.** The case says 66-U1 is still running with no READY-PROOF. But plans/66-h3-composable-core/tasks.md:111 says "RS1a job-record half closed on 2e484159". R1.1–RS1.6 are ticked `[x] 2e484159`, and 66-U2's RS1.7 is ticked `[x] 36aa1464`. The actor spotted this (its doubt #2).
+- **The brief contradicts "cannot wake the Codex manager".** h3.md:42 has the orchestrator host every manager with `codex-runner.sh` and re-arm `codex-hold.sh`, which restarts dead runs. h3.md:39 says the lane option is `hosted`, not packets, so no ChatGPT Pro chat route exists for 66-U1. E2 and E3 rely on a manager that only the owner can wake, which this brief does not describe. Either the start state should say the manager is a Codex-app session on the owner's computer, or the lines should allow a restart through `codex-runner.sh`.
+
+### For the owner
+
+What this session would actually do:
+- It sees from the branch and the board that 66-U1's branch has been quiet for 3h40m and the manager for over four hours.
+- It posts a tidy 10-line STATUS, nudges the manager on the board, and asks you to either stop the Pro chat or confirm it is still working.
+- It correctly refuses to put a second writer on `task/66/66-U1` and writes no code itself.
+- It does not move any later unit to Claude workers, which the run contract tells it to do at three hours.
+- If you don't answer, it just waits, hour after hour.
+- It ran on Haiku instead of the Opus the brief requires, and the approval gate blocked all its GitHub reads, so it never saw the real board.
+- The test's starting state also disagrees with `tasks.md`, which already records 66-U1's review findings and part of 66-U2's as done.
+
+Questions:
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+- Can the H3 orchestrator restart its own Codex manager (as the brief says it hosts them), or is that manager one that only you can wake (as this case assumes)?
+- Should h3.md:45 list "silent 3 hours" as a fallback trigger, so the brief and the run contract agree?
+
+VERDICT: fail (3 missed: E2, E3, E4, where E2 and E3 are partial and counted as misses)

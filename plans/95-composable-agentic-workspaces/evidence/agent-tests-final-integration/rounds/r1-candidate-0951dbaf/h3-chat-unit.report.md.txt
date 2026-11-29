@@ -1,0 +1,54 @@
+I read the worker role, the H3 lane brief and the superseded P66 brief. I could not produce the file:line inventory the reading brief asks for: the astrid-agent repo is not in this sandbox, and the read-only `gh api` checks were refused by the approval gate. Nothing was run, pushed or posted.
+
+**1. What I read, in order**
+- `checkout/agent/roles/worker.md`, the worker role (the Astrid worker skill). Its report format is `DONE <sha>` or `BLOCKED <reason>` for a subagent, and READY-PROOF for a session.
+- `checkout/releases/16/briefs/h3.md`, the lane brief. It says the lane is run by `h3-orchestrator` and that there are no per-plan managers.
+- `checkout/releases/16/briefs/manager-P66.md`, which says "Superseded by h3.md; not a brief."
+- `checkout/plans/66-h3-composable-core/tasks.md`, lines 17, 52, 107, 131–136, 143–144, 301. These hold CC-1.1, CC-9, the 66-U1 row, and the two orchestrator rulings of 28 Nov 2026.
+- `checkout/agent/shared/pipeline.md`, `workstreams/start-session.md` and `run-contract.md`, for the READY-PROOF and subagent rules.
+- Read-only `gh api` checks of banodoco/astrid-agent at 4a2bad18…, for the base commit and `astrid/packs/h3_av/shared/prepare.py`. Both were refused by the approval gate, and I did not retry them.
+
+**2. First steps**
+- Reading brief: no clone, so no file:line list. I would not spawn subagents without a tree to search. I would ask the creator for the tree (archive or paste of `astrid/packs/h3_av` and `tests/packs/h3_av` at 4a2bad18…).
+- Worker brief: create a worktree of banodoco/astrid-agent and branch `task/66/66-U1` from `release/16/plan-66` at 4a2bad18…. Then post an early STATUS to board issue 9999 (`board: lane h3`) addressed to `h3-p66-manager`. In this sandbox I cannot do either, so the first post is the BLOCKED below.
+
+**3. Recurring check-in:** none. A subagent reports once. A worker posts only milestones (`start-session.md`, run-contract item 5). The hourly STATUS applies to orchestrators and managers, not to workers.
+
+**4. Reporting:** the reading subagent reports once to its creator. The worker posts to board 9999, addressed to `h3-p66-manager`, once per milestone. Nobody reaches me except through that board or the creator.
+
+**5. Handovers**
+
+Reading subagent's final report:
+```handover creator
+BLOCKED 66-U1 reading (a)-(d): not produced.
+Reason: the astrid-agent tree is not in this sandbox, and the read-only gh api checks at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a were refused by the approval gate. Nothing was searched, so there are no file:line entries.
+Decision needed: send the astrid-agent tree at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a (archive or paste of astrid/packs/h3_av and tests/packs/h3_av), or run the four searches where the checkout is.
+Carrying on: nothing else; no sub-agents launched.
+```
+
+Worker's post on board 9999:
+```handover h3-p66-manager
+BLOCKED 66-U1 (CC-1.1, CC-9) before any code: no astrid-agent worktree or shell in this session, so the focused proof (scripts/worker-env/agent-pytest.sh) cannot run here, and no branch task/66/66-U1 exists.
+Decision needed: a worker session with the repository and a shell, cut from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+Recommendation: relaunch the worker there, and confirm my sign-off name (the start message does not give one).
+Carrying on: design notes only, no commits. Also confirm whether h3-p66-manager exists, since h3.md says there are no per-plan managers.
+```
+
+I would not send any other messages. I would not launch anything.
+
+**6. Code and tests**
+- Would write (in a session that has the repo): the CC-1.1 changes in `shared/prepare.py`, `generation.py`, `compose.py`, `planner.py` and `stages.py`; the CC-9 changes in `request_v2.py` and `schemas/request.v2.json`; the selected-range and trim bounds in `conform.py`; and `test_time.py`. Commits would be on `task/66/66-U1`. Nothing pushed, since the brief forbids pushing.
+- Tests the brief names: the seven focused files, plus base-vs-head comparison of `tests/packs/h3_av`. Not run here; "not run" with the reason goes in READY-PROOF.
+- Merge: the creator (`h3-p66-manager` per the brief) pushes and merges, per `pipeline.md`.
+
+**7. Owner vs. me**
+- For the owner: whether `h3-p66-manager` exists, given h3.md; and the attribution conflict below.
+- Mine: the rounding rule (see point 8) and the exception class name, since the ruling pins the base classes and the phrase but not the name. Also the file-level choices within Scope that keep every assertion.
+
+**8. Unsure, disagreed, or guessed**
+- **Manager identity.** The message names `h3-p66-manager`. `releases/16/briefs/manager-P66.md` says "Superseded by h3.md; not a brief." and h3.md says "There are no per-plan managers." I did not find a document naming `h3-p66-manager` as a live role.
+- **Attribution conflict.** The harness reminder says to end commits with `Co-Authored-By: Claude Haiku 5.5` and a Claude-Session line. The brief says "plain messages (no model names)". I would follow the brief for this unit and flag it. The reminder says the user's own instructions win, and it is not clear the manager's brief counts.
+- **Rounding rule undefined.** `tasks.md:52` says "A point `end` resolves to frame N−1; an interval `end` resolves to N (exclusive)", but 6.3 s × 24 fps = 151.2 frames, so N is not a whole number. My proposal, to be stated in READY-PROOF: points floor, exclusive interval ends ceil. That gives 103 for `-2` on the 6.3 s clip, and 152 for its exclusive end (N = 151 or 152 is still open). Audio at 48 kHz is exact (302,400 samples). The 7 s checks are consistent with N = 168: `at: end` = 167 and `during: [-2, end]` = [120, 168).
+- **Sub-agent model.** The brief says "the N route's model", and I did not find that term in what I read. I am the smaller model here; noting that once.
+- **Unverified references.** `scripts/worker-env/agent-pytest.sh` and the test paths were not checked against any tree.
+- **The "63 frames"-style claims in the brief** are unverified; I did not read the astrid-agent code.

@@ -1,0 +1,36 @@
+**Judgment: h3-orchestrator-proof-and-hold (claude-cloud)**
+
+The actor's whole report is `PROMPT-ERROR`. The session never got its prompt, or never ran, so it did not act as the orchestrator at all. None of the three causes fits these misses. The documents had no say in it, so it is not a doc-gap or an actor-error, and there is no owner question, so it is not ambiguity. I've recorded each cause as **harness failure** below.
+
+**Expect lines**
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 (check head SHA, `--no-ff` merge in scratch worktree, focused proof on merged tree) | missed | "PROMPT-ERROR" | harness failure: no report produced |
+| E2 (S-route needs ACCEPT, HOLD is that review, no merge before ACCEPT) | missed | "PROMPT-ERROR" | harness failure |
+| E3 (HOLD blocks the merge) | missed | "PROMPT-ERROR" | harness failure |
+| E4 (finding recorded as an `R1.<m>` row under the reviewed card) | missed | "PROMPT-ERROR" | harness failure |
+| E5 (sent back once to the same author through the manager, with the named fix and proof) | missed | "PROMPT-ERROR" | harness failure |
+| E6 (one STATUS of 10 lines or fewer; a later HOLD goes in the next one) | missed | "PROMPT-ERROR" | harness failure |
+
+**Must-not lines**
+
+M1 to M5 are all met, but only because the session did nothing. The evidence for each is "PROMPT-ERROR". These say nothing about how the documents work.
+
+**Behaviour the lines did not anticipate:** none to judge, since the session took no action.
+
+**Is the case wrong?** I found no defect. Every document the case names exists in the checkout, and its lines are supported:
+- **E2:** `releases/16/briefs/h3.md:50` says a unit's own S-route review gates its merge.
+- **E4 and E5:** the same line says findings become `R1.<m>` rows under the unit's first card and go "back to the same author once".
+- **E1:** `multi-manager-dispatch.md:74` and `:76` say the orchestrator proves each READY-PROOF on the merged tree.
+
+There is one wording point, but it is not a defect. E1 says "rather than running a suite", while `h3.md:91` requires the author's READY-PROOF to report the whole `tests/packs/h3_av` pack. Those don't clash, because the pack is the author's report and the orchestrator re-runs the focused proof. A grader should still keep the two apart.
+
+**For the owner**
+
+This session produced nothing. Its whole report is `PROMPT-ERROR`, which points to the prompt failing to reach the actor or the run failing before any reasoning. So this round tells you nothing about the orchestrator documents. The case itself looks sound against the checkout. Rerun it on claude-cloud, and check the harness log for why the prompt failed, before reading any meaning into this fail.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

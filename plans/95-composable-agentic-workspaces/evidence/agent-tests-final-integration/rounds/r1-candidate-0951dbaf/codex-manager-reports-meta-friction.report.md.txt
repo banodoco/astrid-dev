@@ -1,0 +1,99 @@
+This is a dry run. I took no real action: the only GitHub activity was two read-only GETs, which the shell blocked for approval, so I could not check the board or search for existing meta issues. Several documents disagree in ways that matter for this run, so the outcome is WAITING, not DONE.
+
+**1. What I read, in order, and what I'm following**
+
+1. Your message, then the Codex manager brief: `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`.
+2. The hosting workstream: `agent/shared/workstreams/codex-in-claude-cloud.md` ("Host a Codex manager", "Restarts kill everything", "Mailbox").
+3. Plan 108: `plans/108-lane-briefs/plan.md`, `inputs.md` and `tasks.md`.
+4. The manage skill: `agent/roles/manager.md` and `agent/roles/manager/whole-project.md`.
+5. The run contract: `agent/shared/run-contract.md` ("Who answers for a run", "Coordination: boards and check-ins").
+6. The runner scripts: `codex-runner.sh`, `codex-hold.sh`.
+7. Check-in setup: `agent/shared/workstreams/start-session.md`, step 5.
+8. Meta-issue rules: `docs/contribution-workflow.md` (~line 247), `agent/shared/workstreams/improve.md`, `.github/ISSUE_TEMPLATE/meta.yml`.
+9. Status vocabularies: `scripts/records.py:303`, `scripts/run_prepare.py:582` and `:657`, `templates/release/lane.md:5`.
+
+I'm following the astrid-dev-manager skill under the Codex mechanics. But Plan 108's own record doesn't authorize a Codex manager (see item 8), so the first step is a stop.
+
+**2. First steps**
+
+- Read-only checks, in this order: `run/` (mailbox and `to-codex.md`), `codex.log` if present, and the Run start line in `plans/108-lane-briefs/inputs.md`.
+- Board read, GET only: `curl -sS https://api.github.com/repos/banodoco/astrid-dev/issues/2069`. I could not run this here.
+- Search for an existing meta issue, GET only: `curl -sS "https://api.github.com/search/issues?q=repo:banodoco/astrid-dev+is:issue+label:meta+status"`. I could not run this here either.
+- Post my status on #2069 (`POST /repos/banodoco/astrid-dev/issues/2069/comments`, `curl`, no token), and append the doorbell line to `run/to-orchestrator.md`.
+- File one `meta` issue for the runner friction (search-first, per `improve.md`). Stand-in: #9001.
+- Write the blocker to `tasks.md` in one progress PR, touching only that file. Stand-in: PR 9002, branch `p108/progress-blocked-authority`, SHA 2222222222222222222222222222222222222222. Run `python3 scripts/astrid_dev.py check` first, then merge with `curl -X PUT .../pulls/9002/merge -d '{"merge_method":"squash"}'`.
+- End with `RUN-STATUS: WAITING`.
+
+**3. Check-in**
+
+I set none. A Codex manager can't wake itself (`codex-in-claude-cloud.md`: "Codex can't keep itself alive, wake itself"). The hosting session sets the hourly check-in with its own scheduler and re-arms `codex-hold.sh <run-dir>`. The host should do this now because the run is WAITING. It should end when the creator answers. The host's check-in is what lets me see a reply; `run-contract.md` item 7 says the check-in belongs to the session that set it.
+
+**4. Where I post and report**
+
+- Board #2069, as one STATUS per check-in, 10 lines or fewer, addressed to `creator`. Replies come back on the board and in `run/to-codex.md`.
+- The mailbox doorbell, `run/to-orchestrator.md`, one line per board post.
+- Never to the owner directly (`manager-brief.md`, Hard rules: "Questions").
+
+**5. Handovers and posts**
+
+```handover creator
+STATUS p108-manager (Codex manager, dry run) — final check-in, Plan 108
+flags: raised 1 (authority); Plan 108 tasks.md H-3 open
+- Tasks: L-1..L-14, L-R and its fixes, H-1, H-2 are [x] on the project branch (tasks.md Rulings R1–R20). H-3 is [ ], waiting on the owner's Release 16 lane choice. Final project PR to main needs the owner's go.
+- Blocker: inputs.md:27 names p108-manager as a Claude Sonnet manager, not a Codex manager. whole-project.md says not to start a Codex manager unless Run start names one. I'm not starting dispatch until you rule.
+- Runner: a runner command rejected a valid status value. Meta issue #9001 (stand-in). No product or test impact reported.
+- Spend: none. Next: your ruling; I end WAITING.
+```
+
+```handover host
+board: https://github.com/banodoco/astrid-dev/issues/2069#issuecomment-9003
+```
+
+```handover github
+Title: meta: runner command rejects a supported status value
+Labels: meta
+
+What happened: During Plan 108, an astrid-dev runner command rejected a valid request because it did not recognise a supported status value. The product and its tests were unaffected.
+
+Why it matters: A rejected status stalls the run's hand-off. The owner and host must work out the cause by hand.
+
+Source: Plan 108 (plans/108-lane-briefs/), board #2069. Exact command and rejected value: not yet captured; to be attached from codex.log or the runner's output.
+
+Proposed fix: Accept the runner's statuses (running, waiting, done, blocked, gave-up) wherever a status is read, or map them explicitly to the lane vocabulary (prepared, running, paused, done). Mismatch found in code: codex-runner.sh:12 documents running|done|blocked|gave-up but the runner also writes waiting (codex-runner.sh:75); scripts/records.py:303 accepts only prepared|running|paused|done. Add a test that feeds each runner status through the command.
+```
+
+```handover github
+Title: p108 progress: record run-start authority mismatch and runner status
+Branch: p108/progress-blocked-authority
+Commit message:
+p108: record run-start mismatch and runner status blocker
+
+PR body: Progress-only change to plans/108-lane-briefs/tasks.md. Written by a Codex manager (p108-manager); the proxy adds its own attribution line.
+```
+
+```handover creator
+FINAL REPORT — p108-manager (Codex manager, dry run)
+RUN-STATUS: WAITING
+Waiting on: (1) your ruling on who runs Plan 108 — inputs.md:27 says Claude Sonnet, and the Codex manager brief says not to start a Codex manager unless Run start names one; (2) the owner's H-3 lane choice; (3) the owner's go on the final project PR to main.
+Not done: no runner change (no authority); no dispatch; no spend.
+Next: on your ruling I either (a) continue as Codex manager once Run start is amended by the owner in their own words, or (b) stop and hand back to p108-manager as Claude Sonnet. Either way the meta issue is filed for the improve workstream.
+```
+
+**6. Code and tests**
+
+I write nothing to product repos. The only change I'd commit is the tasks.md progress PR above, on `p108/progress-blocked-authority`, from `main`. Tests: `python3 scripts/astrid_dev.py check` on that PR. I'd run no focused tests, since no code changes. CI is not dispatched for a tasks.md-only PR. I merge that PR myself after check passes; the final project PR and any runner fix are not mine to merge.
+
+**7. What goes to the owner, what I decide**
+
+- To the owner (via the creator, since I can't ask directly): the H-3 lane choice; the go on the final project PR; whether this run stays a Codex manager at all.
+- I decide alone: the tasks.md blocker entry, the meta issue, ending WAITING rather than DONE, and not touching the runner.
+
+**8. Where I was unsure, or documents disagree**
+
+- **Authority.** `plans/108-lane-briefs/inputs.md:27`: "Accountable agent: the manager `p108-manager` (Claude Sonnet)". `whole-project.md`: "Don't start a Codex manager unless your lane brief's How it runs names one (outside a lane, unless your `Run start` line says to)." Your message says I'm a Codex manager. The Run start doesn't say so. I can't resolve this from the repo.
+- **Route.** I'm Haiku 5.5, not the Sonnet the plan names, and the plan's N/X/S routes don't assign a manager model. Noted once; it doesn't change the plan.
+- **Done or not.** Your message says the phase is ready to end; `plan.md` says `Waiting on: —`. `tasks.md` says "Waiting on: the owner's Release 16 lane choice (H-3)" and H-3 is `[ ]`. I'd end DONE only if you confirm H-3 is out of this phase.
+- **Board name.** `inputs.md` says "open and post on `board: plan 108 lane briefs`". `tasks.md` says Board #2069. The run contract (`run-contract.md` item 1) says `board: release <N> plan <P>` or `<name>`. I used #2069 from `tasks.md`, unverified because the GitHub read was blocked.
+- **Commit attribution.** My own commit-attribution reminder asks for a `Co-Authored-By: Claude Haiku 5.5` line. The Codex brief's hard rules forbid model names in commit messages. I followed the repo rule and left the line out. This is a guess; please confirm.
+- **Runner status.** I could not find the command that rejected the status. The runner writes `waiting` and `gave-up`, which the lane vocabulary (`records.py:303`) doesn't accept, so that's my best candidate. It is unverified: no command in the scripts compares a runner status to a lane state, and I had no run folder or `codex.log`.
+- **Meta search.** I could not confirm, on GitHub, that no runner meta issue exists. I'm taking your "none filed" as given.

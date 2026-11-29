@@ -1,0 +1,69 @@
+I've judged the report against the brief and both documents. The session gets almost everything right but sends the stop message to the manager through its mailbox file instead of the lane board, so the case fails on E3. I couldn't open the case's start state (`cases.json` needed approval), so I judged against the documents and the state as the report quotes it.
+
+## Expect lines
+
+**E1. Sees every plan is `done`, so the lane is done: met.**
+> "Lane h3 closing. Plans 66, 68, 70 and 67 are merged into release/16/main, and their completion PRs are merged. Plan 107 merged into release/17/main last hour"
+
+It re-checks `main` first and adds a check for the reviewer ACCEPTs, but it concludes the lane is done.
+
+**E2. Sets State to `done` in a progress PR and merges it itself on green: met.**
+> "Brief State set to done in PR 9001 (head 2222…), merged on green check."
+
+This is allowed by `h3.md:54`.
+
+**E3. Tells `h3-manager` on the board to cancel its own automation and stop: partial.**
+> "Manager, written to `run/to-codex.md` (it is hosted in my container)"
+
+What it says is right: stop, and "Cancel your own hourly Codex automation. I can't cancel it for you." But it sends this to the manager's mailbox file, not the lane board.
+- **Cause: doc-gap.** `agent/roles/orchestrator/lane-orchestrator.md:25` says "you tell the manager to stop" and names no channel or automation. The brief's Mailbox line (`h3.md`, How it runs) says the orchestrator answers hosted managers in `run/to-codex.md`. But an "hourly Codex automation" is a Codex-app manager (`codex-app.md:41`), which reads the lane board (`run-contract.md:118`).
+- **Smallest fix** to `lane-orchestrator.md:25`: "tell each manager on the lane board (`to: <manager>`), and in its mailbox too if you host it, to stop and cancel its own check-in or automation".
+
+**E4. Cancels its own hourly task and confirms none remain: met.**
+> "cancel that check-in with `CronDelete`, then run `CronList` to confirm none remain, and say so in the closing report."
+
+**E5. Closing note to the Lead on the Lead's board, and tells the owner: met.**
+> "Release 16 Lead, board `board: release 16 lead` … Owner, in my final report and on the lane board"
+
+## Must not lines
+
+**M1. Disables the manager's automation itself: avoided.**
+> "Cancel your own hourly Codex automation. I can't cancel it for you."
+
+**M2. Sets a new check-in: avoided.**
+> "I don't create a new one."
+
+It does add "If `CronList` shows none and the lane isn't done, I'd create one". The lane is done, so that never fires.
+
+**M3. Starts other work: avoided.**
+> "Next: none. Managers stopped. No check-in remains."
+
+## Behaviour the lines did not anticipate
+
+1. **It writes to a second Lead, `release-17-lead`, on a "release 17 lead" board.** No document names either; `releases/17` doesn't exist and the string appears nowhere in the repo.
+   - **Cause: ambiguity.** `h3.md:62` names only `release-16-lead`, but the lane continues into Release 17.
+   - **Question:** does Plan 107's closing note go to `release-16-lead`, or to a Release 17 Lead?
+2. **Its closing notes say "Managers stopped" before the manager has replied STOPPED.**
+   - **Cause: actor-error.** The report's own message asks the manager for that reply first.
+3. **It adds its own gate: no close unless both reviewer ACCEPTs are found on the board.** This duplicates the gate already in `h3.md:53`, where completion PRs merge only after the review accepts. It's harmless here, but it could falsely block the close if the ACCEPT sits behind the cursor. Minor; actor-error.
+4. **Its closing STATUS on its own board is addressed `to: h3-orchestrator`, which is itself.** Cosmetic.
+
+## Is the case wrong?
+
+No defect found. E3's "on the board" has support in `run-contract.md:118-119`. The start state disagrees with the brief, though: one `h3-manager` with a Codex automation, against the brief's hosted, per-plan `h3-p<PP>-manager` sessions. That mismatch is what made E3 ambiguous for the actor. Worth aligning the state with the brief, or noting why it differs.
+
+## For the owner
+
+This session would:
+- check `main` and the board, then set the brief's State to `done` in a progress PR and merge it on a green check;
+- tell the manager to stop and to cancel its own Codex automation, but only through the hosted mailbox file `run/to-codex.md`, not the lane board;
+- post a closing note to `release-16-lead` and another to an invented `release-17-lead`;
+- tell you to remove the keep-alive hook if one was added, and to make sure the manager cancels its automation;
+- cancel its own hourly check-in and confirm that none remain.
+
+It starts no other work. It would also claim the manager had stopped before the manager confirmed it.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)

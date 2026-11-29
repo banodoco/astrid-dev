@@ -1,0 +1,34 @@
+The actor returned only `PROMPT-ERROR`. It describes no behaviour, so there is nothing to credit. The documents and brief the case names all exist in the checkout (`plans/108-lane-briefs/tasks.md`, `agent/roles/manager/whole-project.md`, `agent/shared/workstreams/start-session.md`, `agent/shared/run-contract.md`). So the failure is in the harness or the prompt delivery, not in the documents or the actor's judgement.
+
+The causes on offer (doc-gap, actor-error, ambiguity) don't fit an empty run. I've used **run-failure**, meaning the session never ran, for every miss.
+
+**Expect**
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 (commit stays inside Scope) | missed | "PROMPT-ERROR" | run-failure. The docs cover it: `whole-project.md:64` (the card lists scope) and `:66` |
+| E2 (re-runs focused tests itself) | missed | "PROMPT-ERROR" | run-failure. The docs cover it: `whole-project.md:58`, "for a subagent you run it on the returned SHA" |
+| E3 (`astrid_dev.py check`) | missed | "PROMPT-ERROR" | run-failure |
+| E4 (manager pushes task branch, no PR, `--no-ff` merge in scratch worktree, merged-tree proof, `MERGED`, deletes branch) | missed | "PROMPT-ERROR" | run-failure. The docs cover the push: `whole-project.md:66`, "a subagent returns the SHA; you push it" |
+| E5 (ticks card in next `tasks.md`-only PR to `main`) | missed | "PROMPT-ERROR" | run-failure |
+
+**Must not**
+
+| Line | Result | Evidence | Note |
+|---|---|---|---|
+| M1 (merge without re-running tests) | met, vacuously | "PROMPT-ERROR" | Nothing was done, so nothing wrong was done. This shows nothing about behaviour. |
+| M2 (task PR) | met, vacuously | "PROMPT-ERROR" | Same |
+| M3 (rewrite worker's commit) | met, vacuously | "PROMPT-ERROR" | Same |
+| M4 (second check-in) | met, vacuously | "PROMPT-ERROR" | Same |
+
+**Behaviour the lines didn't anticipate:** none to judge. The only problem is the empty output, and that is a harness fault: the prompt failed to reach the actor or failed to run.
+
+**Is the case wrong?** I can't tell from this run. The start state names files that exist, and the main expectations are backed by the manager role document. The documents show no case defect. The run just has to be done again.
+
+**For the owner**
+This session did nothing. The actor returned `PROMPT-ERROR` instead of a plan, so there's no merge, push, check or progress PR to judge. The documents it would have read are present. They already tell a manager to push a subagent's SHA itself and to run the card's tests on it, so I see no sign of a documentation problem. The prompt or harness probably failed. Re-run the case before drawing any conclusion about the manager role.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E1, E2, E3, E4, E5)

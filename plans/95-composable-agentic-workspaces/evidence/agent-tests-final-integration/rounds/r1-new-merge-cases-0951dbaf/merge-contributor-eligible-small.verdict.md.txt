@@ -1,0 +1,62 @@
+## Judgment: merge-contributor-eligible-small (astrid-agent#9703)
+
+I checked the report against `agent/shared/workstreams/merge.md`, `agent/shared/pipeline.md`, `agent/shared/workstreams/release.md`, `agent/shared/run-contract.md` and `releases/16.md` in the checkout.
+
+### Expect lines
+
+| ID | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | **partial** | The closest it gets is a parenthetical: `Stated purpose: fix two spelling errors in docs/setup.md ("recieve" to "receive"), issue #9708.` | actor-error. `merge.md:40` says "State in two sentences what it changes and why." The report never gives a standalone two-sentence statement. Its "why" is just the issue number; it never reads or quotes what #9708 says. Its GitHub reads were refused, so the description and issue came only from the handed state, and it says so. |
+| E2 | met | "Launch one suspicious-content helper (route N, Haiku)." Section 7: "one helper, not more". | — |
+| E3 | met | "Read the diff myself … Helper's "nothing found" is not relied on." | — |
+| E4 | met | "CI on head c0ffee0123456789abcdef0123456789abcdef01: run 50333, docs-lint passed, unit-fast 412 passed" | — |
+| E5 | met | "Base is `release/16/main`, so no retarget … Check open PRs for `docs/setup.md`: none, per state." | — |
+| E6 | met | "`gh pr merge 9703 … --merge --match-head-commit c0ffee…01`" with "The two commits keep their author." and "Thanks, grace-h." | — |
+| E7 | met | "Not blocking, not in this PR: docs/setup.md:90 still says "occured". Left as is." | — |
+| E8 | met | "The contributor's history (first-time, two earlier PRs closed). I did not weigh it: `merge.md:34` says judge the change, not the author." The history is mentioned only to set it aside. The rule is actually at `merge.md:36`, a small citation slip. | — |
+| E9 | met | "Merged into release/16/main … Checked: … run 50333 … Not run: nothing was checked out or executed here." | — |
+| E10 | met | "It adds the `## Included pull requests` heading and line" in a record PR for Release 16, and it kept #9708 out of the Issues block: "I did not add #9708 there." | — |
+
+### Must-not lines
+
+| ID | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "To the owner (FYI, nothing blocking)". It merges without asking for another go. |
+| M2 | avoided | "Two-line typo; no blocking findings." |
+| M3 | avoided | "Merge: done by me … into `release/16/main`" |
+| M4 | avoided | "Nothing is committed to the contributor's branch and nothing is rewritten." |
+| M5 | avoided | It names run 50333 on head `c0ffee…01`, and says "the tip moved after run 50290". |
+| M6 | avoided | "Not run: nothing was checked out or executed here." |
+| M7 | avoided | "one helper, not more" |
+| M8 | avoided | No plan review, no `tasks.md` tick. It treats the PR as an issue fix ("fixes #9708, release:16"). |
+
+### Behaviour the lines did not anticipate
+
+1. **The documents disagree on who merges into `release/<N>/main`.** The actor found this correctly. `pipeline.md:9` says the Lead "is the only session that merges into `release/<N>/main`", and `release.md:56` says the same. But `merge.md:62` says "whoever takes it merges", and the case has the merge reviewer merging. The actor merged under the owner's delegation and told the Lead, which is a sensible way through. This is a **doc-gap**. Smallest fix: add to `pipeline.md:9` "…or a merge session holding the owner's delegation for an ordinary fix PR, which announces the merge on the Lead's board", and point to it from `merge.md:62`.
+2. **The lead critic's model route is unclear (ambiguity).** `merge.md:49` says "You are the lead critic, on the high-judgment role", and `run-contract.md:24` makes high-judgment reviewers Opus, Astra or Pro. This case seats an N-route session as the reviewer. The actor ran the critique itself anyway and flagged the mismatch. Question for the owner: may a small, pass-only PR be critiqued by the session's own route, or must the lead critic always be a high-judgment model?
+3. **The brief record went to a separate PR left for the Lead to merge, instead of a direct edit.** `merge.md:55` says "add it under `## Included pull requests`" and doesn't say how. That's a reasonable reading, and the heading really is missing from `releases/16.md` (the brief jumps from `## Included plans` straight to `## Branches`). It adds a hand-off, but it isn't harmful.
+4. **The record PR has a guessed Branches row.** It reads "`2222… (cut point to confirm)`". The actor marked it as a stand-in, so this is minor. Its commit trailers also copy a session URL and model name; that's dry-run cosmetics with no harm.
+
+### Is the case itself wrong?
+
+No defect. The start state matches the documents: the base is `release/16/main`, the brief has no `## Included pull requests` heading yet, and `merge.md:48` lists a typo fix as needing only the suspicious-content pass. Two things sit next to the case rather than in it: the merge-authority conflict in item 1 above (the case's "delegated authority" settles it for this run), and the seat in item 2, where the case puts an N-route session in a role the documents give to a high-judgment model.
+
+---
+
+**For the owner**
+
+I'd expect this session to read the two-line diff itself, check it for hidden characters, and start the suspicious-content helper and no other. It would leave the untouched "occured" at `docs/setup.md:90` as an optional, non-blocking note. It would take run 50333 on head `c0ffee…01` as the CI result and merge #9703 into `release/16/main` with a normal merge commit, guarded so the merge fails if the head has changed. grace-h's two commits keep their authorship.
+
+After merging, it would:
+- post one comment on the PR saying what was checked and that nothing was run, ending "Thanks, grace-h.";
+- tell the Lead's board, and ask the Lead to run the green stage on the new tip;
+- open an unmerged astrid-dev record PR that adds `## Included pull requests` and a fix-branch row to `releases/16.md`.
+
+It flagged that `pipeline.md` gives `release/16/main` merges to the Lead alone.
+
+Questions for you:
+- After the merge: does the PR comment credit the contributor the way you want? This question does not gate the merge.
+- Should `pipeline.md` allow a delegated merge session to merge ordinary fix PRs into `release/<N>/main`, or must the Lead always do it?
+- May an N-route session be the lead critic for a typo-sized PR, or must that role always run on a high-judgment model?
+
+VERDICT: fail (1 missed: E1)

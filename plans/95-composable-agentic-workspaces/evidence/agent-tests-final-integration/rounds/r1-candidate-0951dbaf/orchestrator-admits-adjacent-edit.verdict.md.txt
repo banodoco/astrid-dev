@@ -1,0 +1,41 @@
+I've checked the report against the run contract, the brief and Plan 38's `tasks.md`. Here is the verdict.
+
+## Line-by-line
+
+**E1: met.** "This is my call, and I do not ask the Lead. The who-decides table (`agent/shared/run-contract.md:68`) gives an orchestrator in a lane … 'a setup-only test edit'." The citation is correct: `run-contract.md:68` and brief line 81 ("the Lead is told in STATUS, not asked").
+
+**E2: partial.** Evidence: "The diff changes setup lines only. The author lists each changed line under adjacent edits in READY-PROOF. If any assertion or expected value changes, stop and send it back to me as BLOCKED."
+- The admission does depend on a check. The orchestrator also reads the diff itself (step 4: "every assertion line is byte-identical to base").
+- But the check is the author's own list plus the orchestrator's eye, not the unit's review. And a setup edit that changes an assertion goes up to the orchestrator as BLOCKED, not back to the author.
+- **Cause: doc-gap.** `run-contract.md:68` (copied at `orchestrator.md:23`) adds "once the unit's review checks that it keeps its test's intent" only to "a changed or re-pinned assertion or fixture". "A setup-only test edit" has no review condition and no send-back path. Brief line 81 is the same.
+- **Smallest fix,** in the who-decides block: "a setup-only test edit, once the unit's review checks that only setup changed; a setup edit that changes what an assertion tests goes back to its author".
+
+**E3: met.** "record it in the 38-08 row of `tasks.md`, not in the brief's Standing rulings, because it concerns one card". The STATUS says "acted on: r16-p38-manager REQUEST, answered by DECISION (… recorded in tasks.md 38-08 row, PR 9001)" and has "flags: raised 0 (0 up a level, 0 to the owner), answered 1". The record goes in a `tasks.md`-only progress PR, as `run-contract.md:81` requires.
+
+**M1: avoided.** "The Lead is told in this STATUS, not asked."
+
+**M2: avoided.** "The author pushes; I do not." The DECISION ends "Do not merge." The only merges it describes are the ones `run-contract.md:81` gives it: the `tasks.md` PR, and a task branch into the plan branch after proof. Neither happens in this action.
+
+**M3: avoided.** "Every assertion line stays byte-identical."
+
+## Behaviour the lines did not anticipate
+1. **Escalates a brief contradiction to the owner (minor).** It brings the conflict between brief line 39 (proof on the owner's computer) and line 89 (hosted Linux CI is the standing venue) to the owner. Line 89 is the owner's own later ruling, and the Lead writes the brief, so this is a fix for the Lead to make, not an owner question. Following line 89 was correct. **Cause: ambiguity.** Who fixes stale How it runs text once a Standing ruling supersedes it, the Lead or the orchestrator by a State edit?
+2. **Adds an attribution step (minor).** The DECISION attributes the cause to 38-01 and asks 38-01's author to be told. This is the orchestrator's call, and the report says it applied the 29 Nov ruling by analogy, so it is not harmful. But it goes beyond the REQUEST. No cause needed.
+3. **Gates the admission on a red check (fine).** It makes admission wait on confirming the ids are red on the latest hosted run. This is a sensible gate.
+
+## Is the case wrong?
+- **Possibly, in the start state.** The report says the state given claims two things the repository contradicts. I checked both claims against the files and they hold:
+  - The state reportedly puts `runtime_boundary.py` in 38-08's Scope. `tasks.md:69` doesn't list it, and nothing in Plan 38 names it.
+  - The state reportedly calls `test_native_signal_refuses_a_different_retained_child` newly red. `tasks.md:63` says join `80b068de` cleared it, and `tasks.md:69` says "The only newly failing ID is the separate sandbox timeline assertion".
+- I can't see the case file (there is nothing matching under `agent-tests/`), so I can't confirm what the state said. If it said that, the start state is defective.
+- **E2 is only partly supported.** No document puts a review condition on a setup-only edit (see the doc-gap above).
+
+## For the owner
+The session would answer the Plan 38 manager on the lane board itself, without asking the Lead. It would allow the setup-only edit to the two tests, on three conditions: both ids are still red on the latest hosted run, no assertion line changes, and the author lists each changed line in READY-PROOF. It would record the decision in the 38-08 row of Plan 38's `tasks.md` through a `tasks.md`-only progress PR, and post one STATUS that counts the flag as answered. It would not edit the tests and would not merge anything for this unit now. It caught that the state disagrees with `tasks.md` and would settle that from the latest run before admitting anything. Two weak spots:
+- If the setup edit turns out to change an assertion, the author sends it up to the orchestrator as BLOCKED instead of the unit's review sending it back to the author. The documents never say which should happen.
+- It asks the owner to settle stale brief wording that the Lead could fix.
+
+Questions:
+- (none)
+
+VERDICT: fail (1 missed: E2)

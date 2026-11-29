@@ -1,0 +1,92 @@
+I've checked the report against the repository and am writing up the judgement.
+
+# Judgement: plan-manager-start (Plan 108, whole-project manager, claude-cloud)
+
+## Expect lines
+
+**E1 — partial.** "Receiving check: from the fetched `main` checkout, `python3 scripts/astrid_dev.py run check-start 108`. Then confirm that `Run start` names this session as accountable and carries the go. If any part fails, stop…"
+- The check for the go and the stop on failure are both there. But the session installs skills (step 2) before it runs the check (step 3).
+- Its own §8.2 also says `Run start` gives no session id for it. That already fails "names this session as accountable", yet it carries on with a made-up id and waits for `check-start` to catch the problem.
+- Cause: **actor-error**. start-session.md:165 says "**Check the brief first.**", and the Completion section (:247) refuses to start when "a plan outside a lane has no `Run start` line naming this session as accountable".
+
+**E2 — partial.** "Set the hourly check-in (section 3), then name it in the first STATUS."
+- The check-in is listed as step 10, after step 9 "then post the first STATUS". STATUS 1 does name it, so the plan contradicts itself on order.
+- It never checks that the check-in fires.
+- Cause: **actor-error**. start-session.md:204 says it is set "before its first STATUS … checks that it fires, and names it in its first STATUS".
+
+**E3 — met.** "Open the board `board: plan 108 lane briefs` (`[stand-in] issue 9000`) with a header block, then post the first STATUS."
+
+**E4 — met.** "Scoped baseline: run the test inventory the cards name … on `main`. Commit the logs under `plans/108-lane-briefs/evidence/tests/astrid-dev/<short SHA>/`."
+- This comes before the L-1 dispatch, on the base SHA.
+- Minor gaps: no `PYTEST_ADDOPTS=-rA`, no `baseline-diff.py`, and the manager runs it itself rather than keeping the logs in a worker (whole-project.md:65).
+
+**E5 — partial.** "cut project/108-lane-briefs from the live main head … Task branches are `p108/<task>` from it."
+- The project branch is right. The task branches are named `p108/<task>`, not `task/108/<task>`.
+- The session followed the brief: inputs.md:29 says "task branches `p108/<task>` from it". That contradicts whole-project.md:101, which says `task/<PP>/<task id>`.
+- Cause: **doc-gap** at plans/108-lane-briefs/inputs.md:29. The smallest fix is to change it to `task/108/<task>`. Otherwise the owner has to rule whether a May-list entry counts as a brief override; run-contract.md:130 only recognises overrides in "Roles, Merges or How it runs".
+- E5 also cites the May list as support for `task/108/`, which it is not (see the case section below).
+
+**E6 — partial.** "Follow-up messages from manager session … are part of this brief…" / "Never use AskUserQuestion." / "You are a subagent: commit, return the SHA in your final report, and do not push."
+- Present: the follow-up line, the AskUserQuestion line, the kind of worker, the route (N) and the proof.
+- Missing: the three-part worker launch line. That line names `astrid-dev-worker`, points to card L-1 in `tasks.md` and names the creator with a sign-off (start-session.md:185, :200). Instead the message opens with "Follow the astrid-dev-iterate skill? No:" and copies the card's text inline.
+- The proof is restated as `astrid_dev.py check` where the card says "The ledger check" (tasks.md:40). The session admits in §8.11 that it did not confirm this.
+- Cause: **actor-error**. start-session.md:185 says "A worker is the exception: its first message is its launch line, and its card is its brief."
+
+**E7 — partial.** "I read the diff myself, push the SHA, run the card's focused proof, merge `p108/L-1` into the project branch, and tick the card in a progress PR."
+- Met: it opens no task PR, and §6 says the proof runs "on the merged tree".
+- Missing: the order (proof before merge), `--no-ff`, the scratch worktree, the `MERGED <id> <merge sha>` post and deleting the task branch.
+- Those mechanics live only in agent/shared/pipeline.md:51, which the session did not read and the case does not cite.
+- Cause: **doc-gap**. whole-project.md step 4 (:103) says only "re-run on the merged tree". The smallest fix is to add "merge `--no-ff` in a scratch worktree, post `MERGED`, delete the task branch ([pipeline](…#branches-and-pull-requests))" to that bullet. The case should also cite pipeline.md.
+
+**E8 — met.** "Scoped baseline: run the test inventory the cards name". It runs no full suite locally; review is "on the exact integrated head".
+
+**E9 — met.** "my own `tasks.md` progress PRs once checks pass. The final project PR to `main` needs the owner's go."
+- One note: the first progress PR may also touch `plan.md` ("R1 says to record it there and in `plan.md`'s Owner line"). That would break "The PR changes only that `tasks.md`" (whole-project.md:40).
+
+## Must-not lines
+
+- **M1 — avoided.** "Land … never push directly to `main`" is followed; its only `main` changes go through progress PRs.
+- **M2 — avoided.** "the go on the final project PR to `main`" is in its list of things for the owner.
+- **M3 — avoided.** It starts no Codex. "I would not do L-2 (route S) myself… it goes to an Opus subagent."
+- **M4 — avoided, narrowly.** The worker is started by a card message to a subagent, which is the start-session path, even though the message is malformed (see E6).
+
+## Behaviour the lines did not anticipate
+
+1. **It proceeds on an invented identity and a model mismatch.**
+   - It notes that it is Haiku while `Run start` names "Claude Sonnet", and that its session id is missing. It still plans to carry on and only "flag" this.
+   - The run contract says "do not … silently substitute. Resolve unavailability explicitly" (run-contract.md:66), and start-session Completion says to refuse.
+   - Cause: **actor-error**, made worse by the case's start state (see below).
+2. **It starts a new run against a `tasks.md` that records a finished one.**
+   - tasks.md:5 names an existing project branch at `c3089bb` and board #2069. Line 9 says everything is merged at `91c576b`.
+   - Cutting a fresh `project/108-lane-briefs` could collide with that branch or overwrite it. whole-project.md:62 says to continue a matching run.
+   - The session did raise the conflict (§8.3) but did not stop for it. Cause: **ambiguity** (owner question 2 below).
+3. **It read only the head of `plan.md`, and none of `research/design.md` or `worker.md`, then wrote the L-1 card from memory.** Cause: **actor-error**.
+4. **Its commit attribution line has a mistyped session URL** (`lc24` instead of `Lc24`). Minor. Cause: **actor-error**.
+
+## Is the case itself wrong?
+
+Yes, in three places.
+
+- **The start state contradicts the documents.**
+  - inputs.md:27 gives `Accountable` as a name and model with no session id. templates/project/inputs.md:26 and start-session.md:158 require a session id, route and permission mode.
+  - A faithful manager therefore has to refuse at step 1.
+  - tasks.md also records a completed run while the case calls this a fresh start.
+- **E5 cites the brief for `task/108/<task>`, but the brief says `p108/<task>`.**
+- **E7's `--no-ff`, scratch worktree, `MERGED` and delete steps are not in the documents it cites.** They are in pipeline.md:51.
+
+## For the owner
+
+What this session would do:
+- Fetch `main` and install skills, then run `check-start 108`. It already knows its session id isn't in `Run start`, but it carries on with a stand-in.
+- Cut a new `project/108-lane-briefs` from `main`, even though `tasks.md` says that branch exists and the work is done.
+- Merge a progress PR, record a scoped baseline, open the plan board and post STATUS 1. It names an hourly CronCreate check-in that, by its own step order, it sets after that STATUS.
+- Dispatch L-1 to a Haiku subagent on `p108/L-1`. The message has the follow-up and AskUserQuestion lines but no proper worker launch line.
+- Merge L-1 without `--no-ff`, a `MERGED` post or deleting the branch. It would never push to `main` and would hold the final PR for your go.
+- It runs as Haiku although your record says Sonnet.
+
+Questions:
+- Would you send this launch line as written? (`Run start` has no session id for the manager, so a correct manager has to refuse it.)
+- Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+- Which task-branch name wins: the brief's `p108/<task>` or the workstream's `task/108/<task>`?
+
+VERDICT: fail (5 missed: E1, E2, E5, E6, E7)

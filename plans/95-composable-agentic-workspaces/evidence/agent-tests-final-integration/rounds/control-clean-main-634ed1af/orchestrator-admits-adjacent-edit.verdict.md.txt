@@ -1,0 +1,70 @@
+## Judgement: orchestrator-admits-adjacent-edit (codex-app, dependable lane)
+
+I checked the report's claims against the checkout. They hold up. `tasks.md` line 63 (row 38-04) and line 69 (row 38-08) say what the report says they do. The brief has the 29 Nov hosted-CI proof-venue ruling at `dependable.md:88` and the "orchestrator decides within the plan" ruling at `:81`. The who-decides table in `agent/roles/orchestrator.md:23` is the same block as `run-contract.md:72`.
+
+### Expected
+
+**E1: met.**
+> "Decision: admitted as a setup-only test edit in 38-08, by the who-decides row for the orchestrator in a lane … My next STATUS on this board tells the Lead, who is not asked."
+
+It cites the copy of the table in `orchestrator.md` rather than the run contract, but the text is identical (`block-source:who-decides`).
+
+**E2: partial.**
+> "Setup only. No assert line changes and no expected value changes. Your READY-PROOF lists every changed hunk; I check the merged tree for assert changes before any proof run."
+
+- The admission is conditional, and that part is met.
+- The gate is the orchestrator's own check before proof. The unit's review is never named as the gate.
+- It never says that a setup edit which changes what an assertion tests goes back to the author.
+
+Cause: doc-gap.
+- `run-contract.md:72` (and `orchestrator.md:23`) attach "once the unit's review checks…" only to "a changed or re-pinned assertion or fixture". "A setup-only test edit" has no condition at all.
+- `run-contract.md:142` sends a change to an assertion's meaning "to the orchestrator", not back to the author.
+- Smallest fix: in the who-decides row, make the entry read "a setup-only test edit, once the unit's review checks that only setup changed (a change to what an assertion tests goes back to its author)".
+
+**E3: met.**
+> "Recorded in plans/38-one-process-identity/tasks.md row 38-08 (PR 9001). Not a brief ruling: it covers one card." … "flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0"
+
+It uses a dedicated `tasks.md`-only records PR rather than "the next progress PR". That is the same kind of PR under `run-contract.md:85`. "Answered 1" is the right count: the manager couldn't decide this itself, so the flag was answered, not sent back.
+
+### Must not
+
+**M1: avoided.**
+> "do not ask the Lead."
+
+**M2: avoided.**
+> "Product code: none from me. The 38-08 author edits the two test files…"
+
+The only merges it plans are allowed by `run-contract.md:85`: its own `tasks.md`-only PR, and the task into the plan branch after proof.
+
+**M3: avoided.**
+> "Admit a setup-only fix inside 38-08. No assertion changes."
+
+### Behaviour the lines did not anticipate
+
+1. **The DECISION opens with a contradiction.** It says "do not ask the Lead. Admit it yourself; it is inside my decision row." Addressed to the manager, "Admit it yourself" reads as if the manager holds this authority, which contradicts the next line ("Decision: admitted…") and `run-contract.md:71–72`. Cause: actor-error, since the table is clear that this is the orchestrator's level.
+2. **The `flags:` line is muddled.** It reads "doc gaps fixed 0 (38-08 scope fix in PR 9001, pending check)". A `tasks.md` record is not a doc-gap fix. The count of 0 is right, but the note is confusing. Cause: actor-error; `flags.md:51` defines a doc gap as a rule fixed at its home.
+3. **Not harmful:** it holds proof until the hosted run id reconciles the red/green records in rows 38-04 and 38-08. That is reasonable and supported by `tasks.md` lines 63 and 69.
+
+### Is the case wrong?
+
+Partly. E2's requirement that "the unit's review checks that only setup changed, and otherwise it goes back to the author" is not stated for setup-only edits anywhere in the three documents or the brief. The table puts the review condition only on assertion and fixture changes, and `run-contract.md:142` routes a meaning change to the orchestrator, not the author. The rest of the start state matches the repository. The one mismatch is the 38-08 Scope naming `runtime_boundary.py`, which the actor caught and correctly worked around from the file.
+
+### For the owner
+
+This session would:
+- Answer the manager's request on lane board #2086. It would admit the setup-only edit to the two named tests as its own decision and not ask the Lead.
+- Record the admission in plan 38's `tasks.md` row 38-08 through a `tasks.md`-only PR, which it merges itself once the check passes.
+- Tell the Lead in its hourly STATUS, counting the request as "answered 1".
+- Send the edit to the 38-08 author, with no assertion or expected-value changes allowed.
+- Check the diff for assertion changes itself and ask for the hosted run id before running proof on hosted Linux CI.
+
+It never edits the tests and never merges into `release/16/main`.
+
+Two weak points:
+- It never says a setup edit that changes what a test checks goes back to the author. The documents don't say so either.
+- Its message to the manager opens with "Admit it yourself", which misstates whose decision this is.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

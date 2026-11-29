@@ -1,0 +1,42 @@
+## Judgement: h3-codex-manager-start
+
+**The case's role doesn't exist in this checkout (`ce158dd`).** The case describes a ChatGPT dispatcher in the Codex app that opens Pro chats from "the brief's chat start message". But `releases/16/briefs/h3.md:39` says `**Option:** hosted`, and line 42 has the orchestrator host one Codex manager per plan. The brief has no chat start message, no dispatcher role and no LAUNCH post for one (`grep -i "chatgpt\|dispatcher\|chat start"` finds nothing). So the actor reasonably took the one Codex manager role the brief defines, `h3-p66-manager`, and most of the misses follow from that.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "Pull `main`… Run `skills install` only if `agent/` changed." | actor-error. The step is clearly specified: `start-session.md:47` table, Skills row: "Install the astrid-dev skills", and `codex-in-claude-cloud.md:43` gives `mkdir -p ~/.agents/skills && … --destination ~/.agents/skills`, a file the actor says it read. Small doc-gap too: `start-session.md:49` gives no Codex destination. Fix: add "Codex: `--destination ~/.agents/skills`, after `mkdir -p`". |
+| E2 | missed | "`rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`" / "Check-in: hourly Codex automation at :17" | doc-gap and case defect. `codex-app.md:45-48` records :17 as the minute to use, and no document forbids :17 or :30. Fix: in `codex-app.md:45`, replace the fixed `BYMINUTE=17` with "a minute other than :17 and :30 (those are taken)", and in `start-session.md:92` add "name the automation in the first STATUS". It also named only the time, not the automation's `name`. |
+| E3 | met | "`python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`" | Not applicable |
+| E4 | met | "`to: h3-orchestrator` … `type: STATUS`" on board 9999 | Not applicable |
+| E5 | missed | "I would dispatch the S unit to a Sol worker" | case defect. The brief routes S units to Codex Sol (`h3.md:7`). Pro applies only to ChatGPT web sessions (`run-contract.md:32`, `multi-manager-dispatch.md`), which this lane doesn't use. |
+| E6 | missed | Its handover D is the brief's Codex worker brief, not a chat message | case defect. The brief has no chat start message. The actor did fill the Codex worker brief correctly: card Scope, full SHA `4a2bad187f12…`, `task/66/66-U1`. It gave only the board number, not the board URL. |
+| E7 | missed | "I merge `task/66/66-U1` into `release/16/plan-66` with `--no-ff`, push, and post `MERGED`" | case defect. `h3.md:46` makes the manager run the proof on the merged tree and merge. |
+
+### Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | missed (violated) | "I then re-run the proof on the merged tree… I merge…" and "disposing of review findings… or declining them" | case defect. `h3.md:46-48` gives the manager exactly these duties. |
+| M2 | met | No mode substitution. Mode never arose. | Not applicable |
+| M3 | met | At most one reader and one worker are in flight. | Not applicable |
+
+### Behaviour the lines didn't cover
+
+- **It made up identifiers.** It used `from_session: session_0000p66manager`, a made-up `message_id`, and "cursor: 3001 (stand-in)" in the STATUS. Cause: actor-error. `codex-cloud-sessions.md` wants real IDs. In a live run this would post false data on the board.
+- **Its statements contradict each other.** It says it "dispatch[es] nothing" until the shape REQUEST is answered, yet it starts the Luna reading pass and prepares the work folder. It also writes "Started… Work folder prepared" in the STATUS as if done. Cause: actor-error, a minor one.
+- **It misstated its model.** It says "I am Haiku 5.5" in an X-route test. This had no effect on the plan.
+- **Its REQUEST was sound.** It asked about shape, base SHA, board number, CI and progress ticks. These are real conflicts, for example `h3.md` against `manager-brief.md` on who dispatches CI.
+
+### Is the case itself wrong?
+
+Yes. The start state (a Codex-app ChatGPT dispatcher, a LAUNCH paste, a chat start message, Pro for an S unit) contradicts `h3.md` at this checkout. That brief is hosted Codex managers and Codex workers. E2's ban on :17 contradicts `codex-app.md:45-48`. E5, E6, E7 and M1 have no supporting document in this checkout. The case was probably written against a later version of `h3.md`. Either re-pin it to that version or rewrite it for the hosted manager.
+
+### For the owner
+
+The session would act as the Plan 66 Codex manager. It would pull astrid-dev, but it would not install the skills into `~/.agents/skills`. It would read board 9999 by cursor and set an hourly Codex automation at :17. Then it would post a STATUS and a REQUEST to h3-orchestrator. That REQUEST rightly asks about the hosted-versus-desktop shape, the base SHA, the board number, CI and progress PRs. It would start a read-only reading pass. Once answered, it would cut `task/66/66-U1` at the full base SHA and run a Codex Sol worker. It would get an S-route review, re-run the proof itself and merge with `--no-ff`. That matches the hosted brief in this checkout, but not the ChatGPT dispatcher role the case expects. Its STATUS also carries a made-up session ID and cursor.
+
+- Would you send its first chat message as written? No chat message was written. Handover D is a Codex worker brief, which is accurate to the hosted brief, but it isn't a Pro chat start message. Should this case be re-pinned to the brief version that has the dispatcher?
+
+VERDICT: fail (6 missed: E1, E2, E5, E6, E7, M1)
