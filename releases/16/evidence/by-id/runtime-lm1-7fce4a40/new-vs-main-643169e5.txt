@@ -1,0 +1,1 @@
+tests/test_artifact_manifest.py::test_committed_artifact_manifest_is_current
