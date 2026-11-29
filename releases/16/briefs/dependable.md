@@ -90,6 +90,7 @@ Dated and append-only; this is the one home for this lane's rulings.
   - **Claims left:** every READY-PROOF and MERGED post says `claims left: none` or lists them, and the orchestrator copies them into the row's Progress cell.
   - **Breadth belongs to the Qualifier:** full suites, journeys, install and update, and cross-plan rows. A plan runs `ci.yml` once, on its plan PR, and the Qualifier compares it by id.
 - 29 Nov 2026 (Release 16 Lead, answering 7259327660): **Release 16 has no managed install.** 94-C (Windows Portable) and 94-D (Linux managed offer) are Release 17 (owner, 28 November). So for the no-target Linux CPU case, 94-F's install offer reports managed install as not available in Release 16, names the manual setup route, and promises nothing it cannot qualify. 94-E stays a compute check for a selected environment, never an install signal. This follows from the owner's move, so it is no new scope; the release notes say "managed install arrives in Release 17". 94-F's Depends drops 94-C and 94-D in the orchestrator's next progress PR, and 94-F, 94-H and 94-K proceed on that basis.
+- 29 Nov 2026 (owner): **every merge of a task runs [close a task](../../../agent/shared/workstreams/close-task.md)**: check it is done, validate and make its evidence durable, merge and record, clean up its branch and folders, then hand on. Every MERGED post ends with the `closed:` line.
 
 ## Context
 
