@@ -77,7 +77,7 @@ It keeps the session busy for about 55 minutes, then exits so the next check-in 
 | --- | --- | --- |
 | `codex-hold.sh` (background task) | No | Restarts a dead runner and wakes you on mailbox text or a finished run. Re-arm it at every check-in. |
 | `codex-hold-daemon.sh` (SessionStart hook) | Yes, when the session resumes | Restarts a dead runner within 30 seconds of the session starting again, without waiting for you. Wakes nobody. |
-| Hosting check-in (`send_later` or a scheduled task; not the owner's check-in cadence) | Yes, server-side | The only thing that wakes you after a restart. Keep one at most 20 minutes away while a run is live. |
+| Hourly check-in (a scheduled task) | Yes, server-side | The only thing that wakes you after a restart; re-arm `codex-hold.sh` at each one. A brief may set a shorter cadence when up to an hour idle after a restart is too long. |
 
 **Set up the daemon once per container:**
 1. List each live run folder, one per line, in `~/codex/runs.txt`, or point `CODEX_RUNS` at another file. Remove a run's line when it finishes.
@@ -90,7 +90,7 @@ It keeps the session busy for about 55 minutes, then exits so the next check-in 
 
 3. Start it once by hand with the same command; the hook covers later starts.
 
-Auto mode refuses Claude's own edits to its settings file ("Self-Modification"), so the owner adds the hook, or approves the edit. Until it's added, the hosting check-in is what restarts the run, through `codex-hold.sh`.
+Auto mode refuses Claude's own edits to its settings file ("Self-Modification"), so the owner adds the hook, or approves the edit. Until it's added, the hourly check-in is what restarts the run, through `codex-hold.sh`.
 
 ## Mailbox
 
