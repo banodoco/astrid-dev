@@ -1,0 +1,1 @@
+tests/core/generation/test_desktop_install.py tests/core/generation/test_comfyui_desktop_fixtures.py

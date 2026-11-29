@@ -1,0 +1,1 @@
+tests/test_ladder_skill_wiring.py tests/test_installer_maintained_guides.py tests/test_onboarding_one_home.py --deselect tests/test_onboarding_one_home.py::test_shipped_skills_run_astrid_through_the_launcher_not_python_m

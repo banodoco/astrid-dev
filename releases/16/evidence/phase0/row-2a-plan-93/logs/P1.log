@@ -1,0 +1,26 @@
+....................                                                     [100%]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_fixture_schema_and_redaction[running]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_fixture_schema_and_redaction[closed]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_fixture_schema_and_redaction[stale]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_fixture_schema_and_redaction[wrong_responder]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_facts_distinguish_all_four_states
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_running_base_dir_mismatch
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_stale_is_the_reported_missing_paths_state
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_refused[closed-8000]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_refused[stale-8000]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_refused[running-9999]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_denied_precedes_responder[running]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_denied_precedes_responder[closed]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_denied_precedes_responder[stale]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_denied_precedes_responder[wrong_responder]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_http_payloads_and_404[running]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_http_payloads_and_404[wrong_responder]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_load_returns_independent_copies[running]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_load_returns_independent_copies[closed]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_load_returns_independent_copies[stale]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_load_returns_independent_copies[wrong_responder]
+20 passed in 0.48s
+
+EXIT=0
