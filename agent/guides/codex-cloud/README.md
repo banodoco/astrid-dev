@@ -6,7 +6,7 @@ description: Instructions for coordinating independently running Codex Cloud ses
 
 **Environment:** managers in **separate Codex Cloud chats**. For Codex inside a Claude Code cloud session, use the [Claude cloud guide](../codex-in-claude-cloud/README.md) instead.
 
-Each task has its own workspace: local files, processes and the Claude-hosted runner's mailboxes are not shared. Prefer built-in subagent messaging when both agents are in the same task. A published environment supplies a common setup, not a shared live filesystem.
+Follow Otto's [separate-session workspace isolation, same-task subagent messaging and published-environment limits](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#separate-codex-cloud-sessions).
 
 ## Skills
 
@@ -17,7 +17,7 @@ mkdir -p "$HOME/.agents/skills"
 python3 /workspace/astrid-dev/scripts/astrid_dev.py skills install --destination "$HOME/.agents/skills"
 ```
 
-If a session's skill catalog does not list a readable filesystem skill, read its `SKILL.md` directly. Do not remove existing skills or change credentials. Verify each new task independently: a link on another machine does not establish installation here.
+Follow Otto's [filesystem skill fallback, existing-skill and credential protection, and per-task installation verification](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#build-and-install-skills).
 
 ## What works, and what does not
 
@@ -101,12 +101,12 @@ EOF
 gh issue comment 123 --repo banodoco/astrid-dev --body-file "$message_file"
 ```
 
-Record a send as complete only after the API's successful response. GitHub rate-limits rapid content creation: batch routine status, honor `Retry-After` and `X-RateLimit-Reset`, and avoid tight loops. A failed response is a blocker, not proof the recipient got the message; reconcile any side effect before retrying.
+Follow Otto's [send confirmation and failed-response reconciliation rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/boards.md#message-format). GitHub rate-limits rapid content creation: batch routine status, honor `Retry-After` and `X-RateLimit-Reset`, and avoid tight loops.
 
 ## Waiting and recovery
 
 Check the inbox at startup, before a costly or irreversible action, after each milestone and just before waiting. If waiting in a live turn, run bounded polls and check the current task's limits; a session restart kills in-memory polling. Persist plans, commits, message IDs, acknowledgments and resource custody outside that process. A manager blocked on a decision posts `BLOCKED` and continues independent work; if it must stop, report that the owner or a proven scheduler must resume it. Do not launch duplicate managers to compensate for a silent mailbox.
 
-Before relying on this in production, test one non-sensitive message and acknowledgment **in both directions**, including two sessions using the same account and a restart/replay. Verify permissions, polling, duplicate handling and how the waiting recipient resumes. On 10 November 2026, [issue #367](https://github.com/banodoco/astrid-dev/issues/367) tested a new comment detected by two separate watcher processes under the same account, then a reply detected after the original comment's cursor. The issue was closed after the test. Those processes ran on one machine; independent Cloud sessions, restart/replay and automatic wake-up remain unverified.
+Before relying on this in production, follow Otto's [two-way mailbox qualification, including same-account sessions and restart/replay](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/boards.md#establish-the-mailbox). On 10 November 2026, [issue #367](https://github.com/banodoco/astrid-dev/issues/367) tested a new comment detected by two separate watcher processes under the same account, then a reply detected after the original comment's cursor. The issue was closed after the test. Those processes ran on one machine; independent Cloud sessions, restart/replay and automatic wake-up remain unverified.
 
 References: [Codex Cloud](https://developers.openai.com/codex/cloud/), [Codex CLI queue](https://developers.openai.com/codex/cli/reference/#codex-queue), [GitHub issue comments](https://docs.github.com/en/rest/issues/comments), [GitHub notifications](https://docs.github.com/en/rest/activity/notifications).
