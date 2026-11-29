@@ -65,7 +65,7 @@ Open, each with a recommendation:
 - **D2 Versions:** Releases 1–15 show as `0.0.1`–`0.0.15` and Release 16 as `0.1.0`; "an earlier version" stays the fallback. This answers open decision 4 (yes).
 - **D3 Required floor:** carry the published floor, Release 15, with Release 15's reason.
 - **D4 Approver:** the owner only. This answers open decision 2. The owner gives the GitHub login the approval check names before R16-31-2's proof.
-- **Before publication:** Release 15 updates to Release 16 through Update now on Linux (R16-31-U, moved from Plan 29's 29-J1).
+- **Before publication:** Release 15 updates to Release 16 through Update now on Linux, then rolls back. This is row 3 of the [Release 16 qualification bar](../../releases/16/qualification.md), not a Plan 31 unit.
 - **Early start:** R16-31-1 and R16-31-2, which change astrid-dev only, start now in a chat of their own, outside the four-plan limit.
 
 ## Source identities

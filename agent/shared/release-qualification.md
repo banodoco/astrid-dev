@@ -7,14 +7,16 @@ description: Qualify a release against its served baseline and installed user jo
 ## Workstream contract
 
 **Outcome:** By the freeze, a one-page verdict on whether the candidate meets the release's bar, with evidence.
-**When to use:** Every release, from the day it has a freeze date.
+**When to use:** Every release, from the day its scope is agreed.
 **Inputs:** The brief, `run.md`, the served release's runs and heads, each plan's proof.
 **Procedure:** Write the bar, map coverage, build only gaps, re-run the rest on the frozen candidate.
 **Completion:** Every row of `releases/<N>/qualification.md` is closed by evidence and the Lead holds the verdict.
 
 ## Who
 
-One **Qualifier** session per release reports to the release [Lead](../roles/leader.md). It has its own board, `board: release <N> qualification`, and rolling ChatGPT queue ([rolling queue](../roles/leader/lane-orchestrators.md#rolling-queue)). Its launch message is a short pointer to this page and `run.md`; [check-ins](run-contract.md#coordination-boards-and-check-ins) follow the run contract. It reports; acceptance is the Lead's recommendation and the owner's call.
+One **Qualifier** session per release reports to the release [Lead](../roles/leader.md). It has its own board, `board: release <N> qualification`, and rolling ChatGPT queue ([rolling queue](../roles/leader/lane-orchestrators.md#rolling-queue)). Its launch message is a short pointer to this page and the release's `qualification.md`; [check-ins](run-contract.md#coordination-boards-and-check-ins) follow the run contract. It reports; acceptance is the Lead's recommendation and the owner's call.
+
+**What it reads and where it writes.** At each check-in it lists the open and merged pull requests into `release/<N>/main` itself; GitHub is the record of what is landing, so nobody relays it. A plan PR opening is its cue to write that plan's row. It reports to the Lead on the Lead's board (one line per landing: pass, fail, or the new failure ids), and sends a failure in a plan's code to that plan's lane board, or to its manager's board outside a lane. The Lead answers on the qualification board.
 
 ## The bar
 
@@ -43,7 +45,12 @@ Order rows by user harm, then freeze risk. Name the row before writing any scrip
 
 ## Phases
 
-- **Phase 0**, from the moment the release has a freeze date: write the bar and each repository's previous-release reference set, script the installed journeys, and dry-run them on each landing.
+Each part starts when what it depends on stops moving:
+
+- **With the scope:** the bar. It depends only on the release's promises, so writing it first lets each plan aim at it; a scope change edits it.
+- **Phase 0**, any time after: each repository's previous-release reference set (it never changes), and the journeys whose inputs are stable, such as update and rollback from the previous release. Dry-run them on each landing.
+- **When a plan's PR into the release branch opens:** that plan's row, written against its completion list, and run when it lands. A check written against code still moving is rewritten later.
+- **The freeze** is the cut minus the time for a full Phase 1, one fix and a re-run; the Lead sets it from that, not from the calendar.
 - **Phase 1**, on the frozen candidate: everything, timing-sensitive journeys twice, then the one-page verdict.
 
 ## Autonomy
