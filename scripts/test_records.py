@@ -57,7 +57,8 @@ class MarkdownRecordTests(unittest.TestCase):
         self.assertEqual(run_start_errors(current_plan, "plans/111-outside-lane-run-start/inputs.md"), [])
         for no_go in ("No run is authorized", "No-go", "Not authorized", "None", "No", "No."):
             with self.subTest(no_go=no_go):
-                declaration = "**Run start:** Go: " + no_go + " " + " ".join(
+                go_value = no_go if no_go.endswith(".") else no_go + "."
+                declaration = "**Run start:** Go: " + go_value + " " + " ".join(
                     f"{label}: value." for label in RUN_START_FIELDS if label != "Go")
                 errors = run_start_errors(declaration, "plans/01-x/inputs.md", require_authorized=True)
                 self.assertTrue(any("affirmative authorization" in error for error in errors), errors)
@@ -94,6 +95,19 @@ class MarkdownRecordTests(unittest.TestCase):
         for go in ('Owner 29 Nov: “No.”', 'Owner 29 Nov: "No"', "The run is not authorized"):
             with self.subTest(go=go):
                 self.assertTrue(run_start_errors(declaration(go), "plans/01-x/inputs.md", require_authorized=True))
+
+    def test_strict_run_start_accepts_plan_110_inline_reference_but_rejects_duplicate_field(self):
+        root = Path(__file__).resolve().parents[1]
+        path = "plans/110-app-demo-primitive/inputs.md"
+        text = (root / path).read_text(encoding="utf-8")
+        self.assertEqual(run_start_errors(text, path, require_authorized=True), [])
+        duplicate = text.replace(
+            "the run ends at the completion PR, or sooner if the owner stops it.",
+            "the run ends at the completion PR, or sooner if the owner stops it. Plan SHA: duplicate.",
+            1)
+        self.assertNotEqual(duplicate, text)
+        errors = run_start_errors(duplicate, path, require_authorized=True)
+        self.assertTrue(any("**Plan SHA:**" in error and "found 2" in error for error in errors), errors)
 
     def test_run_start_strict_mode_rejects_missing_and_duplicate_after_heading(self):
         self.assertIn("missing", run_start_errors("# Inputs\n", "plans/01-x/inputs.md",

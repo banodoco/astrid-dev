@@ -657,10 +657,11 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
         "Check-ins": "cadence and end condition.",
     }
     field_names = "|".join(re.escape(name) for name in RUN_START_FIELDS)
-    field_label = rf"(?<![\w*])(?:\*\*(?:{field_names}):\*\*|(?:{field_names}):)"
+    inline_prefix = r"(?:(?<=\*\*Run start:\*\* )|(?:^|[.;][\"”’']?)\s+)"
+    field_label = rf"(?:\*\*(?:{field_names}):\*\*|{inline_prefix}(?:{field_names}):)"
     for label in RUN_START_FIELDS:
         matches = re.findall(
-            rf"(?<![\w*])(?:\*\*{re.escape(label)}:\*\*|{re.escape(label)}:)[ \t]*(.*?)(?={field_label}|$)",
+            rf"(?:\*\*{re.escape(label)}:\*\*|{inline_prefix}{re.escape(label)}:)[ \t]*(.*?)(?={field_label}|$)",
             block, re.M)
         if len(matches) != 1:
             errors.append(f"**Run start:** needs exactly one **{label}:** field (found {len(matches)})")
