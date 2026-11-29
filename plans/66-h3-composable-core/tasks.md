@@ -98,6 +98,7 @@ RS1a job-record half closed on 2e484159 under the orchestrator decision after tw
 | R1.4 Infer duration for absolute placements | 66-U1 author: v2 time normalization | Equivalent absolute spellings infer canvas; circular expressions require duration | RS1a HOLD | [x] 2e484159 |
 | R1.5 Migrate ten named fixtures | 66-U1 author: reviewer-named test fixtures only | Preserve assertions and ranges; explicit out-of-range refuses | RS1a HOLD | [x] 2e484159 |
 | RS1.6 Count fixed replacement PCM owners | 66-U1 author: prepare.py ownership conflicts | Conflict refuses naming B and A grant; generated B remains byte-exact; nonconflicting replacement delivers C | RS1a second HOLD | [x] 2e484159 |
+| RS1.7 Freeze edit channels | 66-U2 author: sealed grant channel selection | Distinct channel values survive reload, change digest and preserve pinned refusal | 66-U2 | [ ] |
 
 ## Decisions
 
