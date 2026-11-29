@@ -66,6 +66,7 @@ Each attempt leaves a record the next one starts from. An item that takes more t
 
 **Higher tiers lead, `N` helpers read.**
 - An attempt on `X`, `S` or the high-judgment role keeps its own budget for judgment. It hands reading, code mapping, reproductions and mechanical checks to `N` helpers (Codex Luna, or Claude Haiku), one bounded question each, read-only unless the question needs a scratch reproduction. This is the run contract's rule for `X` and `S` tasks; the attempt's brief states it.
+- A helper's negative finding ("no X exists", "nothing covers this") is checked by the attempt that relies on it before anyone acts on it; a missed path is the cheapest mistake for a reading helper to make.
 - Each helper's answer is recorded under its attempt, in a **Helper findings** list: the question, the answer with file:line evidence, and the helper's route. The attempt's **Ruled out** and **Next** cite those findings.
 - The next attempt's brief carries them with the rest of the record, so no tier re-reads what a helper already mapped.
 
