@@ -495,6 +495,86 @@ https://github.com/example/astrid-app/tree/main/src/a.ts
 
         assert run(tmp_path, 123, probe=probe) == 1
         assert 'selected plan already belongs to active lane releases/17/briefs/lane.md' in capsys.readouterr().out
+    def test_live_main_active_plan_and_lane_are_in_overlap_diagnostics(self):
+        ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+        before = git(tmp_path, 'rev-parse', 'HEAD')
+        other = tmp_path / 'plans/124-other'
+        other.mkdir(parents=True)
+        (other / 'plan.md').write_text('**Project:** Other\n**Goal:** Test\n**Status:** queued\n**Owner:** Test\n**Estimate:** 1 day\n**Waiting on:** None\n')
+        (other / 'tasks.md').write_text('| Task | Scope | Route |\n| --- | --- | --- |\n| B | App `src/a.ts` | N |\n')
+        lane = tmp_path / 'releases/17/briefs/lane.md'
+        lane.parent.mkdir(parents=True)
+        lane.write_text('''# Lane
+
+**Lane:** sample
+**Releases:** 17
+**State:** running
+**Go:** given
+**Orchestrator:** test
+**Reviewer:** test
+**Board:** test
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [Plan 124](../../../plans/124-other/plan.md) | 17 | queued | test |
+''')
+        git(tmp_path, 'add', '.')
+        git(tmp_path, 'commit', '-m', 'add active plan and lane')
+        live_main = git(tmp_path, 'rev-parse', 'HEAD')
+        git(tmp_path, 'update-ref', 'refs/remotes/origin/main', live_main)
+        git(tmp_path, 'checkout', '--detach', before)
+        probe = RecordingRemote(tmp_path)
+        probe.live_main = live_main
+
+        assert run(tmp_path, 123, probe=probe) == 0
+        out = capsys.readouterr().out
+        assert 'possible overlap 124-other B: src/a.ts / src/a.ts' in out, out
+        assert 'lane releases/17/briefs/lane.md includes overlapping [Plan 124]' in out, out
+    def test_live_main_updates_to_existing_plan_and_lane_survive_stale_checkout(self):
+        ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+        other = tmp_path / 'plans/124-other'
+        other.mkdir(parents=True)
+        other_plan = other / 'plan.md'
+        other_plan.write_text('**Project:** Other\n**Goal:** Test\n**Status:** queued\n**Owner:** Test\n**Estimate:** 1 day\n**Waiting on:** None\n')
+        (other / 'tasks.md').write_text('| Task | Scope | Route |\n| --- | --- | --- |\n| B | App `src/a.ts` | N |\n')
+        lane = tmp_path / 'releases/17/briefs/lane.md'
+        lane.parent.mkdir(parents=True)
+        lane.write_text('''# Lane
+
+**Lane:** sample
+**Releases:** 17
+**State:** done
+**Go:** given
+**Orchestrator:** test
+**Reviewer:** test
+**Board:** test
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [Plan 124](../../../plans/124-other/plan.md) | 17 | queued | test |
+''')
+        git(tmp_path, 'add', '.')
+        git(tmp_path, 'commit', '-m', 'record inactive plan and lane')
+        before = git(tmp_path, 'rev-parse', 'HEAD')
+
+        other_plan.write_text('**Project:** Other\n**Goal:** Test\n**Status:** active\n**Owner:** Test\n**Estimate:** 1 day\n**Waiting on:** None\n')
+        lane.write_text(lane.read_text().replace('**State:** done', '**State:** running'))
+        git(tmp_path, 'add', '.')
+        git(tmp_path, 'commit', '-m', 'activate existing plan and lane')
+        live_main = git(tmp_path, 'rev-parse', 'HEAD')
+        git(tmp_path, 'update-ref', 'refs/remotes/origin/main', live_main)
+        git(tmp_path, 'checkout', '--detach', before)
+        probe = RecordingRemote(tmp_path)
+        probe.live_main = live_main
+
+        assert run(tmp_path, 123, probe=probe) == 0
+        out = capsys.readouterr().out
+        assert 'possible overlap 124-other B: src/a.ts / src/a.ts' in out
+        assert 'lane releases/17/briefs/lane.md includes overlapping [Plan 124]' in out
     def test_dev_only_and_task_outcome_repository_context(self):
         folder = fixture(tmp_path)
         (folder / 'plan.md').write_text('**Status:** queued\n**Run route:** astrid-dev-only\n')
