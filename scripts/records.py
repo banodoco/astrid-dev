@@ -608,11 +608,10 @@ def _go_has_refusal(value: str, path: str) -> bool:
     selected_number = int(selected.group(1)) if selected else None
 
     def ignore_unrelated_plan_clause(match):
-        targets = [int(number) for number in re.findall(
-            r"\bPlan\s+(\d+)\b", match.group("tail"), re.I)]
-        # Only excuse a single, unambiguous restriction naming another plan.
+        tail = match.group("tail").strip(" \t\"'”’")
+        # Excuse only a complete, isolated restriction naming another plan.
         if (selected_number is not None and int(match.group("number")) != selected_number
-                and not targets):
+                and not tail):
             return "permission recorded"
         return match.group(0)
 
