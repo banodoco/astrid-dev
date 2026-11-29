@@ -463,7 +463,7 @@ def _ledger(context):
     if not _catalog_ready(context):
         return []
     errors = []
-    errors.extend(ledger_errors(root))
+    errors.extend(ledger_errors(root, pin_snapshot=True))
     if context.base:
         errors.extend(ledger_history_errors(root, context.base))
     elif _ledger_git_root(root):
