@@ -29,8 +29,8 @@ Read the [shared run contract](../run-contract.md), the assigned brief (an issue
 
 ## Map and change the behavior
 
-- Confirm the actual repository, ref/SHA, dirty state, current base, dependency identities, and custody before mutation. Preserve user changes; report mismatched or missing source identity to the manager.
-- Trace the assigned behavior from setup and inputs through the existing action/state path to its observable result and focused acceptance check. Reuse current code and fix demonstrated causes at their source. Make the smallest complete in-scope change.
+- Confirm [actual source identity and dependency identities](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/iterate.md#diagnose) and custody before mutation. Preserve user changes; report mismatched or missing source identity to the manager.
+- Follow Otto's [behavior trace through the existing path to the focused acceptance check, reuse and source repair](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/iterate.md#diagnose). Make the smallest complete in-scope change.
 - On an `X` or `S` task, delegate as the [run contract](../run-contract.md#who-answers-for-a-run) requires.
 - Use the cheapest venue that can prove the stated claim. Local focused checks are the default; use a hosted runner only for a real OS/CI requirement, and GPU/remote infrastructure only when it is both explicitly authorized and required by live hardware or that environment. A higher venue alone does not make proof stronger.
 - A local check proves a claim only if it exercises the same path as the acceptance check. For an installed or served product, start it the way the installed service does (same profile and configuration, called over its public interface), not by calling its internals in-process. A fixture standing in for an older release uses only what that release's public interface serves. If the local setup cannot match, say so and let the hosted run be the proof.
