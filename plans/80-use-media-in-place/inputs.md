@@ -35,7 +35,7 @@
 | Linux cloning (`FICLONE`) now | No second copy on Btrfs and reflink XFS | about ½ | Deferred: a cloud worker can only mock it, and no completion case needs it |
 | A file browser served by the Runtime | Pick any file in the editor without upload | — | Declined by the owner (D5) |
 
-**Challenge:** Reviewed. An independent critic (a fresh high-judgment subagent with no stake in the draft, read-only, checking claims against the code) reviewed the proposed design on 29 November 2026. Its findings and what the planner did:
+**Challenge:** Reviewed — two independent critiques in the [planning session](https://claude.ai/code/session_011EzfVzvcsuZSvGY3eFsC92) on 29 November 2026, each by a fresh high-judgment subagent with no stake in the draft, read-only, checking claims against the code: the first of the proposed design, the second of the written plan and tasks. The first critique's findings and what the planner did:
 
 - **Accepted — the Runtime copying files saves little;** clone only, and let the Agent stream otherwise. IP-2 has no copy fallback.
 - **Accepted — a local-only scope does not work;** keep the route off the door's allowlist, and test that. IP-2.
