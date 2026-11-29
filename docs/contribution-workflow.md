@@ -241,7 +241,10 @@ Report anything you notice in Astrid here. Each form defines its headings:
 - [bug](../.github/ISSUE_TEMPLATE/bug.yml): a failure to fix or recover from.
 - [question](../.github/ISSUE_TEMPLATE/question.yml): anything for the maintainers.
 - [idea](../.github/ISSUE_TEMPLATE/idea.yml): something missing; it never creates a gap.
+- [`meta`](../.github/ISSUE_TEMPLATE/meta.yml): process friction in Astrid-dev's own skills, templates, checks or workflow.
 - [usertest](../.github/ISSUE_TEMPLATE/usertest.yml): a request for a person to try a real journey on their own machine, before a release on a tester build or after it on the published version.
+
+**Astrid-dev process friction.** Search first using the [filing instructions](#issues), then file a `meta` issue with what happened, why it matters, its source (plan, run or session) and a proposed fix. The [improve workstream](../agent/shared/workstreams/improve.md) uses that issue as the record and closes it or comments with the fix PR. The [process ledger](ledger/README.md) is a frozen archive.
 
 **User test requests.** A journey that needs real hardware or a real install (a GPU, ComfyUI Desktop, a clean machine) is tested by a person, not by a lane on the owner's machine. The plan's orchestrator files one `usertest` request per round, with its plan in `About`. Each request:
 - says what to test and when, the build, the machine and starting state, the steps, and what to record;

@@ -153,4 +153,4 @@ The loop runs at CI's pace, about two hours a cycle at Agent scale, so:
 - **Run everything independent at once:** measurement, clustering and disjoint fix cards, using cheap helpers for the mechanical parts ([routes](../run-contract.md#cheapest-model-first)).
 - **Turn repeated judgment into a tool** in `env/`. A recipe you have run twice by hand is the next tool card.
 - **Spend review where it bears load:** a disputed bucket, a change to an assertion, the decision to spec a project, and the qualifying run.
-- **Record every friction** in the [process ledger](../../../docs/ledger/README.md), so the next run starts from a better skill.
+- **Record every friction** in a [`meta` issue](../../../docs/contribution-workflow.md#issues), so the next run starts from a better skill.
