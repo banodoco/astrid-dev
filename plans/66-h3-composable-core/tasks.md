@@ -95,6 +95,7 @@ Units of at most three human engineering days, including focused proof, replace 
 | R1.3 Compose ownership by occurrence | 66-U1 author: ownership projection | Released A does not unprotect exact B; unreleased overlaps refuse; B samples preserved | RS1a HOLD | [ ] |
 | R1.4 Infer duration for absolute placements | 66-U1 author: v2 time normalization | Equivalent absolute spellings infer canvas; circular expressions require duration | RS1a HOLD | [ ] |
 | R1.5 Migrate ten named fixtures | 66-U1 author: reviewer-named test fixtures only | Preserve assertions and ranges; explicit out-of-range refuses | RS1a HOLD | [ ] |
+| RS1.6 Count fixed replacement PCM owners | 66-U1 author: prepare.py ownership conflicts | Conflict refuses naming B and A grant; generated B remains byte-exact; nonconflicting replacement delivers C | RS1a second HOLD | [ ] |
 
 ## Decisions
 
