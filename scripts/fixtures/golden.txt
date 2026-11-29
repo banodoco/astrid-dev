@@ -9,6 +9,7 @@ ledger-dangling-resolved-by: docs/ledger/2026-11-08-ledger-entry-files.md: Resol
 ledger-date-mismatch: docs/ledger/2026-11-08-ledger-entry-files.md: Date must match the file name prefix 2026-11-08
 ledger-invalid-kind: docs/ledger/2026-11-08-ledger-entry-files.md: Kind must be one of fix, idea, issue, papercut
 ledger-invalid-name: docs/ledger/Bad_Name.md: file name must be YYYY-MM-DD-<short-slug>.md
+ledger-new-entry-frozen: docs/ledger/2026-11-29-new-friction.md: new process-ledger entries are frozen; record friction in a meta issue
 malformed-ledger-entry: docs/ledger/2026-11-08-ledger-entry-files.md: header must be exactly Date, Kind, Source and Resolved by lines, then a blank line
 missing-gap-section: AA-001-sustained-creative-work.md: missing ## Sources and reassessment
 missing-project-field: plans/99-fixture/plan.md: Status missing; add a **Status:** line before the first ## heading

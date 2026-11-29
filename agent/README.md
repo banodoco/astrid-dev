@@ -58,7 +58,7 @@ A skill is read cold by the cheapest model that may hold the role. Write it so t
 
 - **Lead with the governing idea:** what this is for and the one rule that decides most cases. Then the path, in order. Then only the few rules that path can't imply.
 - **State the parent, not the cases.** When three special cases share a reason, write the reason once and delete the cases. A rule a session can derive is a rule you don't need.
-- **Every rule earns its place** by naming the failure it prevents, ideally a ledger entry. A rule with no failure behind it is a candidate for deletion.
+- **Every rule earns its place** by naming the failure it prevents, ideally a `meta` issue. A rule with no failure behind it is a candidate for deletion.
 - **Defaults, not absolutes,** where a brief may change them; the run contract says the brief wins.
 - **Link, don't restate.** A fact has one home; elsewhere, a link.
 - **Shorter after, not longer.** A fix that only adds words usually hides a missing parent. Look for it first ([synthesize, don't react](shared/workstreams/improve.md#synthesize-dont-react)).

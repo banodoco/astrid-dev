@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 from pathlib import Path
 from urllib.parse import unquote
@@ -144,8 +145,30 @@ def ledger_errors(root: Path) -> list[str]:
     files = sorted(p for p in folder.glob('*.md') if p.name != 'README.md')
     entries = {p.name for p in files}
     errors: list[str] = []
+    frozen_path = folder / 'frozen-entries.sha256'
+    if not frozen_path.is_file():
+        return ['docs/ledger/frozen-entries.sha256: missing frozen archive snapshot']
+    frozen: dict[str, str] = {}
+    for line_number, line in enumerate(read(root, frozen_path.relative_to(root)).splitlines(), 1):
+        match = re.fullmatch(r'([0-9a-f]{64})  (.+\.md)', line)
+        if not match or match.group(2) in frozen:
+            errors.append(f'docs/ledger/frozen-entries.sha256: invalid or duplicate entry on line {line_number}')
+            continue
+        frozen[match.group(2)] = match.group(1)
+    for name in sorted(entries - frozen.keys()):
+        if LEDGER_NAME.fullmatch(name):
+            errors.append(f'docs/ledger/{name}: new process-ledger entries are frozen; record friction in a meta issue')
+    for name in sorted(frozen.keys() - entries):
+        errors.append(f'docs/ledger/{name}: frozen process-ledger entry is missing')
     for file in files:
-        errors.extend(ledger_entry_errors(file.name, read(root, file.relative_to(root)), entries))
+        text = read(root, file.relative_to(root))
+        entry_errors = ledger_entry_errors(file.name, text, entries)
+        errors.extend(entry_errors)
+        if file.name in frozen and not entry_errors:
+            normalized = re.sub(r'(?m)^Resolved by:.*$', 'Resolved by: —', text, count=1)
+            digest = hashlib.sha256(normalized.encode('utf-8')).hexdigest()
+            if digest != frozen[file.name]:
+                errors.append(f'docs/ledger/{file.name}: frozen entry changed beyond its Resolved by field')
     return errors
 
 

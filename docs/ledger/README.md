@@ -1,8 +1,10 @@
-# Process ledger
+# Process ledger archive
 
 Friction, ideas and fixes in astrid-dev itself: its skills, templates, checks and workflow. Findings about the product go to [astrid-dev's issues](../contribution-workflow.md#issues) instead. Rows 1–51 are in the [archive](../process-ledger.md).
 
-**One file per entry**, named `YYYY-MM-DD-<short-slug>.md` (lowercase letters, digits and hyphens), so PRs never conflict. Format:
+**Frozen archive.** The entries below preserve the process ledger through 28 November 2026. Do not add or remove entries or change their contents; the check allows only filling an entry's `Resolved by:` field. Record new friction in Astrid-dev as a [`meta` issue](../contribution-workflow.md#issues). `frozen-entries.sha256` records the portable snapshot used by the check.
+
+**One file per archived entry**, named `YYYY-MM-DD-<short-slug>.md` (lowercase letters, digits and hyphens). Format:
 
 ```
 Date: 2026-11-08
@@ -13,4 +15,4 @@ Resolved by: — (or the file name of the fix entry, without .md)
 One short paragraph. A fix entry ends with "Follows: 2026-11-08-xyz".
 ```
 
-**Add-only.** To resolve an entry, add a `fix` entry that follows it; never edit or delete another entry, except to fill in its `Resolved by:`. `python3 scripts/astrid_dev.py check` checks the format.
+The existing entry format remains validated by `python3 scripts/astrid_dev.py check`. Existing `Resolved by:` references may be filled in when a fix lands; new friction and fixes are tracked on the corresponding `meta` issue.
