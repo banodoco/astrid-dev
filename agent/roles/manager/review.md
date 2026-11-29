@@ -28,7 +28,7 @@ This is the one home for how a plan's reviews run. The [plan workstream](../../s
 
 ## Who
 
-- **The plan's manager runs its reviews,** in every delivery mode: a whole-project manager, a lane's plan manager, or a ChatGPT dispatcher. Where a plan has no manager, its accountable agent does. The Lead and the orchestrator do not review a plan; they act only on a blocking finding left after the last round.
+- **The plan's manager runs its reviews,** in every delivery mode: a whole-project manager, a lane's plan manager, or a ChatGPT dispatcher. Where a plan has no manager, its accountable agent does. The Lead and the orchestrator do not review a plan; the orchestrator acts only on a blocking finding left after the last round.
 - **The reviewer** is a fresh session that wrote none of the plan's code, on the high-judgment route: ChatGPT Pro, Codex Astra or Claude Opus ([routes](../../shared/run-contract.md#routing-and-bindings), [ChatGPT modes](../../shared/run-contract.md#chatgpt-session-modes)). One session per round. It reads; it never edits, merges or widens scope.
 
 ## Steps
@@ -41,10 +41,10 @@ This is the one home for how a plan's reviews run. The [plan workstream](../../s
    - anything that could lose work, break an install or update, or report ready when it is not;
    - a claim of something not checked here, such as a real machine or another operating system.
 3. **The reviewer returns** `ACCEPT`, or `HOLD` with numbered findings. Each finding is written as a task card: outcome, route, scope, depends on, focused proof, and whether it blocks.
-4. **The manager disposes of each finding.** It keeps it as a row `R<round>.<n>` (or `RS<n>.<n>`) directly below the review row and dispatches it like any other task, or records it as `declined: <reason>`. A finding outside the plan's scope becomes an issue labelled with the plan or the release, linked from the row. Whoever writes the plan's `tasks.md` records the rows: the manager outside a lane, the orchestrator's progress PR in one.
+4. **The manager disposes of each finding.** It keeps it as a row `R<round>.<n>` (or `RS<n>.<n>`) directly below the review row, or below the card for an `S` card's own review, and dispatches it like any other task, or records it as `declined: <reason>`. A finding outside the plan's scope becomes an issue labelled with the plan or the release, linked from the row. Whoever writes the plan's `tasks.md` records the rows: the manager outside a lane, the orchestrator's progress PR in one.
 5. **Next round** on the new head once the round's kept rows are merged, up to the plan's limit (its `inputs.md` line, repeated on the review row). Stop at ACCEPT.
 6. **At the limit, the row closes on its rows, not on a new review.** Once every kept blocking row of the last round is merged with its proof, tick the review row with the verdict's link and those rows; no further round runs. Kept rows that do not block may land later, or move to an issue.
-7. **A blocking finding that cannot be closed** after the last round goes to the orchestrator in a lane, or to the Lead outside one, who brings it to the owner. Nothing lands or closes past an open blocking finding.
+7. **A blocking finding that cannot be closed** after the last round goes to the orchestrator, who rules under its brief or the owner's delegation, or brings it to the owner; a run with no orchestrator takes it to the owner. Nothing lands or closes past an open blocking finding.
 
 ## The reviewer brief
 
