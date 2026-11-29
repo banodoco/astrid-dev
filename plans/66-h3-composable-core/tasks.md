@@ -140,7 +140,9 @@ Authored seed/strength refusals are presence-based; retiring them would be a des
 
 ## RS1b findings
 
-Review [HOLD on c0a3c0fb](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7263278966); RS1b and authenticated CC-3 acceptance remain open. The independent host commitment and overlapping U9 file ownership await the orchestrator's contract decision.
+Review [HOLD on c0a3c0fb](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7263278966); RS1b and authenticated CC-3 acceptance remain open.
+
+**Decision 140, 29 Nov 2026:** One S author owns RS1.9, RS1.10 and RS1.8 together and is the sole writer for `stages.py`, `hooks.py`, workflows, run and shared handoff. First verify existing managed invocation/attempt authority; if a generic host, core or Runtime interface change is needed, stop and request the smallest change through the orchestrator. The host retains the expected path-free H3 commitment outside worker/job/build scratch, keyed by task, attempt and output role; worker output returns its computed commitment and controller checks it before settlement. A retry has a new attempt bound to the same admission, and local plans remain proposals until admitted. Reopens and ordered children bind parent/child identity; full ordered custody remains Plan 107. U9 retains SDK view/task/attempt/output identity and independent proof in non-overlapping files; its authenticated custody merges only after this anchor and a fresh review. A further HOLD or same-kind defect splits the repair by invariant. RS1.11 is a nonblocking setup-only host-facts fixture edit, preserving typed-refusal assertions and product behavior. [Decision](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7263303686).
 
 | Finding / outcome | Route | Scope / owner | Depends on | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
