@@ -86,6 +86,16 @@ Units of at most three human engineering days, including focused proof, replace 
 | 66-RS1b Contract review | RS1 (second half) | 0.5–1 | 66-U4, 66-U6a | S |
 | 66-U12 Skill, hand-written | CC-6 | 1–1.5 | 66-U4, 66-U11 | X |
 
+## RS1a findings
+
+| Finding | Owner / scope | Proof | Depends | Progress |
+| --- | --- | --- | --- | --- |
+| R1.1 Freeze reference use | 66-U1 author: sealed reference rows | Distinct conditioning and inherited replacement survive prepare/reload; unselected replacement is not conditioning | RS1a HOLD | [ ] |
+| R1.2 Preserve bounded soundtrack repair | 66-U1 author: time resolution and bindings | Three caller regressions and conform coverage/refusals pass | RS1a HOLD | [ ] |
+| R1.3 Compose ownership by occurrence | 66-U1 author: ownership projection | Released A does not unprotect exact B; unreleased overlaps refuse; B samples preserved | RS1a HOLD | [ ] |
+| R1.4 Infer duration for absolute placements | 66-U1 author: v2 time normalization | Equivalent absolute spellings infer canvas; circular expressions require duration | RS1a HOLD | [ ] |
+| R1.5 Migrate ten named fixtures | 66-U1 author: reviewer-named test fixtures only | Preserve assertions and ranges; explicit out-of-range refuses | RS1a HOLD | [ ] |
+
 ## Decisions
 
 - **66-U1 — orchestrator ruling 28 Nov 2026:** Refuse incompatible reference sets and shared sampler settings in preparation using an exception subclassing both `PreparationError` and `CompilationError`; retain the pinned reference-set phrase, name the grants and conflicting field, and keep the compiler check as a defensive duplicate.
