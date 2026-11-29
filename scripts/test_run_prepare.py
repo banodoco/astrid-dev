@@ -477,6 +477,21 @@ def test_not_needed_review_with_substantive_reason_passes(tmp_path, capsys):
     assert f'INFO: Challenge: {challenge}' in capsys.readouterr().out
 
 
+@pytest.mark.parametrize('reason', [
+    'reason pending.',
+    'decision pending.',
+    'Partial because only one reviewer responded.',
+])
+def test_not_needed_with_pending_or_partial_reason_blocks(tmp_path, capsys, reason):
+    folder, _ = ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+    inputs = folder / 'inputs.md'
+    _, rest = inputs.read_text().split('\n', 1)
+    inputs.write_text(f'**Challenge:** Not needed — {reason}\n' + rest)
+    git(tmp_path, 'commit', '-am', 'record unresolved not-needed reason')
+    assert run(tmp_path, 123, probe=RecordingRemote(tmp_path)) == 1
+    assert 'Challenge status ambiguous' in capsys.readouterr().out
+
+
 def test_actual_plan_111_completed_challenge_with_quoted_pending_is_accepted(tmp_path, capsys):
     folder, _ = ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
     inputs = folder / 'inputs.md'

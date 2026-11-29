@@ -167,6 +167,8 @@ def challenge_status(inputs):
         status[2], records.PLACEHOLDERS_PLANNING | {'because'}, trim=' .-—–`*', empty=True,
     )):
         return summary, 'Challenge status ambiguous: Not needed requires a reason'
+    elif re.search(r'\b(?:pending|partial)\b', status[2], re.I):
+        return summary, 'Challenge status ambiguous: ' + summary
     else:
         # A declared Not needed outcome is justified by its reason; review
         # completion rules apply only when the declaration says Reviewed.
