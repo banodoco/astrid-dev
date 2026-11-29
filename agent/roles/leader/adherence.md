@@ -2,7 +2,7 @@
 description: Check how well every running session is following its own role's guidance, find stalled work and false claims, and turn what is found into doc fixes, corrections or rulings.
 ---
 
-# sense-check the running release
+# adherence: is each session doing its role
 
 ## When to use
 
@@ -54,7 +54,14 @@ The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for e
    - **Doc gap:** the guidance is missing, unclear or contradictory, and two sessions read it differently. Fix it at its rule's one home, and add or update an [agent test](../../shared/workstreams/improve.md#agent-tests) that would have caught it.
    - **Actor error:** the guidance is clear and the session departed from it. Post one correction on that session's board, citing the home.
    - **Stall:** rule on it on the lane's board: replace the author, re-scope, or move the work.
-6. **Report and record.** Post the one-page result on the Lead board: what is working, the ranked findings with their routes, and the owner's decisions. Record the run as an [agent-test run sheet](../../../agent-tests/runs/TEMPLATE.md), naming the commit read and the window.
+6. **Look above the stalls.** When two or more units stall or keep failing, ask what they share before ruling on each. A cause above them is the real finding, and fixing it once unblocks them all. Look for:
+   - **one venue:** the same proof machine, CI pool or browser harness under every failure (for example, a reload that the guard is built to hold, timing out in every real-browser run);
+   - **one dependency:** a plan, pin or review they all wait on, possibly further up than any of them names;
+   - **one rule:** guidance that sends every small question up a level, so decisions queue (a long run of scope questions and answers with nothing merging), or that no one owns;
+   - **one host or tool:** chats hitting limits, sessions losing state, a sign-in or scheduler that is missing.
+
+   Name the cause, the units it explains, and the one change that addresses it. Then rule on what is left unit by unit.
+7. **Report and record.** Post the one-page result on the Lead board: what is working, the ranked findings with their routes, and the owner's decisions. Record the run as an [agent-test run sheet](../../../agent-tests/runs/TEMPLATE.md), naming the commit read and the window.
 
 ## Limits
 
