@@ -138,6 +138,17 @@ RS1a job-record half closed on 2e484159 under the orchestrator decision after tw
 
 Authored seed/strength refusals are presence-based; retiring them would be a design change, a candidate for CC-2 capability work or a later card (orchestrator decision 29 Nov 2026).
 
+## RS1b findings
+
+Review [HOLD on c0a3c0fb](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7263278966); RS1b and authenticated CC-3 acceptance remain open. The independent host commitment and overlapping U9 file ownership await the orchestrator's contract decision.
+
+| Finding / outcome | Route | Scope / owner | Depends on | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
+| RS1.8 Bind derived permission masks to their grants | S | CC-1.3 custody; CC-1.4 consumes authenticated permission bytes and grant/occurrence/selector association | RS1b; independent host commitment | Original and derived masks round-trip; coordinated altered raster, metadata and schedule refuse before composition/verification; untouched half remains protected | [ ] blocking |
+| RS1.9 Anchor compilation/build outside mutable worker state | S | CC-1.3 host invocation/attempt commitment; staged compilation, workflow/input identities and output binding | RS1b; host authority contract | Genuine local/reopened/remote states succeed; missing, changed, rehashed or swapped compilation/build state refuses before settlement | [ ] blocking |
+| RS1.10 Bind outer request to admitted intent | S | CC-1.3 save/load and H3 hook request/intent relation; coordinate U9 receipt | RS1b; source-conform and ordered-child identity | Independently changed outer prompt/continuation with matching editable digest refuses; genuine conformed and ordered jobs reload | [ ] blocking |
+| RS1.11 Preserve standalone typed-input refusal proof | N | H3 capability discovery and/or test host-facts fixture; preserve original assertions | RS1b observation | Both selectors reach the same typed refusal in isolated and grouped execution; retain pin-drift checks | [ ] nonblocking; isolated failures introduced between original8a and release57da, inherited by U6a/U11 |
+
 ## Decisions
 
 - **66-U1 — orchestrator ruling 28 Nov 2026:** Refuse incompatible reference sets and shared sampler settings in preparation using an exception subclassing both `PreparationError` and `CompilationError`; retain the pinned reference-set phrase, name the grants and conflicting field, and keep the compiler check as a defensive duplicate.
