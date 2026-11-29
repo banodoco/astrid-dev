@@ -60,7 +60,24 @@ A skill is read cold by the cheapest model that may hold the role. Write it so t
 - **State the parent, not the cases.** When three special cases share a reason, write the reason once and delete the cases. A rule a session can derive is a rule you don't need.
 - **Every rule earns its place** by naming the failure it prevents, ideally a ledger entry. A rule with no failure behind it is a candidate for deletion.
 - **Defaults, not absolutes,** where a brief may change them; the run contract says the brief wins.
-- **Link, don't restate.** A fact has one home; elsewhere, a link.
+- **Link, don't restate.** A fact has one home; elsewhere, a link. The rules that recur across roles have these homes; a brief, template or role page links them and adds only its own choices:
+
+  | Rule | Home |
+  | --- | --- |
+  | Routes, models and ChatGPT modes | [run contract: routing](shared/run-contract.md#routing-and-bindings) |
+  | Who answers for a run, and the advisor chain | [run contract: who answers](shared/run-contract.md#who-answers-for-a-run) |
+  | Boards, check-ins, STATUS and rulings | [run contract: coordination](shared/run-contract.md#coordination-boards-and-check-ins) |
+  | What counts as proof, and failing tests | [run contract: checks](shared/run-contract.md#checks-and-failure-repair) |
+  | Task branches, proof on the merged tree, merges, plan PRs | [pipeline: branches and pull requests](shared/pipeline.md#branches-and-pull-requests) |
+  | Who opens, runs and closes each level | [pipeline: who does what](shared/pipeline.md#who-does-what) |
+  | Reviews: who runs them, the reviewer's brief, findings as tasks | [review workstream](roles/manager/review.md) |
+  | Which cards need a review, and how many rounds | [run contract: review boundaries](shared/run-contract.md#review-and-promotion-boundaries), [plan workstream](shared/workstreams/plan.md#write-the-task-list) |
+  | Closing a plan: the completion PR | [whole-project: report](roles/manager/whole-project.md#report) |
+  | Release branches, freeze and publication | [release workstream](shared/workstreams/release.md#how-a-release-runs) |
+  | The qualification bar | [release qualification](shared/release-qualification.md) |
+  | Starting a session and its check-in | [start-session](shared/workstreams/start-session.md#procedure) |
+
+  A template never leaves a blank for one of these rules; it links the home and asks only for the instance's choices.
 - **Shorter after, not longer.** A fix that only adds words usually hides a missing parent. Look for it first ([synthesize, don't react](shared/workstreams/improve.md#synthesize-dont-react)).
 
 A role or workstream is proved by its [agent tests](../agent-tests/README.md): cases that give a fresh session only its starting message and check what it does.

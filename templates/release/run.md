@@ -16,8 +16,8 @@ Every project's board is the astrid-dev issue titled `board: release NN ...` ([r
 |---|---|---|---|
 | <when> | <what lands, and its proof> | <lane or session> | <state> |
 | **<when>** | **Cut line:** <what must be done>. If it isn't, ship without <what> | release manager | — |
-| **<when>** | **Freeze** the candidate; final frozen CI head | release manager | — |
-| **<when>** | **Publish**, with the owner's go | release manager | — |
+| **<when>** | **Freeze** the candidate ([how](../../agent/shared/workstreams/release.md#freeze-the-candidate)); final frozen CI head | release manager | — |
+| **<when>** | **Publish**, with the owner's go ([how](../../agent/shared/workstreams/release.md#promote-or-publish)) | release manager | — |
 
 ### Qualification
 

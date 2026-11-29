@@ -16,6 +16,7 @@
 - `obsolete-templates always Validate obsolete templates`
 - `agent-tests always Validate agent-test cases: fields, sections, covered files, chains and results`
 - `ledger always Validate ledger`
+- `rule-homes always Require templates to link each shared rule's home, not leave it blank`
 - `markdown-links always Validate markdown links`
 - `link-anchors always Validate links to headings in agent documents, templates and top-level docs`
 - `public-vision-content always Validate public vision source content`

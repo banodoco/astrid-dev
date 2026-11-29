@@ -71,6 +71,7 @@ Dated and append-only; this is the one home for this lane's rulings.
 - 28 Nov 2026, later (Release 16 Lead): the Release 15 to 16 update and rollback check is row 3 of [qualification.md](../qualification.md), run by the Qualifier; it is not a Plan 31 unit. When a plan's PR into `release/16/main` opens, the Qualifier writes that plan's qualification row against its completion list.
 - 29 Nov 2026 (owner): start Plan 31 now, in full, as a fifth active plan; the orchestrator opens its manager chat itself. This replaces the one-extra-chat limit of 28 November for Plan 31.
 - 29 Nov 2026 (owner): each plan's manager runs its plan's reviews and farms out the findings, by the [review workstream](../../../agent/roles/manager/review.md). The Opus review of R16-P93-R the Lead had started is stopped; the Plan 93 manager runs R16-P93-R in a Pro chat.
+- 29 Nov 2026 (owner): a chat blocked by a ChatGPT limit or a loading failure is not escalated. Wait for the next check-in and try again: resume the same chat, or start a fresh one at the task branch head ([fixes are packet work](../../../agent/roles/leader/lane-orchestrators.md#at-each-lead-check-in)). Only a block that persists after three tries goes to the Lead.
 
 ## Context
 
