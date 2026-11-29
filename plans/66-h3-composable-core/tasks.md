@@ -170,6 +170,19 @@ Review [HOLD on c0a3c0fb](https://github.com/banodoco/astrid-dev/issues/2090#iss
 | U7-R1.5 Observe PyTorch global forward hooks | S | U7 observer and fixtures | U7-R1.1 | Global pre/forward hook effects are reported or refused, including transient registration; local hook proof retained | [ ] blocking |
 | U7-R1.6 Load ordinary adapter modules with module identity | S | U7 loader and fixtures | U7 | Future-annotations dataclass adapter imports and completes real CPU step; distinct owner and import-effect controls hold | [ ] blocking |
 
+### U7 second review and contract
+
+[Second HOLD](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7264116638) accepts the six R1 repairs and identifies three blocking and three nonblocking findings. [Decision 147](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7264125622) settles the kit contract: compare an empty-footprint baseline and contribution on the same real tiny-model step and refuse changed output or call count not covered by a declaration; enumerate surfaces for attribution. Preserve the native wildcard and the non-hostile-sandbox/native-I/O limits. All fixes go to the same author's third and final try, followed by fresh all-findings review.
+
+| Finding / outcome | Route | Scope / owner | Depends on | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
+| U7-R2.1 Refuse unaccounted sampler-option effects | S | U7 observer and fixtures | U7 contract | Same-step output/call comparison refuses changed post-CFG, CFG and sigma-option cases with empty declaration; no-op and declared controls pass | [ ] blocking |
+| U7-R2.2 Detect class-level model-path changes | S | U7 observer and fixtures | U7-R2.1 | Base-model and linear-class mutation effects refuse; existing class/instance controls pass | [ ] blocking |
+| U7-R2.3 Resolve writes relative to directory descriptors | S | U7 observer and fixtures | U7 | Outside dir_fd open refuses before write; inside succeeds or honestly refuses as unresolvable | [ ] blocking |
+| U7-R2.4 Restore pack-owned route registration coverage | N | U7 observer and README | U7 | Own RouteTableDef route and context static/decorated registrations recorded | [ ] regression |
+| U7-R2.5 Refuse sqlite outside scratch; document native I/O limits | N | U7 observer and README | U7 | sqlite outside refuses; safetensors native writes and mkfifo limitations stated | [ ] nonblocking |
+| U7-R2.6 Document aiohttp import-time environment read | N | U7 README | U7 | Limit is stated; preserve direct environment-read refusal | [ ] nonblocking |
+
 ## Decisions
 
 - **66-U1 — orchestrator ruling 28 Nov 2026:** Refuse incompatible reference sets and shared sampler settings in preparation using an exception subclassing both `PreparationError` and `CompilationError`; retain the pinned reference-set phrase, name the grants and conflicting field, and keep the compiler check as a defensive duplicate.
