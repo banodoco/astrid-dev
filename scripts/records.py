@@ -603,6 +603,32 @@ RUN_START_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
                     "Advisor", "Check-ins")
 
 
+def _go_has_refusal(value: str, path: str) -> bool:
+    selected = re.search(r"(?:^|/)plans/(\d+)-", path, re.I)
+    selected_number = int(selected.group(1)) if selected else None
+
+    def ignore_unrelated_plan_clause(match):
+        tail = match.group("tail").strip(" \t\"'”’")
+        # Excuse only a complete, isolated restriction naming another plan.
+        if (selected_number is not None and int(match.group("number")) != selected_number
+                and not tail):
+            return "permission recorded"
+        return match.group(0)
+
+    value = re.sub(
+        r"\bdo not (?:start|run|launch)\s+Plan\s+(?P<number>\d+)\b(?P<tail>[^.\n]*)",
+        ignore_unrelated_plan_clause, value, flags=re.I)
+    return bool(re.search(
+        r"(?:\b(?:pending|tbd|todo|none|no[- ]go|awaiting authorization)\b"
+        r"|\bno run (?:is )?authorized\b|\brun (?:is )?not (?:yet )?authorized\b"
+        r"|^\s*not (?:yet )?authorized\b|^\s*no[.!]?(?:\s|$)"
+        r"|\bdo not (?:start|run|launch)\b"
+        r"|\bnot (?:yet )?authorized (?:this|the) run\b"
+        r"|\bnot authorized to (?:start|run|launch)\b"
+        r"|\b(?:refus(?:e|ed|es)|den(?:y|ied|ies)|declin(?:e|ed|es))\b[^.\n]*(?:permission to start|run|launch|start)\b"
+        r"|[\"“‘']\s*no[.!]?\s*[\"”’'])", value, re.I))
+
+
 def run_start_errors(text: str, path: str, *, require_authorized: bool = False) -> list[str]:
     """Validate Run start shape; launch callers can additionally reject the Pending sentinel."""
     starts = [line for line in text.splitlines() if line.startswith("**Run start:**")]
@@ -645,16 +671,16 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
     block = "\n".join(block_lines)
     errors = []
     template_fields = {
-        "Go": "the owner's words, date and link to where they were given.",
-        "Covers": "phase or task IDs.",
-        "Plan SHA": "the astrid-dev commit the run starts from.",
-        "Accountable": "session ID and manager route with a one-line reason",
+        "Go": "the owner's words, date and link to where they were given",
+        "Covers": "phase or task IDs",
+        "Plan SHA": "the astrid-dev commit the run starts from",
+        "Accountable": "session ID, manager route, permission mode and a one-line reason",
         "Workers": "Codex or Claude, and the account check from",
         "Release and landing": "per repository, the release branch and plan branch, or the",
-        "May do alone": "what the run may do without asking.",
-        "Needs the owner": "what still needs the owner's go.",
-        "Advisor": "session ID or none.",
-        "Check-ins": "cadence and end condition.",
+        "May do alone": "what the run may do without asking",
+        "Needs the owner": "what still needs the owner's go",
+        "Advisor": "session ID or none",
+        "Check-ins": "cadence and end condition",
     }
     field_names = "|".join(re.escape(name) for name in RUN_START_FIELDS)
     inline_prefix = r"(?:(?<=\*\*Run start:\*\* )|(?:^|[.;][\"”’']?)\s+)"
@@ -675,16 +701,7 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
         elif require_authorized and (re.search(r"(?<![\w/])<(?!https?://|mailto:)[^<>]+>", matches[0], re.I) or
                 matches[0].strip().casefold().startswith(template_fields[label].casefold())):
             errors.append(f"**Run start:** **{label}:** still holds template instructions or a placeholder")
-        elif label == "Go" and re.search(
-                r"(?:\b(?:pending|tbd|todo|none|no[- ]go|awaiting authorization)\b"
-                r"|\bno run (?:is )?authorized\b|\brun (?:is )?not (?:yet )?authorized\b"
-                r"|^\s*not (?:yet )?authorized\b|^\s*no[.!]?(?:\s|$)"
-                r"|\bdo not (?:start|run|launch)\b"
-                r"|\bnot (?:yet )?authorized (?:this|the) run\b"
-                r"|\bnot authorized to (?:start|run|launch)\b"
-                r"|\b(?:refus(?:e|ed|es)|den(?:y|ied|ies)|declin(?:e|ed|es))\b[^.\n]*(?:permission to start|run|launch|start)\b"
-                r"|[\"“‘']\s*no[.!]?\s*[\"”’'])",
-                matches[0], re.I):
+        elif label == "Go" and _go_has_refusal(matches[0], path):
             errors.append("**Run start:** **Go:** must record the owner's affirmative authorization")
     return errors
 
