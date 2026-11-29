@@ -1,4 +1,5 @@
 from pathlib import Path
+import shutil
 import subprocess
 
 import astrid_dev
@@ -9,7 +10,7 @@ def git(root, *args):
 
 
 def commit_fixture(root):
-    git(root, "add", "plans")
+    git(root, "add", "-A")
     git(root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
         "commit", "--allow-empty", "-m", "fixture")
     git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -32,6 +33,9 @@ def update_inputs(root, folder, text):
 
 
 def invoke(root, number, capsys):
+    if not (root / ".git").exists():
+        git(root, "init", "-b", "main")
+        commit_fixture(root)
     result = astrid_dev.main(["run", "check-start", str(number)], root=root)
     return result, capsys.readouterr().out
 
@@ -43,10 +47,18 @@ def test_check_start_requires_exactly_one_selected_plan(tmp_path, capsys):
 
     put_plan(tmp_path, "111-first", "**Run start:** Pending\n")
     put_plan(tmp_path, "111-second", "**Run start:** Pending\n")
+    shutil.rmtree(tmp_path / "plans/111-second")  # Local hiding cannot change origin/main selection.
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 1
-    assert "expected exactly one plan for 111, found 2" in output
+    assert "expected exactly one plan for 111 in fetched origin/main, found 2" in output
     assert "111-first" in output and "111-second" in output
+
+
+def test_check_start_accepts_zero_padded_plan_number(tmp_path, capsys):
+    put_plan(tmp_path, "01-example", "**Run start:** Pending\n")
+    result, output = invoke(tmp_path, 1, capsys)
+    assert result == 1
+    assert "plans/01-example/inputs.md: **Run start:** is Pending" in output
 
 
 def test_check_start_rejects_noncanonical_folder_and_orphan_inputs(tmp_path, capsys):
@@ -58,12 +70,14 @@ def test_check_start_rejects_noncanonical_folder_and_orphan_inputs(tmp_path, cap
     (tmp_path / "plans/111-/plan.md").unlink()
     (tmp_path / "plans/111-/inputs.md").unlink()
     (tmp_path / "plans/111-").rmdir()
+    commit_fixture(tmp_path)
     folder = tmp_path / "plans/111-example"
     folder.mkdir()
     (folder / "inputs.md").write_text("**Run start:** Pending\n", encoding="utf-8")
+    commit_fixture(tmp_path)
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 1
-    assert "plan.md must be a normal file" in output
+    assert "plans/111-example/plan.md is missing from fetched origin/main" in output
 
 
 def test_check_start_rejects_external_plan_and_inputs_symlinks(tmp_path, capsys):
@@ -71,8 +85,9 @@ def test_check_start_rejects_external_plan_and_inputs_symlinks(tmp_path, capsys)
     external.mkdir()
     (external / "plan.md").write_text("**Status:** active\n", encoding="utf-8")
     (external / "inputs.md").write_text("**Run start:** Pending\n", encoding="utf-8")
+    folder = put_plan(tmp_path, "111-example", "**Run start:** Pending\n")
     plans = tmp_path / "plans"
-    plans.mkdir()
+    shutil.rmtree(folder)
     (plans / "111-example").symlink_to(external, target_is_directory=True)
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 1
@@ -82,10 +97,90 @@ def test_check_start_rejects_external_plan_and_inputs_symlinks(tmp_path, capsys)
     folder = plans / "111-example"
     folder.mkdir()
     (folder / "plan.md").write_text("**Status:** active\n", encoding="utf-8")
+    (folder / "inputs.md").write_text("**Run start:** Pending\n", encoding="utf-8")
+    (folder / "inputs.md").unlink()
     (folder / "inputs.md").symlink_to(external / "inputs.md")
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 1
     assert "inputs.md must be a normal file" in output
+
+
+def lane_brief(state="prepared", go="Pending — no run is authorized."):
+    return f"""# Lane brief — sample
+
+**Lane:** sample
+**Releases:** 99
+**State:** {state}
+**Go:** {go}
+**Orchestrator:** session `session_1234567890`
+**Reviewer:** reviewer session
+**Board:** board: lane sample
+
+## Outcome
+Outcome.
+
+## Plans and order
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [111 Example](../../../plans/111-example/plan.md) | 99 | Now | astrid-dev main |
+
+## Queue
+[tasks](../../../plans/111-example/tasks.md)
+
+## How it runs
+**Option:** hosted
+- **Start.** Start.
+- **Dispatch.** Dispatch.
+- **Proof.** Proof.
+- **Reviews.** Reviews.
+- **Merges.** Merges.
+- **Check-ins.** Check-ins.
+
+## Roles
+Roles.
+
+## Standing rulings
+Rulings.
+
+## Context
+Context.
+
+## Cut line and coordination
+Coordination.
+
+## Owner only
+Owner only.
+
+## Launch
+```text
+Owner launch.
+```
+
+## Status
+Status.
+"""
+
+
+def test_check_start_uses_pinned_lane_brief_not_local_override(tmp_path, capsys):
+    target = tmp_path / "releases/99/briefs/sample.md"
+    target.parent.mkdir(parents=True)
+    target.write_text(lane_brief(), encoding="utf-8")
+    folder = put_plan(tmp_path, "111-example", "**Run start:** Lane [sample](../../releases/99/briefs/sample.md): the brief records the owner's go, authority and limits.\n")
+    (folder / "tasks.md").write_text("Tasks\n", encoding="utf-8")
+    commit_fixture(tmp_path)
+
+    target.write_text(lane_brief("running", "owner authorized 29 November 2026"), encoding="utf-8")
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "pointed lane brief must be running to launch; it is prepared" in output
+
+    target.unlink()
+    external = tmp_path.parent / f"{tmp_path.name}-lane-external.md"
+    external.write_text(lane_brief("running", "owner authorized 29 November 2026"), encoding="utf-8")
+    target.symlink_to(external)
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "pointed lane brief must be running to launch; it is prepared" in output
 
 
 def test_check_start_rejects_missing_pending_and_malformed_declarations(tmp_path, capsys):

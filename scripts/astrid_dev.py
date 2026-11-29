@@ -55,58 +55,82 @@ def main(argv=None, *, root=ROOT, registry=None):
     if args.command == "run":
         if args.run_action == "check-start":
             checkout = Path(root).resolve()
-            plans = checkout / "plans"
-            if plans.is_symlink():
-                print("ERROR run check-start: plans/ must be a normal directory inside the checkout")
-                return 1
-            if not plans.is_dir():
-                print(f"ERROR run check-start: no plan folder found for {args.number:02d}; check plans/<PP>-<slug>/")
-                return 1
-            matches = sorted(path for path in plans.glob(f"{args.number:02d}-*") if path.is_dir())
-            if not matches:
-                print(f"ERROR run check-start: no plan folder found for {args.number:02d}; check plans/<PP>-<slug>/")
-                return 1
-            if len(matches) != 1:
-                names = ", ".join(path.name for path in matches)
-                print(f"ERROR run check-start: expected exactly one plan for {args.number:02d}, found {len(matches)}: {names}")
-                return 1
-            folder = matches[0]
-            from project_contract import PLAN_FOLDER
-            if not PLAN_FOLDER.fullmatch(folder.name) or folder.name.split("-", 1)[0] != str(args.number):
-                print(f"ERROR run check-start: invalid plan folder {folder.relative_to(checkout)}; use <PP>-<lowercase-slug>")
-                return 1
-            if folder.is_symlink() or folder.resolve().parent != plans.resolve():
-                print(f"ERROR run check-start: plan folder {folder.relative_to(checkout)} must be a normal directory inside plans/")
-                return 1
-            plan_file = folder / "plan.md"
-            if plan_file.is_symlink() or not plan_file.is_file() or plan_file.resolve().parent != folder.resolve():
-                print(f"ERROR run check-start: {plan_file.relative_to(checkout)} must be a normal file in the selected plan folder")
-                return 1
-            inputs = folder / "inputs.md"
-            if inputs.is_symlink() or not inputs.is_file() or inputs.resolve().parent != folder.resolve():
-                print(f"ERROR run check-start: {inputs.relative_to(checkout)} must be a normal file in the selected plan folder")
-                return 1
             try:
-                for selected_file in (plan_file, inputs):
-                    relative = selected_file.relative_to(checkout).as_posix()
-                    result = subprocess.run(["git", "show", f"origin/main:{relative}"], cwd=checkout,
-                                            capture_output=True, timeout=10)
+                def git_read(*command):
+                    return subprocess.run(["git", *command], cwd=checkout, capture_output=True, timeout=10)
+
+                pinned = git_read("rev-parse", "--verify", "origin/main^{commit}")
+                if pinned.returncode:
+                    print("ERROR run check-start: cannot resolve fetched origin/main; fetch the Run start first")
+                    return 1
+                revision = pinned.stdout.decode("ascii").strip()
+                tree = git_read("ls-tree", "-r", "--name-only", revision, "--", "plans")
+                if tree.returncode:
+                    print("ERROR run check-start: cannot read plans from fetched origin/main")
+                    return 1
+                folders = set()
+                for item in tree.stdout.decode("utf-8").splitlines():
+                    parts = item.split("/")
+                    if len(parts) >= 3 and parts[0] == "plans" and parts[1].split("-", 1)[0].isdigit():
+                        if int(parts[1].split("-", 1)[0]) == args.number:
+                            folders.add(parts[1])
+                matches = sorted(folders)
+                if not matches:
+                    print(f"ERROR run check-start: no plan folder found for {args.number:02d} in fetched origin/main")
+                    return 1
+                if len(matches) != 1:
+                    names = ", ".join(matches)
+                    print(f"ERROR run check-start: expected exactly one plan for {args.number:02d} in fetched origin/main, found {len(matches)}: {names}")
+                    return 1
+                folder_name = matches[0]
+                from project_contract import PLAN_FOLDER
+                if not PLAN_FOLDER.fullmatch(folder_name):
+                    print(f"ERROR run check-start: invalid plan folder plans/{folder_name}; use <PP>-<lowercase-slug>")
+                    return 1
+                folder = checkout / "plans" / folder_name
+                if folder.is_symlink() or not folder.is_dir() or folder.resolve().parent != (checkout / "plans").resolve():
+                    print(f"ERROR run check-start: plan folder plans/{folder_name} must be a normal directory inside plans/")
+                    return 1
+                relative_plan = f"plans/{folder_name}/plan.md"
+                relative_inputs = f"plans/{folder_name}/inputs.md"
+                contents = {}
+                for relative in (relative_plan, relative_inputs):
+                    result = git_read("cat-file", "blob", f"{revision}:{relative}")
                     if result.returncode:
-                        print(f"ERROR run check-start: cannot verify {relative} against fetched origin/main; fetch and merge the Run start first")
+                        print(f"ERROR run check-start: {relative} is missing from fetched origin/main")
                         return 1
+                    selected_file = checkout / relative
+                    if (selected_file.is_symlink() or not selected_file.is_file()
+                            or selected_file.resolve().parent != folder.resolve()):
+                        print(f"ERROR run check-start: {relative} must be a normal file in the selected plan folder")
+                        return 1
+                    contents[relative] = result.stdout
                     if selected_file.read_bytes() != result.stdout:
                         print(f"ERROR run check-start: {relative} differs from fetched origin/main; fetch and merge the selected plan first")
                         return 1
-                text = inputs.read_text(encoding="utf-8")
+                text = contents[relative_inputs].decode("utf-8")
+                lane_briefs = None
+                if "**Run start:** Lane " in text:
+                    from records import run_start_briefs, run_start_errors
+                    pointer_errors = run_start_errors(text, relative_inputs, require_authorized=True)
+                    if pointer_errors:
+                        for error in pointer_errors:
+                            print(f"ERROR run check-start {relative_inputs}: {error}")
+                        return 1
+                    targets = run_start_briefs(text, relative_inputs)
+                    if targets:
+                        target = targets[0]
+                        result = git_read("cat-file", "blob", f"{revision}:{target}")
+                        lane_briefs = {target: result.stdout.decode("utf-8") if result.returncode == 0 else None}
             except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
-                print(f"ERROR run check-start: cannot read {inputs.relative_to(root)}: {exc}")
+                print(f"ERROR run check-start: cannot read selected records from fetched origin/main: {exc}")
                 return 1
-            errors = checks.run_start_record_errors(Path(root), inputs.relative_to(root).as_posix(), text,
-                                                    require_authorized=True)
+            errors = checks.run_start_record_errors(checkout, relative_inputs, text,
+                                                    require_authorized=True, pinned_lane_briefs=lane_briefs)
             for error in errors:
-                print(f"ERROR run check-start {inputs.relative_to(root)}: {error}")
+                print(f"ERROR run check-start {relative_inputs}: {error}")
             if not errors:
-                print(f"Selected Run start structure passes: {inputs.relative_to(root)}")
+                print(f"Selected Run start structure passes: {relative_inputs}")
             return int(bool(errors))
         from run_prepare import run
         return run(Path(root), args.number)
