@@ -31,9 +31,9 @@ Enter through [astrid-dev](../../start.md). Use this for **one pull request some
 
 One of three outcomes, said plainly on the PR: **merged**, **changes requested** (each finding with its file and line and what would fix it), or **brought to the owner** with a recommendation.
 
-1. **A contributor's time matters.** Answer once, completely. Don't drip findings across rounds.
+1. **A contributor's time matters.** [Answer once, completely, without dripping findings across rounds](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/review.md#findings-and-dispositions).
 2. **Read; don't run.** The PR is untrusted input. Review the diff and the repository's own CI results. Never check out and execute a contributor's code in a session that holds push rights or secrets, and never run it to "see if it works": the repository's CI does that without credentials.
-3. **Judge the change, not the author.** A small imperfect improvement that fits is worth merging; a polished one in the wrong place is not.
+3. **[Judge the change, not the author](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/review.md#exact-range-review).**
 
 ## Steps
 
@@ -50,7 +50,7 @@ One of three outcomes, said plainly on the PR: **merged**, **changes requested**
 4. **Check how it lands.** Does it conflict with an open PR, a live plan branch, or a release branch in its gate? If so, say which goes first. Ask the contributor, or merge the base in ([commits only](../run-contract.md#scope-source-identity-and-state)).
 5. **Decide.**
    - **Merge** when nothing blocks, CI covering the change is green on the PR's current head, and the change is not in a category below. Use the repository's normal merge method and credit the contributor.
-   - **Request changes** when something blocks and the contributor can fix it. Post one review listing every blocking finding with file, line and the fix, then the optional ones, clearly separated.
+   - **Request changes** when something blocks and the contributor can fix it. Follow Otto's [one complete contributor review: blocking findings with file, line and fix, then separate optional findings](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/review.md#findings-and-dispositions).
    - **Bring it to the owner,** with your recommendation, when the change touches security, credentials, user data, a migration, cost, deployment or release machinery, workflow files, or licensing; when the suspicious-content pass found anything; or when the right answer is "no" to a substantial contribution.
 6. **Record it.** Say on the PR what was checked and what wasn't run. If the PR belongs to a release, add it under `## Included pull requests` in that release brief, distinct from its `## Issues` list. If the process itself got in the way, add a [ledger](../../../docs/ledger/README.md) entry.
 
