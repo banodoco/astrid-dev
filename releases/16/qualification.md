@@ -57,14 +57,26 @@ A row is closed only by evidence in `evidence/qualification-<sha8>/` (Phase 1), 
 | 2c | Large media streams, original untouched, recovery | 1 | Plan 79 LM-1 to LM-6, LM-R | the same on an installed candidate | re-run | when Plan 79's plan PR opens |
 | 2d | H3: behaviour preserved, contract, default NKD | 1 | Plan 66 CC-13a to CC-15 and the `engine_deps` lane; Plan 67 R | default NKD on a fresh install | re-run | when the H3 plan PRs open |
 | 2e | One real generate on a GPU | 1 | — | needs the owner's go and budget | new | prepared now; run with her go |
-| 3 | Update through Update now from Release 15, then rollback | 1 | Release 15's update-rollback harness; Plan 29's 29-J1 design (`direct-linux-r15-update-now`) | the Update now leg and the Release 15 start | new | now: its inputs are stable |
-| 4 | Agent writes open in the App | 1 | Release 15's contract harness (R15-Q-01, R15-Q-03) | none | re-run | dry-run now; run at the freeze |
+| 3 | Update through Update now from Release 15, then rollback | 1 | Release 15's rollback driver (`scripts/journey_update_rollback.py`, from Release 14 by `install --update`); Plan 29's 29-J1 design (`direct-linux-r15-update-now`) | a Release 15 start, the Update now leg, the product rollback and the re-update, as one journey | new | now: written on interim tuples; run on the frozen candidate |
+| 4 | Agent writes open in the App | 1 | — (Release 15's harness R15-Q-01/Q-03 never landed; corrected 29 Nov) | a harness that passes every Agent timeline write through the App's real parser and loader, offline | new | now, as an offline packet; run at the freeze |
 | 5 | Versions and floor | 1 | Plan 31 R16-31-1, -3 to -6 | after-update display on an installed candidate | re-run | when Plan 31's App units land |
 | 6 | Nothing harmful | 1 | judgement across every row | — | — | Phase 1 |
 | 7 | Owner's go on exact SHAs | 1 | Plan 31 R16-31-G | — | N/A to the Qualifier (owner) | at publication |
 | T2a | Direct Journey, `journey.yml`, `windows-journey.yml` | 2 | the workflows | — | re-run | dispatch once now to surface harness failures early |
 | T2b | Release 15 headlines: heavy save, 616 render | 2 | Release 15's `saves/` and `renders/` method | a quiet Linux machine | re-run | at the freeze, if a machine is free |
 | T2c | Speed against target | 2 | Plan 89 and Plan 82 methods | — | re-run | at the freeze |
+
+## Rulings for the Qualifier
+
+Dated and append-only; the Lead answers the Qualifier's questions here.
+
+- 29 Nov 2026 (Release 16 Lead, answering #2235 7256490901 and 7256533625):
+  - **Evidence:** Phase 0 reference sets go to `releases/16/evidence/reference-r15/`, and Phase 1 results to `releases/16/evidence/qualification-<sha8>/`. Each lands as an astrid-dev PR from `task/16Q/<id>` that the Lead merges. Harness code in a product repository lands on a fix branch `release/16/q-<topic>` into that repository's `release/16/main`, through the Lead, like any fix.
+  - **Row 1d:** run the local fast suite by id (`env/vc-pytest.sh` with the `FAST_PYTEST` paths and `FAST_POLICY_TESTS` selectors, `-rA`) on `55c39482` and on the candidate, and compare with `env/baseline-diff.py`. An empty hosted id list is not a pass.
+  - **Row 4 is new:** an offline, no-network harness, built and owned by the Qualifier (Codex workers), landing as above.
+  - **Row 3:** the product's own rollback is the update transaction rolling back on a failed candidate health check, as the existing driver forces; no reinstall. The Qualifier owns the combined journey (start from Release 15, Update now, forced failure and rollback, re-update to the candidate), written from Plan 29's 29-J1 design as a new `journey.yml` row; Plan 29 is closed.
+  - **"Timeline identical wherever Release 15 can represent it":** compare the App's own projection of the saved bundle (row 4's parser and loader) before update, after rollback, and after re-update, on a small fixture the journey creates (image, video and audio clips and one edit). Fields Release 15 does not know are listed, not compared.
+  - **An integrated manifest** (release 16, floor 15) exists only at the freeze. Until then, render an interim one in a scratch App checkout with Plan 31's R16-31-1 render (on astrid-dev `release/16/plan-31`), from the current `release/16/main` heads, and push nothing. Interim results are diagnostic and count for nothing at Phase 1.
 
 ## When each part happens
 
