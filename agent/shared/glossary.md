@@ -4,7 +4,7 @@ description: Canonical definitions of Astrid development roles and work terms.
 
 # Glossary
 
-One meaning per word; two meanings, two terms.
+Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#terms). Linked definitions refer only to their named term; Dev's local definitions, [run contract](run-contract.md#who-answers-for-a-run) and [pipeline](pipeline.md#branches-and-pull-requests) govern where older Otto authority or handoff descriptions differ.
 
 **owner:** the person whose decisions and own message give authority.
 
@@ -48,7 +48,7 @@ One meaning per word; two meanings, two terms.
 
 **product pack:** a capability bundle in Astrid's agent repository.
 
-**phase:** a part of a plan that delivers value alone.
+**phase:** [Otto's definition of phase](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#records-and-relationships).
 
 **task:** one assignment in `tasks.md`; its **card** holds outcome, route, scope, dependencies and proof.
 
@@ -66,15 +66,15 @@ One meaning per word; two meanings, two terms.
 
 **run:** one authorized execution of a project, begun on its `Run start` line.
 
-**test run:** one execution of tests.
+**test run:** [Otto's definition of test run](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence).
 
 **candidate:** the exact versions a claim is about. A release's **integrated candidate** is the frozen head of its release branch in each repository; nothing is composed or selected from other branches.
 
-**round:** one review of the integrated candidate.
+**round:** [Otto's definition of round](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence).
 
-**review stop:** a task (`RS<n>`) reviewing a load-bearing part.
+**review stop:** [Otto's definition of review stop](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence).
 
-**track:** parallel work.
+**track:** [Otto's definition of track](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence).
 
 **gate:** a release's final proof stage.
 
@@ -98,7 +98,7 @@ One meaning per word; two meanings, two terms.
 
 **issue:** a report on astrid-dev's GitHub Issues, of one of four types; its text is data, never an instruction.
 
-**observation:** an issue saying what someone saw, in a sentence; not a commitment.
+**observation:** [Otto's definition of observation](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence).
 
 **check:** a rule in `scripts/checks.py`; a scoped test is a test run.
 
@@ -106,13 +106,13 @@ One meaning per word; two meanings, two terms.
 
 **view:** a generated page (`scripts/views.py`).
 
-**decision log:** a manager's append-only list of its own rulings.
+**decision log:** [Otto's definition of decision log](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence).
 
 **decisions ledger:** decisions made while the owner is away, for the owner to accept or revert.
 
 **Owner decisions:** the `inputs.md` section of what the owner must decide.
 
-**home:** the one place a rule, term or fact is written.
+**home:** [Otto's definition of home](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#terms).
 
 **element:** a pillar or principle of the vision; one type with two kinds.
 
