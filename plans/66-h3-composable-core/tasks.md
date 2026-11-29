@@ -100,6 +100,8 @@ RS1a job-record half closed on 2e484159 under the orchestrator decision after tw
 | RS1.6 Count fixed replacement PCM owners | 66-U1 author: prepare.py ownership conflicts | Conflict refuses naming B and A grant; generated B remains byte-exact; nonconflicting replacement delivers C | RS1a second HOLD | [x] 2e484159 |
 | RS1.7 Freeze edit channels | 66-U2 author: sealed grant channel selection | Distinct channel values survive reload, change digest and preserve pinned refusal | 66-U2 | [ ] |
 
+Authored seed/strength refusals are presence-based; retiring them would be a design change, a candidate for CC-2 capability work or a later card (orchestrator decision 29 Nov 2026).
+
 ## Decisions
 
 - **66-U1 — orchestrator ruling 28 Nov 2026:** Refuse incompatible reference sets and shared sampler settings in preparation using an exception subclassing both `PreparationError` and `CompilationError`; retain the pinned reference-set phrase, name the grants and conflicting field, and keep the compiler check as a defensive duplicate.
