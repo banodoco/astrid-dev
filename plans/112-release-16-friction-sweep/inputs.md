@@ -82,6 +82,8 @@ D5. **Causes first.** Before any wave touches a cause's symptoms, the owner disc
 - the cause where the render host inherits the Runtime's environment and needs restarts;
 - the cause where the preview does not match the render.
 
+D6. **Clearing a stuck local task (I18).** Decided on 29 November 2026: an owner-confirmed clear, `tasks clear --confirm-stopped <id>`. The Runtime cannot prove on its own that a dead host's children stopped. The owner asked that the hint be offered only at the right moment; the design is in the [I18 record](attempts/I18.md#owner-decision-29-november-2026).
+
 The slot limit and the wave order are the manager's calls under the [sweep workstream](../../agent/roles/manager/sweep.md), so they are not decisions for the owner.
 
 ## Source identities
