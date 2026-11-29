@@ -464,6 +464,37 @@ https://github.com/example/astrid-app/tree/main/src/a.ts
 ''')
         assert run(tmp_path, 123) == 1
         assert 'selected plan already belongs to active lane releases/17/briefs/lane.md' in capsys.readouterr().out
+    def test_live_main_lane_blocks_plan_from_older_checkout(self):
+        ready_plan(tmp_path, 'App `src/a.ts`', 'https://github.com/owned/astrid-app\n')
+        before = git(tmp_path, 'rev-parse', 'HEAD')
+        lane = tmp_path / 'releases/17/briefs/lane.md'
+        lane.parent.mkdir(parents=True)
+        lane.write_text('''# Lane
+
+**Lane:** sample
+**Releases:** 17
+**State:** running
+**Go:** given
+**Orchestrator:** test
+**Reviewer:** test
+**Board:** test
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [Plan 123](../../../plans/123-example/plan.md) | 17 | queued | test |
+''')
+        git(tmp_path, 'add', '.')
+        git(tmp_path, 'commit', '-m', 'add running lane')
+        live_main = git(tmp_path, 'rev-parse', 'HEAD')
+        git(tmp_path, 'update-ref', 'refs/remotes/origin/main', live_main)
+        git(tmp_path, 'checkout', '--detach', before)
+        probe = RecordingRemote(tmp_path)
+        probe.live_main = live_main
+
+        assert run(tmp_path, 123, probe=probe) == 1
+        assert 'selected plan already belongs to active lane releases/17/briefs/lane.md' in capsys.readouterr().out
     def test_dev_only_and_task_outcome_repository_context(self):
         folder = fixture(tmp_path)
         (folder / 'plan.md').write_text('**Status:** queued\n**Run route:** astrid-dev-only\n')
