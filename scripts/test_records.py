@@ -75,6 +75,17 @@ class MarkdownRecordTests(unittest.TestCase):
                 self.assertEqual(len(errors), 1, errors)
                 self.assertIn("affirmative authorization", errors[0])
 
+    def test_complete_run_start_rejects_explicit_refusal_sentences(self):
+        for go in ('The owner says “Do not start this run.”',
+                   "I have not authorized this run."):
+            with self.subTest(go=go):
+                declaration = "**Run start:** owner-authorized.\n" + "\n".join(
+                    f"- **{label}:** {go if label == 'Go' else 'recorded value'}"
+                    for label in RUN_START_FIELDS)
+                errors = run_start_errors(declaration, "plans/01-x/inputs.md", require_authorized=True)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("affirmative authorization", errors[0])
+
     def test_strict_run_start_rejects_template_and_refusal_but_accepts_restrictions(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/project/inputs.md").read_text(encoding="utf-8")
