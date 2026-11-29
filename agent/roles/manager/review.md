@@ -33,7 +33,7 @@ This is the one home for how a plan's reviews run. The [plan workstream](../../s
 
 ## Steps
 
-1. **Start a round** when the review row's dependencies are merged. Fill in the brief below and send it as the reviewer's first message.
+1. **Start a round** when the review row's dependencies are merged. Fill in the brief below (its round limit is the plan's `inputs.md` Review rounds line) and send it as the reviewer's first message.
 2. **The reviewer compares the end state with what was promised.** It reads the plan's outcome and Completion, then each executed task's claim and evidence, then the diff from base to head. It looks for what the tasks missed:
    - a Completion item or task claim the code does not meet;
    - a test weakened, deleted or skipped, or an assertion changed without its card saying so;
