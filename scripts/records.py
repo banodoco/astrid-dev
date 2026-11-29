@@ -603,6 +603,33 @@ RUN_START_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
                     "Advisor", "Check-ins")
 
 
+def _go_has_refusal(value: str, path: str) -> bool:
+    selected = re.search(r"(?:^|/)plans/(\d+)-", path, re.I)
+    selected_number = int(selected.group(1)) if selected else None
+
+    def ignore_unrelated_plan_clause(match):
+        targets = [int(number) for number in re.findall(
+            r"\bPlan\s+(\d+)\b", match.group("tail"), re.I)]
+        # Only excuse a single, unambiguous restriction naming another plan.
+        if (selected_number is not None and int(match.group("number")) != selected_number
+                and not targets):
+            return "permission recorded"
+        return match.group(0)
+
+    value = re.sub(
+        r"\bdo not (?:start|run|launch)\s+Plan\s+(?P<number>\d+)\b(?P<tail>[^.!?;\n]*)",
+        ignore_unrelated_plan_clause, value, flags=re.I)
+    return bool(re.search(
+        r"(?:\b(?:pending|tbd|todo|none|no[- ]go|awaiting authorization)\b"
+        r"|\bno run (?:is )?authorized\b|\brun (?:is )?not (?:yet )?authorized\b"
+        r"|^\s*not (?:yet )?authorized\b|^\s*no[.!]?(?:\s|$)"
+        r"|\bdo not (?:start|run|launch)\b"
+        r"|\bnot (?:yet )?authorized (?:this|the) run\b"
+        r"|\bnot authorized to (?:start|run|launch)\b"
+        r"|\b(?:refus(?:e|ed|es)|den(?:y|ied|ies)|declin(?:e|ed|es))\b[^.\n]*(?:permission to start|run|launch|start)\b"
+        r"|[\"“‘']\s*no[.!]?\s*[\"”’'])", value, re.I))
+
+
 def run_start_errors(text: str, path: str, *, require_authorized: bool = False) -> list[str]:
     """Validate Run start shape; launch callers can additionally reject the Pending sentinel."""
     starts = [line for line in text.splitlines() if line.startswith("**Run start:**")]
@@ -675,22 +702,7 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
         elif require_authorized and (re.search(r"(?<![\w/])<(?!https?://|mailto:)[^<>]+>", matches[0], re.I) or
                 matches[0].strip().casefold().startswith(template_fields[label].casefold())):
             errors.append(f"**Run start:** **{label}:** still holds template instructions or a placeholder")
-        elif label == "Go" and re.search(
-                r"(?:\b(?:pending|tbd|todo|none|no[- ]go|awaiting authorization)\b"
-                r"|\bno run (?:is )?authorized\b|\brun (?:is )?not (?:yet )?authorized\b"
-                r"|^\s*not (?:yet )?authorized\b|^\s*no[.!]?(?:\s|$)"
-                r"|\bdo not (?:start|run|launch)\b"
-                r"|\bnot (?:yet )?authorized (?:this|the) run\b"
-                r"|\bnot authorized to (?:start|run|launch)\b"
-                r"|\b(?:refus(?:e|ed|es)|den(?:y|ied|ies)|declin(?:e|ed|es))\b[^.\n]*(?:permission to start|run|launch|start)\b"
-                r"|[\"“‘']\s*no[.!]?\s*[\"”’'])",
-                re.sub(
-                    r"\bdo not (?:start|run|launch)\s+Plan\s+(\d+)\b",
-                    lambda match: ("permission recorded" if
-                                   (selected_plan := re.search(r"(?:^|/)plans/(\d+)-", path, re.I))
-                                   and match.group(1) != selected_plan.group(1)
-                                   else "do not start"),
-                    matches[0], flags=re.I), re.I):
+        elif label == "Go" and _go_has_refusal(matches[0], path):
             errors.append("**Run start:** **Go:** must record the owner's affirmative authorization")
     return errors
 

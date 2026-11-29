@@ -342,6 +342,15 @@ class TestRunCases(_TestCase):
         result, output = invoke(tmp_path, 110, capsys)
         assert result == 1
         assert "must record the owner's affirmative authorization" in output
+        for refusal in ("Do not start Plan 0110.",
+                        "Do not start Plan 111 or Plan 110.",
+                        "Do not start this run."):
+            with self.subTest(refusal=refusal):
+                update_inputs(tmp_path, tmp_path / "plans/110-example",
+                              declaration.replace("Do not start Plan 111", refusal.rstrip(".")))
+                result, output = invoke(tmp_path, 110, capsys)
+                assert result == 1
+                assert "must record the owner's affirmative authorization" in output
     def test_check_start_enforces_historical_unchanged_declaration(self):
         """The launch check validates the chosen record even though global checks skip old lines."""
         folder = put_plan(tmp_path, "111-example", "**Run start:** old unstructured record\n")
