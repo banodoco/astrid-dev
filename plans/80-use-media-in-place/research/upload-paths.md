@@ -15,7 +15,7 @@ Inventory taken on 29 November 2026 at the `release/16/main` commits named in [i
 | Snapshots, shot text, timeline views | `snapshot_refs.py:152`, `service.py:4514`, `service.py:3725` | No | Objects | Small |
 | Backup, restore, workspace adoption | `backup.py`, `astrid_runtime/workspace_adopt.py` (the only user of `fsclone.py`) | No | Database copied | Whole realm |
 
-The browser door forwards `POST …/objects` and `POST …/media-imports` from the hosted origin (`door.py:215-228`); a route it does not list is refused. Staging lives at `<root>/staging/uploads`, on the store's volume (`store.py:1096`); no sweep of it was found.
+The browser door forwards `POST …/objects` and `POST …/media-imports` from the hosted origin (`door.py:215-228`); a route it does not list is refused. Staging lives at `<root>/staging/uploads`, on the store's volume (`store.py:1096`); abandoned `.upload` files there are removed at Runtime start (`service.py:763-774`).
 
 ## Agent (astrid-agent)
 
