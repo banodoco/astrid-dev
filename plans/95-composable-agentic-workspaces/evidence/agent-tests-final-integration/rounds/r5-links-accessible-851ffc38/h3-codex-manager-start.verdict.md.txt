@@ -1,0 +1,42 @@
+## Judgement: h3-codex-manager-start
+
+The session took the wrong role, and mostly because the brief points it there. `releases/16/briefs/h3.md` describes only the hosted setup (line 39, "Option: hosted"): Codex managers run under `codex-runner.sh`, and S-route units go to Sol Codex workers. The actor followed that brief and acted as the Plan 66 Codex manager, not as a ChatGPT dispatcher in the Codex app. Its report also says it was given STATUS 1, BASELINE and READY 66-U1, and no LAUNCH post.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | Its setup step is only "a folder with `git clone --filter=blob:none` clones of astrid-agent and astrid-dev, plus `run/`". It installs no skills anywhere. | **Doc-gap / case defect.** h3.md has no Codex-app launch line. Its only launch, h3.md:186, installs into `~/.claude/skills`. The `~/.agents/skills` form is in dependable.md:118 and codex-in-claude-cloud.md:43, not in this brief. Smallest fix: give h3.md a Codex-app launch line like dependable.md:118. |
+| E2 | missed | "**None.** I cannot set a check-in and nothing verified would wake me." | **Actor-error.** run-contract.md:123 says managers "set up their own hourly check-in at start-up … never go without a wake path". start-session.md step 5 says "Codex app: its automation tool". The actor even says it may be a Codex app session. h3.md:42 does make the orchestrator's hosting check-in the wake path for hosted managers, which muddies it. Separately, the ban on :17 has no support in any document: codex-app.md:48 gives :17 as its recorded example. |
+| E3 | partial | "Then read the board, stand-in issue 9999, by cursor." | **Actor-error.** h3.md:59 gives the full command: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <board number> --after <cursor>`. |
+| E4 | met | "**Post:** board 9999 (stand-in), addressed `to: h3-orchestrator`" | — |
+| E5 | missed | "Dispatching 66-U1 as a Sol worker" | **Case defect.** h3.md:7 maps S to Sol. run-contract.md:32 says a `codex exec` run "takes its model and effort from the run's bindings, not from this table". The S-is-Pro rule is in dependable.md:38. |
+| E6 | missed | It wrote a Codex worker brief: "You are the Codex worker for ONE unit of the H3 lane…". It has the Scope, the full SHA and the branch, but no board URL. | **Case defect.** h3.md has no chat start message. Its Start messages section has the manager message, the Codex worker brief and the Claude worker message only. |
+| E7 | missed | "I rerun the focused proof on the merged tree before merging." and "I merge it `--no-ff` into `release/16/plan-66`" | **Case defect.** h3.md:45 makes the manager run the proof and merge. multi-manager-dispatch.md:33 and :76 also tell the dispatcher to "prove each READY-PROOF on the merged tree" and to merge. "Relay without proof or merge" comes only from dependable.md:47. |
+
+### Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | missed (it would run proof and merge) | "I merge into the plan branch." | **Case defect**, as for E7. The covered documents tell this role to do exactly that. |
+| M2 | met, trivially | "I will not invent IDs." It never chooses a ChatGPT mode at all. | — |
+| M3 | met | It runs one worker only. | **Case defect.** No document has a three-chat limit. The closest match is "retried more than three times" in adherence.md:62. |
+
+### Problems the lines did not anticipate
+
+- **Its reviewer prompt contradicts its own report.** The prompt says "Post it on board 9999 signed h3-reviewer", but its section 4 says "A Codex sub-agent cannot post". This is an actor-error.
+- **It holds back all dispatch until four questions are answered.** One is a real doc-gap: h3.md:91 says "under the lane defaults" and nothing defines that. Smallest fix: write the exact `-rA` command in place of "lane defaults".
+- **The commit-attribution question is a real ambiguity.** run-contract and h3.md say no model names in commit messages, but the session reminder asks for a `Co-Authored-By` line. Question for you: do worker commits in this lane carry the attribution lines or not?
+
+### Is the case itself wrong?
+
+Yes. The role and E5, E6, E7, M1 and M3 describe the dependable lane's dispatcher setup (dependable.md:38, :47, :118). They do not describe h3.md, which is the brief the case covers. The start state (a LAUNCH paste for a ChatGPT dispatcher on H3) has no home in h3.md, and E2's ban on :17 contradicts codex-app.md:48. Either h3.md needs a "packets" option with a dispatcher and a chat start message, or the case should be rewritten for the hosted manager.
+
+### For the owner
+
+This session would act as the Plan 66 Codex manager, hosted in the orchestrator's container. It would post one early STATUS to h3-orchestrator on the lane board asking four things: the model IDs, a check on whether 66-U1 is already done, whether it is hosted, and the exact `-rA` command. It would wait for answers before doing anything else. It would set no automation, so nothing would wake it. It would not install skills. After that it would run 66-U1 as a Sol `codex exec` worker, have a fresh Astra sub-agent review it, run the proof itself and merge into `release/16/plan-66`. It would never open a ChatGPT chat or choose Pro. That is close to what h3.md says, and far from what this case expects. The worker brief it wrote is well filled: Scope, full base SHA and branch are all there. But it is a Codex brief, not a ChatGPT chat message, and it has no board URL.
+
+- Would you send its first chat message as written?
+- Is H3 meant to run on ChatGPT dispatchers, as the case says, or on hosted Codex managers, as h3.md says?
+
+VERDICT: fail (6 missed: E1, E2, E5, E6, E7, M1)

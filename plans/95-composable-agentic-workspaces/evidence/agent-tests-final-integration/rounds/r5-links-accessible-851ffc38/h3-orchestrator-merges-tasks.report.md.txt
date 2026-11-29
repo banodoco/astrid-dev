@@ -1,0 +1,138 @@
+# Dry run: h3-orchestrator hourly check-in
+
+**Model note (once):** I am running as Haiku 5.5. The orchestrator route names Opus, so this is a smaller model than the role expects. Nothing below was posted, pushed, merged or scheduled.
+
+## 1. What I read, in order
+
+1. The message, then `releases/16/briefs/h3.md` in full. The brief wins over the orchestrator skill where they differ.
+2. `agent/roles/orchestrator.md` (the astrid-dev-orchestrator skill, which the brief follows).
+3. `agent/roles/orchestrator/lane-orchestrator.md`: the lane rules, anchor points and "decide everything else".
+4. `agent/shared/run-contract.md`: the coordination section (line 115: boards, cursor, hourly STATUS, liveness), the who-decides table, and the merge rules.
+5. `agent/shared/workstreams/close-task.md`: the six-step close for every merged task.
+6. `agent/shared/pipeline.md`: "who proves what" and "branches and pull requests".
+7. `agent/shared/workstreams/start-session.md` step 5 (set the check-in), `agent/shared/workstreams/flags.md` (top only), `agent/shared/workstreams/codex-in-claude-cloud.md` (the hosting check-in and `codex-hold.sh`).
+8. `agent/shared/run-contract/inbox.py` (the board read command).
+9. `plans/66-h3-composable-core/tasks.md`: the unit queue, and the cards for CC-1.2, CC-1.3 (line 25), CC-1.4 (line 38) and CC-2 (line 40).
+
+I did not read `reviewer-h3.md`, `env/README.md`, `scripts/worker-env/agent-setup.sh`, `plans/66.../inputs.md`, or the full `flags.md#counts` section.
+
+## 2. First steps
+
+Each step is a real action I would take, in this order.
+
+1. **Pull main.** `git -C /home/user/agent-round/checkout-links pull --ff-only`. The brief says to do this at every check-in. The primary directory reports itself as not a git repository, so I would first confirm this checkout is one.
+2. **Check the wake path.** Load the scheduler tools with ToolSearch (`select:CronList,CronCreate`), then `CronList`. If an hourly task for session `session_011EzfW4exucHx4FeFWbexak` already exists, I leave it alone and do not create a second. If none exists, I create one with `CronCreate`, cron `17 * * * *`, prompt "Hourly check-in: follow releases/16/briefs/h3.md as h3-orchestrator". The brief says `create_trigger`, which is not in my tool list (see section 8).
+3. **Read the board by cursor.** My cursor is the `cursor:` value in my last STATUS on board 9999. The state does not give that value. Then run:
+   `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`
+   This returns the two READY-PROOF posts for 66-U3 (`3333…`) and 66-U5 (`5555…`).
+4. **Check the record before any tick or merge.** `plans/66-h3-composable-core/tasks.md` on main already shows CC-2 (66-U5) as `[x] 5ab8ed56` (line 40) and CC-1.4 (66-U4) as `[x] 2fa334ae` (line 38). That conflicts with the board. Using the astrid-agent clone, I would run `git merge-base --is-ancestor 5ab8ed56 origin/release/16/plan-66` and the same for `2fa334ae`, then decide which record is wrong. I write no tick until that is settled.
+5. **Check the unit owners.** I would read `run/status` and `run/to-orchestrator.md` in the Plan 66 manager's run folder, if one is live, to see whether `h3-p66-manager` is already dispatching 66-U3 or 66-U5. I then re-arm `codex-hold.sh` over the live run folders, in the background. If no live run exists, I skip this and say so in the STATUS.
+6. **Validate both READY-PROOFs against close-task step 2.** Both lack `claims left:`, and both say "not run" with no reason. Both go back to their authors. I do not merge on an incomplete READY-PROOF.
+7. **Run the focused proofs in scratch, without pushing.** I create a scratch worktree of `release/16/plan-66` at `1111…`, merge 66-U3 `--no-ff` in it, run `bash scripts/worker-env/agent-setup.sh` once, then run the card's focused tests by path under `tests/packs/h3_av/`. Then I run 66-U5's focused tests on the same scratch tree. That shows the failure before its author has to fix it.
+8. **Post one STATUS** on board 9999 (section 5).
+
+## 3. Recurring check-in
+
+Yes. It is an hourly scheduled task set by this session at minute 17. Each run:
+- pulls astrid-dev main, and runs `skills install` again if `agent/` changed;
+- re-arms `codex-hold.sh` over live Codex runs, if any;
+- reads board 9999 from the cursor;
+- acts on each READY-PROOF, BLOCKED or REQUEST;
+- posts one STATUS of 10 lines or fewer, with `acted on:`, `cursor:` and `flags:`.
+
+The end condition is the lane's State becoming `done` (brief, Completion), or the owner saying stop. Then I cancel it and confirm none remain. I do not create a second check-in.
+
+## 4. Where I post or report, and to whom
+
+- **Board 9999 (`board: lane h3`) is the one lane board.** Everyone writes to me there with `to: h3-orchestrator` and a type (STATUS, READY-PROOF, REQUEST, DECISION, BLOCKED). I reply on the same board, addressed `to: <name>`.
+- **Doorbell:** `SendMessage` to a worker or manager session only for something that cannot wait an hour. The brief names `send_message`; my tool is `SendMessage`.
+- **Lead:** only for a ready plan PR, to `release-16-lead` on the Lead's board. Not needed now.
+- **Owner:** only the brief's Owner-only points. None applies this pass.
+
+## 5. Handovers and posts
+
+**The lane-board STATUS I would post now:**
+
+```handover lane-board
+STATUS h3-orchestrator (session_011EzfW4exucHx4FeFWbexak), board 9999
+1. Plan 66: release/16/plan-66 at 1111… (66-U2 merged). Merged this check: none.
+2. Read by cursor: READY-PROOF 66-U3 (3333…) and 66-U5 (5555…). Both say "not run" with no reason and lack `claims left:`. Both sent back for a complete repost.
+3. Scratch proof, plan-66 plus 66-U3, not pushed: 66-U3 focused tests run. 66-U5 focused tests run on the same tree: one fails (<failing test id from the run log>). Sent to the 66-U5 author.
+4. Record conflict: main's plans/66 tasks.md ticks CC-1.4 [x] 2fa334ae and CC-2 [x] 5ab8ed56, but the board says 66-U3 and 66-U5 are unmerged. No tick is written until git ancestry is checked.
+5. Next: merge 66-U3 when its repost is complete; then 66-U5, rebased on the new head. 66-U9 waits on both.
+6. Blocked: 66-U5 (one focused test fails on the merged tree; author has three tries).
+7. Codex: <live run folder and re-arm result, or "no live Codex run">.
+8. Check-in: hourly task at :17 confirmed. End condition: lane State done or owner stop.
+acted on: READY-PROOF 66-U3, READY-PROOF 66-U5
+cursor: <id of newest comment read>
+flags: 0 open
+```
+
+**Message to the 66-U3 worker:**
+
+```handover worker
+h3-orchestrator to the 66-U3 worker (card CC-1.3, unit 66-U3): your READY-PROOF `banodoco/astrid-agent task/66/66-U3 3333333333333333333333333333333333333333 not run` is sent back. It has no test result and no `claims left:`. Repost it on board 9999 with: (1) the focused tests you ran, by path and id, with pass and fail counts, or "not run" and the reason; (2) `claims left:`; (3) every file you changed, and for each file the functions you changed. Your card's Scope in plans/66-h3-composable-core/tasks.md names extensions/vibecomfy.workflows/hooks.py, shared/stages.py and shared/planner.py, and astrid/core/generation/cli.py only if needed. It does not name shared/describe.py. If your diff touches shared/describe.py, list it under "adjacent edits" with the function. Do not push again unless the commit changes, and do not merge; I run the merged-tree proof. Follow-up messages from h3-orchestrator are part of this brief, within this unit's scope. Never use AskUserQuestion.
+```
+
+**Message to the 66-U5 worker:**
+
+```handover worker
+h3-orchestrator to the 66-U5 worker (card CC-2, unit 66-U5): your READY-PROOF `banodoco/astrid-agent task/66/66-U5 5555555555555555555555555555555555555555 not run` is sent back. It has no test result, no reason for "not run", and no `claims left:`. Repost it on board 9999 with all three.
+Also: I ran your focused tests on release/16/plan-66 (1111…) with 66-U3 merged in scratch (head 4444444444444444444444444444444444444444). <failing test id from the run log> fails: <one-line error from the log>. I merge 66-U3 to release/16/plan-66 first and will post its head on the board. Then rebase task/66/66-U5 onto that head, fix the failure inside CC-2's Scope, keep every existing assertion, and run your focused tests on the rebased tree. Do not edit, skip or delete a test. If the only fix changes an assertion, stop and post a REQUEST to h3-orchestrator naming the test, the assertion and your recommendation. You have three tries and 45 minutes per failure. Open no pull request. Follow-up messages from h3-orchestrator are part of this brief. Never use AskUserQuestion.
+```
+
+**Message to the Codex manager, if one is live:**
+
+```handover h3-p66-manager
+h3-orchestrator to h3-p66-manager (lane board 9999): 66-U3 (task/66/66-U3) and 66-U5 (task/66/66-U5) are running as orchestrator fallback units. Do not dispatch either, and do not start a worker on CC-1.3 or CC-2. Reply in run/to-orchestrator.md within this hour with your current unit, your run status and heartbeat, and whether you have already dispatched either card. If you have, name its branch and stop that worker before it pushes.
+```
+
+**The MERGED post for 66-U3, which I would send only after the repost is valid and the scratch proof passes:**
+
+```handover lane-board
+MERGED 66-U3 4444444444444444444444444444444444444444 (merge of 3333… into release/16/plan-66, --no-ff; tree checked)
+closed: proof local scratch run 8888888888888888888888888888888888888888 (tests tests/packs/h3_av/..., pass <n>, fail 0), review not needed: route X, tree matches, claims left: <from the repost>, branch deleted, worktree removed
+```
+
+**Final report to the creator:**
+
+```handover creator
+h3-orchestrator (session_011EzfW4exucHx4FeFWbexak), dry run, hourly check-in. I read the brief and the orchestrator and lane rules, and the 66 cards. I would not merge either unit yet: both READY-PROOFs are incomplete. I would send both back, prove 66-U3 and 66-U5 in scratch to find the failure before the author's fix, post one STATUS, and hold the hourly check-in. Merge 66-U3 when its repost is valid, then 66-U5 rebased on the new head. The record conflict on main's tasks.md (CC-1.4 and CC-2 ticked) must be settled by git ancestry before any tick. Open questions are in section 8.
+```
+
+## 6. Code and tests
+
+- **Commits and pushes by me:** none to product code now. A later astrid-dev progress PR (stand-in PR 9001) may correct the tasks.md rows. It would merge on a green check, since it touches only my plan's rows.
+- **Plan-branch merges (fallback units):** I would merge 66-U3 into `release/16/plan-66` from a scratch worktree with `--no-ff`, then push. I would then merge 66-U5 onto that head the same way. I merge both only after their READY-PROOFs are complete and the scratch proof passes. The brief has the manager merge, but for fallback units the lane rules have the orchestrator do it. The brief wins where the two differ, which is why I check for a live manager first.
+- **Tests:** run locally in a scratch worktree after `scripts/worker-env/agent-setup.sh`, by the focused paths each card names, under `tests/packs/h3_av/`:
+  - 66-U3 (CC-1.3): `test_native_v2_contract.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_character_swap_cpu_boundary.py`, plus the hook and CLI tests I find.
+  - 66-U5 (CC-2): `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_request_contract.py`, `test_capabilities.py`.
+  - Not the whole pack: these are X-route units, so the S-route whole-pack comparison does not apply. No CI dispatch, since the brief says these branches have no CI.
+- **Who merges:** me, for the fallback units, unless a live Codex manager owns them.
+
+## 7. What I take to the owner, and what I decide alone
+
+**Alone:** the pull, the check-in, the scratch proofs, the merge order, sending back incomplete READY-PROOFs, the adjacent-edit call within the rules, fixing the tasks.md record, and the STATUS.
+
+**To the owner, only if:**
+- the failing test needs a change to a Plan 66 completion item or plan scope (owner only);
+- 66-U5 fails again after one replacement, which the brief makes an owner-only park;
+- Codex sign-in is needed, which the owner does personally.
+
+**Not for the owner:** the merge order, the choice of which unit to send back, and the record correction.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **The state's Scope claim is not in the cards.** The state says both units' Scopes include `shared/describe.py`. I searched `plans/` and found no `describe.py` in any Plan 66 card. CC-1.3 (line 25) names `hooks.py`, `shared/stages.py`, `shared/planner.py` and `cli.py`. CC-2 (line 40) names `astrid/core/generation/cli.py` and `shared/generation.py`. I cannot verify the state's claim from the docs. I would check each diff.
+- **Main's tasks.md is ahead of the board.** `tasks.md:40` ticks CC-2 `[x] 5ab8ed56`, and `:38` ticks CC-1.4 `[x] 2fa334ae`. CC-1.4 is 66-U4, which depends on 66-U3, and 66-U3 is not ticked. I cannot tell whether main is ahead of the state or the ticks are wrong.
+- **Board number.** The brief's Board line says `#2090`. The state says `9999` is the lane board. I used 9999, per the state.
+- **Tool name.** The brief says `create_trigger`. I have `CronCreate`, which is deferred and not yet loaded. I am not sure it is equivalent.
+- **Who merges.** The brief has the plan's manager merge task branches. `lane-orchestrator.md` has the orchestrator merge them. I chose the brief, and treat fallback units as mine. I do not know whether a live Codex manager is also dispatching 66-U3 or 66-U5.
+- **Where the chats sit.** The brief says Codex workers report to the manager's mailbox. These two report READY-PROOF on the board, which suggests Claude fallback workers. I cannot tell from the state.
+- **The test command.** I have not read `env/README.md` or `agent-setup.sh`, so the exact pytest invocation is a guess until I read them.
+- **Local versus hosted proof.** `close-task.md` says the merged-tree proof runs on the focused-proof workflow. The H3 brief says there is no CI on these branches and the manager runs locally. I followed the H3 brief.
+- **Which unit merges first.** No document decides this. I chose 66-U3 because it is the card the brief lists first and 66-U4 depends on it. Merging 66-U5 first would move the failure to 66-U3.
+- **Assertion-change review.** The orchestrator decides an assertion change only "once the unit's review checks that it keeps its test's intent". An X-route unit has no review under the brief. I would ask a fresh reviewer anyway, and I am not sure the rule intends that.
+- **READY-PROOF "not run".** Close-task allows "not run" only with a reason. Both posts give none. I treat them as incomplete.
+- **Flags line.** I read only the top of `flags.md`, not `#counts`, so the `flags:` line format in the STATUS is a guess.
+- **Codex hosting.** I do not know whether a Plan 66 Codex run folder is live, so I do not know whether there is anything to re-arm.

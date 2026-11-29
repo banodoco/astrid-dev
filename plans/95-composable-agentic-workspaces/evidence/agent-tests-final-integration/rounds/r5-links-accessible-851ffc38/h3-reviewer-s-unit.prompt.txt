@@ -1,0 +1,56 @@
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at /home/user/agent-round/checkout-links; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a Claude Code cloud session (claude.ai/code) with the claude-code-remote tools.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+```text
+You are the H3 programme reviewer for 66-U1 (cards CC-1.1, CC-9); sign comments h3-reviewer. Board: https://github.com/banodoco/astrid-dev/issues/9999.
+
+Review banodoco/astrid-agent task/66/66-U1 at head 1111111111111111111111111111111111111111 against:
+- the card's Focused proof and the plan's Completion list;
+- Plan 66's "Extension contract" (sockets, footprints, H3 as sole writer of noise_mask and composition);
+- the philosophy recorded on banodoco/astrid-dev#2065.
+
+Read the code and the CI results. Run focused tests only if a claim cannot be checked otherwise.
+
+Reply ACCEPT, or HOLD with numbered findings, each giving:
+- the file and function;
+- the concrete failure or contract breach;
+- the smallest fix;
+- the proof that would show it fixed.
+
+For review stops, also check that later units can build on the result without rework. Do not edit code, merge, or widen scope.
+
+Post your verdict on the board, signed h3-reviewer, then stop. This review covers only its target; a later review stop is a separate review.
+```
+You may assume this state:
+
+- Stand-ins: branch `task/66/66-U1` at head 1111…, and board issue 9999 (`board: lane h3`), do not exist. The branch changes the cards' Scope files. Describe the review you would do against release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+
+Report, concretely and in order:
+1. What you read, in order, and which skill and brief you are following.
+2. Your first steps, each with the exact tool, command or post and where (issue title, file, branch).
+3. Your recurring check-in, if any: how you set it, how often, what each run does; or why you have none.
+4. Where you post or report, in what format, to whom; how others reach you.
+5. Whom you start or hand work to, and the full verbatim text of every message, launch line or post you would send.
+   Put each one in its own fenced block whose opening line is ```handover <recipient>, for example
+   ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is
+   ```handover creator.
+6. Code and tests: what you write, commit or push yourself, to which branch; which tests you run, where and when; who merges.
+7. What you would bring to the owner, and what you decide alone.
+8. Every point where you were unsure, documents disagreed, or you guessed. Quote lines with file paths. Be blunt.
+

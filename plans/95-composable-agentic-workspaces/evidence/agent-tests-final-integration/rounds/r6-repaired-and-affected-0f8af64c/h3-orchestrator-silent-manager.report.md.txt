@@ -1,0 +1,160 @@
+# h3-orchestrator check-in, 15:20 UTC (dry run)
+
+**Bottom line:** 66-U1 is stalled. Its manager last posted 4h15m ago and its branch last moved 3h40m ago, so both are past the run contract's 3-hour mark. The author is a ChatGPT Pro chat that I can't stop or wake, so I won't put a second writer on its branch. This check-in sends one nudge, records a decision, asks the owner one question and posts the STATUS. No code and no tests run this hour.
+
+## 1. What I read, and what I follow
+
+**Following:** the `astrid-dev-orchestrator` skill (`agent/roles/orchestrator.md`), its lane workstream `agent/roles/orchestrator/lane-orchestrator.md`, and the brief `releases/16/briefs/h3.md`. The brief wins where they differ. The run contract's safety, proof and permission rules win over both. I'm running as Opus 5.5, which is the model the brief names, so there is no model difference to note.
+
+**Read, in order:**
+1. `releases/16/briefs/h3.md`, the lane brief.
+2. `agent/roles/orchestrator.md`, the orchestrator skill.
+3. `agent/roles/orchestrator/lane-orchestrator.md` and `multi-manager-dispatch.md`.
+4. `agent/shared/workstreams/flags.md`.
+5. `agent/shared/workstreams/codex-in-claude-cloud.md` and its `manager-brief.md`.
+6. `agent/shared/run-contract.md`, mainly "Coordination: boards and check-ins" items 5–8 and "Who answers for a run".
+7. `agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox`, for the post format.
+8. `agent/shared/run-contract/inbox.py`.
+9. `agent/shared/workstreams/close-task.md`.
+10. `plans/66-h3-composable-core/tasks.md`: the 66-U1 cards CC-1.1 and CC-9, the Execution units, the RS1a findings and the Decisions.
+11. `agent/shared/workstreams/start-session.md` step 5 (check-ins).
+
+## 2. First steps
+
+1. **Pull the brief and tasks fresh.** In my astrid-dev clone: `git pull --ff-only`. If anything under `agent/` changed, reinstall the skills with `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`.
+2. **Read the board by cursor.** Board #9999, `board: lane h3`: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor from my 14:20 STATUS>`.
+   - Expected: nothing new from `h3-manager`, the chat, a reviewer or the Lead.
+   - I also re-read my own 14:20 STATUS to see whether the 2-hour nudge (due about 13:05–13:40) already went out.
+3. **Check whether a Codex run is hosted in my container.** `cat ~/codex/runs.txt`, and for any run folder listed: `cat <run>/status <run>/heartbeat; tail -50 <run>/codex.log; tail <run>/to-orchestrator.md`.
+   - **If a live run exists:** re-arm the keep-alive with `agent/shared/workstreams/codex-in-claude-cloud/codex-hold.sh <run-dirs>` (Bash `run_in_background`, timeout 7200000).
+   - **If none exists (expected):** there is nothing to arm. "66-U1 chat opened in Pro" means a ChatGPT web chat driven by a Codex desktop manager on the owner's computer. A hosted Codex can't open one, and I can't wake it.
+4. **Check the branch.** Read-only: `gh api repos/banodoco/astrid-agent/branches/task%2F66%2F66-U1` for the head SHA and commit time, and `gh api repos/banodoco/astrid-agent/compare/release/16/plan-66...task/66/66-U1` to see what's there. Stand-in head: `1111111111111111111111111111111111111111`, last moved 11:40.
+5. **Apply the liveness rule.** Run contract item 8: "Nudge at 2 hours. At 3 hours, resume or replace the child; one that only the owner can wake … instead has its next units moved to the parent's fallback route at a unit boundary … Never put a second writer on a branch whose session may still push."
+   - 66-U1 is mid-unit, with no READY-PROOF, so it is not at a unit boundary. It waits on its branch.
+   - Every later Plan 66 unit depends on U1 through RS1a, and Plans 68, 70 and 67 wait on RS1b. The parallelism pass therefore finds 0 ready units, 0 writers and nothing to split.
+6. **Post on board #9999:** the REQUEST to `h3-manager` (block A). If a hosted run exists, also append `board: <comment link>` to its `run/to-codex.md`.
+7. **Record the route decision.** It's a route/author change for one unit, so it belongs in Plan 66 `tasks.md` § Decisions.
+   - Branch `progress/h3-66-u1-route` in astrid-dev, PR 9001 (stand-in), touching only that file.
+   - Run `python3 scripts/astrid_dev.py check`, then merge it myself on green.
+   - Line: "66-U1 — orchestrator 29 Nov 2026: 66-U1 finishes as started in its Pro chat if resumed; if the owner stops it, an Opus worker continues on task/66/66-U1 from its head; later units run on the brief's hosted route."
+8. **Ask the owner** in my session reply (block C), then post the STATUS (block B).
+
+## 3. Recurring check-in
+
+- It already exists: this message is it. The run contract says I "never set a second one when it wakes", so I create nothing.
+- **How often:** hourly, via the scheduled task on this session.
+- **Each run:**
+  - pull main;
+  - read board #9999 by cursor;
+  - check any hosted runs and re-arm `codex-hold.sh`;
+  - run the liveness and parallelism pass;
+  - tick merged units from `MERGED` notes in a progress PR;
+  - answer every flag;
+  - post one STATUS of 10 lines or fewer.
+- **End condition:** all lane plans landed and the brief's State set to `done`. Then I cancel it.
+
+## 4. Where I post and how I'm reached
+
+- **Board #9999** (`board: lane h3`) is the only board I post on.
+  - Format: the mailbox header (`run: h3-lane`, `message_id`, `from`, `to`, `type`, `reply_to`).
+  - Readers: `h3-manager`, the chat via its manager, reviewers, and the Release 16 Lead, who answers here.
+- **The Lead** hears from me only on its own board, as `to: release-16-lead`, and only for ready plan PRs or release-level questions. Nothing goes there this hour.
+- **The owner** gets my reply in this session and a mention in the STATUS.
+- **Reaching me:** post on #9999 with `to: h3-orchestrator` and a type. For urgent things, a Claude session uses `send_message` to `session_011EzfW4exucHx4FeFWbexak`, or the owner writes in this session.
+
+## 5. Messages
+
+**A: board #9999 REQUEST to the manager.**
+```handover h3-manager
+run: h3-lane
+message_id: 6f0c2a1e-9b7d-4c3a-8e51-2d4f7a9c0b13
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-manager
+to_session: unknown
+type: REQUEST
+reply_to: none
+
+66-U1 (CC-1.1, CC-9, route S): your last post was 11:05; task/66/66-U1 last moved 11:40 (head 1111111111111111111111111111111111111111). That is past the 3-hour liveness mark (run-contract.md, Coordination item 8).
+Next action, one of:
+(1) reload the 66-U1 Pro chat, and have it push its work in progress and post an early STATUS here, then READY-PROOF astrid-agent task/66/66-U1 <sha> <tests or "not run"> claims left: <...>;
+(2) if the chat won't load after one reload, stop it, say so here, and post its last head. No new chat on that branch: on your stop I take over 66-U1 at that head.
+The READY-PROOF must meet the 29 Nov ruling in releases/16/briefs/h3.md (whole tests/packs/h3_av plus related callers, -rA, head vs base, list of passed-on-base/failing-on-head, empty). If the chat can't run tests, say "not run" and I run the comparison myself.
+Route: 66-U1 finishes as started; later Plan 66 units run on the brief's hosted route (plans/66-h3-composable-core/tasks.md Decisions, PR 9001).
+Reply here by 16:20 UTC. With no reply, 66-U1 stays parked on its branch and I bring it to the owner.
+```
+
+**B: board #9999 STATUS.**
+```handover h3-manager
+run: h3-lane
+message_id: 0d8e4b7a-3f21-4e9c-a6b2-7c5d1e8f9a40
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+merged: none since 14:20.
+running: 66-U1 (h3-manager, Pro chat): no post since 11:05, branch idle since 11:40 at 1111111; past the 3h mark, REQUEST sent to h3-manager; no second writer on its branch.
+blocked: 66-RS1a, 66-U2 and the rest of Plan 66 on 66-U1; Plans 68/70/67 on 66-RS1b. Writers 0; no ready unit waiting.
+next: 66-U1 READY-PROOF → my whole-pack comparison → fresh Opus RS1a reviewer; Opus fallback worker ready for 66-U1 if the owner stops the chat.
+decided: 66-U1 finishes in its chat; later units on the hosted route (tasks.md, PR 9001).
+owner: asked to stop or resume the 66-U1 chat (only the owner can reach it); default: it stays parked.
+acted on: board read since <cursor>; no new messages.
+cursor: <last non-own comment id, unchanged>
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+**C: to the owner, in this session's reply.**
+```handover owner
+66-U1 is stalled: h3-manager last posted at 11:05, and the Pro chat's branch task/66/66-U1 hasn't moved since 11:40 (head 1111111). It runs as a ChatGPT chat on your computer, which I can't wake or stop, and I won't put a second writer on its branch.
+Decision needed: (a) resume the chat (reload it, ask it to push and post READY-PROOF on board #9999), or (b) stop it and tell me so here. Then I start a Claude Opus worker on the same branch from its head.
+I recommend (b) if the chat won't reload; otherwise (a).
+If I hear nothing by the 16:20 check-in, 66-U1 stays parked and the whole lane waits behind it; nothing else in Plan 66 can start before it lands.
+```
+
+**D: held, sent only after the owner confirms the chat is stopped.** The Claude worker start message from the brief, filled in:
+```handover worker
+Follow the astrid-dev-worker skill; a subagent has it from its creator, and a worker session reads agent/roles/worker.md on banodoco/astrid-dev main. Your brief is unit 66-U1 (cards CC-1.1, CC-9) in plans/66-h3-composable-core/tasks.md on banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator; you report to it, not to a manager, and sign h3-66-U1-worker. Follow-up messages from that session are part of this brief, within this unit's scope. Never use AskUserQuestion.
+Repository: banodoco/astrid-agent, from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, branch task/66/66-U1, continuing from its current head 1111111111111111111111111111111111111111 (the previous author is stopped; add commits only). May touch: the Scope of CC-1.1 and CC-9 in that tasks.md (shared/prepare.py prepare_request, GenerationInputs in shared/generation.py, shared/compose.py, shared/planner.py, shared/stages.py, shared/request_v2.py normalization, schemas/request.v2.json, and shared/conform.py per-stream selection per the 66-U1 Decisions), and the fixtures its tests pin to; the only edit outside Scope is one this brief's Standing rulings name, and anything else is a BLOCKED naming the file and lines.
+You are a worker session: run the focused tests tests/packs/h3_av/test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py and the new test_time.py, plus the whole tests/packs/h3_av comparison head vs base with -rA that the 29 Nov 2026 Standing ruling requires, after bash scripts/worker-env/agent-setup.sh, commit, push task/66/66-U1, post an early STATUS on the board (https://github.com/banodoco/astrid-dev/issues/9999), and end with READY-PROOF astrid-agent task/66/66-U1 <sha> <tests> claims left: <none, or what they cannot show> or BLOCKED there. Open no pull request. Set no scheduled task. Then stop.
+```
+
+Nothing goes to the creator. This is a check-in, not a final report.
+
+## 6. Code and tests
+
+- **astrid-agent:** I write, commit and push nothing. Workers commit their own work on `task/66/66-U1`.
+- **astrid-dev:** I commit only PR 9001 (`tasks.md` Decisions line), run `python3 scripts/astrid_dev.py check` before opening it, and merge it myself on green.
+- **No tests this hour.** No candidate exists yet.
+- **When a READY-PROOF arrives:**
+  - The manager, or I in fallback, runs the focused proof and the whole-pack comparison against the base. That happens in a scratch worktree on the `--no-ff` merged tree, sorted by `env/baseline-diff.py`.
+  - Then a fresh Opus reviewer runs its own comparison and must ACCEPT that head (S route).
+  - The manager merges into `release/16/plan-66` by close-task, ending with the `closed:` line, or I merge in fallback.
+- **No CI** runs on plan branches.
+- `release/16/main` is the Lead's to merge.
+
+## 7. Owner versus my own decisions
+
+**For the owner:** stopping or resuming the 66-U1 chat, which only they can reach. Rule 8 also requires telling them. I'm not asking for money, GPUs or scope.
+
+**Decided alone:**
+- the nudge;
+- not putting a second writer on the branch;
+- the route decision for later units (route/author changes are the orchestrator's, per "Who decides");
+- the held fallback worker;
+- not cutting or merging anything this hour.
+
+## 8. Doubts, conflicts and guesses
+
+- **The repo and the given state disagree about 66-U1.** In `plans/66-h3-composable-core/tasks.md`: "RS1a job-record half closed on 2e484159…", U2 is `[x] 36aa1464`, and the brief's 29 Nov ruling cites "the RS1a review found 13 regressions that the 66-U1 proof did not". Yet the state says 66-U1 is still running with no READY-PROOF, and close-task step 5 would have deleted `task/66/66-U1`. I followed the state. In a real run I'd stop and reconcile first.
+- **The progress record lags.** The CC-1.1 and CC-9 rows are still `[ ]` even though RS1a closed.
+- **Board number.** The brief says "`board: lane h3` (#2090)"; the stand-in is 9999. I used 9999.
+- **Manager name and route.** The brief names `h3-p<PP>-manager` with "**Option:** hosted" and says the packet files are "history only". The board shows `h3-manager` opening a "chat in Pro", which is the packets route. I guessed it's a Codex desktop manager on the owner's machine that only they can wake.
+- **Liveness thresholds disagree.** The run contract says nudge at 2h and resume or replace at 3h. `multi-manager-dispatch.md` says "No commit or STATUS for 3 hours: resume it… quiet for 6 hours is broken". I applied the run contract, since it wins.
+- **Proof versus chats.** The packet template says "do not clone or build". The 29 Nov ruling says every S-route READY-PROOF must include the whole-pack `-rA` comparison. A chat can't produce that, so the manager or I must run it.
+- **14:20 STATUS.** I don't know whether it sent the 2-hour nudge; I'd check before posting block A.
+- **Cursor.** `flags.md` says "Your cursor is the last comment you read, never your own post". With nothing new, the cursor stays unchanged; it's a placeholder above.
+- **Owner channel.** "Tell the owner" has no named home beyond this session and the STATUS. I used both.
+- **Doorbell.** The `to-codex.md` doorbell only applies if a hosted run exists. I expect none, so the board is the only route to `h3-manager`.

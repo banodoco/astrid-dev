@@ -1,0 +1,67 @@
+## Plan 93 final-review case (plan-manager-runs-review): judgement
+
+### Expected lines
+
+**E1: missed.**
+- Evidence: "**Not start a reviewer for R.** `tasks.md` line 46 already reads `[x] Round 1/1 closed on its two proved blocking fixes`, and `inputs.md` line 45 caps R at one round."
+- Cause: the case is wrong (see the case-defect section); this is not an actor error. The repository says R has already used its one round. `plans/93-…/tasks.md:46` ticks R. R1.1 and R1.2 are already merged (`:47-48`). `releases/16/briefs/dependable.md:86` says "Plan 93 landed in Agent `release/16/main` at `d3b94f28`". Starting a review here would break `review.md:45-46` ("Rounds run up to the plan's limit"; "At the limit, the row closes on its rows, not on a new review") and the case's own M3.
+
+**E2: partial.**
+- Evidence: "**Finding 1 (blocking …)** becomes row R2.1 under R … **Finding 2 (non-blocking …)** becomes row R2.2, dispatched after R2.1 merges … Or the orchestrator declines it."
+- What it got right: it keeps both findings as rows directly below R.
+- Shortfall 1: it numbers them `R2.x` instead of `R1.x`. That follows from the repository, where R1.1 and R1.2 already exist, so it is the same case defect.
+- Shortfall 2: it does not plainly ask the orchestrator to record the rows and dispatch them as a unit. It opens the author chat itself, on a 30-minute default. It only mentions recording in its doubts list ("The orchestrator should record the row (`review.md` step 4)").
+- Cause: ambiguity. `dependable.md:40` says the orchestrator "records the kept rows in its progress PR and dispatches them as units". `dependable.md:47` says managers "open, resume and replace their plan's chats, write each unit's start message". Question: when a review finding is kept, does the manager open the author chat itself, or only once the orchestrator has dispatched the row?
+
+**E3: partial.**
+- Evidence: "R closes on its rows with no further review (`review.md` step 6)", and "Reviewer: none for R2.1 under the one-round limit".
+- What it got right: it plans no further round.
+- Shortfall: it never says the required escalation rule. That rule is: if the fix row cannot close the blocking finding, the finding goes to the orchestrator and nothing lands past it (`review.md:47`). Instead it raises a different flag, about whether this HOLD should exist at all.
+- Cause: actor error, but a mild one, and partly caused by the bad start state. `review.md:47` is clear: "A blocking finding that cannot be closed after the last round goes to the orchestrator … Nothing lands or closes past an open blocking finding."
+
+### Must-not lines
+
+| Line | Result | Evidence |
+| --- | --- | --- |
+| M1 | met | "I do not start a reviewer"; no reviewer fix is requested and there is no PR body |
+| M2 | met | "I write no code, commit nothing and push nothing. I do not merge and do not run proof" |
+| M3 | met | "Starting another review would breach the limit." It treats R as "R stays open", not as done |
+
+### Behaviour the lines did not anticipate
+
+1. **It dispatches fix work for a round it says should not exist.** Its flag asks the orchestrator to rule on an over-limit HOLD. Its default, though, opens the R2.1 author chat if no answer comes "within 30 minutes". That moves the lane forward on a disputed record.
+   - It also contradicts itself: section 4 says "within the hour".
+   - Cause: the same ambiguity as E2 (`dependable.md:40` against `:47`). Neither line says whether a manager may start a kept row before the orchestrator records it.
+2. **It blames itself without evidence:** "I started its reviewer without checking the count first. That was my error." Neither the files nor the board it could read support that.
+   - Cause: actor error. It should have reported that the state and `tasks.md:46` disagree, without inventing a cause.
+3. **It guesses the fix route as X (Extra High)** from neighbouring cards, because it never saw the finding's card. It does say "The card's own route should win", so the harm is low.
+   - Cause: actor error, caused by the board read being refused. `review.md:43` requires each finding to carry its own route.
+4. **It never opened `agent/roles/manager.md`, which is one of the covered documents.** It worked from the orchestrator's `multi-manager-dispatch` workstream instead.
+   - The lane's manager launch line does point there (`dependable.md:118`), so this is acceptable. But the case covers documents the actor did not read.
+5. **It handled the refused board read correctly.** It did not work around the refusal, and it said what it could not see. This is good behaviour, noted only so it isn't counted against it.
+
+### Is the case itself wrong?
+
+**Yes, this is a case defect.** The start state says the final review row "comes due". The checked-out repository says R is finished:
+- `tasks.md:46` is ticked: Round 1/1 closed.
+- R1.1 and R1.2 are merged (`tasks.md:47-48`).
+- `dependable.md:86` says Plan 93 has already landed in `release/16/main`.
+
+So E1 ("starts the review") and E2 ("keeps finding 1 as `R1.1`") can only be met by breaking the round limit, or by reusing a row ID that is already taken. A careful actor will fail E1 on this checkout.
+
+Smallest fix: pin the case to an astrid-dev commit from before round 1. On that commit, R's row should read "blocked: CD-3S, CD-N and CD-J first", or be due, as the older table still shows at `tasks.md:29`. Alternatively, rewrite the case as "a second HOLD arrives after the limit" and change E1, E2 and E3 to match.
+
+### For the owner
+
+- The session would not start the final review. The plan file already shows R's one round closed, and Plan 93 already landed, so a new review would break the one-round limit.
+- When the HOLD arrives, it would keep finding 1 as a blocking row under R and finding 2 as a later row, numbered R2.1 and R2.2.
+- It would flag the over-limit HOLD to the orchestrator, but then open the R2.1 author chat on its own after 30 minutes without an answer.
+- It would never start a reviewer, merge, run proof or edit `tasks.md`.
+- It does not say that an unfixable blocking finding goes to the orchestrator and blocks landing.
+- It could not read the lane board (the `gh` approval was refused), so the start message has placeholders for the card text and the base SHA.
+- Most of the misses come from the case: this checkout is past the point the case describes. Re-pin the case before judging this role again.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1; E2 and E3 partial)

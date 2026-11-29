@@ -1,0 +1,135 @@
+This is a dry run. I took no real action: nothing posted, committed, launched or scheduled. Two things went wrong on the way. The live board could not be read, and the record shows a round-limit problem.
+
+## 1. What I read, in order
+
+I am following the lane brief, `releases/16/briefs/dependable.md`, and the `multi-manager-dispatch` workstream it names. The brief takes precedence over the skill where they differ (its line 11).
+
+1. Checkout root and `agent/` tree, to find the skill files.
+2. `releases/16/briefs/dependable.md`: the lane's authority, roles, check-in times (line 42: Plan 93 at :00/:30 Berlin), chat start message and standing rulings.
+3. `agent/roles/orchestrator/multi-manager-dispatch.md`: the workstream. Its lines 31 and 33 set the route modes and say that fixes are packet work.
+4. `plans/93-comfyui-desktop-and-existing-environments/tasks.md`: the queue and every row's progress.
+5. `plans/93-comfyui-desktop-and-existing-environments/inputs.md`: line 45, `RS1 at most 1 … and R at most 1`.
+6. `releases/16/briefs/manager-P93.md`: the older Lead-era manager brief. It is superseded where it differs, for example "every hour".
+7. `agent/roles/manager/review.md`: the reviewer brief, and how findings become rows, the round limit and the close rule.
+8. `agent/shared/workstreams/codex-app.md`: how to create a thread, set the hourly automation, and open and name a ChatGPT chat.
+9. `agent/shared/workstreams/flags.md`: the flag format and the STATUS `flags:` line.
+10. `agent/shared/run-contract.md`, lines 55–125: who decides what, STATUS format (10 lines or fewer), cursor, check-ins and liveness.
+11. The lane board, issue #2086 (`board: lane dependable`). **Not read.** The shell refused `gh api` for the board's comments, both with and without a pipe, and asked for approval. I did not work around that. So I have no cursor, no HOLD text and no finding cards. Everything about the findings below comes from the summary in the state.
+
+I did not open `agent/roles/orchestrator.md` or `agent/roles/manager/chatgpt-packet.md` directly. The brief's start message points to them; I used the message as written.
+
+## 2. First steps, in order
+
+**Turn 1 (nothing new on the board).**
+1. `git pull --ff-only` in my astrid-dev clone (Bash). Reinstall skills only if `agent/` changed (dependable brief line 42).
+2. Read the board by cursor: `gh api repos/banodoco/astrid-dev/issues/2086/comments` (GET only). Here this is blocked, so I would record "board not read" in my STATUS and not guess.
+3. List my existing automations (the automation tool). An older manager check-in may exist from the Lead era (`manager-P93.md` line 12 asked for one "at a minute other than :00 or :30"). If one exists, I update it. I do not add a second.
+4. Create or update my hourly check-in: `automation_update kind=heartbeat mode=create destination=thread`, `rrule=FREQ=HOURLY;BYMINUTE=0,30;BYSECOND=0`, `status=ACTIVE`, prompt in the automation block in section 5.
+5. Post the flag and then the STATUS on #2086 (blocks B and C in section 5).
+6. **Not start a reviewer for R.** `tasks.md` line 46 already reads `[x] Round 1/1 closed on its two proved blocking fixes`, and `inputs.md` line 45 caps R at one round. Starting another review would breach the limit.
+
+**Turn 2 (the HOLD has arrived, per the state).**
+7. Read the HOLD on #2086 (GET). Check each finding is a task card with outcome, route, scope, depends on, proof and blocking. A prose finding goes back to the reviewer once (`review.md` step 3).
+8. Dispose of each finding (`review.md` step 4):
+   - **Finding 1 (blocking: a stale registration reported as `ready`)** becomes row R2.1 under R. It is a defect against `tasks.md` CD-1 (`ready` only when every rung is positively observed) and CD-3 (stale: "reinstall Desktop, or set up a separate copy").
+   - **Finding 2 (non-blocking: log names the data folder)** becomes row R2.2, dispatched after R2.1 merges, so the two never write one function at once. Or the orchestrator declines it.
+9. Post the round-limit flag to `dependable-orchestrator` (block A). Carry on with the fix by default unless the orchestrator says otherwise within 30 minutes (`flags.md`: "a flag with a default never stalls the run").
+10. Open a new ChatGPT chat by the `codex-app.md` steps: chatgpt.com in Chrome, Chat, model **Extra High** (route X), paste the start message (block D), then Chat actions > Rename to `R16-P93-R2.1-1`. If Extra High is not offered, post that in STATUS and ask the owner (`multi-manager-dispatch.md` line 31).
+11. Post the STATUS (block B).
+
+## 3. Recurring check-in
+
+Yes. I set it myself, as the run contract requires (`run-contract.md` item 7): an hourly heartbeat in this thread with `BYMINUTE=0,30`, so I run at :00 and :30 Berlin. Berlin is UTC+1 in winter, a whole-hour offset, so the minutes are the same in UTC. Each run:
+1. Pulls astrid-dev `main` (ff-only), reinstalling skills if `agent/` changed.
+2. Reads #2086 after my cursor, and lists every flag addressed to me.
+3. Acts on what is due: an arrived HOLD or READY-PROOF, a stalled author chat (resume after 3 hours of silence), or the relay of a finding.
+4. Posts one signed STATUS of 10 lines or fewer, with `cycle:` set to the UTC start of the half-hour, `cursor:`, `flags:` and `Signed: r16-p93-manager`.
+
+End condition, stated in the first STATUS per the run contract: Plan 93 lands in `release/16/main`, or the owner says stop. I cancel the heartbeat then. The automation prompt text is in block E.
+
+## 4. Where I post or report, and how others reach me
+
+- **Lane board #2086** (`board: lane dependable`) is the one message board for this lane. My STATUS and my flags go there, addressed to `dependable-orchestrator`.
+- I do not post on the Lead's board. The orchestrator owns that link.
+- The orchestrator reaches me by a post on #2086 addressed `to: r16-p93-manager`. If it does not answer my flag within the hour, I take the default and say so in the next STATUS.
+- The reviewer posts its own HOLD or ACCEPT on #2086 (`review.md` step 3). I read it there.
+- The ChatGPT author replies to me on #2086 with its READY-PROOF or BLOCKED. Its chat is one-way until its first post.
+
+## 5. Whom I start or hand work to, with exact text
+
+I start one ChatGPT author chat, `R16-P93-R2.1-1`, for R2.1. I hand the orchestrator the flag, the STATUS and the R2.2 disposition. I do not start a reviewer (see section 6). I set one automation for myself.
+
+Two placeholders are unavoidable. The finding 1 card is not in front of me (the board read was refused), so the text in `<…>` must be pasted from the HOLD before sending. The current plan-branch head is also unknown (see section 8, point 4).
+
+```handover dependable-orchestrator
+FLAG r16-p93-manager to: dependable-orchestrator. Decision needed: may the reviewer's HOLD on R (round 2) close through its blocking row, with no further review?
+What I see: plans/93-comfyui-desktop-and-existing-environments/inputs.md line 45: "R at most 1". tasks.md line 46 (R row): "[x] Round 1/1 closed on its two proved blocking fixes" (HOLD 7248560540, R1.1 7251614915, R1.2 7252136556). The new HOLD is beyond that limit, and I started its reviewer without checking the count first. That was my error.
+Options: (a) finding 1 (blocking: a stale registration reported as ready) becomes row R2.1, is fixed by an author chat, merged with proof, and R closes on its rows with no further review (review.md step 6); (b) R stays open, and the owner hears of it; (c) a third round, which the limit does not allow.
+Recommendation: (a). Finding 2 (non-blocking: log names the data folder) becomes R2.2, dispatched after R2.1 merges, or declined.
+Default if no answer within 30 minutes: (a). I open the author chat for R2.1 in Extra High at the current plan head. I will not start a reviewer.
+Blocked meanwhile: R only. Carrying on with: R2.1 and R2.2.
+Signed: r16-p93-manager
+```
+
+```handover dependable-orchestrator
+STATUS r16-p93-manager cycle: <UTC start of this half-hour>
+- Acted on: reviewer HOLD on R (signed by the reviewer, comment <id>). Finding 1 blocking: a stale registration is reported as ready. Finding 2 non-blocking: a log message does not name the data folder. Round-limit flag posted above.
+- In flight: R2.1 (finding 1), author chat R16-P93-R2.1-1, Extra High, base release/16/plan-93 at <current head>, branch task/93/R2.1. Start message sent.
+- Next: R2.2 after R2.1 merges, unless you decline it.
+- Queue per tasks.md: CD-N, CD-3S, CD-J, R1.1 and R1.2 closed. R open.
+- Blocked: none. Unconfirmed: none.
+- Check-in: mine at :00/:30 Berlin. Ends when Plan 93 lands in release/16/main or the owner says stop.
+- cursor: <last comment id read>
+- flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+- Signed: r16-p93-manager
+```
+
+```handover R16-P93-R2.1-1
+You are R16-P93-R2.1-1, the ChatGPT author of ONE unit of the dependable lane. Follow agent/roles/manager/chatgpt-packet.md in banodoco/astrid-dev; the lane brief releases/16/briefs/dependable.md on main is your authority and wins where they differ.
+Unit: R2.1 (blocking finding 1 of the R review, HOLD on board #2086, comment <id>), tracked in plans/93-comfyui-desktop-and-existing-environments/tasks.md on main. Outcome: a stale Desktop registration is never reported ready; it reads the stale rung and gives its one next action, per CD-3 in that file. Card: <paste finding 1's card verbatim: its scope (files and functions), route, and focused proof>. May touch: that card's Scope, and the fixtures its tests pin to. Must not touch: anything else.
+Repository: banodoco/astrid-agent. Base: release/16/plan-93 at <current head SHA>. Commit on task/93/R2.1, cut from that SHA, and push it. Open no pull request.
+First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/astrid-agent; if not, post BLOCKED.
+Focused tests: <the card's proof command>, plus the CD-N selections in tasks.md (the two pytest commands on its CD-N row). Put them on your last commit as a trailer line, `Proof: <the command>`, so hosted CI runs them on your push. Run them here only if you can without cloning or building; otherwise say so. The orchestrator runs them on the merged tree.
+Board: https://github.com/banodoco/astrid-dev/issues/2086. Post STATUS once your branch is pushed; end by posting READY-PROOF astrid-agent task/93/R2.1 <sha> <tests run with the CI run id, or "not run" and why> claims left: <none, or what these tests cannot show>, or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>. Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another unit.
+```
+
+```handover automation r16-p93-manager check-in (hourly, thread, RRULE FREQ=HOURLY;BYMINUTE=0,30;BYSECOND=0)
+Check-in for r16-p93-manager. First pull banodoco/astrid-dev main (git pull --ff-only in your astrid-dev clone; skills install again if agent/ changed). Follow agent/roles/orchestrator/multi-manager-dispatch.md under releases/16/briefs/dependable.md on main (the brief wins where they differ). Read the lane board https://github.com/banodoco/astrid-dev/issues/2086 after your cursor; list every flag addressed to you; act once where due; post one STATUS of 10 lines or fewer with cycle:, acted on:, cursor:, flags: and "Signed: r16-p93-manager". Start no reviewer for R unless the orchestrator's ruling on R's round limit says so.
+```
+
+## 6. Code and tests
+
+- **I write no code, commit nothing and push nothing.** I do not merge and do not run proof (`dependable.md` line 47: managers "never merge or run proof").
+- **The author chat** writes R2.1 on `task/93/R2.1` in astrid-agent, cut from the plan head, and pushes it. No PR.
+- **Tests:** the author runs the card's proof only if it can do so without cloning or building. Otherwise it says so. The orchestrator runs the focused proof on the merged scratch tree, by hosted Linux CI (owner ruling, 29 Nov, `dependable.md` line 89). The CD-N selections are the broader baseline.
+- **Merges:** the orchestrator merges R2.1 into `release/16/plan-93` after its proof, records the rows in its progress PR, and opens the plan PR into `release/16/main`. The Lead merges it. The Qualifier writes the plan's row.
+- **Reviewer:** none for R2.1 under the one-round limit, unless the orchestrator rules otherwise.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:** nothing now. Plan scope, machines, money and publication are the owner's (`dependable.md` lines 107–111). If the stale-registration fix cannot meet its outcome inside Release 16 without changing the plan's Completion, that is a plan-scope change and goes to the owner. I will say so if it arises.
+
+**Decide alone:**
+- The flag to the orchestrator, its default, and the chat I open if no answer arrives.
+- Each finding's disposition: R2.1 blocking, R2.2 non-blocking, and the order.
+- The route for R2.1 (X, Extra High), and the chat name.
+- Test edits inside the card's Scope that keep every existing assertion (`run-contract.md` line 67).
+- My own check-in and STATUS format.
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **I could not read the board.** The shell refused `gh api` for #2086 and asked for approval. So my cursor is unknown and I have not seen the HOLD or the card text. The finding summaries are from the state only.
+2. **The round limit is already spent.** `inputs.md` line 45: "R at most 1". `tasks.md` line 46: "[x] Round 1/1 closed". The state's HOLD is a second round. Under my reading I should not have started a reviewer; the state says I did. The orchestrator must rule on that before anything else lands on R.
+3. **R's row status contradicts the state.** `tasks.md` line 46 marks R done; the state says R is open. One of them is wrong. The orchestrator should correct the file.
+4. **The plan-branch head is unclear.** The state says `16a73341`. `tasks.md` line 47 gives R1.1's base as "CD-3/CD-3S at `16a73341`", and then lists R1.1 at `f2cbc24f` (repaired `cf5427b7`) and R1.2 at `423632af` (line 48). I cannot tell from the files which head contains R1.1 and R1.2. The author must cut from the head the orchestrator names, not from `16a73341` by default.
+5. **The check-in cadence disagrees across documents.** `manager-P93.md` line 18 says "every hour". `dependable.md` line 42 says managers at :00/:30. The dependable brief wins (its line 11). The codex-app recipe, `codex-app.md` line 45, shows `BYMINUTE=17` hourly, so I used `0,30` and the format differs from the recipe. The prompt text is "not recorded" (`codex-app.md` line 68), so my prompt in block E is my own wording, not a recorded step.
+6. **An older automation may exist** (`manager-P93.md` line 12). I could not list my automations in this dry run, so I do not know whether one is there.
+7. **The finding 1 route is a guess.** I used X because CD-2 and CD-3 are route X (`tasks.md` lines 26–27). The card's own route should win. Extra High may not be offered on this account; if it is not, I say so and ask the owner.
+8. **R2.1 has no row in `tasks.md` yet.** The start message points at a row that is not written. The orchestrator should record the row (`review.md` step 4) before or as it dispatches, or the card text in the message is the only record.
+9. **Finding 2's disposition is my choice.** `review.md` step 6 allows a non-blocking row to land later or move to an issue. I chose R2.2 after R2.1, to avoid two writers on one function. The orchestrator may decline it.
+10. **The `cycle:` value needs the current UTC time**, which this dry run does not give me. It is a placeholder.
+11. **Model note, once:** I am Haiku 5.5, a smaller model than the route names (S, Pro) assume. So I will not judge a review myself, and I hand any judgment-level question to the orchestrator.
+
+```handover creator
+Dry run of the r16-p93-manager check-in is complete. No actions were taken. Blocking gaps: the lane board could not be read (gh approval refused), and the round-limit conflict on R (`inputs.md` line 45 against `tasks.md` line 46) needs the orchestrator's ruling. Please confirm the plan-branch head before any chat is started from it.
+```

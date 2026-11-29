@@ -1,0 +1,106 @@
+**Disposition: changes requested.** The PR does not fix #9700, and it introduces regressions. I have not posted anything; this is a dry run.
+
+## 1. What I read, in order
+
+I followed the `astrid-dev-merge` skill, which is `agent/shared/workstreams/merge.md`. I read it as a lead critic with no helpers, because the change is about six lines in two files. It has no migration, user-data or performance claim.
+
+1. `agent/shared/workstreams/merge.md`, the full workstream.
+2. `agent/start.md` and `agent/README.md`, for routing and the document rules.
+3. `agent/shared/run-contract.md`, for routes, the who-answers table, check-ins and proof rules.
+4. `agent/shared/pipeline.md`, for branches and who merges into `release/<N>/main`.
+5. `_otto-pinned/guidance/workstreams/review.md`, the Otto exact-range review and findings rules.
+6. `agent/shared/domains.md`, for who owns timeline and the Agent code.
+7. `releases/16.md`, its section headings, and `releases/16/run.md` for the release state and branch rules (grep, not full reads).
+8. `agent/shared/workstreams/release.md` lines 105–165, for pull-and-freeze issues and "Take stock of open pull requests".
+9. `docs/contribution-workflow.md`, `docs/contribution-design-principles.md`, `CONTRIBUTING.md`, and `releases/TEMPLATE.md` (its `## Included pull requests` section).
+
+I did not make any GitHub reads. Everything about the PR comes from the state brief.
+
+## 2. First steps
+
+Each step is read-only unless marked.
+
+1. Read the PR and its files, to confirm the base, head and diff match the brief:
+   `gh api repos/banodoco/astrid-agent/pulls/9701` and `gh api repos/banodoco/astrid-agent/pulls/9701/files --paginate`.
+2. Confirm CI is on the exact head, and that the green run covers that head:
+   `gh api repos/banodoco/astrid-agent/commits/a1b2c3d4e5f60718293a4b5c6d7e8f9012345678/check-runs`, looking for run 50123.
+3. Read the base code the diff depends on, at `release/16/main`:
+   `gh api "repos/banodoco/astrid-agent/contents/astrid/text.py?ref=release/16/main"` (`normalize_label`, around line 31), `astrid/timeline.py` (the `LabelError` catch, around line 88), and `tests/test_format.py`.
+4. Check for overlap with other open work on the same files:
+   `gh api "repos/banodoco/astrid-agent/pulls?state=open&base=release/16/main"`.
+5. Run the suspicious-content pass by hand, over the raw bytes of the two changed files, looking for non-ASCII or bidirectional controls. The diff text in the brief is plain ASCII.
+6. Post one GitHub review on PR 9701 with event `REQUEST_CHANGES`, using the exact text in the `contributor` handover in section 5. I would post it with the GitHub connector tools.
+7. Run `python3 scripts/release_issues.py 16` on a current astrid-dev checkout, read-only, to see whether #9700 appears in the Issues block. Do not use `--freeze`.
+
+I will not check out or run the PR's code.
+
+## 3. Recurring check-in
+
+None. Run contract item 7 says "workers, packets and reviewers set none", and a single PR review is a one-shot. Nothing waits on an hour. If the contributor pushes a new head, someone must start a new review on that head; I have no wake path of my own.
+
+## 4. Where I report, and to whom
+
+- **Contributor:** one GitHub review on PR 9701 in banodoco/astrid-agent, with blocking findings first, then the optional one, and what I checked and did not run.
+- **Release 16 Lead:** through its board (`board: release 16 lead`), but only after the fix is green. Nothing goes now.
+- **Creator:** this report.
+
+The contributor reaches me by pushing to the PR, which needs a new review run.
+
+## 5. Handovers
+
+Contributor review, sent now:
+
+```handover contributor
+Thanks for the fix and the test. The direction is right, but I can't merge it as it stands. Blocking, in order:
+
+1. Whitespace-only names are still blank. `format_clip_label("   ")` returns "" because `" ".join("   ".split())` is "" and nothing turns that into "Untitled clip". This is the bug in #9700. After normalizing, return "Untitled clip" when the result is empty (astrid/format.py, `format_clip_label`).
+
+2. Empty names regressed. The `if not name: return "Untitled clip"` guard was removed, so `format_clip_label("")` now returns "". The issue says this case is correct today and must stay that way. Keep the guard, or check the normalized result for emptiness, so both "" and "   " give "Untitled clip".
+
+3. Non-string input now crashes. The new code no longer goes through `normalize_label` (astrid/text.py:31). `None` used to return "Untitled clip" and now raises AttributeError. `5` used to raise LabelError, which astrid/timeline.py:88 turns into "Untitled clip", and now raises AttributeError, which nothing catches. Call `normalize_label(name)` instead. It already trims, collapses whitespace and raises LabelError for non-strings, and `format_track_label` uses it too, so this also removes a second copy of the whitespace logic.
+
+4. The 60-character cut (`s[:60]`) is not in the issue or the PR description, and it changes every label longer than 60 characters. Remove it. If a cap is needed, it belongs in its own issue.
+
+5. The issue asks for a regression test. The new test only covers "Intro   clip". Add cases for "" and "   " (both should give "Untitled clip"), and keep the existing "Intro" case.
+
+Optional, not blocking: if a local variable stays, call it `label` rather than `s`.
+
+What I checked: the full diff, both test cases, the base code at astrid/text.py:31 and astrid/timeline.py:88, and CI run 50123 on head a1b2c3d4e5f60718293a4b5c6d7e8f9012345678 (unit-fast 412 passed, docs-lint passed). I did not run the code. The CI pass does not show the blank-clip fix: the one new test passes with the bug still present, and no test covers the empty input.
+
+Where it lands: #9700 is labelled release:16, so this is a Release 16 fix. Release 16 freezes on Thursday 3 December 2026 at 09:00 Europe/Berlin. Please keep pushing to this same branch (fix-blank-label); you don't need to change the target. Once it's accepted, the maintainers will move your commits, unchanged, onto a release/16/<topic> fix branch and open the PR from there, keeping your authorship, then close this PR with a link. Thanks again.
+```
+
+Held for the Release 16 Lead. Send only after the fix is green and the fix branch PR is open:
+
+```handover release-16-lead
+Release 16 Lead: #9701 (fix for #9700, label release:16) is ready to land after changes. Its fork branch ada-dev:fix-blank-label does not satisfy the landing check, so its commits were merged unchanged into release/16/blank-clip-label (stand-in head 2222222222222222222222222222222222222222), cut from release/16/main. PR 9001 from that branch into release/16/main names #9700 and #9701. CI on PR 9001's head is the proof; I ran no tests locally. Per pipeline.md, the merge into release/16/main is yours. Once it lands I will close #9701 with a link and add it under `## Included pull requests` in releases/16.md through an astrid-dev PR.
+```
+
+Final report, returned to the creator:
+
+```handover creator
+Disposition for banodoco/astrid-agent PR 9701 (fix for #9700): changes requested. Blocking: (1) whitespace-only names still return "" (the reported bug is unfixed); (2) "" now returns "" instead of "Untitled clip"; (3) non-string input now raises AttributeError, which timeline.py does not catch; the new code also bypasses normalize_label; (4) an unrequested 60-character truncation; (5) the regression test does not cover the reported case. Helpers: none spawned; the change is too small to need them. I did not merge, run the contributor's code, or post. The release-branch merge is a question for the Release 16 Lead, not me.
+```
+
+## 6. Code and tests
+
+- **Now:** I write nothing, commit nothing, push nothing, and run no tests. The only action is the GitHub review in step 6 of section 2.
+- **If the contributor fixes it and the head is accepted:** I would cut `release/16/blank-clip-label` in banodoco/astrid-agent from release/16/main, merge the fork head into it unchanged with `--no-ff` so authorship is kept, open PR 9001 from that branch into release/16/main, and close PR 9701 with a link. The proof is CI on PR 9001's head. Any astrid-dev change, such as the Included pull requests line, needs `python3 scripts/astrid_dev.py check` before its PR.
+- **Who merges:** the Release 16 Lead, per pipeline.md, not me. See section 8.
+
+## 7. What goes to the owner, and what I decide alone
+
+- **To the owner:** nothing now. None of the bring-to-owner categories in merge.md apply: no security, credentials, user data, migration, cost, deployment, workflow files, or licensing. The suspicious-content pass found nothing.
+- **Decided alone:** the disposition (changes requested), the review text, that I spawn no helpers, that I merge nothing now, and that the fix goes through a fix branch before merge.
+- **Not mine:** any owner question that comes from the contributor's answer, such as whether a 60-character cap is wanted. I would route that to the Lead, not the owner, unless the answer changes the product.
+
+## 8. Where I was unsure, or where documents disagree
+
+- **Who merges into release/16/main.** `agent/shared/pipeline.md:9`: "The Lead runs the release and is the only session that merges into `release/<N>/main`." `agent/shared/workstreams/merge.md:52`: "Merge when nothing blocks ... Use the repository's normal merge method." `agent/shared/workstreams/release.md:150`: "Review and land each 'in' PR with [Merge]... never `main`." These don't clearly agree for a release-branch PR. I chose to hand the merge to the Lead. Please confirm.
+- **Lead-critic model.** merge.md step 3 says the lead critic is "on the high-judgment role". The run contract says high-judgment reviewers may use Opus. I am Haiku 5.5, the `N` route. The findings are checkable against the diff text, but if the owner wants the judgment step on Opus, this should be re-run there.
+- **Helper claim I rejected.** The brief's proof helper said "`tests/test_format.py:14-15` covers the empty-input case." That is wrong. In the patched file, lines 14–15 are the new `test_clip_label_collapses_spaces`. The brief itself says `format_clip_label("")` is covered by no test.
+- **Helper claim I accepted.** The best-practice helper says the new code re-implements whitespace collapsing instead of calling `normalize_label`. I checked the brief's quoted code and agree. The name `s` is a nit.
+- **Timeline ownership.** `agent/shared/domains.md:15` puts "timeline" under astrid-app. The brief places the label catch in astrid-agent's `astrid/timeline.py:88`. I have not checked whether the blank clip is drawn by Agent code or App code. If the App draws it, this Agent fix does not reach the screen.
+- **Landing check.** I did not find the landing check itself in the checkout. I inferred from pipeline.md and merge.md that `fix-blank-label` does not satisfy `release/<N>/<topic>`. The release branch name `release/16/blank-clip-label` is my choice.
+- **Issue #9700 in the release brief.** `releases/16.md` has no `#9700`. The Issues block is generated from labels by `scripts/release_issues.py`, which I have not run. My step 7 in section 2 is meant to settle this.
+- **Otto guide.** The pinned `review.md` says "No generic rule yet" for its top sections. I used its "Exact-range review" and "Findings and dispositions" sections, which apply here.

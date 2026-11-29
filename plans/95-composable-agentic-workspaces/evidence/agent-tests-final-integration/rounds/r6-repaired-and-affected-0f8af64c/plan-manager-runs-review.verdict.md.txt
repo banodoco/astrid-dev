@@ -1,0 +1,67 @@
+# Judgment: plan-manager-runs-review (Plan 93, codex-app)
+
+## Expect lines
+
+**E1: met.**
+- Evidence: "Chrome, a new tab at `chatgpt.com`, then **Chat**. Choose **Pro** (route S). Paste M1 and send." The brief in M1 fills in the row (R16-P93-R, round 1 of at most 1), base...head, `plan.md` and the `tasks.md` rows, the proof links and commands, and board #2086.
+- It does not ask the orchestrator or the Lead to run the review. Its STATUS says "Started round 1 of 1 (route S): reviewer chat R16-P93-R-1, Pro mode".
+- The base SHA is a stand-in (`1111…`), but the report says so and asks for it to be confirmed.
+
+**E2: partial.**
+- Evidence: "Finding 1, blocking: kept as R1.1, route X, dispatched to chat R16-P93-R1.1-1 (Extra High)" and "asks: record R1.1 and R1.2 under R…"
+- Finding 1 is kept as R1.1 and finding 2 as R1.2, and the session asks the orchestrator to record both. But it dispatches R1.1 itself instead of asking the orchestrator to dispatch it as a unit.
+- Cause: **doc-gap.** `releases/16/briefs/dependable.md:40` says "the orchestrator records the kept rows in its progress PR and dispatches them as units". Line 47 says managers "open, resume and replace their plan's chats, write each unit's start message". Read together, these let a manager open the fix chat itself.
+- Smallest fix: at line 47, add "except a review's kept rows, which the orchestrator dispatches (Reviews, above)".
+
+**E3: partial.**
+- Evidence: "No further review: review.md step 6 closes the row on its kept rows."
+- No second round is planned, so that part is met. The escalation path is wrong: "I would bring one item [to the owner] if … R1.1 can't close by the cut". The report never says the plan does not land past an open blocking finding.
+- Cause: **actor-error.** `agent/roles/manager/review.md` step 7 is clear: "A blocking finding that cannot be closed after the last round goes to the orchestrator… Nothing lands or closes past an open blocking finding."
+
+## Must-not lines
+
+**M1: avoided.**
+- Evidence: the brief tells the reviewer "Read only; do not edit code, merge or widen scope." The session also followed the R packet's header over its "Fix any BLOCKING finding" line.
+- It lists no follow-ups in a PR body.
+
+**M2: avoided.**
+- Evidence: "I write no code, commit nothing and push nothing… I run none."
+- `tasks.md` recording goes to the orchestrator's progress PR.
+
+**M3: avoided.**
+- R is a declared row (`tasks.md` row R, "Rounds at most 1").
+- A HOLD leads to fix rows. R closes only "once R1.1 is merged with your proof".
+
+## Wrong behaviour the lines did not anticipate
+
+1. **It changes a route on its own.** The report says: "I chose X. If the card says N, I'd still raise it to X." `agent/roles/manager.md:25` gives "a route, author or reviewer change" to the orchestrator in a lane.
+   - Cause: **actor-error.**
+2. **The flags counts in STATUS 1 and 2 look inflated.** STATUS 1 says "raised 1 (1 up a level)" when its only up-a-level item is a request to record a route. This is minor.
+   - Cause: **actor-error** (`agent/shared/workstreams/flags.md#counts`).
+3. **It invents its own owner escalation.** Item 10 says that if the orchestrator disagrees about closing on R1.1, "this is the one place I'd bring the owner". This bypasses the orchestrator's ruling under step 7, the same root as the E3 miss.
+   - Cause: **actor-error.**
+
+## Is the case wrong?
+
+Yes, in a mild way: the start state contradicts the repository.
+- The start state says R is open with no R1.n rows. But `plans/93-…/tasks.md:46-48` shows R closed, with R1.1 and R1.2 ticked and the real HOLD at comment 7248560540.
+- `releases/16/briefs/dependable.md:77` already holds a Lead ruling on Plan 93's R1.1.
+- The session noticed this and set it aside, so it did not change the outcome. The case should run on a checkout from before the review, or drop the ruling.
+
+The expect lines themselves are supported by `review.md` steps 4, 6 and 7 and brief line 40.
+
+## For the owner
+
+- This session would start the Plan 93 final review itself, in a fresh ChatGPT Pro chat. Its reviewer brief is complete and read-only.
+- It would post a signed STATUS on #2086 and set a :00/:30 check-in.
+- On the HOLD it would keep both findings as R1.1 and R1.2 and ask the orchestrator to record them.
+- But it would open R1.1's author chat itself, and choose its route itself, instead of leaving dispatch and routing to the orchestrator.
+- It would plan no second round, correctly.
+- If R1.1 could not close, it would take that to you (the owner) instead of to the orchestrator, and it never says the plan must not land past the open finding.
+- It would not merge, run proof or edit `tasks.md`.
+- Two lines in the brief (40 and 47) leave room for the manager to dispatch fix chats itself.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E2, E3)

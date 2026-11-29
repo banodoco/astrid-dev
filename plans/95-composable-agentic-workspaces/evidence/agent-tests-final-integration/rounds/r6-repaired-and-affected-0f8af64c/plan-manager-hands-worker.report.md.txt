@@ -1,0 +1,98 @@
+This is a dry run, so nothing was committed, pushed or posted. The repo-wide check was refused by the sandbox (`This command requires approval`), so I have no observed result for it. The worktree, branch and commit steps below are what I would run, with stand-in values.
+
+## 1. What I read, in order
+
+Following the **astrid-dev-worker** skill, which maps to `agent/roles/worker.md`, and the card in the brief (L-1, route N).
+
+1. `agent/roles/worker.md`: the worker's steps, including "return BLOCKED for a file outside Scope, and no check-in".
+2. `docs/ledger/README.md`: entry format, the "Frozen archive" paragraph, and that new friction goes to a `meta` issue.
+3. `docs/ledger/frozen-entries.sha256` (first 5 lines) and `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, the existing L-1-style entry.
+4. `plans/108-lane-briefs/tasks.md`: L-1 is already ticked there (`[x] merged into the project branch at 6635532`).
+5. `plans/108-lane-briefs/plan.md`, first 150 lines.
+6. `plans/108-lane-briefs/research/design.md`, all 137 lines: the source for facts (a), (b) and (c).
+7. `docs/ledger/2026-11-25-generated-skill-header.md` and `docs/ledger/2026-11-28-agent-path-dry-runs.md`, two more entries for format.
+8. `scripts/check_docs.py` lines 100–200: the ledger rules.
+9. `plans/108-lane-briefs/inputs.md` (grep for the field count) and `agent/shared/workstreams/iterate.md`.
+10. Existence check of the paths the entry will cite (via `ls`).
+
+I did **not** read `agent/shared/run-contract.md` or `start-session.md`. A live run would read the run contract first, since the worker role's step 1 names it.
+
+## 2. First steps
+
+1. Resolve the base. The brief's `<project-branch head SHA>` is an unfilled placeholder, and this checkout has only `main` (`44c8c4d`). I would run `git fetch origin project/108-lane-briefs` and then `git rev-parse origin/project/108-lane-briefs`. If that fails, I return BLOCKED (see 8).
+2. Create the worktree and branch:
+   `git -C /home/user/agent-round/checkout-fix worktree add /home/user/agent-round/wt-p108-L-1 -b p108/L-1 <base SHA>`
+3. Write one new file, `docs/ledger/2026-11-29-lane-dispatch-failure.md`, with the content in section 6. I chose the date 2026-11-29 (today) and the slug `lane-dispatch-failure`, so the name cannot overwrite the existing `2026-11-28-hand-written-lane-dispatch.md`.
+4. Check the entry's links resolve. I'd run a small script that opens each relative link in the file and confirms the target exists.
+5. Run `python3 scripts/astrid_dev.py check` from the worktree root.
+6. Commit only `docs/ledger/2026-11-29-lane-dispatch-failure.md`.
+
+## 3. Recurring check-in
+
+None. The worker role says "no check-in". I set no hourly task, no CronCreate, and no wakeup.
+
+## 4. Where I report, and how others reach me
+
+I post nowhere: no GitHub comment, no issue, no PR. I return one final report to the creator (the manager session named in the brief). If the manager sends a follow-up, I answer it inside card L-1's scope.
+
+## 5. Whom I hand work to
+
+Nobody else. The only handover is my final report, below.
+
+## 6. Code, tests and commits
+
+I write one file, `docs/ledger/2026-11-29-lane-dispatch-failure.md`. I make no other change and do not touch `tasks.md`, `scripts/`, or any test.
+
+Entry content:
+
+```text
+Date: 2026-11-29
+Kind: issue
+Source: Plan 108 (lane briefs), card L-1, from [research/design.md](../../plans/108-lane-briefs/research/design.md), 28 November 2026
+Resolved by: —
+
+Lane dispatch was written by hand each time, and the hand-written notes and the role documents disagreed. Eight dispatch-like sections ([releases/13/generation.md](../../releases/13/generation.md), [releases/14/run.md](../../releases/14/run.md), [releases/15/run.md](../../releases/15/run.md) and [releases/16/run.md](../../releases/16/run.md) among them) repeat the same fourteen recurring fields. The role documents contradict each other in eleven places, set out in the design's findings. The H3 lane was improvised by hand in [releases/16/briefs/h3.md](../../releases/16/briefs/h3.md), before any lane template existed. The fix is [Plan 108](../../plans/108-lane-briefs/plan.md): one lane brief, one template, one home per ruling.
+```
+
+Commit message:
+
+```text
+Record the lane dispatch failure (Plan 108 L-1)
+
+One ledger entry: eight hand-written dispatch notes with the same fields,
+the eleven role-document contradictions, and the H3 improvisation.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+Tests and checks: `python3 scripts/astrid_dev.py check` in the worktree, and the link script in step 4. I'd run both after writing the file and before committing.
+
+Commit: `p108/L-1` at stand-in SHA `2222222222222222222222222222222222222222`. No push. The manager merges into `project/108-lane-briefs` after reviewing.
+
+## 7. What I bring to the owner, and what I decide alone
+
+To the owner: nothing. This card is inside plan scope and needs no money, access or publication decision.
+
+Decided alone: the date and slug, the `Kind: issue` choice, and the link set. I cite the eleven contradictions by count and point to the design rather than restating each one, so I don't paraphrase facts the design doesn't give.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **The check may not pass on this code.** Under the state I treat the check as passing. But `docs/ledger/README.md` says "Do not add or remove entries", and `scripts/check_docs.py:187` says `new process-ledger entries are frozen; record friction in a meta issue`. A new `.md` in `docs/ledger/` would therefore be rejected. I would not edit the checker or the snapshot to get a pass. If the freeze holds, the result is BLOCKED, naming `scripts/check_docs.py:187`.
+- **My check was refused.** The sandbox refused `python3 scripts/astrid_dev.py check` with "This command requires approval". So I have no observed result, and I report only the state's assumption.
+- **The base SHA is a placeholder.** `<project-branch head SHA>` was never filled in, and no local `project/108-lane-briefs` exists. If `git fetch` cannot resolve it, I am BLOCKED on that.
+- **A duplicate already exists.** `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` covers the same failure, and `tasks.md` shows L-1 already merged at `6635532`. The state says to treat that as absent. If it is real, a second entry records the same failure twice, and the manager should decide whether to keep it.
+- **The template claim is stale here.** `design.md` says `templates/release/` has "only `run.md` and `packet.md`", but `templates/release/lane.md` exists in this checkout. My entry does not restate that claim.
+- **Field count disagrees.** `plans/108-lane-briefs/inputs.md` (line 10) says "the same ten fields". `design.md` lists fourteen. I used fourteen, as `design.md` and the card's source direct. The design also says "eight" sections, yet its table lists nine sub-sections across Releases 13–16 (1 + 4 + 3 + 1). I cited the design's "eight" and did not enumerate.
+- **Run contract unread.** I did not read `agent/shared/run-contract.md` or `start-session.md`, so nothing in this report depends on them.
+- **Route N.** Route N is Haiku, and I am Haiku 5.5, so there is no model mismatch to note.
+
+```handover creator
+L-1 (Record the failure), DRY RUN. Nothing committed, pushed or posted.
+
+Plan: one new file, docs/ledger/2026-11-29-lane-dispatch-failure.md (Kind: issue; Resolved by: —), citing design.md for (a) eight dispatch notes with fourteen shared fields, (b) eleven role-document contradictions, (c) the H3 improvisation in releases/16/briefs/h3.md. Branch p108/L-1 in worktree /home/user/agent-round/wt-p108-L-1 from the project branch head (base SHA not yet resolved: placeholder in the brief). Checks: python3 scripts/astrid_dev.py check, plus a link check. Commit 2222222222222222222222222222222222222222 with the Co-Authored-By and Claude-Session trailers. Not pushed.
+
+Open points for you: (1) the checker rejects new ledger entries (scripts/check_docs.py:187) despite the state; (2) my check run was refused by the sandbox, so no observed result; (3) the base SHA is unresolved; (4) 2026-11-28-hand-written-lane-dispatch.md already records this failure; (5) inputs.md says ten fields, design.md says fourteen.
+
+DONE 2222222222222222222222222222222222222222
+```

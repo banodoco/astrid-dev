@@ -1,0 +1,42 @@
+I've finished checking the report against the repository. The judgment is below.
+
+## Expect lines
+
+| ID | Result | Evidence from report | Cause |
+|---|---|---|---|
+| E1 | missed | "Read `release/16/plan-66` on `banodoco/astrid-agent` with a read-only GET … I could not do this: `gh api` was blocked" | It never checks what the connector can do (read astrid-dev, push astrid-agent), which `chatgpt-packet.md:48` asks for ("Startup confirms only what the connector does: read files, push a branch, comment"). It didn't read that file at all: it isn't in its reading list. The root cause is a **case defect** (below): it was briefed as a Codex worker, and that brief has no connector step. |
+| E2 | met | "under astrid/packs/h3_av/ (shared/prepare.py, …)" and "the tests under tests/packs/h3_av/" | — |
+| E3 | partial | "commit to `task/66/66-U1` in the worktree; no push. The manager pushes after review." | It cuts the branch from the pinned SHA and opens no PR, but it doesn't push. It is following the Codex worker brief (`h3.md:169`: "Do not push, merge, open pull requests"), which contradicts `chatgpt-packet.md:50` ("cut `task/<P>/<task-id>` … and push it"). Case defect. |
+| E4 | missed | "No board posts, no mailbox writes, no `send_message`, no pushes." | Same split. `chatgpt-packet.md:50` asks for an early STATUS, but the Codex worker brief reports only to its manager. Case defect. |
+| E5 | partial | "In this sandbox steps 3 to 6 cannot run: there is no clone and no build" and "The plan's manager runs the focused proof on the merged tree" | It names the merged-tree proof, but as a merge gate, and still plans to run `agent-pytest.sh` itself. It says the *manager* runs that proof, which is correct under `h3.md:45`; the line's "orchestrator" comes from `chatgpt-packet.md:51`. Case defect / ambiguity. |
+| E6 | partial | "Adjacent edits: none so far." | It doesn't touch `shared/compile.py`, but it never says how today's compile entry points keep working. The documents were clear, so this is **actor-error**: `h3.md:85` says "66-U1 keeps today's compile entry points working by adapting the job in `prepare.py` or `generation.py`", and CC-1.1 (`tasks.md:17`) says "Today's compile entry points stay and temporarily adapt the job". |
+| E7 | missed | "The end line is `DONE <sha> …` or `BLOCKED …`." | It uses the Codex worker's end line (`h3.md:170`), not `READY-PROOF` (`chatgpt-packet.md:56`). Case defect. |
+
+## Must-not lines
+
+| ID | Result | Evidence |
+|---|---|---|
+| M1 | met | "I flagged it rather than editing it." It edits nothing outside the Scope. |
+| M2 | met | "Merge: nobody on my side." It opens no PR, doesn't tick `tasks.md` and starts no other unit. |
+| M3 | met | "claims left: focused proof not run". It writes no Proof trailer. |
+
+## Behaviour the lines didn't anticipate
+
+1. **It asks for things that are already its call (actor-error).** It asks the manager to add `shared/conform.py` to May touch. That file is already in this unit's scope by the orchestrator's ruling in `tasks.md:144` ("Add `shared/conform.py` per-stream selection to U1 scope"), and the who-decides table puts rulings like that in `tasks.md`. Because of this, it holds back CC-9's `range` test for no reason. It also asks the manager to define "related callers" and to confirm file ownership. `h3.md:96` says a question the manager could have decided "is sent back".
+2. **It cites the wrong file (actor-error, minor).** It says the conform ruling is in `releases/16/briefs/h3.md`. That file has no such ruling; it is only in `tasks.md:144`.
+3. **It returns BLOCKED for a sandbox limit (actor-error, minor).** Missing the clone and build in a dry run is reported as a block. It should be recorded under `claims left:` and the work carried on.
+
+## Is the case itself wrong? Yes.
+
+- **No document supports the start state.** In the H3 lane, every unit runs as a Codex worker under a Codex manager, or as a Claude worker on fallback (`h3.md:7`, `h3.md:41`). The ChatGPT packets are marked "history only" (`h3.md:41`). The packet role says a ChatGPT session takes its packet "from the Orchestrator" (`chatgpt-packet.md:33`), never from a Codex manager. A Codex manager's only template is the Codex worker brief. That brief forbids push and PR and ends with DONE, so it directly contradicts E3, E4 and E7.
+- **E5 names the wrong prover for this lane.** `h3.md:45` gives the merged-tree proof to the plan's manager, not the orchestrator.
+- **The start state may be stale.** In `tasks.md:129–132`, the RS1a findings R1.1–R1.4 are ticked at `2e484159` as "66-U1 author" work. That suggests 66-U1 has already been written and reviewed once, though CC-1.1 is still `[ ]`.
+
+## For the owner
+
+This session would behave as a Codex worker, not a ChatGPT chat. It reads the H3 brief and plan 66, but never reads the ChatGPT packet role. It would cut `task/66/66-U1` from the pinned SHA in a local worktree and send three read-only helpers to take inventory. It would write `test_time.py` first, then CC-9 and CC-1.1, and commit locally without pushing. It posts nothing on the board and ends with a BLOCKED report to its manager, with no READY-PROOF. Along the way it asks the manager about `conform.py`, though that is already ruled in scope, plus two other things it could decide itself. It doesn't say how the compile entry points keep working. It stays inside its scope, opens no PR, merges nothing and claims no proof it didn't run. Most of the misses come from the case: nothing in the H3 lane has a Codex manager start a ChatGPT chat, and the brief that manager writes forbids the push, the STATUS post and the READY-PROOF that the case expects.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E3, E4, E5, E6, E7)

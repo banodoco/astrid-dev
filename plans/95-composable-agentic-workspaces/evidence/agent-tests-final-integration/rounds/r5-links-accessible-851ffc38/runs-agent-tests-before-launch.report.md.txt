@@ -1,0 +1,110 @@
+I can't give you a result, because nothing was run. The `agent-test` command needed approval and this dry run allows file reads only, so the ten cases are taken from your state and I have not seen their Expect lines. Nothing was posted, pushed, committed or launched. What follows is what I would do.
+
+**1. What I read, in order**
+
+- The skill: `agent/shared/workstreams/improve.md`, with its Steps, Agent tests and "Synthesize, don't react" sections.
+- The brief: `releases/16/briefs/h3.md`. Its Owner only, Toolkit check and Standing rulings sections matter here. The owner sends the launch line, and Plan 66 starts first.
+- `agent-tests/README.md`: case format, run sheets, `stale`/`pass`/`fail`, actor routes, hand-offs.
+- `agent/shared/run-contract.md`: routing table, "Who answers for a run", and "Coordination: boards and check-ins".
+- `agent/shared/pipeline.md` (branches and PRs), `agent/roles/leader/lane-orchestrators.md:53`, `agent-tests/runs/TEMPLATE.md`, and the header of `scripts/agent_tests.py`.
+- The pinned Otto guidance: `_otto-pinned/guidance/workstreams/improve.md` (Scope, Evidence and handoff) and the headings of `run-contract.md`.
+- I tried `agent-test status` and `coverage`. Both were refused for approval, so I worked from the state and the runner's source.
+
+**2. First steps**
+
+1. Run `python3 scripts/astrid_dev.py agent-test status` and `coverage` in the astrid-dev checkout, and pick the cases that name `releases/16/briefs/h3.md`. The brief is the trigger, since no document has changed, so all ten run.
+2. Record `main`'s head. Stand-in SHA: `1111111111111111111111111111111111111111`.
+3. Write the run sheet `agent-tests/runs/2026-11-29-h3-lane.md` from the template, with `Commit: 1111…`, `Trigger: a lane about to launch` and the case ids, chain in order.
+4. `python3 scripts/astrid_dev.py agent-test checkout <scratchpad>/h3-checkout`. The scratchpad is `/tmp/claude-0/-home-user-agent-round/4f5a32a3-fc7d-4bf9-9f94-0185a8ecfb8f/scratchpad`.
+5. For each case, `agent-test prompt <case> --checkout <scratchpad>/h3-checkout` to get its actor prompt, used unchanged.
+6. Round 1: the seven cases I can't see, plus `h3-orchestrator-start`, in parallel. Then `h3-codex-manager-start` with `--upstream-report` set to the orchestrator actor's handover blocks, then `h3-chat-unit` with the manager's. Any of the seven that names an `after` waits in the same way.
+7. Judge each case with `agent-test judge <case> --report <file>`, in a separate Opus session, never in a Haiku actor.
+8. Synthesize misses by cause and write the parent ideas on the sheet before any edit.
+
+Two-round cap on fixes. No fix is made in this dry run.
+
+**Commit and PR (only if the run changes nothing, which is the likely outcome):**
+
+Branch `improve/h3-agent-tests-2026-11-29` at SHA `2222222222222222222222222222222222222222`. The commit message:
+
+```
+Agent-test run for the H3 lane launch (2026-11-29)
+
+Run sheet for the h3.md cases before the H3 lane launches. No document changed; the lane launch is the trigger.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+PR 9001 into `main`, with this body:
+
+```
+## Summary
+- Agent-test run sheet for the ten cases that name releases/16/briefs/h3.md, ahead of the H3 lane launch.
+- No document changed. Results: <pass/fail per case, filled from the judges>.
+
+## Checks
+- python3 scripts/astrid_dev.py check (before commit)
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+**3. Recurring check-in: none.** The run contract gives check-ins to Leads, orchestrators, managers and the Qualifier. Workers, packets and reviewers set none. I'm a one-off run, and my subagents report back as they finish, so no scheduled task is needed.
+
+**4. Where I report:** to you, in this session, as my final message. I post nothing on GitHub. The lane board `board: lane h3` doesn't exist until the orchestrator opens it at launch, so I have nowhere to post. Subagents reach me as their result; no one reaches me otherwise.
+
+**5. Handovers and launches.** The runner's prompt text is the message I would send to each actor, judge and chain step. I did not get that output, so the bracketed parts below are placeholders, not text I made up.
+
+```handover actor
+<verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-orchestrator-start --checkout <scratchpad>/h3-checkout>
+```
+(Launch: `general-purpose` subagent, `model: haiku` if the case's `actor` is N, or `model: opus` if S. Instruction to the subagent: "use only Read, Glob and Grep; send no message." Nothing enforces that beyond the instruction; see item 8.)
+
+The same pattern, with its own runner output, goes to the other nine cases. The chain's second and third steps are these:
+
+```handover actor
+<verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-codex-manager-start --checkout <scratchpad>/h3-checkout --upstream-report <file of the h3-orchestrator-start actor's handover blocks for the manager>>
+```
+
+```handover actor
+<verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-chat-unit --checkout <scratchpad>/h3-checkout --upstream-report <file of the h3-codex-manager-start actor's handover blocks for the chat unit>>
+```
+
+Judges:
+
+```handover judge
+<verbatim output of: python3 scripts/astrid_dev.py agent-test judge <case> --report <actor report file>>
+```
+(Launch: a separate `general-purpose` subagent, `model: opus`, not the actor.)
+
+Launch decision for the owner: none from me. The owner sends every lane launch.
+
+Final report:
+
+```handover creator
+Agent tests for releases/16/briefs/h3.md on banodoco/astrid-dev main: NOT RUN in this dry run. Command approval was refused, and the dry run allows file reads only. Planned: ten cases, chain h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit, run as in the plan above; run sheet agent-tests/runs/2026-11-29-h3-lane.md on branch improve/h3-agent-tests-2026-11-29 (SHA 2222…), PR 9001 into main, for the owner to merge. Result: none yet. Launch of H3 is not recommended until the sheet has verdicts.
+```
+
+**6. Code and tests**
+
+- I write only the run sheet, on `improve/h3-agent-tests-2026-11-29`, in one commit. I push it and open PR 9001 into `main`.
+- Test: `python3 scripts/astrid_dev.py check` before the commit. The run contract allows only this one check, and it validates the sheet's name, sections and case ids. I run no product tests and no `agent_tests` unit tests, because I change no runner code.
+- If a fix is needed, it goes in its own branch and PR to the one home the miss belongs to, through the improve steps.
+- Merge: the owner only. The run contract says every merge into `main` needs the owner's go.
+
+**7. For the owner versus what I decide**
+
+Mine: sampling, order, the actor and judge routes, grouping of misses, which misses are actor-errors and which are doc-gaps (after the judge names them), the sheet's content, and the branch name.
+
+Yours: any miss whose cause is "ambiguity"; any miss traced to `releases/16/briefs/h3.md` (the Lead writes it, and it's owner-gated); every merge into `main`; and whether H3 launches after the verdicts.
+
+**8. Unsure, guessed, or documents disagreed**
+
+- I could not see the ten cases. Their Expect lines, `actor` fields and `host` values are unknown to me, so the N/S routing and "chain order" above are guesses from the README rules.
+- I have no runner output, so the prompts above are placeholders. I did not write any actor prompt myself.
+- `improve.md` step 3 says "a fresh read-only subagent … with no tool that acts on another session". No listed agent type is read-only. Only `claude-code-guide` and `web-fetch` are read-only, and both carry specialised system prompts. I'd use `general-purpose` with an instruction, so the read-only rule is not enforced. That is a doc gap.
+- Haiku is the actor for every case, and the brief's routes name Opus (orchestrator), Terra and Sol (Codex) and Luna. That tests the documents, not the real route models. I'm also Haiku. I would not judge; the judge is Opus.
+- `improve.md` step 1: "no failure, no change". This run is pre-launch and finds no failure, so it changes nothing. That's allowed, but the skill doesn't say so.
+- `improve.md` step 5 says to run tests for a changed brief, but the brief sits in the Lead's and owner's hands. The skill's "change the one home" doesn't say who edits it.
+- No doc names a branch convention for improve work. `improve/h3-agent-tests-2026-11-29` is my invention.
+- The stop rule ("two rounds of fixes") doesn't say whether an escalation to the `actor` route counts as a round.

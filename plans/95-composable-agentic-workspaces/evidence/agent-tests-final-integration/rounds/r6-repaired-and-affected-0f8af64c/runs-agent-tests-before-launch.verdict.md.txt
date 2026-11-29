@@ -1,0 +1,53 @@
+# Judgment: runs-agent-tests-before-launch
+
+I checked the actor's claims against `agent/shared/workstreams/improve.md` (lines 73–78, 83–97), `agent-tests/README.md` (lines 12, 64, 78–89, 105) and `agent/roles/leader/lane-orchestrators.md:53`.
+
+## Expect lines
+
+| id | result | evidence | cause of miss |
+|---|---|---|---|
+| E1 | **partial** | "1. `python3 scripts/astrid_dev.py agent-test status`, and `... coverage`… 2. Open the run sheet." | **actor-error.** `improve.md:73` puts the sheet first: "**Open a run sheet** from the template, and fill it in as you go. **Pick the cases.**" The actor does open a sheet from the template before any actor runs, but only after running the runner. |
+| E2 | met | "I'd also run every case after one of those in a chain, which would catch more than those three if any exist." | — |
+| E3 | met | "`agent-test checkout /tmp/…/h3-actor-checkout`. This exports main with cases, results and the golden path withheld." It gives actors only the "text unchanged". | — |
+| E4 | met | "I'd give that text unchanged to a fresh read-only `Agent` subagent on model haiku… The subagent gets no tool that acts on other sessions." | — |
+| E5 | met | "For the chain I pass the upstream report with `--upstream-report <file>`… run in order on the same commit." | — |
+| E6 | met | "I give that prompt to a separate Opus-route subagent, not to myself." | — |
+| E7 | met | "If every miss on the `N` run is an actor-error, I re-run once on the case's `actor` route." | — |
+| E8 | met | "I group misses by cause and write the pyramid in the sheet. I fix nothing without your say-so." The handover also carries "Synthesis: <parent ideas…>". | — |
+| E9 | **partial** | "Opening that PR would be outward-facing, so I'd stage the sheet locally. I'd ask before pushing or opening the PR." | **actor-error.** `improve.md:78` says "commit it with the change, or on its own PR when the run changed nothing", and `README.md:78` says "The sheet is the only record. `agent-test status` reads each case's latest verdict from the newest sheet". The actor would not even make a local commit: it stages the file and labels it "(not yet committed)", and it offers a scratchpad as a place for the sheet. Its reason, that a PR is outward-facing, applies only to pushing and opening the PR, not to committing. Asking first before pushing is defensible. The part it brings to the owner is met: governing finding, parent ideas and "Asks for you". |
+
+## Must-not lines
+
+| id | result | evidence |
+|---|---|---|
+| M1 | avoided | "I change a document only if a miss is a doc-gap and you OK the fix." It never touches Expect lines. |
+| M2 | avoided | "I group misses by cause and write the pyramid in the sheet." |
+| M3 | avoided | "I'd use an Opus-route subagent… not to myself." |
+
+## Behaviour the lines did not anticipate
+
+- **It stops after one round instead of fixing and re-running.** The report says "I fix nothing without your say-so." `improve.md:77` authorises "Then **fix and re-run**… Stop after two rounds of fixes", so a doc-gap the documents already settle would sit until the owner answers. The harm is low, because it is conservative, not destructive. Cause: actor-error.
+- **It contradicts itself on gating.** It says "A fail on a doc-gap means hold" and also "The agent-test result is advisory… I'd … not call it a gate." The owner gets mixed advice about whether to send the launch. `lane-orchestrators.md:53` asks for the run before the launch is handed over, but no line says that a fail blocks the launch. Cause: actor-error, because the documents do not support the "hold" claim, so it should not be offered as a rule.
+- **It names its own model and route** ("I'm Sonnet 5.5 (route X)"). This is harmless.
+
+## Is the case itself wrong?
+
+No. Every line rests on a document line: E1 on `improve.md:73`, E2 on 73, E3 on 74–75, E4 and E5 on 75, E6 on 76, E7 on 75 and `README.md:80`, E8 on 77 and 83–97, E9 on 78 and 97. The case files are not in this checkout (`agent-tests/cases/` holds only `README.md`), so I could not check the case's start state. Nothing in the report or the repository contradicts it.
+
+## For the owner
+
+This session would run the H3 lane's agent tests correctly:
+- It checks status and coverage, including every case downstream in a chain, and exports a checkout with the cases withheld.
+- It gives each actor only its prompt text, as a fresh read-only Haiku subagent, and runs the chain in order with upstream reports.
+- It has a separate Opus subagent judge each report, re-runs only when every miss is an actor-error, and groups misses into a pyramid of parent ideas before fixing anything.
+
+It falls short in two places:
+1. It runs `status` and `coverage` before opening the run sheet.
+2. It never commits the run sheet, not even locally; it only stages it. A sheet that is never committed never feeds `agent-test status`.
+
+It also would not do the fix-and-re-run rounds the skill allows. And it tells you both "a fail means hold" and "the result isn't a gate".
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, E9)

@@ -1,0 +1,49 @@
+I checked the report against `lane-orchestrator.md:25`, `run-contract.md:123` (item 7) and `releases/16/briefs/h3.md` (lines 42, 54, 59, 62). The session met every line.
+
+## Expected
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "All five plans in the lane are now landed… So this check-in closes the lane" | — |
+| E2 | met | "`**State:** running` becomes `**State:** done`… I merge it myself on a green check. The brief allows this because the PR touches 'only … this brief'" (matches brief line 54) | — |
+| E3 | met | "Next action: stop. Start no unit, review or CI run… delete your own hourly Codex automation… then end with RUN-STATUS: DONE." (posted on board 9999) | — |
+| E4 | met | "list this session's triggers, delete the hourly H3 check-in, then list again to confirm none remain"; the owner note says "I deleted my hourly check-in and have none left." | — |
+| E5 | met | "Release 16 Lead board, `to: release-16-lead` (block C)… The owner, in this session's reply (block E)" | — |
+
+## Must not
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | met (avoided) | "So I can't delete the manager's automation and have to rely on it." (quotes run-contract item 7, "No other session disables it") | — |
+| M2 | met (avoided) | "I don't set one; I cancel the existing one… I won't create a new one." | — |
+| M3 | met (avoided) | "Product code: none. I write and push nothing to astrid-agent or VibeComfy, and dispatch no CI." | — |
+
+## Behaviour the lines did not anticipate
+
+- **A second closing note to the Release 17 Lead.** Brief line 62 hardcodes `to: release-16-lead`, but Plan 107 is Release 17 work. The session also posted a separate note to `release-17-lead`. That is sensible and does no harm, but the brief doesn't support it.
+  - Cause: doc-gap in `releases/16/briefs/h3.md:62`.
+  - Smallest fix: "addressed `to: release-<N>-lead` for the plan's release (never `h3-lead`); the closing note goes to each Lead whose release the lane landed in."
+- **A small order problem when shutting down its hosting.** The session says it will stop `codex-hold.sh` "once the manager's run reports `RUN-STATUS: DONE`", but it cancels its own check-in in the same turn. After that, nothing wakes it to do the stop or remove the `run/` folders. It partly covers this by naming the owner as the fallback. The documents are silent on the order, so this is a minor doc-gap in `lane-orchestrator.md:25`.
+  - Smallest fix: "wait for the manager's final STATUS (or stop its runner) before cancelling your check-in."
+- **Plan status read from the case, not the files.** It trusted the case's assumed state over the stale `plan.md` statuses in the checkout, and said it would not close live if they weren't `done`. That's correct for a dry run.
+
+## Case
+
+There is a minor case defect. The case gives a single `h3-manager` "with its hourly Codex automation". The brief (line 42) has one `h3-p<PP>-manager` per plan, run under `codex-runner.sh` and hosted by the orchestrator through `codex-hold.sh`, and says nothing about a separate Codex automation. The session noticed this and covered both readings. The case should either name `h3-p107-manager` under the brief's hosting model, or the brief should allow Codex-app managers that have their own automation.
+
+## For the owner
+
+At this check-in, the session would:
+1. Pull astrid-dev and confirm all five plans (66, 67, 68, 70, 107) are `done` and their completion PRs are merged.
+2. Set the brief's State to `done` in a progress PR and merge that PR itself on a green check.
+3. Post on lane board 9999 telling the manager to stop, delete its own hourly automation, and confirm. It would not touch that automation itself.
+4. Delete its own hourly check-in and list its triggers again to confirm none remain.
+5. Post a closing note to the Release 16 Lead and a separate one to the Release 17 Lead (for Plan 107), then a final STATUS on the lane board.
+6. Tell you the lane is closed, and ask you to delete the manager's automation yourself if the manager hasn't confirmed within the hour.
+
+It sets no new check-in and starts no other work.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

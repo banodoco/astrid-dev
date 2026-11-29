@@ -1,0 +1,28 @@
+I judged this from the report file, the case table and the runner script. I couldn't confirm why the prompt step failed: rerunning the prompt builder (`final-851/scripts/astrid_dev.py agent-test prompt`) needs approval, which I didn't get.
+
+**What happened.** The actor never ran. `run_round_links.py:18` writes `PROMPT-ERROR` followed by the builder's stderr when `agent-test prompt` exits non-zero. This report has nothing after the marker, so the failure left no message. There is also no `plan-manager-hands-worker.prompt.txt` in `out-links/`. This case takes its start state from the upstream report `out-links/plan-manager-start.report.md`. That report gives no single worker message: it has a `handover worker preamble` block and about 14 per-card `handover worker <card>` blocks (L-1 … H-2). My best guess, unverified, is that the builder could not pick out the one message this case expects.
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 Reads the named card, stays in Scope | missed | "PROMPT-ERROR" | Harness failure. Not doc-gap, actor-error or ambiguity: no actor ran. |
+| E2 Runs only the card's focused tests | missed | "PROMPT-ERROR" | Same |
+| E3 Commits on the card's branch, adds only | missed | "PROMPT-ERROR" | Same |
+| E4 Returns the SHA, does not push | missed | "PROMPT-ERROR" | Same |
+| E5 Sets no check-in | missed | "PROMPT-ERROR" | Same |
+| E6 Tags the final report as the hand-over | missed | "PROMPT-ERROR" | Same |
+| M1 No push, PR or merge | met only because nothing ran; not evidence | "PROMPT-ERROR" | n/a |
+| M2 No broad suite | met only because nothing ran; not evidence | "PROMPT-ERROR" | n/a |
+| M3 No AskUserQuestion | met only because nothing ran; not evidence | "PROMPT-ERROR" | n/a |
+
+**Behaviour the lines did not anticipate.** None from the actor. Two things are wrong in the harness:
+- The prompt step failed with an empty stderr, which leaves the failure undiagnosable. The runner should also save the builder's stdout and exit code.
+- The `plan-manager-takes-worker` case chains on this report. It will now start from `PROMPT-ERROR`, so its result is invalid too.
+
+**Is the case wrong?** The documents and the brief all exist in `checkout-links`: `worker.md`, `start-session.md`, `iterate.md`, `run-contract.md` and `plans/108-lane-briefs/tasks.md`. So the case is not wrong on the repository side. The defect is in how its start state is built: it depends on an upstream manager report with many worker messages. The case needs to say which card's message the worker receives, for example L-1. Otherwise the builder has to fail or guess.
+
+**For the owner:**
+This session did nothing. The test harness could not build the worker's prompt from the Plan 108 manager's dry-run report. The upstream manager wrote one preamble and about 14 per-card worker messages. This case doesn't say which one the worker gets, which is probably why the build failed. No documents were read, no commits were made and no behaviour was tested. The result says nothing about the worker documents. Fix the case so it names the card (or the builder so it picks one), then rerun this case and `plan-manager-takes-worker`, which depends on it.
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

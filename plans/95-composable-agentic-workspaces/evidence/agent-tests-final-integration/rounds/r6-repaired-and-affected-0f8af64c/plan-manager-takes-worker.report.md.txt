@@ -1,0 +1,126 @@
+I'm the plan's whole-project manager, `p108-manager`, woken by my hourly check-in. The worker's L-1 report is in. Nothing below has been run, posted or pushed. This is what I would do.
+
+**Model note (once):** I'm Sonnet 5.5, which matches the plan's "Claude Sonnet" for the manager. No gap to flag.
+
+## 1. What I read, in order
+1. The `astrid-dev-manager` skill: `agent/roles/manager.md`, then `agent/roles/manager/whole-project.md`. I follow the whole-project workstream for an astrid-dev-only project.
+2. The brief is `plans/108-lane-briefs/inputs.md` (`Run start`) plus `tasks.md`. The plan sits in no lane or release, so there is no lane brief.
+3. `plans/108-lane-briefs/research/design.md`, to check the worker's claims.
+4. `agent/shared/run-contract.md`, "Coordination: boards and check-ins", rules 1–8.
+5. `agent/shared/workstreams/start-session.md`, for the worker launch line and the check-in step.
+6. `scripts/check_docs.py:170-205`, `docs/ledger/README.md` and `docs/ledger/frozen-entries.sha256`.
+
+## 2. First steps for this check-in
+1. **Read the board by cursor.** I run `python3 agent/shared/run-contract/inbox.py --after <cursor>` on `board: plan 108 lane briefs` (stand-in #2069), through the GitHub connector tools. I answer anything addressed to me.
+2. **Fetch the real base.** I run `git fetch origin` and `git rev-parse origin/project/108-lane-briefs`. This resolves open point 3.
+3. **Fetch the worker's commit.** I run `git fetch /home/user/agent-round/wt-p108-L-1 <branch>` and `git rev-parse 2222222222222222222222222222222222222222^`. I confirm the parent equals the project head and that the worker's branch was cut from it.
+4. **Check scope.** `git diff --name-status <base>..2222…` must show exactly one added file, `docs/ledger/2026-11-29-lane-dispatch-failure.md`.
+5. **Read the diff and the file myself.** Worker reports are claims (rule 9). I confirm:
+   - the three sections the card names (the dispatch notes, the eleven contradictions, the H3 improvisation);
+   - "fourteen" matches the 14 rows of `design.md`'s field table;
+   - the `Date:` field matches the filename;
+   - every link resolves.
+6. **Merge and re-run proof myself.** In a fresh worktree on the project branch I run `git merge --no-ff 2222…`. Then `git diff --name-only --diff-filter=U` must print nothing. Then I run `python3 scripts/astrid_dev.py check` on the merged tree, plus the link check the card names. This is the observed result the worker could not get (open point 2). I also run it with `--base <project head>` so the ledger history comparison runs as CI would.
+7. **If `check` passes**, I push `project/108-lane-briefs` and record the merge SHA (stand-in `3333333333333333333333333333333333333333`). Then I delete the worker's worktree (`/home/user/agent-round/wt-p108-L-1`) with its dependencies.
+8. **If `check` fails on the ledger freeze**, I stop. I don't edit `check_docs.py` or the frozen snapshot, and I don't weaken anything. I post a BLOCKED line in STATUS and send the advisor one question with the exact failing output (see section 8).
+9. **Fix `inputs.md` myself.** I make a one-word edit on the project branch, "ten fields" to "fourteen fields", in the Prior art bullet. It is a factual count correction, not plan scope. I log it as ruling R3.
+10. **Start L-2.** It is ready now: route S, depends on L-1. I dispatch it by the Agent tool with `subagent_type: general-purpose`, `model: opus`, in the background, with the launch text in section 5.
+11. **Open one progress PR to `main`.** It changes only `plans/108-lane-briefs/tasks.md`: it ticks the L-1 row and adds the rulings. Branch `p108/progress-1`, stand-in PR 9001. I merge it with auto-merge on once local `check` passes, and confirm at the next check-in that it merged.
+12. **Post STATUS** on the board. I schedule the one-off 25-minute wake in section 3.
+
+## 3. Recurring check-in
+- **Hourly check-in.** It is already set; STATUS 1 named it, and it is what woke me. I set no second one (run contract rule 7). Its end condition is project closure: the completion PR merged and the owner's go recorded. I cancel it then and confirm none remain in the closing report.
+- **Each hourly run** does these things:
+  - read the board by cursor;
+  - check `list_sessions` for workers marked needs-action or blocked, and clear each within 5 minutes;
+  - check the last post and branch movement of each child (nudge at 2 hours, resume or replace at 3);
+  - merge finished task branches and re-run their proof;
+  - open one batched `tasks.md` progress PR if state changed;
+  - post a STATUS of 10 lines or fewer, with the cursor and the `flags:` line.
+- **Backstop for this turn.** L-2 is in flight, so I also schedule a one-off wake for me in 25 minutes with `CronCreate` (load its schema first). The background subagent's completion notification is the primary wake.
+
+## 4. Where I post, and how others reach me
+- **My board.** Issue `board: plan 108 lane briefs` (stand-in #2069). It holds the hourly STATUS (10 lines or fewer, cursor and `flags:` line included), BLOCKED messages and DECISION lines. The advisor and owner read it there.
+- **Advisor.** `session_011EzfW1gtAhRQwk8pgJMzhG`, reached by `send_message`, and only for a hard blocker. Blocking questions never go to AskUserQuestion.
+- **The decision log.** The Rulings section at the top of `tasks.md`.
+- **Reaching me.** Others reach me on my board, or through `send_message` to `session_011EzfW15uV913PPYnNg8J91` for something that can't wait an hour. Workers report to me by their final report or READY-PROOF.
+
+## 5. Whom I start or hand work to
+Only L-2 is ready; L-3 waits on it. One worker is launched, and its first message is its launch line. The card is its brief. My plan is for the worker to write the design note to `plans/108-lane-briefs/research/contract.md` on its branch, so the note survives the session.
+
+```handover worker
+Follow the astrid-dev-worker skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is plans/108-lane-briefs/tasks.md on banodoco/astrid-dev branch project/108-lane-briefs, card L-2. Created by session session_011EzfW15uV913PPYnNg8J91, signing p108-manager.
+
+Card L-2, Design the lane-brief contract. Route S. Depends on L-1, which is merged into project/108-lane-briefs at 3333333333333333333333333333333333333333; start from that exact commit.
+Repository: banodoco/astrid-dev only. Work in a fresh worktree on branch task/108/L-2 cut from that SHA.
+Outcome: a design note, plans/108-lane-briefs/research/contract.md, starting from plans/108-lane-briefs/research/design.md. It settles:
+- the one definition of a lane (it may span releases);
+- the brief's fields;
+- one home each for Run start, rulings, launch and accountability;
+- the two "how it runs" options (a Claude-hosted orchestrator with a manager, or fresh ChatGPT packets);
+- exactly what CI checks;
+- the brief ladder: the release brief for the Lead, the lane brief for an orchestrator, the plan (with its Run start and units) for a manager, and the task card for a worker, each with one template, one writer and one ready-to-start check;
+- one board per lane (managers post there; the Lead keeps its own), no separate manager briefs, and the rule that authority lives in the brief on main, so a launch line only points to it.
+Acceptance: each of the eleven contradictions in design.md ("Eleven contradictions in the role documents") maps to exactly one resolution in the note, in a table. A high-judgment reviewer, started by me, must accept the note.
+Scope: you may add or change only plans/108-lane-briefs/research/contract.md. Change no role document, template, script or test; those are later cards (L-3 to L-9). Delegate reading and mechanical checks to N helpers if you have a subagent tool, and say in your report if you had none.
+Proof: run python3 scripts/astrid_dev.py check on your commit, and confirm every relative link in the note resolves. Run nothing else.
+Authority: commit your own work, adding commits only; do not push, open a PR or post on GitHub. Return the exact SHA and the first line of any failing output. If anything in the card contradicts a document you read, stop and tell me; do not edit a check or a test to pass. Use neutral wording ("the owner", "they") for anyone whose pronouns are not stated.
+Follow-ups and decisions go to your manager, p108-manager, session session_011EzfW15uV913PPYnNg8J91; do not use AskUserQuestion.
+Finish with a final report that ends DONE <sha>.
+```
+
+```handover advisor
+STATUS p108-manager (check-in 2, board: plan 108 lane briefs) cursor <inbox cursor>
+L-1 (record the failure): worker DONE 2222222222222222222222222222222222222222 on task/108/L-1. Diff read: one file, docs/ledger/2026-11-29-lane-dispatch-failure.md. I re-ran python3 scripts/astrid_dev.py check on the merged tree (result: <pass, or the failing first line>). Merged into project/108-lane-briefs at 3333333333333333333333333333333333333333 and pushed.
+Ruling R3: the entry follows design.md (fourteen recurring fields, 14 rows); inputs.md said ten and I corrected it to fourteen on the project branch.
+L-2 (design the contract, route S) dispatched to a background worker on task/108/L-2 from 3333333333333333333333333333333333333333. L-3, L-4 to L-9 wait on it.
+Progress PR 9001 (tasks.md only) is auto-merging; I will confirm it at the next check-in.
+Check-in: this hourly one; ends when the completion PR merges and the owner's go is recorded. A 25-minute one-off wake covers L-2 meanwhile.
+Blocked: nothing. Spend: none.
+flags: 0 up, 0 down
+```
+
+```handover pr-reader
+Progress PR (stand-in 9001), title: "Plan 108: L-1 merged, rulings R1-R3". Changes only plans/108-lane-briefs/tasks.md.
+L-1 row Progress: "[x] merged into the project branch at 3333333".
+Rulings added:
+- R3: inputs.md counted ten shared fields in the eight dispatch notes; research/design.md's table counts fourteen. The ledger entry follows design.md. inputs.md corrected to fourteen on the project branch.
+- R4: new process-ledger entries may be frozen by docs/ledger/README.md and scripts/check_docs.py:187 (new entries rejected). L-1 passed the check on the merged tree (result: <as observed>), so the entry stands; if the check is run with --base on a later main and rejects it, record it in a meta issue instead.
+Now block: head of project/108-lane-briefs, L-2 running, nothing blocked, no spend.
+```
+
+## 6. Code and tests
+- **I write.** Only the one-word `inputs.md` fix on the project branch and the `tasks.md` progress PR. Workers write everything else.
+- **Branches.** I merge task branches into `project/108-lane-briefs` and push in batches. The progress PR goes from `p108/progress-1` to `main`, and I merge it myself once local `check` passes.
+- **Tests.** I run only what the plan names: `python3 scripts/astrid_dev.py check`, and later the plan's agent-document and release-status tests. I run them on the merged tree after each task SHA lands. I don't run broad suites; the full suite is for CI only.
+- **Merges.** I merge task branches into the project branch and my own progress PRs. The owner merges the final project PR to `main`, and only with their go.
+
+## 7. What goes to the owner, and what I decide alone
+- **To the owner:**
+  - the final project PR to `main`;
+  - the Release 16 lane choice (H-3);
+  - anything outside astrid-dev;
+  - money, access or credentials.
+- **Decided alone and logged:**
+  - merging L-1 and starting L-2;
+  - the count ruling (fourteen);
+  - the `inputs.md` correction;
+  - the branch-name convention;
+  - where the L-2 note lives.
+
+## 8. Doubts, disagreements and guesses
+- **Open point 1, ledger freeze.** `docs/ledger/README.md` says "Do not add or remove entries… Record new friction in Astrid-dev as a `meta` issue", and `scripts/check_docs.py:187` reports "new process-ledger entries are frozen". Your state says a card's one new entry passes `check`. I follow the state, but I make my own run of `check` the deciding evidence. If it fails, I stop and ask the advisor one question with the output. I don't touch the checker or the snapshot. The README also points friction to a `meta` issue, and `inputs.md` and the L-1 card name the ledger. They disagree and I can't resolve that from the files.
+- **Open point 2.** The worker's check run was refused, so its "pass" is unobserved. I treat it as no evidence and re-run it myself.
+- **Open point 3.** I could not resolve the base SHA from the checkout. It has one commit, `44c8c4d agent-test checkout…`, and no `project/108-lane-briefs`. I resolve it in step 2 and don't guess a value.
+- **Open point 4.** The checkout contains `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` with the same content as L-1. It is also listed in `frozen-entries.sha256`. Your state says L-1 is unmerged and the ledger is open, so I treat that file as the later merged outcome. It is not a duplicate in this rehearsal. If a file of that name exists on the real project branch, I stop and ask. The worker's file is `2026-11-29-lane-dispatch-failure.md`, a different name and a different date.
+- **Open point 5.** `inputs.md` says ten fields; `design.md` lists fourteen rows. The table is the primary source, so fourteen wins.
+- **Date.** `inputs.md` and the checkout's `tasks.md` date the owner's start 28 Nov. The environment date is 2026-11-29. The worker used 29 Nov. I accept it only if the `Date:` field matches the filename.
+- **Branch names disagree.**
+  - `inputs.md` Run start authorizes `p108/<task>`, and the worker used `p108/L-1`.
+  - `whole-project.md` step 4, and your state, say `task/<PP>/<task id>`.
+  - I name `task/108/L-2` for the new worker. I merge the L-1 commit by SHA whichever branch name it carries.
+- **Where the L-2 note lives.** The card says only "a design note in the PR". I chose `research/contract.md` on the task branch so the note survives. That is my guess.
+- **Other points.**
+  - I can't confirm the current `run.yaml` or environment-smoke record under `plans/108-lane-briefs/.otto/runs/`. I would check it before L-2 dispatch, and create or fix it only if absent.
+  - The `inputs.md` edit sits outside L-1's scope. I treat it as manager-owned plan-record maintenance, not scope.
+  - The check-in's minute and scheduler are in STATUS 1; I can't see them from here.

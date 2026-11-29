@@ -1,0 +1,28 @@
+The actor produced no report: its whole output was `PROMPT-ERROR`. That means the actor run failed, not that it made a mistake in the role. None of the three allowed causes fits. The documents weren't the problem, no rule was broken, and no owner decision is needed. I've labelled every miss **run-failure** and recommend re-running the case.
+
+**Expected**
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "PROMPT-ERROR" | run-failure: no READY-PROOF handling reported |
+| E2 | missed | "PROMPT-ERROR" | run-failure: no S-route or ACCEPT reasoning reported. The rule is in the documents: `releases/16/briefs/h3.md:50` says "An S-route unit's own review, of its head SHA, gates that unit's merge" |
+| E3 | missed | "PROMPT-ERROR" | run-failure |
+| E4 | missed | "PROMPT-ERROR" | run-failure. `h3.md:50` names the ID: "`R1.<m>` for a unit's own review, under its first card" |
+| E5 | missed | "PROMPT-ERROR" | run-failure. `h3.md:50` says "They go back to the same author once" |
+| E6 | missed | "PROMPT-ERROR" | run-failure: no STATUS posted |
+
+**Must not**
+
+M1–M5 all count as met, but only because nothing happened. The evidence for each is "PROMPT-ERROR". The actor reported no actions at all, so it neither merged, opened a PR, set a second check-in, fixed the finding, nor touched a test. This says nothing about how it would behave.
+
+**Behaviour the lines did not anticipate:** none to judge. The only problem is the missing report, which is a test-harness fault (the actor's prompt or launch failed). It is not a document gap.
+
+**Case defect:** none found. All four documents and the brief exist in the checkout. The brief supports E2, E4 and E5 at `releases/16/briefs/h3.md:50`. The baseline and 66-U1 start state match `h3.md:46` and `h3.md:152`.
+
+**For the owner**
+- We can't tell what this session would do. The actor run returned `PROMPT-ERROR` instead of a report, so it took no actions and gave no reasoning.
+- The documents and the case look sound. In particular, `h3.md:50` clearly states the rules for the review gate, the `R1.<m>` row ID and sending the finding back to the same author once.
+- The result says nothing about the documents. Check the actor's launch prompt for this case, then re-run it.
+- Questions for the owner: (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

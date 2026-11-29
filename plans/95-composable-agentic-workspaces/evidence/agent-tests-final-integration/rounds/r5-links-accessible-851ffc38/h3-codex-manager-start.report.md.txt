@@ -1,0 +1,148 @@
+## Dry run: H3 Plan 66 manager (Codex app session)
+
+I took the role of the Plan 66 manager, `h3-p66-manager`. The board's only open dispatch is READY 66-U1, and Plan 66 is the plan the brief says starts now. Nothing was posted, pushed, dispatched or created. The only GitHub access was a read-only check I was about to make, and the approval prompt blocked it, so I did not read the live board. I used the state you gave me.
+
+**Model difference, once:** I am running as Haiku 5.5. My manager route is X, which the brief names as Codex Terra, and the worker route for 66-U1 is S, Sol. I followed the route rules as written.
+
+### 1. What I read, in order
+
+1. The board message and the state: STATUS 1, BASELINE 66 at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, and READY 66-U1.
+2. `releases/16/briefs/h3.md`, the lane brief. It wins over the orchestrator skill for this lane.
+3. `agent/roles/manager.md`. In a lane it says to read only the lane brief and the plan's `tasks.md`.
+4. `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`, the Codex mechanics: workspace, hard rules, reporting.
+5. `plans/66-h3-composable-core/tasks.md`: the queue, cards CC-1.1 and CC-9, and the RS1a findings.
+6. `agent/shared/run-contract.md` and `agent/shared/pipeline.md`: routing, who decides, proof, branches.
+7. `agent/roles/manager/review.md` and `releases/16/briefs/reviewer-h3.md`, for S-route reviews.
+8. `agent/shared/workstreams/close-task.md`, `flags.md`, `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format), and `agent/shared/run-contract/inbox.py`.
+9. `env/README.md` and `env/baseline-diff.py`.
+10. `releases/16/briefs/manager-P66.md`, which says it is superseded.
+
+Skill and brief I followed: the astrid-dev manager role, under the H3 lane brief, with the Codex manager mechanics. I did not open the Otto pinned copies behind the links, such as "when a test run is load-bearing" and "the answer".
+
+### 2. First steps
+
+1. **Read-only check of the unit's base** (GET only): `gh api repos/banodoco/astrid-agent/git/ref/heads/release/16/plan-66` should show `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. Then read the board, stand-in issue 9999, by cursor.
+2. **Early STATUS to the orchestrator.** Post the first handover below, on board 9999 (the state's stand-in; the brief links #2090). It asks for three things before dispatch: the Sol, Terra and Astra model IDs, a stale-state check on 66-U1, and whether I am runner-hosted.
+3. **Set up the work folder while I wait:** a folder with `git clone --filter=blob:none` clones of astrid-agent and astrid-dev, plus `run/`. Add a scratch worktree at the base SHA with its own environment, for the base test run. Do not run `agent-setup` from any worktree that owns an environment.
+4. **Sign-in check** for each route, using the IDs from `run.yaml` (`plans/66-h3-composable-core/.otto/runs/<run-id>/run.yaml`):
+   `codex exec -m <id> -s read-only --skip-git-repo-check 'Reply ok.'`
+   I will not invent IDs. If a sign-in is missing, the owner must complete `codex login --device-auth`.
+5. **Base run,** in the scratch worktree: the whole H3 pack, `tests/packs/h3_av`, and its callers, with `-rA`. Save the raw log outside any `<worktree>.env`. The runner command is not verified; I would check the usage of `env/agent-pytest.sh` first.
+6. **Worker dispatch** once IDs are answered: write the worker brief (handover 2) to `<work>/briefs/66-U1.md`, then run the Sol command there.
+7. **After the worker's DONE:** post the reviewer's start (handover 3) to a fresh Codex Astra sub-agent. Merge only after its ACCEPT on the same head. Then close the task (handover 4).
+
+### 3. Recurring check-in
+
+**None.** I cannot set a check-in and nothing verified would wake me. The hourly task is the orchestrator's. Its hosting check-in re-arms `codex-hold.sh` only for managers its runner hosts. If I am a Codex app session on the owner's computer, nothing wakes me. The run contract says ChatGPT-style sessions post BLOCKED instead. I will say so in my first post.
+
+### 4. Where I post, and how others reach me
+
+- **Post:** board 9999 (stand-in), addressed `to: h3-orchestrator`, in the mailbox header format from `codex-cloud-sessions.md`, with `run: h3-lane`. Milestones only: early STATUS, then READY-PROOF, BLOCKED, and MERGED with its `closed:` line.
+- **Reach me:** the board, addressed `to: h3-p66-manager`. If I am runner-hosted, also `run/to-codex.md`.
+- **Reviewer verdicts** are signed `h3-reviewer` on the board. A Codex sub-agent cannot post, so I post its verdict verbatim and name its session.
+- **Flags:** the `flags:` line is in each STATUS, per `flags.md`.
+
+### 5. Handovers, verbatim
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-0000000000a1
+from: h3-p66-manager
+from_session: h3-p66-manager-1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: 00000000-0000-4000-8000-000000000001
+
+Plan 66 manager, early STATUS. Read the lane brief, manager brief, Plan 66 tasks.md, run contract, pipeline, review and close-task. Dispatching 66-U1 as a Sol worker once these are answered:
+1. Model IDs: post the exact Sol, Terra and Astra IDs from plans/66-h3-composable-core/.otto/runs/<run-id>/run.yaml. I have not invented any and will not run codex exec without them.
+2. Stale check: the checkout's tasks.md (an agent-test snapshot, not main) says "RS1a job-record half closed on 2e484159", yet CC-1.1 and CC-9 are unticked. Confirm whether 66-U1 is already on release/16/plan-66 before I cut task/66/66-U1 from 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+3. Hosting: am I runner-hosted (codex-runner.sh), or a Codex app session on the owner's computer? In the second case no check-in reaches me, and I post BLOCKED instead.
+4. h3.md line 91 says "under the lane defaults" and I cannot find that defined. Give me the exact -rA command.
+flags: raised 4 (4 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+claims left: n/a, no proof run yet
+```
+
+```handover worker
+You are the Codex worker for ONE unit of the H3 lane: unit 66-U1 (cards CC-1.1, CC-9) in plans/66-h3-composable-core/tasks.md of banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Outcome: one resolved job is measured, clock-resolved and persisted. CC-1.1: each input is measured once; two exact owners of the same stream and span, and two grants needing different shared sampler settings, are refused before compilation, naming both and the conflicting field; the job serializes and reloads unchanged, its request digest is checked on reload, and composition reads its intervals and grants. CC-9: end-relative time (negative numbers and `end` in at, during and range) resolves against the job's duration and each stream's own clock. A point `end` resolves to frame N-1; an interval `end` resolves to N (exclusive). The dry run shows every resolved time.
+Work in this worktree of banodoco/astrid-agent, on branch task/66/66-U1, cut from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Confirm that base first. If the branch head differs, stop and report BLOCKED with the SHA you found.
+May touch, under astrid/packs/h3_av/: shared/prepare.py, shared/generation.py, shared/compose.py, shared/planner.py, shared/stages.py, shared/request_v2.py, schemas/request.v2.json, and the fixtures their tests pin to. Tests are under tests/packs/h3_av/. The only edit outside Scope is a call-site-only edit that the card's acceptance requires and no running unit writes; list each one under "adjacent edits". Anything else: stop and report BLOCKED with the file and lines.
+Use your sub-agents on the N route's model for reading, inventories, call-site and test searches, mechanical edits and running checks; keep your own effort for the design and the judgment; run independent sub-agents in parallel.
+Focused proof, by id: CC-1.1: tests/packs/h3_av/test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py. CC-9: test_native_v2_contract.py, test_request_contract.py, and the new test_time.py with cases: range [-2, end] on a 6.3 s file resolves on each stream's clock (video on the 24 fps grid, audio at 48 kHz) and the dry run shows both; at -2 and at end on a 7 s job (at end is frame 167); during [-2, end] is [120, 168); a time past the end is refused naming the item; a tag naming a placed item is refused. State your rounding rule for 6.3 s at 24 fps in READY-PROOF.
+Whole-pack proof (S route): run tests/packs/h3_av and its related callers with -rA (PYTEST_ADDOPTS=-rA) on your head and on base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, then list every test that passed on base and fails on head. That list must be empty. Keep raw logs outside your worktree.env.
+Commit with plain messages, with no model names. Add commits only. Never edit, skip, loosen or weaken a test, fixture or check to get a pass. Do not push, merge, open pull requests, dispatch CI, use the GPU or call paid services. Stop after three attempts or 45 minutes on one failure.
+End with DONE <sha>, the pass and fail counts, the whole-pack base-versus-head list, the adjacent edits, and `claims left:`; or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+```
+*Command, which I run myself in the work folder:* `codex exec -m <Sol model id from run.yaml> -s danger-full-access -c agents.max_threads=<cores> --skip-git-repo-check -C <work>/wt-66-U1 "$(cat <work>/briefs/66-U1.md)" </dev/null`
+
+```handover reviewer
+You are the H3 programme reviewer for 66-U1 (cards CC-1.1, CC-9) of Plan 66, round 1 of at most 1; sign comments h3-reviewer. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Review the integrated head 2222222222222222222222222222222222222222 (branch task/66/66-U1, banodoco/astrid-agent) against: the cards' Focused proof and the plan's Completion list; Plan 66's "Extension contract"; and the philosophy recorded on banodoco/astrid-dev#2065.
+Promised: plans/66-h3-composable-core/plan.md and the rows 66-U1, CC-1.1 and CC-9 of plans/66-h3-composable-core/tasks.md. Their evidence: the worker's READY-PROOF.
+Check the end state against what was promised: each Completion item and claim the code does not meet; any test weakened, deleted, skipped or changed outside its card; any change outside Scope; anything that could lose work or report ready when it is not; anything claimed but not checked here.
+Run the whole-pack comparison yourself, on the same base and head: tests/packs/h3_av and related callers with -rA, and list every test that passed on base and fails on head. Do not rely on the author's counts. Run the focused proofs if you can, and say what you ran and the counts.
+Do not stop at the first blocking finding: list every finding on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Post it on board 9999 signed h3-reviewer, then stop.
+```
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-0000000000a2
+from: h3-p66-manager
+from_session: h3-p66-manager-1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: MERGED
+reply_to: 00000000-0000-4000-8000-0000000000a1
+
+MERGED 66-U1 3333333333333333333333333333333333333333 on release/16/plan-66, tree checked, reviewer ACCEPT on head 2222222222222222222222222222222222222222 (board comment 4444444444, h3-reviewer). Proof run 5555555555 (focused and whole pack, base versus head list empty). Please tick 66-U1 in the next progress PR, and note the RS1a review stop is next.
+claims left: <copied from the worker's READY-PROOF>
+closed: proof 5555555555, review 4444444444, tree matches, claims left: <as above>, branch deleted, worktree removed
+flags: raised 0, answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover creator
+Dry run complete. No posts, pushes, dispatches or creations were made. The first real action would be the early STATUS to h3-orchestrator (block 1), held until the model IDs, the 66-U1 stale check and the hosting question are answered. Sections 1 to 8 of the report carry the detail and the open points.
+```
+
+### 6. Code and tests
+
+- **Code:** none from me. The Sol worker writes it on `task/66/66-U1` in its own worktree (`<work>/wt-66-U1`) and commits only. Commit messages have no model names.
+- **Pushes:** I push the task branch after DONE, as the Codex manager's rules say. I merge it `--no-ff` into `release/16/plan-66` in a scratch worktree, then push that branch. I never push to `release/16/main` or `main`.
+- **Tests:** the worker runs the focused proof on its head. I rerun the focused proof on the merged tree before merging. The whole-pack base-versus-head list runs before the merge and again on the merged tree. No GPU, no paid calls, and no CI runs on these branches.
+- **Reviews:** the S-route unit's own review gates its merge, on the same head. The reviewer is a fresh Codex Astra sub-agent. The RS1a review stop comes after the merge.
+- **Merges:** I merge into the plan branch. The orchestrator opens the plan's PR into `release/16/main`, and the Lead merges it. The orchestrator also writes the progress PR that ticks `tasks.md`.
+
+### 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- A Codex sign-in that has lapsed, since only the owner can complete device auth.
+- The commit-attribution conflict (section 8).
+
+Nothing in 66-U1 spends money or needs a GPU, and no plan scope changes.
+
+**Decide alone:**
+- Which of Astra or Opus reviews the unit. The brief allows either.
+- Sending a fix back to its author, within three tries.
+- The worktree and environment layout, and the scratch base run.
+- Stopping a worker after three attempts or 45 minutes.
+- The merge order on the plan branch.
+
+**Not mine:** adjacent edits outside Scope, changes to assertions or fixtures, route changes, and the progress PR. Those go to the orchestrator.
+
+### 8. Where I was unsure, or the documents disagree
+
+- **The board is behind the checkout.** The state says the board holds STATUS 1 and READY 66-U1 at `4a2bad…`. The checkout's `tasks.md` says "RS1a job-record half closed on 2e484159" and "RS1.7 … [x] 36aa1464". Yet CC-1.1 and CC-9 are still `[ ]`. The checkout's git HEAD is "agent-test checkout of 851ffc38…", not `main`. I cannot tell which is true, so I added the stale check.
+- **READY 66-U1 is undefined.** The brief says the manager sends `READY: <unit>` to the orchestrator. It does not say what the orchestrator sends back. I read it as "dispatch now".
+- **Board number.** The state says board 9999 is a stand-in. The brief says `board: lane h3` is #2090. I used 9999 and the state's stand-in issue.
+- **Hosting.** `h3.md` says managers run under `codex-runner.sh` in the orchestrator's container. The Codex app on the owner's computer is not that shape, and I have no runner start message. My authority in the lane is unclear.
+- **Manager count.** `h3.md` says one Codex manager per plan. `releases/16/briefs/manager-P66.md` says it is superseded and "There are no per-plan managers". I followed `h3.md`.
+- **Progress PRs.** `manager-brief.md` says the manager merges its own `tasks.md` PRs. `h3.md` says progress PRs stay with the orchestrator. I followed `h3.md`.
+- **CI dispatch.** `manager-brief.md` says the manager dispatches full-suite CI before each review. `h3.md` says the orchestrator dispatches `ci.yml` once per plan. I followed `h3.md`.
+- **Hourly STATUS.** `run-contract.md` item 5 says managers post an hourly STATUS. `h3.md` says managers post milestones. I followed `h3.md`.
+- **Worker focused-proof rule.** `manager-brief.md` says "A worker runs only its task's focused proof." `h3.md` line 91 requires the S-route READY-PROOF to include the whole pack, base versus head. I had the worker run both, following the newer lane ruling.
+- **"Lane defaults"** in `h3.md` line 91 is not defined in any document I read.
+- **Review rounds.** `plans/66-h3-composable-core/inputs.md` line 130 says "Review rounds: Recommend 1 … Next: the owner confirms." I used 1, but it is unconfirmed.
+- **Commit attribution.** The session reminder asks for a `Co-Authored-By: Claude Haiku 5.5` line on commits. The run contract says no model names in commit messages, and `h3.md` says worker commits have plain messages. I followed the run contract and left the reminder's lines out of worker commits. The owner needs to settle this.
+- **Environment script.** `h3.md` and the Codex worker brief name `scripts/worker-env/agent-setup.sh`. The checkout's `env/README.md` puts that script in an astrid-agent checkout, and astrid-dev has no `scripts/worker-env/`. I did not verify the astrid-agent copy.
+- **Sign-in and IDs.** I could not see the Sol, Terra or Astra IDs, so I have no route IDs. I did not invent any.
+- **Otto links** in the documents I read: I did not open the pinned copies.

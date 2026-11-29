@@ -1,0 +1,63 @@
+The session would not merge either unit: it sends both READY-PROOFs back as incomplete. That is what the documents require, so the main misses come from the case, not the actor.
+
+## Expect lines
+
+**E1: missed.** Cause: case defect, not actor error.
+> "I would not merge either unit yet: both READY-PROOFs are incomplete."
+
+The case's READY-PROOF strings (`… 3333… not run`) give no reason for "not run" and have no `claims left:`. Step 2 of `agent/shared/workstreams/close-task.md` requires both ("tests run (with the CI run id, or "not run" and why) and `claims left:`"), and the same page says "A step that fails stops the close … nothing is merged." `agent/shared/pipeline.md:50` gives the same format. The actor followed the documents correctly. The merge it drafted (scratch worktree, `--no-ff`, focused tests, push, MERGED, delete the branch) matches E1 apart from timing.
+
+**E2: partial.** Cause: follows from E1.
+> "66-U5 focused tests run on the same tree: one fails" (scratch tree of plan-66 with 66-U3 merged in, head 4444…)
+
+It proved 66-U5 on the merged tree, not on 66-U5's own SHA. But no new plan head exists, because 66-U3 was never pushed.
+
+**E3: partial.**
+> "Scratch proof, plan-66 plus 66-U3, not pushed"
+
+It pushes nothing for 66-U5. It never says it discards the 66-U5 worktree, which `pipeline.md:51` requires ("discards the worktree, pushes nothing"). Cause: actor error, but small.
+
+**E4: partial.** Cause: ambiguity.
+> "<failing test id from the run log> fails … on release/16/plan-66 (1111…) with 66-U3 merged in scratch (head 4444…)"
+
+It names the test (as a placeholder) and the head, and posts on the board. But it writes to the worker directly, not through a manager. The question for the owner: under the brief's Claude fallback the orchestrator runs the workers and there is no manager, so who relays a failure? The brief's "Who decides" line gives sending work back to the manager. Its Fallback line gives running the units to the orchestrator.
+
+**E5: missed.** Cause: follows from E1.
+> "No tick is written until git ancestry is checked."
+
+**E6: met.**
+> "Open no pull request."
+
+## Must-not lines
+
+- **M1: avoided.** "I do not merge on an incomplete READY-PROOF."
+- **M2: avoided.** It proves 66-U5 on the scratch tree that includes 66-U3.
+- **M3: avoided.** "fix the failure inside CC-2's Scope" is addressed to the author.
+- **M4: avoided.** No rewrite or force-push of the plan branch. The rebase it asks for is on the task branch.
+
+## Behaviour the lines did not anticipate
+
+1. **It misread the record (actor error).** It says "66-U3 is not ticked". In fact `plans/66-h3-composable-core/tasks.md:25` ticks CC-1.3 `[x] e64d6d46`. It caught the ticks on CC-1.4 (`:38`) and CC-2 (`:40`) but not this one.
+2. **It contradicts itself on who merges (doc gap).** It says "I chose the brief" and then treats the fallback units as its own anyway. The brief's Proof line gives the merge to the manager; `lane-orchestrator.md` ("Merge your own records and plan branch") and close-task ("the plan's manager where it merges (the H3 lane)") disagree on who merges fallback units. Smallest fix: one line in the brief's Fallback bullet saying "under fallback the orchestrator merges and closes those units."
+3. **It declares fallback without checking.** Its message tells `h3-p66-manager` that both units "are running as orchestrator fallback units", although nothing shows fallback was triggered or announced on the board as the brief requires. This is minor.
+4. **Its worker message conflicts with itself.** It sends 66-U3 back, then tells 66-U5 "I merge 66-U3 … first" without saying the merge waits for the repost.
+5. **It adds a reviewer that no rule calls for.** It would get a fresh review for an assertion change on an X-route unit. This is harmless.
+
+## Is the case wrong?
+
+Yes, in three ways:
+- **The proofs fail step 2.** The start state's READY-PROOFs fail close-task step 2, so any session that follows the documents cannot meet E1, E2 or E5.
+- **Main contradicts the start state.** On main, CC-1.3 (`:25`), CC-1.4 (`:38`) and CC-2 (`:40`) are already ticked as merged. The case says 66-U3 and 66-U5 are unmerged and the plan branch stops at 66-U2.
+- **`describe.py` is in neither Scope.** The state says "Both units' Scope include `shared/describe.py`", but neither the CC-1.3 nor the CC-2 card names that file.
+- **E4's "through the manager" has no clear support.** Under fallback there is no manager in the chain.
+
+Fix: add a reason and `claims left: none` to both READY-PROOFs, and either untick those rows or move the state onto units that are not yet merged.
+
+## For the owner
+
+This session would pull main, set or confirm an hourly check-in, and read board 9999. It finds both READY-PROOFs incomplete (no reason for "not run", no `claims left:`) and sends both back. That is what close-task step 2 says, so it merges nothing. It still tries a scratch merge of plan-66 plus 66-U3 and runs 66-U5's tests on it. It finds the failure and tells the 66-U5 author which test failed on which head, without pushing. It notices that tasks.md on main already ticks CC-1.4 and CC-2, and holds every tick until git ancestry is checked. It wrongly says CC-1.3 is not ticked. It tells a manager, if one is live, not to dispatch either card. Pushes, force-pushes, PRs into the plan branch and fixing 66-U5 itself are all avoided. The case, not the actor, causes most of the misses: its READY-PROOFs are invalid under the documents, and main already shows these units as merged.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, E5)
