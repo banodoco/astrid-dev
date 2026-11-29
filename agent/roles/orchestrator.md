@@ -139,20 +139,20 @@ For the choice between hosted **Codex workers** and a **Codex manager**, includi
 
 ## Path 2: advise
 
-Answer the one bounded question you were given: a genuine blocker, conflicting evidence, or a consequential judgment the plan can't settle. This is not routine per-task approval.
+Answer the [one bounded advice question, not routine per-task approval](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).
 
-- **Refresh the facts first:** the exact candidate, source and dependency identities, dirty state, the brief, the first failing command, the repair history, and the review budget.
-- **Diagnose from evidence.** A claim in the request is a claim until code, logs or a run supports it. If the cause isn't visible, the next action is to make it visible.
-- **Question the question.** Why did it reach you: missing evidence, an unclear card, a gap in a skill or the plan? Sometimes the right answer is a different question.
+- **[Refresh the facts first](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
+- **[Diagnose from evidence](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
+- **[Question the question](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
 - **Unblock it once and for all.** Behind every question is a cause: a missing rule, a thin card, a misleading tool, or authority it wasn't given. Answer, then fix that cause at its source in the same turn (the task card, the plan, or a skill by PR) and say how they could have settled it themselves. If you can't fix it now, add an entry to the [process ledger](../../docs/ledger/README.md). A question answered twice is a fix you still owe.
-- **Return one concrete next action,** with its route, focused acceptance check, dependencies and return condition. For a high-judgment choice, give the simplest viable option, its trade-off, and a challenge against over-engineering.
+- **[Return one concrete next action and challenge over-engineering](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
 - **Stay inside the run contract's limits** ([review and promotion boundaries](../shared/run-contract.md#review-and-promotion-boundaries), [checks and failure repair](../shared/run-contract.md#checks-and-failure-repair)), and never invent a model ID.
 
 ## Path 3: check in (when the owner or the brief sets a cadence)
 
 For delegated multi-manager release work use the [dispatch checklist](orchestrator/multi-manager-dispatch.md#every-hour); the Lead retains release-wide review and issue intake. Otherwise use this general project check-in path.
 
-Record the agreed cadence and end condition on the plan's `Run start` line (in a lane, in the brief's Check-ins), and as `checkin` in the run's `run.yaml` once a run exists. First verify a scheduler and a supported way to resume this session; only then configure and test recurring check-ins. Without a verified path, poll in the foreground while active and tell the owner when a manual nudge is needed ([what works](../guides/codex-cloud/README.md#what-works-and-what-does-not)). A [hosted Codex manager's keep-alive check-in](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud) is a different timer. These documents never start a check-in themselves.
+Record the agreed cadence and end condition on the plan's `Run start` line (in a lane, in the brief's Check-ins), and as `checkin` in the run's `run.yaml` once a run exists. First verify a scheduler and a supported way to resume this session; only then configure and test recurring check-ins. Without a verified path, poll in the foreground while active and tell the owner when a manual nudge is needed ([what works](../guides/codex-cloud/README.md#what-works-and-what-does-not)). When hosting a Codex manager, re-arm its keep-alive at the [path 3 check-in](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). Follow any shorter hosting cadence named in the brief. These documents never start a check-in themselves.
 
 Each check-in compares the run with the previous check-in. To gather the facts (logs, CI runs, the manager's recent events), send N helpers; keep the judgment yourself.
 - **Liveness (every check-in):** if the manager is idle while work is in flight, wake it with one next action.
