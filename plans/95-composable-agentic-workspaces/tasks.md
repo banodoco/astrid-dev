@@ -57,8 +57,9 @@ Packets the run added, with their state as of 28 November 2026 (evidence: Otto m
 | P95-ANCHOR-POLICY | An audited ratchet for historical broken links | Draft, not started; parked (run board ruling 1) |
 | P95-20 | OT-20 | Merged into `project/95-otto` (PR #2113, `5634c8ad`); pre-overlay skill manifest captured |
 | P95-21b | OT-21 slice B | Merged into `project/95-otto` (PR #2115, `3f4afb65`); historical HOLDs remain |
-| P95-21a, 21c, 21d | OT-21 | a in proof; c held for upstream guide move; d Step 1 running |
-| P95-21e, 21f | OT-21 | Drafts not yet dispatched |
+| P95-21a | OT-21 slice A | Merged into `project/95-otto` (PR #2114, `036a9880`) |
+| P95-21c, 21d, 21e | OT-21 | c held for upstream guide move; d in review; e Step 1 running |
+| P95-21f | OT-21 | Draft not yet dispatched |
 
 ### Open items found by the 28 November sense check
 
