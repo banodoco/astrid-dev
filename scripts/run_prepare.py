@@ -548,61 +548,120 @@ def run(root: Path, number: int, *, probe=None):
     if not mapped:
         blockers.append('changed repositories could not be established from task scopes')
 
-    lane_files = sorted((root / 'releases').glob('*/briefs/*.md'))
+    # Membership is a planning decision, so inspect the lane briefs from the
+    # same origin/main tree used above to verify the selected plan. The
+    # checkout can lag behind a fetched remote ref while plan records match.
+    lane_sources = set()
+    if main_sha:
+        listed = probe.git(root, 'ls-tree', '-r', '--name-only', main_sha, '--', 'releases')
+        if not listed.returncode:
+            for lane_path in listed.stdout.splitlines():
+                if not re.fullmatch(r'releases/[^/]+/briefs/[^/]+\.md', lane_path):
+                    continue
+                content = probe.git(root, 'show', f'{main_sha}:{lane_path}')
+                if content.returncode:
+                    blockers.append(f'origin/main lane membership cannot be verified: {lane_path} could not be read')
+                else:
+                    lane_sources.add((lane_path, content.stdout))
+        else:
+            blockers.append('origin/main lane membership cannot be verified: lane briefs could not be listed')
+    # Also include local additions and edits: prepare runs against the user's
+    # working tree, whose uncommitted lane state must remain visible.
+    for path in sorted((root / 'releases').glob('*/briefs/*.md')):
+        try:
+            lane_sources.add((path.relative_to(root).as_posix(), path.read_text()))
+        except (OSError, UnicodeError) as exc:
+            warnings.append(f'{path.relative_to(root)}: lane membership not checked: {exc}')
+    lane_files = sorted(lane_sources)
     lane_members = set()
     selected_lane_memberships = []
-    for lane_file in lane_files:
+    for lane_path, lane_text in lane_files:
         try:
-            lane_text = lane_file.read_text()
             if records.is_lane_brief(lane_text):
-                lane = records.lane_brief(lane_text, lane_file.relative_to(root).as_posix())
+                lane = records.lane_brief(lane_text, lane_path)
                 if lane['state'] in ('prepared', 'running', 'paused'):
-                    lane_path = lane_file.relative_to(root).as_posix()
                     for item in lane['plans']:
                         if item['path']:
                             lane_members.add(item['path'])
                             if item['path'] == relpaths[0]:
                                 selected_lane_memberships.append(lane_path)
         except (OSError, ValueError) as exc:
-            warnings.append(f'{lane_file.relative_to(root)}: lane membership not checked: {exc}')
+            warnings.append(f'{lane_path}: lane membership not checked: {exc}')
     for lane_path in selected_lane_memberships:
         blockers.append(f'selected plan already belongs to active lane {lane_path}')
     overlapping_plans = set()
-    for other in sorted((root / 'plans').glob('*/plan.md')):
-        if other == matches[0]:
+    plan_observations = set()
+    if main_sha:
+        listed = probe.git(root, 'ls-tree', '-r', '--name-only', main_sha, '--', 'plans')
+        if not listed.returncode:
+            main_plan_paths = [path for path in listed.stdout.splitlines()
+                               if re.fullmatch(r'plans/[^/]+/plan\.md', path)]
+            for plan_path in main_plan_paths:
+                plan_result = probe.git(root, 'show', f'{main_sha}:{plan_path}')
+                if plan_result.returncode:
+                    warnings.append(f'{plan_path}: overlap data not checked in origin/main')
+                    continue
+                task_path = f'{plan_path.rsplit("/", 1)[0]}/tasks.md'
+                task_result = probe.git(root, 'show', f'{main_sha}:{task_path}')
+                task_text = task_result.stdout if not task_result.returncode else None
+                plan_observations.add((plan_path, plan_result.stdout, task_text))
+        else:
+            warnings.append('origin/main plan records could not be listed; overlap results may be incomplete')
+    # Retain both distinct snapshots: a stale local record must not hide a
+    # newer active state on main, and local edits remain useful diagnostics.
+    for plan_file in sorted((root / 'plans').glob('*/plan.md')):
+        plan_path = plan_file.relative_to(root).as_posix()
+        try:
+            plan_text = plan_file.read_text()
+        except (OSError, UnicodeError) as exc:
+            warnings.append(f'{plan_path}: overlap not checked: {exc}')
+            continue
+        task_file = plan_file.parent / 'tasks.md'
+        task_path = f'{plan_file.parent.relative_to(root).as_posix()}/tasks.md'
+        task_text = None
+        if task_file.exists():
+            try:
+                task_text = task_file.read_text()
+            except (OSError, UnicodeError) as exc:
+                warnings.append(f'{task_path}: overlap not checked: {exc}')
+        plan_observations.add((plan_path, plan_text, task_text))
+    for other_plan_path, other_plan_text, other_tasks_text in sorted(
+        plan_observations,
+        key=lambda item: (item[0], item[1], item[2] is not None, item[2] or ''),
+    ):
+        if other_plan_path == relpaths[0]:
             continue
         try:
-            fields = records.project_fields(other.read_text())
-            if fields['Status'] != 'active' and other.relative_to(root).as_posix() not in lane_members:
+            fields = records.project_fields(other_plan_text)
+            if fields['Status'] != 'active' and other_plan_path not in lane_members:
                 continue
-            other_tasks = other.parent / 'tasks.md'
-            if not other_tasks.exists():
-                warnings.append(f'{other.parent.name}: active plan has no tasks; overlap not checked')
+            if other_tasks_text is None:
+                warnings.append(f'{other_plan_path.rsplit("/", 1)[0].split("/")[-1]}: active plan has no tasks; overlap not checked')
                 continue
-            theirs, unknown = scopes(other_tasks.read_text())
+            theirs, unknown = scopes(other_tasks_text)
             for _, path in paths:
-                for task, other_path in theirs:
-                    if path == other_path or other_path.startswith(path.rstrip('/') + '/') or path.startswith(other_path.rstrip('/') + '/'):
-                        overlapping_plans.add(other.relative_to(root).as_posix())
-                        warnings.append(f'possible overlap {other.parent.name} {task}: {path} / {other_path}; repository identity requires review')
+                for task, other_scope in theirs:
+                    if path == other_scope or other_scope.startswith(path.rstrip('/') + '/') or path.startswith(other_scope.rstrip('/') + '/'):
+                        overlapping_plans.add(other_plan_path)
+                        other_name = other_plan_path.rsplit('/', 1)[0].split('/')[-1]
+                        warnings.append(f'possible overlap {other_name} {task}: {path} / {other_scope}; repository identity requires review')
             if unknown:
-                warnings.append(f'{other.parent.name}: some scopes uncheckable for overlap')
+                warnings.append(f'{other_plan_path.rsplit("/", 1)[0].split("/")[-1]}: some scopes uncheckable for overlap')
         except (OSError, ValueError) as exc:
-            warnings.append(f'{other.parent.name}: overlap not checked: {exc}')
-    for lane_file in lane_files:
+            warnings.append(f'{other_plan_path.rsplit("/", 1)[0].split("/")[-1]}: overlap not checked: {exc}')
+    for lane_path, lane_text in lane_files:
         try:
-            lane_text = lane_file.read_text()
             if not records.is_lane_brief(lane_text):
                 continue
-            lane = records.lane_brief(lane_text, lane_file.relative_to(root).as_posix())
+            lane = records.lane_brief(lane_text, lane_path)
             if lane['state'] in ('prepared', 'running', 'paused'):
                 for item in lane['plans']:
                     if item['path'] in overlapping_plans:
-                        warnings.append(f"lane {lane_file.relative_to(root)} includes overlapping {item['label']}")
+                        warnings.append(f"lane {lane_path} includes overlapping {item['label']}")
                 if lane['errors']:
-                    warnings.append(f'{lane_file.relative_to(root)}: lane metadata ambiguous; overlap may be incomplete')
+                    warnings.append(f'{lane_path}: lane metadata ambiguous; overlap may be incomplete')
         except (OSError, ValueError) as exc:
-            warnings.append(f'{lane_file.relative_to(root)}: lane overlap not checked: {exc}')
+            warnings.append(f'{lane_path}: lane overlap not checked: {exc}')
     warnings.append('overlap results may be incomplete where task scopes or repository identities are uncheckable')
     print(f'Run prepare {number}')
     for label, items in [('INFO', info), ('WARNING', warnings), ('BLOCKER', blockers)]:
