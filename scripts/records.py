@@ -663,6 +663,11 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
         matches = re.findall(
             rf"(?:\*\*{re.escape(label)}:\*\*|{inline_prefix}{re.escape(label)}:)[ \t]*(.*?)(?={field_label}|$)",
             block, re.M)
+        if len(matches) == 1 and re.search(
+                rf"(?<![\w*])(?:\*\*{re.escape(label)}:\*\*|{re.escape(label)}:)",
+                matches[0]):
+            errors.append(f"**Run start:** needs exactly one **{label}:** field (found 2)")
+            continue
         if len(matches) != 1:
             errors.append(f"**Run start:** needs exactly one **{label}:** field (found {len(matches)})")
         elif not matches[0].strip() or matches[0].strip().casefold() in {"pending", "tbd", "todo"}:

@@ -108,6 +108,13 @@ class MarkdownRecordTests(unittest.TestCase):
         self.assertNotEqual(duplicate, text)
         errors = run_start_errors(duplicate, path, require_authorized=True)
         self.assertTrue(any("**Plan SHA:**" in error and "found 2" in error for error in errors), errors)
+        spaced_duplicate = text.replace(
+            "Plan SHA: astrid-dev `main`",
+            "Plan SHA: duplicate Plan SHA: astrid-dev `main`",
+            1)
+        self.assertNotEqual(spaced_duplicate, text)
+        errors = run_start_errors(spaced_duplicate, path, require_authorized=True)
+        self.assertTrue(any("**Plan SHA:**" in error and "found 2" in error for error in errors), errors)
 
     def test_run_start_strict_mode_rejects_missing_and_duplicate_after_heading(self):
         self.assertIn("missing", run_start_errors("# Inputs\n", "plans/01-x/inputs.md",
