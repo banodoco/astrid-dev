@@ -88,7 +88,7 @@ Owner direction, 28 November 2026, after three independent reviews against NKD, 
 
 Manager process note: proof helpers must not run agent-setup or reset an environment from a candidate worktree that owns it; write raw logs and diffs outside environment directories.
 
-Current ownership: U4a owns request/spec/compile/planner/stages/prepare/compose, pack CLI/hooks/profiles and its named tests; U4b owns test_generation.py and remaining public fixture migration; U6a owns generation LIMITS footprint rows, new contribution/snapshot modules, provider point/schema, docs/design and capability/provider tests (excluding test_generation.py). U6a builds the disjoint snapshot core first; after U4a merge it owns its own prepare/compile/stages/hooks integration seams. U6a holds U4a files until sequenced; U9 waits for U4a stages/hooks and U11 waits for U4a CLI/tests.
+Current ownership: U4a owns request/spec/compile/planner/stages/prepare/compose, pack CLI/hooks/profiles, test_generation.py direct-adapter callers and its named tests; U4b owns remaining public fixture migration; U6a owns generation LIMITS footprint rows, new contribution/snapshot modules, provider point/schema, docs/design and capability/provider tests (excluding test_generation.py). U6a builds the disjoint snapshot core first; after U4a merge it owns its own prepare/compile/stages/hooks integration seams. U6a holds U4a files until sequenced; U9 waits for U4a stages/hooks and U11 waits for U4a CLI/tests.
 
 Units of at most three human engineering days, including focused proof, replace the earlier 21-packet queue. Card details below remain the acceptance record. Estimates are planning figures, not measurements.
 
