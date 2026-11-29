@@ -32,6 +32,9 @@ jobs:
           set -euo pipefail
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py skills build
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py skills check
+      - name: Check the workspace with the pinned Otto
+        if: github.event_name == 'pull_request'
+        run: python3 -c "import sys; from otto.cli import main; sys.exit(main(['check']))"
       - name: Verify view fixtures after generated-skill build
         if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'p73/')
         run: |
