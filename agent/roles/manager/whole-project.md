@@ -112,8 +112,7 @@ You are expected to decide. The advisor is for thinking that is bigger than your
    - **Act** on the one next step it returns; [advice is never permission](../../shared/run-contract.md#review-and-promotion-boundaries) to run or publish.
    - **No advisor model available:** ask the owner. **Owner asked for advisor check-ins:** answer them briefly; treat their next step like any other advice.
 6. **Review,** once every task before the review row is done:
-   - give the integrated candidate to the `completion_reviewer` for a round;
-   - add each finding as a row directly below the review row (`R<round>.<n>`, or the plan's prefix); rounds, stopping and a blocking finding left after the last round follow the [run contract](../../shared/run-contract.md#review-and-promotion-boundaries).
+   - run it by the [review workstream](review.md): a fresh `completion_reviewer` session gets its brief, and each finding becomes a row directly below the review row (`R<round>.<n>`) that you dispatch, or `declined: <reason>`.
 7. **Keep state small.** Track the candidate, finished and blocked tasks, exact failures, evidence, review rounds and next action: progress in `tasks.md` ([Progress is always current](../manager.md#the-answer)), status in the plan's `**Status:**` line. Reconcile that header (including owner and waiting-on) against actual authorized activation, blockers, landing and completion at every material transition; answer the Lead's [release reconciliation](../../shared/workstreams/release.md#reconcile-plan-status) findings with a source-record PR or an evidence-backed explanation. When astrid-dev itself gets in the way, add an entry file to the [process ledger](../../../docs/ledger/README.md). A finding about the product is an [issue](../../../docs/contribution-workflow.md#issues) you file; a worker hands you the text.
 
 ## Report
