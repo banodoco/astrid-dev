@@ -1,5 +1,5 @@
 ---
-description: Implement one bounded packet in a fresh ChatGPT session and return task branches and evidence for Lead review.
+description: Implement one bounded packet in a fresh ChatGPT session and return task branches and evidence for its dispatcher's proof.
 ---
 
 # execute one packet in ChatGPT
@@ -10,7 +10,7 @@ When a fresh ChatGPT session is assigned an accepted packet with explicit scope 
 
 ## Outcome
 
-One bounded packet implemented on pushed task branches, ready for orchestrator proof and Lead review.
+One bounded packet implemented on pushed task branches, ready for its dispatcher's proof and the review its brief requires.
 
 ## Inputs
 
@@ -24,7 +24,7 @@ Receive and verify the assignment, implement code and tests directly on the perm
 
 Every assigned task has a traceable disposition, exact candidate source and proof selectors, and a Lead-visible handoff without unauthorized merging.
 
-Use when a fresh ChatGPT session receives **one** accepted packet from the [Orchestrator](../orchestrator/multi-manager-dispatch.md). Follow [Manage](../manager.md) for scoped engineering and proof; your plan's manager runs its reviews ([review workstream](review.md)), so commission none. **You do this packet's engineering yourself**; you do not own the plan, and you take no second packet.
+Use when a fresh ChatGPT session receives **one** accepted packet from its dispatcher, by [the ChatGPT chat route](../orchestrator/multi-manager-dispatch.md). Follow [Manage](../manager.md) for scoped engineering and proof; your plan's manager runs its reviews ([review workstream](review.md)), so commission none. **You do this packet's engineering yourself**; you do not own the plan, and you take no second packet.
 
 **Who decides what** (one table, for every level: decide what is yours and record it; send up only what is above you):
 
@@ -47,9 +47,10 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 0. **Check your mode** against your packet's Route ([ChatGPT session modes](../../shared/run-contract.md#chatgpt-session-modes)); if it differs, say so in your first STATUS.
 1. **Receive.** Read your board and the Lead board ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)) for messages to you; do so again on every resume and before finishing. Then read the start message, the packet and its `tasks.md` rows, on astrid-dev `main` unless the packet names a branch. Confirm scope, proof, dependencies, working repository, base and **PR target**, limits and authorization. Startup confirms only what the connector does: read files, push a branch, comment. The start message is the owner's; the board's Authority section bounds it and its Standing rulings bind you ([run contract](../../shared/run-contract.md#who-answers-for-a-run)).
 2. **Implement.** Work directly, and link the plan/task IDs.
-   - **Branches.** In each repository, cut `task/<P>/<task-id>` for each task and push it; its plan's accountable agent merges it into `release/<N>/plan-<P>` ([the pipeline](../../shared/pipeline.md#branches-and-pull-requests)). For an issue packet, open PR(s) from `release/<N>/<topic>` into `release/<N>/main`; never `main`. Cut a new branch from the base your start message pins, or, if it pins none, from the **PR destination**'s current head. Continue an existing branch rather than cut a second; if its head differs from the one the board lists, post BLOCKED and do not push. Merge a base in; never rebase. Post an early STATUS once your first task branch is pushed.
-   - **Proof.** Write the code and its tests, and push to your branch after each task. When the packet names a **Proof:** command that runs here (on CPU, with no network), run it in this chat. Test narrowly: the tests of the code you changed and the ones you wrote, for the behaviour this packet changes. Never run a broad suite, or an external or integration test, to prove a packet. When it passes, end the finishing commit with `Proof: <command> — PASS <summary>`: that pushed line, on that head, is the proof. Never clone over the network, build, take timings or check the UI mode selector, and never need a real ComfyUI, GPU, installed build or catalog: the orchestrator proves anything the chat can't run. Before `READY-PROOF`, merge the destination's current head ([land](../../shared/workstreams/release.md#how-a-release-runs)), run the Proof command again if there is one, and name the head in STATUS.
-   - **Scope.** The packet's **May touch** is yours. An adjacent edit of about 20 lines or fewer outside it, and not in **Must not touch**, is allowed without asking: list it under "adjacent edits" in your READY-PROOF. Anything larger, or anything in Must not touch, is one BLOCKED with the exact list.
+   - **Branches.** In each repository, cut `task/<P>/<task-id>` for each task and push it; whoever your brief names merges it into `release/<N>/plan-<P>` ([the pipeline](../../shared/pipeline.md#branches-and-pull-requests)). For an issue packet, open PR(s) from `release/<N>/<topic>` into `release/<N>/main`; never `main`. Cut a new branch from the base your start message pins, or, if it pins none, from the **PR destination**'s current head. Continue an existing branch rather than cut a second; if its head differs from the one the board lists, post BLOCKED and do not push. Never rebase. Post an early STATUS once your first task branch is pushed.
+   - **What this chat can do.** Through its GitHub connector it reads files, pushes a branch and comments; nothing else. It runs only a named CPU Proof command in its sandbox. It never clones over the network or builds, and it cannot merge a base into its branch: your dispatcher does that, then runs the proof on the merged tree.
+   - **Proof.** Write the code and its tests, and push to your branch after each task. When the packet names a **Proof:** command that runs here (on CPU, with no network), run it in this chat. Test narrowly: the tests of the code you changed and the ones you wrote, for the behaviour this packet changes. Never run a broad suite, or an external or integration test, to prove a packet. When it passes, end the finishing commit with `Proof: <command> — PASS <summary>`: that pushed line, on that head, is the proof. Never take timings or check the UI mode selector, and never need a real ComfyUI, GPU, installed build or catalog: your dispatcher proves anything the chat can't run. In `READY-PROOF`, name your branch's base and head.
+   - **Scope.** The packet's **May touch** is yours. An adjacent edit of about 20 lines or fewer outside it, and not in **Must not touch**, is allowed without asking, unless your brief or start message sets a stricter rule, which wins: list it under "adjacent edits" in your READY-PROOF. Anything larger, or anything in Must not touch, is one BLOCKED with the exact list.
    - **Tests.** Change test setup and assertions only as the [run contract](../../shared/run-contract.md#checks-and-failure-repair) allows.
    - **Pins.** Put any pin change in its own commit and name it in STATUS; pins are not yours to approve.
    - **Pauses.** Before any pause, push work in progress and post STATUS.
