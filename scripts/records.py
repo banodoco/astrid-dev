@@ -657,11 +657,17 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
         "Check-ins": "cadence and end condition.",
     }
     field_names = "|".join(re.escape(name) for name in RUN_START_FIELDS)
-    field_label = rf"(?<![\w*])(?:\*\*(?:{field_names}):\*\*|(?:{field_names}):)"
+    inline_prefix = r"(?:(?<=\*\*Run start:\*\* )|(?:^|[.;][\"”’']?)\s+)"
+    field_label = rf"(?:\*\*(?:{field_names}):\*\*|{inline_prefix}(?:{field_names}):)"
     for label in RUN_START_FIELDS:
         matches = re.findall(
-            rf"(?<![\w*])(?:\*\*{re.escape(label)}:\*\*|{re.escape(label)}:)[ \t]*(.*?)(?={field_label}|$)",
+            rf"(?:\*\*{re.escape(label)}:\*\*|{inline_prefix}{re.escape(label)}:)[ \t]*(.*?)(?={field_label}|$)",
             block, re.M)
+        if len(matches) == 1 and re.search(
+                rf"(?<![\w*])(?:\*\*{re.escape(label)}:\*\*|{re.escape(label)}:)",
+                matches[0]):
+            errors.append(f"**Run start:** needs exactly one **{label}:** field (found 2)")
+            continue
         if len(matches) != 1:
             errors.append(f"**Run start:** needs exactly one **{label}:** field (found {len(matches)})")
         elif not matches[0].strip() or matches[0].strip().casefold() in {"pending", "tbd", "todo"}:
@@ -672,7 +678,10 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
         elif label == "Go" and re.search(
                 r"(?:\b(?:pending|tbd|todo|none|no[- ]go|awaiting authorization)\b"
                 r"|\bno run (?:is )?authorized\b|\brun (?:is )?not (?:yet )?authorized\b"
-                r"|^\s*not (?:yet )?authorized\b|^\s*no\s*[.!]?\s*$"
+                r"|^\s*not (?:yet )?authorized\b|^\s*no[.!]?(?:\s|$)"
+                r"|\bdo not (?:start|run|launch)\b"
+                r"|\bnot (?:yet )?authorized (?:this|the) run\b"
+                r"|\bnot authorized to (?:start|run|launch)\b"
                 r"|\b(?:refus(?:e|ed|es)|den(?:y|ied|ies)|declin(?:e|ed|es))\b[^.\n]*(?:permission to start|run|launch|start)\b"
                 r"|[\"“‘']\s*no[.!]?\s*[\"”’'])",
                 matches[0], re.I):

@@ -65,6 +65,27 @@ class MarkdownRecordTests(unittest.TestCase):
         self.assertTrue(any("**Go:**" in error for error in
                             run_start_errors(blank_go, "plans/01-x/inputs.md")))
 
+    def test_complete_run_start_rejects_bare_no_and_no_period(self):
+        for go in ("No", "No."):
+            with self.subTest(go=go):
+                declaration = "**Run start:** owner-authorized.\n" + "\n".join(
+                    f"- **{label}:** {go if label == 'Go' else 'recorded value'}"
+                    for label in RUN_START_FIELDS)
+                errors = run_start_errors(declaration, "plans/01-x/inputs.md", require_authorized=True)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("affirmative authorization", errors[0])
+
+    def test_complete_run_start_rejects_explicit_refusal_sentences(self):
+        for go in ('The owner says “Do not start this run.”',
+                   "I have not authorized this run."):
+            with self.subTest(go=go):
+                declaration = "**Run start:** owner-authorized.\n" + "\n".join(
+                    f"- **{label}:** {go if label == 'Go' else 'recorded value'}"
+                    for label in RUN_START_FIELDS)
+                errors = run_start_errors(declaration, "plans/01-x/inputs.md", require_authorized=True)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("affirmative authorization", errors[0])
+
     def test_strict_run_start_rejects_template_and_refusal_but_accepts_restrictions(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/project/inputs.md").read_text(encoding="utf-8")
@@ -94,6 +115,26 @@ class MarkdownRecordTests(unittest.TestCase):
         for go in ('Owner 29 Nov: “No.”', 'Owner 29 Nov: "No"', "The run is not authorized"):
             with self.subTest(go=go):
                 self.assertTrue(run_start_errors(declaration(go), "plans/01-x/inputs.md", require_authorized=True))
+
+    def test_strict_run_start_accepts_plan_110_inline_reference_but_rejects_duplicate_field(self):
+        root = Path(__file__).resolve().parents[1]
+        path = "plans/110-app-demo-primitive/inputs.md"
+        text = (root / path).read_text(encoding="utf-8")
+        self.assertEqual(run_start_errors(text, path, require_authorized=True), [])
+        duplicate = text.replace(
+            "the run ends at the completion PR, or sooner if the owner stops it.",
+            "the run ends at the completion PR, or sooner if the owner stops it. Plan SHA: duplicate.",
+            1)
+        self.assertNotEqual(duplicate, text)
+        errors = run_start_errors(duplicate, path, require_authorized=True)
+        self.assertTrue(any("**Plan SHA:**" in error and "found 2" in error for error in errors), errors)
+        spaced_duplicate = text.replace(
+            "Plan SHA: astrid-dev `main`",
+            "Plan SHA: duplicate Plan SHA: astrid-dev `main`",
+            1)
+        self.assertNotEqual(spaced_duplicate, text)
+        errors = run_start_errors(spaced_duplicate, path, require_authorized=True)
+        self.assertTrue(any("**Plan SHA:**" in error and "found 2" in error for error in errors), errors)
 
     def test_run_start_strict_mode_rejects_missing_and_duplicate_after_heading(self):
         self.assertIn("missing", run_start_errors("# Inputs\n", "plans/01-x/inputs.md",
