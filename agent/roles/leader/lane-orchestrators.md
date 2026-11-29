@@ -101,7 +101,7 @@ When a packet has waited more than two hours on hosted jobs, read its run list: 
 
 ## Rolling queue
 
-When the work is not known up front (a [release qualifier](../../shared/release-qualification.md) finding failures as it goes), the queue grows as findings arrive and its manager polls it hourly. The finder cuts an **issue packet** from the [packet template](../../../templates/release/packet.md), with its Repro, only when all hold:
+When the work is not known up front (a [release qualifier](../../shared/workstreams/release-qualification.md) finding failures as it goes), the queue grows as findings arrive and its manager polls it hourly. The finder cuts an **issue packet** from the [packet template](../../../templates/release/packet.md), with its Repro, only when all hold:
 - a failing test or exact repro that a sandbox with no network can target;
 - a bounded fix of about 3 hours or less;
 - a cause no plan owns.

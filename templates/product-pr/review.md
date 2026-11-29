@@ -14,7 +14,7 @@ Use this concise summary in a **product repository PR**. A small bug can use its
 - **Remaining uncertainty:** Unrun scenarios, first failure/regression, recovery and source provenance limits
 
 ## Review decision
-- **Request:** Review implementation / integrate a named candidate / qualify the combined result ([reviews](../../agent/roles/manager/review.md), [qualification](../../agent/shared/release-qualification.md))
+- **Request:** Review implementation / integrate a named candidate / qualify the combined result ([reviews](../../agent/roles/manager/review.md), [qualification](../../agent/shared/workstreams/release-qualification.md))
 - **Risks:** Data, security, compatibility, migrations, rollback, cost and unsupported cases—or explicitly none found within the tested scope
 
 The reviewer independently examines actual code and evidence. A CI pass or review label is not a merge or deployment authorization. The final Astrid-dev completion assessment points to all relevant PRs.

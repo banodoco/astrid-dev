@@ -114,7 +114,7 @@ Before Phase 2 is dispatched: an ambiguity pass, and a re-plan of its cards agai
 
 ## Phase 2 dispatch notes
 
-Written on 11 Nov 2026 against Phase 1 on `main` at `12a54b6`, for a run where Codex does most of the work inside a hosting Claude session ([how that works](../../agent/guides/codex-in-claude-cloud/README.md)), and revised the same day after an independent critique ([inputs](inputs.md#third-critique)). The lessons of the Phase 1 run are applied ([run](../../docs/ledger/2026-11-11-plan48-phase1-run.md), [recovery](../../docs/ledger/2026-11-11-plan48-worker-recovery.md)): every card names every test file and every file its acceptance text touches, generated ones included; no card asks a sandboxed worker to commit; and the host re-runs every proof file a card names before it merges. Nothing here authorizes a run.
+Written on 11 Nov 2026 against Phase 1 on `main` at `12a54b6`, for a run where Codex does most of the work inside a hosting Claude session ([how that works](../../agent/shared/workstreams/codex-in-claude-cloud.md)), and revised the same day after an independent critique ([inputs](inputs.md#third-critique)). The lessons of the Phase 1 run are applied ([run](../../docs/ledger/2026-11-11-plan48-phase1-run.md), [recovery](../../docs/ledger/2026-11-11-plan48-worker-recovery.md)): every card names every test file and every file its acceptance text touches, generated ones included; no card asks a sandboxed worker to commit; and the host re-runs every proof file a card names before it merges. Nothing here authorizes a run.
 
 **What the re-plan found in the code** (each changed a card):
 

@@ -79,7 +79,7 @@ Write the instruction once as a regular Markdown document in `agent/`. The [work
 
 - A continuing role belongs in `agent/roles/<role>.md`; use the ordered `## Responsibility`, `## Authority`, `## Responsibilities`, and `## Handoff` sections.
 - A procedure owned by a role belongs in `agent/roles/<role>/<name>.md`; an independently callable shared procedure belongs in `agent/shared/workstreams/<name>.md`. Both use the ordered `## When to use`, `## Outcome`, `## Inputs`, `## Procedure`, and `## Completion` sections.
-- A guide or shared reference belongs in the appropriate `agent/` reference location, such as `agent/guides/` or `agent/shared/`. It does not need the role or workstream headings.
+- A guide or shared reference belongs in the appropriate `agent/` reference location, such as `agent/shared/workstreams/` or `agent/shared/`. It does not need the role or workstream headings.
 
 Reuse an existing instruction where possible. Give each required section real content, state authority and boundaries in the relevant document, and keep the actual steps in the procedure rather than duplicating them in a five-field preamble. A role's linked summary is not another source of the procedure.
 

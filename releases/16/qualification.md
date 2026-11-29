@@ -1,6 +1,6 @@
 # Release 16 — qualification bar
 
-**Proposed by** the Release 16 Lead (the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`) on 28 November 2026, from [Release 15's bar](../15/qualification.md) and the [workstream](../../agent/shared/release-qualification.md). The owner asked for it to be written on 28 November. **It binds once the owner agrees it;** until then it is the Qualifier's working bar. Run by the Release 16 Qualifier (mailbox `r16-qualifier`), launched on 29 November on its own board, `board: release 16 qualification`.
+**Proposed by** the Release 16 Lead (the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`) on 28 November 2026, from [Release 15's bar](../15/qualification.md) and the [workstream](../../agent/shared/workstreams/release-qualification.md). The owner asked for it to be written on 28 November. **It binds once the owner agrees it;** until then it is the Qualifier's working bar. Run by the Release 16 Qualifier (mailbox `r16-qualifier`) on its own board, `board: release 16 qualification`; the owner gave the go to launch it on 29 November 2026.
 
 The Qualifier finds, measures, records and reports. **It never decides that a failure is acceptable:** acceptance is the Lead's recommendation and the owner's call. The owner reserves publishing, paid runs, GPU use, her machine, install and media, and changes to this bar.
 
@@ -68,7 +68,7 @@ A row is closed only by evidence in `evidence/qualification-<sha8>/` (Phase 1), 
 
 ## When each part happens
 
-Each part starts when what it depends on stops moving ([workstream](../../agent/shared/release-qualification.md#phases)):
+Each part starts when what it depends on stops moving ([workstream](../../agent/shared/workstreams/release-qualification.md#phases)):
 
 - **Now (28–29 Nov):** this bar; the Runtime and VibeComfy reference ids; rows 3 and 4 scripted and dry-run on today's `release/16/main`; T2a dispatched once.
 - **As each plan's PR into `release/16/main` opens:** that plan's row (2a to 2d, 5) is written against its completion list, and run when it lands. Each landing re-runs rows 3 and 4; one line to `release-16-lead` on the Lead board (pass, fail, or the new failure ids).
@@ -83,8 +83,10 @@ Each part starts when what it depends on stops moving ([workstream](../../agent/
 
 ## Launch
 
-The Lead starts the Qualifier as a Claude cloud session with this message:
+**Host (owner, 29 November 2026):** the Qualifier is a Codex app thread on the owner's computer, on route S (Sol), like the dependable orchestrator. Everything it runs goes through Codex: its helpers are Codex sub-agents or child `codex exec`, and packets are ChatGPT chats opened by the [Codex app steps](../../agent/shared/workstreams/codex-app.md). It starts no Claude session or sub-agent. Its hourly check is a Codex app automation (`automation_update`, `destination=thread`, hourly at :35), set by the same workstream. Installed journeys run on hosted CI (`journey.yml`, the App's Direct Journey) or on the owner's computer as the dependable lane's proofs do; anything that needs a GPU, money or a real Windows or macOS machine waits for the owner's go.
+
+The owner pastes this into a new thread in the Codex app, with Chrome signed in to the owner's ChatGPT account:
 
 ```text
-You are the Release 16 Qualifier; sign comments r16-qualifier. Follow agent/shared/release-qualification.md in banodoco/astrid-dev; your bar and rules are releases/16/qualification.md on main, which wins where they differ. You report to release-16-lead. First: open board: release 16 qualification, post its link on banodoco/astrid-dev#2030 to release-16-lead, create an hourly check-in, and post STATUS 1 with your plan for "Now".
+You are the Release 16 Qualifier; sign comments r16-qualifier. Install the skills from a banodoco/astrid-dev checkout (mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills), then follow agent/shared/workstreams/release-qualification.md. Your bar, rules and host are releases/16/qualification.md on banodoco/astrid-dev main, which wins where they differ. Run everything through Codex (sub-agents, child codex exec, or ChatGPT chats by agent/shared/workstreams/codex-app.md); never start a Claude session. You report to release-16-lead on banodoco/astrid-dev#2030. First: open board: release 16 qualification, post its link on #2030 to release-16-lead, create your hourly Codex automation at :35 by agent/shared/workstreams/codex-app.md, and post STATUS 1 with your plan for "Now". Each check starts by pulling astrid-dev main.
 ```
