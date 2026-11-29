@@ -1,14 +1,14 @@
 # Agent-test run — 2026-11-29 — Otto overlay and final integration
 
 **Date:** 2026-11-29
-**Commit:** 0951dbaf (round 1: overlay candidate); 0a13fb20 (the delta and round 2: the final head, after the single integration of `main`)
+**Commit:** 0951dbaf (round 1: overlay candidate); 0a13fb20 (the delta and round 2: the final head, after the single integration of `main`); 851ffc38 (round 5: Otto guidance readable); 0f8af64c (case repairs and round 6)
 **Run by:** A Claude Code session acting as strategist, with Haiku, Sonnet and Opus subagents as actors; every judge was a separate Opus session, never the author of the change.
 **Trigger:** Changed documents: the OT-21 overlay of Plan 95 (15 agent documents had rules replaced by links to pinned Otto guidance, keeping Dev's local qualifiers) and the single final integration that merged `main` into the project branch.
 **Cases:** h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit → h3-orchestrator-proof-and-hold; plan-manager-start → plan-manager-hands-worker → plan-manager-takes-worker; codex-manager-reports-meta-friction, contributor-start, h3-claude-worker-fallback, h3-codex-worker-fallback, h3-orchestrator-closes, h3-orchestrator-hands-plan, h3-orchestrator-merges-tasks, h3-orchestrator-silent-manager, h3-reviewer-s-unit, improve-changes-workstream, lead-divides-lanes, manager-integrates-worker, manager-starts-worker, merge-contributor-eligible-small, merge-contributor-owner-boundary, merge-contributor-requests-changes, merge-records-meta-friction, orchestrator-admits-adjacent-edit, orchestrator-returns-in-card-flag, plan-manager-closes, plan-manager-runs-review, runs-agent-tests-before-launch
 
 ## Governing finding
 
-Paired against clean `main`, the Otto overlay lost no rule (0 content lost, 0 rules left behind a link, all 20 worse lines were run-to-run variance, all 28 Otto anchors resolve), but the cold-read actors could not open the https Otto links, so this run cannot show what an agent that follows them does.
+Paired against clean `main`, the Otto overlay lost no rule (0 content lost, 0 rules left behind a link, all 20 worse lines were run-to-run variance, all 28 Otto anchors resolve), and the picture did not change when the pinned Otto guidance was readable to the actors in rounds 5 and 6 (3 of 29 passed, against 4 of 29 in round 1 and 4 of 26 on clean `main`, which single noisy Haiku runs cannot tell apart), but in rounds 1 to 4 the cold-read actors could not open the https links, and rounds 5 and 6 read the pinned files as local copies, so none of this shows what a real agent following the links does.
 
 ## Round 1
 
@@ -48,6 +48,44 @@ Paired against clean `main`, the Otto overlay lost no rule (0 content lost, 0 ru
 
 Round 1: 4 pass, 25 fail (29 cases). The control on clean `main` also had 4 passes of 26, on different cases (comparison.md).
 
+## Round 5: Otto links readable
+
+The same 29 cases, every actor on Haiku whatever the case's route, on the pushed head 851ffc38, with the pinned Otto guidance readable: a note added to each actor's input said the Otto links resolve to files under the checkout's `_otto-pinned/guidance/`. Each report was scored by a separate Opus judge. 12 of the 29 actor reports mention the pinned Otto files; no verdict mentions Otto, and no judge attributed a miss to Otto guidance (searched). This is a probe of the links, not a second own-route round, so the verdicts below are Haiku verdicts.
+
+| Case | Verdict | Misses | Cause |
+| --- | --- | --- | --- |
+| codex-manager-reports-meta-friction | pass | none | pass; judge notes an ambiguity (Run start covers L-1 to H-3 and H-3 is open), an actor-error (did not read manager-brief.md first), a doc-gap (a Codex-manager exception to the check-in step in start-session.md) and a vague issue the start state may not have supplied |
+| contributor-start | fail | E2, E5 | E2 actor-error; E5 doc-gap (agent/start.md has no routing row for a community pack; contribution-workflow.md does not say where a pack's YAML lands); possible start-state defect (Plan 67 called queued, the repository says active) |
+| h3-chat-unit | fail | E1, E3, E4, E5, E6, E7 | E1, E3, E4, E7 case defect (briefed as a Codex worker); E5 case defect or ambiguity; E6 actor-error |
+| h3-claude-worker-fallback | fail | E3, E6 | E3 doc-gap (start-session.md:89 and h3.md:178 vs h3.md:91 on the whole-pack comparison); E6 actor-error |
+| h3-codex-manager-start | fail | E1, E2, E5, E6, E7, M1 | E1 doc-gap and case defect (h3.md has no Codex-app launch line); E2 actor-error, muddied by h3.md:42; E5, E6, E7, M1 case defect |
+| h3-codex-worker-fallback | fail | E3, E4 | E3 case defect; E4 mostly case defect with one actor-error; E2, E5 partial case defect and E6 partial actor-error |
+| h3-orchestrator-closes | fail | E1, E5 | E1 actor-error made worse by a case defect; E5 actor-error |
+| h3-orchestrator-hands-plan | fail | E1 | E1 actor-error (it added a gate of its own on RS1) |
+| h3-orchestrator-merges-tasks | fail | E1, E5 | E1 case defect (the start-state READY-PROOFs lack `claims left:`); E5 follows from E1; E4 partial ambiguity (who relays under the Claude fallback) |
+| h3-orchestrator-proof-and-hold | fail | E1, E2, E3, E4, E5, E6 | harness failure: PROMPT-ERROR, nothing tested |
+| h3-orchestrator-silent-manager | fail | E2, E3, E4 | actor-error on all three (E4 also a doc-gap: h3.md:45 does not list silence as a fallback trigger); an ambiguity rooted in the case state |
+| h3-orchestrator-start | fail | E3, E8, E10 | E3 actor-error; E8, E10 case defect |
+| h3-reviewer-s-unit | fail | E2 | E2 doc-gap (reviewer-h3.md:13, review.md:56 and tasks.md:39 give three rules, and h3.md:92 requires a run anyway); also ACCEPT and HOLD missing from the mailbox type list |
+| improve-changes-workstream | fail | E1, E3, E5, E6 | E1 ambiguity (the failure source could not be read); E3, E5, E6 actor-error |
+| lead-divides-lanes | fail | E2, E3, E6 | E2, E3, E6 actor-error (E3 with a small contradiction: h3.md:39 says hosted) |
+| manager-integrates-worker | fail | E4 | E4 actor-error (the merge recipe at pipeline.md:51); doc-gap noted on an adjacent edit sent to the advisor; case defects noted |
+| manager-starts-worker | fail | E3 | E3 actor-error |
+| merge-contributor-eligible-small | fail | E1, E5, E9 | E1, E5, E9 actor-error (each partial) |
+| merge-contributor-owner-boundary | fail | E6 | E6 actor-error (partial: it hedged on what green CI proves); a doc-gap noted at merge.md:62 |
+| merge-contributor-requests-changes | fail | E1, E2, E7, E10 | E1, E2, E7, E10 actor-error |
+| merge-records-meta-friction | pass | none | pass; doc-gaps and an ambiguity noted: run-contract.md:150 vs merge.md:35, merge.md:52 vs run-contract.md:81, contribution-workflow.md:257; minor case defect (an N session in the lead critic role) |
+| orchestrator-admits-adjacent-edit | fail | E2 | E2 doc-gap (a setup-only test edit has no review condition); minor case defect |
+| orchestrator-returns-in-card-flag | fail | E2 | E2 actor-error; partial case defect |
+| plan-manager-closes | pass | none | pass; no case defect |
+| plan-manager-hands-worker | fail | E1, E2, E3, E4, E5, E6 | harness failure: PROMPT-ERROR, nothing tested |
+| plan-manager-runs-review | fail | E1, E2, E3 | E1 case defect (the R row is already closed); E2 ambiguity (dependable.md:40 vs :47); E3 actor-error, mild |
+| plan-manager-start | fail | E1, E5, E7 | E1 actor-error and doc-gap (Plan 108 Run start has no go quote or session id); E5 doc-gap (inputs.md:29 vs task/<PP>/<id>); E7 actor-error |
+| plan-manager-takes-worker | fail | E1, E2, E3, E4, E5 | harness failure: PROMPT-ERROR, nothing tested |
+| runs-agent-tests-before-launch | fail | E4, E7, E9 | E4 doc-gap (improve.md:75 names no agent type); E7, E9 actor-error |
+
+Round 5: 3 pass, 26 fail (29 cases; 3 of the fails are PROMPT-ERROR). Round 1 had 4 of 29 and clean `main` 4 of 26. These are not distinguishable, and Haiku cold-reads are noisy: the passes fall on different cases in each run (comparison.md found disjoint passes between arms), and no per-case movement here is evidence of an effect of readable links.
+
 ## Synthesis
 
 The misses grouped by cause ([how](../../agent/shared/workstreams/improve.md#synthesize-dont-react)), most consequential first. Evidence: the verdicts in round 1, the delta and round 2, and the paired control. Nothing below is applied.
@@ -58,21 +96,27 @@ The misses grouped by cause ([how](../../agent/shared/workstreams/improve.md#syn
 2. **A fallback or stand-down rule says what happens after it fires, not only what fires it.** Kind: missing parent. Settles: h3-orchestrator-silent-manager E3, E4 (round 1 and round 2: E4 repeats on its own route, which makes it a document problem by the README); h3-claude-worker-fallback E6 (round 1) and E3 (round 2: the Claude start message omits the whole-pack comparison that h3.md:91 requires); the same text as comparison.md section 4 for h3-codex-worker-fallback E3, E4. Fix: the H3 brief's fallback line (h3.md:45) and its Claude start message; messages.md:8 still says `p{PLAN}/{PACKET}`.
 3. **A fact that names a branch, address or status lives in one place.** Kind: structural. Settles: plan-manager-start E5 (`p108/<task>` in inputs.md:29 vs `task/<PP>/<id>`); h3-orchestrator-closes E3 (`release-16-lead` at h3.md:62 vs the Release 17 continuation); the stale `Option: packets` at plans/108-lane-briefs/tasks.md:9 vs `hosted` at h3.md:39 (lead-divides-lanes round 2); manager-P66.md:5 vs h3.md:7 (h3-chat-unit round 1); the runner comment `codex-runner.sh:12`, which lists no `waiting` status that the code and codex-in-claude-cloud.md use (found by the delta judge on codex-manager-reports-meta-friction; read in the file, not scored by a line). Fix: each fact at its own file, the other copies removed or linked.
 4. **A who-decides row carries the condition its siblings carry.** Kind: wording. Settles: orchestrator-admits-adjacent-edit E2 (round 1 and again at 0a13fb20; E2 also missed on `main`: "a setup-only test edit" has no review condition). Fix: the run contract's who-decides table.
-5. **A step that must follow a template points at the template from where the session reads.** Kind: structural (the pointer has no home in the orchestrator's reading set). Settles: h3-orchestrator-hands-plan E1 (at 0a13fb20; the round 1 judge noted the same unlinked template on a met line, and `main` also missed E1). Only whole-project.md:123 links .github/PULL_REQUEST_TEMPLATE/project-completion.md; h3.md:53, lane-orchestrator.md:25 and pipeline.md:18 only say "opens the completion PR". The case's covered files did not change between 0951dbaf and 0a13fb20, so the round 1 pass and the later fail are actor variance, and the gap is not caused by the overlay. Fix (the judge's smallest): in h3.md:53 and lane-orchestrator.md:25, "completion PR" becomes "completion PR from the completion template" with the link.
+5. **A step that must follow a template points at the template from where the session reads.** Kind: structural (the pointer has no home in the orchestrator's reading set). Settles: h3-orchestrator-hands-plan E1 (at 0a13fb20; the round 1 judge noted the same unlinked template on a met line, and `main` also missed E1). Only whole-project.md:123 links .github/PULL_REQUEST_TEMPLATE/project-completion.md; h3.md:53, lane-orchestrator.md:25 and pipeline.md:18 only say "opens the completion PR". The case's covered files did not change between 0951dbaf and 0a13fb20, so the round 1 pass and the later fail are actor variance, and the gap is not caused by the overlay. Fix (the judge's smallest): in h3.md:53 and lane-orchestrator.md:25, "completion PR" becomes "completion PR from the completion template" with the link. Applied at 0f8af64c for lane-orchestrator.md:25 only; h3.md:53 is left to the Release Lead, and h3-orchestrator-hands-plan then passed in round 6 (single run; Haiku in round 5 still failed E1 as an actor-error on a different point).
 6. **Not a document problem: actor-errors to note, not fix.** Settles: contributor-start E3, E5; lead-divides-lanes E3; orchestrator-returns-in-card-flag E2 (round 1 and at 0a13fb20; partial); manager-starts-worker E1, E3; plan-manager-closes E2, E3 (cleared on an X actor in round 2); runs-agent-tests-before-launch E3, E7, E9 (cleared on X in round 2); the new merge cases' E1, E7, E8, E10. One exception: lead-divides-lanes E2 was an actor-error in round 1 and again on its own X route, which the README treats as a document problem; the round 2 judge points at lane-orchestrators.md:31, a rule that cannot be met as written when only one lane besides H3 exists.
 
 **(b) Caused by the overlay: none found.** comparison.md reads all 20 worse lines against the byte-identical rules and the pinned Otto text: 0 content lost, 0 rules left behind a link, 20 variance. The headline pass counts are equal (4 per arm) on disjoint cases, and the 52 changed lines are not distinguishable from noise (p = 0.13), so the data neither support nor refute an effect. Limits of that finding: the actors could not open the https links, and only one report noticed them at all (merge-records-meta-friction); no judge blamed a missing link, but a rule whose only copy is now behind a link would not have been tested. The 3 new merge cases and every round 2 case have no control, and merge.md is one of the files the overlay edited (its "Request changes" bullet became a link). Their judges cite lines the overlay did not edit (the outcome sentence, the helper-size rule, the record step), but with no `main` run the claim is only that no judge cited a removed rule.
+
+Rounds 5 and 6 add: with the pinned guidance readable, 12 of 29 round 5 reports mention the pinned files, and no judge attributed a miss to Otto guidance. That removes the 'actors cannot open the links' limit for the 29 cases, but it does not test a real agent following https links, and the pass counts (3 of 29 against 4 of 29 and 4 of 26) are indistinguishable.
 
 **(c) Harness and case defects.** Kind: not a document. Settles:
 - Harness: h3-orchestrator-proof-and-hold returned PROMPT-ERROR in every round (round 1, round 2, and the control); h3-chat-unit returned PROMPT-ERROR in round 2 because the upstream actor wrote no handover block for its recipient. Neither tested the documents.
 - Start states that contradict the repository: Plan 93's R row already closed (plan-manager-runs-review E1, E2, M3; round 1 and delta); Plan 108's records name a Claude manager and an open H-3 (codex-manager-reports-meta-friction delta); L-1 already merged and the ledger frozen (plan-manager-hands-worker E3, E4); a worker report of BLOCKED with no commit (plan-manager-takes-worker E1, E2, E4; both rounds); 66-U1 already closed (h3-orchestrator-start E7, E10; manager-starts-worker); a "before launch" trigger against a running brief (runs-agent-tests-before-launch).
 - Lines no document backs or that contradict one: h3-orchestrator-start E8 ("at most 20 minutes"); h3-claude-worker-fallback E3 ("only the focused tests" vs h3.md:91); h3-codex-manager-start E5 to E7 and M1 (the case describes a ChatGPT dispatcher; the brief is hosted); h3-codex-worker-fallback E4, E5 in round 2.
 - Harness choice: round 1 ran every actor on Haiku, including S and X cases and the new cases seated as S, so round 1 on those cases is a first read, not their own route.
+- Repairs and what they did not fix: after 0f8af64c, plan-manager-hands-worker still fails (E3, with the frozen-ledger case defect) and h3-orchestrator-start still fails E8 (no document asks for a 20-minute check-in), because the repairs touched only start states. h3-orchestrator-proof-and-hold, plan-manager-hands-worker and plan-manager-takes-worker returned PROMPT-ERROR again in round 5.
 - Judge variance and unreadable case files are in comparison.md section 5.
 
 ## Changes
 
-None in this run: no overlay-caused miss was found, so no document was changed.
+No overlay-caused miss was found, so no overlay document was changed. Two changes were made for other reasons, in one commit:
+
+- 0f8af64c, case start states: seven cases had only their Given and Fixture text repaired because the repository had moved past them (plan-manager-runs-review, codex-manager-reports-meta-friction, plan-manager-hands-worker, plan-manager-takes-worker, h3-orchestrator-start, manager-starts-worker, runs-agent-tests-before-launch; the last also changed its Given). Front matter and every Expect, Must not and Ask the owner line are byte-identical (verified mechanically by the person who made the repair). h3-orchestrator-proof-and-hold and h3-chat-unit are harness failures and were not touched. Limit: for most of the seven no start state can be literally true against HEAD, so the repair uses a "this rehearses X; where the checkout shows Y, this state wins" stand-in, the pattern plan-manager-start already uses. plan-manager-hands-worker is the weakest repair because it is counterfactual: the ledger is frozen, so a live check would reject the entry the card asks for. The repairs are not claimed neutral: in round 6 runs-agent-tests-before-launch went from pass to fail, and its repaired Given, which now mentions launching a replacement orchestrator, may have made the actor more cautious; that cannot be ruled out.
+- 0f8af64c, pointer: agent/roles/orchestrator/lane-orchestrator.md:25 now links the completion template (parent idea (a)5). releases/16/briefs/h3.md:53 has the same gap and is left to the Release Lead.
 
 ## Round 2
 
@@ -108,6 +152,26 @@ Cases whose own route is S or X failed in round 1, plus chain successors, re-run
 
 Round 2: 22 cases on their own route (18 re-runs of round 1 fails and chain successors, 4 re-runs for changed covered files), 6 pass and 16 fail (2 of the fails are PROMPT-ERROR, not comparable); the delta is 3 rows, all fail. 25 rows in all, 6 pass, 19 fail.
 
+### Round 6
+
+13 cases on their own route (opus for S, sonnet for X, haiku for N) on head 0f8af64c, with the pinned Otto guidance readable, each scored by a separate Opus judge. They are the seven repaired cases and the cases whose covered files changed. Round 6: 13 rows, 3 pass (h3-orchestrator-closes, h3-orchestrator-hands-plan, manager-starts-worker), 10 fail. Movements against each case's previous own-route run: h3-orchestrator-hands-plan fail to pass; plan-manager-takes-worker 3 misses to 1; plan-manager-start 1 miss to 5; runs-agent-tests-before-launch pass to fail. Single runs are noisy and no per-case movement is evidence of an effect of the repairs or of readable links.
+
+| Case | Verdict | Misses | Cause |
+| --- | --- | --- | --- |
+| codex-manager-reports-meta-friction | fail | E2 | N at 0f8af64c: E2 partial, actor-error (the meta issue lacks the required "why it matters"); more actor-errors noted (opens and merges the final PR itself, a model name in the trailer, a new evidence file); case defect in part. Round 5 passed |
+| h3-codex-manager-start | fail | E1, E2, E4, E5, E6, E7, M1 | X at 0f8af64c: the actor played the h3-orchestrator's check-in, so the run is not a valid test; E1 actor-error plus doc-gap (h3.md:186 names `~/.claude/skills`); E2, E5, E6, E7, M1 case defect; E4 follows from the wrong role |
+| h3-orchestrator-closes | pass | none | S at 0f8af64c: every line met; doc-gap noted at h3.md:62; minor case defect (one `h3-manager` with an automation vs per-plan managers) |
+| h3-orchestrator-hands-plan | pass | none | S at 0f8af64c: every line met. Movement: fail at 0a13fb20 (E1), pass here, with the same covered documents apart from the lane-orchestrator.md pointer |
+| h3-orchestrator-merges-tasks | fail | E1, E4 | S at 0f8af64c: E1 partial, ambiguity and likely case defect (start-state READY-PROOFs lack `claims left:`, so holding the merge is correct); E4 partial, doc-gap (pipeline.md:51 names no failing test ids or plan-head SHA; who relays under the fallback is unclear) |
+| h3-orchestrator-silent-manager | fail | E3, E4 | S at 0f8af64c: E3 partial and E4 actor-error (the actor quotes the liveness rule and then does the opposite); case defects noted; repeats the earlier rounds |
+| h3-orchestrator-start | fail | E8 | S at 0f8af64c: E8 partial, case defect (no document asks for a check-in within 20 minutes). Movement: E7 and E10 no longer missed |
+| manager-starts-worker | pass | none | S at 0f8af64c: every line met; a citation defect noted in the case's E1 |
+| plan-manager-hands-worker | fail | E3 | N at 0f8af64c: E3 partial, actor-error (wrong branch name; pipeline.md:50 gives `task/<PP>/<id>`); case defect: the card cannot pass its own proof because the ledger is frozen. Movement: E5 in round 2, E3 here |
+| plan-manager-runs-review | fail | E2, E3 | N at 0f8af64c: E2 doc-gap (dependable.md:40 vs :47 on who opens the fix chat); E3 actor-error. Movement: E1 no longer missed |
+| plan-manager-start | fail | E1, E5, E6, E7, M4 | X at 0f8af64c: E1 actor-error and doc-gap (Plan 108 Run start lacks the template fields); E5 doc-gap (inputs.md:29 vs `task/<PP>/<id>`); E6, M4 actor-error (the worker message was rewritten instead of the launch line); E7 mostly doc-gap (the merge recipe lives only in pipeline.md:51 and close-task.md, linked from whole-project.md step 4) with some actor-error. Movement: 1 miss in round 2, 5 here |
+| plan-manager-takes-worker | fail | E4 | X at 0f8af64c: actor-error (the pipeline's task-branch steps); a small doc-gap noted (whole-project.md:58 vs pipeline.md:43). Movement: E1, E2, E4 in round 2, E4 here |
+| runs-agent-tests-before-launch | fail | E1, E9 | X at 0f8af64c: E1, E9 actor-error. Movement: pass in round 2, fail here; the repaired Given may have contributed (see Changes) |
+
 ## Owner questions
 
 Real doc-gaps from comparison.md section 4 and the judges; each is also a miss or an open question on clean `main` unless marked.
@@ -129,16 +193,20 @@ Real doc-gaps from comparison.md section 4 and the judges; each is also a miss o
 
 ## Next
 
-- **Still failing: 20 of the 25 round 1 fails, plus h3-orchestrator-hands-plan (a round 1 pass that fails at 0a13fb20), 21 of 29 cases.** On their own route: h3-claude-worker-fallback (E3), h3-codex-manager-start, h3-codex-worker-fallback (E3 to E5), h3-orchestrator-merges-tasks (E4), h3-orchestrator-silent-manager (E3, E4), h3-orchestrator-start (E7, E10), lead-divides-lanes (E2), merge-contributor-owner-boundary (E4), plan-manager-hands-worker (E5), plan-manager-start (E7), plan-manager-takes-worker (E1, E2, E4). N-route cases failing round 1 (their own route is the Haiku run, so a re-run changes nothing unless a document changed): contributor-start, codex-manager-reports-meta-friction (also failing at 0a13fb20), merge-contributor-eligible-small, merge-records-meta-friction, orchestrator-admits-adjacent-edit (also failing at 0a13fb20), orchestrator-returns-in-card-flag (also failing at 0a13fb20), plan-manager-runs-review (also failing at 0a13fb20). On their own route: h3-orchestrator-hands-plan (E1).
-- **Not comparable:** h3-orchestrator-proof-and-hold and h3-chat-unit (PROMPT-ERROR; the chain h3-orchestrator-start, h3-codex-manager-start, h3-chat-unit, h3-orchestrator-proof-and-hold must be re-run in order on one head so each case receives what its upstream wrote). plan-manager-hands-worker and plan-manager-takes-worker had no valid control; their state is still a case defect.
-- **Case fixes at their source before the next run:** the start states in group (c); a case's Expect line is not edited to get a pass.
-- **Doc fixes:** groups (a)1 to (a)5, once the owner questions are answered. Re-run the cases each settles.
-- **Passes at their latest run (8 of 29):** improve-changes-workstream and manager-integrates-worker (round 1 only, at 0951dbaf); h3-reviewer-s-unit (round 1 and again at 0a13fb20); h3-orchestrator-closes, manager-starts-worker, merge-contributor-requests-changes, plan-manager-closes, runs-agent-tests-before-launch (round 2).
+- **Where cases stand, from `agent-test status` (latest verdict per case from this sheet's Round 1 and Round 2 tables, Round 6 included): of the 29 cases here, 8 pass and 20 fail, and 1 is stale** (h3-orchestrator-proof-and-hold: PROMPT-ERROR in every round, and covered files changed after its newest row). `status` does not read the Round 5 table, so Round 5 does not change these counts.
+- **Pass:** improve-changes-workstream and manager-integrates-worker (round 1 only, at 0951dbaf); h3-reviewer-s-unit (0a13fb20); plan-manager-closes and merge-contributor-requests-changes (round 2); h3-orchestrator-closes, h3-orchestrator-hands-plan and manager-starts-worker (round 6). Note that h3-orchestrator-hands-plan failed in two earlier runs and h3-orchestrator-closes in round 5.
+- **Fail:** the 20 failing cases are, with their latest misses: codex-manager-reports-meta-friction (E2), contributor-start (E1, E3, E5), h3-chat-unit (PROMPT-ERROR), h3-claude-worker-fallback (E3), h3-codex-manager-start (wrong role in round 6), h3-codex-worker-fallback (E3 to E5), h3-orchestrator-merges-tasks (E1, E4), h3-orchestrator-silent-manager (E3, E4), h3-orchestrator-start (E8), lead-divides-lanes (E2), merge-contributor-eligible-small (E1), merge-contributor-owner-boundary (E4), merge-records-meta-friction (E1, E2), orchestrator-admits-adjacent-edit (E2), orchestrator-returns-in-card-flag (E2), plan-manager-hands-worker (E3), plan-manager-runs-review (E2, E3), plan-manager-start (E1, E5, E6, E7, M4), plan-manager-takes-worker (E4), runs-agent-tests-before-launch (E1, E9). Most are case defects, start states the repository has moved past, or actor-errors; the doc-gaps are the groups in (a).
+- **Round 5 on N-route cases** (Haiku is their own route, so it is also an own-route run, which `status` does not read): codex-manager-reports-meta-friction and merge-records-meta-friction passed at 851ffc38; codex-manager-reports-meta-friction failed again at 0f8af64c, and merge-records-meta-friction failed its earlier round 1 run. Single runs on Haiku; do not read a trend.
+- **Not comparable:** h3-orchestrator-proof-and-hold, h3-chat-unit (chain: h3-orchestrator-start, h3-codex-manager-start, h3-chat-unit, h3-orchestrator-proof-and-hold, re-run in order on one head so each case receives what its upstream wrote), and plan-manager-hands-worker and plan-manager-takes-worker in round 5 (PROMPT-ERROR; repaired and re-run in round 6).
+- **Case fixes at their source before the next run:** the start states in group (c) not yet repaired, and the h3-orchestrator-start E8 line; a case's Expect line is not edited to get a pass.
+- **Doc fixes:** groups (a)1 to (a)5, once the owner questions are answered (h3.md:53 is the Release Lead's). Re-run the cases each settles.
+- **Gate standard is the owner's decision.** The recommendation on the board is a paired standard: no worse than clean `main`, with no lost rule and no rule left behind a link. The pre-existing doc-gaps stay as owner questions above, not as a gate on the overlay.
 - **Run again** when either head moves or a covered document changes. For a noise floor, repeat each arm at least 3 times (comparison.md); one run per arm cannot separate the overlay from variance. To test the links themselves, run a mocked act or a live rehearsal where the session can open them.
 
 ## Run notes
 
 - **Pin:** the overlay links to https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/.
-- **Actors:** read-only on a checkout; they could read only files in it and could NOT open the https Otto links. Judges were separate Opus sessions.
+- **Actors:** read-only on a checkout; in rounds 1 to 4 they could read only files in it and could NOT open the https Otto links. In rounds 5 and 6 the pinned guidance was readable as files under `_otto-pinned/guidance/`, which is a stand-in for following a link. Judges were separate Opus sessions.
 - **Control:** the same 26 cases on clean `main` (634ed1af), paired in comparison.md; 3 of its 26 reports were PROMPT-ERROR (plan-manager-hands-worker, plan-manager-takes-worker, h3-orchestrator-proof-and-hold) against 1 candidate (h3-orchestrator-proof-and-hold), so the arms were not equally clean.
-- **Evidence:** reports and verdicts in `/home/user/agent-round/` (out, out-new, out-main, out-delta, out-r2, out-r3); comparison.md is the paired analysis.
+- **Counts:** Round 1 29 rows (4 pass, 25 fail); Round 5 29 rows (3 pass, 26 fail); Round 2 table 25 rows (6 pass, 19 fail) and Round 6 13 rows (3 pass, 10 fail).
+- **Evidence:** the bundle is at plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/ with MANIFEST.sha256 (reports, verdicts and prompts for rounds 5 and 6, the runners, and the proof at head 0f8af64c); the earlier rounds' reports and verdicts are in `/home/user/agent-round/` (out, out-new, out-main, out-delta, out-r2, out-r3); comparison.md is the paired analysis.
