@@ -69,6 +69,8 @@ Each checklist row has **Covered by** (plan, task, evidence), **Gap** and a kind
 - **new:** a gap nobody covers; only these are built;
 - **N/A:** with the reason.
 
+**Every plan's claims left join the map** when its PR into the release branch opens: each `claims left:` in its rows ([who proves what](../pipeline.md#who-proves-what)) becomes a checklist row, or is added to an existing row's Covered by, or is named as a limit in the verdict. At the same moment the Qualifier checks the plan's Progress claims against the run ids they cite.
+
 Order rows by user harm, then freeze risk. Name the row before writing any script; a re-run row needs no new code. A new row is a no-network packet, or stays with the Qualifier (installed runs, hosted CI, harm).
 
 ## Phases
