@@ -45,7 +45,8 @@ class _TestCase(unittest.TestCase):
     def setUp(self):
         global tmp_path, capsys
         self._temporary_directory = tempfile.TemporaryDirectory()
-        tmp_path = Path(self._temporary_directory.name)
+        tmp_path = Path(self._temporary_directory.name) / "case"
+        tmp_path.mkdir()
         capsys = _CaptureOutput()
         self._stdout_redirect = contextlib.redirect_stdout(capsys)
         self._stdout_redirect.__enter__()
