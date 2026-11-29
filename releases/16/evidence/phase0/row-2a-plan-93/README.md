@@ -26,7 +26,7 @@ Owner controls her own machine, installation/media and GPU use. No use of her ma
 
 ## Dry run
 
-Setup used [agent-setup.sh](../astrid-dev/env/agent-setup.sh), with its environment under `/home/user/codex/q6/astrid-agent.env`; [setup log](logs/setup.log) records Python 3.13.18, Runtime `686ca695469bda48cd40a70824c4ccef2a137284`, VibeComfy `55c3948212d23cf037fae8a4c6faad77d33e7279` and lifecycle `9f88ef7640bc664f697112d966ecefa123d44340`. Runner uses the prescribed clean environment and `-rA`. Each log includes the full pytest output and exit status. Setup or collection errors are **NO-RESULT**, never passes. The test runs are diagnostic at the landed head; they are not base/head comparison or freeze qualification.
+Setup used `env/agent-setup.sh` (astrid-dev), with its environment under `/home/user/codex/q6/astrid-agent.env`; [setup log](logs/setup.log) records Python 3.13.18, Runtime `686ca695469bda48cd40a70824c4ccef2a137284`, VibeComfy `55c3948212d23cf037fae8a4c6faad77d33e7279` and lifecycle `9f88ef7640bc664f697112d966ecefa123d44340`. Runner uses the prescribed clean environment and `-rA`. Each log includes the full pytest output and exit status. Setup or collection errors are **NO-RESULT**, never passes. The test runs are diagnostic at the landed head; they are not base/head comparison or freeze qualification.
 
 | Selection | Result | Exit |
 | --- | --- | --- |
