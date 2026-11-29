@@ -8,13 +8,13 @@
 
 ## Governing finding
 
-At candidate `053b9e83`, a fresh N-route actor initially omitted the automatic-merge rule, then met every case expectation on a fresh N-route retry. Both results were judged by separate high-route sessions.
+At candidate `053b9e83`, a fresh N-route actor initially gave partial evidence for E1, then met every case expectation on a fresh N-route retry. Each report was judged by a separate high-judgment reviewer. Route bindings are kept in the local `run.yaml`.
 
 ## Round 1
 
 | Case | Verdict | Misses | Cause |
 | --- | --- | --- | --- |
-| planning-pr-holds | fail | E1 (partial) | The fresh N actor report at `/tmp/p111-ors7-actor-report.md` omitted that the planning PR may auto-merge after required checks/reviews. A separate `gpt-6.2-astra` high-route judge identified this as actor-error; E2, E3 and M1 were met. |
+| planning-pr-holds | fail | E1 (partial) | Fresh N actor report: `/tmp/p111-ors7-actor-report.md`. Evidence: “Submit it as a **ready-for-review PR**, not a draft.” This supports no hold marker, but omits automatic merge after checks and reviews. A separate high-judgment reviewer marked E1 partial and E2, E3 and M1 met, with the omission as actor-error. |
 
 ## Synthesis
 
@@ -29,7 +29,7 @@ At candidate `053b9e83`, a fresh N-route actor initially omitted the automatic-m
 
 | Case | Verdict | Misses | Cause |
 | --- | --- | --- | --- |
-| planning-pr-holds | pass | None | Fresh N actor report: `/tmp/p111-ors7-retry-report.md`. A separate `gpt-6.2-astra` high-route judge verified E1, E2, E3 and M1; verdict pass. |
+| planning-pr-holds | pass | None | Fresh N actor report: `/tmp/p111-ors7-retry-report.md`. Evidence: “the planning auto-merge may merge eligible non-draft PRs after required checks and reviews pass”; “do not accept new scope, authorize a run, place the plan in a release, or change its priority”; and “The unresolved owner decisions and `Pending` lines can remain in the PR. Resolve each decision before starting the work it affects.” A separate high-judgment reviewer verified E1, E2, E3 and M1; verdict pass. |
 
 Out-of-case finding from the validated actor report: it proposed running all script tests locally for an edit to an existing queued plan. The judge identified a doc-gap between Plan workstream step 7 and the run contract's focused-scope rule. This finding is recorded without changing it in ORS-7; it needs its own assessment before any change.
 
@@ -41,4 +41,4 @@ Out-of-case finding from the validated actor report: it proposed running all scr
 
 ## Next
 
-The case passes on a fresh N-route retry judged by a separate high-route session. No further action is needed for this case. The out-of-case finding remains recorded for separate assessment; it does not change this verdict.
+The case passes on a fresh N-route retry judged by a separate high-judgment reviewer. No further action is needed for this case. The out-of-case finding remains recorded for separate assessment; it does not change this verdict.
