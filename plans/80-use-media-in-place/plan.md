@@ -43,7 +43,7 @@ The independent critique recommended building the clone first. It gives most of 
 
 **Real dependencies:** Plan 79 for LK-0. For phase 2, Plan 63's outcomes: LK-4 needs two new ones, "temporarily unavailable" and "stale selection", and must not slow the commit path that Plans 75 and 77 are measuring.
 
-**Unresolved:** D7, and D2 to D5. D1 and D6 were decided on 21 November 2026: the clone first. Recording this plan authorizes no implementation. Task details are in [tasks.md](tasks.md).
+**Unresolved:** D7, D2 and D4. D1 and D6 were decided on 21 November 2026: the clone first. D3 and D5 were decided on 29 November 2026: what the creator drops is read where it is, and the editor gets it through Plan 101's desktop shell, not a Runtime-served browser. Recording this plan authorizes no implementation. Task details are in [tasks.md](tasks.md).
 
 ## Interfaces and handoff
 

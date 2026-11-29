@@ -24,6 +24,8 @@
 - **D2 — Pending (26 November 2026):** Desktop shell selection after media/webview compatibility spike; do not force a single OS webview or ship a second React product.
 - **D3 — Pending (26 November 2026):** Installation custody and adoption boundary including external managers and rollback eligibility; approve only after Plan 100 contract review.
 
+- **Input from Plan 80 (29 November 2026):** [Plan 80's D3 and D5](../80-use-media-in-place/inputs.md#owner-decisions) need the desktop shell to pass the real path of a file or folder dropped into the chat or onto the timeline to the Runtime, under a credential only the shell holds, so that the Runtime reads it in place. The browser routes keep uploading. Shell selection (D2) should check that the candidate exposes dropped paths. Recorded from the [planning session](https://claude.ai/code/session_011EzfVzvcsuZSvGY3eFsC92) (`session_011EzfVzvcsuZSvGY3eFsC92`); not yet scoped here.
+
 ## Source identities
 
 Planning reference observations (not a run base): Runtime `686ca695469bda48cd40a70824c4ccef2a137284`, Agent `dc45d97c6bc2734cbfb9b2a25b43cb40ed5757e5`, App `cc1d48f016fde55ad6b0609c619d8a4bcec56823`, Dev `890f8acafa2cd5b5e0b68dbc2d1576e0f7856202`. See [Architecture proposal](../100-language-independent-foundation/architecture.md) for exact file links. Pin the integrated published/candidate tuple, retained work, actual dependencies and selected release branch bases before code; no release assigned, no product branches authorized.
