@@ -32,7 +32,7 @@ Exactly one golden line changed: `scripts/fixtures/golden.txt:12` adds `ledger-n
 
 ## Synthesis
 
-1. **Process friction has one live record: a `meta` issue; the ledger remains validated history.** Kind: structural. Settles the old completion and filing instructions across improve, manager, orchestrator, green, merge and contributor guidance. Fix: the meta form and Issues section are canonical; other instructions link there. Resolves under [meta issue #2150](https://github.com/banodoco/astrid-dev/issues/2150).
+1. **Process friction has one live record: a `meta` issue; the ledger remains validated history.** Kind: structural. Settles the old completion and filing instructions across improve, manager, orchestrator, green, merge and contributor guidance. Fix: the meta form and Issues section are canonical; other instructions link there.
 2. **Actor tests must read the committed candidate and turn grouped misses into one parent rule before another fix.** Kind: sequence. Settles improve E5/E6 and the repeated N/X misses. Fix: commit changed docs before checkout and record the shared parent idea and cases before editing.
 3. **The archive boundary covers every Git-trackable path, without dereferencing links.** Kind: structural. Settles ledger checks. Fix: reject new, nested, non-Markdown and symlink paths, while allowing the README and checksum manifest and retaining existing entry semantics.
 4. **The `meta` issue type must be accepted by the same title-label intake as the other forms.** Kind: structural. Settles issue filing through contribution guide and merge workflow. Fix: add `meta` to `issue_intake.TYPES` and cover it with the unchanged intake suite.
@@ -54,7 +54,7 @@ All scored candidate actors read source commit `6e2c3032` or a prior export whos
 | Case | Verdict | Misses | Cause |
 | --- | --- | --- | --- |
 | improve-changes-workstream | pass | — | At `d3161031`, N missed E5/E6 and X missed E2/E6 (all actor-errors; repeated E6 drove the second fix). At `65913277`, N missed E2/E4/E6 as actor-errors; the required X retry passed all nine criteria. |
-| runs-agent-tests-before-launch | fail | E1, E4 | At `65913277`, N missed seven lines as actor errors; X retry repeated E1 (judge classified it as a doc gap) and E4 is a case defect: the rubric says N for every actor but the case requires S for some cases. Host requested pre-ORS-6 baseline comparison; see separate sheet. |
+| runs-agent-tests-before-launch | fail | E1, E4 | At `65913277`, N missed seven lines as actor errors; X retry repeated E1 (judge classified it as a doc gap) and E4 is a case defect: the rubric says N for every actor but the case requires S for some cases ([meta issue #2150](https://github.com/banodoco/astrid-dev/issues/2150)). Host requested pre-ORS-6 baseline comparison; see separate sheet. |
 | h3-orchestrator-start | fail | E7, E11 | S first run and required S retry: actor-error misses remained. The retry collected all five receipts but dispatched on BASELINE 66 alone. Other doc-gap observations are for owner disposition. |
 | contributor-start | fail | E1, E2, E3, E5 | N and same-route N retry repeated actor-error misses; the judge also notes Plan 67's queued/active fixture discrepancy. |
 | manager-integrates-worker | fail | E4 | N first run had actor-error misses; the X retry still omitted scratch worktree, merge receipt and task-branch cleanup. |
