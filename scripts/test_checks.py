@@ -300,6 +300,34 @@ class ProjectCatalogContractTests(unittest.TestCase):
             errors = checks.run_start_record_errors(root, inputs, pointer, require_authorized=True)
             self.assertTrue(any("does not include plans/66-alpha/plan.md" in error for error in errors), errors)
 
+    def test_selected_lane_checks_whitespace_extra_links_and_exact_identity(self):
+        from test_lane_briefs import brief
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "releases/16/briefs/alpha.md"
+            target.parent.mkdir(parents=True)
+            inputs = "plans/66-alpha/inputs.md"
+            pointer = ("**Run start:**{space}Lane [alpha](../../releases/16/briefs/alpha.md): "
+                       "the brief records the owner's go, authority and limits. "
+                       "[Source](source.md) and [tasks](tasks.md).\n")
+            good = brief(lane="alpha", state="running", go="Owner go", rows=(("66-alpha", "16"),))
+            target.write_text(good, encoding="utf-8")
+            for space in (" ", "  ", "\t"):
+                self.assertEqual(checks.run_start_record_errors(root, inputs, pointer.format(space=space),
+                                                                require_authorized=True), [])
+                target.unlink()
+                self.assertTrue(checks.run_start_record_errors(root, inputs, pointer.format(space=space),
+                                                                require_authorized=True))
+                target.write_text(good, encoding="utf-8")
+            for replacement in ("../../../wrong/66-alpha/plan.md", "../../../plans/66-alpha/tasks.md"):
+                target.write_text(good.replace("../../../plans/66-alpha/plan.md", replacement), encoding="utf-8")
+                self.assertTrue(checks.run_start_record_errors(root, inputs, pointer.format(space=" "),
+                                                                require_authorized=True))
+            target.write_text(brief(lane="other", state="running", go="Owner go", rows=(("66-alpha", "16"),)),
+                              encoding="utf-8")
+            self.assertTrue(checks.run_start_record_errors(root, inputs, pointer.format(space=" "),
+                                                            require_authorized=True))
+
     def test_catalog_reports_each_malformed_priority_line(self):
         from test_records import ProjectRecordTests as Records
         with tempfile.TemporaryDirectory() as directory:

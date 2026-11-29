@@ -65,6 +65,20 @@ class MarkdownRecordTests(unittest.TestCase):
         self.assertTrue(any("**Go:**" in error for error in
                             run_start_errors(blank_go, "plans/01-x/inputs.md")))
 
+    def test_strict_run_start_rejects_template_and_refusal_but_accepts_restrictions(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/project/inputs.md").read_text(encoding="utf-8")
+        template = template.replace("Pending — No run is authorized.", "owner-authorized.")
+        self.assertTrue(run_start_errors(template, "plans/01-x/inputs.md", require_authorized=True))
+        def declaration(go):
+            return "**Run start:** " + " ".join(
+                f"{label}: {go if label == 'Go' else 'value'}." for label in RUN_START_FIELDS)
+        for go in ("<owner's words, date, link>", "The owner refused permission to start"):
+            with self.subTest(go=go):
+                self.assertTrue(run_start_errors(declaration(go), "plans/01-x/inputs.md", require_authorized=True))
+        self.assertEqual(run_start_errors(declaration("Start now. No paid work. [Owner](source.md)"),
+                                          "plans/01-x/inputs.md", require_authorized=True), [])
+
     def test_run_start_strict_mode_rejects_missing_and_duplicate_after_heading(self):
         self.assertIn("missing", run_start_errors("# Inputs\n", "plans/01-x/inputs.md",
                                                    require_authorized=True)[0])

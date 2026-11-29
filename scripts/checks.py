@@ -173,11 +173,10 @@ def run_start_record_errors(root, inputs, text, *, require_authorized=False):
     """Validate one selected Run start, including the lane brief it points to when applicable."""
     from records import is_lane_brief, lane_brief, run_start_briefs, run_start_errors
     errors = run_start_errors(text, inputs, require_authorized=require_authorized)
-    if errors or not re.search(r"(?m)^\*\*Run start:\*\* Lane ", text):
+    if errors or not re.search(r"(?m)^\*\*Run start:\*\*[ \t]*Lane ", text):
         return errors
     targets = run_start_briefs(text, inputs)
-    if len(targets) != 1:
-        return ["**Run start:** lane pointer must contain exactly one brief link"]
+    # The first link is the lane; established declarations can include source and task links.
     target = targets[0]
     brief_path = root / target
     if not brief_path.is_file():
@@ -188,8 +187,10 @@ def run_start_record_errors(root, inputs, text, *, require_authorized=False):
     brief = lane_brief(body, target)
     if brief["errors"]:
         return [f"**Run start:** pointed lane brief is malformed: {target}"]
+    if brief["lane"] != Path(target).stem:
+        return [f"**Run start:** lane header does not match brief filename: {target}"]
     plan_folder = Path(inputs).parent.name
-    if not any(row["path"] and Path(row["path"]).parent.name == plan_folder for row in brief["plans"]):
+    if not any(row["path"] == f"plans/{plan_folder}/plan.md" for row in brief["plans"]):
         return [f"**Run start:** pointed lane brief does not include plans/{plan_folder}/plan.md"]
     if require_authorized and brief["state"] != "running":
         return [f"**Run start:** pointed lane brief must be running to launch; it is {brief['state']}"]

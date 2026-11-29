@@ -644,6 +644,18 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
         break
     block = "\n".join(block_lines)
     errors = []
+    template_fields = {
+        "Go": "the owner's words, date and link to where they were given.",
+        "Covers": "phase or task IDs.",
+        "Plan SHA": "the astrid-dev commit the run starts from.",
+        "Accountable": "session ID and manager route with a one-line reason",
+        "Workers": "Codex or Claude, and the account check from",
+        "Release and landing": "per repository, the release branch and plan branch, or the",
+        "May do alone": "what the run may do without asking.",
+        "Needs the owner": "what still needs the owner's go.",
+        "Advisor": "session ID or none.",
+        "Check-ins": "cadence and end condition.",
+    }
     field_names = "|".join(re.escape(name) for name in RUN_START_FIELDS)
     field_label = rf"(?<![\w*])(?:\*\*(?:{field_names}):\*\*|(?:{field_names}):)"
     for label in RUN_START_FIELDS:
@@ -654,8 +666,11 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
             errors.append(f"**Run start:** needs exactly one **{label}:** field (found {len(matches)})")
         elif not matches[0].strip() or matches[0].strip().casefold() in {"pending", "tbd", "todo"}:
             errors.append(f"**Run start:** **{label}:** must be populated")
+        elif require_authorized and (re.search(r"<[^>]+>", matches[0]) or
+                matches[0].strip().casefold().startswith(template_fields[label].casefold())):
+            errors.append(f"**Run start:** **{label}:** still holds template instructions or a placeholder")
         elif label == "Go" and re.search(
-                r"\b(?:pending|tbd|todo|none|no|no[- ]go|not authorized|not yet authorized|no run is authorized|no run authorized|awaiting authorization)\b",
+                r"\b(?:pending|tbd|todo|none|no[- ]go|not (?:yet )?authorized|no (?:run (?:is )?)?authorized|awaiting authorization|refus(?:e|ed|es|al)|den(?:y|ied|ies)|declin(?:e|ed|es))\b",
                 matches[0], re.I):
             errors.append("**Run start:** **Go:** must record the owner's affirmative authorization")
     return errors
