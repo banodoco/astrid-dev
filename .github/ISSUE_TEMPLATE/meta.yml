@@ -1,0 +1,33 @@
+name: Astrid-dev process friction
+description: Record friction in Astrid-dev's own skills, templates, checks or workflow.
+title: "meta: "
+labels: ["meta"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Describe the process friction you encountered.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: Explain what this friction costs or risks.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Link the plan, run, session or other source.
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: Proposed fix
+      description: Suggest a change that could prevent or reduce the friction.
+    validations:
+      required: true

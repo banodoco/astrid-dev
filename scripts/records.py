@@ -598,6 +598,114 @@ def run_start_briefs(text: str, path: str) -> list[str]:
             for target in MARKDOWN_TARGET.findall(line)]
 
 
+RUN_START_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
+                    "Release and landing", "May do alone", "Needs the owner",
+                    "Advisor", "Check-ins")
+
+
+def _go_has_refusal(value: str, path: str) -> bool:
+    selected = re.search(r"(?:^|/)plans/(\d+)-", path, re.I)
+    selected_number = int(selected.group(1)) if selected else None
+
+    def ignore_unrelated_plan_clause(match):
+        tail = match.group("tail").strip(" \t\"'”’")
+        # Excuse only a complete, isolated restriction naming another plan.
+        if (selected_number is not None and int(match.group("number")) != selected_number
+                and not tail):
+            return "permission recorded"
+        return match.group(0)
+
+    value = re.sub(
+        r"\bdo not (?:start|run|launch)\s+Plan\s+(?P<number>\d+)\b(?P<tail>[^.\n]*)",
+        ignore_unrelated_plan_clause, value, flags=re.I)
+    return bool(re.search(
+        r"(?:\b(?:pending|tbd|todo|none|no[- ]go|awaiting authorization)\b"
+        r"|\bno run (?:is )?authorized\b|\brun (?:is )?not (?:yet )?authorized\b"
+        r"|^\s*not (?:yet )?authorized\b|^\s*no[.!]?(?:\s|$)"
+        r"|\bdo not (?:start|run|launch)\b"
+        r"|\bnot (?:yet )?authorized (?:this|the) run\b"
+        r"|\bnot authorized to (?:start|run|launch)\b"
+        r"|\b(?:refus(?:e|ed|es)|den(?:y|ied|ies)|declin(?:e|ed|es))\b[^.\n]*(?:permission to start|run|launch|start)\b"
+        r"|[\"“‘']\s*no[.!]?\s*[\"”’'])", value, re.I))
+
+
+def run_start_errors(text: str, path: str, *, require_authorized: bool = False) -> list[str]:
+    """Validate Run start shape; launch callers can additionally reject the Pending sentinel."""
+    starts = [line for line in text.splitlines() if line.startswith("**Run start:**")]
+    if not starts:
+        return (["**Run start:** is missing; an owner-authorized declaration is required to launch"]
+                if require_authorized else [])
+    if len(starts) > 1:
+        return ["**Run start:** is duplicated"]
+    line = starts[0]
+    value = line[len("**Run start:**"):].strip()
+    if value.startswith("Pending"):
+        return (["**Run start:** is Pending; an owner-authorized declaration is required to launch"]
+                if require_authorized else [])
+
+    lane = re.fullmatch(
+        r"Lane \[([a-z0-9-]+)\]\(([^)\s]+)\): the brief records the owner's go, authority and limits\..*",
+        value)
+    if value.startswith("Lane "):
+        if not lane:
+            return ["**Run start:** malformed lane pointer; use the Lane [slug](path) form"]
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(path), lane.group(2).split("#")[0]))
+        if (lane.group(1) != posixpath.splitext(posixpath.basename(target))[0]
+                or not re.fullmatch(r"releases/[0-9]+/briefs/[a-z0-9-]+\.md", target)):
+            return ["**Run start:** lane pointer must link its matching releases/<N>/briefs/<slug>.md"]
+        return []
+
+    # Fields may be inline on the Run start line or as bullets immediately below it.
+    # A later note in the same section is not part of the declaration.
+    lines = text.splitlines()
+    start_index = lines.index(line)
+    block_lines = [line]
+    for following in lines[start_index + 1:]:
+        if not following.strip():
+            continue
+        field_bullet = re.match(r"^[-*] \*\*(.+?):\*\*", following)
+        if field_bullet and field_bullet.group(1) in RUN_START_FIELDS:
+            block_lines.append(following)
+            continue
+        break
+    block = "\n".join(block_lines)
+    errors = []
+    template_fields = {
+        "Go": "the owner's words, date and link to where they were given",
+        "Covers": "phase or task IDs",
+        "Plan SHA": "the astrid-dev commit the run starts from",
+        "Accountable": "session ID, manager route, permission mode and a one-line reason",
+        "Workers": "Codex or Claude, and the account check from",
+        "Release and landing": "per repository, the release branch and plan branch, or the",
+        "May do alone": "what the run may do without asking",
+        "Needs the owner": "what still needs the owner's go",
+        "Advisor": "session ID or none",
+        "Check-ins": "cadence and end condition",
+    }
+    field_names = "|".join(re.escape(name) for name in RUN_START_FIELDS)
+    inline_prefix = r"(?:(?<=\*\*Run start:\*\* )|(?:^|[.;][\"”’']?)\s+)"
+    field_label = rf"(?:\*\*(?:{field_names}):\*\*|{inline_prefix}(?:{field_names}):)"
+    for label in RUN_START_FIELDS:
+        matches = re.findall(
+            rf"(?:\*\*{re.escape(label)}:\*\*|{inline_prefix}{re.escape(label)}:)[ \t]*(.*?)(?={field_label}|$)",
+            block, re.M)
+        if len(matches) == 1 and re.search(
+                rf"(?<![\w*])(?:\*\*{re.escape(label)}:\*\*|{re.escape(label)}:)",
+                matches[0]):
+            errors.append(f"**Run start:** needs exactly one **{label}:** field (found 2)")
+            continue
+        if len(matches) != 1:
+            errors.append(f"**Run start:** needs exactly one **{label}:** field (found {len(matches)})")
+        elif not matches[0].strip() or matches[0].strip().casefold() in {"pending", "tbd", "todo"}:
+            errors.append(f"**Run start:** **{label}:** must be populated")
+        elif require_authorized and (re.search(r"(?<![\w/])<(?!https?://|mailto:)[^<>]+>", matches[0], re.I) or
+                matches[0].strip().casefold().startswith(template_fields[label].casefold())):
+            errors.append(f"**Run start:** **{label}:** still holds template instructions or a placeholder")
+        elif label == "Go" and _go_has_refusal(matches[0], path):
+            errors.append("**Run start:** **Go:** must record the owner's affirmative authorization")
+    return errors
+
+
 def priority_order(text: str | None) -> list[str]:
     return re.findall(r"^-\s+([^\s]+)\s*$", section(text or "", "Order"), re.M)
 

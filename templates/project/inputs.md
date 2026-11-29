@@ -18,7 +18,20 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Review rounds:** Pending — None for a simple, bounded project; otherwise recommend a number and say why ([guide](../../agent/shared/run-contract.md#review-and-promotion-boundaries)); the plan's manager runs them by the [review workstream](../../agent/roles/manager/review.md). Next: the owner confirms.
 
-**Run start:** Pending — No run is authorized. Next: when the owner starts a run, record the date, the phase or tasks it covers, the accountable session ([who that is](../../agent/shared/run-contract.md#who-answers-for-a-run)), what it may do without asking, what still needs the owner's go, and the advisor session if there is one. In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief.
+**Run start:** Pending — No run is authorized. Next: when the owner starts a run outside a lane, record these fields once in this line:
+
+- **Go:** the owner's words, date and link to where they were given.
+- **Covers:** phase or task IDs.
+- **Plan SHA:** the astrid-dev commit the run starts from.
+- **Accountable:** session ID, manager route, permission mode and a one-line reason ([who answers](../../agent/shared/run-contract.md#who-answers-for-a-run)).
+- **Workers:** Codex or Claude, and the account check from [start-session step 10](../../agent/shared/workstreams/start-session.md#procedure).
+- **Release and landing:** per repository, the release branch and plan branch, or the [landing rule for repositories without release branches](../../agent/shared/pipeline.md#branches-and-pull-requests); or `astrid-dev-only`.
+- **May do alone:** what the run may do without asking.
+- **Needs the owner:** what still needs the owner's go.
+- **Advisor:** session ID or none.
+- **Check-ins:** cadence and end condition.
+
+In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief.
 
 ## Owner decisions
 

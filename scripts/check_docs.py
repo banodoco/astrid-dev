@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
+import subprocess
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -139,14 +141,127 @@ def ledger_entry_errors(name: str, text: str, entries: set[str]) -> list[str]:
     return errors
 
 
-def ledger_errors(root: Path) -> list[str]:
+FROZEN_LEDGER_SNAPSHOT = '25dde01988ab1e273510d2bc359e47e6e4173feb0bc2b1e386b7898eb8387c47'
+
+
+def ledger_errors(root: Path, *, pin_snapshot: bool = False) -> list[str]:
     folder = root / LEDGER
-    files = sorted(p for p in folder.glob('*.md') if p.name != 'README.md')
-    entries = {p.name for p in files}
+    if (root / 'docs').is_symlink() or folder.is_symlink():
+        return ['docs/ledger: frozen process-ledger archive does not accept symlinks']
+    allowed_support_files = {'README.md', 'frozen-entries.sha256'}
+    all_files = sorted(p for p in folder.rglob('*') if p.is_symlink() or p.is_file())
     errors: list[str] = []
+    for file in all_files:
+        relative = file.relative_to(folder)
+        if file.is_symlink():
+            errors.append(
+                f'{(LEDGER / relative).as_posix()}: frozen process-ledger archive does not accept symlinks; '
+                'record friction in a meta issue')
+            continue
+        if relative.as_posix() in allowed_support_files:
+            continue
+        if relative.parent != Path('.') or file.suffix != '.md':
+            errors.append(
+                f'{(LEDGER / relative).as_posix()}: frozen process-ledger archive does not accept new files; '
+                'record friction in a meta issue')
+    files = sorted(p for p in folder.glob('*.md') if p.name != 'README.md' and not p.is_symlink())
+    entries = {p.name for p in files}
+    frozen_path = folder / 'frozen-entries.sha256'
+    if frozen_path.is_symlink():
+        return errors
+    if not frozen_path.is_file():
+        return errors + ['docs/ledger/frozen-entries.sha256: missing frozen archive snapshot']
+    if pin_snapshot and hashlib.sha256(read(root, frozen_path.relative_to(root)).encode('utf-8')).hexdigest() != FROZEN_LEDGER_SNAPSHOT:
+        errors.append('docs/ledger/frozen-entries.sha256: frozen archive snapshot does not match its pinned digest')
+    frozen: dict[str, str] = {}
+    for line_number, line in enumerate(read(root, frozen_path.relative_to(root)).splitlines(), 1):
+        match = re.fullmatch(r'([0-9a-f]{64})  (.+\.md)', line)
+        if not match or match.group(2) in frozen:
+            errors.append(f'docs/ledger/frozen-entries.sha256: invalid or duplicate entry on line {line_number}')
+            continue
+        frozen[match.group(2)] = match.group(1)
+    for name in sorted(entries - frozen.keys()):
+        if LEDGER_NAME.fullmatch(name):
+            errors.append(f'docs/ledger/{name}: new process-ledger entries are frozen; record friction in a meta issue')
+    for name in sorted(frozen.keys() - entries):
+        errors.append(f'docs/ledger/{name}: frozen process-ledger entry is missing')
     for file in files:
-        errors.extend(ledger_entry_errors(file.name, read(root, file.relative_to(root)), entries))
+        text = read(root, file.relative_to(root))
+        entry_errors = ledger_entry_errors(file.name, text, entries)
+        errors.extend(entry_errors)
+        if file.name in frozen and not entry_errors:
+            normalized = re.sub(r'(?m)^Resolved by:.*$', 'Resolved by: —', text, count=1)
+            digest = hashlib.sha256(normalized.encode('utf-8')).hexdigest()
+            if digest != frozen[file.name]:
+                errors.append(f'docs/ledger/{file.name}: frozen entry changed beyond its Resolved by field')
     return errors
+
+
+def ledger_history_errors(root: Path, base: str) -> list[str]:
+    """Compare the archive with a trusted Git revision, including resolution fields."""
+    if (root / 'docs').is_symlink() or (root / LEDGER).is_symlink():
+        return ['docs/ledger: frozen process-ledger archive does not accept symlinks']
+
+    def git(*args):
+        return subprocess.run(['git', '-C', str(root), *args], capture_output=True, check=True).stdout
+
+    try:
+        # Resolve a commit first; never interpret an option-like base as a Git option.
+        revision = git('rev-parse', '--verify', '--end-of-options', base + '^{commit}').decode('ascii').strip()
+        paths = [raw.decode('utf-8') for raw in
+                 git('ls-tree', '-rz', '--name-only', revision, '--', 'docs/ledger').split(b'\0') if raw]
+        base_entries = {path.removeprefix('docs/ledger/') for path in paths
+                        if LEDGER_NAME.fullmatch(path.removeprefix('docs/ledger/'))}
+        folder = root / LEDGER
+        candidate_entries = {p.name for p in folder.glob('*.md')
+                             if LEDGER_NAME.fullmatch(p.name) and p.is_file() and not p.is_symlink()}
+        errors = [f'docs/ledger/{name}: frozen entry is missing from candidate compared with base'
+                  for name in sorted(base_entries - candidate_entries)]
+        errors.extend(f'docs/ledger/{name}: new frozen archive entry is absent from base'
+                      for name in sorted(candidate_entries - base_entries))
+        index = git('ls-files', '--stage', '-z', '--', 'docs/ledger').split(b'\0')
+        index_entries = set()
+        for record in filter(None, index):
+            info, raw_path = record.split(b'\t', 1)
+            mode = info.split(b' ', 1)[0]
+            path = raw_path.decode('utf-8')
+            name = path.removeprefix('docs/ledger/')
+            if mode not in (b'100644', b'100755'):
+                errors.append(f'{path}: frozen archive does not accept tracked non-regular files')
+            if LEDGER_NAME.fullmatch(name):
+                index_entries.add(name)
+            elif name not in ('README.md', 'frozen-entries.sha256'):
+                errors.append(f'{path}: frozen archive does not accept new or nested tracked files')
+        for name in sorted(index_entries - base_entries):
+            errors.append(f'docs/ledger/{name}: tracked archive entry is absent from base')
+        for name in sorted(base_entries - index_entries):
+            errors.append(f'docs/ledger/{name}: frozen entry is missing from index compared with base')
+        for path in paths:
+            name = path.removeprefix('docs/ledger/')
+            if name != 'frozen-entries.sha256' and not LEDGER_NAME.fullmatch(name):
+                continue
+            before = git('show', f'{revision}:{path}').replace(b'\r\n', b'\n')
+            target = root / path
+            if target.is_symlink() or not target.is_file():
+                continue  # The portable archive check reports missing entries and symlinks.
+            after = target.read_bytes().replace(b'\r\n', b'\n')
+            if before == after:
+                continue
+            if name == 'frozen-entries.sha256':
+                errors.append(f'{path}: frozen archive snapshot changed from base')
+                continue
+            pattern = rb'(?m)^Resolved by: ([^\r\n]*)$'
+            old = list(re.finditer(pattern, before))
+            new = list(re.finditer(pattern, after))
+            if (len(old) == len(new) == 1 and old[0].group(1).decode('utf-8').strip() in ('', '—')
+                    and new[0].group(1).decode('utf-8').strip() not in ('', '—')
+                    and before[:old[0].start(1)] == after[:new[0].start(1)]
+                    and before[old[0].end(1):] == after[new[0].end(1):]):
+                continue
+            errors.append(f'{path}: frozen entry differs from base; only filling an empty Resolved by field is allowed')
+        return errors
+    except (OSError, UnicodeError, subprocess.CalledProcessError) as exc:
+        return [f'cannot compare frozen ledger with base {base!r}: {exc}']
 
 
 STRATEGY = Path('strategy.md')

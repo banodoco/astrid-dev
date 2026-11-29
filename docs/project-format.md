@@ -6,6 +6,8 @@ Each gap-linked project declares **exactly one primary gap**, with optional seco
 
 An owner-authorized project changing **only astrid-dev** may operate outside a product release by declaring `**Run route:** astrid-dev-only` in its plan and recording an explicit `**Run start:**` in inputs.md. A project touching a product repository still requires release placement. The exception never grants merge, spending or publication authority and never weakens checks. See the [Manage whole-project workstream](../agent/roles/manager/whole-project.md#steps).
 
+For an outside-lane run, follow the [`Run start` field contract](../templates/project/inputs.md). Repository landing rules, including repositories without release branches, live in the [pipeline](../agent/shared/pipeline.md#branches-and-pull-requests).
+
 Each project uses one folder with three complementary files. **The templates are the one definition of each file's sections and fields;** this page and the agent documents say what each file is for and do not restate its sections. A PR that adds a new pack is checked against the templates (`pack-shape`); an existing pack, renamed or not, is never checked.
 
 | File | Answers |

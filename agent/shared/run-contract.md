@@ -74,7 +74,7 @@ Plans tag each task with its route, and execution uses that same tag. Normally *
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
 
-**It is recorded where everyone can read it, once:** the `Run start` line in the plan's [`inputs.md`](../../templates/project/inputs.md) names the accountable session, what it may do without asking, what still needs the owner's go, and the advisor if there is one. In a lane, `Run start` is a pointer to the lane brief, and the brief holds the rest. The Lead writes the brief and each plan's pointer in one PR, and records the owner's go in the brief's `**Go:**` before the launch. The orchestrator never writes `Run start`. Outside a lane, the session preparing the run writes it with the owner's go, in the owner's words.
+**It is recorded where everyone can read it, once:** the `Run start` line in the plan's [`inputs.md`](../../templates/project/inputs.md) follows the field contract there. In a lane, `Run start` is a pointer to the lane brief, and the brief holds the rest. The Lead writes the brief and each plan's pointer in one PR, and records the owner's go in the brief's `**Go:**` before the launch. The orchestrator never writes `Run start`. Outside a lane, the session preparing the run writes it with the owner's go, in the owner's words.
 
 **A brief changes defaults, and says so.** A role or workstream document gives defaults. A run's brief may change any of them within the owner's go, naming the change in its Roles, Merges or How it runs; where it does, the brief wins. The safety, proof and permission rules in this contract win over both.
 

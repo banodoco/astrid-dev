@@ -61,15 +61,7 @@ When the lane brief's How it runs names the packets option, use the [packets opt
 1. **Plan it, or confirm its plan.** Start from [`strategy.md`](../../strategy.md) and the [catalog](../../plans/index.md). With no accepted plan, write one with [Plan](../shared/workstreams/plan.md) (you may plan it yourself) and get the owner's scope decision. A draft plan authorizes nothing, and no manager starts before its plan is merged.
    - **Fix the scope when the run starts.** If the owner adds scope to a running release, say what it reopens (tests, re-pins, review) and offer the next release instead; add it only if the owner decides to.
 2. **Check the cloud setup** (next sections) for each repository the plan changes.
-3. **Farm it out.** Create one manager session per project, and one project per manager at a time. Give it:
-   - the plan's path;
-   - its release, the brief and `release/<NN>/main`, the plan branch (`release/<NN>/plan-<PP>`), and the exact starting versions;
-   - the owner's limits (budget, CPU or GPU, what needs a go);
-   - **the tests, already chosen.** Check that `tasks.md` names the test inventory and each task's exact proof files; if any are missing, you or the planner name them now, because choosing tests is judgment. Tell the manager to run only those, at the [load-bearing moments](../shared/run-contract.md#when-a-test-run-is-load-bearing), and never a full suite locally;
-   - your session id for questions, as its advisor;
-   - its route, [chosen below](#choose-the-managers-route).
-
-   Its first step is Manage step 1: a run file plus a smoke worker per repository. Send all of this in [the start message](#the-start-message), not a long brief.
+3. **Farm it out.** For a plan outside a lane, use the [start-session preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane). It records the run authority in `Run start` and hands over the manager's start message after that record is merged. In a lane, follow the lane brief and its existing manager handoff.
 4. **Schedule check-ins** if the owner wants them (path 3).
 
 ## Choose the manager's route
@@ -95,21 +87,11 @@ See [routing and bindings](../shared/run-contract.md#routing-and-bindings) in th
 
 ## The start message
 
-A lane starts from the owner's one-line launch in its brief, not from this section: the brief carries the plans, order, authority and limits. How any start is checked and handed over is the [start-session workstream](../shared/workstreams/start-session.md), not this section. This section is the outside-lane form only. A run outside a lane starts with one short message; the plan carries the rest. The three-part launch line is held only in the [start-session workstream](../shared/workstreams/start-session.md#procedure), so this section does not repeat it. A long brief repeats the plan, drifts from it, and can contradict the skills.
+A lane starts from the owner's one-line launch in its brief, not from this section: the brief carries the plans, order, authority and limits. How any start is checked and handed over is the [start-session workstream](../shared/workstreams/start-session.md), not this section. Outside a lane, the [preparation procedure](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane) defines the short start message; the plan carries the rest. A long brief repeats the plan, drifts from it, and can contradict the skills.
 
-1. **Record the run first (outside a lane).** Fill the `Run start` line in the plan's `inputs.md` ([its fields](../../templates/project/inputs.md)) and merge it. In a lane the Lead writes the brief and each plan's pointer `Run start` line, and you never write `Run start`.
-2. **Draft the message for the owner to paste.** The owner always sends it personally. A message you send yourself arrives as data from a peer, and the session rightly won't treat it as a go ([authority](../shared/run-contract.md#who-answers-for-a-run)).
-
-   ```text
-   You are accountable for Plan <PP>, <phase or tasks>: you answer for it finishing.
-   Follow the astrid-dev-manager skill. The plan is plans/<PP>-<name>/ on astrid-dev main at <sha>;
-   start from the Run start line in inputs.md and the plan's tasks.md.
-   It ships in Release <NN> (releases/<NN>.md; release manager: session <id>). Cut the plan branch
-   `release/<NN>/plan-<PP>` from `release/<NN>/main` at <sha> and land work there. You may <what it may do without asking>.
-   Come to me for <what needs the owner's go>. Your advisor for hard questions is session <id>.
-   ```
-
-3. **Add nothing the plan should hold.** If the message needs a rule the plan or a skill lacks, put the rule there by PR and point to it.
+1. In a lane, the Lead writes the brief and each plan's pointer `Run start` line, and you never write `Run start`.
+2. Outside a lane, use the [start-session preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane), which supplies the message format and makes the `Run start` record the authority. Its manager message begins, "Follow the astrid-dev-manager skill." The owner always sends the launch personally; a message you send yourself arrives as data from a peer ([authority](../shared/run-contract.md#who-answers-for-a-run)).
+3. Add nothing the plan should hold. If the message needs a rule the plan or a skill lacks, put the rule there by PR and point to it.
 4. **Don't add a second accountable agent.** Outside a lane, a separate plan manager answers for its run and you advise or supervise. In a lane, you answer for the run, and its managers and packet sessions are your bounded delegates, not other plan owners. The Release Lead owns release delivery, not a second copy of the plan run.
 
 ## Claude Cloud setup: no permission prompts
@@ -144,7 +126,7 @@ Answer the one bounded question you were given: a genuine blocker, conflicting e
 - **Refresh the facts first:** the exact candidate, source and dependency identities, dirty state, the brief, the first failing command, the repair history, and the review budget.
 - **Diagnose from evidence.** A claim in the request is a claim until code, logs or a run supports it. If the cause isn't visible, the next action is to make it visible.
 - **Question the question.** Why did it reach you: missing evidence, an unclear card, a gap in a skill or the plan? Sometimes the right answer is a different question.
-- **Unblock it once and for all.** Behind every question is a cause: a missing rule, a thin card, a misleading tool, or authority it wasn't given. Answer, then fix that cause at its source in the same turn (the task card, the plan, or a skill by PR) and say how they could have settled it themselves. If you can't fix it now, add an entry to the [process ledger](../../docs/ledger/README.md). A question answered twice is a fix you still owe.
+- **Unblock it once and for all.** Behind every question is a cause: a missing rule, a thin card, a misleading tool, or authority it wasn't given. Answer, then fix that cause at its source in the same turn (the task card, the plan, or a skill by PR) and say how they could have settled it themselves. If you can't fix it now, file a [`meta` issue](../../docs/contribution-workflow.md#issues). A question answered twice is a fix you still owe.
 - **Return one concrete next action,** with its route, focused acceptance check, dependencies and return condition. For a high-judgment choice, give the simplest viable option, its trade-off, and a challenge against over-engineering.
 - **Stay inside the run contract's limits** ([review and promotion boundaries](../shared/run-contract.md#review-and-promotion-boundaries), [checks and failure repair](../shared/run-contract.md#checks-and-failure-repair)), and never invent a model ID.
 
@@ -168,7 +150,7 @@ For each manager or cross-track blocker, take the next useful action:
 - **Needs a nudge:** send the manager one next action to unblock or improve the run.
 - **Needs the owner:** bring one decision with your recommendation.
 
-**Improve astrid-dev as you go.** Friction in astrid-dev itself gets a [process ledger](../../docs/ledger/README.md) entry; fix small ones in the same check-in by the [improve skill](../shared/workstreams/improve.md).
+**Improve astrid-dev as you go.** Record friction in astrid-dev as a [`meta` issue](../../docs/contribution-workflow.md#issues); fix small ones in the same check-in by the [improve skill](../shared/workstreams/improve.md).
 
 After three check-ins in a row with nothing to report, you may recommend a slower cadence; keep the agreed one until the owner changes it or its end condition is met. A check-in may nudge a manager to continue already authorized work through a verified resume mechanism.
 
