@@ -2,6 +2,7 @@
 """List or run Astrid repository checks, generate views and build agent skills."""
 import argparse
 from pathlib import Path
+import subprocess
 
 import checks
 
@@ -53,7 +54,14 @@ def main(argv=None, *, root=ROOT, registry=None):
     entries = checks.REGISTRY if registry is None else registry
     if args.command == "run":
         if args.run_action == "check-start":
-            plans = Path(root) / "plans"
+            checkout = Path(root).resolve()
+            plans = checkout / "plans"
+            if plans.is_symlink():
+                print("ERROR run check-start: plans/ must be a normal directory inside the checkout")
+                return 1
+            if not plans.is_dir():
+                print(f"ERROR run check-start: no plan folder found for {args.number:02d}; check plans/<PP>-<slug>/")
+                return 1
             matches = sorted(path for path in plans.glob(f"{args.number:02d}-*") if path.is_dir())
             if not matches:
                 print(f"ERROR run check-start: no plan folder found for {args.number:02d}; check plans/<PP>-<slug>/")
@@ -62,10 +70,35 @@ def main(argv=None, *, root=ROOT, registry=None):
                 names = ", ".join(path.name for path in matches)
                 print(f"ERROR run check-start: expected exactly one plan for {args.number:02d}, found {len(matches)}: {names}")
                 return 1
-            inputs = matches[0] / "inputs.md"
+            folder = matches[0]
+            from project_contract import PLAN_FOLDER
+            if not PLAN_FOLDER.fullmatch(folder.name) or folder.name.split("-", 1)[0] != str(args.number):
+                print(f"ERROR run check-start: invalid plan folder {folder.relative_to(checkout)}; use <PP>-<lowercase-slug>")
+                return 1
+            if folder.is_symlink() or folder.resolve().parent != plans.resolve():
+                print(f"ERROR run check-start: plan folder {folder.relative_to(checkout)} must be a normal directory inside plans/")
+                return 1
+            plan_file = folder / "plan.md"
+            if plan_file.is_symlink() or not plan_file.is_file() or plan_file.resolve().parent != folder.resolve():
+                print(f"ERROR run check-start: {plan_file.relative_to(checkout)} must be a normal file in the selected plan folder")
+                return 1
+            inputs = folder / "inputs.md"
+            if inputs.is_symlink() or not inputs.is_file() or inputs.resolve().parent != folder.resolve():
+                print(f"ERROR run check-start: {inputs.relative_to(checkout)} must be a normal file in the selected plan folder")
+                return 1
             try:
+                for selected_file in (plan_file, inputs):
+                    relative = selected_file.relative_to(checkout).as_posix()
+                    result = subprocess.run(["git", "show", f"origin/main:{relative}"], cwd=checkout,
+                                            capture_output=True, timeout=10)
+                    if result.returncode:
+                        print(f"ERROR run check-start: cannot verify {relative} against fetched origin/main; fetch and merge the Run start first")
+                        return 1
+                    if selected_file.read_bytes() != result.stdout:
+                        print(f"ERROR run check-start: {relative} differs from fetched origin/main; fetch and merge the selected plan first")
+                        return 1
                 text = inputs.read_text(encoding="utf-8")
-            except (OSError, UnicodeError) as exc:
+            except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
                 print(f"ERROR run check-start: cannot read {inputs.relative_to(root)}: {exc}")
                 return 1
             errors = checks.run_start_record_errors(Path(root), inputs.relative_to(root).as_posix(), text,

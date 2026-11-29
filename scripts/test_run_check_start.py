@@ -1,14 +1,34 @@
 from pathlib import Path
+import subprocess
 
 import astrid_dev
 
 
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit_fixture(root):
+    git(root, "add", "plans")
+    git(root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+        "commit", "--allow-empty", "-m", "fixture")
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
 def put_plan(root, name, run_start):
+    if not (root / ".git").exists():
+        git(root, "init", "-b", "main")
     folder = root / "plans" / name
     folder.mkdir(parents=True)
     (folder / "plan.md").write_text("**Status:** active\n", encoding="utf-8")
     (folder / "inputs.md").write_text(run_start, encoding="utf-8")
+    commit_fixture(root)
     return folder
+
+
+def update_inputs(root, folder, text):
+    (folder / "inputs.md").write_text(text, encoding="utf-8")
+    commit_fixture(root)
 
 
 def invoke(root, number, capsys):
@@ -29,18 +49,57 @@ def test_check_start_requires_exactly_one_selected_plan(tmp_path, capsys):
     assert "111-first" in output and "111-second" in output
 
 
+def test_check_start_rejects_noncanonical_folder_and_orphan_inputs(tmp_path, capsys):
+    put_plan(tmp_path, "111-", "**Run start:** Pending\n")
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "invalid plan folder plans/111-" in output
+
+    (tmp_path / "plans/111-/plan.md").unlink()
+    (tmp_path / "plans/111-/inputs.md").unlink()
+    (tmp_path / "plans/111-").rmdir()
+    folder = tmp_path / "plans/111-example"
+    folder.mkdir()
+    (folder / "inputs.md").write_text("**Run start:** Pending\n", encoding="utf-8")
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "plan.md must be a normal file" in output
+
+
+def test_check_start_rejects_external_plan_and_inputs_symlinks(tmp_path, capsys):
+    external = tmp_path.parent / f"{tmp_path.name}-external"
+    external.mkdir()
+    (external / "plan.md").write_text("**Status:** active\n", encoding="utf-8")
+    (external / "inputs.md").write_text("**Run start:** Pending\n", encoding="utf-8")
+    plans = tmp_path / "plans"
+    plans.mkdir()
+    (plans / "111-example").symlink_to(external, target_is_directory=True)
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "plan folder plans/111-example must be a normal directory" in output
+
+    (plans / "111-example").unlink()
+    folder = plans / "111-example"
+    folder.mkdir()
+    (folder / "plan.md").write_text("**Status:** active\n", encoding="utf-8")
+    (folder / "inputs.md").symlink_to(external / "inputs.md")
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "inputs.md must be a normal file" in output
+
+
 def test_check_start_rejects_missing_pending_and_malformed_declarations(tmp_path, capsys):
     folder = put_plan(tmp_path, "111-example", "# Inputs\n")
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 1
     assert "Run start:** is missing" in output
 
-    (folder / "inputs.md").write_text("**Run start:** Pending — no run is authorized.\n", encoding="utf-8")
+    update_inputs(tmp_path, folder, "**Run start:** Pending — no run is authorized.\n")
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 1
     assert "is Pending" in output
 
-    (folder / "inputs.md").write_text("**Run start:** owner-authorized\n", encoding="utf-8")
+    update_inputs(tmp_path, folder, "**Run start:** owner-authorized\n")
     result, output = invoke(tmp_path, 111, capsys)
     assert result == 1
     assert "needs exactly one **Go:** field" in output
@@ -75,3 +134,11 @@ def test_check_start_enforces_historical_unchanged_declaration(tmp_path, capsys)
     assert "needs exactly one **Go:** field" in output
     # The input is unchanged in the fixture; launch validation still rejects it.
     assert (folder / "inputs.md").read_text(encoding="utf-8") == "**Run start:** old unstructured record\n"
+
+
+def test_check_start_rejects_uncommitted_local_authorization(tmp_path, capsys):
+    folder = put_plan(tmp_path, "111-example", "**Run start:** Pending\n")
+    (folder / "inputs.md").write_text("**Run start:** owner-authorized\n", encoding="utf-8")
+    result, output = invoke(tmp_path, 111, capsys)
+    assert result == 1
+    assert "plans/111-example/inputs.md differs from fetched origin/main" in output
