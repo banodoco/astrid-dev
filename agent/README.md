@@ -25,6 +25,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [Bug fixing](shared/workstreams/bugfix.md)
 - [run codex from the codex app](shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](shared/workstreams/codex-in-claude-cloud.md)
+- [flags: raising and answering them](shared/workstreams/flags.md)
 - [Work on an Astrid vision gap](shared/workstreams/gap.md)
 - [Full GPU validation](shared/workstreams/gpu-validate.md)
 - [Get to green](shared/workstreams/green.md)
@@ -79,6 +80,7 @@ A skill is read cold by the cheapest model that may hold the role. Write it so t
   | Release branches, freeze and publication | [release workstream](shared/workstreams/release.md#how-a-release-runs) |
   | The qualification bar | [release qualification](shared/workstreams/release-qualification.md) |
   | Starting a session and its check-in | [start-session](shared/workstreams/start-session.md#procedure) |
+  | Raising and answering a question or blocker between levels | [flags](shared/workstreams/flags.md) |
   | Checking that running sessions follow their guidance | [leader: adherence](roles/leader/adherence.md) |
 
   A template never leaves a blank for one of these rules; it links the home and asks only for the instance's choices.

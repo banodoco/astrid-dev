@@ -4,9 +4,9 @@ The live state of Plan 95's run, rewritten by the orchestrator at each check-in.
 
 ## Now (28 Nov 2026)
 
-**29 November checkpoint.** Acting Lead signed off OT-18 under the owner's delegation ([evidence](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7249317836)); this does not claim the owner personally reviewed it. OT-21c is parked, 21d/e remain in review, and 21f completed read-only Step 1. Current main integration is unpushed: its 780-test suite has one genuine registry-list failure because upstream added `rule-homes` to a list asserted by an existing OT-20 test. Existing assertion edits remain reserved under Authority; no check was suppressed. Required agent-test runs and run sheets remain open, including retrospective coverage of OT-21a/b. [Status and evidence](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7249309561).
+**29 November checkpoint.** All OT-21 slices are merged to `project/95-otto`: 21c PR #2124 (`a1afe5c0`), 21d PR #2129 (`93b5e330`), 21e PR #2139 (`463f33cb`), and 21f PR #2242 (`684d88cf`). Each passed its project-base unit suite, both check modes, hosted checks and semantic/rendered-link review ([status](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7257560332)). Final main integration, crosswalk, genuine agent-test round and full proof remain open; OT-21 is not yet fully qualified. Acting Lead signed off OT-18 under owner delegation ([evidence](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7249317836)), not as a personal owner review.
 
-**OT-21a checkpoint.** P95-21a PR #2114 merged to `project/95-otto` as `036a9880812cbd9bf2cb23fe9c72f1a9df333950` after 776 tests, legacy/generic/PR-context checks, stable skills and pinned rendered-link review. Its required local route table and Dev-specific authority remain. The [D05 historical audit](evidence/parity/ot21b-d05-dispositions.md) separates surviving, superseded and unverified residual clauses for final review; it does not claim unverified rules were fixed. P95-21c is held for a moved upstream guide, 21d is in review and 21e is performing Step 1. Main advanced again in #2127; integrate and compare current inputs before OT-22.
+**OT-21a checkpoint.** P95-21a PR #2114 merged to `project/95-otto` as `036a9880812cbd9bf2cb23fe9c72f1a9df333950` after 776 tests, legacy/generic/PR-context checks, stable skills and pinned rendered-link review. Its required local route table and Dev-specific authority remain. The [D05 historical audit](evidence/parity/ot21b-d05-dispositions.md) separates surviving, superseded and unverified residual clauses for final review; it does not claim unverified rules were fixed. At that checkpoint, P95-21c was held for a moved upstream guide, 21d was in review and 21e was performing Step 1. Main advanced again in #2127; compare current inputs before OT-22.
 
 **OT-21b checkpoint.** P95-21b PR #2115 merged to `project/95-otto` as `3f4afb6590acfb9677886aee7c286ea28fcbd5fb` after 776 tests, both checks, hosted checks and exact-pin rendered-link review. Only the generated `astrid-dev-start` and `astrid-dev-leader` packages changed, corresponding to their edited source files. The 50 unresolved historical D05 rows remain HOLD, not retired. The subsequent OT-21a checkpoint above records the current state. Main through `a9de7526` is being integrated and proved before repinning 21c.
 
@@ -16,7 +16,7 @@ The live state of Plan 95's run, rewritten by the orchestrator at each check-in.
 
 Read from the mailbox to 22:19 UTC on 27 Nov, Otto `main` at `2ad2550` and `project/95-otto`. An independent sense check on 28 Nov confirmed each fact below against commits.
 
-**The Otto library, Dev OT-19 migration and OT-20 are built; OT-21 is in progress.** The acting Lead (`p95-acting-lead-codex-1`) dispatches directly and reviews each slice against current Dev authority.
+**The Otto library, Dev OT-19 migration and OT-20 are built; OT-21 slices are merged and await integrated qualification.** The acting Lead (`p95-acting-lead-codex-1`) dispatches directly and reviews each slice against current Dev authority.
 
 **Done.** On Otto `main`: OT-3 to OT-14, OT-16, OT-17 and OT-18, plus P95-06b, P95-PK and P95-SK. On `project/95-otto`: OT-1, OT-15 and OT-19 parts a through d. Otto has no tags and its `__version__` is `"0.0.0"`. [Tasks](tasks.md) holds the card-by-card record.
 
@@ -114,7 +114,7 @@ Post one STATUS with each as passed or failed; dispatch nothing until the orches
 
 ## Dispatch queue
 
-Cap: three Running or Review at once (ruling 6). P95-20, P95-21a and P95-21b are merged; 21c is parked for upstream reconciliation, 21d/e are in review and 21f is stopped after read-only Step 1. Merged packets are listed once, not repeated per card.
+Cap: three Running or Review at once (ruling 6). P95-20 and P95-21a through 21f are merged to project. Final main integration and qualification remain.
 
 | Packet | Source tasks | State | Route |
 |---|---|---|---|
@@ -127,8 +127,7 @@ Cap: three Running or Review at once (ruling 6). P95-20, P95-21a and P95-21b are
 | `P95-20` | OT-20 | Merged in PR #2113 (`5634c8ad`) with pre-overlay manifest captured | X |
 | `P95-21b` | OT-21 | Merged in PR #2115 (`3f4afb65`); historical D05 HOLDs remain | X |
 | `P95-21a` | OT-21 | Merged in PR #2114 (`036a9880`) | X |
-| `P95-21c`, `P95-21d`, `P95-21e` | OT-21 | c parked for main reconciliation; d/e in review with agent-test gates open; packet source `896d2016`, Otto pin `bbe784cb` | X |
-| `P95-21f` | OT-21 | Read-only Step 1 complete; stopped pending proved integrated base and Lead decision ([inventory](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7248757667)) | X |
+| `P95-21c`, `P95-21d`, `P95-21e`, `P95-21f` | OT-21 | Merged to project in PRs #2124, #2129, #2139 and #2242; final integrated crosswalk and agent tests remain | X |
 | [P95-RV](packets/P95-RV.md) | RS1 (done), R | On REQUEST only | S |
 
 ## Manager launch message
