@@ -58,8 +58,7 @@ Packets the run added, with their state as of 28 November 2026 (evidence: Otto m
 | P95-20 | OT-20 | Merged into `project/95-otto` (PR #2113, `5634c8ad`); pre-overlay skill manifest captured |
 | P95-21b | OT-21 slice B | Merged into `project/95-otto` (PR #2115, `3f4afb65`); historical HOLDs remain |
 | P95-21a | OT-21 slice A | Merged into `project/95-otto` (PR #2114, `036a9880`) |
-| P95-21c, 21d, 21e | OT-21 | c parked for current-main reconciliation; d and e in review, agent-test gates open |
-| P95-21f | OT-21 | Read-only Step 1 complete; stopped pending proved integrated base and Lead decision ([inventory](https://github.com/banodoco/astrid-dev/issues/1886#issuecomment-7248757667)) |
+| P95-21c, 21d, 21e, 21f | OT-21 | Merged to project in PRs #2124, #2129, #2139 and #2242; final integrated crosswalk and genuine agent tests remain |
 
 ### Open items found by the 28 November sense check
 
