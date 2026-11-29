@@ -26,7 +26,7 @@ Every dispatched packet has an identified session, current state and evidence or
 
 Use when a lane brief's How it runs names this option. The lane brief sets which plans and units it covers; the general [Orchestrate role](../orchestrator.md) still applies.
 
-**Packets go only to a new normal chat in ChatGPT on the web:** open chatgpt.com in your browser, signed in to the owner's own account. Never ChatGPT for Work, never Codex. A Codex-app manager opens these chats by the steps in the [Codex-app guide](../../guides/codex-app/README.md).
+**Packets go only to a new normal chat in ChatGPT on the web:** open chatgpt.com in your browser, signed in to the owner's own account. Never ChatGPT for Work, never Codex. A Codex-app manager opens these chats by the steps in the [Codex-app guide](../../shared/workstreams/codex-app.md).
 
 **The packet's Route sets the session's mode, every time** (normal tasks N, hard X, very hard S): N High, X Extra High, S Pro ([run contract](../../shared/run-contract.md#chatgpt-session-modes)), never one mode for all or by feel. If a mode isn't offered, say so in STATUS and ask the owner.
 
@@ -35,7 +35,7 @@ Use when a lane brief's How it runs names this option. The lane brief sets which
 ## Start
 
 1. Read the lane brief, the unit rows in each plan's `tasks.md`, and the board. Confirm each unit's Depends, repository, plan branch (the brief's Branches), proof and authority (the brief's Roles).
-2. Do the board's startup checks: the mailbox both ways ([protocol](../../guides/codex-cloud/README.md#establish-the-mailbox)), how sessions start and resume (a comment or session URL cannot wake one), how many ChatGPT sessions this account's subscription can run at once, and that **you** can clone, build the environment and run one focused test on a network-capable machine (packet sessions never do).
+2. Do the board's startup checks: the mailbox both ways ([protocol](codex-cloud-sessions.md#establish-the-mailbox)), how sessions start and resume (a comment or session URL cannot wake one), how many ChatGPT sessions this account's subscription can run at once, and that **you** can clone, build the environment and run one focused test on a network-capable machine (packet sessions never do).
 3. **Find every earlier manager or packet session** on this lane's plans. Stop any you can reach, name any you cannot for the owner, and list each one's task branches with heads. You decide what each becomes within the brief; the Lead decides any release-level effect.
 4. Dispatch the first packet alone: its early STATUS proves a packet session can push a branch and comment. Each later packet's early STATUS proves its own repository.
 5. Give each Ready packet a **new ChatGPT session** in its Route's mode with the [start message](#packet-start-message), and name it in your next STATUS; a packet's ID is its file name, or in a lane its unit's card IDs.
