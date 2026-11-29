@@ -58,6 +58,7 @@
 - **D3 — using the file in place.** Now its own plan: [Plan 80](../80-use-media-in-place/plan.md). Nothing to decide here.
 - **D4 — an upload in flight at reload (astrid-app #255).** (a) Warn before the page closes while an upload is running, using the App's shared reload guard. (b) Save pending uploads and resume them. Recommendation: (a); (b) is a design of its own. **Decided 21 November 2026: (a),** the warning. Same source as D1.
 - **D5 — the Runtime pin.** LM-1 changes the Runtime's generated client, and the Agent must pin the Runtime commit that has it. A pin change is the owner's to approve. Recommendation: approve it as its own commit once LM-1 has passed review. **Decided 21 November 2026: approved in advance,** as its own commit once LM-1 has passed review. Same source as D1.
+- **D6 — chat upload and the asset-panel picker (owner, 29 November 2026, in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG)):** "The asset panel picker shouldnt be exposed on the front end … adding the upload thing to the chat window, should work for multiple large files at once and they should go into generations and be attached to the message like what happens when you select an image or video from the gallery." Decided: LM-7, LM-8a and LM-8b. Images and video only, as the chat's attachments are today; audio is not a chat attachment yet.
 
 ## Source identities
 

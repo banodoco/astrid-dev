@@ -4,23 +4,35 @@ description: Qualify a release against its served baseline and installed user jo
 
 # Release qualification
 
-## Workstream contract
+## When to use
 
-**Outcome:** By the freeze, a one-page verdict on whether the candidate meets the release's bar, with evidence.
-**When to use:** Every release, from the day its scope is agreed.
-**Inputs:** The brief, `run.md`, the served release's runs and heads, each plan's proof.
-**Procedure:** Write the bar, map coverage, build only gaps, re-run the rest on the frozen candidate.
-**Completion:** Every row of `releases/<N>/qualification.md` is closed by evidence and the Lead holds the verdict.
+Every release, from the day its scope is agreed.
+
+## Outcome
+
+By the freeze, a one-page verdict on whether the candidate meets the release's bar, with evidence.
+
+## Inputs
+
+The brief, `run.md`, the served release's runs and heads, each plan's proof.
+
+## Procedure
+
+Write the bar, map coverage, build only gaps, re-run the rest on the frozen candidate.
+
+## Completion
+
+Every row of `releases/<N>/qualification.md` is closed by evidence and the Lead holds the verdict.
 
 ## Who
 
-One **Qualifier** session per release reports to the release [Lead](../roles/leader.md). It has its own board, `board: release <N> qualification`, and rolling ChatGPT queue ([rolling queue](../roles/leader/lane-orchestrators.md#rolling-queue)). Its launch message is a short pointer to this page and the release's `qualification.md`; [check-ins](run-contract.md#coordination-boards-and-check-ins) follow the run contract. It reports; acceptance is the Lead's recommendation and the owner's call.
+One **Qualifier** session per release reports to the release [Lead](../../roles/leader.md). It has its own board, `board: release <N> qualification`, and rolling ChatGPT queue ([rolling queue](../../roles/leader/lane-orchestrators.md#rolling-queue)). Its host (where it runs, and the workstream that sets it up) is named in the release's `qualification.md` and in its launch message, so a session started anywhere else knows at once. Its launch message is a short pointer to this page and the release's `qualification.md`; [check-ins](../run-contract.md#coordination-boards-and-check-ins) follow the run contract. It reports; acceptance is the Lead's recommendation and the owner's call.
 
 **What it reads and where it writes.** At each check-in it lists the open and merged pull requests into `release/<N>/main` itself; GitHub is the record of what is landing, so nobody relays it. A plan PR opening is its cue to write that plan's row. It reports to the Lead on the Lead's board (one line per landing: pass, fail, or the new failure ids), and sends a failure in a plan's code to that plan's lane board, or to its manager's board outside a lane. The Lead answers on the qualification board.
 
 ## The bar
 
-Each release records its bar in `releases/<N>/qualification.md` ([Release 15's](../../releases/15/qualification.md) is the model).
+Each release records its bar in `releases/<N>/qualification.md` ([Release 15's](../../../releases/15/qualification.md) is the model).
 
 - **Tier 1 blocks shipping:**
   - no new failures against the published previous release, by id, whole run to whole run, in every repository;
