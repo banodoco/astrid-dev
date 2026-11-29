@@ -143,17 +143,22 @@ def ledger_entry_errors(name: str, text: str, entries: set[str]) -> list[str]:
 def ledger_errors(root: Path) -> list[str]:
     folder = root / LEDGER
     allowed_support_files = {'README.md', 'frozen-entries.sha256'}
-    all_files = sorted(p for p in folder.rglob('*') if p.is_file())
+    all_files = sorted(p for p in folder.rglob('*') if p.is_file() or p.is_symlink())
     errors: list[str] = []
     for file in all_files:
         relative = file.relative_to(folder)
+        if file.is_symlink():
+            errors.append(
+                f'{(LEDGER / relative).as_posix()}: frozen process-ledger archive does not accept symlinks; '
+                'record friction in a meta issue')
+            continue
         if relative.as_posix() in allowed_support_files:
             continue
         if relative.parent != Path('.') or file.suffix != '.md':
             errors.append(
                 f'{(LEDGER / relative).as_posix()}: frozen process-ledger archive does not accept new files; '
                 'record friction in a meta issue')
-    files = sorted(p for p in folder.glob('*.md') if p.name != 'README.md')
+    files = sorted(p for p in folder.glob('*.md') if p.name != 'README.md' and not p.is_symlink())
     entries = {p.name for p in files}
     frozen_path = folder / 'frozen-entries.sha256'
     if not frozen_path.is_file():

@@ -430,6 +430,21 @@ class LedgerTests(unittest.TestCase):
             nested_entry.unlink()
             nested.rmdir()
 
+            outside = root / 'outside-ledger'
+            outside.mkdir()
+            directory_link = folder / 'linked-dir'
+            directory_link.symlink_to(outside, target_is_directory=True)
+            self.assertTrue(any('docs/ledger/linked-dir' in error and 'does not accept symlinks' in error
+                                for error in ledger_errors(root)))
+            directory_link.unlink()
+            outside.rmdir()
+
+            missing_link = folder / 'dangling.md'
+            missing_link.symlink_to(folder / 'missing-target.md')
+            self.assertTrue(any('docs/ledger/dangling.md' in error and 'does not accept symlinks' in error
+                                for error in ledger_errors(root)))
+            missing_link.unlink()
+
             (folder / fix_name).write_text(fix.replace('Original fix.', 'Rewritten archive.'), encoding='utf-8')
             self.assertTrue(any('frozen entry changed beyond its Resolved by field' in error
                                 for error in ledger_errors(root)))
