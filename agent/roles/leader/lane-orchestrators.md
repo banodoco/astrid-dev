@@ -65,9 +65,9 @@ A hosted orchestrator that also holds the manager role takes the **higher** of t
 
 **Re-laning** happens only with the owner, at a real change: a plan that outgrew its lane, a lane stalled for a reason its brief cannot fix, a release brought forward. Propose it as in step 1, record it on the board, and update the briefs concerned before anything moves. Replacing a session on the same brief is not re-laning.
 
-## The Lead's check-ins: strategy, not dispatch
+## At each Lead check-in
 
-**Check in hourly, and decide on your own judgement.** Lanes come to you only for gates and load-bearing calls; the owner only for something extremely load-bearing or out of left field. Keep a decisions log for the owner (time, decision, reason, how to undo) and give it to them each morning. Send `N` subagents (Haiku) to find facts, and keep their conclusions, not their file dumps. When a lane asks something it could have decided, answer once and send every lane the ruling.
+**Check in hourly, and decide on your own judgement.** Lanes come to you only for gates and load-bearing calls; the owner only for something extremely load-bearing or out of left field. Each morning, give the owner the links to your DECISION posts on the Lead board since the last morning. Send `N` subagents (Haiku) to find facts, and keep their conclusions, not their file dumps. When a lane asks something it could have decided, answer once and send every lane the ruling.
 
 At each check-in, first run [release reconciliation](../../shared/workstreams/release.md#reconcile-plan-status), chase stale records with the responsible orchestrator and use its findings to choose the next gate. Then, per lane: is it on the biggest measured win; is anything still unexplained after two tries (send the one cheapest experiment that makes the cause visible); what will block it next (disk, fixture, Codex limit, CI slot, review) and arrange it ahead; is it asking things it could decide (write the rule once); do two lanes share code or a root cause (connect them directly). Pre-decide a lane's "least sure" item in your reply so it does not wait on you.
 
@@ -75,11 +75,9 @@ At each check-in, first run [release reconciliation](../../shared/workstreams/re
 
 **Gates.** Confirm a landing only after your own by-id comparison of its hosted unit run against the release baseline (a subagent fetches each job's full log and extracts `FAILED`/`ERROR` ids; record the comparison under `releases/<N>/evidence/`), with each new id either in a recorded moving group or ruled with evidence (base and head run locally, or the source unchanged). Two Agent CI runs may run in parallel; after a landing whose tree equals the gated head, cancel the push-triggered runs on the release branch.
 
-**Rulings** live by reach, as current state in the [ruling format](../../shared/run-contract.md#coordination-boards-and-check-ins): the release (its page's Rulings), one lane (its brief's Standing rulings), beyond the release (the skill that owns the rule), one task (a decision in `tasks.md`). Never in `Run start`. When a lane asks what it could have decided, add the rule once where it belongs.
+Record rulings on the [brief ladder](../../shared/workstreams/release.md#keep-the-releases-records).
 
 **Speed findings** go in [docs/speed.md](../../../docs/speed.md) through the lanes' evidence PRs.
-
-## At each Lead check-in
 
 **Inputs:** the release page `releases/<N>.md` (your master document, [Lead](../leader.md)), your board and every lane board since your cursor (lanes write to you on your board; you write to a lane on its lane board, never only on yours), open PRs, `python3 scripts/boards.py health <N> --flags-since <when the flags line began>` (quiet sessions, unanswered asks, question load, missing `flags:` lines, merges of a review-stop card without an ACCEPT post, and rows depending on moved rows; its counts go into your STATUS, and every liveness or "none open" claim there comes from it, never from memory), `python3 scripts/release_branches.py check <N>`, and [release reconciliation](../../shared/workstreams/release.md#reconcile-plan-status).
 
@@ -95,7 +93,7 @@ At each check-in, first run [release reconciliation](../../shared/workstreams/re
 - **Rule conditionally.** When a gate needs one more result, rule it with its condition and its next step attached, for example "merge when this run shows no new ids; if one is harm-class, cut a task". That way nobody comes back to you.
 - **Keep managers up.** A ChatGPT chat runs for a window of about two hours, and a board comment can't wake it. Never stand one down while its plan may still need chats. When one goes quiet with work waiting, give the owner the exact text to paste to resume it.
 
-When a task has waited more than two hours on hosted jobs, read its run list: pull-request CI may run only part of a suite, so dispatch the full run it is waiting for. Every few hours, run a [sense check](../../shared/workstreams/sense-check.md) on bottlenecks, order and scope; bring what exceeds your authority to the owner.
+When a task has waited more than two hours on hosted jobs, read its run list: pull-request CI may run only part of a suite, so dispatch the full run it is waiting for. Bring what exceeds your authority to the owner.
 
 **Before merging:** find every pin change: each needs its own commit and the owner's approval or delegation. A pin names what ships. The VibeComfy that ships is the one the candidate Agent pins, and the Agent is the one the candidate App pins, never a branch head. One lane owns the App repin. It repins when qualification starts, and again only if an upstream moves. After a dependency's PR is squash-merged, re-point its pin to the squash commit. Give a gate at most two review rounds; round two only verifies round one's fixes. Then merge.
 

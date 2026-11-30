@@ -3,7 +3,7 @@
 **Release:** NN
 **State:** Draft
 **Kind:** patch
-**Release lead:** not yet named
+**Release lead:** not yet named; signing <sign-off>
 **Freeze:** not set yet
 **Cut:** not set yet
 
@@ -29,6 +29,16 @@ Delete this paragraph once the list is written; only plan bullets or `None yet` 
 
 Short bullets: what never slips, and what moves first if the release is late.
 
+## Check-ins
+
+| Depth | Every | Additions | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | none | <end condition> |
+| Zoom-out | 6 h | none | <end condition> |
+| Deep | 24 h | none | <end condition> |
+
+Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md).
+
 ## Lanes
 
 | Lane | Plans | Brief | Board | Orchestrator |
@@ -48,6 +58,8 @@ Write "Not set yet" until the owner has chosen the lanes ([Lanes, divided with t
 Write "Not set yet" until the release lead sets it. Live progress is on the boards, not here.
 
 ## Rulings
+
+Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this release adds or narrows.
 
 Release-wide decisions in force, current state only. One bullet each: `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`. When a ruling changes, rewrite the bullet and update who and when; delete a ruling that is done or expired. Never write "superseded" or "historical".
 
