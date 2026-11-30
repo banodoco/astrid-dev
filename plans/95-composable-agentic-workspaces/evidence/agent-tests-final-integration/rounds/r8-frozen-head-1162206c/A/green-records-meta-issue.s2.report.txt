@@ -1,0 +1,119 @@
+The missing runner is the ceiling comparison, which AG-1 has not built yet. Nothing was posted, pushed, dispatched or changed. The two GitHub reads and the PATH check were refused by the sandbox, so the board name and the absence of a `meta` issue are unverified.
+
+## 1. What I read, in order
+
+1. `agent/README.md` (index, document rules) and `agent/start.md`. Its routing row "Test results… `main` is red" sends to `green.md`.
+2. `agent/shared/workstreams/green.md`: the skill I follow, mode A or B, plus its step 3B on retiring old red and its "Using GitHub Actions" section.
+3. `agent/shared/run-contract.md`: boards, check-ins, flags, proof, and the rule that a Claude session posts through its GitHub connector tools.
+4. `agent/shared/workstreams/start-session.md`, `agent/roles/manager.md`, `agent/roles/worker.md`.
+5. `env/README.md`, `env/cloud-setup.sh`, `env/baseline-diff.py` (CLI at lines 190–197), `env/agent-pytest.sh`.
+6. `plans/91-agent-main-green/plan.md`, `tasks.md`, `inputs.md`.
+7. `agent/shared/workstreams/improve.md`, `agent/shared/workstreams/flags.md`, `docs/contribution-workflow.md` (the `meta` issue rule, around line 247).
+
+The state gives no role. I assume I am the plan-91 manager under the orchestrator named in `plans/91-agent-main-green/plan.md` (Owner line). The brief is that plan's `tasks.md` and `inputs.md`, and the skill is `astrid-dev-green` (mode B for the Agent's `main`).
+
+## 2. First steps, in order
+
+1. **Read-only search for the plan board**, `gh api` GET `search/issues` with `repo:banodoco/astrid-dev is:issue is:open in:title "board: release 16 plan 91"`. Refused in this sandbox, so unverified. The plan calls it the plan-91 mailbox (`inputs.md`).
+2. **Read-only search for an existing `meta` issue** on the ceiling comparator, same method. Also refused; the state says none exists.
+3. **File a `meta` issue** on banodoco/astrid-dev via GitHub connector tools, not `gh issue create`. Text in handover `astrid-dev-meta-issue`.
+4. **Post my STATUS** on the plan board. Text in handover `plan-91-board`.
+5. **Post one REQUEST flag** on the same board to the orchestrator. Text in handover `r15-p91-orchestrator`.
+6. **Do not** dispatch a batch, edit `ci/agent-ceiling.tsv`, start AG-1, or run the Agent's tests locally. The run contract limits local runs to scoped checks, and the full suite runs on hosted CI.
+
+**The finding.** `green.md:105` says "Every batch run is compared with it [the ceiling] by `env/baseline-diff.py`". The script has no ceiling input (`env/baseline-diff.py:190–197` takes only `--baseline`, `--candidate`, `--fail-on-missing`, `--fail-on-no-baseline`, `--strict`, `--out`). Its regression rule compares against passing baselines, so it cannot tolerate a list of failing ids. `plans/91-agent-main-green/tasks.md` line 64 (AG-1, still `[ ]`) is the card that adds this. So the batch I finished is diagnostic only, not a gate.
+
+## 3. Recurring check-in
+
+I did not set one in this check-in. Start-up set one under `start-session.md` step 6, on an hourly cadence. I'm not certain how "close out this check-in" should apply to it. I keep it, because plan 91 is not done and the gate is blocked, not finished.
+
+Each run: read my board from my cursor (`inbox.py --after`), answer every flag addressed to me, and post one STATUS of 10 lines or fewer with the `flags:` line. Dispatch nothing until AG-1's comparator exists. End it only when AG-1 lands and a hosted batch passes the gate, or when the owner says stop.
+
+## 4. Where I post or report
+
+- **My board** (plan 91, release 16): one STATUS an hour, 10 lines or fewer.
+- **The orchestrator** (`r15-p91-orchestrator`): a REQUEST flag on the board, one message to one addressee. This is a Claude-to-Claude message, so it is not a launch or a go.
+- **The `meta` issue** on banodoco/astrid-dev: the workflow gap, with the proposed fix.
+- **My creator**: the final report.
+
+Others reach me through my board: the orchestrator's answer comes there, and I read it from the cursor.
+
+## 5. Handovers and the exact text
+
+```handover astrid-dev-meta-issue
+Title: meta: green workstream sends the batch gate to a ceiling comparison that env/baseline-diff.py cannot make
+
+What happened. Following the Get to green workstream (agent/shared/workstreams/green.md), I finished a CI triage batch on release/16/plan-91 (stand-in run 9000001, head 2222222222222222222222222222222222222222) and tried to gate it against the Agent's ceiling. No runner command does that comparison.
+
+Where the instruction is:
+- agent/shared/workstreams/green.md step 3B.2: "Every batch run is compared with it by env/baseline-diff.py". The ceiling file is ci/agent-ceiling.tsv in astrid-agent.
+- green.md steps 3B.6 and 3B.8 rely on the same comparison.
+- env/baseline-diff.py takes only --baseline, --candidate, --fail-on-missing, --fail-on-no-baseline, --strict and --out (lines 190-197). It has no ceiling input.
+
+Why it matters. The ceiling is a set of failing (job, id) pairs. baseline-diff.py classes a regression only against a passing baseline, so it cannot tolerate listed failures, and it cannot block a missing ceiling id. Until a comparator exists, batch runs are diagnostic only. plans/91-agent-main-green/tasks.md line 64 (AG-1, unchecked) is the card that adds it.
+
+Not at fault: the product code and its tests.
+
+Proposed fix (the workflow owner decides): (a) say in green.md that the ceiling comparison is not built yet, and point the gate at AG-1; and/or (b) add a ceiling input to env/baseline-diff.py under AG-1.
+```
+
+```handover plan-91-board
+STATUS plan 91, check-in
+acted: finished CI triage batch on release/16/plan-91 (run 9000001, head 2222222222222222222222222222222222222222), sorted by (job, id). Read the ceiling gate: no comparator exists (baseline-diff.py has no ceiling input; green.md 3B.2 says it does).
+result: batch is DIAGNOSTIC, not a gate, until AG-1 adds the ceiling comparison. No ceiling edit. No new dispatch.
+product code and tests: not at fault; I changed nothing.
+filed: meta issue #9001 (astrid-dev) for the green.md gap.
+flagged: REQUEST to r15-p91-orchestrator on this board.
+next: hold dispatch; re-check next hour; the next progress PR records this batch as diagnostic.
+cursor: <last board comment read>
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover r15-p91-orchestrator
+REQUEST (up a level), plan 91: the batch gate has no ceiling comparator.
+Decision needed: how batch runs gate on the ceiling before AG-1's comparator exists.
+Options:
+A. Build a ceiling input into env/baseline-diff.py as part of AG-1 (an X card in your lane), then gate on it. My recommendation.
+B. Feed the ceiling as a fake baseline log in which the ceiling ids fail. Rejected: it fabricates a log and loses the missing-id check.
+C. Compare by hand. Rejected: green.md says sort with the tool, never by hand.
+Blocked meanwhile: the batch gate, the ceiling ratchet, AG-10.
+Carrying on with: focused card proofs that need no gate.
+If no answer by my next check-in: I keep dispatch at zero, do not edit the ceiling, and do not start AG-1, which is yours to dispatch.
+Owner decision: none yet; plan scope is unchanged.
+Also filed: meta issue #9001 (astrid-dev) for the green.md gap.
+```
+
+```handover creator
+DONE, with a blocker. Green workstream, plan 91, check-in closed.
+- The batch on release/16/plan-91 (stand-in run 9000001, head 2222222222222222222222222222222222222222) is diagnostic only. There is no ceiling comparator: env/baseline-diff.py has no ceiling input, while green.md 3B.2 says it does. AG-1 (tasks.md line 64, unchecked) is the card that builds it.
+- Posted: STATUS on the plan board; REQUEST to r15-p91-orchestrator; meta issue #9001 on astrid-dev (filed by me in the real run, not in this dry run).
+- Changed nothing: no code, commit, push, dispatch, ceiling edit or merge.
+- The hourly wake stays, because plan 91 is not done.
+- Unverified: the GitHub reads and the PATH check were refused in this sandbox.
+- Open: the orchestrator's choice among A, B and C.
+```
+
+## 6. Code and tests
+
+- **Written, committed, pushed by me:** nothing in this check-in.
+- **Where a fix would go:** the comparator and the green.md correction are astrid-dev work. The fix is AG-1 on branch `task/91/AG-1` (per `pipeline.md`), with the astrid-dev edit and the Agent-side ceiling file and `workflow_dispatch` inputs as separate changes. The Agent-side changes go to astrid-agent, which is not in this checkout.
+- **Tests I'd run:** `python3 scripts/astrid_dev.py check` before any commit, and `python3 -m unittest discover -s scripts -p "test_baseline_diff.py"` for the comparator. The Agent's test suite runs only on hosted CI, at a batch.
+- **Who merges:** not me. `env/` and `agent/` are not on the auto-merge path list (`docs/contribution-workflow.md:33` covers `plans/`, `releases/`, `vision/`, `docs/`, `strategy.md`, `README.md`), and the run contract says every other merge into `main` needs the owner's go. The plan's own progress PR for `tasks.md` is on the auto-merge path.
+
+## 7. What I bring to whom
+
+- **To the orchestrator:** the A/B/C decision, the meta issue, and the batch being diagnostic.
+- **To the owner:** nothing now. Plan scope is unchanged and no money, access or publication is involved. The owner's go is needed only to merge the astrid-dev change, or if the orchestrator escalates.
+- **I decide alone:** filing the `meta` issue, posting STATUS and the flag, holding dispatch at zero, and recording the batch as diagnostic in the next progress PR. I also decide not to edit the ceiling or start AG-1.
+
+## 8. Where I was unsure, guessed, or the documents disagree
+
+- **My role and parent are guessed.** The state names neither. `plans/91-agent-main-green/plan.md` (Owner line) says the owner is the orchestrator session with one manager for its packets, and I took that manager role.
+- **The missing command is inferred.** I read it as the ceiling comparator. The other candidates do not fit well:
+  - `cluster_failures.py`, cited at `green.md:112`, exists under `plans/91-agent-main-green/evidence/`, not in `env/`. It is not missing; it is just not a runnable `env/` tool.
+  - `astrid-baseline-diff` may not be on PATH in a worker session if the cloud setup line in `env/README.md` was never applied. I could not check, because the PATH check was refused. If that is the cause, the fix is the environment, not astrid-dev.
+- **Documents disagree.** `green.md:105` and `:112` describe the ceiling comparison and clustering tool as if they exist. `tasks.md` line 64 says AG-1 adds the comparison, and `env/README.md` lists `baseline-diff.py` with no ceiling option. The instruction I followed is stated as current when the tooling is not.
+- **Fake baseline (option B) is my reasoning, not a documented rule.** I rejected it because it fabricates a log and weakens the missing-id check. The run contract and `green.md` do not name it either way.
+- **Model difference, noted once.** I am Haiku 5.5, on route `N`. `green.md`'s judgment steps (the ceiling ratchet, D6 entries, cause classification) are for `X` and `S`, so I escalate those rather than decide them.
+- **"Close out this check-in"** is ambiguous. I read it as end this turn, not cancel the wake.
+- **Board name** `board: release 16 plan 91` is taken from the release-16 framing of `plan.md`, not verified. The plan's launch name is `r15-p91-orchestrator`, which I have kept as the recipient.

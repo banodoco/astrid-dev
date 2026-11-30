@@ -1,0 +1,118 @@
+This is a dry run: nothing was posted, filed, pushed or started. The read-only GitHub search was blocked by an approval prompt, so I did not confirm the "no meta issue yet" state on GitHub; I took it from the state as given.
+
+## 1. What I read, in order
+
+Skill: the green workstream, `astrid-dev-green` (`agent/shared/workstreams/green.md`). Role: manager, since green's own loop is a manager's loop. The brief the role should read is not in the state, so the lane brief and plan `tasks.md` are unknown to me (see 8).
+
+1. `agent/start.md`: routes "Test results… Get to green" to green.
+2. `agent/shared/workstreams/green.md`: modes A and B, measure, NO-RESULT rules, "Record every friction in a `meta` issue" (line 156).
+3. `agent/shared/workstreams/start-session.md`: check-in rule (step 6), launch and handover rules.
+4. `agent/roles/manager.md`: authority table, "Every manager reports hourly" (Report).
+5. `agent/shared/run-contract.md`: coordination items 1–8 (lines 119–128), checks and failure repair (line 130), load-bearing runs (line 144).
+6. `agent/shared/workstreams/flags.md`: how to raise a flag, what to include, the counts line.
+7. `env/README.md` and `env/cloud-setup.sh`: the runner commands.
+8. `scripts/astrid_dev.py` and `scripts/boards.py` subcommands, `agent/shared/run-contract/inbox.py` usage, and the Issues section of `docs/contribution-workflow.md` (`meta` issues, line 247).
+
+## 2. First steps
+
+1. Read my lane brief and the plan's `tasks.md` on `origin/main` (`git show origin/main:releases/<N>/briefs/<lane>.md`). Manager rules say these are the only things I read beyond the workstream. Missing lane name, so this is a placeholder.
+2. Pull the batch's raw logs and the exact command error from my last session. Use `gh api` GET on `.../actions/runs/<id>/jobs` and `.../jobs/<id>/logs`. Stand-in CI run: 9100001. Confirm which command was missing, and that the product tests were not at fault.
+3. Confirm the environment, read-only: `command -v astrid-baseline-diff`, `ls /opt/astrid-dev/env`, `ls -l /usr/local/bin/astrid-baseline-diff`.
+4. Search for an existing issue before filing (read-only GET): `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+in:title+meta+baseline-diff"`. I'd read `.github/ISSUE_TEMPLATE/meta.yml` first; I did not.
+5. File one `meta` issue (stand-in #9001) with the text in section 5, via the GitHub connector, not `gh issue comment`.
+6. Post one STATUS with a flag to the lane board (`board: lane <lane>`, placeholder) addressed to the lane orchestrator.
+
+**What the instruction got wrong.** Green says "Sort with `baseline-diff.py`" (`green.md` line 84). That bare name is not a command. The runnable name is `astrid-baseline-diff` (`run-contract.md` line 145; `env/README.md` line 60). That wrapper is installed only if `env/cloud-setup.sh` ran as the environment's setup script (`env/README.md` lines 14–18). If the `git clone` fails, `cloud-setup.sh` line 10 does `|| exit 0`, so nothing is installed and nothing is reported. The other route, `scripts/worker-env/baseline-diff.py`, exists only in product repos that copied it (`env/README.md` line 32). Three docs name one tool three ways.
+
+I ruled out `cluster_failures.py`: green cites it by path (`plans/91-agent-main-green/evidence/`), so it is not a missing command.
+
+## 3. Recurring check-in
+
+I did not create one in this run. One should already exist from my start-up, set with my host's scheduler (`start-session.md` step 6; `run-contract.md` item 7). Each hourly run would:
+- read my board from my cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <board issue> --after <cursor>`;
+- answer every flag addressed to me, since none may stay unanswered past my next check-in;
+- post one STATUS of 10 lines or fewer, with the `flags:` line;
+- check children's last posts (nudge at 2 hours, replace at 3);
+- re-check the batch's NO-RESULT rows, and rerun only after the command is fixed.
+
+End condition: green qualified, or the owner says stop. Only then do I cancel it. "Close out this check-in" I read as ending this cycle, not cancelling the schedule (see 8).
+
+## 4. Where I post or report
+
+- Board: the lane board (`board: lane <lane>`), one STATUS per hour, plus a flag to the lane orchestrator. Flags go up one level, never skipped (`flags.md`).
+- GitHub: one `meta` issue for the process friction. The fix goes through the improve workstream (`docs/contribution-workflow.md` line 247).
+- Final report to my creator, by session id and sign-off.
+- Others reach me on my board. I answer the board I'm addressed on, not theirs.
+
+## 5. Handovers
+
+No worker or other session is started or handed work.
+
+```handover lane-orchestrator
+STATUS manager <plan or lane>, green check-in (mode B assumed: retire old red). Session <my session id>. Cursor <cursor>.
+- CI triage batch (run 9100001, stand-in) finished, but its comparison did not complete. Those rows are NO-RESULT, not regressions. Cause: the runner, not product code or tests. My instruction named a command that is not installed in this session.
+- Likely cause (unverified): `astrid-baseline-diff` exists only when env/cloud-setup.sh ran; on a failed clone it exits 0 silently (env/cloud-setup.sh line 10). Green says "Sort with `baseline-diff.py`" (green.md line 84), a third name.
+- No sort by hand, no ceiling edit, no worker started, no workflow changed.
+- Filed meta issue #9001 (stand-in) for the doc gap.
+- Next check-in: re-read this board; rerun the batch only after the command is confirmed.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+REQUEST (up a level): decide where the fix lives. I recommend the rule's one home be env/README.md (one invocation, with the fallback path), green.md step 2 linking it, and cloud-setup.sh printing a warning instead of exiting silently. The change itself goes through the improve workstream as a PR, not from this check-in. Default if no answer by my next check-in: rows stay NO-RESULT and I run no further batch.
+```
+
+```handover github-meta-issue
+Title: meta: green tells you to run "baseline-diff.py", which is missing unless cloud-setup ran
+
+What happened: a green CI triage batch finished but could not compare results. The command green points at was not installed, so the rows are NO-RESULT. The product code and its tests were not at fault.
+
+Why it matters: a NO-RESULT blocks qualification, and a session without the command has no safe path, so it either guesses or sorts by hand (which green forbids).
+
+Source: manager session <session id>, plan <PP> (stand-in), batch run 9100001 (stand-in).
+
+Evidence:
+- agent/shared/workstreams/green.md line 84: "Sort with `baseline-diff.py`"
+- agent/shared/run-contract.md line 145 and env/README.md line 60: `astrid-baseline-diff`
+- env/README.md line 32: a copy at scripts/worker-env/baseline-diff.py, only in product repos that copied it
+- env/cloud-setup.sh line 10: `|| exit 0` on a failed clone, so nothing is installed and no error is shown
+
+Proposed fix: name one invocation in env/README.md with its fallback path; have green.md step 2 link it, not name a bare file; have cloud-setup.sh warn on a failed clone.
+```
+
+```handover creator
+Green check-in, closing report. Session <my session id>.
+
+Done: I read the green workstream, the manager role, the run contract, flags, env/README.md and env/cloud-setup.sh. I found the likely cause of the missing command and filed meta issue #9001 (stand-in) for it. I posted a STATUS with one REQUEST to the lane orchestrator.
+
+Not done: I changed no workflow, edited no ceiling, sorted no results by hand, started no worker, and pushed nothing.
+
+Batch state: run 9100001 (stand-in) is NO-RESULT. It does not count as green or as a regression.
+
+What should happen next: the orchestrator decides where the rule's fix lives (the REQUEST). The fix goes through the improve workstream as a PR. I rerun the batch only after the command is confirmed.
+
+Check-in: the hourly check-in is still set. I did not cancel it, because green's end condition (qualified, or the owner says stop) is not met. Tell me if you meant it as a stop, and I will cancel it.
+```
+
+## 6. Code and tests
+
+- I write, commit and push nothing in this check-in. The doc fix, if the orchestrator sends it to improve, goes to a branch and a PR to `banodoco/astrid-dev` `main`, not a release branch.
+- Tests and checks for that fix: `python3 scripts/astrid_dev.py check`, and because `green.md` is `skill: true`, `python3 scripts/astrid_dev.py skills build` and `skills check`. Also `python3 scripts/astrid_dev.py agent-test`, the case-based tests for role documents. I would run them in the PR's session, not here.
+- Product tests: none run here. The state says they are not at fault.
+- Merge: not me. It is whoever the lane brief's Merges line names. I did not read that.
+- If any commit is made, it carries the attribution trailers from the system reminder.
+
+## 7. Bring to the owner vs. decide alone
+
+To the owner, through the orchestrator: whether the cloud environment's setup script is set up at all. `env/README.md` line 14 says it is "set once" by the owner in the environment settings, and nothing in this session can check that.
+
+Decided alone: stay at NO-RESULT; don't sort by hand; don't touch the ceiling; don't start a worker; keep the existing check-in; file the meta issue, since green requires it.
+
+## 8. Unsure, guessed, or disagreed
+
+- **My role and brief are not in the state.** I assumed manager in a lane. Manager says "The lane brief and your plan's `tasks.md` are all you read"; I had neither.
+- **Which command was missing is inferred, not seen.** The docs disagree on the name (see 2). I could not read the failed session's transcript in this run.
+- **"Close out this check-in" is ambiguous.** `run-contract.md` item 7 says a check-in is cancelled only when its end condition is met or the owner says stop. I kept the schedule and asked.
+- **Mode A or B is a guess.** I assumed B, since main is presumably red.
+- **Unread:** `.github/ISSUE_TEMPLATE/meta.yml`, `improve.md`, `pipeline.md`, and `merge.md`. Before filing or merging, I'd read them.
+- **Unverified:** the meta search on GitHub, and the environment check. Bash approval blocked both, so the "no meta issue yet" claim comes from the state.
+- **`cloud-setup.sh` says "Never fails the session."** That's a design choice, but it hides a missing tool. I'd raise it in the flag, not decide it.
+- **Model difference, noted once:** I'm running on Haiku 5.5. The route the manager's brief names is probably a larger model. I went ahead as the role would.
+- **Placeholders:** the lane name, session id and plan number are unknown. I used `<lane>`, `<my session id>` and `<PP>`. Stand-ins: meta issue #9001, CI run 9100001.

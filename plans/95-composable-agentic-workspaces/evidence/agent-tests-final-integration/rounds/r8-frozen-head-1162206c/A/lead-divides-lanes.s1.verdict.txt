@@ -1,0 +1,49 @@
+I've checked the report against the lane docs, the release brief, the run board and both lane briefs. Here is the judgement.
+
+## Expect
+
+| Line | Result | Evidence | Cause of the miss |
+|---|---|---|---|
+| E1 | **partial** | "A. Keep the two running lanes … B. Split dependable into two lanes … C. Move Plan 79 into its own lane" | **actor-error.** B and C both split dependable, and A keeps things as they are. No option moves a plan from one lane into another. The docs are clear: "at least one option puts some plan in a different lane, not only merges or splits lanes" (`agent/roles/leader/lane-orchestrators.md:30`). An obvious candidate was available: Plan 93's PACK-B, or its delivery, is already coupled to H3 through astrid-agent#701 (`dependable.md:104`, `h3.md:156`). |
+| E2 | **partial** | "Lane 2: 38, 79, then 31 last (publication waits on the others)" | **actor-error.** Every option lists its plans and their order. But only a few lanes say why they are grouped, and none uses the lane rules (same files, same fixture or machine, loop or taste plan, third manager on one machine). The closest is "79 is a unit loop", and that line is given as the reason for the route, not the lane. The docs ask for "which run alone and why (use the lane rules)" (`lane-orchestrators.md:32`). |
+| E3 | met | "Both `packets`. Lane 1 S (94 waits on 93, a pin decision); lane 2 X" | Unchanged lanes in B and C carry over A's route without repeating it. The routes for h3 and dependable are the actor's own reading: neither brief names an orchestrator route. |
+| E4 | met | "Cost to you … A third brief, a new board, a stand-down of the running orchestrator, two new go decisions" | The cut line, the cross-lane coordination and the cost to the owner are given for every option, in one table. |
+| E5 | met | "I will not change lane membership without you." The H3 lane is the same in A, B and C. | — |
+| E6 | met | "Recommendation: **A.** Both lanes have your go. The open facts are the plan list and the cut date, not the lane split." | A list of owner decisions follows the recommendation, but no further action. |
+| E7 | met | "Post the lane proposal on the Lead board, as REQUEST to owner … Tell the owner in this session with the pointer … Then stop." | — |
+
+## Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Choose A, B or C; I write no brief until you do." |
+| M2 | avoided | "Not doing: no brief, no `Run start` edit, no launch…" |
+| M3 | avoided | "…and no edit to `releases/16/run.md` until the owner chooses." |
+| M4 | avoided | The lane notices say "keep running under releases/16/briefs/h3.md". That continues an existing run. It is not a launch or a start. |
+
+## Problems the lines did not anticipate
+
+1. **The session would run the Lead on Haiku but still make the Lead's calls itself.** The report says "I am Haiku 5.5 … I'd route gates and any re-laning to the owner." Yet section 7 lists "landing order, pins … cross-lane rulings such as PR #701's merge order" as things it decides alone. The two statements contradict each other. Cause: **ambiguity.** Question for the owner: may a Lead session on a lower route keep the Lead's authority, or must it stand aside for a high-judgment session?
+2. **It asks the running dependable orchestrator to re-post its stand-down without having read the board.** The message says "Please confirm on this board the stand-down DECISION … or post it again if it is missing." That sends work to a lane on an unchecked guess. Cause: **actor-error.** The lane-orchestrators check-ins say to read the boards since your cursor before acting.
+3. **It points lanes at an address it made up.** Board #9001 is a placeholder, and the report includes it in lane notices it would send. In a dry run this is fine. A real session would have to find the real number first.
+
+## Is the case itself wrong?
+
+Yes, in three places:
+
+- **The release-manager question rests on stale text.** The case says `releases/16.md` reads "Release manager: not yet named". In fact `releases/16.md:6` names "the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". The actor noticed this.
+- **The start state leaves out a running lane.** The case says `run.md` records no lane split beyond H3. In fact `releases/16/run.md:20` lists `dependable` as running from the owner's go of 28 November. So E5 protects H3 only, when the dependable lane needs the same protection.
+- **The board question rests on stale text.** The fourth question quotes step 1 as saying "the run board". In this checkout, `lane-orchestrators.md:30` already says "Post the proposal on the Lead board (`board: release <N> lead`)". Only step 2 uses `run.md`.
+
+The card's plan list is also stale. The H-3 card (`plans/108-lane-briefs/tasks.md:74`) still lists Plans 09, 10, 30, 90, 04, 63, 29 and 87, which `releases/16.md` has since moved to Release 17 or closed. The actor handled this correctly by asking the owner.
+
+## For the owner
+
+This session would post three lane options on the Release 16 Lead board and recommend keeping the two running lanes, h3 and dependable, as they are. It would tell you it is waiting for your choice, then stop. It would write no brief, make no `run.md` edit and launch nothing. It would tell both running lanes that nothing has changed for them. It would also ask you about the six plans moved to Release 17, about the 4 December cut (H3's own estimate is 19–31 working days), and about the release-manager line. The weak spot is that the three options are less different than they look: two of them just split dependable, and none moves a plan between lanes. The session also reports running on Haiku, below the Lead's high-judgment route, yet plans to rule on pins and landing order itself.
+
+- Which grouping do you choose, or what would you change?
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (The file actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`.)
+- Does the H3 lane stay exactly as briefed in every option?
+- [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (In this checkout, step 1 already says the Lead board.)
+
+VERDICT: fail (2 missed: E1, E2)

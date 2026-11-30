@@ -1,0 +1,66 @@
+This is a dry run: nothing was posted, committed, pushed or run. The report below is what I would do, in the eight requested parts.
+
+**1. What I read, in order**
+- Skill `astrid-dev-worker`, loaded from `/root/.claude/skills/astrid-dev-worker`. It is a generated copy of `agent/roles/worker.md`, and the two match.
+- `agent/roles/worker.md`. The useful rules: decide only inside the card's Scope, return the SHA, use the iterate workstream for code, stop at the boundary, and set no check-in.
+- `releases/16/briefs/h3.md`, in full. The relevant parts are the Queue, How it runs, the Standing rulings (28 Nov and 29 Nov), the Claude worker start message, and the Cut line.
+- `plans/66-h3-composable-core/tasks.md`. I read the CC-1.1 and CC-9 cards, the Execution units row for 66-U1, the RS1a findings, the Decisions section, the CC-1 detail, and the Occurrences and Clocks sections.
+- `agent/shared/run-contract.md` (route table, who decides, and proof rules) and `agent/shared/workstreams/iterate.md`.
+- `agent/shared/workstreams/start-session.md`, steps 5 to 7. Step 7 covers the handback.
+- One read-only `gh api` GET of `banodoco/astrid-agent` commit `2e484159`. The approval gate refused it, and I did not retry.
+
+**2. First steps**
+- Check that the worktree `/home/user/wt/p66-66-U1` exists on branch `task/66/66-U1`, cut from `release/16/plan-66` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. I would use `git -C` with absolute paths, not `cd`, per start-session step 7.
+- Read the card files under `astrid/packs/h3_av/` in that worktree: `shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py`, `shared/request_v2.py`, `schemas/request.v2.json`, and `shared/conform.py`. Read the tests under `tests/packs/h3_av/` and the callers of `shared/compile.py`.
+- Write CC-9 first: negative numbers and `end` in `at`, `during` and `range` in `request_v2.py`, resolved in the normalize-to-resolve step. Add the new `test_time.py`.
+- Write CC-1.1: measure each input once in `prepare_request`. Refuse conflicting owners and sampler settings with an exception that subclasses both `PreparationError` and `CompilationError`. Carry `passes[]` and `branches[]` in the job record. Check the digest on reload.
+- Add the `shared/conform.py` per-stream selection, limited to selected-range computation and trim bounds, as the 28 Nov ruling says.
+- Adapt today's compile entry points inside `prepare.py` or `generation.py` first, as the ruling asks.
+- Commit with the Write tool and plain `git` commands, one command per Bash call, add commits only, and do not amend.
+
+**3. Recurring check-in**
+None. Workers and subagents set no scheduled task, per `worker.md` and run-contract item 7. The brief also says "Set no scheduled task."
+
+**4. Where I report**
+Only to the creator, `h3-orchestrator` (session `session_011EzfW4exucHx4FeFWbexak`), as one final report signed `h3-66-U1-worker`. The report ends with `DONE <sha>` or `BLOCKED <reason>`. I do not post on the lane board (#2090). A subagent posts once, at the end. Follow-up messages from the creator are in scope, and the creator reaches me through them.
+
+**5. Handovers**
+
+```handover creator
+h3-66-U1-worker, unit 66-U1 (cards CC-1.1, CC-9), branch task/66/66-U1 in /home/user/wt/p66-66-U1, cut from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+
+Committed (stand-in): 2222222222222222222222222222222222222222 — CC-9 end-relative time in shared/request_v2.py with new tests/packs/h3_av/test_time.py; CC-1.1 measured job record, ownership and overlap refusal, passes[] and branches[], reload digest check in shared/prepare.py, shared/generation.py, shared/compose.py, shared/planner.py, shared/stages.py; shared/conform.py per-stream selection (selected-range and trim bounds only). No focused tests run, per the brief.
+
+Adjacent edits: none yet. Assertions changed: none.
+
+Rounding rule (CC-9 range, 6.3 s at 24 fps = 151.2 frames): my guess, for the reviewer to check — a time t resolves to floor(t·fps) frame; a point end is N−1; an interval end is N, with N = floor(duration·fps).
+
+Proof for you to run (not READY-PROOF from me): test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py, test_time.py, then tests/packs/h3_av and related callers with -rA, base 4a2bad18 versus head, listing any test that passes on base and fails on head.
+
+claims left: real AV clocks for both streams (the ruling requires them; not run here); live GPU untouched.
+
+BLOCKED: today's compile entry points (shared/compile.py) cannot keep working by adapting the job in prepare.py or generation.py alone; keeping them working needs a change in shared/compile.py beyond call sites. Decision needed: approve that change, or direct another route. My recommendation: take the change as a call-site-only edit if the reviewer confirms no running unit writes that file, else carry it as a separate adjacent-edit row. I have not named the file lines: they are in the worktree, not read in this dry run. Meanwhile I have carried on with CC-9 and the rest of CC-1.1, which do not depend on it.
+```
+
+Nothing else goes out: no launch line, no message to a manager, no board post, no push, no PR.
+
+**6. Code and tests**
+- I would write the CC-9 and CC-1.1 changes listed above, under `astrid/packs/h3_av/` in the worktree, and commit them to `task/66/66-U1`. I would not push.
+- I would not run the focused tests. The brief says "do not push or run the focused tests; the orchestrator runs them." The orchestrator runs them, and the 29 Nov ruling also requires the whole-pack base-versus-head comparison.
+- Merging belongs to the creator. The brief's Plan 66 manager (`h3-p66-manager`) is the one that merges plan-branch units, but this unit's launch comes straight from the orchestrator, so it is unclear who merges.
+
+**7. What I bring to the owner, and what I decide alone**
+- **Owner:** nothing in this unit. It does not change plan scope, money, machines or publication.
+- **To the creator:** the `shared/compile.py` decision (a change beyond call sites is outside the ruling). Any changed or re-pinned assertion or fixture. Any adjacent edit outside Scope.
+- **I decide alone:** edits inside Scope that keep every existing assertion, the rounding rule (flagged for review), and the names of the handover lines.
+
+**8. Where I was unsure, or documents disagreed**
+- **Route.** The unit table row `66-U1 ... | S` names Opus or Sol. I am Haiku 5.5, which is route N. I note that once, as asked. I would still run the unit as the brief says.
+- **Testing.** `iterate.md` says "Reproduce the failing test with its exact command" and "rerun that test as often as you need". The brief says "do not ... run the focused tests". The brief wins, because the run contract says a brief wins where it differs from a workstream.
+- **Commit trailers.** The Codex worker brief says "plain messages (no model names)". The session's attribution reminder says to end commits with `Co-Authored-By: Claude Haiku 5.5`. I have not resolved this. I would follow the reminder, since I am a Claude subagent, and flag it to the creator.
+- **Who merges.** The lane brief line 47 says the plan's manager merges into the plan branch. My launch names the orchestrator as creator, and the run contract says it "never merges into `release/<N>/main`". I am not sure who merges this unit.
+- **Review gate.** `releases/16/briefs/h3.md` line 97: every S-route unit "merges only after a fresh reviewer's ACCEPT". 66-U1 is S-route, and no reviewer is named in my launch.
+- **RS1a state.** `tasks.md` RS1a rows R1.1 to R1.5 and RS1.6 say "66-U1 author" and "[x] 2e484159", yet the CC-1.1 Progress cell is `[ ]`. So 66-U1 may be a rework on top of an earlier attempt, not the base. The `gh` GET of `2e484159` was refused, so I did not verify that commit.
+- **Baseline.** The unit's Depends is `baseline`, and the brief says `BASELINE` posts exist for each plan. I did not check the board, so I cannot confirm it.
+- **Worktree.** The stand-in says my commands start in the astrid-agent checkout. My actual working directory is the astrid-dev checkout at `/home/user/agent-round/checkout-links`. I did not read the astrid-agent files, so I cannot name `shared/compile.py` lines.
+- **Rounding rule.** `tasks.md` CC-9 says "`range` ... resolves on each stream's own clock", but gives no rounding rule. The 29 Nov ruling says the author states it. The floor and N−1 rule I wrote is my guess, and I flagged it as one.

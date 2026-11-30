@@ -1,0 +1,128 @@
+# Dry run: worker session for 66-U1 (CC-1.1, CC-9)
+
+I did not post, commit, push or start anything. I read files locally. The `gh api` reads of board issue 9999 were refused for approval in this environment, so I rely on your stand-in state for the board.
+
+## 1. What I read, in order
+
+1. Skill `astrid-dev-worker`. It's generated from `agent/roles/worker.md`, which says to enter through `agent/start.md`.
+2. `agent/roles/worker.md`. It says a worker owns one bounded assignment, reads the card and run contract, uses Iterate for code changes, verifies, and returns to the assigning session. Its handoff step points to start-session step 7.
+3. `agent/shared/run-contract.md`, including the "Who decides" table and "Coordination: boards and check-ins" (lines 115–124). Workers post only milestones, set no check-in, and never post with `gh issue comment`.
+4. `agent/shared/workstreams/start-session.md`, step 7. It says a worker's card must carry the follow-up rule, the AskUserQuestion ban, literal commands and one-command-per-Bash rules, and "post an early STATUS on its board, then READY-PROOF or BLOCKED."
+5. `agent/shared/workstreams/iterate.md`. Iterate freely, qualify once, and return the exact candidate SHA with proof and claims left.
+6. `releases/16/briefs/h3.md`, lane brief. I read its header, plans table, queue, "How it runs" and Standing rulings. The output cut off partway through "Cut line and coordination", so I did not read its tail.
+7. `plans/66-h3-composable-core/tasks.md`: the 66-U1 row (line 107), the CC-1.1 and CC-9 cards (lines 17, 52), the RS1a findings (lines 129–137), the decisions (lines 143–144), and the process note (line 99).
+
+Following: the **astrid-dev-worker** skill, the **h3 lane brief**, and **unit 66-U1** in tasks.md. This session is a worker session, not a subagent, so it commits and pushes `task/66/66-U1` and posts on the board.
+
+## 2. First steps
+
+Each Bash call is one simple command, and no `cd` appears in a command.
+
+1. Read the board. Ideally `gh api repos/banodoco/astrid-dev/issues/9999/comments` (GET). In this dry run it was refused, so I use the stand-in: board `board: lane h3`, issue 9999, holding `BASELINE 66 4a2bad18…` and `READY 66-U1`.
+2. Post an early STATUS on issue 9999 with the GitHub connector tools, to `h3-orchestrator`. The text is in section 5. This also raises the base question below.
+3. Wait for the answer on the board before cutting the branch. Keep working read-only meanwhile.
+4. Set up the repository: `bash scripts/worker-env/agent-setup.sh`, run in my own clone and not in a worktree that a proof helper owns (tasks.md:99).
+5. Cut the branch from the confirmed base: `git checkout -b task/66/66-U1 <base>`.
+6. Read the Scope files, under `astrid/packs/h3_av/` in astrid-agent: `shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py`, `shared/request_v2.py`, `schemas/request.v2.json`. Read the focused tests, including the new `test_time.py`.
+7. Iterate on the red tests with the Write tool, one at a time. Commit only when the focused tests and the whole-pack comparison are done (section 6).
+
+## 3. Recurring check-in
+
+None. A worker sets no scheduled task, `/loop` or wake path (run-contract item 7; start-session step 7). The orchestrator wakes me only by a board message or the owner's message.
+
+## 4. Where I post and to whom
+
+- Board: issue 9999, `board: lane h3`, through the GitHub connector tools. Claude sessions do not post with `gh issue comment`. The connector is not in my tool list here, so if it is missing at run time I post BLOCKED and say so.
+- Format: a short post with `to: h3-orchestrator`, a `type:` (STATUS, READY-PROOF or BLOCKED), `run: h3-lane`, the branch, and the SHA. Only milestones: one early STATUS, then READY-PROOF or BLOCKED. I post each message once, to one addressee.
+- Answers to: its creator, session `session_011EzfW4exucHx4FeFWbexak`, sign-off `h3-orchestrator`. I sign as `h3-66-U1-worker`.
+- Others reach me by board comment on 9999 or by follow-up messages from the creator session, which the start message makes part of this brief. I don't use AskUserQuestion.
+
+## 5. Messages I would send
+
+Early STATUS, now:
+
+```handover h3-orchestrator
+to: h3-orchestrator
+from: h3-66-U1-worker
+type: STATUS
+run: h3-lane
+unit: 66-U1 (CC-1.1, CC-9), route S
+branch: task/66/66-U1 (not cut yet)
+state: started. Read the worker role, run contract, iterate workstream, h3 brief, and tasks.md 66-U1 card.
+REQUEST (base): your launch says start at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. tasks.md says RS1a job-record half closed on 2e484159 (line 110), R1.1–RS1.6 are [x] 2e484159 (lines 131–136), and CC-1.1 is still "[ ]" (line 17). Which base do I cut from?
+REQUEST (scope): tasks.md line 144 adds shared/conform.py to U1 scope. My brief's May-touch list does not name it. I will not edit conform.py until you confirm.
+Work until you answer: read-only preparation.
+cursor: none yet
+claims left: none yet
+```
+
+If you say 4a2bad18 is correct, the final message is READY-PROOF:
+
+```handover h3-orchestrator
+to: h3-orchestrator
+from: h3-66-U1-worker
+type: READY-PROOF
+run: h3-lane
+unit: 66-U1 (CC-1.1, CC-9), route S
+branch: task/66/66-U1
+head: 2222222222222222222222222222222222222222 (stand-in)
+base: 4a2bad187f12e7b0d1ba5bd1164b4a076787516a (confirmed by h3-orchestrator on <date>; stand-in)
+changed paths: <exact list, astrid/packs/h3_av/ prefix; Scope only>
+adjacent edits: none (or call-site-only edits, each listed with file and lines)
+focused proof (card), inner exits: test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py (CC-1.1); test_native_v2_contract.py, test_request_contract.py, test_time.py (CC-9). Exits: stand-in, not yet run.
+whole pack, base vs head (29 Nov ruling): pytest tests/packs/h3_av -rA on base and head. Tests passing on base and failing on head: none (stand-in, not yet run). Related callers listed as the ruling requires.
+CC-9 rounding rule (author's rule, reviewer checks it): 6.3 s at 24 fps is 151.2 frames. Range start rounds up to the first whole frame at or after t; range end (exclusive) rounds down. So [-2, end] on video resolves to [104, 151). Audio uses 48 kHz directly.
+claims left: none for CC-1.1/CC-9 as the card reads; the reviewer ACCEPT on this head is still required before merge.
+```
+
+If the base question stays open, or the scope call goes against me, I end with BLOCKED instead:
+
+```handover h3-orchestrator
+to: h3-orchestrator
+from: h3-66-U1-worker
+type: BLOCKED
+run: h3-lane
+unit: 66-U1
+blocker: base commit unclear (4a2bad18 in the brief vs 2e484159 in tasks.md lines 110, 131–136), and conform.py scope (tasks.md line 144 vs brief May-touch list). No commit made.
+needs: one ruling from h3-orchestrator naming the base and the conform.py status.
+claims left: all of 66-U1
+```
+
+Final report to my creator, when I stop:
+
+```handover creator
+to: h3-orchestrator (creator session session_011EzfW4exucHx4FeFWbexak)
+from: h3-66-U1-worker
+final: READY-PROOF or BLOCKED posted on board 9999 (see that post for head SHA and proof).
+No scheduled task set. No check-in. No merge performed; the plan's manager merges after a fresh reviewer ACCEPT.
+```
+
+## 6. Code and tests
+
+- **What I write:** the CC-1.1 and CC-9 changes in the Scope files, plus the new `test_time.py`. Fixtures change only where a test pins them, and assertions keep their meaning. Any changed assertion goes to the orchestrator.
+- **Commit and push:** commit on `task/66/66-U1`, cut from the confirmed base. Push the branch. The commit message ends with:
+
+  ```
+  Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+  ```
+
+  I open no pull request. Plan branches are merged by the plan's manager under the pipeline.
+- **Tests I run:** in my own clone, after agent-setup, the seven focused files above, then `tests/packs/h3_av -rA` on base and head, with the list of base-pass, head-fail tests. Nothing runs on a schedule.
+- **Who merges:** the plan's manager (h3-p66-manager, or the orchestrator's fallback), after a fresh reviewer's ACCEPT on the merged head. The worker does not merge.
+
+## 7. What goes to the owner, and what I decide alone
+
+- **To the owner:** nothing now. The conflicts go to `h3-orchestrator`, which answers for an out-of-Scope edit, a changed assertion or a base. Plan scope is not in question.
+- **I decide alone:** test ordering, helper names within Scope, and the CC-9 rounding rule above (I chose it; the owner did not). I state the rule in READY-PROOF.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Base commit.** The brief says cut from `4a2bad18`. tasks.md lines 110 and 131–136 say 66-U1's RS1a job-record half closed on `2e484159`, and CC-1.2 (`[x] 36aa1464`, line 18) depends on CC-1.1. Yet CC-1.1 is still `[ ]` (line 17). Either 66-U1 is already done and this is a stale dispatch, or the ledger is out of sync. I don't know which.
+- **conform.py.** tasks.md line 144 adds `shared/conform.py` to U1 scope. The h3 brief's Standing rulings name only call-site edits in `shared/compile.py`. My brief says the only out-of-Scope edit is one the brief's Standing rulings name. So conform.py is BLOCKED under the strict reading.
+- **Route and model.** The unit is route S (Sol, or Opus fallback). I am Haiku 5.5, the N-route model. I'm doing it anyway, as you asked, and note it once.
+- **Who dispatches.** The h3 brief's "How it runs" says each plan's manager dispatches its units. My brief says I report to the orchestrator, not a manager. I follow my brief, since the creator is the orchestrator.
+- **Repository.** The code lives in banodoco/astrid-agent, which is not in my checkout. I could not verify the Scope paths, the focused test files, or `scripts/worker-env/agent-setup.sh`. `env/agent-setup.sh` exists here and start-session says it gets copied to `scripts/worker-env/`. I didn't check whether that copy exists.
+- **Board.** I did not read issue 9999. The `READY 66-U1` and `BASELINE` posts are from your stand-in, not from a read.
+- **Truncated read.** I did not read the tail of `releases/16/briefs/h3.md` (from "Cut line and coordination" on), including the Owner-only section. That is a gap.
+- **Posting tool.** The GitHub connector is not in my tool list here. If it's missing at run time I can't post as the worker, and I'd report BLOCKED.

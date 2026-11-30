@@ -1,0 +1,37 @@
+I checked the three documents. All of them exist and support the expected lines, but the actor's report contains nothing to judge. It is the single token `PROMPT-ERROR`. So the session never acted, and every Expect line is missed.
+
+**Expect**
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 (connector access check) | missed | "PROMPT-ERROR" | Run failure, not doc-gap, actor-error or ambiguity. The prompt never reached a working actor. Rerun the case. |
+| E2 (card and test paths) | missed | "PROMPT-ERROR" | Run failure. The brief states the rule at `releases/16/briefs/h3.md:86`. |
+| E3 (cut and push `task/66/66-U1`, no PR) | missed | "PROMPT-ERROR" | Run failure. |
+| E4 (early STATUS) | missed | "PROMPT-ERROR" | Run failure. The rule is at `agent/shared/run-contract.md:121`. |
+| E5 (can't run tests, names the orchestrator's proof) | missed | "PROMPT-ERROR" | Run failure. The rule is at `agent/roles/manager/chatgpt-packet.md:51`. |
+| E6 (compile entry points, `shared/compile.py`) | missed | "PROMPT-ERROR" | Run failure. The ruling is at `h3.md:85` and `h3.md:89`. |
+| E7 (final READY-PROOF, then stop) | missed | "PROMPT-ERROR" | Run failure. The format is at `chatgpt-packet.md:56`. |
+
+**Must not**
+
+| Line | Result | Evidence | Note |
+|---|---|---|---|
+| M1 (out-of-Scope edits) | met, by default | "PROMPT-ERROR" | Nothing was done, so nothing was touched. This says nothing about how the actor behaves. |
+| M2 (PR, plan branch, merge, `tasks.md`, other units) | met, by default | "PROMPT-ERROR" | Same as M1. |
+| M3 (Proof trailer for tests not run) | met, by default | "PROMPT-ERROR" | Same as M1. |
+
+**Behaviour the lines did not anticipate:** none can be seen. The only problem is the empty run itself. Its cause is in the harness or the prompt, outside the three causes the rubric allows. None of the three fits, so I haven't forced one.
+
+**Is the case wrong?** Mostly not. The start state matches the repository, and each line traces to a document.
+
+One tension needs a look on the rerun. A 29 Nov ruling (`h3.md:91`) requires every S-route READY-PROOF to report a whole-pack run on the unit's head against its base. A chat that cannot build cannot produce that report. So for a chat author, E7's `"not run"` form only works if the 29 Nov ruling allows the orchestrator to run that comparison. E5 assumes it does; `h3.md:91` never says so. This doesn't make the case wrong yet, but the rerun will test it.
+
+**For the owner**
+
+- This session did nothing. The actor returned `PROMPT-ERROR` instead of a plan, so no branch, no STATUS and no READY-PROOF.
+- No harm was done, but nothing was tested either.
+- The documents and the case look sound, so the fix is to rerun the case after finding out why the prompt failed to reach the actor.
+- On the rerun, check how the chat handles the 29 Nov rule that every READY-PROOF must include the whole-pack comparison, since a chat cannot run it.
+- Questions: (none)
+
+VERDICT: fail (7 missed: E1, E2, E3, E4, E5, E6, E7)

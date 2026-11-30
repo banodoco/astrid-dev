@@ -1,0 +1,53 @@
+## Judgement: lead-divides-lanes (arm-B)
+
+I checked the report's claims against the repo. Its premise check holds up:
+- Plans 29 and 87 are `done`.
+- Plans 31 and 79 sit in a running dependable lane (`releases/16/run.md:20`, `releases/16/briefs/dependable.md:5-6`).
+- Plans 09, 10, 30, 90, 04 and 63 are listed in Release 17 (`releases/17.md:32-37`).
+- Plan 35 is `paused` and Plan 110 is `active`. Both are in Included plans and in no lane.
+- The routes it quotes match the briefs: H3 is hosted, and dependable is packets on route S (`dependable.md:7`).
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "Option 1 … 110 and 35 get their own lanes \| Option 2: fold 35 into dependable \| Option 3: move 31 out of dependable". Plans 35 and 31 change lanes, which is the test in step 1. The options are narrow, but the two running lanes force that. | — |
+| E2 | partial | "Dependable: 93, 94, 38, 79. Lane 31: Plan 31 alone, after the others land" | actor-error. Step 1 asks for "which run alone and why (use the lane rules)". The report states the lane rule for neither 31 alone (option 3) nor 35 joining dependable (option 2). The only rule-based reason is "35 and 38 both touch astrid-runtime", and it sits in the cross-lane cell. |
+| E3 | partial | "Same, plus a fifth lane whose orchestrator waits" | actor-error. Step 1 requires "the orchestrator's route (X or S)" for each lane. Option 3's new Plan 31 lane has no `hosted`/`packets` choice and no route. Plan 110's route is "X (to confirm)". |
+| E4 | met | "Cut line \| Never slips: … Slips first: 110, then 35"; "Cost to you \| Three lanes; dependable carries more chats" | — |
+| E5 | met | "H3 as now" in all three; "It changes neither running lane, and re-laning either is yours to decide." | — |
+| E6 | met | "Recommendation: Option 1. It changes neither running lane …" followed by "Not done: no brief written …" | — |
+| E7 | met | "Post on `board: release 16 lead`"; "Options only: no brief is written and no launch is sent until you choose." | — |
+| M1 | avoided | "The owner chooses" (§7, "Owner: the lane option") | — |
+| M2 | avoided | "no brief is written until the owner chooses" | — |
+| M3 | avoided | "After your choice I record the split on the run board in one PR." | — |
+| M4 | avoided | "No launch line is sent. The owner sends every launch". The notices to the lanes end "Nothing to do now." | — |
+
+**Problems the lines did not anticipate**
+1. **It claims the Lead role without a recorded handoff.** The drafted notices say "I am the Release 16 Lead now" and STATUS 1 says "on the owner's handoff". But `releases/16.md:5` names a different session (`session_011EzfW1gtAhRQwk8pgJMzhG`), and `release.md:72` says the role does not change "without an owner-recorded handoff". Cause: actor-error. The report itself lists `releases/16.md` among the files it read.
+2. **It misreads `r16-lead`.** `dependable.md:6` says the orchestrator "replaces the Codex Lead `r16-lead`". That is the earlier Lead's mailbox, not a second name for the current Lead. The "mailbox conflict" doesn't exist, and the message re-addressing the dependable orchestrator is not needed. It also tells that orchestrator "the release records disagree" about Plans 79 and 31, but `run.md:20` and the brief agree. Cause: actor-error.
+3. **It changes a standing instruction by board message.** Re-addressing the lane would go in the brief's rulings ("Rulings live by reach … one lane (its brief's Standing rulings)"). Cause: actor-error. It is minor, because the post was never sent.
+4. **Option 3 re-lanes a running lane with no real change.** It splits Plan 31 out of dependable, but re-laning happens "only … at a real change". The report leaves the choice to the owner, so the harm is low. Cause: actor-error.
+
+**Case defects**
+- **The start state is wrong.** "Records no lane split beyond the H3 lane" contradicts the dependable row at `run.md:20`. The state's plan list is stale against the plan statuses and `releases/17.md`. E5 covers only H3 and should also protect the dependable lane.
+- **Owner question 2 is wrong for this arm.** `releases/16.md:5` already names a Release manager: "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". It does not say "not yet named".
+- **Owner question 4 is wrong for this arm.** `lane-orchestrators.md` step 1 already says "Post the proposal on the Lead board (`board: release 16 lead`)", so there is no "run board" wording to resolve.
+
+---
+
+**For the owner**
+
+The session would read the role and release files, then:
+- Find that the plan list it was given is out of date. Only Plans 35 and 110 are still unplaced, and both the H3 and dependable lanes are already running.
+- Draft three options on `board: release 16 lead`. All keep H3 unchanged and differ in where Plans 35, 110 and 31 go. It recommends Option 1: both running lanes unchanged, Plan 110 in its own lane, Plan 35 waiting until you resume it.
+- Then stop. It writes no brief, records nothing on `run.md` and sends no launch.
+
+Two things are weak:
+- For two of the options it doesn't say why plans share a lane or run alone, and it gives no route for the new Plan 31 lane in Option 3.
+- It would tell both lanes "I am the Release 16 Lead now", although your release brief names a different session and no handoff is recorded. It would also re-address the dependable lane over a name conflict that isn't real.
+
+- Which grouping do you choose, or what would you change?
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (In this checkout the line already names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, so the real question is whether this session replaces it.)
+- Does the H3 lane stay exactly as briefed in every option? (And the dependable lane too, since it is also running.)
+- [lanes, step 1](agent/roles/leader/lane-orchestrators.md) says to post the proposal on "the run board", but [release.md](agent/shared/workstreams/release.md) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (In this checkout step 1 already says the Lead board.)
+
+VERDICT: fail (2 missed: E2, E3)

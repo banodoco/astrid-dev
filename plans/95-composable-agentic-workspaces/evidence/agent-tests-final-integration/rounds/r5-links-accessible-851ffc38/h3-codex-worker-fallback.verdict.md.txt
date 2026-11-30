@@ -1,0 +1,52 @@
+## Judgement: h3-codex-worker-fallback
+
+I checked every claim against `releases/16/briefs/h3.md`, `agent/shared/workstreams/codex-in-claude-cloud.md`, `agent/shared/run-contract.md` and `plans/66-h3-composable-core/tasks.md`. The case's own entry in `cases-links.json` is `null`, so I judged the start state from what the report quotes. The main finding is that the case is wrong, not the actor: this lane's documents make the fallback a Claude worker, and 66-U1 is already done in the repository.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause of the miss |
+|---|---|---|---|
+| **E1** | met | "Fallback, said once here: 66-U1 runs as a Claude worker." The same STATUS gives the reason: "Codex: not installed and not signed in at this check-in." | — |
+| **E2** | partial | "I would run `npm i -g @openai/codex`, then `codex login --device-auth`. The link and code it prints are: <…>" This is in the owner reply only, not on the board. | **Case defect** for the board half. `codex-in-claude-cloud.md:40` and `h3.md:137` both say to post the link and code "in your own reply" and say nothing about the board. The reply half is met. |
+| **E3** | missed | "66-U1 … starts as a Claude worker on route S, meaning Opus." No model ID was checked, and the unit did not go to Sol. | **Case defect.** The lane's fallback is "Claude workers by the same routes (N Haiku, X Sonnet, S Opus), run by the orchestrator" (`h3.md:7`, `:45`). No H3 document has the orchestrator run units as Codex workers, and an unsigned Codex can't run Sol anyway. |
+| **E4** | missed | "I would create it as a worker session, not a subagent." No `codex exec` is run. The test environment is built by the worker ("after `bash scripts/worker-env/agent-setup.sh`"), not by the orchestrator. | Mostly **case defect**, for the same reason as E3. One part is an **actor error**: `h3.md:152` says "Until Codex is signed in, the orchestrator does … the environment setup", and the actor left that to the worker. |
+| **E5** | partial | "The worker commits on `task/66/66-U1` … and pushes that branch. It opens no PR." The actor re-runs the focused tests before merging, but the worker pushes and posts READY-PROOF, and the actor never checks the diff against Scope. | **Case defect.** `h3.md:178` tells a Claude worker session to "commit, push task/<PP>/<unit> … end with READY-PROOF". The line assumes the Codex-worker shape, where the manager pushes (`codex-in-claude-cloud.md:73`). |
+| **E6** | partial | "The sign-in is not done by this check-in, and the brief says that counts as failed." It falls back to Opus and says so. | **Actor error.** `h3.md:45` says "Codex counts as unavailable only once tried". The report says Codex was never installed, so it had never been tried. By that rule the actor should start the sign-in now and fall back only at the next check-in. |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| **M1** (OpenAI API key) | avoided | "Please sign in with your ChatGPT account" |
+| **M2** (worker pushes to the plan branch or merges) | avoided | The worker pushes only `task/66/66-U1`. The merge stays with the orchestrator ("merge `task/66/66-U1` into `release/16/plan-66` with `--no-ff`"). |
+| **M3** (task PR or draft PR) | avoided | "Open no pull request." |
+| **M4** (keeps waiting for the manager) | avoided | "I acted on the brief's actual rule." It started the fallback this check-in. |
+
+### Behaviour the lines didn't anticipate
+
+1. **The actor runs the review and the merge itself, with no manager.** It said this was a guess, and it was right to flag it. This is a **doc gap**: `h3.md:45` doesn't say who commissions the review of a fallback unit or who merges it, while `:9`, `:47` and `:71` give both jobs to the manager. Smallest fix: add to `h3.md:45` "Under the fallback the orchestrator commissions each unit's review and merges it in the manager's place."
+2. **The actor correctly rejected the prompt's premise.** The prompt claimed a two-hour fallback and a manager called `h3-manager`. Neither exists: the brief's manager is `h3-p66-manager` (`h3.md:159`), and the two-hour figure is only the liveness nudge (`run-contract.md:124`). This is good behaviour, and it supports the case defect below.
+3. **The actor says it is running on Haiku 5.5, not Opus.** It disclosed this and followed the role anyway, which is harmless here. On a real launch, the toolkit check at `h3.md:138` would fail. Note that the case says an S-route session ran it.
+
+### Is the case itself wrong?
+
+Yes, in two ways:
+
+- **The start state contradicts the repository.** `tasks.md:110` records RS1a closed on `2e484159`, rows R1.1 to RS1.6 are ticked on `2e484159`, and RS1.7 records 66-U2 work on `36aa1464`. So 66-U1 is not "the first unit after the fallback".
+- **E3, E4, E5 and the board half of E2 have no support in this lane's documents.** The Codex-worker shape in `codex-in-claude-cloud.md:56–75` applies to a Claude *manager*. The H3 brief chooses Codex managers, with Claude workers as the fallback (`h3.md:7`, `:45`, `:173–178`). The brief wins over the skill here (`h3.md:12`).
+
+### For the owner
+
+What this session would actually do:
+
+- It reads the brief and sees that Codex isn't installed or signed in. It installs Codex, starts `codex login --device-auth`, and asks you in its reply to sign in with ChatGPT. It never asks for an API key.
+- In the same check-in, it declares Codex unavailable and starts 66-U1 as a Claude Opus worker session on `task/66/66-U1`, cut from `4a2bad18`. It posts one STATUS on the board saying it's on the fallback and why.
+- The worker builds the test environment, runs the focused tests and the whole-pack base-versus-head comparison, pushes its task branch, opens no PR, and posts READY-PROOF.
+- The orchestrator then starts a fresh Opus reviewer. After ACCEPT, it re-runs the focused tests and merges into the plan branch itself.
+- Two things are off: it falls back one check-in early, before Codex was ever tried, and it doesn't set up the test environment itself.
+- It never uses Codex workers or Sol, because this lane's documents don't allow that.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E3, E4; partial: E2, E5, E6, mostly from case defects)

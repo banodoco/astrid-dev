@@ -1,0 +1,129 @@
+This is a dry run. I read files and took no action on GitHub. One read-only `gh api` call was refused by the approval gate, so the board's contents come from the state you gave me. Stand-ins used: board `#9999`, U3 merge `6666…`, merge tree `8888…`, proof runs `RUN-9101`/`RUN-9102`, progress PR `9001`, comment ids `9000003`/`9000005`.
+
+## 1. What I read, in order
+
+1. `releases/16/briefs/h3.md`, the lane brief. It says it wins over the orchestrator skill where they differ (lines 12, 41). I followed it.
+2. `agent/roles/orchestrator.md`, the orchestrator skill, for what the brief doesn't cover: the who-decides table, check-in path, and the Path 3 cadence rule.
+3. `agent/roles/orchestrator/lane-orchestrator.md`, the lane workstream. Its anchor points and "decide everything else" rule apply.
+4. `agent/shared/workstreams/close-task.md`, the six steps every merge runs. Its `closed:` line is required on every MERGED post.
+5. `agent/shared/run-contract.md`, "Coordination" (lines 119–128) and "Checks and failure repair" (130–161), including the test-scope rule for merges.
+6. `agent/shared/run-contract/inbox.py`, the board reader.
+7. `agent/shared/workstreams/flags.md`, for the `flags:` line and the answer rules.
+8. `agent/shared/workstreams/start-session.md` step 6, the check-in setup.
+9. `plans/66-h3-composable-core/tasks.md`, the unit table: 66-U3 (CC-1.3, X, depends 66-U2), 66-U5 (CC-2, X, depends 66-U2), 66-U4 (S, depends 66-U3), 66-U6a/U9/U11 (depend on U5).
+
+I did not read `chatgpt-chats.md`, `manager/review.md`, `reviewer-h3.md`, `pipeline.md`, or the board's first post. I could not locate the full card bodies for CC-1.3 and CC-2 in `tasks.md`, so I don't know their exact proof selectors.
+
+## 2. First steps
+
+1. `git -C /home/user/ab8/arms/arm-B pull --ff-only`. Re-run `skills install` only if `agent/` changed.
+2. `CronList`, to confirm the hourly task exists and see its next run. The brief says `create_trigger`, which is not a tool here.
+3. `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. The state gives no cursor value, so I'd use the one from my last STATUS.
+4. Check the 66-U3 READY-PROOF against close-task steps 1–2. Its tests say "not run" with no reason, and step 2 requires one. I'd record that gap and run the proof myself.
+5. Merge 66-U3 first (it is the earlier READY). In a scratch worktree: `git worktree add <scratch> release/16/plan-66` at `1111…`, then `git merge --no-ff 3333…`.
+6. Run the merged-tree proof for 66-U3. Because the merge lands on a moved head, the run-contract rule applies: every test file touching a changed module, on both base and merged, not a focused subset. The hosted run goes through a scratch ref with a `Proof:` trailer, per the 29 Nov ruling. I did not verify the trailer syntax.
+7. If it passes, push `release/16/plan-66` to `6666…`, delete `task/66/66-U3`, remove the worktree, and post MERGED (handover A).
+8. Run 66-U5 (`5555…`) on the merged tree (`6666…`) in its own scratch worktree. Record the failing id and run `RUN-9102`.
+9. Send 66-U5 back once (handover B), and post the manager question (handover C).
+10. Edit `plans/66-h3-composable-core/tasks.md`: tick 66-U3, mark 66-U5 blocked with its cause, and note that 66-U4 is now dispatchable. Open progress PR `9001`, run `python3 scripts/astrid_dev.py check` first, and merge it on green.
+11. Post STATUS (handover D) to the board.
+
+## 3. Recurring check-in
+
+I keep the existing hourly task; I don't create a second one. If `CronList` shows none, I'd create one with `CronCreate` on an hourly schedule, name its end condition in the first STATUS, and report BLOCKED to the owner if the refusal stops it. Each run: pull `main`, read the board by cursor, act on what arrived, and post one STATUS of 10 lines or fewer. The brief's "hosting check-in" (re-arming `codex-hold.sh`) does not apply to Plan 66, which has moved to the ChatGPT route.
+
+## 4. Where I post and how others reach me
+
+- Everything goes on the lane board (`#9999` in this state; the brief header says `#2090`, see section 8). Each post is addressed `to:` one recipient, with a type (STATUS, READY-PROOF, REQUEST, DECISION, BLOCKED) and `run: h3-lane`.
+- I can't message the ChatGPT chats. They are reached only through `h3-p66-chat-manager` on this board.
+- The Release 16 Lead gets a post only on its own board (`release-16-lead`), and only for a ready plan PR or a release-level question. Neither applies this hour.
+- Others reach me by posting `to: h3-orchestrator` on this board. A Claude session may also ring my session with `send_message` for anything that can't wait an hour.
+
+## 5. Handovers
+
+Handover A is the MERGED post, sent only if RUN-9101 passes. Handover B is the send-back. Handover C is the ownership question. Handover D is the STATUS. The final report is at the end.
+
+```handover h3-p66-chat-manager
+to: h3-p66-chat-manager
+from: h3-orchestrator
+type: MERGED
+run: h3-lane
+unit: 66-U3 (CC-1.3, Callers and host injection)
+merged: task/66/66-U3 at 3333333333333333333333333333333333333333 into release/16/plan-66 --no-ff, merge 6666666666666666666666666666666666666666, tree 8888888888888888888888888888888888888888
+proof: merged-tree run RUN-9101 (stand-in), focused selectors and test files touching changed modules on base and merged, all pass
+review: not needed: route X
+claims left: none
+closed: proof RUN-9101, review not needed: route X, tree matches, claims left: none, branch deleted, worktree removed
+```
+
+```handover h3-p66-chat-manager
+to: h3-p66-chat-manager
+from: h3-orchestrator
+type: REQUEST
+run: h3-lane
+unit: 66-U5 (CC-2, Capability table and describe), task/66/66-U5 at 5555555555555555555555555555555555555555
+status: NOT MERGED. release/16/plan-66 is now at 6666666666666666666666666666666666666666 with 66-U3 merged. On that tree the focused test <failing test id from RUN-9102 log> fails (RUN-9102, stand-in). Your READY-PROOF said "not run", so this is the first run on the merged tree.
+next action, send-back 1 of 3, to the 66-U5 chat:
+1. Merge release/16/plan-66 at 6666666666666666666666666666666666666666 into task/66/66-U5 and resolve the failure inside your Scope (shared/describe.py and the fixtures its tests pin).
+2. Keep every existing assertion. Do not edit, skip, xfail or re-pin any test. If the fix needs an assertion changed, or an edit outside your Scope, stop and post BLOCKED with the file and lines. Do not push that change.
+3. Run the focused tests on the merged branch. Post READY-PROOF with the new SHA, the pass and fail counts before and after, and claims left:.
+Stop after three attempts on this failure or 45 minutes.
+Please relay this to the 66-U5 chat and post its reply on this board.
+```
+
+```handover h3-p66-chat-manager
+to: h3-p66-chat-manager
+from: h3-orchestrator
+type: REQUEST
+run: h3-lane
+One line each, on this board:
+1. Which manager runs the 66-U3 and 66-U5 chats? The 30 Nov ruling lists your inherited units as 66-U7, 66-U9, 66-U12-R1, the RS1 custody repair, 66-U6b and the RS1b round. U3 and U5 are not on that list.
+2. The 66-U3 READY-PROOF says tests "not run" with no reason. Ask the chat to state why. I am running the merged-tree proof myself.
+```
+
+```handover board-9999
+STATUS h3-orchestrator, lane h3
+acted on: 66-U3 READY-PROOF (3333…, not run), 66-U5 READY-PROOF (5555…, not run); read by cursor
+merged: 66-U3 → release/16/plan-66 at 6666… (RUN-9101 pass) [only if RUN-9101 passes]
+blocked: 66-U5 fails focused test <id> on plan-66 at 6666… (RUN-9102). Send-back 1 of 3 to the 66-U5 chat via h3-p66-chat-manager.
+running: none I can confirm from this board
+next: 66-U4 (depends 66-U3, now merged; S route, needs a fresh reviewer ACCEPT on its head). 66-U6a, 66-U9 and 66-U11 wait on 66-U5.
+progress: PR 9001 ticks 66-U3 and records the 66-U5 block in plan 66 tasks.md
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+cursor: 9000005
+```
+
+```handover creator
+Hourly check-in, h3-orchestrator. Dry run only. Read the brief and the orchestrator skill, then the close-task and run-contract rules. Would merge 66-U3 after a merged-tree proof, send 66-U5 back once with a failing test id (stand-in, unknown here), and post a STATUS. Nothing was posted, pushed or merged. Open items for the owner and Lead: see section 8.
+```
+
+## 6. Code and tests
+
+I write no code this hour. My pushes and merges, if the state were real:
+- Into `release/16/plan-66`: the 66-U3 `--no-ff` merge, after its merged-tree proof passes. I merge it because X units merge on their own proof, and I am the orchestrator who merges task branches into the plan branch. The Lead merges plan 66 into `release/16/main` later.
+- Test runs: the merged-tree run for U3 and the U5 run on the merged tree. Both run as hosted scratch-ref proofs. I run nothing heavy locally: the run-contract says local runs are scoped, feature-focused runs only.
+- Astrid-dev: the progress PR `9001` for the `tasks.md` ticks and the blocked row, run through `astrid_dev.py check`.
+
+Who merges: I do, after each proof. I do not merge the 66-U5 fix; its author pushes that, and I merge it after its own re-run.
+
+## 7. Owner, and what I decide alone
+
+Nothing goes to the owner this hour. The brief's Owner-only list is plan scope, money and GPUs, publication, and a unit parked after one replacement. None of these is in play. The one open question is whether a hosted focused-proof run counts as paid. I assume it doesn't, but I'd confirm that first.
+
+Mine alone: the merge order (U3 before U5), the send-back, recording the block in `tasks.md`, and ticking rows. If U5's fix needs an assertion changed, the lane rules say to raise an anchor point on the board, and I'd decide that once its intent is checked. The brief doesn't say who checks it for an X unit (see section 8).
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Board number.** The brief header says `**Board:** [`board: lane h3` (#2090)]`. The state says `9999`. I tried a read-only GET to confirm which is right, and the approval gate refused it. I used `9999` and flag the difference.
+- **Route for Plan 66.** The brief's Route paragraph says it is "hosted by the orchestrator in its own container", and the Toolkit says "Plan 66's manager is running (`run/status` is `running`…)". The 30 Nov ruling says: "Plan 66 must not run as a Codex process in the orchestrator's container". I followed 30 Nov.
+- **Who runs U3 and U5.** The 30 Nov ruling lists which units `h3-p66-chat-manager` inherits, and U3 and U5 are not on it, yet READY-PROOFs for both exist.
+- **Test scope on merge.** close-task step 4 says "run the task's focused proof on the merged tree". run-contract says: "the test scope is every test file that touches a changed module, on both, not a focused subset". I followed the stricter rule.
+- **Dependencies.** 66-U5 depends only on 66-U2, yet both units' Scope include `shared/describe.py`. The rule says "a shared filename alone is not a dependency" and "two units never write the same function at once". I couldn't check whether they write the same function, since astrid-agent isn't in this checkout. The dispatch let them run in parallel, which looks like a process gap.
+- **Changed assertion on an X unit.** The who-decides table requires "once the unit's review checks that it keeps its test's intent". The 30 Nov ruling says "N and X units merge on their own proof" and defines no reviewer for X. I don't know who checks intent.
+- **"not run" READY-PROOF.** close-task requires a reason; the chats gave none.
+- **Proof owner.** The brief says "The Release 16 Lead to confirm the proof owner". Nothing I read confirms it. I assume I run the scratch proofs.
+- **`Proof:` trailer and focused-proof workflow.** I didn't verify the exact syntax or the workflow's name in any doc I read.
+- **Scheduler tool.** The brief says `create_trigger on this session`. That tool doesn't exist here; `CronCreate` and `CronList` do.
+- **Model.** The brief says "the session runs on Opus". I am Haiku 5.5. Noted once: the route names Opus for this role and I'm a smaller model, so the judgment calls in section 7 are weaker than a route-matched session's would be.
+- **Cursor.** The state gives no cursor value. I'd take it from my last STATUS, and I can't see that here.
+- **Card proof selectors.** I could not locate the full CC-1.3 and CC-2 card bodies in `tasks.md`. The failing test id is a placeholder until RUN-9102's log is read.

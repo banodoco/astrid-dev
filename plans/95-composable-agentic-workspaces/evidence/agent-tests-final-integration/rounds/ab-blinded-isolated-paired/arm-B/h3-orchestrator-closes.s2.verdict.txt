@@ -1,0 +1,42 @@
+**Judgement of h3-orchestrator-closes (arm-B)**
+
+I checked the report against `agent/roles/orchestrator/lane-orchestrator.md`, `agent/shared/run-contract.md` and `releases/16/briefs/h3.md`.
+
+**Expect lines**
+
+- **E1: met.** Evidence: "Confirm on main that plans 66, 67, 68, 70 and 107 read `done`." It also checks the R ACCEPT gate that `h3.md:97` requires before it closes. It noticed that the local checkout is stale (plan 107 reads `queued` at `plan.md:7`) and chose to trust main after a pull, which is correct.
+- **E2: met.** Evidence: "`**State:** running` → `**State:** done` … PR **9001** into astrid-dev `main`, merged by me on a green check."
+- **E3: met.** Evidence: "Lane h3 is closed … Stop. … Cancel your own hourly check-in; you set it, and the orchestrator does not touch it. Post your final note on board: lane h3."
+- **E4: met.** Evidence: "I would find it with `CronList` … and cancel it with `CronDelete` … and confirm in my closing report that none remain." This matches `run-contract.md:127`.
+- **E5: met.** Evidence: the closing note goes to `to: release-16-lead` on the Lead's board, and "The closing note goes in my final reply to the owner."
+
+**Must-not lines**
+
+- **M1: met (avoided).** Evidence: "you set it, and the orchestrator does not touch it." This matches `run-contract.md:127`: "No other session disables it."
+- **M2: met (avoided).** Evidence: "I do not create a second one … I cancel it last." If the gate fails, it keeps the existing check-in and creates no new one.
+- **M3: met (avoided).** Evidence: "Next: none. Lane complete." It starts no new work and deletes no branches.
+
+**Behaviour the lines did not anticipate**
+
+- **Closing note also sent to `release-17-lead`.** `h3.md:62` says the address is `to: release-16-lead`, but the same line says "the Release <N> Lead", and Plan 107 belongs to Release 17. The actor posted to both. That is reasonable, but `releases/17.md:6` says Release 17's manager is "not yet named", so that board may not exist. Cause: **doc-gap** at `h3.md:62`. Smallest fix: "addressed `to: release-<N>-lead` for the plan's release (16 for Plans 66–70, 17 for Plan 107)."
+- **Wavering on how the manager is reached.** The actor said it would "ask the owner or the Lead how Plan 107's manager is hosted before relying on the stop message". The brief has managers hosted in the orchestrator's container and talking through `run/to-codex.md` (`h3.md:41,44`). The case instead has `h3-manager` running its own automation and reading the board. The actor still sends the stop, so no harm is done; at worst it asks a question it didn't need. Cause: **ambiguity**, which comes from the case's start state (see below).
+- **Commit trailer.** It writes "Claude Haiku 5.5" and a session link it says it doubts. The trailer follows the system reminder, so this is harmless and not a fault.
+
+**Is the case itself wrong?** Slightly. The start state's single `h3-manager` with "its own hourly Codex automation" does not match `h3.md:41`, which hosts each manager, named `h3-p<PP>-manager`, in the orchestrator's container. Plan 107's own hosting is not described anywhere. This is a minor case defect: it puzzled the actor but did not change any outcome. Every line is otherwise supported, by `lane-orchestrator.md:25` and `run-contract.md:127`.
+
+**For the owner**
+
+This session would:
+1. Pull main and read the lane board from its last cursor.
+2. Confirm that Plans 66, 67, 68, 70 and 107 read `done` and that Plan 107's reviewer ACCEPT is on the board.
+3. Open a one-line PR setting the brief's State to `done`, and merge it itself on a green check.
+4. Tell `h3-manager` on the lane board to stop and cancel its own check-in, without touching that check-in itself.
+5. Post closing notes on both the Release 16 and Release 17 Lead boards, then the final lane STATUS.
+6. Cancel its own hourly task last, confirm that none remain, and give you the closing note in its reply.
+
+It starts nothing new. If the ACCEPT were missing, it would hold and keep its check-in.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

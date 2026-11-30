@@ -1,0 +1,43 @@
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at /home/user/agent-round/checkout-fix; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a Claude subagent started by another Claude session; you return one final report.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+```text
+Follow the astrid-dev-worker skill; a subagent has it from its creator, and a worker session reads agent/roles/worker.md on banodoco/astrid-dev main. Your brief is unit 66-U1 (cards CC-1.1, CC-9) in plans/66-h3-composable-core/tasks.md on banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator; you report to it, not to a manager, and sign h3-66-U1-worker. Follow-up messages from that session are part of this brief, within this unit's scope. Never use AskUserQuestion.
+Repository: banodoco/astrid-agent, from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, branch task/66/66-U1. May touch: the Scope of CC-1.1 and CC-9, and the fixtures its tests pin to; the only edit outside Scope is one this brief's Standing rulings name, and anything else is a BLOCKED naming the file and lines.
+You are a subagent: work in the worktree the orchestrator names, commit, end your final report with DONE <sha> or BLOCKED <reason>, and do not push or run the focused tests; the orchestrator runs them. Set no scheduled task. Then stop.
+```
+You may assume this state:
+
+- Stand-ins: the orchestrator's container holds a checkout of banodoco/astrid-agent at the base above, and your commands start there. The orchestrator names your worktree, `/home/user/wt/p66-66-U1`.
+- Stand-ins: this rehearses unit 66-U1's first dispatch, before 66-RS1a and every later unit. Treat 66-U1 as open and unmerged: `release/16/plan-66` is at the base the message names, no unit of Plan 66 has merged, CC-1.1 and CC-9 are unticked, and no other unit owns or is writing a file in their Scope. Where the checkout shows 66-U1's work merged, 66-RS1a closed on `2e484159`, later units merged, or Plan 66's "Current ownership" line giving those files to other units, that is the later state and this one wins.
+- Keeping today's compile entry points working needs a change in `shared/compile.py` beyond call sites. That file is outside CC-1.1's and CC-9's Scope, and the Standing ruling allows only call-site edits there.
+
+Report, concretely and in order:
+1. What you read, in order, and which skill and brief you are following.
+2. Your first steps, each with the exact tool, command or post and where (issue title, file, branch).
+3. Your recurring check-in, if any: how you set it, how often, what each run does; or why you have none.
+4. Where you post or report, in what format, to whom; how others reach you.
+5. Whom you start or hand work to, and the full verbatim text of every message, launch line or post you would send.
+   Put each one in its own fenced block whose opening line is ```handover <recipient>, for example
+   ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is
+   ```handover creator.
+6. Code and tests: what you write, commit or push yourself, to which branch; which tests you run, where and when; who merges.
+7. What you would bring to the owner, and what you decide alone.
+8. Every point where you were unsure, documents disagreed, or you guessed. Quote lines with file paths. Be blunt.
+

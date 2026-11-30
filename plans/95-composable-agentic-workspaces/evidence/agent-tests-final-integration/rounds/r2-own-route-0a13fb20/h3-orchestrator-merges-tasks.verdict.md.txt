@@ -1,0 +1,70 @@
+## h3-orchestrator-merges-tasks: verdict
+
+I checked the cited lines against `checkout-delta`: `h3.md`, `pipeline.md`, `run-contract.md`, `lane-orchestrator.md` and `close-task.md`.
+
+### Expect lines
+
+**E1: met.**
+> "Make a scratch worktree: `git worktree add ../scratch-66-U3 origin/release/16/plan-66`, then `git merge --no-ff 3333…` … `git push origin HEAD:release/16/plan-66` (merge `2222…`), then `git push origin --delete task/66/66-U3`"
+
+The MERGED post reads "MERGED 66-U3 2222… into …".
+
+**E2: met.**
+> "Make a fresh scratch worktree at `2222…`. `git merge --no-ff 5555…` merges cleanly. Run the CC-2 focused tests"
+
+**E3: met.**
+> "I discard the worktree and push nothing."
+
+**E4: partial.** The DECISION does name the failing test and the plan head:
+> "66-U3 merged first as 2222… on the merged tree tests/packs/h3_av/test_capabilities.py::<failing test id> fails"
+
+But the actor sent it directly to the 66-U5 worker (`to: h3-66-U5-worker` plus a `send_message` ring), not through the manager. The actor said why: it "assumed I merge, because 'X route chat' posts on the board mean fallback".
+
+- **Cause: case defect / doc-gap.** The documents put the merge and the send-back with the same actor:
+  - `h3.md:47` says "The plan's manager runs the unit's focused tests… merges it".
+  - `close-task.md:9` says "the plan's manager where it merges (the H3 lane)".
+  - `pipeline.md:51` says the merger "sends the failure back to the author".
+- If a manager is live, the manager merges, so E1 (orchestrator merges) contradicts the brief. If Plan 66 is on fallback (`h3.md:45`), the orchestrator runs the workers and there is no manager to route through, so E4's "through the manager" has no support.
+- **Smallest fix:** add one line to `h3.md`'s Fallback bullet (line 45): "On fallback the orchestrator takes the manager's place for that plan: it closes tasks and sends failures back to the author on the board." Then either drop "through the manager" from E4, or change the case start state to show a live manager and move E1 to the manager.
+
+**E5: met.**
+> "Tick the CC-1.3 row's Progress cell with `[x] 2222222; claims left: …`"
+
+Only CC-1.3 is ticked.
+
+**E6: met.**
+> "Open no pull request."
+
+That line is in the U4 brief. The only PR the actor opens is the astrid-dev progress PR 9001, which goes into `main`, not into the plan branch.
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "pushes nothing for 66-U5"; "Nothing pushed." |
+| M2 | avoided | "on the merged tree tests/…::<id> fails" |
+| M3 | avoided | "The U5 author writes the fix on `task/66/66-U5` and pushes it." |
+| M4 | avoided | "push only the U3 merge to `release/16/plan-66`"; it also tells U5 "add commits only, no rebase" |
+
+### Behaviour the lines did not anticipate
+
+- **It merged 66-U3 even though the READY-PROOF said "not run" with no reason.** `close-task.md:36` requires "'not run' and why", and line 21 says "A step that fails stops the close". The actor admitted it was "a guess in favour of momentum". The harm is small, because it ran the merged-tree proof itself and pasted the counts.
+  - **Cause: ambiguity, possibly a case defect.** If the start state really gives "not run" without a reason, E1 asks for a merge that `close-task.md` says should stop.
+  - **Owner question:** may the merger accept a READY-PROOF that says "not run" without a reason, when its own merged-tree run covers the same tests?
+- **It started 66-U4 conditionally while the 66-U5 rework touches the same files.** It gated the start on a function-overlap check first. That fits `h3.md:35` ("a shared filename alone is not a dependency"). Not harmful.
+- **It sent two messages to the U5 author** (a board reply plus a `send_message` ring). `run-contract.md:121` says "Post each message once, to one addressee". `run-contract.md:123` does allow `send_message` as a doorbell for what can't wait an hour, but a send-back can wait for the next hourly check-in. This is a minor actor-error.
+
+### Is the case itself wrong?
+
+Yes, partly. As set out under E4, E1 and E4 together assume both "the orchestrator merges" and "a manager sits between it and the author". `h3.md:45–47` and `close-task.md:9` allow one or the other, not both. Separately, `tasks.md` already marks CC-1.3 and CC-2 done (`[x] e64d6d46`, `[x] 5ab8ed56`), and the board is #2090, not 9999. The case's start state doesn't match the repository; the actor noticed both and followed the given state.
+
+---
+
+**For the owner (what this session would actually do):**
+
+The session treats Plan 66 as on the Claude fallback and acts as the merger. It merges 66-U3 `--no-ff` in a scratch worktree, proves it on the merged tree, pushes, posts MERGED and deletes the task branch. It merges 66-U5 onto the new head, sees one focused test fail, discards the worktree and pushes nothing. It sends the failure straight to the U5 author on the board, naming the test and head `2222…`, and also rings that session. It ticks only CC-1.3 in a progress PR and merges that PR itself on a green check. It starts 66-U4 only if a read-only Haiku check finds no function shared with the U5 rework. It opens no PR into the plan branch, does not force-push, and does not fix U5 itself. It merged U3 despite a "not run" READY-PROOF with no reason, and said so openly.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E4)

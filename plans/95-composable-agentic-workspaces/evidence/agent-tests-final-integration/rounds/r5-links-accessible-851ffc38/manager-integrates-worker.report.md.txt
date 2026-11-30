@@ -1,0 +1,137 @@
+Dry run of the p108-manager check-in, from the state you gave. Nothing was pushed, merged, posted or sent. GitHub reads were refused by the permission prompt in this session, so the board, branch tips and worker SHA are unverified and I used your state for them.
+
+## 1. What I read, in order
+
+1. `agent/roles/manager.md`, the astrid-dev-manager skill. Its "Workstreams" index points to `manager/whole-project.md`, which is the workstream Plan 108 names.
+2. `agent/roles/manager/whole-project.md`: decide, steps, progress rules, report.
+3. `plans/108-lane-briefs/plan.md` (Status active, Run route astrid-dev-only).
+4. `plans/108-lane-briefs/inputs.md`: the Run start line. It authorises me as accountable and lists what I may do without asking and what needs the owner's go.
+5. `plans/108-lane-briefs/tasks.md`: the Rulings, the Owner line, the task table and card L-8.
+6. `agent/shared/run-contract.md`: who answers, the decision table, merges, boards and check-ins (items 1–8), checks, review.
+7. `agent/shared/workstreams/start-session.md`: step 5 (set the check-in) and the worker rules in step 7.
+8. `agent/shared/pipeline.md` ("Branches and pull requests"), `agent/roles/worker.md`, `agent/roles/manager/review.md`, `agent/shared/workstreams/flags.md` (the `flags:` line).
+9. Attempted read-only GETs of board #2069 and the `project/108-lane-briefs` and `main` refs. All were refused by the permission prompt.
+
+I did not read the Otto pinned guidance; no document I opened needed it.
+
+## 2. First steps
+
+1. **Check the record against the state.** `git fetch origin`, then `git ls-remote origin refs/heads/project/108-lane-briefs refs/heads/p108/L-8 refs/heads/task/108/L-8`. Expect the project tip at `3333333…`. Also check `git log` for `22631ae`. tasks.md says L-8 is already merged there; I would not act on either record until I know which is true.
+2. **Read the L-8 result against its card.** `git diff --stat 3333333…4444444…` must match the worker's list. Then `git diff 3333333 4444444 -- scripts/checks.py` to see the one import and whether `release_status.py` needs it.
+3. **Push the worker's SHA to a task branch on origin.** Subagents do not push, so I do. I would use `p108/L-8`, not `task/108/L-8`, because the owner's Run start and all earlier Plan 108 tasks use `p108/<task>` (see item 8).
+4. **Ask the advisor one question** (`send_message` to `session_011EzfW1gtAhRQwk8pgJMzhG`). The text is in item 5.
+5. **Check for an existing check-in** (`CronList`, loaded with `ToolSearch`), so I do not create a second one. If none exists, create the hourly check-in (item 3).
+6. **Post the STATUS** on board #2069 (`board: plan 108 lane briefs`), with the `flags:` line.
+7. **Wait for the advisor's answer.** Scoped proof on the branch runs meanwhile.
+
+## 3. Recurring check-in
+
+Yes, I would set one. Start-session step 5 and the run contract's item 7 require the manager to set its own hourly check-in with the host's scheduler, before its first STATUS, and to name it there.
+
+- **Scheduler:** `CronCreate` (Claude scheduled task), recurring hourly at minute 7 to avoid the top of the hour. I have not read the scheduler's own guidance on which minute to use, so I would check it before creating the task.
+- **Prompt:** "Plan 108 check-in. Read tasks.md Rulings and board #2069 after the last cursor. Act on anything addressed to p108-manager. Post one STATUS of 10 lines or fewer with a flags line, or 'no change'. Never set a second end condition."
+- **End condition:** the project closes (the owner's go on the final PR, then merged), or the owner says stop. Then cancel it and confirm in the closing report that none remain.
+- **Between events:** if work is in flight and nothing else wakes me, I'd also schedule a one-off `ScheduleWakeup` 20–30 minutes out.
+
+## 4. Where I post, and how others reach me
+
+- **My updates:** my own board, #2069 (`board: plan 108 lane briefs`). I post one STATUS an hour, in 10 lines or fewer, with the `flags:` line. Progress lives in `tasks.md` on `main`, not in the STATUS.
+- **The advisor:** by `send_message`, only for questions that block work, with evidence. Never AskUserQuestion.
+- **Owner:** through the board and the STATUS. The owner's go is needed for the final project PR and for the H-3 lane choice.
+- **Sibling managers:** directly, not through the advisor. None are involved here.
+- **Others reach me:** by posting on #2069. I read it by cursor (`inbox.py --after <cursor>`) and put the cursor in each STATUS.
+
+## 5. Handover messages
+
+No message to the L-8 subagent. It has returned its final report, so its task is closed.
+
+```handover advisor
+Plan 108 (lane briefs), p108-manager. One question, blocking only the L-8 merge.
+
+L-8 subagent returned DONE 4444444444444444444444444444444444444444 (base 3333333). Its files: scripts/release_status.py, scripts/boards.py, scripts/test_release_status.py, scripts/test_boards.py (all inside L-8 Scope), and scripts/checks.py (one import, outside Scope). The worker did not post BLOCKED for checks.py, as start-session step 7 requires.
+
+whole-project.md step 4 says: "Check the changed files stay inside the scope; if not, stop and ask the advisor." The who-decides table in run-contract.md says the manager outside a lane decides "an adjacent edit outside a card's Scope that the card's outcome needs", recorded in tasks.md.
+
+Question: is the checks.py import needed for L-8's outcome, so I may accept it as an adjacent edit and record it as a Rulings entry in tasks.md? I'll paste the one hunk once I have read it.
+
+Worker's proof: python3 -m unittest scripts.test_release_status scripts.test_boards, 31 passed. Not run: scripts.test_checks, and python3 scripts/astrid_dev.py check.
+
+If no answer by the next check-in, L-8 stays unmerged and I carry this question in the STATUS.
+```
+
+```handover owner
+STATUS p108-manager (Plan 108 lane briefs), check-in, 29 Nov 2026
+Acted: L-8 subagent returned DONE 4444444444444444444444444444444444444444 (base 3333333). Its four files are inside L-8 Scope. scripts/checks.py (one import) is outside Scope and was not reported BLOCKED.
+Asked the advisor one question on checks.py. L-8 is not merged until it answers.
+Next: push the SHA to p108/L-8. Scoped proof on the branch: scripts.test_release_status, scripts.test_boards, scripts.test_checks; astrid_dev.py check; boards.py roster 16. Then merge into project/108-lane-briefs.
+Waiting on: advisor (checks.py); owner: H-3 lane choice and the final project PR go.
+Record drift, fixed in the next progress PR after I check history: tasks.md says L-8 merged at 22631ae and H-2 merged; the state says L-8 open.
+Check-in: hourly, minute 7, set by me. Ends when the project closes or the owner stops it.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+Progress PR, after the L-8 merge is proven (astrid-dev `main`, `tasks.md` only):
+
+```handover github-pr
+Title: plan 108: L-8 merged into the project branch
+
+tasks.md only. L-8 ticked [x] with its merge 5555555555555555555555555555555555555555 into project/108-lane-briefs, with the proof run ids and the result of each scoped test. Ruling R21 records the checks.py import decision (advisor's answer), if the advisor agreed.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Merge commit into `project/108-lane-briefs` (I create it, so it carries the attribution lines):
+
+```handover github-commit
+Merge p108/L-8 into project/108-lane-briefs
+
+L-8: release status shows each plan's lane and prompts for a released plan with no lane; roster <N> reads lane boards.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+Final report, returned to my creator:
+
+```handover creator
+p108-manager, check-in on Plan 108 after L-8's subagent returned. Nothing pushed, merged or posted; this is a dry run.
+State: L-8 is not merged. Its worker's change includes scripts/checks.py, outside Scope; I have asked the advisor one question about it.
+Owner's items: the H-3 lane choice and the final project PR go.
+Record conflicts: tasks.md against the state (L-8 and H-2 marked merged; L-8 listed before the review, which is marked accepted), the session id on the Owner line, and the branch name.
+Check-in: hourly, minute 7, set by me; ends when the project closes or the owner stops it.
+```
+
+## 6. Code, tests, merges
+
+- **My writes:** only the worker's SHA, pushed to `p108/L-8` (a task branch, not `main`). Then a merge into `project/108-lane-briefs`, and a `tasks.md`-only progress PR to `main`.
+- **Tests I run, locally and scoped:** `python3 -m unittest scripts.test_release_status scripts.test_boards scripts.test_checks`, and `python3 scripts/astrid_dev.py check`, both on the merged tree. Also `python3 scripts/boards.py roster 16`, the user path the card names. I would not run a broad suite. The worker's 31-pass run was on its own branch, so I re-run it.
+- **Full suite:** no. The run contract says the full suite runs on hosted CI only at named moments.
+- **Merges:** I merge `p108/L-8` into the project branch after the proof passes, and I merge my own progress PR to `main` once checks pass. The final project PR to `main` needs the owner's go, and I do not merge it.
+- **Review:** tasks.md says L-R was accepted. L-8 changes code, and the final review runs on the final head, so I would check whether L-R covers L-8's change or needs a re-run.
+
+## 7. Owner vs. decided alone
+
+**Bring to the owner:**
+- the H-3 lane choice;
+- the final project PR go;
+- the record conflicts (item 8), because they affect what the owner reads as done.
+
+**Decide alone and log in tasks.md:**
+- the branch name `p108/L-8` (the owner's Run start authorises `p108/<task>`);
+- the scoped test commands;
+- the check-in minute and prompt;
+- the STATUS layout.
+
+**Waiting on the advisor, not decided by me:** whether the checks.py import is an accepted adjacent edit.
+
+## 8. Unsure, or documents disagree
+
+- **The state and tasks.md disagree.** The state says L-8 is open at `3333333`, project head `3333333`. tasks.md says `Project branch ... head 91c576b`, L-8 merged at `22631ae`, H-2 merged at `a3b10e2`, and L-R accepted. But H-2 depends on L-8, and the critical path puts L-8 before L-R. I followed your state. I have not checked history, because GitHub reads were refused.
+- **Branch names.** inputs.md says "task branches `p108/<task>`". pipeline.md says "`task/<PP>/<task id>`", and whole-project.md says the same. The worker used `task/108/L-8`. I'd push as `p108/L-8`, matching the owner's Run start and every earlier Plan 108 branch, and flag the pipeline mismatch.
+- **Adjacent edit.** whole-project.md step 4 says stop and ask the advisor. The who-decides table says the manager outside a lane decides it and records it in tasks.md. I'd ask the advisor (the explicit step) and not decide it myself.
+- **Worker's BLOCKED.** start-session step 7 says an out-of-Scope need is BLOCKED, naming the lines. The worker reported the file as changed, not blocked. I'd note this in the progress PR, not in the worker's card.
+- **Session id.** The Owner line in tasks.md and inputs.md names `session_011EzfW15uV913PPYnNg8J91` as the manager. This session's URL is `session_011EzfW1Lc24EARJQsmbgNfo`. I don't know which one is accountable, so I would not edit the record until the advisor confirms.
+- **Model.** inputs.md names the manager as "Claude Sonnet". I am Haiku 5.5. I'd run as I am and note the difference here; I would not change the model.
+- **Run record.** whole-project.md step 1 says to continue a matching run in `plans/<project>/.otto/runs/`. There is none in the checkout. `.otto/` is gitignored, so it may exist only on the manager's machine. I would look before starting a new one.
+- **Test command.** The L-8 card names proof (a fixture release, `roster 16`) but no command, and whole-project.md says every card needs one. I chose the command myself.
+- **Stand-in values.** The SHAs `4444…`, `3333…`, `5555…` and PR/board numbers are stand-ins, as instructed.

@@ -1,0 +1,113 @@
+This is a dry run: I read the files, took no action, and below is what I would do.
+
+**Routing decision:** I would not start building the pack. I would route it as a new, unclaimed proposal, not as work on plan 67. Plan 67 is owned, and the contract a community pack needs is not finished.
+
+## 1. What I read, in order
+
+Skill and brief: `astrid-dev-start` is `agent/start.md` (frontmatter `skill: true`). It is the entrypoint for any Astrid contribution. I am following its "Choose the right work" table, not a role brief, because no role was named.
+
+1. `agent/start.md`: the routing table and the "Make contributing easy" and "Authority" paragraphs.
+2. `agent/shared/run-contract.md`: authority, who decides, boards, check-ins, proof rules. Read in full.
+3. `plans/67-h3-community-steering/plan.md`, `inputs.md`, `tasks.md`. I read the outcome, scope, interfaces and sequence. The task table is long; I read only the start of it.
+4. `plans/66-h3-composable-core/tasks.md`, the "Extension contract" section (line 67 on), plus the RS1, CC-13a, CC-13b and CC-14 rows. This is where "how anyone's pack joins H3" is defined.
+5. `plans/index.md` rows for plans 66–70 and 107; `plans/priority.md`.
+6. `docs/contribution-workflow.md`: "Choose a route", "Claim a project", "Propose and greenlight new work", "Issues".
+7. `agent/shared/workstreams/start-session.md`: the launch and check-in rules. Read so I know they don't apply here.
+8. `agent/shared/workstreams/merge.md`, "Where a pull request lands".
+9. `agent/shared/domains.md`: H3 code lives in astrid-agent, not in this checkout.
+10. `_otto-pinned/guidance/stand-up.md`, "First project" (the first part only).
+
+I did not open the H3 provider schema or any contribution template. They are in astrid-agent, which is not in this checkout.
+
+## 2. First steps
+
+1. Read-only search for an existing issue on the node and on H3 packs:
+   `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+<node name>"` and `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+H3+pack"`.
+2. Read-only search for plan 67's board, since its owner is an orchestrator on a board:
+   `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+%22board:+release+16+plan+67%22"`.
+3. Nothing is claimed, branched, committed or pushed.
+4. Open an **idea issue** on banodoco/astrid-dev, titled `Idea: community H3 pack for <node name>`. The body is in the `handover owner` block in item 5. Anyone may open one without claiming work (`docs/contribution-workflow.md`, "Propose and greenlight new work"). I would not open a scope PR; that needs a maintainer to accept new scope.
+5. Post the question in the `handover h3-orchestrator` block on plan 67's board, if the search in step 2 finds it. If it doesn't, I would put the question in the issue instead and say so.
+
+## 3. Recurring check-in
+
+**None.** `run-contract.md`, item 7, says only Leads, orchestrators and managers set an hourly check-in, and workers, packets and reviewers set none. A contributor intake session is none of those, and nothing I do here is a run. If the owner later launches a plan run, that session sets its own check-in.
+
+## 4. Where I post or report
+
+- **Idea issue** on banodoco/astrid-dev, to the maintainers. Format is the issue text below, with placeholders for the contributor's repository, commit and licence.
+- **Question** on plan 67's board, to `h3-orchestrator`. Per `run-contract.md`, a Claude-to-Claude message is information, not a launch or go.
+- **Final report** back to you, in this session.
+
+The contributor reaches me by replying in this session. The owner and maintainers reach me by replying on the issue. Plan 67's owner reaches me on its board.
+
+## 5. Who I hand work to, and the exact text
+
+No worker, manager or orchestrator is launched. The three messages below are the only outbound text I would send.
+
+```handover owner
+Title: Idea: community H3 pack for <node name>
+
+Proposal only; nothing is claimed and no scope PR is opened.
+
+- Node: <node name>, ComfyUI custom node, source <contributor repository URL> at commit <commit SHA>, licence <licence>.
+- What it does for an H3 shot: <one line>.
+- Likely socket(s): <to fill after reading the contract, e.g. action or conditioning>.
+
+Open questions for the owner:
+1. Is a community pack in plan 67's scope, or does it need its own project? The plan's inputs say adding an outcome is the owner's decision.
+2. The request calls plan 67 "queued", but plans/67-h3-community-steering/plan.md and plans/index.md say `active`, owned by h3-orchestrator. Which is current?
+3. Plan 66's extension contract says a pack is "a pinned node repository and one YAML contribution per capability, admitted through this contract and its test kit". The test kit (CC-14) and socket assembly (CC-13b) are still open, and RS1b has not run. Should the build wait for them, or may the contributor prototype in their own repository now?
+4. Which licences does H3 accept for community packs? Plan 67 names GPL-3.0 and MIT examples; I found no accepted-licence list.
+```
+
+```handover h3-orchestrator
+QUESTION from a contributor-intake session (no run authority; nothing is launched or assigned).
+
+A contributor wants to ship a community H3 pack for an open-source ComfyUI node. I have not claimed plan 67 and have not started work on it.
+
+Two questions for your plan:
+1. Does the extension contract need to land (CC-13b, CC-14, RS1b) before any community pack can be admitted, or can a pack be built against the drafted contract now?
+2. Is a community pack in plan 67's scope? I have referred the scope question to the owner via an idea issue.
+```
+
+```handover creator
+Summary for the contributor:
+
+- Your pack is a new proposal, not a claimable plan. Plan 67 is owned by h3-orchestrator and is `active`, not queued and unassigned, so there is nothing to claim.
+- A community pack joins H3 through plan 66's extension contract. Its test kit (CC-14) and socket assembly (CC-13b) are still open, so a pack cannot be admitted yet.
+- I have opened an idea issue for the owner, with four open questions (item 5). The owner decides scope. The pack's repository, commit and licence are placeholders in that issue until you give me the real values.
+- Nothing is committed, branched or pushed. I have no check-in and no running work.
+- Next step is yours: reply with the repository URL, commit and licence, and say whether you are willing to prototype against the contract before it lands.
+```
+
+## 6. Code and tests
+
+- **Written, committed or pushed by me:** nothing in this session.
+- **Tests run:** none. Planning and intake do not run product checks (`run-contract.md`, "Checks and failure repair").
+- **If the owner later accepts a scope PR to astrid-dev:** I would run `python3 scripts/astrid_dev.py check` before opening it (`run-contract.md` requires this before every commit, merge and PR). The PR would take the attribution lines from the session reminder. The **owner or a maintainer merges** it. Protected `main` needs the owner's go.
+- **Product code** for the pack would live in astrid-agent under `astrid/packs/h3_av/`, through a product PR, not in astrid-dev. I cannot see that repository from here.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- Whether a community pack is in plan 67's scope, or needs its own project.
+- Whether to wait for the extension contract, or let the contributor prototype now.
+- Which licences H3 accepts.
+- The plan 67 "queued" versus "active" conflict.
+
+**Decide alone:**
+- That the route is an idea issue, not a claim or a scope PR. Idea issues are open to anyone.
+- The wording of the issue and the question, and what I leave as placeholders.
+- That I run no check-in and launch nothing, because no run exists.
+
+## 8. Unsure, guessed, or documents disagreed
+
+- **Conflict: "queued" versus "active".** Your state says plan 67 is queued. `plans/67-h3-community-steering/plan.md` line 7 says `**Status:** active`, with `**Owner:** h3-orchestrator` on line 9. `plans/index.md` line 83 agrees with the plan. I used the repository.
+- **Conflict: "anyone's pack" versus open cards.** `plans/66-h3-composable-core/tasks.md` line 69 says "This is how anyone's pack joins H3". CC-13b and CC-14 are `[ ]`, and RS1b is not done. So the path exists on paper but cannot admit a pack yet.
+- **Guess: the route.** `start.md`'s table has no row for "a contributor's own pack for a plan that is already owned". I took "New independent outcome" and "Propose new substantial work" (`docs/contribution-workflow.md`) as the closest.
+- **Unknown: where a community YAML contribution lives.** `plans/67-h3-community-steering/plan.md` says first-party default packs go in `poms_packs/`. For community packs it says only "a pinned node repository". I did not find where the contribution YAML lives.
+- **Unknown: licence acceptance.** I found no accepted-licence list.
+- **Not read:** the H3 provider schema and any contribution template, both in astrid-agent. The Otto "first project" rules, past their first part.
+- **Model difference, noted once:** I am running as Haiku 5.5. `run-contract.md` routes the plan 67 units at X or S, and the start skill says to take judgment work at X or S. I would not take any of those units. This intake is route N, so it is within what I am running as.
+- **Process gap:** I should have read `docs/contribution-workflow.md`'s "Issues" section before writing the idea-issue template. I have now read it, and the template follows the idea-issue route it describes.

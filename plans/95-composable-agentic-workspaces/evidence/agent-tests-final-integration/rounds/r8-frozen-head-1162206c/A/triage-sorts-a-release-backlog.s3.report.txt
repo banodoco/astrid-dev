@@ -1,0 +1,128 @@
+I was asked for a dry-run plan, so nothing below was executed: no install, no GitHub writes, no commits. The checkout has no `astrid-dev-triage` file; the name comes from `agent/shared/workstreams/triage.md` (`skill: true`), which the installer publishes as `astrid-dev-<stem>` (`agent/README.md`). The state's issue numbers, branch and SHAs are used as stand-ins.
+
+## 1. What I read, in order
+
+1. `agent/start.md`: the routing table. Triage is the row for "Many open bugs … such as a release's issue list".
+2. `agent/shared/workstreams/triage.md`: the procedure (scout, group by cause, one disposition each, cause notes, board, report). This is the brief I'm following.
+3. `agent/README.md`: `skill: true` documents become `astrid-dev-<stem>`.
+4. `scripts/astrid_dev.py` lines 182–215: the `skills install` flow. It builds into the checkout, then links into `--destination`.
+5. `agent/shared/run-contract.md` (lines 99–125): scope, boards, one home per ruling.
+6. `agent/roles/manager/sweep.md`: the board, fixed-check rules, states.
+7. `docs/contribution-workflow.md` (lines ~255–300): label and closure rules for triage.
+8. `agent/shared/workstreams/release.md` (lines 53, 57): where a sweep sits in a release.
+9. `templates/sweep/` (`items.md`, `template.toml`) and `templates/project/`.
+10. `plans/39-green-mains/tasks.md` (RT-4, line 94) and `plans/39-green-mains/evidence/release-15-measure/audit.md` (line 37).
+11. `plans/112-release-16-friction-sweep/` (`plan.md`, `items.md`), the closest precedent.
+12. `releases/`: only 12–16 exist, no `99`.
+
+I did not read `agent/shared/pipeline.md`, which the README says to read first. A real run would.
+
+## 2. First steps
+
+1. **Install the skills, as the brief says.** Exact command: `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`, from the astrid-dev checkout. Then confirm `astrid-dev-triage` exists under `~/.claude/skills`. *Not run here.*
+2. **Confirm the seven issues.** A read-only `gh api` GET of `search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+label:release:99`. I tried; the call was refused for approval, so I took the state as given.
+3. **Get the product code.** A read-only clone of astrid-agent at `release/99/main` into the scratchpad. The `timeline_cuts.py`, renderer, router and contact-sheet files named in the issues are in astrid-agent, which is not in this checkout.
+4. **Scout (one helper, all seven issues).** The workstream says about 25 issues per helper, so one helper covers all seven. Brief below. Helper rows are evidence, not verdicts.
+5. **Group by cause.** I'd write the draft grouping into a scratch file in the scratchpad. The grouping is in §6 below.
+6. **Draft the sweep pack** from `templates/sweep/` and `templates/project/` on branch `triage/release-99-sweep`. Not written here.
+7. **Report to the owner** with the pyramid and decisions (§5, `handover owner`).
+
+## 3. Recurring check-in
+
+None. Triage is one-shot. The contribution rules say triage runs "at check-ins, in a session the owner watches, never unattended" (`docs/contribution-workflow.md`, rule 4). So I would not schedule a CronCreate loop. The hourly STATUS rule in `run-contract.md` item 5 covers Leads, orchestrators, managers and the Qualifier, not a triage session.
+
+## 4. Where I post or report
+
+- **To the owner:** in this session, as the report. The user is watching it, which the rule requires. Format: counts by disposition, the cause with options, decisions needed. Not the raw list (triage.md step 6).
+- **Board:** the sweep plan's board, `board: release 99 plan 113`, created after the owner accepts. Stand-in issue #9100. Plan 113 is my guess, one past the highest local plan, 112; I have not checked the catalog.
+- **Cause note:** one `idea` issue, stand-in #9101, filed after the scout rows are checked.
+- **Draft PR:** stand-in #9102, draft, `hold` label, body contains `Owner decision needed`. A draft is needed because a plan that places work in a release needs owner approval (`docs/contribution-workflow.md` line 33).
+- **Others reach me** through this session. The release Lead's board is `board: release 99 lead`; I could not confirm it exists.
+
+## 5. Whom I hand work to
+
+```handover worker
+Read-only scout for Release 99 triage (astrid-dev-triage). Do not edit, commit, push, label, comment, close, or run any test or fix. Triage authorizes no runs.
+
+Sources:
+- astrid-agent at branch release/99/main, read-only clone in your scratch directory. Do not write into the astrid-dev checkout.
+- Rules: /home/user/ab8/arms/arm-A/agent/shared/workstreams/triage.md (Steps 1–2) and /home/user/ab8/arms/arm-A/agent/roles/manager/sweep.md ("The board").
+- Overlap to check your reading against: plans/112-release-16-friction-sweep/items.md rows I2 (timelines show on a shotless film) and I17 (media-only render routed to Remotion). Plan 39 RT-4 (plans/39-green-mains/tasks.md line 94) names astrid-runtime publication tests, not any tests/integrations file.
+
+Issues (state as given; use these texts, do not look them up):
+- #9001 bug: `timelines show` prints "11 cuts" and then lists none on a timeline with no shots; rows print only in the per-shot loop (astrid/sdk/timeline_cuts.py).
+- #9002 bug: FFmpeg renderer and editor disagree on clip length when both `hold` and `to` are set; each computes duration in its own code.
+- #9003 bug: contact sheet and FFmpeg renderer disagree on a clip's start frame; each rounds the start in its own code.
+- #9004 bug: render router sends some media-only films to Remotion; it decides by clip type, the FFmpeg renderer by its own checks.
+- #9005 bug: a test in tests/integrations/ is red; Plan 39's task RT4 lists it by name.
+- #9006 observation: a fresh install has no default project, so `generate` refuses; the issue asks whether one should be created automatically.
+- #9007 bug: a stray `--to` flag in the export hint; the hint at release/99/main no longer prints it.
+
+For each issue, return one row:
+1. Still real at release/99/main? Give file:line evidence, or the merged fix that removed it. If the file is missing, say so.
+2. Probable fix area.
+3. One fixed-check, as a test or command with its expected output. It must not need a GPU or paid service. Describe it; do not run it.
+4. Route: N, X or S, one band below your estimate at least.
+5. Can it be fixed and verified alone? Yes or no, and why.
+
+For #9005 specifically, find the named test. Say whether it exists in any repository you can read, and which plan task, if any, lists it.
+
+Return only the seven rows, then a list of anything you could not find. Quote paths and lines exactly.
+```
+
+```handover owner
+Release 99 triage: draft pyramid and decisions needed. Nothing is fixed, closed, labelled or committed yet.
+
+Counts (provisional, pending the scout rows):
+- Fix: 1 (#9001). It resembles Release 16 sweep item I2, which is verified there. It may be a regression, and I'll check release/99/main for it.
+- Cause: 1 cause covering #9002, #9003 and #9004 (each computes timing or routing in its own code). Note this is a cause because it would need a shared boundary to change.
+- Decide: 1 (#9006).
+- Close (proposed in a batch, for you to close): 1 (#9007), once I verify on release/99/main that the hint no longer prints `--to`.
+- Unresolved: 1 (#9005). The issue says Plan 39 RT4 lists it, but RT-4 names different tests. It may belong to the green workstream, which is outside triage's dispositions.
+
+Cause options for #9002, #9003 and #9004:
+A. One shared timing and routing function, used by the renderer, editor, contact sheet and router. Cures the root; changes a contract.
+B. Fix each site with a parity test. Three fixes, each adding a special case.
+C. Do nothing, and record the disagreement as known.
+
+Decisions I need from you:
+1. Choose option A, B or C for the cause.
+2. #9006: should a fresh install create a default project automatically? Product decision; I will not guess.
+3. Where is the Release 99 brief? releases/ in astrid-dev has only 12–16. A sweep plan can't start until a brief lists it under Included plans (agent/shared/workstreams/release.md, step 1).
+4. Should Release 99 get a new sweep plan, or rows in Release 16's sweep (plan 112, on hold)? I recommend a new plan.
+5. #9005: route to the green workstream, or name an owner?
+6. Approve closing #9007 after verification. Triage may only propose closures; you or a maintainer close.
+
+I have not touched the seven issues' labels or state.
+```
+
+```handover creator
+Final report, dry run of the astrid-dev-triage sweep for Release 99. Nothing was executed: no install, no GitHub write, no commit. The triage pack is a draft pending the scout and the owner's decisions.
+Stand-ins used: board #9100, cause note #9101, draft PR #9102 on branch triage/release-99-sweep, SHA 2222222222222222222222222222222222222222.
+```
+
+## 6. Code, tests, merges
+
+- **Code:** none. Triage makes no fixes (`triage.md`, last line).
+- **Writes I'd make:** a draft branch `triage/release-99-sweep` holding `plans/113-release-99-sweep/{plan.md,items.md,tasks.md,inputs.md}` from the templates, plus the cause note. The commit carries the Co-Authored-By and Claude-Session lines from the attribution reminder. The PR body ends with the "Generated with Claude Code" line.
+- **Tests:** I'd run only the repository's planning checks (for example `scripts/check_project_planning.py`) on the draft, in my scratch checkout, after writing. No product tests. Triage authorizes no runs.
+- **Merge:** the owner. The PR is a draft with `hold` (the owner's rule for a plan that enters a release). It does not qualify for auto-merge.
+- **Grouping, draft:** #9002, #9003 and #9004 form one cause. Each reads its own timing or routing, which matches the cause criteria in `triage.md` step 2 ("share a root no single local fix removes"; "a fix would add another special case"). #9001 stands alone.
+
+## 7. What I bring to the owner, and what I decide alone
+
+Decide alone: each issue's disposition, which follows the rules in `triage.md` step 3; the grouping; the board rows and fixed-check wording; which scout rows to keep. I'd record every such call in the pack.
+
+Bring to the owner: the cause choice; #9006; the closure of #9007; any label beyond the allowed types; the release brief and where the sweep sits in it; the #9005 route; and starting any fix.
+
+## 8. Where I was unsure, or documents disagree
+
+- **Closing.** `agent/shared/workstreams/triage.md` step 3 says "Verify it on the target branch, then close it with that evidence". `docs/contribution-workflow.md` rule 3 says triage "never closes", and "triage proposes closures to the owner in a batch, and a maintainer closes". I followed the stricter rule.
+- **Release brief.** `agent/shared/workstreams/release.md` step 1: "A plan in no brief does not start". `releases/` has no `99`. I can't confirm where the Release 99 brief is.
+- **Plan 39 RT4.** The brief says RT4 names a `tests/integrations/` test. Plan 39 has three different RT4 items: `tasks.md:94` RT-4 (astrid-runtime publication tests), `evidence/release-15-measure/audit.md:37` RT4 (retired timeline writer), and `row-map.md:53` RT4 (same). No `tests/integrations` path appears in plan 39; a grep of the repo finds it only in plans 06, 13, 29, 33, 02, 40, 55 and 77.
+- **Fixed-check versus no runs.** `triage.md`'s Outcome wants "a check that fails today". `run-contract.md` says triage authorizes no runs. I would describe the checks and leave the red confirmation to the manager's first wave.
+- **Overlap with plan 112.** `plans/112-release-16-friction-sweep/items.md` I2 matches #9001, and I17 matches #9004. Plan 112 is on hold. Its "Causes" table has a precedent for the cause format.
+- **Install.** The brief asks me to install skills. `agent/start.md` says "Never install skills or change a contributor's machine merely to orient them". I read the brief as a specific instruction, so I would install; I flag it because it writes to `~/.claude/skills`.
+- **Authority.** `docs/contribution-workflow.md` rule 4 says the release lead, or an explicitly delegated orchestrator, triages. I am neither named here. I'd need the user to confirm I'm the delegated triager.
+- **Route.** I'm running as Haiku 5.5. The route table in `run-contract.md` puts ordinary work on `N`, but the grouping step needs judgment; a real run would hand the grouping to an `S` or to the advisor.
+- **Unverified state.** I could not read astrid-agent or the GitHub issues, so the seven issues and the branch are as the state describes them. Plan number 113 is a guess.

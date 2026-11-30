@@ -1,0 +1,97 @@
+Dry run only: I ran nothing that acts and posted, committed and pushed nothing. I'm Sonnet 5.5 (route X). The skill puts the actors on `N` (Haiku) and the judge on a high-judgment model. I will run them with the models the skill names, not with myself.
+
+## 1. What I read, and what I'm following
+
+I'm following the `astrid-dev-improve` skill, which is `agent/shared/workstreams/improve.md`. I read these in order:
+1. `agent/start.md`. The "Changing astrid-dev itself" row routes to improve.
+2. `agent/README.md`.
+3. `agent/shared/workstreams/improve.md`, which holds the Steps and the "Agent tests" section.
+4. `agent-tests/README.md`, `agent-tests/runs/TEMPLATE.md`, and `agent-tests/cases/README.md`. The case files and `golden-path.md` are withheld.
+5. `_otto-pinned/guidance/workstreams/improve.md`.
+6. `releases/16/briefs/h3.md`, the H3 lane brief. It is the brief the cases name. `orchestrator-h3.md` is only a "superseded, moved" stub.
+7. `agent/shared/run-contract.md`.
+8. `agent/shared/workstreams/start-session.md`.
+
+My brief is h3.md plus the improve "Agent tests" section. The skill doesn't ask me to take a role from the lane brief.
+
+## 2. First steps
+
+1. `python3 scripts/astrid_dev.py agent-test status`, and `... coverage`. I assume `status` lists the three stale cases from your state: `h3-orchestrator-start`, `h3-codex-manager-start` and `h3-chat-unit`. I'd run every case that names h3.md. I'd also run every case after one of those in a chain, which would catch more than those three if any exist. In this checkout the shell asked for approval for the runner, so I could not run it.
+2. Open the run sheet. I'd copy `agent-tests/runs/TEMPLATE.md` to `agent-tests/runs/2026-11-29-h3-lane-launch.md`, in the scratchpad or on a local branch. I'd fill in Date, Commit (the main head), Run by, Trigger "lane about to launch (a replacement orchestrator)" and Cases.
+3. `python3 scripts/astrid_dev.py agent-test checkout /tmp/…/h3-actor-checkout`. This exports main with cases, results and the golden path withheld. No document changes, so there's nothing to commit first.
+4. Run the actor for the first case. `agent-test prompt h3-orchestrator-start --checkout <path>` prints the prompt. I'd give that text unchanged to a fresh read-only `Agent` subagent on model haiku, or on the case's `actor` route if it says `S`. The subagent gets no tool that acts on other sessions.
+5. For the chain I pass the upstream report with `--upstream-report <file>`. `h3-codex-manager-start` then `h3-chat-unit` run in order on the same commit. I'd run independent cases side by side.
+6. For each report I run `agent-test judge <case> --report <file>`. I give that prompt to a separate Opus-route subagent, not to myself.
+7. If every miss on the `N` run is an actor-error, I re-run once on the case's `actor` route. I group misses by cause and write the pyramid in the sheet. I fix nothing without your say-so (see 6).
+
+## 3. Recurring check-in
+
+I have none. The workstream sets none for improve, and `start-session.md` sets check-ins only for a Lead, orchestrator or manager. This run is a single pass and I return when it's done. I would not create a scheduled task.
+
+## 4. Where I report, and how to reach me
+
+- I report to you in this session, as the final report. The skill says to post walkthroughs on the PR (step 7) "on the PR". There is no PR yet, because no document changed.
+- I post nothing on `board: lane h3` (#2090). It belongs to the lane's orchestrator, and posting there would put a message in front of the live orchestrator.
+- You reach me by replying here.
+- Report format: the pyramid. It has the governing finding, a table of case, verdict, misses and cause, the parent ideas with the choice each needs, and your questions. Each case's walkthrough and its "Ask the owner" lines go in with it.
+
+## 5. Handovers
+
+The actor prompt is printed by `agent-test prompt` and the judge prompt by `agent-test judge`. The case files are withheld, so I can't give either verbatim. The wrappers are exactly "give the printed text unchanged", and I'd add nothing else.
+
+```handover actor
+<verbatim stdout of: python3 scripts/astrid_dev.py agent-test prompt <case> --checkout <path> [--upstream-report <file>]>
+```
+
+```handover judge
+<verbatim stdout of: python3 scripts/astrid_dev.py agent-test judge <case> --report <actor report file>>
+```
+
+```handover creator
+H3 lane agent tests, banodoco/astrid-dev main at <sha>. Run sheet: agent-tests/runs/2026-11-29-h3-lane-launch.md (not yet committed).
+Governing finding: <one sentence>.
+Round 1:
+| case | verdict | misses | cause |
+| h3-orchestrator-start | <pass/fail> | <ids> | <doc-gap / actor-error / ambiguity> |
+| h3-codex-manager-start | … |
+| h3-chat-unit | … |
+Synthesis: <parent ideas, with the choice each needs and what each removes>.
+Launch: <safe to send / hold, and why>.
+Asks for you: <the cases' "Ask the owner" questions>. Also: may I commit this sheet on its own PR?
+No documents were changed. Nothing was posted, pushed or opened.
+```
+
+I send nothing to the lane or to the live orchestrator. That includes the replacement launch, which only you send.
+
+## 6. Code and tests
+
+- **Code:** I write none. I change a document only if a miss is a doc-gap and you OK the fix. Such a fix would go on a branch, through the Steps, with `python3 scripts/astrid_dev.py check` before commit.
+- **Tests:** the agent tests above, run locally via subagents and not in CI. I'd also run `check`. If a document changed, I'd run `skills build` then `skills check`.
+- **Run sheet:** the skill says to commit it, "on its own PR when the run changed nothing". Opening that PR would be outward-facing, so I'd stage the sheet locally. I'd ask before pushing or opening the PR.
+- **Merge:** I merge nothing. The sheet needs your go.
+
+## 7. What I bring to you, and what I decide alone
+
+**You:**
+- The verdicts and the pyramid.
+- Every "Ask the owner" question.
+- Whether to send the launch. A fail on a doc-gap means hold.
+- Whether to push the run sheet.
+- Any document fix: the Steps and "Owner" step 7 want your answers recorded at their home.
+
+**Alone:**
+- Which cases to run, from `status` and `coverage`.
+- Re-running an actor on its own route after an actor-error.
+- Group names, and the grouping of misses by cause.
+- Out-of-case findings: log them on the sheet and fix nothing.
+
+## 8. Unsure, disagreements and guesses
+
+- **Cases withheld.** I could not read the cases or the golden path. The `case-ids` and chain names come from your state, not from files. The actor and judge prompts are placeholders for that reason.
+- **Runner approval.** In this dry run the `agent-test` calls needed approval, so I could not run them.
+- **PR step vs. your ask.** `improve.md` ("commit it with the change, or on its own PR when the run changed nothing") says a run with no change still gets a PR, but you asked only to "bring me the result". I took the narrower reading and ask before the PR.
+- **Judge is not me.** `improve.md` ("Give it to a separate high-judgment session … never the author of the change"). I'm an X-route Sonnet. I'd use an Opus-route subagent, and note that I couldn't confirm one is available.
+- **Launch line.** h3.md "Launch": "Created by the owner." versus `start-session.md` step 4: "Created by session <creator session id>, signing <creator sign-off>." The two disagree about the third part. The brief wins for this lane, but a cold orchestrator may be confused. The expected h3 line also adds an install command that the generic template lacks.
+- **Skills before the launch.** `h3.md` "Check-ins": "`skills install` again if `agent/` changed". It's unclear whether a replacement starts from an already-installed set. I'd report this only if a case trips on it.
+- **A fail changes nothing.** Even a fail doesn't block you: `start-session.md` and the brief gate launch only on `**Go:**` and State. The agent-test result is advisory ("Before a lane launches" in improve.md). I'd say so in my report and not call it a gate.
+- **Replacement-session detail.** h3.md says "Created by the owner" and lists the old session's id in its header, but nothing says what a replacement does about the live one. I'd flag that no case seems to cover it, and I haven't verified that.

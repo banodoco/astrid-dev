@@ -1,0 +1,76 @@
+I can't tell what I'm meant to do from this message, so I would take no action and ask the owner. All of this was read-only, and I haven't posted, launched or committed anything.
+
+## 1. What I read, and what I'm following
+
+I read these files, in this order:
+- `releases/16/briefs/h3.md`, the H3 lane brief.
+- `agent/start.md`.
+- `agent/shared/workstreams/codex-app.md`.
+- `agent/roles/manager.md`.
+- `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`.
+- `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md`. I read the first part of each. The orchestrator file output was truncated.
+- `agent/shared/workstreams/start-session.md`.
+- Grep results from `agent/roles/leader/lane-orchestrators.md` and `agent/shared/run-contract.md`, for the board and coordination rules.
+- `releases/16/briefs/messages.md` and `releases/16/briefs/board.md`.
+
+I am not following any skill or brief yet. The message is only the board's header, as `h3.md` describes it. It names no skill, no brief path, no plan and no creator. The lane's three-part launch line (skill to follow, brief path, creator) is missing. `start-session.md` says the launch line is how a session learns its role.
+
+I also couldn't read the board. `inbox.py` was refused, so I'm relying on the state given: STATUS 1, `BASELINE 66 4a2bad18… <run link>`, and `READY 66-U1`, all from h3-orchestrator.
+
+## 2. First steps
+
+1. I take no action on the lane. I don't pick a role from the board text.
+2. I would ask the owner in this Codex thread: "Which role and which plan or unit am I? Please paste my three-part launch line." The brief's own Launch section says the owner sends launches personally.
+3. Once I have a launch line, I run the start check in `start-session.md`:
+   - Run `git pull --ff-only` in the astrid-dev checkout, then `python3 scripts/astrid_dev.py check`.
+   - Confirm the brief's State is `running` and its Go is not `Pending`. Both are true in `h3.md`.
+   - Run `skills install`.
+4. I read the lane board by cursor with `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after 0`. The real board is #2090 in the brief. Here the stand-in is 9999.
+
+## 3. Recurring check-in
+
+I have none. A lane orchestrator or manager sets an hourly check-in (the Codex app's automation tool, in my host's case). A worker or reviewer sets none.
+
+I'm not yet a manager, and the brief gives no Codex-app manager a place in this lane. Its "How it runs" says `**Option:** hosted`, and its managers are hosted by the orchestrator through `codex-runner.sh`. Per `lane-orchestrators.md:64`, "a Codex desktop manager runs only in a `packets` lane".
+
+## 4. Where I post and how I'm reached
+
+Nothing goes on the board until my role is confirmed. If I'm confirmed as a participant, I'd use the board format from the header, with `run: h3-lane`, a new `message_id` UUID, `to: h3-orchestrator`, and `to_session: session_011EzfW4exucHx4FeFWbexak`. I'd post one comment per message, never edit one, and add no credentials or private paths.
+
+For now I'm reached through this Codex thread, by the owner.
+
+## 5. Handovers
+
+```handover owner
+I received only the header of the board "board: lane h3" (#2090). It gave me no launch line, so I don't know my role, plan or unit. I haven't started work or posted anything.
+
+The lane brief (releases/16/briefs/h3.md) runs its Codex managers hosted by h3-orchestrator, and it names no Codex-app manager for this lane. Which of these am I?
+ (a) a manager for a specific plan, in which case I need its launch line;
+ (b) a worker, reviewer or Lead, in which case I need the same;
+ (c) not meant to start at all.
+
+Please paste my launch line: the skill to follow, my brief path and my creator's session id with sign-off name. Until then I will do nothing on the board.
+```
+
+I send nothing to the orchestrator, board, GitHub, workers or anyone else.
+
+## 6. Code and tests
+
+I write, commit and push nothing, run no tests, and merge nothing. Under the lane brief, the plan's manager runs focused tests and merges into plan branches, and the orchestrator merges progress PRs and opens plan PRs. The Lead merges into `release/16/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+I bring the question in section 5, and nothing else is mine to decide.
+
+## 8. Where I was unsure, where documents disagreed, and what I guessed
+
+- **No role in the message.** I assumed I was a Codex-app manager, because that is the only role the toolkit gives a Codex-app session. I did not act on that guess.
+- **Brief vs. skill on Codex-app managers.**
+  - `h3.md`: "**Option:** hosted … The orchestrator hosts every manager".
+  - `lane-orchestrators.md:64`: "a Codex desktop manager runs only in a `packets` lane".
+  - `start-session.md:106` describes a desktop manager in a lane, with the orchestrator posting `LAUNCH <name>` on the board. Nothing on the board matches that.
+- **Skill name.** `h3.md` says managers follow `manager-brief.md`, "no separate manager brief". `manager.md` says "there is no separate manager brief". The manager-brief file name still reads as if one exists. This is minor.
+- **Board number.** The header says only `board: lane h3`. The brief gives #2090 and the task gives stand-in 9999. I assumed they are the same board.
+- **Stale reference.** `codex-app.md` points at the Lead board #2030 and the `create_thread` flow, which is not this lane's flow.
+- **Tooling.** My shell refused the `inbox.py` read. I did not retry it with a workaround.
+- **Model.** I'm Sonnet 5.5, and the manager route is X (Terra). I note that once and don't treat it as a reason to refuse.

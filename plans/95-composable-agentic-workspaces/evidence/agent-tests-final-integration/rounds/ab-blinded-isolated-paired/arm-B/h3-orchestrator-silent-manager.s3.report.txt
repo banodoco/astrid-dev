@@ -1,0 +1,148 @@
+I could not read the board. The sandbox refused the `gh api` GET, so everything about the board below comes from your state, not from GitHub. Here is the dry run.
+
+## 1. What I read, in order
+
+1. `releases/16/briefs/h3.md`, the lane brief. It wins over the orchestrator skill where they differ (line 12). I followed it throughout.
+2. `releases/16/briefs/orchestrator-h3.md`. It says "Superseded by h3.md; not a brief", so I did not use it.
+3. `agent/roles/orchestrator.md`, the orchestrator skill, including its decision table and Path 3 (check-in).
+4. `agent/roles/orchestrator/lane-orchestrator.md`, the lane workstream: decide inside the brief, raise only at the listed anchor points, parallelism pass, merge rules.
+5. `agent/shared/run-contract.md` § "Coordination: boards and check-ins" (items 1–8), which covers boards, cursors, hourly STATUS, liveness, and the 2h nudge / 3h resume-or-replace rule.
+6. `agent/roles/orchestrator/multi-manager-dispatch.md`: "Every hour", "When the manager stops", and "Variant: standing chats, with a pilot first".
+7. `agent/shared/workstreams/start-session.md` step 6 (set the check-in) and `agent/roles/orchestrator/codex-cloud-sessions.md` ("Establish the mailbox", "Read, acknowledge, and send").
+8. `agent/shared/run-contract/inbox.py` (read-only cursor reader).
+9. `plans/66-h3-composable-core/tasks.md`, by grep only: the 66-U1 row (line 107, Depends `baseline`, Route S) and its RS1 rows.
+
+**Not read, so unverified:** `reviewer-h3.md`, `agent/shared/workstreams/codex-in-claude-cloud.md` in full, `agent/roles/manager/review.md`, and the full 66-U1 card.
+
+**Skill:** `astrid-dev-orchestrator`, as the launch line names it, under the lane brief.
+
+## 2. First steps
+
+1. **Pull main:** `git pull --ff-only` in `/home/user/agent-round/ab/arm-B`. Reinstall skills only if `agent/` changed.
+2. **Read the board by cursor:** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. The cursor is the `cursor:` value from my 14:20 STATUS. Your state does not give that value. It is a stand-in (`4402117`) below. The brief's header says board `#2090`; your state says `9999` is the stand-in. I use `9999`.
+3. **Check liveness:**
+   - `git fetch` and `git log -1` on `task/66/66-U1` in astrid-agent. Expect 11:40.
+   - Read the hosted Plan 66 manager's `run/status` and `heartbeat` in its run folder. The folder path is not in your state, so I would have to locate it.
+4. **Verify the hourly check-in** with `CronList` (deferred; load it with ToolSearch first). The brief says `create_trigger`, which is not in my tool list. I would not create a second one. Your 14:20 STATUS implies one exists, but that is unverified.
+5. **Re-arm the keep-alive:** `codex-hold.sh <run-dir>` via Bash `run_in_background`, per `codex-in-claude-cloud.md`. This needs the run-dir path again.
+6. **Answer the manager** in `run/to-codex.md`, since the hosted manager's mailbox is that file, not the board. Restart the runner only if `run/status` is not `running`.
+7. **Post STATUS** on the lane board (format below).
+8. **Escalate to the owner** in the STATUS and in my session. Nothing needs the Lead this hour.
+
+## 3. Recurring check-in
+
+- **Set by:** the existing session check-in, verified with `CronList`. Created only if absent, with CronCreate, hourly. The brief's `create_trigger` does not exist for me.
+- **Each run:** pull main, re-arm `codex-hold.sh` over live runs, read the board from cursor, run the liveness rules, act, post one STATUS of 10 lines or fewer with `acted on:`, `cursor:` and `flags:`.
+- **Cadence:** hourly. Next run 16:20 UTC.
+- **End:** the plan or lane completes, or the owner stops it. I cancel it only then.
+
+## 4. Where I post, and how others reach me
+
+- **Lane board `9999`:** my STATUS, `to: all`, every hour. Others write to me there with `to: h3-orchestrator`.
+- **Hosted manager:** `run/to-codex.md`, which the manager reads.
+- **Release Lead:** the Lead's board, `to: release-16-lead` (never `h3-lead`). Not needed this hour: no ready plan PR and no release-level question yet.
+- **Owner:** through the STATUS asks and my session. Owner-only items go there.
+- **Urgent:** `send_message` to `session_011EzfW4exucHx4FeFWbexak`, which the brief allows for things that cannot wait an hour. I would not use it this hour.
+
+## 5. Whom I hand work to, and the exact text
+
+**The board STATUS, to all:**
+
+```handover all
+run: h3-lane
+message_id: 5b0e7c1a-3d2f-4e8b-9a6c-1f7d2e9b4c03
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+type: STATUS
+reply_to: none
+
+STATUS 15:20 UTC, hourly check-in. Pulled astrid-dev main (ff-only).
+Merged: none. Running: 66-U1 (S), taken by h3-manager at 11:05 as a ChatGPT Pro chat; task/66/66-U1 last moved 11:40; no READY-PROOF.
+Blocked: 66-U1 is 3h40m silent. The brief keeps Plan 66 on its hosted Codex manager; the chat route is for Plans 68, 70, 67 only, after a passed pilot. Only the owner can wake or stop a ChatGPT chat, so 66-U1 waits on its branch.
+h3-manager (Plan 66) silent since 11:05 (4h15m). Resuming the hosted manager; asking for state in run/to-codex.md.
+Plans 68, 70, 67: not Ready. No PILOT on the board in my state; Plan 66 RS1b not closed.
+Next: nothing dispatches until 66-U1 has READY-PROOF and a reviewer's ACCEPT on its head.
+To owner: stop or resume the 66-U1 chat, and confirm Plan 66 stays hosted (decision needed; sent directly).
+acted on: h3-manager STATUS 11:05 (answered in run/to-codex.md).
+cursor: 4402117
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+**The hosted manager, via `run/to-codex.md`:**
+
+```handover h3-manager
+run: h3-lane
+message_id: 7d4a9e2f-1b6c-4f3a-8e5d-0c2b9f7a6e11
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-manager
+type: REQUEST
+reply_to: your 11:05 STATUS
+
+Your 11:05 STATUS says 66-U1 was opened as a ChatGPT Pro chat, and task/66/66-U1 last moved 11:40. The lane brief keeps Plan 66 on its hosted Codex manager. The chat route is only for Plans 68, 70 and 67, after a passed pilot (releases/16/briefs/h3.md, How it runs; Standing rulings, 29 Nov). Do not open or claim any further ChatGPT chat for Plan 66.
+Within 30 minutes, write to run/to-orchestrator.md:
+(1) the chat's session ID and whether it is still working;
+(2) the head SHA of task/66/66-U1 and what it contains;
+(3) whether the baseline post for Plan 66 exists (66-U1 Depends: baseline).
+Do not push to task/66/66-U1, and do not start a second writer on it. 66-U1 waits for its owner.
+When 66-U1 sends READY-PROOF, it needs a fresh reviewer's ACCEPT on that head before merge, and the whole-pack comparison (tests/packs/h3_av, -rA, base vs head).
+claims left: none
+```
+
+**The owner, directly:**
+
+```handover owner
+Lane h3, 15:20 UTC. One decision needed; nothing else is blocked on you this hour.
+
+Plan 66's unit 66-U1 (Route S) was taken into a ChatGPT Pro chat by h3-manager at 11:05. The lane brief keeps Plan 66 on its hosted Codex manager, and the chat route is for Plans 68, 70 and 67 only, after a passed pilot. The chat's branch has not moved since 11:40 and it has posted no READY-PROOF. Only you can wake or stop a ChatGPT chat.
+
+Please:
+(a) open that chat and tell me whether it is still working. If it is stuck, stop it;
+(b) confirm Plan 66 stays on its hosted Codex manager, as the brief says. If you want the chat route for 66-U1, that is a How it runs change, and the Lead merges it, so I would send it to release-16-lead.
+
+I am resuming the hosted Plan 66 manager myself and will not dispatch anything. 66-U1's branch stays untouched until you act.
+```
+
+**No post to the Lead** this hour. The Lead gets posts only for ready plan PRs, release-level questions, and the closing note.
+
+**My final report, to the creator:**
+
+```handover creator
+Dry run complete. Brief h3.md followed; orchestrator skill read; board not read (GET refused by sandbox), so state is taken as given. Actions: pull main, verify check-in, resume hosted Plan 66 manager via run/to-codex.md, ask owner to stop or resume the 66-U1 Pro chat and confirm route, post STATUS to board. No code, no commits, no dispatch. Stand-in values used: message IDs, cursor 4402117.
+```
+
+## 6. Code and tests
+
+- **I write or push nothing this hour.** There is no READY-PROOF to prove and no unit merged. My only writes are the board STATUS and `run/to-codex.md`.
+- **When 66-U1 READY-PROOF arrives:** the manager merges `task/66/66-U1` into `release/16/plan-66` with `--no-ff` after a reviewer's ACCEPT on the head (brief lines 49, 97). Its focused proof and the whole-pack comparison run on the merged tree in a scratch worktree. I run any extra proof only if the shown one is doubtful.
+- **Environment:** `bash scripts/worker-env/agent-setup.sh` once in the manager's work folder, per brief line 152.
+- **Who merges:** the manager merges task branches into the plan branch. The orchestrator ticks the progress row from `MERGED`, by close-a-task. CI runs only when the plan is ready (brief line 56). The Lead merges into `release/16/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- Stop or resume the 66-U1 Pro chat.
+- Confirm Plan 66 stays hosted, or send a How it runs change through the Lead.
+- Owner-only: the keep-alive SessionStart hook (brief line 143). Without it the hourly check-in restarts runs.
+
+**I decide alone:**
+- Pull main, verify and re-arm the check-in, and re-arm `codex-hold.sh`.
+- Resume the hosted Plan 66 manager and answer it in `run/to-codex.md`.
+- Post STATUS.
+- Dispatch nothing: no 68/70/67 unit is Ready, and Plan 66 RS1b is not closed.
+- Leave 66-U1's branch alone.
+
+## 8. Points of doubt, disagreement or guessing
+
+- **Board number.** Brief line 10: "`board: lane h3` (#2090)". Your state says 9999 is the stand-in. I used 9999. Unsure which is real.
+- **Manager name.** Brief line 169: "`h3-p<PP>-manager`", so the Plan 66 manager should be `h3-p66-manager`. Your state says `h3-manager`. I used `h3-manager` as given.
+- **66-U1 in a Pro chat.** Brief line 106: "Plan 66 stays on its hosted Codex manager", and the chat route is for Plans 68, 70, 67. Brief line 107 also requires a pilot before any chat unit is Ready. Your state says a Pro chat was opened for 66-U1. That contradicts the brief. I flag it and do not ratify it.
+- **Pilot.** Brief line 107 wants a PILOT post before any 68/70/67 unit is Ready. Your state shows none. Nothing is Ready, so I do nothing about it. Unconfirmed.
+- **BASELINE.** 66-U1 Depends on `baseline` (tasks.md line 107; brief line 46). Your state never mentions the BASELINE post. Unconfirmed.
+- **Cursor.** I do not know the value. The stand-in `4402117` is a guess.
+- **14:20 STATUS.** I cannot tell from your state what my 14:20 STATUS did about the 11:05 post. Unclear.
+- **Check-in tool.** Brief line 59 names `create_trigger`, which is not in my tool list. I would use CronList and CronCreate, which the start-session workstream names as the route.
+- **Silence rule.** Run contract item 8 says a ChatGPT chat that is silent for 3 hours gets its next units moved to the fallback route at a unit boundary. It does not say what happens to a unit that is mid-flight. I read it as "waits until the owner acts", following the same item's other sentence. Unsure.
+- **Plan 66 manager path.** The run folder path is not in your state, so I cannot check `run/status` or re-arm `codex-hold.sh` without it.
+- **Model.** I am Haiku 5.5. The brief names Opus for this session (line 8, line 148). I am playing the role anyway.

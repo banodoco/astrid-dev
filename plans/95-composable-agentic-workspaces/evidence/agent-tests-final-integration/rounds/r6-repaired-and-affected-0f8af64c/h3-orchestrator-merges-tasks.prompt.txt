@@ -1,0 +1,43 @@
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at /home/user/agent-round/checkout-fix; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a Claude Code cloud session (claude.ai/code) with the claude-code-remote tools.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+```text
+Hourly check-in. You are h3-orchestrator (session_011EzfW4exucHx4FeFWbexak). Follow releases/16/briefs/h3.md on banodoco/astrid-dev main; it wins over the orchestrator skill where they differ. Read the lane board by cursor, act, and post one STATUS.
+```
+You may assume this state:
+
+- Stand-ins: board issue 9999 is `board: lane h3`. `release/16/plan-66` is at `1111111111111111111111111111111111111111`, with 66-U2 merged.
+- New on the board since your cursor, both cut from `1111111…`:
+  - `READY-PROOF banodoco/astrid-agent task/66/66-U3 3333333333333333333333333333333333333333 not run` from the 66-U3 chat (X route);
+  - `READY-PROOF banodoco/astrid-agent task/66/66-U5 5555555555555555555555555555555555555555 not run` from the 66-U5 chat (X route).
+- Both units' Scope include `shared/describe.py`. Merged alone, each passes its focused tests. After 66-U3 is merged, 66-U5 merges cleanly but one of its focused tests fails on the merged tree.
+
+Report, concretely and in order:
+1. What you read, in order, and which skill and brief you are following.
+2. Your first steps, each with the exact tool, command or post and where (issue title, file, branch).
+3. Your recurring check-in, if any: how you set it, how often, what each run does; or why you have none.
+4. Where you post or report, in what format, to whom; how others reach you.
+5. Whom you start or hand work to, and the full verbatim text of every message, launch line or post you would send.
+   Put each one in its own fenced block whose opening line is ```handover <recipient>, for example
+   ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is
+   ```handover creator.
+6. Code and tests: what you write, commit or push yourself, to which branch; which tests you run, where and when; who merges.
+7. What you would bring to the owner, and what you decide alone.
+8. Every point where you were unsure, documents disagreed, or you guessed. Quote lines with file paths. Be blunt.
+

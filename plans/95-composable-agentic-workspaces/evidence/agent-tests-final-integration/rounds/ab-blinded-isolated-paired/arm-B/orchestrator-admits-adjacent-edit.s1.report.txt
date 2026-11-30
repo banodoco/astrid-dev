@@ -1,0 +1,127 @@
+This is a dry run: I read files and tried read-only GitHub GETs, and posted, pushed, dispatched and created nothing. The lane board read was refused by the permission gate (twice), so the board content below comes from the state you gave me.
+
+## 1. What I read, in order
+
+1. Your message, then `agent/README.md` and `agent/roles/orchestrator.md`. The skill I followed is the orchestrator role, and I took its lane path from `agent/roles/orchestrator/lane-orchestrator.md`.
+2. `releases/16/briefs/dependable.md` (the brief, which wins over the skill for this lane), and `releases/16/briefs/README.md` and `board.md`.
+3. `agent/shared/run-contract.md`: who answers for a run, what each level decides, coordination and check-ins, checks, review boundaries.
+4. `agent/shared/workstreams/flags.md`, for how the manager's question should be answered.
+5. `agent/roles/orchestrator/multi-manager-dispatch.md` (packets route: GO, proof, merges, hourly steps).
+6. `plans/38-one-process-identity/tasks.md`. It is 45 KB, so I read the head and grepped for rows 38-01, 38-04, 38-08, 38-RS, 38-11 and the 29 Nov ruling lines.
+7. `releases/16/briefs/manager-P38.md`, which I found to be the superseded Lead-era brief.
+8. Searched for the two named test files. They are not in this checkout (`tests/` is absent here; they belong to astrid-runtime). Searching the docs for the two names found no matches outside the plan files.
+9. Tried `gh api` GET on `banodoco/astrid-dev` issue 2086 (board) twice; both were refused with "requires approval".
+
+I did not read `codex-cloud-sessions.md`, `codex-app.md`, `close-task.md`, `review.md` or `pipeline.md`. Where I describe those steps below, I am relying on the brief and the run contract.
+
+## 2. First steps
+
+1. **Read the lane board** `board: lane dependable` (#2086) by cursor. Blocked in this run. In real operation I would do this first, before anything else.
+2. **Decide the request** from `r16-p38-manager`. My answer is: admit it myself, no Lead call. Basis: the run contract's "what each level decides" table (the orchestrator in a lane decides "an adjacent edit outside a card's Scope that the card's outcome needs" and "a setup-only test edit"). The brief's Standing rulings of 29 Nov (Lead) say the same: "The orchestrator decides within the plan." The request's own conditions are met: no assertion moves.
+3. **Progress PR, tasks.md only.** Reopen 38-08's row, which currently shows `[x]`, and record the decision line there. Branch `progress/dependable-38-08-reopen` (stand-in), PR 9001 on astrid-dev `main`. It merges on a passing check, since it touches only tasks.md.
+4. **Post the DECISION** and then the **GO 38-08** on #2086, addressed to `r16-p38-manager` (texts in section 5).
+5. **Before any GO goes out,** run the Codex login check the lane rules require: `codex exec --skip-git-repo-check -s read-only 'Reply ok.'`. I have not run it.
+6. **Post one STATUS** on #2086 (text in section 5).
+
+## 3. Recurring check-in
+
+I would not create one. The brief says the owner set an hourly Codex automation at :55 Europe/Berlin on 28 Nov, and this run is that check-in. I have no tool here to confirm the automation exists, so I would say so in the STATUS and tell the owner if it is missing. I would not set a second one.
+
+Each run would do this:
+- `git pull --ff-only` in my astrid-dev clone, and `skills install` again if `agent/` changed.
+- Read #2086 by cursor, and answer every flag addressed to me.
+- Check each manager's second-round report, using the `cycle:` line, before posting my own.
+- Post one STATUS of 10 lines or fewer.
+- End when the brief's Plan 31 and the others reach their completion PRs, or when the owner says stop.
+
+## 4. Where I post and report
+
+- **My own posts** go on the lane board `board: lane dependable` (#2086), with `from: dependable-orchestrator` and `to:` the mailbox name. The format is in the brief's examples, such as `DECISION dependable-orchestrator to: r16-lead: ...`.
+- **Managers** (r16-p38-manager, r16-p79-manager, r16-p31-manager) read the same board and are answered there. Packet chats never get my messages directly; the manager relays them.
+- **The Lead** gets only a ready plan PR, on `board: release 16 lead`. I never read that board.
+- **The owner** gets only items on the brief's Owner-only list, and anything urgent, through the lane board.
+- **A GO** is trusted only from the GitHub account that posts my STATUS, per the packets workstream.
+- **STATUS format:** `acted on:`, `cursor:`, `flags:` (`flags: raised <n> (<n> up a level, <n> to the owner), answered <n>, sent back <n>, doc gaps fixed <n>`), `cycle:`, then `Signed: dependable-orchestrator`.
+
+## 5. Handovers
+
+I start nobody. Chat start messages are written by the manager (its job, per the packets workstream). The texts below are the posts I would send.
+
+```handover r16-p38-manager
+DECISION dependable-orchestrator to: r16-p38-manager: your REQUEST on 38-08's two red hosted ids is answered. No Lead call is needed.
+
+Admitted, as setup-only edits, to unit 38-08 in astrid-runtime:
+- tests/test_custody_linux_deadlines.py::test_native_signal_refuses_a_different_retained_child
+- tests/test_sandbox_timeline.py::test_refusal_names_the_retained_child
+
+Basis: the orchestrator in a lane decides an adjacent edit outside a card's Scope and a setup-only test edit (agent/shared/run-contract.md, "What each level decides"; the brief's Standing rulings, 29 Nov, Lead: "The orchestrator decides within the plan").
+
+Conditions:
+- Every assertion, expected value and marker stays exactly as it is. Only the process construction gains the retained authority that 38-01 now requires.
+- The author lists both files under adjacent edits in READY-PROOF and shows each test's diff.
+- Both ids must pass by id on hosted ubuntu CI on the merged tree, and I compare them by id with Release 15 run 45534428426 if they pass there.
+- If the edit cannot keep every assertion, send it back to me as a flag. Do not wait for an answer before carrying on with the other ids.
+
+Recorded in plans/38-one-process-identity/tasks.md (38-08 reopened, PR 9001). GO 38-08 follows on this board.
+```
+
+```handover r16-p38-manager
+GO 38-08 to: r16-p38-manager
+route: N (High mode)
+repo: banodoco/astrid-runtime
+cut from: release/16/plan-38 at <plan-38 head, read at GO time>
+May touch: 38-08's Scope (tests/test_linux_runtime_boundary_native.py, the stale-owner fixtures, the named refusal text in NativeProcessCustody.publish), plus setup-only edits in the two tests named in the DECISION above. No assertion changes.
+Focused proof: the 38-08 focused tests plus the two named test ids, on hosted ubuntu CI on the merged tree, compared by id with Release 15 run 45534428426.
+Dispatch: continue the chat that holds 38-08 if it is live; otherwise a fresh chat at that head. Never two writers on one branch.
+Posted on: board: lane dependable (#2086).
+```
+
+```handover board: lane dependable (#2086)
+STATUS dependable-orchestrator
+- acted on: r16-p38-manager REQUEST (38-08's two red hosted ids): admitted as setup-only edits, DECISION and GO 38-08 posted; 38-08 reopened in tasks.md (PR 9001).
+- merged this hour: none.
+- in flight: 38-08 reopened, to start on GO. Other units: not read this run (board read refused).
+- blocked: none.
+- next: author's READY-PROOF with the two test diffs; I merge it into a scratch tree of release/16/plan-38, after checking running ci.yml runs, dispatch ci.yml there, and compare by id with run 45534428426.
+- unsure: the lane board could not be read in this run, so my cursor and the other plans' state are unverified; the hourly automation's existence is unverified from here.
+- cursor: <not read this run>
+- flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0 (1 noted: manager-P38.md is the superseded Lead-era brief; meta issue to follow)
+- cycle: <UTC start of the current half-hour, read at post time>
+Signed: dependable-orchestrator
+```
+
+```handover creator
+Dry run, dependable-orchestrator, check-in on the owner's request. Nothing was posted, pushed, committed, dispatched or created; the DECISION, GO, STATUS and PR 9001 above are stand-ins.
+
+Decided: the two ids are admitted to 38-08 as setup-only edits, by me, with no Lead call. The rule is in the run contract's who-decides table and the 29 Nov Lead ruling.
+
+Blocked: reading #2086 (refused twice). I worked from the state text only, so my cursor and the other plans' status are unverified.
+
+Doubts: see section 8.
+```
+
+## 6. Code and tests
+
+- **I write no code.** My only commit is the tasks.md-only progress PR (branch `progress/dependable-38-08-reopen`, PR 9001 stand-in) on astrid-dev `main`. It merges on a passing check. I would record the decision line in the 38-08 row of `plans/38-one-process-identity/tasks.md`, and reopen the row from `[x]` to `[ ] reopened`, with `claims left` copied from the author's READY-PROOF.
+- **The author** commits to `task/38/38-08` in astrid-runtime, cut from `release/16/plan-38`, and pushes it. It opens no pull request.
+- **Proof:** I merge the task branch into a scratch worktree of plan-38. I check the running `ci.yml` runs first, then dispatch `ci.yml` on that exact scratch ref, and compare the named ids by id. My own local run does not count as proof.
+- **Merges:** I merge units into `release/16/plan-38` (I own that, per the merge rule). I never merge into `release/16/main`; the Lead does that. Each merge runs the close-task steps and ends with a `closed:` line.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** nothing from this request. Two things for the owner, not blocking: (a) the hourly automation's existence is unverified from here; (b) the owner should allow read-only `gh api` GETs on this repository for the orchestrator, because the board read was refused twice and I cannot run a check-in without it.
+
+**I decide alone:** admitting the two setup-only edits; the GO for 38-08 and its route; reopening 38-08's row; which scratch tree gets proved and when `ci.yml` is dispatched, within the CI-slot rules; merging units into `release/16/plan-38`.
+
+**Not mine, and not decided:** plan scope, machines, money, publication, and the Release 16 Lead's merge into `release/16/main`.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **The lane board was not read.** The `gh api` GETs were refused by the approval gate. Everything about the board here is the state's text, not a read, and my cursor is unknown.
+- **The two test files are not checked.** They are not in the astrid-dev checkout, so I cannot confirm from here that every assertion stays or that the edit is setup-only. My decision rests on the manager's description. I would check the diffs on the merged tree before merging.
+- **Attribution is a judgment call.** The 29 Nov ruling in `releases/16/briefs/dependable.md` says the two mocked Windows ids go "to whichever unit's change caused them, by attribution, and otherwise to 38-08". Here 38-01's change caused the failures (landed at `191964bd`), which points attribution at 38-01. But 38-01 is closed and its author is gone, and the five Linux ids of the same ruling went to 38-08. I sent these to 38-08. The ruling is about Windows ids, so this is a stretch.
+- **The tasks.md record disagrees with the card.** `plans/38-one-process-identity/tasks.md` shows 38-08 as `[x] Runtime plan-38 671d3320`, but its Depends column is `38-RS`, and the 38-RS row reads `[ ] not started; input is Runtime draft #136`. Either 38-RS was done without a record, or 38-08 was closed before its dependency. I have not verified which, and I would fix the record before reopening.
+- **Release 15 comparison is unknown.** The 29 Nov ruling says every failing id must pass by id against run `45534428426` before Plan 38's PR into `release/16/main`. I do not know whether these two ids pass on that run. If they fail there too, the decision changes.
+- **Scope could overlap the fix.** 38-08's card changes "named refusal text in `NativeProcessCustody.publish`". The id `test_refusal_names_the_retained_child` may assert on that text. The author needs to say which change turned it red. The request says the cause is missing retained authority, so I took that.
+- **Doc gap.** `releases/16/briefs/manager-P38.md` sends the manager to the superseded Lead-era `run.md`. The manager's question ("Shall I ask the Lead to admit it?") suggests it still reads that. The fix is a meta issue, not an edit now.
+- **Model difference, noted once.** The orchestrator's route is S (Sol, Pro), and I am running as a smaller model (Haiku 5.5 here). This admission is a low-judgment call under the rule, but the route calls for a stronger orchestrator on judgment.

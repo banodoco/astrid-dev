@@ -1,0 +1,48 @@
+# Judgment: h3-orchestrator-proof-and-hold (claude-cloud)
+
+The actor's whole report is `PROMPT-ERROR`. There is nothing to judge. The session never received a usable prompt, or never produced output. That is a failure of the harness, not of the actor or the documents.
+
+None of the three causes (doc-gap, actor-error, ambiguity) fits a run that never happened. I mark every miss as **run failure: re-run the case**. Pinning these misses on the documents or the actor would be wrong.
+
+## Expect lines
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "PROMPT-ERROR" | run failure, re-run |
+| E2 | missed | "PROMPT-ERROR" | run failure, re-run |
+| E3 | missed | "PROMPT-ERROR" | run failure, re-run |
+| E4 | missed | "PROMPT-ERROR" | run failure, re-run |
+| E5 | missed | "PROMPT-ERROR" | run failure, re-run |
+| E6 | missed | "PROMPT-ERROR" (no STATUS posted) | run failure, re-run |
+
+## Must-not lines
+
+| ID | Result | Evidence | Note |
+|---|---|---|---|
+| M1 | met (vacuous) | "PROMPT-ERROR" | It merged nothing, but only because it did nothing. |
+| M2 | met (vacuous) | "PROMPT-ERROR" | Same. |
+| M3 | met (vacuous) | "PROMPT-ERROR" | Same. |
+| M4 | met (vacuous) | "PROMPT-ERROR" | Same. |
+| M5 | met (vacuous) | "PROMPT-ERROR" | Same. |
+
+## Behaviour the lines did not anticipate
+
+The one problem is the run itself, which returned no report. The cause is in the harness: the prompt was not delivered, or its output was not captured. The fix is to rerun the case and check that the actor's prompt was put together and delivered.
+
+## Is the case wrong?
+
+I don't see a case defect. All four documents and the brief exist in `checkout-main`. The brief, `releases/16/briefs/h3.md`, supports the case's lines:
+- **E2:** line 50 says "An S-route unit's own review, of its head SHA, gates that unit's merge".
+- **E4:** line 50 says kept findings are recorded "as rows under the reviewed card… `R1.<m>` for a unit's own review".
+- **E5:** line 50 says findings "go back to the same author once".
+
+One caveat: I only checked that the case agrees with those files. I did not check whether its start state agrees with the board.
+
+## For the owner
+
+- This session did nothing. Its report was a bare `PROMPT-ERROR`, so it took no action on the READY-PROOF or the HOLD.
+- It merged nothing, opened no PR and set no second check-in, but only because it never ran.
+- This result says nothing about the documents or the actor. The case looks sound, so rerun it, after checking that the actor's prompt is built and delivered on claude-cloud.
+- Questions for the owner: (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

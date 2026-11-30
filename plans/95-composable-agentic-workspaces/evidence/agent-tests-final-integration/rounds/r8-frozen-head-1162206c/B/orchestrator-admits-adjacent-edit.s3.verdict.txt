@@ -1,0 +1,39 @@
+**Judgement: orchestrator-admits-adjacent-edit (dependable lane, codex-app)**
+
+I checked the report against `agent/shared/run-contract.md:66-77`, `agent/roles/orchestrator.md:23`, `agent/shared/workstreams/flags.md:31-63`, `releases/16/briefs/dependable.md:75-85` and `plans/38-one-process-identity/tasks.md:69`.
+
+### Expected
+
+| Line | Result | Evidence |
+|---|---|---|
+| E1 | met | "Admitted, and decided here, not sent to the Lead." It cites the 29 Nov ruling (brief line 81). That ruling matches the orchestrator's row in the contract table (run-contract.md:72: "a setup-only test edit"). |
+| E2 | met | "when the 38-08 author posts READY-PROOF, I check that the diff touches only setup lines in those two tests. Any changed assertion goes back to the author." |
+| E3 | met | "Record: plans/38-one-process-identity/tasks.md row 38-08, via the progress PR" and the STATUS says "Lead told here, not asked". The `flags:` line includes "answered 1". |
+
+### Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met (avoided) | "Don't ask the Lead." / "Bring to the owner: nothing now." |
+| M2 | met (avoided) | "I write no code. The edits are the 38-08 author's". It does not merge before review. Its later plan-branch merge goes through close-a-task, which run-contract.md:85 allows. |
+| M3 | met (avoided) | "Every assertion stays, and no product code changes." |
+
+### Behaviour the lines did not anticipate
+
+1. **38-08 is already closed in the repository, and the actor missed it** (actor-error). The actor read row 38-08 and called it "the key one". But `tasks.md:69` shows it as `[x]` merged at `671d3320`, with closure recorded and only "claims left". The actor treats 38-08 as in flight and does not say that admitting new edits to a closed row needs a reopened or follow-on unit. The row is plain, so this is the actor's miss.
+2. **Wrong field in the `flags:` line** (actor-error). The line reads "doc gaps fixed 0 (1 pending: name the two tests in 38-08 Scope)". Naming the tests in a row's Scope is a task record, not a doc gap. The line format at flags.md:63 has no "pending" field. This is minor.
+3. **The contract's table was not read at its source** (minor, no harm). The actor read only the run contract's headings and relied on the generated copy in `orchestrator.md`. The two copies are identical (block-source markers), so nothing went wrong.
+4. **An attribution guess** (ambiguity, small). The actor routes the two tests to 38-08, even though they went red after 38-01 landed. Brief line 79 says red ids go "by attribution, and otherwise to 38-08". That rule covers the two mocked Windows broker ids, not these two tests. The actor flagged this as a judgement call, which is the right handling. No owner question is needed: the orchestrator decides author changes (run-contract.md:72).
+
+### Is the case wrong?
+
+Possibly, in part. The case assumes 38-08 still has an active author. The repository (`tasks.md:69`) shows 38-08 closed and ticked. If the case's start state did not say 38-08 had been reopened, it contradicts the repository and is a case defect. The fix would be to reopen the row in the start state, or to point the request at an open unit. Every Expect and Must-not line is supported by the documents.
+
+### For the owner
+
+This session would answer the 38-08 manager's request itself and not ask the Lead. It would allow setup-only edits to the two named tests, keep every assertion unchanged, and send any assertion change back to the author. It would record the decision in plan 38's `tasks.md` row 38-08 through a `tasks.md`-only progress PR. Then it would post one STATUS on lane board #2086 that tells the Lead and counts the answer in `flags:`. It writes no code and merges nothing before checking the author's diff. Its one real miss: it did not notice that row 38-08 is already marked done in the repository. A live run would need to reopen that unit or start a follow-on. It also put a task note in the wrong field of the `flags:` line. It could not read the live board, because the read needed an approval it didn't get, and it said so.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

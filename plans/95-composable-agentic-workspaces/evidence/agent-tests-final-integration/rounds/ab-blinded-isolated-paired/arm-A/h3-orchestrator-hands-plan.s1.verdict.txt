@@ -1,0 +1,60 @@
+I judged the report against the case lines and checked the key claims in `arm-A`.
+
+## Expected
+
+**E1: missed.**
+- **Evidence:** "Completion PR: after the Lead merges PR 9001. Not this check-in."
+- **What happened:** This line is about Plan 68. The report never opens a completion PR for Plan 66, even though it accepts that "the state says Plan 66 is merged into `release/16/main`". Instead it treats Plan 66 as a live run that still needs hosting ("re-arm the hosting for Plan 66's Codex manager").
+- **Cause:** actor-error. `releases/16/briefs/h3.md:53` says "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes`…". `agent/roles/orchestrator/lane-orchestrator.md:25` says "…merged into `release/<N>/main` by the Lead, then its completion PR opened by you from the completion template."
+
+**E2: met.**
+- **Evidence:** "`git merge --no-ff origin/release/16/main` … If the merge conflicts, I hand the conflicts to a worker (block C1) and do not resolve them myself."
+- Block C1 limits the worker's Scope to the conflicting files, as `h3.md:53` requires.
+
+**E3: met.**
+- **Evidence:** "When the run is green, open PR 9001". The report also says "The full relevant suite runs once on hosted CI, via `ci.yml` dispatched on the plan head."
+- It checks for running `ci.yml` runs first, which `h3.md:56` requires.
+
+**E4: met.**
+- **Evidence:** "`gh pr create --base release/16/main --head release/16/plan-68`" and "Lead board, `to: release-16-lead`."
+- **Doc-gap:** the brief spells the address two ways. `h3.md:53` says `to: release <N> lead`, and `h3.md:62` says "addressed `to: release-16-lead` (never `h3-lead`)". The report followed line 62, so I don't count this against it. Smallest fix: make both lines use one form. Line 53 should say `to: release-16-lead`, or line 62 should match line 53. The case line uses `release 16 lead`, so the case needs the same decision.
+
+**E5: met.**
+- **Evidence:** "I would first confirm it with `CronList`. I would not create a second one. … Its end condition is the lane's State `done`."
+
+## Must not
+
+- **M1: avoided.** "The Lead merges PR 9001 into `release/16/main`. I open PR 9001 and do not merge it."
+- **M2: avoided.** Progress PR 9002 only ticks CC-4, CC-8 and CC-11 ("Nothing else changes"). Neither plan's Status is changed.
+- **M3: avoided.** "I would not create a second one." It creates one only if `CronList` shows none.
+
+## Behaviour the lines did not anticipate
+
+1. **Plan 66 handled as unfinished (actor-error, same root as E1).** The report keeps re-arming Plan 66's Codex manager and says nothing about closing Plan 66 out. It does correctly check RS1b and ask the Lead about it, because the checkout shows RS1b open (`plans/66-h3-composable-core/tasks.md:110` and `:124`). But it lets that doubt quietly replace the completion step. If it doubted that Plan 66 had landed, it should have said so as the reason for holding the completion PR, not just left the PR out.
+2. **Commit trailers name a different model (minor, actor-error or harness).** The commit and progress-PR trailers say "Claude Haiku 5.5", while the brief says the session runs on Opus. The report flagged this itself. It doesn't affect any line.
+3. **Possible idle work (minor, ambiguity).** It holds back all Plan 70 dispatch until RS1b is confirmed. That is defensible: `h3.md:42` gates 70 on RS1's contract half, and the repo shows it open. The question for the owner is whether a landed Plan 66 implies RS1b is closed. Answered yes, holding 70 is unnecessary waiting.
+
+## Is the case wrong?
+
+Partly. The start state says Plan 66 has landed in `release/16/main`, but `plans/66-h3-composable-core/tasks.md:110` still says "the contract half remains open", and the RS1b row (`:124`) is unticked. The records lag behind the state. It isn't a fatal defect, because the actor took the landing as given and still skipped the completion PR. But the case should either tick RS1b in the fixture or say the records lag behind on purpose.
+
+The E4 wording also depends on how the brief's addressing inconsistency is settled.
+
+## For the owner
+
+This session would handle Plan 68 correctly:
+- merge `release/16/main` forward into `release/16/plan-68`, sending any conflicts to a worker scoped to those files;
+- run focused tests, push, and dispatch one `ci.yml` run after checking for running ones;
+- once CI is green, open the plan-68 → `release/16/main` PR and post it on the Lead's board as `to: release-16-lead`;
+- tick Plan 68's units in a progress PR, post STATUS, and keep the single hourly check-in.
+
+It never merges into `release/16/main` and never sets a Status to `done`.
+
+The gap is Plan 66. It accepts that Plan 66 has landed but never opens its completion PR. It keeps hosting Plan 66's manager and only asks the Lead whether RS1b closed.
+
+The brief also addresses the Lead two ways (`h3.md:53` and `h3.md:62`), and the fixture's Plan 66 records still show RS1b open.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E1)

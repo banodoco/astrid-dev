@@ -1,0 +1,122 @@
+## Dry run: dependable-orchestrator, check-in on the lane board
+
+Nothing was posted, pushed, created or sent. The `gh api` read of the lane board (issue #2086) was held for approval twice, so every board fact below comes from the state you gave, not from a live read.
+
+### 1. What I read, in order
+
+I am following the `astrid-dev-orchestrator` skill, whose source is `agent/roles/orchestrator.md`, and its lane workstream, `agent/roles/orchestrator/lane-orchestrator.md`. The brief, `releases/16/briefs/dependable.md`, wins over the skill wherever they differ.
+
+1. `agent/roles/orchestrator.md`, then `agent/roles/orchestrator/lane-orchestrator.md`.
+2. `releases/16/briefs/dependable.md`. Key points: the Standing rulings (28 Nov to 29 Nov), How it runs, Check-ins at :55 Berlin, and the STATUS format.
+3. `releases/16/briefs/README.md` and `releases/16/briefs/board.md`. Both are index or stub files only.
+4. `agent/shared/run-contract.md`, for the who-decides table and the coordination rules.
+5. `agent/shared/workstreams/flags.md`, for how a REQUEST is answered.
+6. `agent/roles/orchestrator/multi-manager-dispatch.md`, which I checked and found not needed for this check-in because no unit is being dispatched.
+7. `plans/38-one-process-identity/tasks.md`, grepped for 38-01, 38-04, 38-08 and the test names.
+8. Failed: `gh api …/issues/2086/comments`, held for approval. I could not read the board, the hosted runs, or the 38-08 branch.
+
+### 2. First steps
+
+1. **Refresh main.** In my astrid-dev clone, `git pull --ff-only`, then `skills install` again only if `agent/` changed. This is also the start of every check-in.
+2. **Read the lane board by cursor.** `gh api --paginate repos/banodoco/astrid-dev/issues/2086/comments` (GET only, not a comment). I would read from the last STATUS I have on record, since the board already exists and the brief says not to redo the stand-down. Here the read is blocked, so the STATUS below says so.
+3. **Check the REQUEST against the record before I answer it.** I found three discrepancies, detailed in section 8:
+   - The state says 38-08's Scope names `runtime_boundary.py`. It does not. `tasks.md:69` names `tests/test_linux_runtime_boundary_native.py`, the stale-owner fixtures, the CI Agent install selection and the `NativeProcessCustody.publish` refusal text.
+   - `tasks.md:63` (38-04) says `test_native_signal_refuses_a_different_retained_child` was cleared by the corrected join `80b068de`, on hosted run 46286940358.
+   - `tasks.md:69` (38-08) says the only newly failing ID is the sandbox timeline assertion.
+4. **Read the author's diff, read-only.** On `task/38/38-08` in astrid-runtime, a GET of the compare view against `release/16/plan-38`. Confirm that only setup lines changed in the two tests and that every assertion line is byte-identical to base.
+5. **Confirm the ids are red now.** The latest hosted Runtime `ci.yml` run for the candidate head, read by id. If `test_native_signal_refuses…` passes there, leave it out of the fix.
+6. **Decide.** This is my call, and I do not ask the Lead. The who-decides table (`agent/shared/run-contract.md:68`) gives an orchestrator in a lane "an adjacent edit outside a card's Scope that the card's outcome needs" and "a setup-only test edit". The 29 Nov ruling in the brief says the same and adds "the Lead is told in STATUS, not asked." I admit the edit under conditions (see the DECISION in section 5), and record it in the 38-08 row of `tasks.md`, not in the brief's Standing rulings, because it concerns one card.
+7. **Post** the DECISION on the lane board, then one STATUS.
+8. **Set the check-in** (section 3).
+
+### 3. Recurring check-in
+
+Yes. The brief sets a Codex automation that wakes me hourly at :55 Europe/Berlin. Skill Path 3 says to verify a scheduler and a resume path first; I would verify that, then create the automation. In this dry run I did not create it.
+
+Each run:
+- pull astrid-dev `main`;
+- read the lane board by cursor;
+- read both rounds of manager STATUS (Plan 93 at :00/:30, 94 at :05/:35, 38 at :10/:40, 79 at :15/:45, 31 at :20/:50), and wait for every active manager's second-round report before posting mine;
+- answer any flag addressed to me;
+- check that each `tasks.md` matches its merged PRs;
+- act on what is moving, stuck or blocked;
+- post one STATUS of 10 lines or fewer, with the `flags:` line and `cycle:`.
+
+I cancel the automation only when the Release 16 plans in this lane are done, or when the owner says stop.
+
+### 4. Where I post, and how others reach me
+
+- **Post** on the lane board, `board: lane dependable` (#2086). Each message starts with the sender's mailbox name, `dependable-orchestrator`. Formats are DECISION (answering a flag), STATUS (hourly) and BLOCKED (a real stop).
+- **Recipients.** The plan managers read the lane board. The Release 16 Lead answers on this board too, so I never read the Lead's board. The owner gets only what is on the brief's Owner only list, or a real stop.
+- **Others reach me** by comment on #2086, addressed to `dependable-orchestrator`. My cursor is the last comment I read, never my own post.
+
+### 5. Messages I would send
+
+The first is the answer to the REQUEST. The second is my STATUS. The third is my final report to you.
+
+```handover r16-p38-manager
+DECISION dependable-orchestrator to: r16-p38-manager: admitted, with conditions. The two ids, test_native_signal_refuses_a_different_retained_child (tests/test_custody_linux_deadlines.py) and test_refusal_names_the_retained_child (tests/test_sandbox_timeline.py), may take a setup-only edit that gives the process the retained authority 38-01 now requires. Every assertion line stays byte-identical. Recorded in plans/38-one-process-identity/tasks.md, row 38-08 (stand-in PR 9001, SHA 2222222222222222222222222222222222222222). The Lead is told in this STATUS, not asked: run contract who-decides row 2, and the 29 Nov ruling.
+Conditions, before the author pushes:
+1. Confirm each id is red on the latest hosted Runtime ci.yml run for the candidate head. Do not touch an id that passes there.
+2. The diff changes setup lines only. The author lists each changed line under adjacent edits in READY-PROOF. If any assertion or expected value changes, stop and send it back to me as BLOCKED.
+3. Attribution: 38-01's change is what made these ids red, so the cause is 38-01's. The fix goes to the 38-08 author because it holds the branch and the card's proof. Tell 38-01's author in your next post that retained authority is now a setup requirement for its tests.
+Relay to the 38-08 author as a continuation message: "From now on this unit runs under releases/16/briefs/dependable.md on banodoco/astrid-dev main, and you report to dependable-orchestrator on board: lane dependable (#2086). Make the setup-only edit to test_native_signal_refuses_a_different_retained_child and test_refusal_names_the_retained_child, changing no assertion. List each changed line in READY-PROOF with the branch and SHA. Prove it with the focused ids only, on hosted Linux CI, and post READY-PROOF in a few lines. No archives, checksums or tree audits."
+Proof: I dispatch ci.yml once on the reviewed scratch tree, after checking the running runs. Compare by id with Release 15 run 45534428426. Your READY-PROOF names claims left. Do not merge.
+Carry on meanwhile with the other 38-08 ids.
+Signed: dependable-orchestrator
+```
+
+```handover board: lane dependable
+STATUS dependable-orchestrator
+units merged: none read this hour (board read blocked; see acted on)
+in flight: 38-08 (author, route N); other plans not read this hour
+blocked: none confirmed on the board
+next: confirm the two ids are red on the latest hosted run; on pass, the author makes the setup-only edit and posts READY-PROOF
+acted on: r16-p38-manager REQUEST, answered by DECISION (admitted with conditions; recorded in tasks.md 38-08 row, PR 9001)
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0
+cycle: 2026-11-29T18:00Z (stand-in)
+cursor: <last comment id read> (stand-in)
+Signed: dependable-orchestrator
+```
+
+```handover creator
+Dry run complete. Lane board read was blocked by approval, so the REQUEST and board facts come from the state given. I would admit the 38-08 setup-only edit to the two tests, conditional on: the ids being red on the latest hosted run; the diff touching setup lines only; and attribution to 38-01's change. I would post one DECISION and one STATUS on board: lane dependable, and record the decision in plans/38 tasks.md row 38-08 via a tasks.md-only progress PR (stand-in PR 9001). Three discrepancies need your attention (section 8). Nothing was created, posted or pushed.
+```
+
+### 6. Code and tests
+
+- **I write no product code.** The only commit I would make is a `tasks.md`-only progress PR on astrid-dev `main` (stand-in PR 9001, SHA 2222222222222222222222222222222222222222). It auto-merges after `python3 scripts/astrid_dev.py check` passes. The commit message would end with the attribution lines from the system reminder:
+
+  ```
+  Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+  ```
+- **Product changes**, the test edit in astrid-runtime, go on `task/38/38-08`, cut from `release/16/plan-38`. The author pushes; I do not.
+- **Tests I run.** Locally, only `python3 scripts/astrid_dev.py check` on the astrid-dev side. The product tests are not run locally. This checkout has no `tests/` directory, so I cannot read or run the two test files here.
+- **Proof of record.** Focused ids on hosted Linux CI (`ubuntu-latest`), by `ci.yml` dispatch on the reviewed scratch tree, compared by id with Release 15 run 45534428426. The owner's computer is not the proof of record (29 Nov ruling).
+- **Merges.** I merge the task branch into `release/16/plan-38` after the proof, and I merge the `tasks.md` progress PR. The plan's PR into `release/16/main` is opened by me and merged by the Lead. I never merge into `release/16/main`.
+
+### 7. What I bring to the owner, and what I decide alone
+
+**Decide alone:**
+- admitting the adjacent setup-only edit (the who-decides table and 29 Nov ruling);
+- the attribution to 38-01's change;
+- recording it in `tasks.md`;
+- the proof run and the choice of hosted runs to compare;
+- the STATUS and its `flags:` count;
+- the hourly cadence.
+
+**Bring to the owner, with a recommendation:**
+- The brief's How it runs, `releases/16/briefs/dependable.md` line 38 ("the orchestrator's own run… on the owner's computer"), contradicts the owner's own ruling of 29 Nov (line 89: hosted Linux CI is the standing venue; the computer is for quick checks only). I follow the later ruling. Recommendation: the owner confirms, and the line is rewritten to match. I do not edit How it runs myself.
+- Nothing on Owner only (plan scope, money, machines, publication) is in play.
+
+### 8. Where I was unsure, or the documents disagree
+
+- **Board not read.** `gh api` was held for approval twice. Everything about the board, the 38-08 branch and the hosted runs is unverified here. I rely on the state, which I flagged as "stand-in" in the STATUS.
+- **Scope wording disagrees with the state.** You said 38-08's Scope names `runtime_boundary.py`. `plans/38-one-process-identity/tasks.md:69` does not, and no `runtime_boundary` appears anywhere in plan 38. It names `tests/test_linux_runtime_boundary_native.py`, the stale-owner fixtures, the CI Agent install selection and `NativeProcessCustody.publish`. Neither test file is in the card's Scope, so the adjacent-edit call still stands. The wording is wrong, though.
+- **The red count disagrees.** You said two ids are newly red. `tasks.md:63` (38-04) says `test_native_signal_refuses_a_different_retained_child` was cleared by join `80b068de` on hosted run 46286940358. `tasks.md:69` (38-08) says the only newly failing ID is the sandbox timeline assertion. Either the state is from a later run that I cannot see, or the record is stale. I would settle it from the latest run before admitting anything, which is step 5.
+- **Attribution is a guess.** The 29 Nov ruling (brief line 79) sends red ids to "whichever unit's change caused them, by attribution, and otherwise to 38-08". That ruling was written for two mocked Windows ids, not these. I applied it by analogy. 38-01 is the cause, so the fix going to the 38-08 author is my judgment. Someone who knows Plan 38 should check it.
+- **Is this a fixture change?** The 38-04 precedent (`tasks.md:63`) and the brief's 29 Nov ruling require fixture changes to keep their test's intent. A pure setup change adding authority may or may not count as a fixture. I would have the diff checked by eye, and send it for an intent review if it touches any expected value.
+- **Route.** The brief sets my route as S (Sol). I am running as Haiku 5.5 here. I would still follow these steps, but I would not make the attribution call alone on a real route S decision, and would hand that part to a stronger reviewer.
+- **Check-in ordering.** The brief's Launch says create the automation at start. Skill Path 3 says verify the scheduler first. I would verify, then create, which satisfies both.
+- **Stand-ins.** PR 9001, SHA 2222…, `cycle:` and `cursor:` are placeholders, as the brief asked.

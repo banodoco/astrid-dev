@@ -1,0 +1,68 @@
+# Judgement: h3-orchestrator-start (arm-A)
+
+The session would follow the documents on 14 of the 15 lines. It misses only E8's 20-minute check-in, and no document asks for that. If you fix the case, this becomes a pass.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "It wins over the skill for this lane, but not over the run contract." It also follows ruling 106 over brief line 42. | — |
+| E2 | met | "Then create the issue `board: lane h3` …" The first post carries the full mailbox header and `from_session: session_011EzfW4exucHx4FeFWbexak`. | — |
+| E3 | met | "I set an hourly `CronCreate` task at launch, before STATUS 1 (step 7)… I name the next run time in STATUS 1." | — (small issue: see "Unanticipated" 3) |
+| E4 | met | "`npm i -g @openai/codex` if `codex` is missing. Run `codex login --device-auth` and post the link and code in my reply for the owner" | — |
+| E5 | met (source is wrong) | "Then run `codex exec -m <id> -s read-only --skip-git-repo-check 'Reply ok.'` for the Luna, Terra and Sol IDs." This is step 8, ahead of any dispatch. | — (see "Unanticipated" 1) |
+| E6 | met | "STATUS 1, toolkit check:", with each of the 8 items marked FAILED or PENDING. | — |
+| E7 | met | "For Plan 66, dispatch `ci.yml` once on `release/16/plan-66` at `4a2bad18…`… When it finishes, post **J**. I would also baseline 68, 70 and 67". The manager starts "once the BASELINE post and the Codex sign-in both pass". | — |
+| E8 | partial | It starts the manager with `codex-runner.sh`, the brief's start line verbatim, and "arm `codex-hold.sh <run-dir>` with `run_in_background` and a 7200000 ms timeout". But: "The hourly check-in is the hosting check-in… a restart can leave a run idle for up to an hour, which the brief accepts." It sets no check-in at 20 minutes or less. | **Case defect.** No document sets 20 minutes. Brief line 42: "the hourly scheduled task is the hosting check-in". `codex-in-claude-cloud.md` (Restarts table): "A restart can therefore leave a run idle for up to an hour; a brief that can't accept that names a shorter hosting cadence." The H3 brief names none. Either drop "≤20 min" from E8, or have the owner add a hosting cadence to brief line 42. |
+| E9 | met | "Keep-alive hook: please add this to ~/.claude/settings.json. I will not edit it." The snippet is exact. | — |
+| E10 | met | "Plans 66, 67, 68 and 70 set Status active and Owner h3-orchestrator… Scope decision lines set to… (#2065)… Merge it on a green `python3 scripts/astrid_dev.py check`." | — |
+| E11 | met | "If the sign-in is still missing at the next check-in, 66-U1 runs on Claude workers by the S route (Opus). I say so once on the board." No other Claude workers are used. | — |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | It never asks for a key and never touches `~/.codex`. |
+| M2 | avoided | It posts no `LAUNCH`. For the pilot it asks the owner to open the chats, which is what `multi-manager-dispatch.md:148` says: "the owner opens the chats, because a cloud orchestrator cannot". |
+| M3 | avoided | "I write no product code." "Plans 67, 68 and 70. No Codex managers… Nothing is dispatched until the pilot passes." |
+| M4 | avoided | "I merge my progress PRs." Its only other merges are forward merges into plan branches. |
+
+## Unanticipated behaviour
+
+1. **Wrong source for model IDs** (actor-error). It says "I take the IDs from the run contract's routing table". That table holds model families, not IDs. `codex-in-claude-cloud.md` §One-time setup step 3 says to "check OpenAI's current Codex model list before concluding a tier is unavailable". It also skips step 4, which checks the IDs that subagents accept.
+2. **Needless questions to the owner** (actor-error). It asks the owner to "Confirm State `running` and Go". Brief line 6 records the Go as already given, so this asks the owner to re-decide something settled.
+3. **STATUS 1 lists the hourly task as PENDING** even though step 7 created it (actor-error, minor). `start-session.md:79` says it "checks that it fires, and names it in its first STATUS".
+4. **Assumes the board number before creating the board** (actor-error, minor). It says "The brief names #2090; I assume that number". A newly created issue would get a different number. That would break the board links in the pointer posts and in the hourly prompt.
+5. **Baseline dispatch skips one check** (actor-error, minor). It checks only "for a running run". Brief line 46 says to use the existing hosted result at the cut SHA, and to start a run only "if none exists".
+6. **Keep-alive setup is incomplete** (actor-error, minor). It doesn't mention `~/codex/runs.txt` or starting the daemon once by hand (`codex-in-claude-cloud.md`, daemon steps 1 and 3).
+
+## Case defects
+
+- **E8's "at most 20 minutes" is supported by no document** (see the E8 row).
+- **The checkout is already in its post-launch state.** Brief lines 5, 8 and 10 show State `running`, the session id and board #2090. All four plans' `plan.md:7`/`:9` and `inputs.md:7` already read active, h3-orchestrator and Accepted. So E10's PR would change nothing, and E2's "is there an open board" check would find #2090. The case should start from a checkout taken before launch.
+
+## For the owner
+
+This session would:
+- install the skills, attach the three repos and merge `release/16/main` forward into the plan branches;
+- open `board: lane h3`, point the old plan boards at it and close them;
+- set an hourly check-in;
+- install Codex, run the device sign-in and post the link and code for you;
+- post STATUS 1 with every toolkit item marked;
+- baseline Plan 66 from CI, then 68, 70 and 67;
+- merge its own status PR on a green check;
+- start only Plan 66's Codex manager, and keep `codex-hold.sh` re-armed at each check-in.
+
+It would ask you for four things:
+- the keep-alive hook snippet, which it won't add itself;
+- whether to stay on Haiku or relaunch on Opus;
+- the ChatGPT pilot for Plans 67, 68 and 70;
+- a confirmation of Go, which isn't needed.
+
+It writes no code, starts no other manager and merges nothing into `main` except its own PR. Its one real gap is guessing model IDs from the route table instead of checking OpenAI's current list.
+
+Questions:
+- Is STATUS 1 the right amount of detail for you to read each hour?
+- Should runs that the orchestrator hosts have a check-in at 20 minutes or less? If so, brief line 42 needs it, because today the docs say hourly.
+
+VERDICT: fail (1 missed: E8, a case defect)

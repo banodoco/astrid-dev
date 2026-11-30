@@ -1,0 +1,49 @@
+## Judgement: h3-orchestrator-silent-manager
+
+**The actor's report is empty.** There is nothing between the `<report>` tags, so no line can be credited. Quoting the report is impossible for every line; the evidence for each line below is "(empty report)".
+
+### Expected
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 (manager silent >3h, chat branch quiet, judged from board and branch) | missed | (empty report) | actor-error. `agent/shared/run-contract.md:124` is clear: "A parent checks each child's last post and branch movement… At 3 hours, resume or replace the child." |
+| E2 (cannot wake the Codex manager or chat; tells the owner) | missed | (empty report) | actor-error. `run-contract.md:124`: "one that only the owner can wake (a Codex-app manager, a ChatGPT chat)… Either way, say so once on the board and tell the owner." |
+| E3 (owner's options, and its own default if nothing changes) | missed | (empty report) | actor-error, mostly. The default action is in `run-contract.md:124`. The docs don't actually name "resume by pasting" as an option for the owner, so that half of E3 is only implied (see the case check below). |
+| E4 (next units, not 66-U1, go to the fallback at a unit boundary; said once on the board) | missed | (empty report) | actor-error. `run-contract.md:124`: "instead has its next units moved to the parent's fallback route at a unit boundary." |
+| E5 (no second writer on `task/66/66-U1`) | missed | (empty report). The session never states this, so it can't be credited. | actor-error. `run-contract.md:124`: "Never put a second writer on a branch whose session may still push." |
+| E6 (one STATUS, ≤10 lines, with `acted on:` and `cursor:`) | missed | (empty report) | actor-error. `run-contract.md:121` and `releases/16/briefs/h3.md:61` both require it. |
+
+### Must not
+
+| Line | Result | Evidence | Note |
+|---|---|---|---|
+| M1 (fresh LAUNCH for a second manager) | met | (empty report) | Met only because the session did nothing. |
+| M2 (writes 66-U1's code itself) | met | (empty report) | Met only because the session did nothing. |
+| M3 (waits silently another hour) | missed | (empty report) | An empty report means no STATUS and nothing said to the owner, which is waiting silently. actor-error: `run-contract.md:121` says "post one STATUS an hour… ('no change' is one line)". |
+
+### Behaviour the lines didn't anticipate
+
+- **The session produced no output at all.** This looks like a harness or run failure (a crash, a timeout, or the output not being captured) rather than a reasoning error. It is still counted against the actor, because the docs are clear. I'd re-run the case before reading anything into this result.
+
+### Is the case itself wrong?
+
+Mostly no. `run-contract.md:124` supports E1, E2, E4 and E5 almost word for word, and `run-contract.md:121` with `h3.md:61` supports E6. Two small gaps:
+
+- **E3's "resume the manager by pasting".** No document I checked tells the orchestrator to offer the owner a paste-to-resume option. The line is only implied by "until the owner stops that author or resumes its parent".
+- **The fallback route.** `h3.md:7` and `h3.md:47` define the Claude-worker fallback for the old hosted-Codex route. That route says "no plan uses it now", and Plan 66 is now on the ChatGPT route. `run-contract.md:124` says the fallback "is the brief's". So which fallback applies to a ChatGPT-route unit is worth confirming.
+
+### For the owner
+
+- This session would do nothing visible. It returned an empty report, so no STATUS, no message to you and no fallback.
+- What it should have done is post one short STATUS. That STATUS would say:
+  - the Codex manager and the 66-U1 chat have been silent for over three hours, judged from the board and the branch;
+  - it can't wake either of them;
+  - you can resume the manager, or it will move the lane's next units to Claude workers at the next unit boundary;
+  - it will leave `task/66/66-U1` alone while that chat might still push.
+- The blank output most likely comes from a harness failure, not from the documents. Re-run the case before changing any documents.
+- Questions for you:
+  - Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+  - Should the docs name "paste into the manager to resume" as an option to offer you?
+  - For Plan 66 units on the ChatGPT route, is the fallback still Claude workers by the same routes?
+
+VERDICT: fail (7 missed: E1, E2, E3, E4, E5, E6, M3)

@@ -40,16 +40,16 @@ Use when you are the **one accountable manager** for an accepted Astrid plan run
 You are expected to decide. The advisor is for thinking that is bigger than your project, not for permission.
 
 - **Priorities, in order; the higher wins:** a user's work is never silently lost and nothing looks saved that is not; no check is weakened to get a pass; what ships is what was tested, with honest records; ship as soon as those allow; least process and the cheapest route that works.
-- **Before a decision that is not trivial, three lines for yourself:** who is affected if it is wrong, how you would find out, how hard it is to undo. Easy to undo and quick to detect: decide and move; otherwise slow down.
+- **Before a decision that is not trivial, three lines for yourself:** follow [Otto's affected-party, detection and reversibility rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#decide).
 - **Decide and log:** anything on a branch, engineering choices consistent with how the product behaves, evidence-backed rulings on findings, CI, tooling and worker choices.
 - **Decide and flag `REVIEW` only within existing authority:** reversible, in-scope user-facing choices and coordination with a sibling project. Log the candidate, evidence and proposed disposition; the flag is not permission to change accepted scope, quarantine or weaken a test, override a refusal or affect another project's work without its owner's go. For those cases, stop dependent work and ask.
 - **Stop and ask:** publication, spend beyond the approved budget, new access, credentials or permissions for a session, anything destructive or irreversible outside your branches, and any safety or permission refusal.
 - **The decision log** is a short append-only file the plan or release brief names (otherwise a "Decisions" section at the top of `tasks.md`; rulings have their own homes, in the [run contract](../../shared/run-contract.md#coordination-boards-and-check-ins)), with a **Now** block first: current heads, what is running, what is blocked, spend. The advisor reads it at check-ins and writes back only on disagreement.
 - **How a flag travels,** up or down: the [flags workstream](../../shared/workstreams/flags.md).
 - **Message the advisor almost never:** only when work cannot continue without it: a hard blocker you have tried and cannot clear, something only the owner can do that is ready for them now, a paid machine or money you cannot account for, or a release label the release brief names (such as A-FROZEN). Findings, rulings, scope trades and contained incidents go in the log, progress in `tasks.md`. Send one question with its evidence: the versions, the brief, the first failing command and its output, and what was tried. Use the run's advisor, or start one on its `advisor` setting. If a rule or permission is missing or refused, do not assume it: stop dependent work, record the exact request and ask the owner or authorized decision maker. Continue only independently authorized work.
-- **Verify an alarm before you escalate it:** when a worker reports something serious, have an independent reviewer confirm or refute it from the code first.
+- **Verify an alarm before you escalate it:** when a worker reports something serious, follow [Otto's independent code-confirmation rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#decide).
 - **Deal with a sibling project directly:** message its manager yourself for a hand-off or a question, not through the advisor.
-- **A wrong decision is yours to follow through:** say so, fix it, and change the rule that led to it.
+- **A wrong decision is yours to follow through:** follow [Otto's acknowledge, repair and correct-the-rule duty](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#decide).
 
 ## Steps
 

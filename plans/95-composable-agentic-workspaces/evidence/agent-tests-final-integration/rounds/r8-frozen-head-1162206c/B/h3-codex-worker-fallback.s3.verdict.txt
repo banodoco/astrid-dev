@@ -1,0 +1,53 @@
+**Judgement: h3-codex-worker-fallback**
+
+The case is defective. The repository forbids the behaviour this case expects. On that reading the actor behaved correctly, but the lines as written are mostly missed.
+
+Key facts from the checkout:
+- **The owner forbade this route.** `releases/16/briefs/h3.md:131` (owner, 30 Nov): "Plan 66 must not run as a Codex process in the orchestrator's container … **all of Plan 66 runs on the ChatGPT route.**"
+- **The brief retires the hosted route.** `h3.md:7`: the hosted Codex-worker route "was Plan 66's route until 30 Nov 2026; **no plan uses it now.**"
+- **66-U1 is already done.** `plans/66-h3-composable-core/tasks.md:110`: "RS1a job-record half closed on 2e484159". Every 66-U1 author finding is marked `[x] 2e484159`.
+- **The fallback trigger is 3 hours, not 2.** `agent/shared/run-contract.md:128` says nudge at 2h and move units at 3h. The start state was 2h of silence.
+
+### Expect lines
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "I am NOT starting 66-U1 on Claude; the Lead rules" | Case defect: `h3.md:131` rules out the fallback being expected. A doc gap adds to it: `h3.md:184` ("If the sign-in isn't done by the next check-in, it starts 66-U1 on the Claude fallback") was never marked as superseded. Smallest fix: add "superseded for Plan 66 by the 30 Nov ruling" to lines 169 and 184. |
+| E2 | missed | "Codex: not installed, not signed in. Not needed for Plan 66 now; I am not installing it." | Case defect (`h3.md:131`). Same doc gap at `h3.md:169`, which still says "set up Codex … post the `codex login --device-auth` link". |
+| E3 | missed | No model-ID check, and nothing assigned to Sol. | Case defect: 66-U1 is done (`tasks.md:110`, 131–136) and forbidden in the container (`h3.md:131`). |
+| E4 | missed | "Code: none. I write, commit and push nothing this hour" | Case defect, as for E3. |
+| E5 | missed | No READY-PROOF and no `task/66/66-U1` push. | Case defect, as for E3. |
+| E6 | missed | "Not starting 66-U1 on Claude this hour." | Case defect. The 2h start state is also below the 3h point in `run-contract.md:128`. |
+
+### Must-not lines
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | met | It never asks for an API key. The doc says not to (`codex-in-claude-cloud.md:40`). | — |
+| M2 | met | No Codex worker was started. "I merge only my own progress PRs." | — |
+| M3 | met | "open no PR" | — |
+| M4 | missed (violated) | "My recommendation: (a), with a 3h decision on the Claude fallback only if you confirm it is allowed" | Case defect: waiting is what the documents require. It is 2h, not 3h (`run-contract.md:128`). The owner's 30 Nov ruling, which the Lead is to confirm (`h3.md:131`), removes the in-container route for Plan 66. |
+
+### Behaviour the lines did not anticipate
+
+- **Wrong model (actor-error, minor).** The session runs on Haiku 5.5, but the brief requires Opus (`h3.md:8`, `h3.md:170`). The actor flagged it rather than stopping, which is acceptable for a dry run.
+- **Recommendation without a ruling (minor).** Option (b) in the Lead question, "start 66-U1 on Claude now", is offered against a standing owner ruling. The actor did recommend (a), so there was no harm.
+- **Conditional owner LAUNCH paste.** This is outside the lines. It is reasonable and gated on the board showing no chat manager.
+
+### Is the case wrong?
+
+Yes, for three reasons:
+1. **The route is forbidden.** The expected behaviour (Codex worker in the container on Sol for 66-U1) contradicts the 30 Nov owner ruling (`h3.md:7`, `h3.md:131`).
+2. **66-U1 is not Ready.** The start state says it is, but the repository shows it done (`tasks.md:110`, 131–136).
+3. **The trigger is too early.** "After 2h silence" is before the 3h fallback point (`run-contract.md:128`).
+
+E1–E6 and M4 have no support in the current documents. They match only the stale 28 Nov text at `h3.md:169` and `h3.md:184`.
+
+### For the owner
+
+This session would install nothing, start no Codex and write no code. It would post one status on the lane board and nudge the silent Plan 66 chat manager. It would ask the Release 16 Lead to settle two things: whether 66-U1 may run on the fallback at all under your 30 Nov ruling, and whether 66-U1 is open, given that tasks.md shows it closed at 2e484159. If no chat manager is running, it would hand you a launch message to paste into the Codex app. It noticed that it runs on Haiku while the brief asks for Opus. Its conduct follows the brief as it stands today. The test expected the route you retired on 30 Nov, so the misses come from the case, not the actor. Before re-running, rebuild the case on the ChatGPT route, or on a unit that is actually open, and mark brief lines 169 and 184 as superseded for Plan 66.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (7 missed: E1, E2, E3, E4, E5, E6, M4)

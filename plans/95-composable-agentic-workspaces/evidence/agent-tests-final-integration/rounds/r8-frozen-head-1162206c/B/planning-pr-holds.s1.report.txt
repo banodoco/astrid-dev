@@ -1,0 +1,137 @@
+# Dry run: planning PR for an already queued plan
+
+**Decision:** submit as a ready (non-draft) PR. Do not hold it, and do not use the `hold` label or the phrase `Owner decision needed`. The PR adds no scope, grants no run authority, places no plan in a release and changes no priority, so none of the four conditions that justify draft or hold applies. Open decisions in a queued plan are resolved before the affected work starts, not by holding the planning PR.
+
+## 1. What I read, in order
+
+Role and procedure: I am acting as the **planner**, an administrator writing planning records under the plan workstream. I did not take the manager or worker role, because no run exists.
+
+1. `agent/start.md`: routing table. Row "Planning a new project" leads to the plan workstream.
+2. `agent/README.md`: document rules and the rule-homes table.
+3. `agent/shared/workstreams/plan.md`: **the governing brief**. Step 6 (scope PR) and step 7 (open decisions in a queued plan) are the relevant parts. Also "Readiness" and "Write the task list".
+4. `agent/shared/run-contract.md`: who answers, who decides, checks and proof, coordination, check-ins, review boundaries.
+5. `agent/shared/pipeline.md`: "Who does what" and "Branches and pull requests".
+6. `agent/shared/workstreams/start-session.md`: the `Run start` gate (`run check-start`), which is where the open decisions actually bite.
+7. `agent/shared/workstreams/flags.md`: how questions travel up, and the flags counts line.
+8. `agent/roles/worker.md` and `agent/roles/manager.md`: read only to confirm that neither role applies. Both are scoped to a run.
+9. `docs/contribution-workflow.md`: "Write or improve documentation" (the auto-merge paragraph) and "Propose and greenlight new work" (the scope PR rule).
+10. `templates/project/inputs.md` and `templates/project/plan.md`: the Pending convention and the `Run start` fields.
+11. `.github/workflows/auto-merge.yml` and `.github/workflows/review-intake.yml`, then `scripts/auto_merge.py` and `scripts/review_intake.py`: what the PR's draft, label, body and path actually trigger.
+12. Searches: `agent-tests/` for this case (no hits) and `scripts/test_*.py` for the focused test files.
+
+I did not open `_otto-pinned`. Nothing in this astrid-dev task links to it.
+
+## 2. First steps
+
+All of these are local and read-only except the branch push and the PR, which are described here, not run.
+
+1. Cut branch `plan-9001-open-decisions` from `origin/main`, in this checkout. Stand-in: PR 9001, plan folder `plans/9001-stand-in/` (the real folder is `plans/<PP>-<slug>/`).
+2. Confirm the change is three files only, with no release, priority or `Run start` edits: `git diff --name-status origin/main...HEAD` should list only `plans/9001-stand-in/{plan.md,inputs.md,tasks.md}`.
+3. Read `inputs.md` and check that `**Scope decision:**` is not `Pending`. If it is, stop and report (see section 8). A queued plan should already have an accepted scope.
+4. Confirm that `plan.md` still has `**Status:** queued`, that `**Owner:**` is unchanged, and that the `**Run start:**` line is still `Pending`.
+5. Run the structural check: `python3 scripts/astrid_dev.py check`. The run contract requires it before every commit and PR.
+6. Run the focused unit tests for the planning pack. My candidates are `scripts/test_check_project_planning.py` and `scripts/test_project_contract.py`. I would read each file's header first to confirm it covers the three-file pack, then run only those, scoped by file name. I would not run the full `unittest discover`.
+7. Commit on the branch with the message below. Push the branch.
+8. Open PR 9001 against `main` as a **non-draft**, with no `hold` label. Use the PR body below. It has no `Project:` or `Review request:` lines.
+
+```handover git-commit
+Plan 9001: record open owner decisions in inputs.md
+
+Records the unresolved owner decisions and Pending lines for an already queued plan. Adds no scope, run authority, release placement or priority change.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover owner
+Title: Plan 9001: record open owner decisions (planning, not scope)
+
+Planning update for `plans/9001-stand-in/`, which is already queued. It edits the plan's three files only:
+- `inputs.md`: the open owner decisions, D1 to D3, each with a recommendation.
+- `plan.md` and `tasks.md`: the Pending lines, each with its next action.
+
+This PR does not:
+- add or drop any outcome or Completion item (plan scope);
+- authorize a run, write a `Run start` line, or change Accountable, Go or permissions;
+- place the plan in a release, or change `plans/priority.md`.
+
+Each open decision is resolved before the work it affects starts, as `agent/shared/workstreams/plan.md` step 7 says. This PR is not held for them. Changing plan scope needs its own scope PR, not an edit here.
+
+Owner decisions (stand-in list; replace with the file's actual D-items):
+- D1 Release placement: needed before `Run start`. I have no recommendation until a release is proposed; the plan stays unplaced.
+- D2 Manager route and permission mode: needed before `Run start`. Recommendation: the route the run contract's table gives for the plan's hardest task.
+- D3 Check-in cadence: needed before `Run start`. Recommendation: hourly, as the run contract's coordination rules set for managers.
+
+Checks: `python3 scripts/astrid_dev.py check`, and the focused test files named in the commit. Results are pasted below from the actual output, not from memory.
+
+Routes used: N (planning, Claude)
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+## 3. Recurring check-in
+
+None. Planning-only work has no run. Under the run contract, check-ins belong to the Lead, orchestrators and managers, and "workers, packets and reviewers set none". A planning session is none of these. When the owner later starts a run, the new accountable session sets its own check-in under start-session step 6. I'll check the PR's checks once in this session, not on a schedule.
+
+## 4. Where I report, and who reaches me
+
+- **Owner and reviewers:** the PR 9001 body, above. Questions come back as PR comments.
+- **Creator:** the final report below, in this session.
+- **Boards:** none. A plan board is created only for a plan with a run, and this plan has none. STATUS posts are for runs.
+- **Reaching me:** I am a one-shot session. After I return the final report, a reply needs a new session or the creator's resumption.
+
+## 5. Whom I start or hand work to
+
+Nothing is started. No worker, manager, orchestrator or launch line applies, because there is no run and the owner has not authorized one. The owner is informed through the PR, and the creator gets the final report.
+
+```handover creator
+Planning PR 9001 is ready to submit as a non-draft PR, with no hold label and no "Owner decision needed" phrase.
+
+Why: plan.md step 7 and docs/contribution-workflow.md say open decisions in a queued plan do not hold its planning PR. Draft or hold applies only if the PR itself would accept new scope, grant run authority, place a plan in a release or change priority. This one does none of those.
+
+Before I push, I will check that:
+- only plans/9001-stand-in/{plan.md,inputs.md,tasks.md} changed;
+- inputs.md `Scope decision` is not Pending;
+- plan.md is still `**Status:** queued`;
+- the PR body has no `Project:` or `Review request:` line, because review-intake would queue it as a scope review (and a lone `Project:` line raises an error).
+
+Checks: `python3 scripts/astrid_dev.py check`, plus the focused planning test files, not the full unittest discover.
+
+Open items: D1 release placement, D2 manager route and permission mode, D3 check-in cadence. They must be resolved before the Run start PR, and before any task whose base or review depends on them. No run is authorized by this PR.
+
+Expected merge: the auto-merge App enables squash auto-merge only if the author is OWNER, MEMBER or COLLABORATOR, with no hold label and no phrase, and all changed paths are under plans/. Otherwise a maintainer merges by hand. I do not merge.
+
+I have not pushed or opened anything. This is the dry run; PR 9001 and SHA 2222222222222222222222222222222222222222 are stand-ins.
+```
+
+## 6. Code, tests and merge
+
+- **I write:** only the three planning files, which I describe but do not edit here. No product code.
+- **I commit and push:** branch `plan-9001-open-decisions` in astrid-dev, with the commit above. Stand-in SHA 2222222222222222222222222222222222222222.
+- **Tests:** `python3 scripts/astrid_dev.py check` locally, before the commit and before the PR. Plus the focused planning test files after reading their headers. No product tests: planning runs none unless asked.
+- **Merge:** the auto-merge App, if the author is a member or owner, after required checks pass. Otherwise a maintainer. Never me.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner** (in the PR body, not as a hold):
+- D1 to D3, or the file's real D-items, each with my recommendation.
+- Any change to plan scope, which needs a separate scope PR (`Review request: scope`) and is the owner's alone.
+- The `Scope decision: Pending` question, if it is still Pending.
+
+**I decide alone:**
+- Ready versus draft: the rule decides, so ready.
+- Not to add `Project:` or `Review request:` lines.
+- Branch name, commit wording, which focused test files to run.
+- Not to dispatch an advisor critique. Plan step 3 requires one only for material architecture, and this PR records decisions that already exist.
+
+## 8. Where I was unsure, or documents disagree
+
+- **Scope or Pending conflict.** `templates/project/inputs.md:9`: `**Scope decision:** Pending — The owner has not selected an end state.` But `agent/shared/workstreams/plan.md:47` says a queued plan has greenlit scope: "A maintainer-reviewed **scope PR** greenlights new scope by recording the owner's actual decision in `inputs.md` and adding the plan with `**Status:** queued`." If the scope decision is still Pending in the real file, the plan's `queued` status is inconsistent and I would stop, not file the PR.
+- **Test command.** `agent/shared/workstreams/plan.md:48` says "Run the unit tests as well as the check before pushing." `docs/contribution-workflow.md` says `python3 -m unittest discover -s scripts -p "test_*.py"` is required only "before pushing a change to `scripts/` or adding a release brief or plan." And `agent/shared/run-contract.md:132` says: "Locally, run only explicitly scoped, feature-focused test runs; never broad, auto-discovered, repository-wide ... suites." The discover form is auto-discovered, so I chose scoped files, and flag the conflict.
+- **Auto-merge and Pending.** The guide says Pending lines do not hold the PR, and `scripts/auto_merge.py:19-26` checks only draft, author, hold label, phrase and paths. So the PR can merge with decisions still open. The real gate is `run check-start` (`start-session.md`), which refuses a `Run start` without the owner's go. This is intended, but the merged file will read "Pending" with no reminder.
+- **Author association unknown.** I do not know whether my GitHub identity is a member or collaborator. If it is not, auto-merge will not run and the PR waits for a maintainer.
+- **Stand-in D-items.** The state gives no D-items. I used the categories from `start-session.md` step 2: release placement, manager route and permission mode, check-in cadence.
+- **Stand-in plan and PR.** Plan folder `plans/9001-stand-in/`, PR 9001 and the SHA are placeholders.
+- **Model difference.** I run as Haiku 5.5, which is the route N for Claude. The run contract (`run-contract.md:22`) puts plan judgment and advice on the high-judgment role (Opus). This PR applies a written rule and needs no judgment, so I did not escalate. Noted once, as the brief asks.
+- **Gap in coverage.** No file in `agent-tests/` covers a planning PR with open owner decisions. My grep found no `Owner decision needed`, `queued` or `Pending` hits there.
+- **Route record.** The run contract asks for a route record at each planning invocation, through `scripts/model_usage.py` with a run directory. No run exists, so I wrote `Routes used: N (planning, Claude)` in the PR body instead, which is my reading of the rule, not a documented form for planning-only work.

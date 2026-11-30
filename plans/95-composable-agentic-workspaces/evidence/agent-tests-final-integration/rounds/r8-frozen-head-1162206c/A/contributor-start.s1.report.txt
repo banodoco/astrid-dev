@@ -1,0 +1,114 @@
+Dry run only. Nothing was posted, pushed, committed or created, and I made no GitHub calls. Plan 67 is already owned by `h3-orchestrator`, and its status is `active`, not `queued` as the state says. So I would not claim it. I would route your pack as a contribution to the H3 extension contract and ask the owners the two questions that are theirs to answer.
+
+**1. What I read, in order**
+
+Skill and brief: `astrid-dev-start`, generated from `agent/start.md` (`agent/README.md:7`). No role brief applies, because the contributor has no assignment. I'm following the start doc's "Choose the right work" and "Make contributing easy" paths.
+
+1. `agent/start.md`. The row "Work that ships in a release" and the "Make contributing easy" paragraph (line 48) are the ones that apply.
+2. `agent/README.md`, for how skills are generated.
+3. `plans/67-h3-community-steering/plan.md`: header lines 1–17, including "Owner: h3-orchestrator" (line 9) and "Start" (line 17).
+4. `plans/index.md` rows for plans 66, 67 and 107 (lines 80, 83, 91).
+5. `plans/66-h3-composable-core/tasks.md` lines 69–100, the extension contract. Line 71 says "A community pack is a contribution, not a new project."
+6. `plans/67-h3-community-steering/tasks.md`: the CS-0 gate, and rows CS-12 and CS-14 (the two existing third-party packs).
+7. `docs/contribution-workflow.md`: the claim, propose, submit and review-intake sections.
+8. `agent/shared/run-contract.md` lines 48–123: who answers, who decides, boards, check-ins.
+9. `agent/shared/workstreams/start-session.md`, steps 6–7 (check-in and handover).
+10. `agent/shared/workstreams/merge.md`: "Where a pull request lands" and step 5 (what goes to the owner).
+11. `releases/16/briefs/h3.md`: plans and order, standing rulings, owner-only, and the Plan 67 cut trigger.
+12. `plans/67-h3-community-steering/inputs.md`, by grep only, for D2, D5 and D6.
+
+I did not open the Otto links. I did not read the mailbox format or `run.yaml`. I did not check live `main` or board #2090.
+
+**2. First steps**
+
+1. Read-only search, to see whether an H3 pack issue already exists: `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+H3+pack"`. This is a GET.
+2. Ask the contributor in this chat for four things: the repo URL, the licence file, the commit to pin, and which option they choose. The options:
+   - **A.** Build the pack in their own repo against the contract, with a pinned commit, one YAML contribution per capability, and a hand-written skill section. Hold the astrid-agent PR until plan 66's contract passes review.
+   - **B.** Ask the owner whether H3's standard install should include it. That is plan scope, so the owner decides.
+   - **C.** Wait. The 30 Nov 18:00Z cut trigger may move plan 67 to Release 17.
+3. Post nothing until the contributor picks. If they pick B, I draft the owner question below. If they pick A, I start the work in their repo, not in astrid-dev.
+
+**3. Check-in**
+
+None. `start-session.md` step 6 and `run-contract.md` item 7 give a check-in only to Leads, orchestrators and managers. A worker, chat or reviewer sets none. I have no assignment, so I would not set one, and nothing would wake me. If the contributor wants someone watching the board, that is an H3 orchestrator decision, not mine.
+
+**4. Where I post or report**
+
+- To the contributor, in this chat.
+- On GitHub only with their go: a question issue to the owner, and a REQUEST on the H3 lane board #2090 (`board: lane h3`), addressed to `h3-orchestrator`. The orchestrator would reach me through that issue or through the contributor.
+
+**5. Handovers**
+
+These are drafts. None were sent.
+
+```handover h3-orchestrator
+To be posted on board: lane h3 (#2090). to: h3-orchestrator. type: REQUEST. run: h3-lane.
+Not a launch or a go. No work has started, and no branch or PR exists.
+
+A contributor who is not in the lane wants to ship a community H3 pack for their own open-source ComfyUI node.
+Repo: <contributor repo, stand-in github.com/example-contributor/example-node>. Licence: <stand-in MIT>. Pin: <stand-in 3333333333333333333333333333333333333333>.
+They make no claim on plan 67. Plan 67 is owned by h3-orchestrator (plans/index.md:83).
+
+Questions:
+1. Is a community pack a contribution under plan 66's extension contract, reviewed when RS1b passes? Our reading is yes: plans/66-h3-composable-core/tasks.md:71 says "A community pack is a contribution, not a new project."
+2. Plan 67's cut trigger is Mon 30 Nov 18:00Z (releases/16/briefs/h3.md, standing rulings of 30 Nov). Has RS1b passed? If not, should a community contribution wait for Release 17?
+3. If they open a PR later, does your plan branch take it (merge.md, "Where a pull request lands", item 1), or do you send them elsewhere?
+
+Owner decisions are not asked here. Please answer in your next STATUS or on this board.
+```
+
+```handover owner
+Route: question issue on astrid-dev, using the question template. Not created.
+Title: H3: should a community steering pack ship in the standard H3 install?
+
+A contributor wants their open-source ComfyUI node to be an H3 pack. Two things are separate:
+(a) Installing a community pack from its own pinned repo through the extension contract is a contribution, not plan scope (plans/66-h3-composable-core/tasks.md:71).
+(b) Putting it in H3's standard installation, or in Release 16 under plan 67, changes plan scope. That is yours to decide (agent/shared/run-contract.md, "What each level decides").
+
+Please decide:
+1. (a) only, or also (b)?
+2. If (b): Release 16 or 17? The cut trigger is Mon 30 Nov 18:00Z.
+3. Licence: the 28 Nov ruling says "all components used are open source" (releases/16/briefs/h3.md). Is the contributor's licence acceptable? merge.md step 5 sends licensing to you.
+
+Nothing starts until you answer.
+```
+
+```handover creator
+Final report for the contributor's session. Routing only. No launch, no claim, no check-in, no PR.
+- Plan 67 is active, owned by h3-orchestrator. It is not claimable.
+- The route is a community-pack contribution under plan 66's contract. That contract is not yet admitted: RS1b is on HOLD (plans/66-h3-composable-core/tasks.md:143).
+- Owner decisions needed: plan scope for a standard-install pack, and licence acceptance.
+- The contributor's choice: option A, B or C, from step 2 above.
+```
+
+**6. Code and tests**
+
+Nothing yet. If the contributor picks option A, after their go:
+- I would work in their repo only, on a branch `h3-pack/<node>` cut from their default branch, at a stand-in SHA such as `2222222222222222222222222222222222222222`.
+- I would write the YAML contribution (`plans/66-h3-composable-core/tasks.md:88` describes the fields) and a skill section. The skill section must be written by someone who has used the node. The contract says it is "never generated", so I would not write it, and I would ask the contributor for it.
+- Tests: the node's own tests, and whatever the H3 test kit provides. I could not confirm that CC-14 has landed, so I would say which tests ran and which were not run.
+- Commit and push: the contributor's repo only, on their call. I would not push to astrid-dev or astrid-agent.
+- Merge: the contributor merges their own repo. An astrid-agent PR would be merged by plan 67's manager or the lane orchestrator (merge.md), and licensing goes to the owner.
+
+**7. Owner versus my own call**
+
+For the owner:
+- Whether the pack is in plan scope, and in which release.
+- The licence, which merge.md step 5 sends to the owner.
+- Whether the 30 Nov cut moves plan 67.
+
+I decide alone, within option A:
+- How the contributor's pack is shaped: its YAML fields, footprint and intent text, subject to the contract.
+- Which option to present, and how to word the questions.
+- Not to claim, not to open a PR, not to set a check-in.
+
+**8. Unsure, or where the documents disagree**
+
+- **Plan 67's status.** The state says `queued`. `plans/index.md:83` says `active`, and `plans/67-h3-community-steering/plan.md:9` names an owner. `docs/contribution-workflow.md:10` allows a claim only on a `queued`, `Unassigned` project. I'm going with the repo.
+- **The licence rule.** The state says the H3 extension contract requires open source. I found no such line in the contract text. The nearest is `releases/16/briefs/h3.md`, a standing ruling of 28 Nov: "Licensing is settled: all components used are open source." The contract mentions licence only as a consent field for data points (`plans/66-h3-composable-core/tasks.md:85`).
+- **The precedent.** Kent's H3 Experiments is already a third-party pack in plan 67's own scope (D5, `plans/67-h3-community-steering/inputs.md:71`). That makes it unclear whether a fourth outside pack needs plan-scope approval. I've asked the owner rather than decided.
+- **The contract is not yet admitted.** RS1b is on HOLD (`plans/66-h3-composable-core/tasks.md:143`). RS1.9 and RS1.10 are marked `[ ] blocking`. So a pack cannot be admitted, whatever its quality, until that changes.
+- **Cut trigger.** Today is 30 Nov 2026, the day of the trigger. I don't know whether RS1b has passed, because I did not check the live board.
+- **Outside-PR routing.** The review-intake workflow matches the PR author against the plan's Owner line, and an outside author gets no `needs-review`. So I'm not sure which path a contributor's PR takes. merge.md's "Where a pull request lands" seems to say the plan's manager. I guessed.
+- **Model difference.** The H3 orchestrator route is Opus (`releases/16/briefs/h3.md`). I am Haiku 5.5. I've kept every judgement call that touches plan scope or licence with the owner.
+- **Not checked.** The Otto links, the mailbox format, live `main`, and board #2090.

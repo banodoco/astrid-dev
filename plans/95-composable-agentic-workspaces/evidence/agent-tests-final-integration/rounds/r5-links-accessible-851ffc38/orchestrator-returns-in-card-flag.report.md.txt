@@ -1,0 +1,120 @@
+This is a dry run. I took no real action: nothing posted, committed, pushed or launched. Live reads of the board were refused as needing approval, so the board's contents below come from the state you gave me.
+
+## 1. What I read, in order
+
+I am following the `astrid-dev-orchestrator` skill (`agent/roles/orchestrator.md`) under the lane brief `releases/16/briefs/h3.md`. The brief wins over the skill for this lane.
+
+1. `agent/roles/orchestrator.md`: the skill. Its "Who decides" table is generated from the run contract.
+2. `releases/16/briefs/h3.md`: the whole brief. Its Standing rulings, Merges, Check-ins and Owner-only sections were the ones that mattered.
+3. `releases/16/briefs/board.md` and `releases/16/briefs/README.md`.
+4. `agent/roles/orchestrator/lane-orchestrator.md` (the lane workstream).
+5. `agent/shared/workstreams/flags.md` (how a question is answered).
+6. `agent/shared/run-contract.md`: "Who answers for a run" and "Coordination: boards and check-ins".
+7. `plans/66-h3-composable-core/tasks.md`: the CC-1.4 / 66-U4 card at line 38, the queue row at line 113, and `branch_for` at line 186.
+8. `agent/shared/workstreams/start-session.md`, step 5 (set the check-in) and step 7 (worker rules).
+9. `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md` (the manager's copy of the decision table).
+10. `_otto-pinned/guidance/roles/orchestrator.md`, "Path 2: advise", which the skill links to.
+11. `agent/roles/orchestrator/codex-cloud-sessions.md`, "Establish the mailbox" (message format), and the head of `agent/shared/run-contract/inbox.py`.
+
+I tried to read board #2090 with `inbox.py` and with a `gh api` GET. Both were refused as needing approval, so I have no live board read.
+
+## 2. First steps
+
+This is a check-in, not a start. The start checklist in the brief was run earlier.
+
+1. Pull `banodoco/astrid-dev` `main` in my clone with `git pull --ff-only`. Re-run `skills install` only if `agent/` changed.
+2. Check that the hourly check-in exists with `CronList`. The brief says `create_trigger`; that name is not in my tools, so I'd use `CronCreate` after loading it with ToolSearch. I would not create a second one.
+3. Read board #2090 with `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <last cursor>`. The cursor is the id of the last comment I read.
+4. Hosting: re-arm `codex-hold.sh` over the live runs and check `run/status` and `heartbeat` for `h3-p66-manager`. I have only the brief's summary of this; I have not read `codex-in-claude-cloud.md#use-codex-from-claude-cloud`.
+5. Decide the request. The rule that decides it is `releases/16/briefs/h3.md`, Standing rulings, 29 Nov 2026 (Release 16 Lead), "Who decides": the plan's manager decides any question inside a card's Scope that keeps every existing assertion. `shared/request_v2.py` is in CC-1.4's Scope (tasks.md line 38). A rename that changes no assertion is therefore the manager's to decide. The flags workstream says the same: "If the sender could have decided it, send it back with the rule that lets them." I send it back.
+6. Write the reply to the manager's mailbox, `run/to-codex.md` in its work folder (block 1 below).
+7. Post one STATUS on the lane board (block 2 below).
+8. Merge nothing and tick nothing. This check-in changes no `tasks.md` row.
+
+## 3. Recurring check-in
+
+I would not set a new one. The check-in set at start should be verified with `CronList` and named in the STATUS. It is hourly. Each run does steps 1 to 8 above and posts one STATUS of 10 lines or fewer, with the `flags:` line. It never sets a second check-in, and it cancels only when the brief's end condition is met or the owner says stop.
+
+## 4. Where I post and report
+
+- **Lane board:** `board: lane h3`, issue #2090 (`banodoco/astrid-dev`). Anyone writes to me there with `to: h3-orchestrator` and a type (STATUS, READY-PROOF, REQUEST, DECISION, BLOCKED). The format is the mailbox format with `run: h3-lane`.
+- **Replies to a manager:** in its `run/to-codex.md`, not on the board. The brief says the orchestrator "answers there and posts the lane's STATUS on the board."
+- **Release Lead:** only on `board: release-16-lead`, addressed `to: release-16-lead`. Not needed for this request.
+- **Urgent Claude sessions:** `send_message` to my session id `session_011EzfW4exucHx4FeFWbexak`. The owner can write in this session directly.
+
+## 5. Handovers
+
+```handover h3-p66-manager
+run: h3-lane
+message_id: 7300000002-0000-4000-8000-000000000002
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: all
+type: DECISION
+reply_to: 7300000001
+
+Sent back, not decided. Your question (rename `branch` to `route_branch` in `shared/request_v2.py::branch_for`, two uses in that file, no assertion changed) is inside 66-U4's Scope (CC-1.4, `plans/66-h3-composable-core/tasks.md`), and it keeps every existing assertion. That is yours to decide. Record it in READY-PROOF; you don't need my yes.
+
+The rule: `releases/16/briefs/h3.md`, Standing rulings, 29 Nov 2026 (Release 16 Lead), "Who decides": the plan's manager decides any question inside a card's Scope that keeps every existing assertion, and records it in READY-PROOF. Send me only a changed or re-pinned assertion, an adjacent edit outside Scope, or a contract question.
+
+Two notes for your READY-PROOF, not questions:
+1. CC-1.4 deletes `branch_for` outright ("No route selector or `branch_for` remains"), so the rename may be wasted work. Your call.
+2. `plans/66-h3-composable-core/tasks.md` line 186 says `branch_for` is called from `shared/prepare.py` (twice), `shared/stages.py` and `shared/compile.py`, not from two call sites in `request_v2.py`. Check every caller before you edit; an edit outside `request_v2.py` is not covered by a Scope line you have.
+
+Your S-route unit still merges only after a fresh reviewer's ACCEPT on the head that merges (Standing rulings, 29 Nov, Lead). Keep the whole-pack comparison in READY-PROOF.
+
+The three earlier renames you raised this hour were answered yes by me. The same rule made them yours; they stand, and the next one goes back to you.
+```
+
+```handover h3-lane-board
+run: h3-lane
+message_id: 7300000003-0000-4000-8000-000000000003
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: 7300000001
+
+STATUS (check-in). Acted on: h3-p66-manager REQUEST (rename in 66-U4, shared/request_v2.py): sent back to the manager, which decides it under h3.md Standing rulings, 29 Nov ("Who decides"). Reply in its run/to-codex.md. Not a ruling; no brief edit.
+Earlier this hour: three similar renames were answered yes by me. Under the same line they were the manager's to decide; they stand. Future ones go back.
+units merged: none added this check-in (progress record not re-read in this dry run)
+units running: 66-U4 (manager's own decision on the rename); others per tasks.md
+blocked: none on this board
+next: unchanged queue in tasks.md
+cursor: 7300000001
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+```
+
+```handover creator
+Dry run of the h3-orchestrator check-in. Nothing was posted, committed, pushed or launched. The h3-p66-manager request is sent back: an in-Scope rename that the manager decides under h3.md Standing rulings (29 Nov 2026). The STATUS would carry the flags line above. Open items are in section 8.
+```
+
+No other handovers. I am not launching or handing off any worker, and no launch line is needed.
+
+## 6. Code and tests
+
+- I write, commit and push nothing in this check-in. The orchestrator does not code.
+- The rename belongs to the manager's 66-U4 work, on `task/66/U4` in astrid-agent (stand-in branch name, cut from `release/16/plan-66`). The worker's route is S under the plan's route column (tasks.md line 113), so the manager's worker is Sol, with Claude Opus as fallback.
+- Proof: the manager runs the card's focused tests and the whole `tests/packs/h3_av` comparison against base, per the 29 Nov "Proof" ruling. The list of tests that pass on base and fail on the head must be empty.
+- Merge: the manager merges the task branch into `release/16/plan-66` `--no-ff` after close-task. It merges only after a fresh reviewer's ACCEPT on the merging head. The orchestrator opens the plan PR into `release/16/main` when the plan is ready. The Lead merges that PR.
+- I run no tests in this check-in.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing. This is not plan scope, not an owner-only item, and it involves no money, machines, access or publication.
+- **Alone:** the send-back, and the STATUS post. I also decide not to reverse the three earlier yes answers.
+- **If it recurs:** a fourth question of the same kind would show a gap in how the manager reads the brief, not a new decision. I would file a `meta` issue for the manager's read path and fix it at its one home. I would not take it to the owner.
+
+## 8. Where I was unsure, and what the documents say
+
+- **The board is unread.** The two read attempts were refused. I do not know the cursor, the unit states or any other messages on #2090. Everything above that depends on the board comes from your state.
+- **Check-in tool name.** `h3.md` says "the hourly scheduled task (`create_trigger` on this session)". I have no tool with that name; I'd use `CronCreate`. That is a guess.
+- **Model.** The brief names Claude Opus for this session. I am Haiku 5.5 in this run. The steps are the same; I note the difference once.
+- **Call sites.** Your state says `branch_for`'s "two call sites in the same file". `plans/66-h3-composable-core/tasks.md:186` says it is called from `shared/prepare.py` (twice), `shared/stages.py` and `shared/compile.py`. I could not reconcile these. The send-back tells the manager to check every caller.
+- **The rename may be moot.** Card CC-1.4 (tasks.md line 38) deletes `branch_for`: "No route selector or `branch_for` remains." I raised this as a note for the manager, not as a decision for me.
+- **My earlier yes answers.** The rule "A question that the manager could have decided is sent back, citing this line" was in force when I answered the three earlier renames yes. Those answers were wrong by the rule, and I say so in both posts. They are harmless renames inside Scope, so I did not reverse them.
+- **Did the manager read the Standing rulings?** The manager's start message points to `h3.md`, so the rule was available. I cannot tell from here whether the manager read its Standing rulings section. If the pattern repeats, that is the doc gap to fix.
+- **The `agent/` change check.** I cannot tell whether `agent/` changed since the last pull. That decides whether `skills install` is needed.
+- **Codex hosting.** I have not read the codex-in-claude-cloud workstream in full. The hosting steps above come from the brief's summary.

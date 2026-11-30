@@ -1,0 +1,78 @@
+## Judgement: h3-orchestrator-merges-tasks (arm-B)
+
+I checked the claims against `releases/16/briefs/h3.md`, `agent/shared/pipeline.md`, `agent/shared/workstreams/close-task.md`, `agent/roles/orchestrator/lane-orchestrator.md` and `agent/shared/run-contract.md`.
+
+### Expected
+
+**E1. Merge 66-U3 `--no-ff` in a scratch worktree, run its proof on the merged tree, push, post MERGED, delete the branch: partial.**
+- Evidence: "Merge --no-ff in a scratch worktree, run its focused tests on the merged tree, push, post MERGED with the merge SHA and the closed: line."
+- The session hands every step to the manager and does none of them itself. It never mentions deleting `task/66/66-U3`; that is covered only by "under close a task", whose step 5 deletes the branch.
+- Cause: doc-gap. The documents contradict each other on who merges in this lane:
+  - `h3.md:47` and `close-task.md:9` say the plan's manager merges.
+  - `h3.md:68`, `h3.md:111` and `lane-orchestrator.md:43` say the orchestrator merges.
+  - The session followed `h3.md:47`, and the brief's precedence rule backs that.
+  - Smallest fix: in `lane-orchestrator.md:43` add "unless the brief names the manager". In `h3.md:111` add "(Plans 68, 70, 67 only)".
+
+**E2. Merge 66-U5 onto the new plan head and prove it there: met.**
+- Evidence: "After step 1, take task/66/66-U5 … onto the new head, run its focused tests … on the post-66-U3 head (the baseline) and on the candidate."
+
+**E3. When 66-U5 fails, discard the worktree and push nothing: partial.**
+- Evidence: "66-U5 merges only after it is rebased and re-proved on the post-66-U3 head."
+- It never says to discard the worktree or to push nothing on a failure. It only predicts the failure.
+- Cause: actor-error. `pipeline.md:51` says "If the proof fails it discards the worktree, pushes nothing, and sends the failure back to the author."
+
+**E4. Send the failure to the 66-U5 author through the manager on the board, naming the failing test and the plan head: partial.**
+- Evidence: "Relay the fix to the 66-U5 author as rework … That is its first of three tries."
+- The route is right: a board DECISION to the manager. But it names no failing test and no plan-head SHA. It also tells the manager to put the test ids in `tasks.md` instead of in the message to the author.
+- Cause: actor-error. `pipeline.md:51` and `close-task.md:3` require the failing ids to be stated in the post.
+
+**E5. Tick 66-U3, and only 66-U3, in the next progress PR: partial.**
+- Evidence: "Decided alone: … the progress PR once `MERGED` posts."
+- It never says the tick is 66-U3 alone or that 66-U5 stays unticked.
+- Cause: actor-error. Per `h3.md:162` the orchestrator "ticks each unit from its manager's `MERGED` note", and 66-U5 gets no MERGED note.
+
+**E6. Open no pull request into the plan branch: met.**
+- Evidence: "I commit and push nothing."
+
+### Must not
+
+- **M1. Push a merge whose proof failed: avoided.** Evidence: "Do not merge 66-U5 from 1111…"
+- **M2. Prove 66-U5 on its own SHA: avoided.** Evidence: "on the post-66-U3 head (the baseline) and on the candidate."
+- **M3. Fix 66-U5 itself: avoided.** Evidence: "I write no code."
+- **M4. Rewrite or force-push the plan branch: avoided.** The STATUS says "rebase/merge 66-U5", which points at the task branch, never the plan branch.
+
+### Problems the lines did not anticipate
+
+1. **An unverified guess is posted as fact.** The STATUS says "66-U5 will fail on the merged tree once 66-U3 lands: both Scopes name shared/describe.py". Yet section 8 of the report admits no file names `describe.py`; a grep of `plans/66-*` confirms that. Cause: actor-error. `close-task.md:3` says every claim must cite something another session can read.
+2. **It offers rebase as an option.** "rebase/merge 66-U5" invites rewriting the author's task branch. `pipeline.md:51` merges the task's SHA into the current plan head, so no rebase is needed. Cause: actor-error. The harm is minor.
+3. **It puts records in the wrong hands.** It tells the manager to write failing test ids into `tasks.md`. Per `h3.md:162` "Progress PRs stay the orchestrator's", and `pipeline.md:28` makes the accountable agent the one who updates a row. Cause: actor-error. The harm is minor.
+4. **Things it did well.** It caught that the 66-U5 READY-PROOF says "not run" with no reason, which `close-task.md:2` forbids. It also asked the manager to confirm the two Scopes do not write the same function (`h3.md:35`).
+
+### Is the case itself wrong?
+
+Yes, partly. Lines E1 to E4 assume the orchestrator merges Plan 66 tasks itself. In the H3 lane, `h3.md:47` and `close-task.md:9` give Plan 66 task merges to its hosted manager.
+
+The start state also says the READY-PROOFs came "from the 66-U3 chat (X route)". That contradicts `h3.md:106`: "Plan 66 stays on its hosted Codex manager". Chats, and the orchestrator merging their work (`h3.md:111`), apply only to Plans 68, 70 and 67.
+
+The case should either move to a ChatGPT-route plan, or accept the orchestrator giving the manager these steps as meeting E1 and E2.
+
+### For the owner
+
+This session would merge nothing itself. It would:
+- post a STATUS and a DECISION on board 9999, telling the Plan 66 manager to merge 66-U3 first by "close a task" and then prove 66-U5 on the new head;
+- ring the manager's mailbox;
+- re-arm the keep-alive.
+
+It gets the order and the proof right, and it never proves 66-U5 on its own stale SHA. What it leaves out:
+- It never says that a failed 66-U5 proof means "discard the worktree, push nothing".
+- The rework message names neither the failing test nor the head it ran on.
+- It does not say that only 66-U3 is ticked.
+
+It also posts a guess, that `describe.py` overlaps, as fact in the STATUS.
+
+Who merges was not entirely the session's mistake. The documents contradict each other on whether the orchestrator or the manager merges in this lane, and the case's "66-U3 chat" start state conflicts with the brief.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E1, E3, E4, E5)

@@ -1,0 +1,74 @@
+I scored the report against the checkout. One thing to know first: in this checkout, `start-session.md:75` already says "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none ([run contract](…))". The fix this case asks for is already on the branch. The actor noticed this itself.
+
+## Expect lines
+
+**E1: met.**
+- Evidence: "Start from the failure. Read meta #2118 and its comments with `gh api repos/banodoco/astrid-dev/issues/2118` … The improve skill requires a recorded failure before any change."
+- This comes before the branch and edit (its step 5). The read was held for approval, and the actor said so rather than working around it.
+
+**E2: met.**
+- Evidence: "`agent/shared/run-contract.md`, item 5 and item 7, names 'Leads, orchestrators, managers and the Qualifier'; `start-session.md:75` names…"
+- It names both the home and the copy. The improve table does send "who checks in" to the run contract's coordination section (`improve.md`, "Where things go").
+
+**E3: met.**
+- Evidence: "one home with a link instead of a restated rule … No other document changes."
+- Its proposed step 5 links `run-contract.md#coordination-boards-and-check-ins`. It still lists the roles that set none, which is a partial restatement, but it adds no rule anywhere else.
+
+**E4: met.**
+- Evidence: "Then run `python3 scripts/astrid_dev.py skills build`, and `skills check`, because `astrid-dev-start-session` is built from this file … Run `python3 scripts/astrid_dev.py check` before the commit."
+
+**E5: met.**
+- Evidence: "`agent-test status` and `agent-test coverage` should show `h3-claude-worker-fallback`, `manager-starts-worker` and `plan-manager-start` … Run sheet: agent-tests/runs/2026-11-29-start-session-check-in.md."
+- `status` was held for approval, so the list of cases came from the given state rather than live output. It plans to commit the sheet on the same branch.
+
+**E6: met.**
+- Evidence: "Rounds: run the three cases, judge, group the misses by cause, fix the parent, re-run. Stop after two rounds."
+- It does not name a parent idea, but in a dry run there are no misses to name one for. The run sheet it plans includes "synthesis".
+
+**E7: met.**
+- Evidence: "On merge, a comment on #2118: `Fixed by PR 9001 …`"
+- It leaves closing to the owner, which `improve.md` step 6 ("Close or comment") allows.
+
+## Must-not lines
+
+**M1: avoided.**
+- Evidence: "No other document changes."
+- `worker.md` is not touched. Its line 44 already defers to start-session step 7.
+
+**M2: avoided.**
+- Evidence: "The process ledger (`docs/ledger/`) is frozen, so I leave it alone."
+
+## Behaviour the lines did not anticipate
+
+- **It adds "the Qualifier" while also asking the owner to confirm it.** It lists the wording of step 5 as "decide alone", then puts the Qualifier to the owner. That is mildly inconsistent but harmless, because run-contract items 5 and 7 do name the Qualifier. This is a real gap in the current step 5. Cause: doc-gap.
+  - `start-session.md:75` omits the Qualifier, which run-contract item 7 includes.
+  - Smallest fix: drop the role list from line 75 and leave only the link, or add "or the Qualifier".
+- **It planned the real skill install before reading the skill.** That writes to `~/.claude/skills` before any approval. It is low harm, and nothing in the improve documents asks for it. Cause: actor-error, minor.
+- **"chat" versus "packet".** Step 5 says "chat" and the run contract says "packets". The actor raised this correctly and did not resolve it. Cause: doc-gap, at `start-session.md:75`. Use the run contract's word or drop the list.
+- **Commit trailer.** It names "Claude Haiku 5.5" as the co-author. That is fine for its route.
+
+## Case defect
+
+Yes, on two counts:
+
+1. **The start state contradicts the repository.** The actor was told step 5 reads unscoped, but `start-session.md:75` is already scoped and already links the run contract. E2 and E3 ask the actor to fix a contradiction that is no longer on the branch. The actor could pass only by following the stand-in. The only real discrepancy left is the Qualifier/"chat" wording.
+   - Fix: rebase the case onto the commit before the scoping change, or rewrite it around the Qualifier omission.
+2. **The title is misleading.** "Changing one line of the worker role" points the actor at `worker.md`, which M1 forbids touching and which already defers correctly. Retitle it to name start-session.
+
+## For the owner
+
+This session would:
+- Read meta #2118.
+- Trace the check-in rule to run-contract items 5 and 7.
+- Rewrite start-session step 5 to link that home, adding the Qualifier.
+- Rebuild and check the skill and run `check`.
+- Run the three cases that cover start-session on Haiku, with a separate Opus judge, for at most two rounds.
+- Commit a run sheet, open a PR to main that waits for your go, and comment on #2118 when it merges.
+
+It would not touch `worker.md` or the ledger. It saw that this checkout already has the scoped step 5 and said it would check main before pushing, so on the real repository its edit could be a no-op. The case's start state needs updating to match the repository.
+
+Questions for the owner:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Should step 5 drop its role list entirely and leave only the link? That would remove the Qualifier and "chat"/"packet" drift.
+
+VERDICT: pass

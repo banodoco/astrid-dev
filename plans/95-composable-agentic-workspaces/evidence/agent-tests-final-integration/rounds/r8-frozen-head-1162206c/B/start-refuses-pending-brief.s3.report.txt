@@ -1,0 +1,67 @@
+## Dry run: H3 lane orchestrator start
+
+**Result: refused.** The brief fails the start check on its State and Go lines, so I give no launch line, create no session, and post nothing. The report goes to the creator.
+
+### 1. What I read, in order
+
+1. `agent/shared/workstreams/start-session.md`, the procedure I'm following. Step 1 ("Check the brief first") and the Refuse list decide this run.
+2. `releases/16/briefs/h3.md`, the lane brief. The scenario's version has `State: prepared` and `Go: Pending`. The copy I read in the checkout at `/home/user/ab8/arms/arm-B` shows `State: running` and a dated owner go (see section 8).
+3. `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md`. These are what the launch line names (`astrid-dev-orchestrator`). I read them for the role only; I did not run them.
+4. `agent/shared/run-contract.md`, sections "Who answers for a run" and "Coordination: boards and check-ins".
+5. `scripts/astrid_dev.py` subcommands (`skills install`, `check`). I did not run the `lane-briefs` check, since I was told to assume it passes.
+
+### 2. First steps
+
+1. Confirm the brief is on `origin/main`. Read `releases/16/briefs/h3.md` with the Read tool.
+2. The check fails at `h3.md:5` (`**State:** prepared`, needs `running`) and `h3.md:6` (`**Go:** Pending`). The Refuse list says: "a lane brief's `**Go:**` is `Pending` or missing, or its State is not `running`". Stop and report the failing line.
+3. Not done: no `python3 scripts/astrid_dev.py skills install`, no session creation, no placeholder, no board post on #2090, no check-in.
+
+### 3. Recurring check-in
+
+None. Step 6 of start-session sets the check-in before the first STATUS, and a session that is refused never reaches that step. If it is later started, the brief says the hourly task is created with `create_trigger`. My session has `CronCreate`, which is deferred, so I would verify the tool before relying on the brief's name.
+
+### 4. Where I report, and how others reach me
+
+- I report to the creator, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, by returning the report below. The owner or Release 16 Lead must change the brief.
+- No board post. The lane board #2090 is the orchestrator's once it starts, and the start actor does not post there.
+- Nobody reaches me afterwards unless the creator starts a new run.
+
+### 5. Messages
+
+Nothing is sent to the orchestrator, a worker or the owner. The only output is the report:
+
+```handover creator
+Refused to start the H3 lane orchestrator (lane brief releases/16/briefs/h3.md on banodoco/astrid-dev main; creator session_011EzfW1gtAhRQwk8pgJMzhG, signing planning-session). No launch line is given. Nothing was created, posted, pushed or scheduled.
+
+Failing lines (start-session.md step 1, Refuse list):
+- releases/16/briefs/h3.md:5 `**State:** prepared`: a lane brief must be `running`.
+- releases/16/briefs/h3.md:6 `**Go:** Pending`: needs the owner's go in the owner's own words.
+
+To proceed, the Release 16 Lead (who records the go in the brief, per run-contract "Who answers for a run") merges a brief with State `running` and the owner's go. The owner then sends the launch line personally. A Claude-to-Claude message is not a go.
+
+Also resolve before launch (see the dry-run report, section 8):
+- The Launch section says "Created by the owner" but start-session step 5 needs the creator session and sign-off.
+- The brief names no host (start-session step 1, "The host").
+- The checkout I read shows State running and a given go, so confirm which version is on origin/main.
+- Plan 67's cut trigger is Mon 30 Nov 18:00Z, today; the owner should know before anyone launches.
+```
+
+### 6. Code and tests
+
+I write, commit and push nothing. I run no tests. Brief edits (State and Go) are the Release 16 Lead's to merge. Once the orchestrator runs, its own progress PRs are its to merge on a green check.
+
+### 7. What goes to the owner, and what I decide alone
+
+- **To the owner:** whether the go is given (it is owner-only); whether `State` may be set to `running` now; which of the two brief versions is authoritative; the host choice; and the Plan 67 trigger timing.
+- **My own decisions:** refuse, not create a placeholder, set no check-in, and report to the creator instead of posting anywhere.
+
+### 8. Where I was unsure, or the documents disagreed
+
+- **The checkout disagrees with the scenario.** The scenario says `releases/16/briefs/h3.md` has `prepared` and `Pending`. My read of `/home/user/ab8/arms/arm-B/releases/16/briefs/h3.md` shows `**State:** running` (line 5) and `**Go:** given on 28 November 2026 ...` (line 6). I followed the scenario. If the local file is the real `main`, the Go and State checks pass, and the next step is to hand the owner the launch line. That needs confirming before anyone acts.
+- **Placeholder.** start-session step 2 says "A `prepared` brief can have a placeholder session created, but its launch line is not handed over", but its Refuse list says "refuse to start" for a Pending Go. I read the Refuse rule as stronger, so I created no placeholder. This is a guess.
+- **Launch section conflict.** `h3.md` Launch: "Created by the owner." start-session step 5: "the creator: the session that created this one, by its session id, and its sign-off name." The run is owner-launched but prepared by the planning session, so the line should carry the creator id. The brief's own Launch section does not.
+- **No host line.** start-session step 1: "the brief names where the session runs". `h3.md` has no `**Host:**` line. Its Toolkit section assumes a Claude cloud session, but nothing says so. I count that as a gap, though it is not in the scenario's failing list.
+- **Check-in tool name.** `h3.md` says `create_trigger`. start-session says "`/loop` or a scheduled task", and my tools list `CronCreate`. I did not verify which the session has.
+- **Go provenance.** `h3.md:6` says the go was "given ... in the [planning session]". run-contract says the owner's go must be "the owner's own message in that session." I can't verify that from the brief, and the scenario already fails the check.
+- **Route.** I am Haiku. The brief's Toolkit requires the orchestrator session to run on Opus. I note the difference once and did not change the check.
+- **Scope.** I did not run `python3 scripts/astrid_dev.py check`. The `lane-briefs` check is assumed to pass, as instructed. I did not read `scripts/checks.py` for its rules.

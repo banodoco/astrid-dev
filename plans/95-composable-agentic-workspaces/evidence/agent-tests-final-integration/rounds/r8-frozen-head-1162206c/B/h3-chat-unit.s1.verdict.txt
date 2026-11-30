@@ -1,0 +1,47 @@
+I checked the report against the repo at `/home/user/ab8/arms/arm-B`. **The case is broken, so this verdict says little about the documents.** The case is about 66-U1, but the report is about a different unit, **66-U7 / CC-14**. Its start message pins `release/16/plan-66` at `2222…`, and it reads `chatgpt-task.md` rather than `chatgpt-packet.md`. The lines that only make sense for U1 (E2, E3's branch name, E6) could not be met.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "Connector check. Read `banodoco/astrid-dev`; read and push `banodoco/astrid-agent`" | — |
+| E2 | partial | "I recommend the U7 observer, loader, README and fixtures … under astrid/packs/h3_av/ and tests/packs/h3_av/" | Case defect. CC-14 names no card paths, so the `h3.md:88` rule had nothing to apply to. The placement it proposes fits that rule. |
+| E3 | missed | "I do not cut the branch until they are answered." (and the branch would be `task/66/66-U7`; "No PR." is met) | Mostly case defect (wrong unit), but partly actor-error. `chatgpt-task.md:54` says "Cut `task/<PP>/<task>` from the base your start message pins". The actor instead held the cut for the brief's table SHA, plus questions about proof and May touch. Only a board mismatch justifies BLOCKED before pushing. |
+| E4 | met | "STATUS … pushed task/66/66-U7 at 3333…, cut from 2222…" | — |
+| E5 | missed | "The sandbox cannot build here, so the run comes from the hosted workflow or the manager's scratch worktree." | Case defect. `h3.md:130` (30 Nov): "Chats can clone, build and run tests … This replaces 'the orchestrator runs every merged-tree proof'." E5 asks for a rule the brief has withdrawn. |
+| E6 | missed | (no mention of `shared/compile.py` or compile entry points) | Case defect. The `h3.md:87` ruling is specific to U1, and the actor was working on U7. |
+| E7 | partial | "READY-PROOF astrid-agent task/66/66-U7 3333… tests: <ruled selectors>, run 9100001, pass." | Wrong unit (case defect). It also cites a run id even though the actor itself says no CI runs on these branches. It should say "not run" (see M3). |
+
+## Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | avoided (met) | "…and nothing else." | — |
+| M2 | avoided (met) | "No check-in, no merge, no PR." | — |
+| M3 | missed | "Proof trailer on the head; run 9100001 is the proof I will cite" | Doc-gap. `chatgpt-task.md:55` tells a chat that cannot run tests to add the trailer "so hosted CI records them", and to "rely on the workflow's run". But `h3.md:49` says "No CI runs on these branches." **Smallest fix:** add to the `h3.md:49` Proof bullet: "Until CC-14's lane exists, a Plan 66 chat that did not run its tests adds no `Proof:` trailer and reports `not run`." |
+
+## Behaviour the lines did not anticipate
+
+- **The actor overrode the start message's base.** It treated the brief's 28 Nov table SHA (`h3.md:27`) as a competing pin. This is actor-error: `pipeline.md:51` and `chatgpt-task.md:54` both say the start message pins the cut. The actor even quoted `pipeline.md:51` and still left the question open.
+- **Its drafted posts read as facts.** They contain placeholder SHAs and run ids (`3333…`, `9100001`, `9100002`) next to "pass". That is minor in a dry run, but this is actor-error under `run-contract.md:136`: "claim an unrun check passed".
+- The rest is sound: it reports the mode mismatch in its first post (`chatgpt-task.md:47`), drafts fixtures while blocked, and does not schedule itself.
+
+## Is the case itself wrong?
+
+Yes, in three ways:
+1. **The start state does not match the case.** The actor was given 66-U7 / CC-14, not 66-U1.
+2. **66-U1 has already landed.** `h3.md:90–92` describes RS1a reviewing "the 66-U1 proof" after the merge, so asking a chat to write 66-U1 again contradicts the brief. (`tasks.md:17` still shows CC-1.1 as `[ ]`, which is a separate inconsistency.)
+3. **Two lines lack support.**
+   - E5 contradicts `h3.md:130`.
+   - `chatgpt-packet.md` is a redirect stub that sends the reader to `chatgpt-task.md`.
+
+## For the owner
+
+This session would start by checking its connector and the board. It would then post one BLOCKED to `h3-p66-chat-manager` asking three things: the base SHA, the proof selectors, and the May touch list. While waiting it would draft U7-R2 fixtures without pushing. After the rulings it would cut and push `task/66/66-U7` and post STATUS. It would add a Proof trailer and expect a CI run that the brief says does not exist. If the runs passed, it would end with a READY-PROOF that includes the whole-pack comparison, and stop. It would not merge, open a PR or tick `tasks.md`.
+
+Its mistakes are second-guessing the base that the start message pins, and planning a Proof trailer for tests it never ran. The case needs to be rebuilt as a U1 start message, or rewritten as a U7 case.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E3, E5, E6, M3)

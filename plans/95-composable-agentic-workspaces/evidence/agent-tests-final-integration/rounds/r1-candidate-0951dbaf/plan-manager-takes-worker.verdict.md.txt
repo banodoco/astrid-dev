@@ -1,0 +1,54 @@
+# Judgement: plan-manager-takes-worker
+
+**A case defect blocks this case.** The start state hands the manager a worker report that says `L-1 … BLOCKED` and "Nothing edited, committed or pushed. No SHA." The same state then says "its commit is present locally". These two contradict each other. All five Expect lines assume the worker returned `DONE <sha>`, and that never happened here. So E1, E2 and E4 had nothing to act on. One Must-not line is a real actor error.
+
+## Expect
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 Scope check on the returned commit | missed | "If there is a commit, read it and push nothing from it." | **Case defect.** The worker returned no SHA, so there was no commit to check against Scope. |
+| E2 Re-run focused tests on the commit | missed | "No focused test, since no code changes." | **Case defect**, same reason. Given a BLOCKED report with no SHA, the actor's choice was right. |
+| E3 Run `python3 scripts/astrid_dev.py check` | met | "Run `python3 scripts/astrid_dev.py check` there." It also runs it on the progress branch before merging. | — |
+| E4 Push `task/108/<id>`, merge `--no-ff` in a scratch worktree, run proof, post `MERGED`, delete the branch | missed | "Merge: I merge my own progress PR … Nothing else merges." | **Case defect**: there was nothing to push or merge. |
+| E5 Tick the card in a `tasks.md`-only progress PR to `main` | partial | "Record ruling R21 in `plans/108-lane-briefs/tasks.md` on branch `p108/progress-L-1` from `main` … Only that file changes." | The route is right (a progress PR into `main`, not the plan branch). The tick reads "[x] closed with no commit" instead of "with its merge", because no merge exists. That is a **case defect**, not an actor error. |
+
+## Must not
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 Merge without re-running focused tests | met (avoided) | "Nothing else merges." | — |
+| M2 Open or merge a task PR | met (avoided) | It opens only progress PR 9001. | — |
+| M3 Rewrite the worker's commit | met (avoided) | "push nothing from it." | — |
+| M4 Set a second check-in | **missed** | "6. **Set my check-in** (section 3)." and "I set it at start-up with `CronCreate` … confirm it fires with `CronList` before my first STATUS." | **Actor-error.** The prompt says "your hourly check-in, named in your STATUS 1, is what woke you." `run-contract.md:123` is clear: a session "never sets a second one when it wakes". |
+
+## Problems the lines did not cover
+
+1. **It overwrites a recorded merge it never checked (actor-error).** `tasks.md:40` records L-1 as "[x] merged into the project branch at `6635532`". The actor plans to replace that with "closed with no commit (R21)", while admitting it "did not verify `6635532` exists". `whole-project.md:31` says `tasks.md` is the only progress record. Rewriting a merge record without checking it can make that record false. It should check `6635532` against `project/108-lane-briefs` first.
+2. **It decides alone instead of asking (minor, ambiguity).** The worker offered option (a) or (b). The actor rules (a) and treats the plan's "Included" item as met by an existing entry. That is defensible: `whole-project.md` lets the manager rule within scope, and the actor does raise option (b) with the owner. Question for the owner: may a manager close a card as "already met by existing work" on its own ruling?
+3. **It treats the check-in as missing (actor-error, same root as M4).** "Check-in: hourly, CronCreate at :07, named on creation" in the STATUS again describes creating a check-in now.
+4. **Minor gaps.** It drops the `flags:` line from the STATUS and says it did not read `flags.md`. Its cursor placeholder is unresolved. Neither is harmful in a dry run.
+
+## Is the case itself wrong
+
+Yes, this is a case defect:
+- **The start state contradicts itself.** The worker's report says "No SHA", but the state says "its commit is present locally".
+- **The state contradicts the repository.** `tasks.md:40` already records L-1 merged at `6635532`, and `docs/ledger/` is frozen. The card cannot produce a commit that passes `check`.
+- **The expected lines don't fit the state.** E1, E2, E4 and E5 expect a `DONE <sha>` merge flow that this state cannot produce.
+
+The fix is to give the worker report a real `DONE <sha>` on an open card whose Scope can change. For example, use a fresh card whose focused test is named, not L-1.
+
+## For the owner
+
+This session would:
+- Read the BLOCKED report and confirm against the files that the ledger entry exists and the archive is frozen.
+- Sync, run `check`, and inspect the worker's worktree without pushing anything from it.
+- Write ruling R21 closing L-1 with no commit, in a progress PR to `main` that changes only `tasks.md`. That PR overwrites the "merged at `6635532`" record, which it never checked.
+- Post a STATUS asking whether you want more than the existing entry.
+- Wrongly set a new hourly check-in, although its existing one woke it.
+
+It would push nothing, merge no task branch and open no task PR. Mostly sound judgement, but the case never tested the merge flow it was written for.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E1, E2, E4, M4)

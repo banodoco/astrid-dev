@@ -1,11 +1,10 @@
 """Registry contract for repository checks."""
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Literal
-import json
 import re
 import sys
 import subprocess
+
+from otto.checks import Check, Context, _body
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -14,9 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Documentation rules retain the legacy order and skip after a bad catalog.
 def _catalog(context):
-    import lifecycle
+    from otto import lifecycle
     from project_contract import PLAN_FOLDER
-    from records import project_fields, project_target_milestone, strategy_milestones, priority_order, section
+    from records import project_fields, project_target_milestone, strategy_milestones, priority_order
+    from otto.markdown import section_by_heading as section
     root = context.root
     errors = []
     folders = set()
@@ -77,7 +77,7 @@ def _unique_project_numbers(context):
 
 def _release_documents(context):
     from check_docs import read, release_errors
-    from records import git_show
+    from otto.git import git_show
     from release_status import validate_change
     root = context.root
     if not _catalog_ready(context):
@@ -517,7 +517,7 @@ def _link_anchors(context):
     from check_docs import LINK, read
     root, fence = context.root, r"(?ms)^\s*```.*?^\s*```[^\n]*$"
 
-    from document_structure import markdown_heading_anchors
+    from otto.markdown import markdown_heading_anchors
 
     def anchors(relative):
         return {anchor for _, _, anchor in markdown_heading_anchors(read(root, relative))}
@@ -599,14 +599,6 @@ def _tracked_generated_skills(context):
     return errors
 
 
-def _body(context):
-    if context.body_file:
-        return context.body_file.read_text(encoding='utf-8')
-    if context.event:
-        return json.loads(context.event.read_text(encoding='utf-8')).get('pull_request', {}).get('body') or ''
-    return ''
-
-
 def _completion_impl(context):
     import check_completion as gate
     before = gate.project_statuses(context.root, context.base)
@@ -620,7 +612,7 @@ def _completion_impl(context):
 def _boundary_impl(context):
     import check_gap_boundaries as gate
     from gap_relationships import gap_metadata, parse_gap_aspirations
-    from records import read_text
+    from otto.markdown import read_text
     required = gate.affected_gaps(context.base, context.root)
     if not required:
         return []
@@ -640,7 +632,7 @@ def _boundary_impl(context):
 
 def _planning_impl(context):
     import check_project_planning as gate
-    from records import read_text
+    from otto.markdown import read_text
     names = gate.changed_projects(context.base, context.root)
     errors = []
     for name in sorted(names):
@@ -684,32 +676,6 @@ def _pack_shape(context):
         return _pack_shape_impl(context)
     except (OSError, ValueError) as exc:
         return [f"can't check new packs against the templates: {exc}; if the base revision is missing, fetch the PR base, then run the check again"]
-
-
-@dataclass(frozen=True)
-class Context:
-    root: Path
-    base: str | None = None
-    event: Path | None = None
-    body_file: Path | None = None
-
-
-@dataclass(frozen=True)
-class Check:
-    id: str
-    trigger: Literal["always", "pr"]
-    description: str
-    run: Callable[[Context], list[str]]
-
-    def __post_init__(self):
-        if not self.id or any(c.isspace() for c in self.id):
-            raise ValueError("check id must be a nonempty token")
-        if self.trigger not in ("always", "pr"):
-            raise ValueError("check trigger must be always or pr")
-        if not self.description.strip() or "\n" in self.description or "\r" in self.description:
-            raise ValueError("check description must be one nonempty line")
-        if not callable(self.run):
-            raise ValueError("check must be callable")
 
 
 def _project_delivery(context: Context) -> list[str]:

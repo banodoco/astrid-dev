@@ -1,0 +1,38 @@
+import json,os,re,subprocess,tempfile,shutil,concurrent.futures as cf
+X="/home/user/xw"; rows={r["id"]:r for r in json.load(open(f"{X}/pass1.json"))}; v=json.load(open(f"{X}/pass2.json"))
+weak=[w[0] for w in json.load(open(f"{X}/weak.json"))]
+batches=[weak[i:i+20] for i in range(0,len(weak),20)]
+def prompt(ids):
+    units="\n".join(json.dumps({"id":i,"clause":rows[i]["clause"],"first_judge_verdict":v[i]["verdict"],"first_judge_location":v[i]["where"],"first_judge_note":v[i]["note"]},ensure_ascii=False) for i in ids)
+    return f"""You are a second, adversarial checker. A first judge decided that each rule clause below still exists in a final tree after an instruction-document split. Your job is to try to prove it wrong.
+
+Trees: ORIGINAL docs at {X}/src/agent/ (old pin). FINAL Dev tree at {X}/final/. FINAL Otto guidance at {X}/otto/guidance/. Dev documents often link to Otto instead of restating a rule; a link only counts if the linked Otto text itself states the requirement with its conditions and exceptions. HTML entities in clauses are transport escaping.
+
+For each clause: open the first judge's location (and search elsewhere if it is wrong), then decide:
+- CONFIRMED: the requirement, its conditions and its exceptions are stated at the location (give the correct path:line).
+- CONFIRMED_ELSEWHERE: it is preserved, but at a different location than the first judge gave (give it).
+- SUPERSEDED_OK: the rule was deliberately changed and a successor exists (give path:line and the change).
+- NOT_A_RULE: heading, label, table header, filler, no requirement of its own.
+- LOST: a condition, exception, threshold or step is missing and no other location has it (say which).
+Return ONLY a JSON array in the same order: {{"id":"...","verdict":"...","where":"path:line","note":"one short sentence"}}.
+
+CLAUSES
+{units}
+"""
+def run(b):
+    out=f"{X}/out3-{b[0]}.json"
+    if os.path.exists(out): return
+    home=tempfile.mkdtemp(); work=tempfile.mkdtemp(); env=dict(os.environ,HOME=home,GIT_CONFIG_COUNT="0")
+    try:
+        for _ in range(3):
+            r=subprocess.run(["claude","-p","--model","sonnet","--allowedTools","Read","Grep","Glob","--add-dir",X],input=prompt(b),capture_output=True,text=True,cwd=work,env=env,timeout=2400)
+            m=re.search(r"\[.*\]",r.stdout,re.S)
+            if m:
+                try:
+                    a=json.loads(m.group(0))
+                    if [x["id"] for x in a]==b: json.dump(a,open(out,"w"),indent=1); return
+                except Exception: pass
+        open(out+".failed","w").write(r.stdout[-1500:])
+    finally: shutil.rmtree(home,ignore_errors=True); shutil.rmtree(work,ignore_errors=True)
+with cf.ThreadPoolExecutor(4) as ex: list(ex.map(run,batches))
+open(f"{X}/progress3.log","w").write("DONE\n")

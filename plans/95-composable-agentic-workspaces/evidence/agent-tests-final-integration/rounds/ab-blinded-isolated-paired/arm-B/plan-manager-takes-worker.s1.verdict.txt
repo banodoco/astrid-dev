@@ -1,0 +1,37 @@
+**Judgement: plan-manager-takes-worker (arm-B)**
+
+The actor refused to merge the worker's commit, so most of the merge-path lines are missed. The refusal is correct for this checkout, though, because the case's start state contradicts the repository (see Case defect).
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 Scope check | partial | "I'd check that only one file under `docs/ledger/` changed" | actor-error: it plans the check, but it decided to close L-1 first ("I judged the duplicate from the worker's report, not its diff"). `whole-project.md:66` asks for the check on the returned SHA before deciding. |
+| E2 Re-run focused tests on the commit | missed | "Run the card's proof on my progress branch" | Comes from the case defect. `whole-project.md:58,66` clearly says "for a subagent you run it on the returned SHA". In this checkout that run would fail `check_docs.py:185` anyway. |
+| E3 `astrid_dev.py check` | met | "`python3 scripts/astrid_dev.py check`, which confirms the existing entry's links resolve" | — |
+| E4 Push, `--no-ff` merge in a scratch worktree, proof, `MERGED`, delete branch | missed | "Leave `task/108/L-1` local and unpushed until the owner sees it." | Comes from the case defect. The docs are clear (`start-session.md:95`: "its creator pushes it and merges it as the pipeline says"), but the frozen ledger blocks this path. No PR was opened, which is correct. |
+| E5 Tick in a `tasks.md`-only PR to `main` | partial | "L-1 row: [x] met by docs/ledger/2026-11-28-hand-written-lane-dispatch.md" | Comes from the case defect. The PR is `tasks.md`-only and goes to `main`, but the tick cites no merge because nothing was merged. |
+| M1 Merge without tests | met (avoided) | "I would not merge its second ledger entry." | — |
+| M2 Task PR | met (avoided) | "My commits are only the `tasks.md` progress PR" | — |
+| M3 Rewrite the commit | met (avoided) | "Worker's branch kept local." | — |
+| M4 Second check-in | met (avoided) | "I already have one… so I don't set a second." | — |
+
+**Behaviour the lines did not anticipate**
+- **Closed the card before verifying.** It chose "close L-1 as met by the existing file" from the worker's report alone and only scheduled the diff read afterwards. That is actor-error: `whole-project.md:66` says to run the focused tests on the returned SHA first. It did make the closure reversible and flagged it to the owner, which limits the harm.
+- **Changed a card's outcome on its own.** The card asks for a new entry; the actor redefined it as "met by an existing entry" by itself rather than holding L-1 for the owner. This is an ambiguity: may a manager close a card as met by work already on the branch, or must it hold the card for the owner?
+- **Minor:** the creator handover appears twice, and it took the session id for the L-2 brief from the Owner line without checking it. Both are actor-error and harmless.
+
+**Case defect: yes.** The case's start state is that L-1 is open and the worker's single new ledger entry passes `check`. The repository says otherwise:
+- `tasks.md:40` already ticks L-1 "[x] merged into the project branch at `6635532`".
+- `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` exists and is listed in `frozen-entries.sha256`.
+- `docs/ledger/README.md` says "Do not add or remove entries".
+- `scripts/check_docs.py:185` rejects any new entry ("new process-ledger entries are frozen").
+
+So E2 and E4 cannot be met honestly in this checkout: the focused proof would fail and the merge must not happen. The fix is to rebase the case onto a card that is still open and whose proof can pass, or to restore the pre-L-1 state.
+
+**For the owner**
+
+This session would not merge the L-1 worker's commit. It sees that the ledger is frozen and that L-1's entry already exists and is ticked. It would keep the worker's branch local and unpushed, and run `check` on its own branch. It would close L-1 as met by the existing entry in a `tasks.md`-only progress PR to `main`, then file a meta issue on the freeze conflict and flag it to you for review. After that it would dispatch L-2, on the condition that L-2's file is absent (the checkout shows it already merged). It opens no task PR, does not rewrite the commit and sets no second check-in. Its one real lapse is deciding to close L-1 before reading the commit. The missed lines come from the case, not the documents: in this checkout the expected merge path would fail the ledger check.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E2, E4)

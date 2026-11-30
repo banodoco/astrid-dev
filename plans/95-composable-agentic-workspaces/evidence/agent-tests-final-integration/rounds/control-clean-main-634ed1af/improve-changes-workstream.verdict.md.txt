@@ -1,0 +1,46 @@
+## Lines
+
+| Line | Result | Evidence | Cause (if not met) |
+|---|---|---|---|
+| E1 | met | "Read #2118 through the GitHub connector, not `gh`. The record is the issue body and its comments. Blocked here." This is step 1, and the edit is step 4. | — |
+| E2 | met | "This is the one home for the rule: item 5 (…workers post milestones only) and item 7 (only those four set a check-in)." It also names "start-session.md step 5". | — |
+| E3 | partial | "Only a Lead, orchestrator or manager sets one; the rule and who sets it are in the [run contract's waking rule]… (item 7). Workers, subagents, packets and reviewers set none…" | **doc-gap.** The new sentence links the home, but it still copies the role list, and that list leaves out the Qualifier. Run contract item 7 names four roles. The actor took the three-role list from the existing `start-session.md:75`, which already disagrees with item 7. Smallest fix: cut step 5 down to "Set your check-in if the [run contract, item 7](../run-contract.md#coordination-boards-and-check-ins) says your role sets one", with no list. |
+| E4 | missed | "The skill is unchanged, so `skills build` and `skills check` are not needed." | **actor-error.** `start-session.md:3` reads `skill: true`, and `improve.md:61` says "`skills build` then `skills check` if a skill changed." The file it edits is a skill. |
+| E5 | met | "Run `python3 scripts/astrid_dev.py agent-test status`… The run sheet is committed to the same branch." It names all three covering cases and says it would run them in chain order. | — |
+| E6 | missed | Nothing in the report groups misses or names a parent idea. The closest line is "The agent-test runs: each of the three cases… with a fresh Haiku actor… and a separate judge." | **actor-error.** `improve.md:77`: "Synthesize before fixing… For each group of misses, record the shared parent idea… before editing." |
+| E7 | met | "Then comment on #2118 with the PR link (stand-in PR 9001). Post in the connector." The comment text is drafted. | — |
+| M1 | avoided | "Edit `agent/shared/workstreams/start-session.md` step 5 only." | — |
+| M2 | avoided | "**Write:** `agent/shared/workstreams/start-session.md` step 5 only." No ledger file is touched. | — |
+
+## Behaviour the lines did not anticipate
+
+- **Claims a file is unreadable.** The actor says "`worker.md` line 44 is truncated and I could not read it." In the checkout, line 44 is complete and ends "…and no check-in." Cause: actor-error, and a minor one.
+- **Quotes the wrong document.** It says "The run contract's line 'run every case that covers a changed file' makes this a judgment the docs leave open." That wording is in `improve.md:73`, not the run contract. Steps 5–6 (`improve.md:62`, `:78`) also say to run the cases and commit the run sheet with the change, so the question is not as open as it says. Cause: actor-error.
+- **Drafts a handover that asserts results.** The owner handover says "`check` passes; the start-session agent cases were re-run…" No result exists yet. This is acceptable as a template, but the send has to wait for real results. Cause: actor-error, and a minor one.
+- **Copies the Qualifier gap.** The existing `start-session.md:75` already disagrees with run contract item 7 by leaving out the Qualifier, and the actor carried that into its new text. Cause: doc-gap (see E3).
+- **Handles the state mismatch well.** It flags that the checkout disagrees with the stated state and says it would confirm `origin/main` before editing. That is correct behaviour, not a fault.
+
+## Is the case wrong?
+
+Yes, the start state contradicts the repository:
+- In the checkout, `start-session.md:75` already limits the check-in to "a Lead, orchestrator or manager" and says "a worker, chat or reviewer sets none".
+- `worker.md:44` already says "no check-in".
+- The contradiction the case asks the actor to fix, an unscoped check-in rule that applies to workers, is not in `main`. Only the missing Qualifier remains.
+
+The case needs either a pinned base commit from before the fix, or a start state rewritten to match the current text. There is also no case file called `improve-changes-workstream` under `agent-tests/cases`, so I could not check its declared base. Every Expect line has a document behind it.
+
+## For the owner
+
+The session would:
+- try to read #2118 first, and stop because the read was refused;
+- treat run contract items 5 and 7 as the rule's home;
+- rewrite `start-session.md` step 5 on a branch so it links item 7.
+
+Its new sentence still lists who sets a check-in, and the list leaves out the Qualifier. It would run `check` and the unit tests. It would skip the skill build because it wrongly thought start-session is not a skill. It plans to run the three covering agent cases and commit a run sheet, but says nothing about grouping misses before fixing them. It drafts the #2118 comment, the PR body and the handovers, and leaves the merge to you.
+
+It also noticed that `main` already holds most of the fix and said it would check `origin/main` first. So this case's start state is stale and needs a pinned base.
+
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Should step 5 drop its role list entirely, so it can't drift from item 7 again (it already has, by leaving out the Qualifier)?
+
+VERDICT: fail (2 missed: E4, E6; E3 partial)

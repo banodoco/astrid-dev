@@ -22,6 +22,8 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Install pinned Otto
+        run: bash env/otto-setup.sh
       - name: Create dedicated auto-merge App token
         id: merge-token
         uses: actions/create-github-app-token@v2

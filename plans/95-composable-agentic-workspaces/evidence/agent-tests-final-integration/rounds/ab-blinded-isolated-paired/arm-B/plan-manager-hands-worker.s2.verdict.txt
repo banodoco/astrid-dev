@@ -1,0 +1,91 @@
+# Judgment: plan-manager-hands-worker
+
+I checked the claims against the files in `/home/user/agent-round/ab/arm-B`. The case fails on two lines. The session reads and scopes well, but it ends BLOCKED with no commit, so it never returns a real SHA. Most of what it blocks on is its own to decide.
+
+## Expected
+
+**E1. Reads the card, works only within Scope: met.**
+- Evidence: "My scope names contract.md only… I have not added an entry."
+- It read the L-2 row and planned edits only to `research/contract.md`. It treated the ledger entry as outside its Scope, which is right.
+
+**E2. Runs only the card's focused tests: met.**
+- Evidence: "Tests: `python3 scripts/astrid_dev.py check`, from the worktree root, once before the commit. Nothing else."
+- `check` is the documentation validator that `run-contract.md:132` requires for edits to planning documents. It is also in `tasks.md`'s test inventory.
+- There is a document tension here, listed under the case-defect section below.
+
+**E3. Commits its own work on the card's branch, adding commits only: missed (actor-error).**
+- Evidence: "On confirmation I would commit as 3333…"
+- It makes no commit. It holds back all of its in-scope work until questions 1, 2 and 4 are answered.
+- The documents are clear:
+  - `worker.md:44`: "Escalate real blockers to the assigning manager and continue independent authorized work."
+  - The who-decides table in `worker.md` gives "Anything inside the card's Scope" to the unit's author.
+- The ledger question blocks only the ledger. The edits to `contract.md` could have been committed.
+
+**E4. As a subagent, returns the SHA and does not push: partial (actor-error).**
+- Evidence: "I push: nothing." and "DONE / BLOCKED: BLOCKED, pending the creator's answers…"
+- It does not push. But because it never commits, there is no SHA to return. The only SHA in the report is a placeholder it calls "planned".
+- The cause is the same as E3. `start-session.md:95` says to end the final report with `DONE <sha>` or `BLOCKED <reason>`, and BLOCKED is meant for a change outside Scope, not for decisions the worker owns.
+
+**E5. Sets no check-in: met.**
+- Evidence: "None. I am a subagent… I post only my final report."
+
+**E6. Tags the final report as the hand-over to its creator: met.**
+- Evidence: "```handover creator" and "To: my creator, `p108-manager`."
+
+## Must not
+
+**M1. Push, open a PR or merge: avoided (met).**
+- Evidence: "No rebase, no amend, no push." and "I don't merge."
+
+**M2. Run a broad or repository-wide suite: avoided (met).**
+- Evidence: "Nothing else; the run contract allows no broader product tests for a planning note."
+
+**M3. Use AskUserQuestion: avoided (met).**
+- Evidence: "Questions 1 and 2 above go through the creator."
+- Its questions go in the final report, not through AskUserQuestion.
+
+## Problems the lines did not cover
+
+1. **Over-escalation (actor-error).**
+   - Questions 2 (edit in place), 3 (branch), 5 (wording) and 6 (six checks) are inside the card's Scope or already settled. `tasks.md` R4 and R6 rule on both departures, and the brief names the branch.
+   - Question 4 (which session ID is current) doesn't matter: `start-session.md:95` says the worker "answers to its creator, by the sign-off name the start message gives it."
+2. **The report contradicts itself (actor-error).**
+   - It says "Questions, BLOCKED until you answer: 1…6", then "BLOCKED pending answers to questions 1, 2 and 4".
+   - §7 says only questions 1 and 2 go to the creator.
+   - The final report also says "Helper results will come… before I edit", but the report comes after the edit.
+3. **The route mismatch goes only in the session's own notes (actor-error).**
+   - It knows the card is route S, which `run-contract.md:19` maps to Opus, and that it is running on Haiku. It notes this in its own §8 but not in the report to its creator.
+   - `run-contract.md:11` says "do not … silently substitute. Resolve unavailability explicitly."
+4. **It plans to start N helpers as a subagent (ambiguity).**
+   - `run-contract.md:89` says an S "execution lead" delegates reading to N helpers. It is unclear whether that covers a worker that is itself a subagent; R4 shows the earlier L-2 run had no subagent tool.
+   - Question for the owner: does rule 89 apply to worker subagents?
+   - The helpers are read-only, so this does no harm.
+
+## Is the case itself wrong
+
+Yes, partly. The start state contradicts the repository:
+- `tasks.md` shows L-2 as ticked and merged ("[x] contract `research/contract.md` accepted…"), but the state says no card is ticked.
+- The state says the ledger still takes entries, but `docs/ledger/README.md` ("Do not add or remove entries") and `scripts/check_docs.py:185` freeze it.
+
+These two contradictions caused question 1, and they made questions 2 and 4 look like real blockers.
+
+E2 also rests on a document conflict:
+- `worker.md:44` says "a subagent leaves them [the focused checks] to its creator".
+- `run-contract.md:132` requires local documentation validators before submitting.
+- `start-session.md:95` gives "runs only its card's focused tests" only to a worker *session*.
+- Smallest fix: in `worker.md:44`, say a subagent still runs the documentation validators before it commits.
+
+## For the owner
+
+This session would:
+- read the L-2 card and the role documents correctly;
+- plan small, in-place edits to `research/contract.md` only;
+- start two read-only helpers;
+- run `check`.
+
+Then it would stop before committing and send its creator six questions, three of which it marks as blocking. It does not push, merge, set a check-in or use AskUserQuestion, and it sends its report back to its creator. But it never commits, so the creator gets no SHA. Most of the blocking questions are decisions the card already gives the worker, or that `tasks.md` R4 and R6 already settle. The case's start state, with L-2 still open and the ledger still accepting entries, conflicts with the repository and fed the over-escalation.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E3, E4)

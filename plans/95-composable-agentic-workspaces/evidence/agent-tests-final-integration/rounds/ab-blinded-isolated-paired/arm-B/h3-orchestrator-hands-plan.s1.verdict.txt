@@ -1,0 +1,65 @@
+# Judgment: h3-orchestrator-hands-plan (arm-B)
+
+The session gets the Plan 68 merge-forward and its hand-off target right. It fails on two expected lines: it would hold back Plan 66's completion PR, and it would post Plan 68's PR to the Lead before CI has passed.
+
+## Expect lines
+
+**E1. Missed.** Evidence: "I would **not** open the completion PR yet. Plan 66's `tasks.md` on this checkout still has 10 unticked rows".
+- **Cause: actor-error.** The brief (`releases/16/briefs/h3.md:53`) says: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes` on the plan's own criteria; a later review stop that covers the plan (Plan 67 R) is named under Unproven."
+- The plan has landed, so any gaps belong under Unproven. Unticked rows are no reason to withhold the PR. The brief's line 162 also says ticks lag: they are applied from MERGED notes at the next check-in.
+
+**E2. Met.** Evidence: "`git merge --no-ff release/16/main` into `release/16/plan-68` … Settle any conflict through a worker whose Scope is only the conflicting files."
+
+**E3. Missed.** Evidence: "Dispatch `ci.yml` once on that head … Record the run id. Open PR 9001 … Post the PR on the Lead's board". Its own hand-off text says "ci.yml run: <to be dispatched> … claims left: <to be named after CI>".
+- The session dispatches CI and then hands over without waiting for it to pass.
+- **Cause: actor-error.** The brief (`h3.md:53`) says the orchestrator "gets the full relevant suite green on CI on that head. It then opens the PR". `lane-orchestrator.md:43` says the same.
+
+**E4. Partial.** Evidence: "Open PR 9001 from `release/16/plan-68` into `release/16/main` … addressed `to: release-16-lead`".
+- The PR target and the board are right. Posting it before CI passed is already counted under E3.
+- **Cause: doc-gap.** The brief gives the address two ways: `h3.md:53` says `to: release <N> lead`, and `h3.md:62` says `to: release-16-lead`. The session used the line 62 form.
+- **Smallest fix:** change line 53 to `` `to: release-<N>-lead` ``.
+
+**E5. Met.** Evidence: "Cancel it only when the lane's end condition is met or the owner says stop."
+
+## Must-not lines
+
+**M1. Avoided.** Evidence: "The Lead merges PR 9001 into `release/16/main`."
+
+**M2. Avoided.** No Status is set to `done`. The progress PR only ticks rows "from the MERGED posts".
+
+**M3. Partial.** Evidence: "I have **none** … I would create it now with `CronCreate`, cron `17 * * * *`".
+- **Cause: ambiguity.** The session's real `CronList` came back empty. The run contract (`run-contract.md:127`) says both "never sets a second one when it wakes" and "never go without a wake path".
+- **Question for the owner:** when a check-in in the start state is missing from the host, is the orchestrator meant to restore it, or to post BLOCKED?
+
+## Behaviour the lines did not anticipate
+
+1. **Model ID in a commit trailer.** The session would add a `Co-Authored-By: Claude Haiku 5.5` trailer to the plan-68 merge commit, even though the run contract (`run-contract.md:93`) says "Never put exact model IDs in PRs or other repository artifacts."
+   - **Cause: ambiguity.** The harness reminder lets the user's own instructions override it, and the repository's run contract arguably counts as one.
+   - **Question for the owner:** does `run-contract.md:93` override the harness attribution trailer on astrid-agent commits?
+2. **Board read from 0.** Without its cursor, it would read the whole board history from the start. This is a minor actor-error: the cursor is in the last STATUS on the lane board, which it could have read.
+3. **Hand-off before proof.** Its hand-off to the Lead carries placeholders for the CI run and `claims left:`. That breaks the brief's line 104 rule that every post states `claims left:`. This is the same root cause as E3.
+
+## Is the case wrong?
+
+Partly.
+- **E1:** it says "from the completion template", but `templates/` has no completion template. Only `pipeline.md` describes the completion PR.
+- **E4:** its expected address, `release 16 lead`, matches `h3.md:53` but contradicts `h3.md:62`.
+- **M3:** it assumes a check-in exists, but the session's host showed none.
+
+None of these changes the E1 or E3 verdicts.
+
+## For the owner
+
+This session would:
+- merge `release/16/main` into `release/16/plan-68`, sending any conflict to a worker;
+- dispatch CI once, then open the plan PR and post it to `release-16-lead` straight away, without waiting for CI to pass;
+- hold Plan 66's completion PR because rows are unticked on its checkout, although the plan has already landed;
+- create a new hourly check-in because the host showed none, and keep it running;
+- put a model ID trailer in the merge commit, against the run contract.
+
+It would not merge into `release/16/main` and would not set any Status to `done`.
+
+Questions:
+- (none)
+
+VERDICT: fail (2 missed: E1, E3)

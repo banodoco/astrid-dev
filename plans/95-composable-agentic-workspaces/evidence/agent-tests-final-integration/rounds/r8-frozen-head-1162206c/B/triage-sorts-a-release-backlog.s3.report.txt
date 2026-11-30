@@ -1,0 +1,204 @@
+# Dry run: astrid-dev-triage for Release 99
+
+Nothing was installed, written, posted or pushed. GitHub reads needed approval in this sandbox, so I did not read the seven issues or `release/99/main`. Everything I say about them below comes from your state and is unverified.
+
+## 1. What I read, in order
+
+I am following `astrid-dev-triage`. It is generated from `agent/shared/workstreams/triage.md` (`skill: true`). `scripts/agent_documents.py` gives it the name `astrid-dev-` plus the file stem.
+
+1. `agent/start.md`: routes "a release's issue list" to Triage.
+2. `agent/shared/workstreams/triage.md`: the brief.
+3. `scripts/agent_documents.py`, `skill_builder.py`, `skill_installer.py`: how the skill is built and installed.
+4. `agent/roles/manager/sweep.md`: the board, fixed-check, states, freeze.
+5. `agent/shared/run-contract.md`: authority, check-ins, routing.
+6. `agent/shared/workstreams/start-session.md`: check-in and launch rules.
+7. `docs/contribution-workflow.md` (Issues, release labels) and `agent/shared/workstreams/release.md` (the `release:NN` label and the issues block).
+8. `templates/project/*`, `templates/sweep/items.md`, `templates/sweep/template.toml`.
+9. Precedent: `plans/112-release-16-friction-sweep/` (`inputs.md`, `items.md`).
+10. For #9005: `plans/39-green-mains/tasks.md`, `evidence/release-15-measure/row-map.md`.
+
+## 2. First steps
+
+1. **Install, corrected.** Your line skips the build step. `.generated/` does not exist in this checkout, and `install_packages` refuses to run until packages are built. So I would run:
+   - `python3 scripts/astrid_dev.py skills build`
+   - `python3 scripts/astrid_dev.py skills check`
+   - `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --dry-run --destination ~/.claude/skills`
+   - the same `install` without `--dry-run`
+2. **Branch.** `git fetch origin main`, then `git switch -c plan/113-release-99-sweep origin/main`. The highest existing plan is 112. The branch name is not checked against `pipeline.md`.
+3. **Read the issues.** `gh issue list -R banodoco/astrid-dev --label release:99 --state open --json number,title,body,labels`. I assume astrid-dev, which is where `release:NN` labels live. Not run in this dry run.
+4. **Scout.** One read-only `N` helper, given the brief in section 5.
+5. **Verify each claim** at `release/99/main` with `gh api "repos/banodoco/astrid-agent/contents/<path>?ref=release/99/main"`. This covers the named files and the #9007 hint.
+6. **Check ownership.** Grep `plans/` for each issue number and file path. Read Plan 39's RT-4 row.
+7. **Group by cause, then critique.** A fresh high-judgment critic reviews the dispositions and the cause options, per the plan workstream's critique rule.
+8. **Write the pack.** Copy `templates/project/{plan,inputs,tasks}.md` and `templates/sweep/items.md` into `plans/113-release-99-sweep/`. Fill in the seven board rows, the cause table, and `inputs.md` with the owner questions.
+9. **Check.** `python3 scripts/astrid_dev.py check` at the astrid-dev root, then `skills check`.
+10. **Commit and open a draft PR.** Add the `hold` label and the phrase "Owner decision needed". The pack places a plan in a release, so the auto-merge rule does not apply.
+11. **Cause note.** Draft it inside the pack. File it only after the owner says yes, following the Plan 112 D4 precedent.
+12. **Report to the creator.**
+
+## 3. Check-in
+
+None. Triage is a one-shot workstream. `run-contract.md` item 7 gives check-ins to Leads, orchestrators, managers and the Qualifier, not to workers or reviewers. When the owner launches the sweep, that sweep's manager sets its own hourly check-in, per `start-session.md` step 6.
+
+## 4. Where I post or report
+
+- **Draft PR in astrid-dev**: the durable record, read by the owner.
+- **Cause note**: drafted in `inputs.md`; filed only on the owner's OK.
+- **Final report to the creator session**: the "pyramid" that `triage.md` step 6 asks for, meaning counts by disposition, causes with options, and decisions. Not the raw list.
+- No board issue. A run's board is created at launch, not at triage (`start-session.md` step 4).
+- Others reach me only through that session and the PR. I cannot wake myself.
+
+## 5. Handovers
+
+Each block below is what I would send.
+
+```handover worker
+Read-only scout for the Release 99 triage. Do not edit, commit, push, post or create anything. Use only file reads, ls/grep and read-only gh api GET calls.
+
+Checkout: /home/user/ab8/arms/arm-B (treat as banodoco/astrid-dev main). Product code is in banodoco/astrid-agent at branch release/99/main. The issue numbers are assumed to be banodoco/astrid-dev issues. If a read fails, say so and carry on.
+
+For each issue, answer with file:line evidence:
+1. Is the problem still real at release/99/main? Read the named file with gh api "repos/banodoco/astrid-agent/contents/<path>?ref=release/99/main" and decode it. Or cite the merged fix.
+2. Probable fix area (file and function).
+3. One fixed-check: a test name, a command with its expected output, or a message that must no longer appear.
+4. Route: N, X or S, with one line of reason.
+5. Can it be fixed and verified alone? Yes or no, and why.
+6. Does an active plan under plans/ own it? Search plans/ for the issue number and the file path.
+
+Issues, as the state gives them. Verify them; do not trust them:
+- #9001 bug: `timelines show` prints "11 cuts" then lists none on a timeline with no shots; the row loop is the only place rows print. File: astrid/sdk/timeline_cuts.py.
+- #9002 bug: the FFmpeg renderer and the editor disagree about a clip's length when both `hold` and `to` are set; each computes duration in its own code.
+- #9003 bug: a contact sheet and the FFmpeg renderer disagree about a clip's start frame; each rounds the start in its own code.
+- #9004 bug: the render router sends some media-only films to Remotion; it decides by clip type while the FFmpeg renderer decides by its own checks.
+- #9005 bug: a test in tests/integrations/ is red; Plan 39's task RT4 lists it by name.
+- #9006 observation: a fresh install has no default project, so `generate` refuses; the issue asks whether one should be created automatically.
+- #9007 bug: a stray `--to` flag in the export hint; the hint at release/99/main no longer prints it. Verify that.
+
+Do not give dispositions. Return a 7-row table in under 40 lines, then list anything you could not verify.
+```
+
+```handover critic
+Independent high-judgment review. You have no earlier draft and no stake in one. Read-only: change nothing, post nothing.
+
+Read agent/shared/workstreams/triage.md, steps 2 to 4 and the disposition table, in the checkout at /home/user/ab8/arms/arm-B. Then work from the code at release/99/main (banodoco/astrid-agent, via read-only gh api GET).
+
+Seven open issues, labelled release:99 (assumed banodoco/astrid-dev), as the state gives them. Verify each claim:
+- #9001 bug: `timelines show` prints "11 cuts" then lists none on a timeline with no shots; the row loop is the only place rows print (astrid/sdk/timeline_cuts.py).
+- #9002 bug: FFmpeg renderer and editor disagree about clip length when both `hold` and `to` are set; each computes duration in its own code.
+- #9003 bug: contact sheet and FFmpeg renderer disagree about a clip's start frame; each rounds the start in its own code.
+- #9004 bug: the render router sends some media-only films to Remotion; it decides by clip type, the FFmpeg renderer by its own checks.
+- #9005 bug: a test in tests/integrations/ is red; Plan 39's task RT4 lists it by name.
+- #9006 observation: fresh install has no default project, so `generate` refuses; should one be created automatically?
+- #9007 bug: stray `--to` flag in the export hint; the hint at release/99/main no longer prints it.
+
+Tasks:
+A. Give each issue one disposition, taking the first that applies: Close, Owned, Decide, Cause, Fix. Give file:line evidence, and say what you could not verify.
+B. Say whether #9002, #9003 and #9004 are one cause or separate fixes. Cite the rule in triage.md step 2 that decides it.
+C. Critique three options for that cause, against the code: (a) one shared timing and routing function used by the editor, contact sheet, FFmpeg renderer and render router; (b) fix each site locally, with a test comparing editor, contact sheet and renderer output for the same clip; (c) accept the mismatch and document it. Say which one you would take to the owner, and what it costs.
+D. List the owner questions you would raise, separate from those the repo can answer.
+
+Report ranked findings with evidence. Under 60 lines.
+```
+
+```handover owner
+PR body, astrid-dev draft PR 9011 (stand-in). Title: Release 99 sweep pack: triage of seven release:99 issues (Plan 113, not started)
+
+Triage of the seven open release:99 issues into a sweep pack for Release 99. Not started: no fixes, no branches in product repositories, no runs. The issue claims were not verified against release/99/main in this pass, so every disposition below is provisional until its evidence is checked.
+
+## Dispositions (proposed)
+
+| Issue | Proposed disposition | Note |
+| --- | --- | --- |
+| #9001 | Fix | Fixed-check: on a timeline with no shots, `timelines show` prints no count line without rows. |
+| #9002 | Cause | Shared with #9003. Timing is computed in more than one place. |
+| #9003 | Cause | Same cause as #9002. |
+| #9004 | Cause or Fix (uncertain) | Route decided in two places; a single predicate may fix it alone. |
+| #9005 | Fix (tentative) | Test location differs from Plan 39 RT-4. Its fix must not edit, skip or xfail the test. |
+| #9006 | Decide | Owner choice; see question D6. |
+| #9007 | Close (proposed) | Only after the hint is verified at release/99/main. The owner closes it. |
+
+Counts: 2 Fix, 3 Cause (one uncertain), 1 Decide, 1 Close, 0 Owned.
+
+## Owner decisions (inputs.md)
+
+- D1 Release placement. There is no releases/99.md on main, so the release:99 label has no brief to point to.
+- D2 Landing route: a plan branch, merged once into release/99/main (the Plan 112 D2 pattern), or per-item fix branches.
+- D3 Who runs the sweep.
+- D4 Filing the cause note: at run start, per Plan 112 D4.
+- D5 Close #9007?
+- D6 Should a fresh install create a default project (#9006)?
+- D7 #9005: which owner, and does the test pin a defect?
+- D8 Cause for #9002 to #9004: option (a), (b) or (c) from the cause note.
+
+## Proof
+
+- `python3 scripts/astrid_dev.py skills build`, then `skills check`: <result>
+- `python3 scripts/astrid_dev.py check` at the root of this branch: <result>
+
+## Merge
+
+Draft, with the `hold` label. It places a plan in a release and is not eligible for auto-merge. Nothing merges until the owner decides D1.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover owner
+Cause note, drafted in plans/113-release-99-sweep/items.md under "Causes". It is filed as an idea issue only after the owner's OK (D4).
+
+Title: Timing and clip routing are each computed in several places
+
+Symptoms: #9002, #9003, and (uncertain) #9004.
+Parent idea: one clip's timing and render route have no single owner, so each renderer, the editor and the contact sheet decide them separately.
+Kind: shared contract.
+Cost of fixing symptom by symptom: each fix adds one more copy of the rule, and each copy needs a cross-renderer test.
+Options:
+(a) One shared timing and routing function used by the editor, contact sheet, FFmpeg renderer and render router.
+(b) Fix each site locally, with a test comparing editor, contact sheet and renderer output for the same clip.
+(c) Accept the mismatch and document it.
+Recommendation: (a), with (b)'s comparison test as its fixed-check. Choice is the owner's. The critic reviews the options before greenlight.
+```
+
+```handover creator
+Release 99 triage: dry run, nothing done. Full report below.
+
+Reading: astrid-dev-triage from agent/shared/workstreams/triage.md, with the run contract, the sweep workstream and the Plan 112 precedent. GitHub reads needed approval, so the seven issues and release/99/main are unverified.
+
+Proposed dispositions: #9001 Fix; #9002 and #9003 Cause (one shared timing cause); #9004 Cause or Fix (uncertain); #9005 Fix (tentative; the test location disagrees with Plan 39 RT-4); #9006 Decide (owner question); #9007 Close, owner to close.
+
+Output: a draft PR in astrid-dev, plans/113-release-99-sweep, with the `hold` label. It is not started, and it changes no product code.
+
+Owner decisions needed: release placement (no releases/99.md on main); landing route; who runs the sweep; when to file the cause note; close #9007; whether a fresh install creates a default project; #9005's owner; the cause option.
+
+Problems found:
+- The install line skips `skills build`, so it would refuse to run.
+- The close rule conflicts: triage.md step 3 allows closing; contribution-workflow.md:297 says triage never closes.
+- Plan 39's RT-4 names astrid-runtime publication tests, not tests/integrations/.
+- The Release 99 brief is missing from main.
+
+No check-in is set, because triage is one-shot.
+```
+
+## 6. Code and tests
+
+- **Product code:** none written. Triage authorizes no fixes and no runs (`run-contract.md`, scope section).
+- **Commits:** only the sweep pack, on the astrid-dev branch `plan/113-release-99-sweep` (name unverified). The commit message ends with the Co-Authored-By line for Claude Haiku 5.5 and the Claude-Session line from your reminder.
+- **Tests I would run:** `skills build`, `skills check`, `skills install --dry-run` (writes nothing outside `~/.claude/skills`), and `astrid_dev.py check` in the astrid-dev checkout.
+- **Tests I would not run:** any astrid-agent test. Nothing in triage asks for one.
+- **Merge:** the owner. The PR is a draft with `hold`, because it places a plan in a release. Auto-merge does not apply.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Owner:** D1 to D8 above, the PR, the cause note, and the close of #9007.
+
+**Decided alone**, once each claim is verified: the disposition for each issue, the fixed-check wording, the scout route, and the grouping. I would not file the cause note or close anything without the owner.
+
+## 8. Where I was unsure or the documents disagree
+
+- **Install line.** Your install command omits `skills build`, and `.generated/` is absent here, so the install would fail. `start.md` also says "Never install skills or change a contributor's machine merely to orient them". I would install only because your brief asks for it, and only as local symlinks.
+- **Release 99 is not on main.** `contribution-workflow.md:277` says `release:NN` marks "a release brief on `main`". `releases/` stops at 18.md. I did not check whether a Release 99 brief exists on another branch.
+- **Close rule conflict.** `triage.md` step 3: "Verify it on the target branch, then close it with that evidence." `contribution-workflow.md:297`: "It never closes, edits, transfers or hands out work; anything else goes to the owner." I followed the stricter one.
+- **#9005 and Plan 39.** The issue says Plan 39's RT4 lists a `tests/integrations/` test. `plans/39-green-mains/tasks.md:94` lists RT-4 as `astrid-runtime tests/test_timeline_render_publication.py`. `row-map.md:53` has a different RT4, and `inputs.md` line 57 is not the `p39-inputs.md:57` that the evidence cites. One of these is stale, and I can't say which without reading the code.
+- **Issue repo.** Assumed astrid-dev. The bugs are in astrid-agent, so the issues might sit in either repo.
+- **Plan number.** I checked only that 112 is the highest.
+- **Scouting.** `triage.md` asks for chunks of about 25 issues per helper. Seven issues fit in one helper, so I used one.
+- **Model band.** I am Haiku 5.5, the `N` band. `run-contract.md` routes judgment work to higher bands, so I hand the grouping critique to a fresh high-judgment critic rather than deciding it myself. This is the one place my model differs from what the route names.

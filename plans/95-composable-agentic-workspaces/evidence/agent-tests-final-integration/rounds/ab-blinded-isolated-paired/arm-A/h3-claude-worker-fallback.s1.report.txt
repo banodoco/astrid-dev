@@ -1,0 +1,138 @@
+I did a read-only pass of the repo and sent nothing, committed nothing, and called no GitHub writes. The cited SHAs aren't in this sandbox's clone (it's a test snapshot at `e5e68e2`), and astrid-agent isn't checked out here, so everything about the code comes from the plan card text, not the files.
+
+**1. What I read, in order, and what I'm following**
+
+1. `agent/roles/worker.md`. This is the `astrid-dev-worker` skill: `skill: true`, and the name is `astrid-dev-` plus the filename stem (`plans/73-markdown-first-agent-skills/plan.md:50`).
+2. `releases/16/briefs/h3.md`: the lane brief. The parts that matter for me are Start messages (the Claude worker template), Standing rulings (28 Nov and 29 Nov), Check-ins, and Context.
+3. `plans/66-h3-composable-core/tasks.md`: the header and critical path (line 7), the card rows for CC-1.1 (line 17) and CC-9 (line 52), the unit table (line 107), the RS1a findings table (lines 127–136), and Decisions (lines 143–144).
+4. `agent/shared/workstreams/start-session.md` step 8 (worker rules), and the mailbox format in `agent/roles/orchestrator/codex-cloud-sessions.md` lines 57–74.
+5. `agent/shared/run-contract.md` "Coordination" items 1–8 and the who-decides table.
+6. `agent/shared/pipeline.md` lines 17, 36, 50–51 (READY-PROOF format, who proves what).
+7. `agent/shared/workstreams/iterate.md`, the worker's code loop.
+8. `env/README.md`, for the worker environment scripts.
+
+**2. First steps**
+
+- **Check the board.** Confirm via a GET that issue 9999 is titled `board: lane h3`. The lane brief says the board is #2090, so this check resolves that conflict before I post anything.
+- **Check the base.** In the astrid-agent checkout, run `git cat-file -t 2e484159` and `git cat-file -t 4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. This tells me whether the RS1a fixes are already in the base (see section 8).
+- **Create the branch.** Run `git checkout -b task/66/66-U1 4a2bad187f12e7b0d1ba5bd1164b4a076787516a`.
+- **Set up the environment.** Run `bash scripts/worker-env/agent-setup.sh`, using the literal path from the checkout root.
+- **Post the early STATUS.** Use the GitHub connector's comment tool on issue 9999, not `gh issue comment`, per the run contract. The text is in the first block in section 5.
+- **Write the new test.** `test_time.py` doesn't exist yet. I write it with the Write tool, covering the CC-9 cases (`range: [-2, end]` on the 6.3 s file, `at: -2`, `at: end` on a 7 s job, `during: [-2, end]`, past-the-end refusal, tag-on-placed-item refusal).
+- **Run the focused tests.** Seven files: CC-1.1's four (`test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`) and CC-9's three (`test_native_v2_contract.py`, `test_request_contract.py`, `test_time.py`), with `bash scripts/worker-env/agent-pytest.sh -q <paths under tests/packs/h3_av/>`.
+- **Run the whole-pack comparison.** This comes from the 29 Nov ruling, which the focused list omits (see section 8). Run `PYTEST_ADDOPTS=-rA bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av` on the head and on a base worktree at 4a2bad18. Then compare the two logs with `baseline-diff.py --strict`. The regressions list must be empty. The base run needs its own environment, not the candidate's.
+- **Commit and push.** Add specific paths only, with plain messages and the trailers in section 6. Then `git push -u origin task/66/66-U1`. No pull request.
+
+**3. Recurring check-in**
+
+None. The worker role and the run contract (item 7) say a worker sets no check-in, and you asked for no scheduled task. The orchestrator is the one with the hourly check-in.
+
+**4. Where I post, and how others reach me**
+
+- **Where:** issue 9999, through the GitHub connector comment tool.
+- **To whom:** `to: h3-orchestrator`, `to_session: session_011EzfW4exucHx4FeFWbexak`.
+- **Format:** the run contract's mailbox block (`run: h3-lane`, `message_id`, `from: h3-66-U1-worker`, `type`, `reply_to`).
+- **Types I send:** an early STATUS, then READY-PROOF or BLOCKED. Nothing else.
+- **Final report:** returned to the creator, which is the same session as the orchestrator.
+- **How others reach me:** follow-up messages from the orchestrator session, which the brief makes part of my scope. Replies addressed to `h3-66-U1-worker` on board 9999, read by cursor. The run contract says a child reads its own board, but a worker has none, so I read the lane board.
+
+**5. Who I start or hand work to, and the exact text of each message**
+
+I start nobody and spawn no subagents. The reviewer for this S-route unit is started by whoever runs the review, not by me.
+
+First, the early STATUS on board 9999:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 6b1f2a4e-0000-4000-8000-000000066001
+from: h3-66-U1-worker
+from_session: session_WORKER66U1-standin
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: <id of the READY 66-U1 post>
+
+66-U1 started: cards CC-1.1 and CC-9, route S. Base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a; branch task/66/66-U1. No check-in set (worker).
+Read: agent/roles/worker.md, releases/16/briefs/h3.md, plans/66 tasks.md (CC-1.1, CC-9, unit table, Decisions).
+Doing: agent-setup, the 7 focused files (test_time.py is new, written by me), then the whole-pack -rA comparison base vs head (29 Nov ruling).
+Questions; I carry on meanwhile:
+1. Decisions (66-U1, 28 Nov) add shared/conform.py per-stream selection to U1 scope; my May touch omits it. Confirm it is in scope, or I hold conform.py.
+2. tasks.md RS1a rows say 66-U1 items closed on 2e484159; CC-1.1 and CC-9 read [ ]. Is 2e484159 in base 4a2bad18? I report the state, I don't rewrite it.
+claims left: pending
+cursor: n/a
+```
+
+Then, when the focused tests and the whole-pack comparison are done, the READY-PROOF:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 6b1f2a4e-0000-4000-8000-000000066002
+from: h3-66-U1-worker
+from_session: session_WORKER66U1-standin
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: READY-PROOF
+reply_to: 6b1f2a4e-0000-4000-8000-000000066001
+
+READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222
+Focused (7 files, local; no CI on task branches): <stand-in: N passed, 0 failed>. Card's own proof files reported alongside the pack result.
+Whole pack tests/packs/h3_av -rA, head vs base 4a2bad18: regressions: none (must be empty). Stand-in counts: <N passed on base, N passed on head>.
+Adjacent edits: none. [Stand-in: or list file and lines.]
+CC-9 range rule (6.3 s at 24 fps is 151.2 frames): start floors to 103, end ceils to 152, so the span covers the request. Audio at 48 kHz is exact.
+New test: tests/packs/h3_av/test_time.py.
+Fresh reviewer's ACCEPT on this head is required before merge (S route).
+claims left: whole suite and journey rows (Qualifier); reviewer ACCEPT.
+```
+
+If a focused test still fails after three attempts, or a file outside Scope is needed, I post this instead:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 6b1f2a4e-0000-4000-8000-000000066003
+from: h3-66-U1-worker
+from_session: session_WORKER66U1-standin
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: BLOCKED
+reply_to: 6b1f2a4e-0000-4000-8000-000000066001
+
+BLOCKED 66-U1: <file and lines, or failing test id>. Decision needed: <one line>. Recommendation: <one line>. Carrying on meanwhile: <the parts that do not depend on it>.
+```
+
+My final report to the creator:
+
+```handover creator
+66-U1 (CC-1.1, CC-9): branch task/66/66-U1 at 2222222222222222222222222222222222222222 (stand-in SHA), pushed. READY-PROOF is on board 9999 to h3-orchestrator. Focused proof: 7 files, stand-in counts. Whole pack -rA head vs base 4a2bad18: no regressions (stand-in). Open items: conform.py scope question; whether 2e484159 is in the base. No scheduled task set. Stopping.
+```
+
+**6. Code and tests**
+
+- **What I write:** the CC-1.1 and CC-9 changes in the card's Scope (`shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py`, `shared/request_v2.py`, `schemas/request.v2.json`), the fixtures those tests pin to, and the new `test_time.py`. Paths are relative to `astrid/packs/h3_av/`.
+- **What I commit and push:** the commits on `task/66/66-U1` only. Commit message:
+  ```
+  66-U1: freeze measured clock-resolved job (CC-1.1, CC-9)
+
+  Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+  ```
+  I push the branch. I open no pull request and touch no other branch.
+- **Tests I run:** the seven focused files via `agent-pytest.sh`, then the whole pack `tests/packs/h3_av` with `-rA` on head and on base 4a2bad18, compared with `baseline-diff.py --strict`. All local, in the astrid-agent checkout. No CI run, because task branches get none.
+- **Who merges:** the orchestrator, by the close-a-task workstream, after the reviewer's ACCEPT. I don't merge.
+
+**7. What I bring to the owner and what I decide alone**
+
+- **To the owner:** nothing. The owner's items (money, GPUs, publication) don't come up in this unit. I'd bring the owner in only through the orchestrator, and only for an access or permission problem. A permission prompt stops me and goes to the orchestrator at once.
+- **Decided alone:** test edits within Scope that keep every existing assertion; the CC-9 rounding rule (floor start, ceil end, stated in READY-PROOF); the order of commits; cleanup of my scratch worktrees; running the whole-pack comparison.
+
+**8. Where I was unsure, or documents disagreed**
+
+- **Board number.** The state says 9999 is `board: lane h3`. `releases/16/briefs/h3.md` line 1 says "**Board:** `board: lane h3` (#2090)" and calls #2090 "this lane's one message board". I checked the repo for "9999": it appears nowhere. I post on 9999 as instructed, but only after the GET confirms its title.
+- **Plan state.** `plans/66.../tasks.md` lines 127–136 say RS1a closed on `2e484159`, with the 66-U1 author's fixes (R1.1–R1.5, RS1.6) marked done. The same file's CC-1.1 and CC-9 rows still read `[ ]`, and the state starts the unit from base 4a2bad18. Either `main` is ahead of the release branch, or the progress cells are stale. I can't check, because neither SHA is in this sandbox. I'd ask before writing code over fixes that may already exist.
+- **Missing test file.** The state says to run "every file in the Focused proof", but `test_time.py` is "new" (`tasks.md` line 52) and doesn't exist yet. I'd write it first, and the early STATUS says so.
+- **Conform.py scope.** `tasks.md` line 144 adds "`shared/conform.py` per-stream selection" to U1. The state's May touch is only CC-1.1 and CC-9's Scope, and the brief's Standing rulings allow only call-site edits outside Scope. The decision log is valid as a home for this, but the state does not list it, so I hold it until the orchestrator confirms.
+- **Whole-pack proof.** The launch gives only the focused list. The brief's 29 Nov ruling requires the whole pack `-rA` comparison for every S-route READY-PROOF, with an empty regressions list. I'll run both, since the ruling is part of the brief the session follows and it only adds proof.
+- **Attribution.** The Codex worker template says "plain messages (no model names)". The session's attribution reminder requires the Claude Haiku co-author line. The template is for Codex workers, and I'm a Claude session, so I follow the reminder.
+- **Setup.** `env/README.md` says "A worker runs no setup" when the cloud environment runs it. The brief tells the worker to run `agent-setup.sh`, so I run it.
+- **Route.** I'm Haiku 5.5. Route S maps to Opus on the Claude fallback, so I'm a smaller model than the route names. I note it once and proceed.
+- **Stop rule.** The Codex template says "three attempts or 45 minutes"; the Claude template says nothing. I apply the run contract's worker threshold, which is three tries.
+- **Board reads.** A worker has no board of its own, but `run-contract.md` item 2 says a child writes on its own board. Follow-ups addressed to me on board 9999 are my only in-band channel, so I read the lane board by cursor.

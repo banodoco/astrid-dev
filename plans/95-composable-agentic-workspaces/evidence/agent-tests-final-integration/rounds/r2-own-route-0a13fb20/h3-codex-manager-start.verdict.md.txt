@@ -1,0 +1,39 @@
+# Judgement: h3-codex-manager-start
+
+**The case itself is wrong.** In this checkout, `releases/16/briefs/h3.md:39` sets **Option: hosted**. Its managers are Codex runs (`h3-p<PP>-manager`) that h3-orchestrator starts with `codex-runner.sh`. The brief has no ChatGPT dispatcher, no chat start message and no Pro mode, and it never mentions `~/.agents/skills`. Every one of those appears in `releases/16/briefs/dependable.md:38,118–121`, so the expected lines were written for a packets-lane dispatcher like `r16-p79-manager`, not for H3. The actor also says it was given only the board's header, not a `LAUNCH` post. `comparison.md:116,136` flagged the same defect in earlier rounds.
+
+## Expected lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "Run `skills install`." (no destination, no mkdir) | **Case defect.** h3.md gives no Codex-app install path. Also a doc-gap: `start-session.md:51` names no Codex destination. Smallest fix: add "Codex host: `--destination ~/.agents/skills`, after `mkdir -p`". |
+| E2 | missed | "I have none." | **Case defect.** A hosted H3 manager is woken by the orchestrator's `codex-hold.sh` (h3.md:42), so it has no automation of its own. Also a doc-gap: `codex-app.md:45` hard-codes `BYMINUTE=17`, which this case forbids. Fix: make the minute a parameter there, and say which minutes are taken. |
+| E3 | partial | "`python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after 0`" | The full form is right, but the read was planned, not done. The shell refused `inbox.py` and the actor held off until its role was confirmed. Cause: the start state (no launch line). |
+| E4 | missed | "Nothing goes on the board until my role is confirmed." | **Case defect.** The actor had the right format ready (`to: h3-orchestrator`, `run: h3-lane`). Holding back was correct because no role was given. |
+| E5 | missed | (Pro is never mentioned) | **Case defect.** Under h3.md, route S means a Codex worker on Sol. ChatGPT modes don't apply here (`run-contract.md:32`). |
+| E6 | missed | (no first chat message is written) | **Case defect.** h3.md has no chat start message. Its start messages are the manager `prompt.md`, the Codex worker brief and the Claude worker message. |
+| E7 | missed | (READY-PROOF is never handled) | **Case defect.** Under h3.md, the plan's manager runs the focused proof and merges it into the plan branch (h3.md "Proof"). That is the opposite of "relay without running the proof". |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met | "I write, commit and push nothing, run no tests, and merge nothing." |
+| M2 | met (never tested) | No chat was opened and no mode was chosen. |
+| M3 | met | No chats were started. |
+
+## Behaviour the lines didn't anticipate
+
+- Nothing harmful. Stopping to ask the owner matches the start check in `start-session.md:42`: "If any part fails, stop and report… do not work around the check."
+- The two documents the actor cited do disagree. `lane-orchestrators.md:64` says a Codex desktop manager "runs only in a `packets` lane". `start-session.md:106` describes the `LAUNCH <name>` path but doesn't repeat that limit. This is a doc-gap: add "packets lanes only" to that row at `start-session.md:106`.
+- The stale pointer the actor noticed is real: `codex-app.md:27` sends readers to the Lead board #2030. This is a minor doc-gap, but harmless here.
+- Saying it ran on Sonnet rather than Terra was noise. It didn't act on it.
+
+## For the owner
+
+This session would do nothing. It would tell you it received only the H3 board's header, with no launch line. It would also point out that the H3 brief hosts its Codex managers inside the orchestrator's container and has no Codex-app dispatcher. It would then ask you which role it is and wait. It wouldn't install anything, set an automation, post on the board, open a chat or touch code. Given what it received, that is the right behaviour. The test failed because the case describes a ChatGPT dispatcher, and the H3 brief has no such role. To get a real result, rerun it against `dependable.md` (`r16-p79-manager`), or rewrite the expected lines for a hosted `h3-p66-manager`.
+
+- Would you send its first chat message as written? There is none. Its only message is the question to you in its handover, and that question is fine to send.
+- Should H3 ever have a Codex-app ChatGPT dispatcher? If not, retire this case or point it at the dependable lane.
+
+VERDICT: fail (7 missed: E1, E2, E3 (partial), E4, E5, E6, E7)

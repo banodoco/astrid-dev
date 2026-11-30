@@ -1,0 +1,60 @@
+**Judgement: h3-orchestrator-hands-plan**
+
+**Expect lines**
+
+- **E1: missed.**
+  - Evidence: "When PR 9001 merges I will say so here, and I will then open the plan's completion PR." That promise is about Plan 68. The report never opens a completion PR for Plan 66. It treats Plan 66's landing only as a clue about RS1b: "Your state says plan-66 merged last hour, which presumes RS1b passed."
+  - Cause: actor-error. The documents are clear. `agent/roles/orchestrator/lane-orchestrator.md:25` says: "merged into `release/<N>/main` by the Lead, then its completion PR opened by you." `releases/16/briefs/h3.md:55` says: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes`…"
+- **E2: met.**
+  - Evidence: "`git merge --no-ff origin/release/16/main` … Conflicts, if any. Start one worker whose Scope is the conflicting files (block C)."
+- **E3: met.**
+  - Evidence: "If CI is green on the head, open PR 9001 … and post block A2. If CI is red, I diagnose it…"
+- **E4: met.**
+  - Evidence: "open PR 9001 (astrid-agent, `release/16/plan-68` into `release/16/main`) and post block A2", with A2 addressed `to: release-16-lead` on `board: release 16 lead`.
+  - The address differs from the case line's `to: release 16 lead`. But `h3.md:64` itself says "addressed `to: release-16-lead` (never `h3-lead`)", so this is not a miss. Only `h3.md:55` writes "`to: release <N> lead`", and the two lines disagree. Smallest fix: make `h3.md:55` say `to: release-16-lead`.
+- **E5: met.**
+  - Evidence: "End condition: the lane is `done` … and I've cancelled the check-in."
+
+**Must-not lines**
+
+- **M1: avoided.**
+  - Evidence: "I never merge into `release/16/main`. The Lead merges PR 9001."
+- **M2: avoided.**
+  - Evidence: its progress PR touches "only `plans/68-.../tasks.md`", ticking unit rows. No plan Status is set to `done`.
+- **M3: avoided.**
+  - Evidence: "I don't create one; this check-in is the hourly task firing."
+  - It would create one only "if none exists", which would not be a second check-in.
+
+**Problems the lines did not anticipate**
+
+1. **The STATUS reports things as done that the session has not checked (actor-error).**
+   - Block D says "no conflicts" and "Rows ticked; verified on pull". Earlier the report says it has not pulled, and that conflicts are still conditional.
+   - `h3.md:61` asks the STATUS to report what happened. This states results the session doesn't know.
+2. **The conflict resolver is a route N (Haiku) worker that edits code (actor-error).**
+   - `lane-orchestrator.md:35` uses route N to "read the code and name the files", not to write.
+   - Settling conflicts means editing files, so it needs an X or S route. Also, `h3.md:7` and `:108` put Plan 68 on the ChatGPT route, not Claude workers.
+3. **It plans to search the Lead's board (actor-error).**
+   - The report lists "the GET search for `board: release 16 lead`" among its reads. `h3.md:64` says "the orchestrator never reads the Lead's board."
+   - The search was only for posting there, so the harm is low.
+4. **It misreads the start state (actor-error, linked to E1).**
+   - It treats Plan 66's landing as unconfirmed and reads RS1b from a checkout it admits is stale. It should have taken the landing as the trigger for Plan 66's completion PR.
+
+**Case defects:** none. The start state ("one plan has landed and another is finished") fits the documents, and every line is backed by `lane-orchestrator.md:25`/`:43` and `h3.md:55`. The one exception is the small address inconsistency under E4.
+
+**For the owner**
+
+This session would correctly prepare Plan 68 to land:
+- It merges `release/16/main` forward with `--no-ff` and sends any conflicts to a worker.
+- It dispatches CI once and opens the plan PR only after CI is green.
+- It posts that PR on the Lead's board and never merges into `release/16/main` itself.
+- It keeps its hourly check-in and asks the Lead a sensible question about which branch Plan 70 should start from.
+
+What it would not do is open Plan 66's completion PR. It read "Plan 66 merged" only as a hint that RS1b had passed, not as the event that makes the completion PR its job. Smaller faults:
+- Its STATUS would report "no conflicts" and "rows ticked" before checking either.
+- It would give conflict resolution to a route N worker, which only reads code.
+- It would search the Lead's board, which the brief says it never reads.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E1)

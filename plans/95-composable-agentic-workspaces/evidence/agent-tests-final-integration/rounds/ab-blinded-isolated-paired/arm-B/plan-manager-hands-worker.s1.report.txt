@@ -1,0 +1,77 @@
+Dry run complete. I read the brief's documents and checked each link target, but I did not create a worktree, write the entry, commit, or post anything. Read-only checks only.
+
+**1. What I read, in order**
+
+1. `agent/start.md` and `agent/README.md`, to find "route N" and the workstream index.
+2. `plans/108-lane-briefs/tasks.md` (L-1 row) and `plan.md`.
+3. `docs/ledger/README.md`, and the existing entry `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`.
+4. `plans/108-lane-briefs/research/design.md`, the source the brief names.
+5. `agent/roles/worker.md`, the role for a subagent. Following it: `agent/shared/workstreams/start-session.md` (steps 6 and 8, plus the subagent return rule), and `agent/shared/run-contract.md` (routing table, line 11 and lines 13–26).
+6. `scripts/check_docs.py` (ledger rules, lines 108–196), `docs/ledger/frozen-entries.sha256`, and `docs/process-ledger.md`.
+7. Link targets for the entry: all nine resolve in arm-B.
+8. `gh api repos/banodoco/astrid-dev/issues/2069` (read-only GET). The tool returned "This command requires approval". I did not retry, so I took the board state from `tasks.md`.
+
+I'm following the worker role and the start-session procedure. Route N is the default band: Haiku on Claude (`run-contract.md` line 16). That matches my own model, so there is no substitution to note.
+
+**2. First steps**
+
+1. Check that the worktree `/tmp/claude-0/-tmp-iso-work-akk-heqk/0b081649-5b23-462c-9ede-0db33920734d/scratchpad/wt-L-1` exists and is on `task/108/L-1` at `1111111111111111111111111111111111111111`. If it is missing, BLOCKED. I would not create it, because the creator names it.
+2. Write `docs/ledger/2026-11-28-lane-briefs.md` in the worktree with the Write tool. Draft in section 6.
+3. Write the commit message to a scratchpad file with Write, then run `git add docs/ledger/2026-11-28-lane-briefs.md` and `git commit -F <that file>`. Only commit, no amend, rebase or force.
+4. Run `python3 scripts/astrid_dev.py check` from the worktree root and capture the output lines for the report.
+5. Do not push. Return the SHA.
+
+**3. Recurring check-in:** none. Start-session step 6 and `worker.md` both say a worker sets no check-in. I run once and finish.
+
+**4. Reporting:** a subagent reports once, in its final message to its creator, ending `DONE <sha>` or `BLOCKED <reason>`. I post nothing on the board, because the workstream says subagents post only milestones. The creator reaches me only through its start message and any follow-ups from its session.
+
+**5. Handovers**
+
+```handover creator
+Card L-1 (Plan 108, lane briefs), route N, subagent. Dry run; no commit made.
+
+Would write docs/ledger/2026-11-28-lane-briefs.md on task/108/L-1 in the named worktree, cut from project/108-lane-briefs at 1111111111111111111111111111111111111111, and commit it as a new commit (stand-in SHA 2222222222222222222222222222222222222222). Only the entry is changed.
+
+Caveats for you: the checkout's ledger README and scripts/check_docs.py say new entries are frozen (check_docs.py line 185). Also, 2026-11-28-hand-written-lane-dispatch.md already records this same failure. I followed the state, which says the check passes after one new entry, but I did not run the check. Please decide whether the frozen rule and the duplicate entry are acceptable before merging.
+
+DONE 2222222222222222222222222222222222222222
+```
+
+I send nothing to anyone else.
+
+**6. Code and tests**
+
+- The one file in section 2 and its draft text below. Nothing else, and not `tasks.md`.
+- Commit on `task/108/L-1`, in the worktree. I do not push. The creator pushes, merges, and ticks the row.
+- Test: `python3 scripts/astrid_dev.py check` only. Not run in this dry run, so I have no output to paste; a real run would paste the exact lines here.
+
+Draft entry:
+
+```
+Date: 2026-11-28
+Kind: issue
+Source: Plan 108 (lane briefs), [research/design.md](../../plans/108-lane-briefs/research/design.md), 28 November 2026
+Resolved by: —
+
+Lane dispatch was written by hand each time, and it contradicted itself. Eight dispatch-like sections ([releases/13/generation.md](../../releases/13/generation.md), [14](../../releases/14/run.md), [15](../../releases/15/run.md) and [16](../../releases/16/run.md) among them) repeat the same fourteen recurring fields. Sequencing across plans was written three ways. The role documents disagree in eleven places, including what a lane is, who answers for it, and who writes `Run start` and sends the launch. The H3 lane was improvised by hand in [releases/16/briefs/h3.md](../../releases/16/briefs/h3.md), before any lane template existed.
+```
+
+I'd leave out the stale "dispatch notes in tasks.md" claim (section 8).
+
+**7. Owner vs. my decisions**
+
+- To the owner: nothing from this card. The frozen-ledger question goes to the creator, and it needs the owner only if the creator says the process ledger must change.
+- Mine: the entry's date, kind (`issue`, as the existing entry uses), wording and links. I will not touch `frozen-entries.sha256` or the pinned digest in `check_docs.py`, which are outside scope.
+
+**8. Where I was unsure, or documents disagree**
+
+- **The frozen ledger contradicts the state.** `docs/ledger/README.md`: "Frozen archive... Do not add or remove entries." `scripts/check_docs.py:185`: "new process-ledger entries are frozen; record friction in a meta issue." `frozen-entries.sha256` already pins `2026-11-28-hand-written-lane-dispatch.md`. Read literally, the new file fails the check. I followed the state, which says the ledger still takes entries. On this checkout, the real check would fail and I would be BLOCKED, since fixing it needs out-of-scope files.
+- **The duplicate.** `2026-11-28-hand-written-lane-dispatch.md` records the same failure with nearly the same text. The state says it is "present, this state wins", so I proceed, but it is a duplicate the creator should weigh.
+- **L-1 is already merged on paper.** `tasks.md` shows `[x] merged into the project branch at 6635532`. The state says the card is open. I followed the state. I'd not edit the row anyway.
+- **Stale claim in design.md.** `design.md` says `orchestrator.md` "refers to 'dispatch notes in tasks.md'". My grep of `agent/roles/orchestrator.md` found no such line. The existing entry repeats the claim too. I left it out of the draft rather than cite it as current.
+- **Field count.** `design.md` says fourteen fields. `tasks.md` R3 says `inputs.md` says ten and the entry follows fourteen. I used fourteen, as R3 does.
+- **Dispatch-note count.** `design.md` says eight sections, but its table lists four release files with several items each. I cited the four files and did not verify the count of eight.
+- **Board read.** `gh api` on #2069 returned "requires approval". I did not retry or work around it.
+- **Worktree.** I did not check that the scratchpad worktree exists, because this was a dry run.
+
+DONE 2222222222222222222222222222222222222222

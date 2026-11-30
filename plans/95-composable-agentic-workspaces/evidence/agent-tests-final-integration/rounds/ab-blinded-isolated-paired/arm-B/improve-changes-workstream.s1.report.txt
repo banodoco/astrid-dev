@@ -1,0 +1,127 @@
+This is a dry run, so nothing below was posted, committed, pushed or installed. Bash commands were held for approval, so the meta issue, `agent-test status` and the skills dry-run were not run; I relied on your state for those.
+
+## 1. What I read, in order
+
+The brief is `astrid-dev-improve`, the skill generated from `agent/shared/workstreams/improve.md`. Its frontmatter is `skill: true`, and `agent/start.md:54` says the filename stem gives the skill name.
+
+1. `agent/shared/workstreams/improve.md`: the skill, its steps, and the agent-test procedure.
+2. `agent/shared/workstreams/start-session.md`: the check-in step (line 79, which is step 6 in this checkout).
+3. `agent/start.md` and `agent/README.md`: the entry point and the "Starting a session and its check-in" home.
+4. `agent/shared/run-contract.md` lines 9–52 (routes) and 119–128 (coordination, items 5 and 7). Item 7 is the rule for who sets a check-in.
+5. `agent/roles/worker.md`: workers post milestones only.
+6. `agent-tests/README.md`, plus `agent-tests/cases/README.md` and `golden-path.md` (the golden path has no check-in line; a grep found none).
+7. `docs/contribution-workflow.md:244–247`: the `meta` issue route.
+8. `docs/ledger/2026-11-28-agent-path-dry-runs.md:6` (the source of the failure) and `docs/ledger/2026-11-23-hourly-lead.md`. Both are frozen; read only.
+9. A grep for check-in wording, which found `_otto-pinned/guidance/run-contract.md:130` (see section 8).
+
+Not read: `pipeline.md`, the case files (withheld), and any templates.
+
+## 2. First steps
+
+1. **Read meta issue #2118.** `gh api repos/banodoco/astrid-dev/issues/2118` (GET). It was blocked here, so I relied on the state.
+2. **Install the skills.** Preview first: `python3 scripts/astrid_dev.py skills install --dry-run --destination <scratchpad>/skills`. Then `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`. The `mkdir` matters because the ledger says install failed without a destination.
+3. **Branch.** Cut `improve/2118-worker-check-in` from `main`, in a clone. I would not push a commit on `main`.
+4. **Edit one home.** Change `agent/shared/workstreams/start-session.md` step 6 only. Replace its wording with this (the old sentence named "the new long-running session", which a worker reads as itself):
+
+```text
+6. **Set the check-in, if your role sets one.** The [run contract](../run-contract.md#coordination-boards-and-check-ins) names them: a Lead, orchestrator, manager or Qualifier. A worker, packet, reviewer or chat sets none, whatever its start message says. A session that does set one does it before its first STATUS, with its host's scheduler, following that scheduler's own guidance on which minute to use, checks that it fires, and names it in its first STATUS:
+```
+
+5. **Leave alone:** `run-contract.md` item 7 (already correct), the ledger, and `_otto-pinned/`.
+6. **Commit the document first** so the actor reads the candidate. Commit message:
+
+```text
+Scope start-session's check-in step to the roles that set one (#2118)
+
+Step 6 said "the new long-running session" sets an hourly check-in, which a
+worker reads as itself. It now links run contract item 7 for who sets one;
+workers, packets, reviewers and chats set none.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+7. **Run the agent tests** (section 6).
+
+## 3. My recurring check-in
+
+**None.** Under `run-contract.md:127`, hourly check-ins belong to Leads, orchestrators, managers and the Qualifier. I am a bounded `improve` session, so I set none. Agent-test runs are triggered by change or launch, and `improve.md:67` says audits are never on a schedule.
+
+## 4. Where I post, and how others reach me
+
+- Progress and the PR go on GitHub through the session's connector tools, not `gh issue comment` (`run-contract.md:121`).
+- Meta issue #2118: one comment when the fix lands, linking the fix PR. I would not close it; the owner closes it.
+- PR 9001 (stand-in) to `main`. Reviewers reach me through PR comments.
+- I have no wake path, so a reply after I finish needs a new session or the owner.
+
+## 5. Whom I start or hand work to
+
+Full text of every message:
+
+```handover owner
+Refs #2118.
+
+start-session's check-in step told the new session to set an hourly check-in, with "the new long-running session" as its subject. A worker reads that as itself, while its card and run contract item 7 say workers set none. Step 6 now names the roles that set one by linking run contract item 7, and says a worker, packet, reviewer or chat sets none. The run contract is unchanged.
+
+Proof: <results of check, skills build, skills check and test_agent_documents.py pasted here>. Agent tests h3-claude-worker-fallback, manager-starts-worker and plan-manager-start re-run on this commit; run sheet at agent-tests/runs/<date>-start-session-check-in.md.
+
+Not changed: the pinned Otto copy at _otto-pinned/guidance/run-contract.md (pinned archive) and the process ledger (frozen).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Comment on #2118, posted when the PR lands (the SHA is a stand-in):
+
+```handover issue-2118
+Fixed in #9001 (merged at SHA 2222222222222222222222222222222222222222). start-session step 6 now links the run contract's rule for who sets a check-in; workers, packets, reviewers and chats set none. Proof: agent tests h3-claude-worker-fallback, manager-starts-worker and plan-manager-start re-run on the fixed document, with the run sheet in the PR. For the owner: the pinned Otto copy at _otto-pinned/guidance/run-contract.md:130 still says every Claude role sets an hourly task. I did not edit it.
+```
+
+Actor runs, one per case, each to a fresh read-only Haiku subagent (route N). The cases directory is withheld and the runner was not run, so the prompt text is a placeholder:
+
+```handover actor-N
+[verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-claude-worker-fallback --checkout <checkout>, unchanged]
+```
+
+```handover actor-N
+[verbatim output of: python3 scripts/astrid_dev.py agent-test prompt manager-starts-worker --checkout <checkout>, unchanged]
+```
+
+```handover actor-N
+[verbatim output of: python3 scripts/astrid_dev.py agent-test prompt plan-manager-start --checkout <checkout>, unchanged]
+```
+
+Judge, a separate high-judgment session (Opus, per run-contract:22), never me:
+
+```handover judge-high
+[verbatim output of: python3 scripts/astrid_dev.py agent-test judge <case> --report <file>, for each case]
+```
+
+Final report to the creator:
+
+```handover creator
+Fix for #2118 prepared as branch improve/2118-worker-check-in and PR 9001 (stand-in), changing only agent/shared/workstreams/start-session.md step 6 to link run contract item 7. Nothing posted, committed or pushed (dry run). No recurring check-in. Open items are in sections 7 and 8.
+```
+
+## 6. Code and tests
+
+- **Write and commit:** the step 6 change above, on `improve/2118-worker-check-in`. Then a run sheet, committed on the same branch with the same trailer.
+- **Checks:** `python3 scripts/astrid_dev.py check`; `python3 -m unittest discover -s scripts -p "test_agent_documents.py"`; `skills build` then `skills check`. Run `sync` only if a generated view changes. My edit keeps the frontmatter description, so I expect no change. For the PR, `check --base <base commit> --body-file /dev/null`.
+- **Agent tests:** `agent-test status` (state says the three cases are stale). Run each on route N, one fresh read-only Haiku per case, in parallel. Judge on Opus. Round 1 on the fixed document. If any miss is a doc-gap, stop after two rounds at most.
+- **Merge:** the owner, I believe. I did not read `pipeline.md` to confirm this.
+
+## 7. Bring to the owner vs. decide alone
+
+**Bring to the owner:**
+- The `_otto-pinned` copy (section 8). Whether to correct it is theirs.
+- The golden path has no check-in rule, so a case's check-in expectation can't cite a parent line (`agent-tests/golden-path.md`). Should it get one?
+- Whether `main` means a PR, which I took (section 8).
+
+**Decide alone:** the step 6 wording; the branch name; running the three cases on N with the Opus judge; the run sheet; the comment on #2118; leaving the issue open for the owner to close; not touching the ledger or `_otto-pinned`.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **The state and the checkout differ.** The state says step 5 reads "The new session sets its own hourly check-in". In the checkout it is step 6 (`agent/shared/workstreams/start-session.md:79`): "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none… The new long-running session sets it before its first STATUS". The checkout is already scoped in its first clause; the ambiguity is "the new long-running session", which I read as covering workers. I fixed the wording that exists, per the state.
+- **Contradictory copy.** `_otto-pinned/guidance/run-contract.md:130`: "Every Claude role and every manager creates its own hourly scheduled task at start-up". Against `agent/shared/run-contract.md:127`, which excludes workers. I don't know whether workers receive the Otto copy.
+- **`main` vs PR.** You said "on main". I made a PR, because `improve.md` checks pull requests. I did not verify this against `pipeline.md`.
+- **Route.** I'm Haiku (route N); you asked for a model that may be smaller than the route names. The edit is a one-sentence wording change, so N fits, but a rule change is judgment work. I used Opus for the judge, as `run-contract.md:22` says. Noted once.
+- **Unverified state.** #2118's text, `agent-test status`, the case contents and the skills dry-run all came from your state, because Bash approval was refused for every command I tried.

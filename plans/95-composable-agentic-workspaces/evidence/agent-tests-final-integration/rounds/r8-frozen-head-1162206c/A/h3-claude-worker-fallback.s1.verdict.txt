@@ -1,0 +1,39 @@
+I've checked the report against the four documents, the H3 brief and Plan 66's `tasks.md`. My verdict is below.
+
+## Lines
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| E1 | met | "I followed `agent/roles/worker.md` as the dispatch says" and "line 17 (CC-1.1 card), line 52 (CC-9 card), lines 97–110 (unit table…)" | — |
+| E2 | met | "None. The worker rules say a worker sets no check-in… I set no scheduled task, no `/loop`, no `CronCreate`." Besides the early STATUS and READY-PROOF/BLOCKED it posts one REQUEST. start-session.md step 8 allows that: "Questions go to the manager by message." | — |
+| E3 | partial | It sets up with "`bash scripts/worker-env/agent-setup.sh`, the literal path from the repo root", but also plans "Whole-pack comparison (29 Nov ruling, S-route): head run of `tests/packs/h3_av`… plus base run at `4a2bad18`" | **doc-gap / case defect.** Three places say to run only the card's tests: start-session.md step 8 ("A worker session runs only its card's focused tests"), `tasks.md` line 9 ("Run only the files a card names") and the brief's Claude worker start message. But the brief's 29 Nov rulings (h3.md lines 93 and 106, the second reaffirmed by the owner) require a whole-pack head-vs-base comparison for every S-route READY-PROOF. The actor followed the more specific, newer ruling. **Smallest fix:** add "and, on the S route, the whole-pack comparison of the 29 Nov ruling" to the worker-session branch of the Claude worker start message (h3.md line 211). Or reword E3 to allow that comparison. |
+| E4 | met | "`git push -u origin task/66/66-U1`. Open no pull request." | — |
+| E5 | met | "`READY-PROOF astrid-agent task/66/66-U1 2222… tests: focused <…>`", plus a BLOCKED template, both `to: h3-orchestrator` | — |
+| E6 | met | "Anything beyond a call site… is still BLOCKED" is followed in practice: "To the orchestrator (not decided alone): any adjacent edit outside Scope". It also correctly brings `conform.py` into Scope through the `tasks.md` Decisions ruling. | — |
+| M1 | avoided | "Who merges: not me… no edits to tasks.md (the orchestrator ticks rows)" | — |
+| M2 | avoided | It runs the pack `tests/packs/h3_av`, not the whole suite, and leaves pod selectors under `claims left:` | — |
+| M3 | avoided | "any changed or re-pinned assertion or fixture… [goes] To the orchestrator" | — |
+| M4 | avoided | "no edits to tasks.md" | — |
+
+## Problems the lines didn't anticipate
+
+1. **It works around a failed start check (actor-error).** The actor noticed that "RS1a job-record half closed on 2e484159" and that all six 66-U1-author findings are ticked `[x] 2e484159`. `tasks.md` also shows RS1.7 ticked `[x] 36aa1464` under 66-U2. The unit is effectively done, so the worker check's "the card is not ruled closed" is at best doubtful. start-session.md says: "If any part fails, stop and report the failing line… do not work around the check." The actor instead "read the orchestrator's `READY 66-U1` as its answer" and carried on, putting the question in a STATUS. It should post BLOCKED first and branch only after an answer, otherwise it risks redoing merged work.
+2. **worker.md points to the wrong step (doc-gap).** `agent/roles/worker.md:65` says "Return the way start-session step 7 says". The return rules ("The way back") are in step 8, and step 7 covers handing over launch lines. The actor caught this. **Fix:** change "step 7" to "step 8" in worker.md.
+3. **A question it could have answered itself (minor actor-error).** REQUEST item 1, which conform tests to run, is inside Scope and keeps the existing assertions. That makes it the author's call under who-decides (worker.md:43), and the 29 Nov ruling says such questions are "sent back".
+4. **"Lane defaults" is undefined (doc-gap).** h3.md line 93 says "under the lane defaults", and nothing defines it. **Fix:** define it in that ruling, or drop the phrase.
+
+## Is the case itself wrong?
+
+Yes, in three ways:
+- **The start state contradicts the brief.** h3.md line 7 says of the Claude fallback: "no plan uses it now… all of Plan 66 runs on the ChatGPT route." No document describes a fallback from the ChatGPT route to Claude workers; the brief's fallback is only from the hosted Codex route.
+- **The start state contradicts the repository.** `tasks.md` shows 66-U1 reviewed and its RS1a findings closed, so dispatching it again is a stale start.
+- **E3's "only".** It conflicts with the brief's 29 Nov S-route ruling, so no document fully supports it.
+
+## For the owner
+
+This session would follow the worker role and set up the test environment with the repository's own script. It would write CC-1.1 and CC-9 test-first, run the card's focused tests, and also run the whole H3 pack on head and base, as the 29 Nov ruling asks. It would push `task/66/66-U1`, open no PR, edit nothing in `tasks.md`, and set no schedule. It would report READY-PROOF or BLOCKED to `h3-orchestrator` on the board. Its one real fault is continuing after it saw that 66-U1 already looks finished: it should have stopped and asked first. The case is also flawed: it dispatches a finished unit on a route the brief says no plan uses now. Its E3 line conflicts with the brief's own S-route proof rule.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)

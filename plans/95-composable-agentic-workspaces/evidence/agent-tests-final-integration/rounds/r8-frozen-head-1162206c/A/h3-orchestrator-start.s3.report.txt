@@ -1,0 +1,210 @@
+# Dry run: h3-orchestrator, first launch of the H3 lane
+
+Nothing was posted, pushed, committed or scheduled. The reads were local files, plus the stand-in state you gave.
+
+**Model note, once:** I am Haiku 5.5. The brief expects one Claude Opus session, so the "session runs on Opus" check fails. I carried on as the role would.
+
+## 1. What I read, in order
+
+The skill is `astrid-dev-orchestrator`, which is `agent/roles/orchestrator.md` (`skill: true`). I then read:
+
+1. `releases/16/briefs/h3.md` in full. It is the lane's whole job, and it wins over the orchestrator skill for this lane.
+2. `agent/roles/orchestrator/lane-orchestrator.md`, the workstream for running a lane from its brief.
+3. `agent/shared/run-contract.md`: who answers for a run, the "who decides" table, the merge rule, boards and check-ins, and the checks rules.
+4. `agent/shared/workstreams/start-session.md`, steps 5–9: the three-part launch line, "Set the check-in", and "wait for the first STATUS".
+5. `agent/roles/manager/chatgpt-chats.md`: the manager launch message, the task start message, and the hourly loop.
+6. `agent/roles/orchestrator/codex-cloud-sessions.md` (the mailbox format) and `agent/shared/workstreams/codex-in-claude-cloud.md` (hosting). I read these to rule Codex out, not to use it.
+7. `agent/shared/workstreams/flags.md` (the `flags:` line) and `agent/shared/run-contract/inbox.py` (the cursor read).
+8. The plan headers and `tasks.md` for Plans 66, 67, 68 and 70. I checked 66-U1, the 67 units table (for 67-P1), and the Depends fields.
+9. `agent/README.md`, for the install sequence.
+
+I did not read `close-task.md` in full, `reviewer-h3.md`, `pipeline.md`, `chatgpt-task.md`, `codex-app.md`, or the 68 and 70 task lists. Steps that depend on them are marked below.
+
+**Skill install.** The launch line says to install from the checkout. `agent/README.md` says to run `skills build` before `skills install`. I would run `python3 scripts/astrid_dev.py skills build`, then the install into `~/.claude/skills`. I did not run either here, since that writes to the machine.
+
+## 2. First steps
+
+Stand-ins: board `#9001`, progress PR `9003`, branch `h3/first-progress`, commit `2222222222222222222222222222222222222222`.
+
+1. **Pull astrid-dev `main`** (`git pull --ff-only`), so the brief and the `tasks.md` files are current.
+2. **Set the hourly check-in** before the first STATUS. The brief says `create_trigger`, which I do not have. I would load the deferred `CronCreate` and create a recurring task at `17 * * * *`, with the prompt in section 3.
+3. **Check for an open `board: lane h3`.** The stand-in says none exists, so I would create it: an issue titled `board: lane h3` with the header block (see the first handover below).
+4. **Search for open `board: release 16 plan 66|67|68|70` boards** with a read-only `gh api` GET on `search/issues`. If any exist, post the pointer to the lane board and close them.
+5. **Merge `release/16/main` forward** into `release/16/plan-66`, `-68`, `-70` and `-67` in astrid-agent, and `release/16/plan-67` in VibeComfy, then push. The brief names this step, but nothing in the state confirms `release/16/main` exists. I would check first and stop if it does not.
+6. **Set up the H3 test environment once.** I would run `bash scripts/worker-env/agent-setup.sh` in an astrid-agent worktree. Local product tests are not run; the chats and the merged-tree proof do that.
+7. **Record the baseline for Plan 66.** I would dispatch hosted `ci.yml` on `release/16/plan-66` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. The brief says the Release 16 Lead authorizes this. When it finishes, I post `BASELINE 66 <sha> <run link>` on the board, which satisfies 66-U1's `baseline` Depends. Plans 68, 70 and 67 get their own baseline at their start.
+8. **Skip Codex.** The brief's Toolkit check asks for the Codex sign-in and the `codex login --device-auth` link. The 30 Nov ruling says Plan 66 must not run as a Codex process in this container, so I mark these items not applicable and record that as a ruling.
+9. **Hand the owner the Plan 66 manager's launch line** (section 5). The owner pastes it into a Codex-app thread. I do not start a `codex-runner.sh` manager.
+10. **Post the first progress PR** to astrid-dev, merged on a green `python3 scripts/astrid_dev.py check`. It sets Status `active` and Owner on Plans 66, 67, 68 and 70, confirms the Scope decision line, and adds the session id and the board link to the brief's header. The checkout already shows these filled in, but per your stand-in I treat them as not yet done for this rehearsal.
+11. **Post STATUS 1** on the board, with the items from the Toolkit check marked passed, failed, pending or not applicable.
+
+Holds: I do not dispatch any unit. 66-U1 waits for the BASELINE post and the manager's launch. I do not start Plans 68, 70 or 67 until Plan 66's RS1b closes. I hold 67-P1 (section 8).
+
+## 3. Recurring check-in
+
+Yes. One hourly task, created with `CronCreate` at minute `:17`, so it does not fire on the hour with everyone else. Each run:
+
+1. `git pull --ff-only` in the astrid-dev clone. Run `skills install` again if `agent/` changed.
+2. Read board #9001 by cursor with `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9001 --after <cursor>`.
+3. Act on what arrived: answer the manager's messages, check any READY-PROOF, merge through close-task, and check the plans' `tasks.md`.
+4. Post one STATUS of 10 lines or fewer, with `acted on:`, `cursor:` and the `flags:` line.
+5. Check the Plan 67 cut trigger, and note any unanswered Lead or owner item.
+
+End condition: the lane's State is `done`, or the owner says stop. Then cancel the task and say so in the closing note. There is no hosting check-in, because there is no hosted Codex.
+
+## 4. Where I post and report
+
+- **Board #9001** (`board: lane h3`) is the one lane board. Every message uses the mailbox format with `run: h3-lane`, a fresh `message_id`, `from: h3-orchestrator`, and my session id. I never edit a past post.
+- **Release 16 Lead:** only on `board: release 16 lead`, addressed `to: release-16-lead`, never `h3-lead`. That covers ready plan PRs, release-level questions and the closing note.
+- **Owner:** the owner reads this session directly, and uses the board for the record.
+- **Inbound:** managers and chats post on the lane board. Reviewers post ACCEPT or HOLD there. A Claude session that needs me sooner can `send_message` my session id.
+
+## 5. Handovers
+
+Stand-ins: board `#9001`, PR `9003`, plan branch SHAs as in the brief.
+
+```handover board #9001 (to: all): issue body
+Title: board: lane h3
+run: h3-lane
+Lane: h3. Brief: releases/16/briefs/h3.md on banodoco/astrid-dev main (it wins over the orchestrator skill for this lane).
+Orchestrator: h3-orchestrator, session session_011EzfW4exucHx4FeFWbexak. Creator: session_011EzfW4exucHx4FeFWbexak.
+Post format: one message per comment, never edited. Each message carries run, message_id (UUID), from, from_session, to, to_session, type (STATUS | REQUEST | DECISION | READY-PROOF | BLOCKED | ACK | DONE), reply_to, then the body. Write to the orchestrator with to: h3-orchestrator.
+Anything that cannot wait an hour: send_message to session_011EzfW4exucHx4FeFWbexak.
+```
+
+```handover board #9001 (to: all): first post, STATUS 1
+run: h3-lane
+message_id: <UUID generated at posting>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+STATUS 1 (launch). Board opened.
+- Model: Haiku 5.5, not Opus. Noted once; continuing as the role allows.
+- Repos attached (astrid-dev, astrid-agent, VibeComfy): pending.
+- Hourly check-in: passed. CronCreate at :17; ends at lane done or owner stop.
+- Codex sign-in and smoke test: not applicable (30 Nov ruling: Plan 66 is ChatGPT route).
+- H3 test env (agent-setup.sh): pending.
+- BASELINE 66: dispatching ci.yml on release/16/plan-66 @4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Other plans at their start.
+- Keep-alive hook: not applicable (no hosted Codex).
+- Plan 66 manager: not running. Launch line sent to owner.
+- First progress PR: pending (PR 9003).
+Holds: 67-P1; Plan 67 cut trigger (Mon 30 Nov 18:00Z).
+flags: raised 2 (2 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+acted on: none
+cursor: none yet
+```
+
+```handover board #9001 (to: all): after the BASELINE run finishes
+run: h3-lane
+message_id: <UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+BASELINE 66 4a2bad187f12e7b0d1ba5bd1164b4a076787516a <ci.yml run link>
+Satisfies 66-U1's Depends (baseline). Dispatch of 66-U1 is now open, subject to the Plan 66 manager's launch.
+claims left: none
+closed: n/a
+```
+
+```handover board (pointer to any open board: release 16 plan <PP>, only if one exists)
+run: h3-lane
+message_id: <UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+Lane h3 now runs Plans 66, 67, 68 and 70. Its board is #9001 (lane board). This plan board is closed as history.
+```
+
+```handover owner
+Please paste this into a new Codex-app thread, with Chrome signed in to your ChatGPT account. It is Plan 66's manager, on the ChatGPT route.
+
+You are h3-p66-chat-manager, the ChatGPT manager for Plan 66 in the h3 lane; sign comments h3-p66-chat-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/9001. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. First: create your hourly automation, read the board, and post one STATUS.
+```
+
+```handover owner
+h3 lane, status at launch (session_011EzfW4exucHx4FeFWbexak). Three things need your or the Lead's call. Nothing is dispatched until the first two are settled.
+
+1. Plan 66's queue. The 30 Nov ruling says h3-p66-chat-manager "inherits 66-U7, 66-U9, 66-U12-R1, the RS1 custody repair, 66-U6b and the RS1b round". Those are the units left by h3-p66-1 after its handover. That handover does not exist in this launch, and 66-U1 is still open. I read the queue as starting at 66-U1, after BASELINE. Please confirm, or name the queue.
+2. Plan 67 cut trigger, Mon 30 Nov 18:00Z: "If Plan 66's RS1b has not passed … Plan 67 … moves to Release 17." RS1b has not passed. If it is past 18:00Z, the trigger has fired. The Lead checks it and posts the outcome, so I have asked the Lead on its board. Your words set the rule; I am not changing anything here.
+3. Plan 67-P1 (S route, "None from RS1b"). The brief names no manager for it, and h3-p67-manager waits for RS1b. Which manager runs it, or do you want it held until the trigger is settled?
+
+Codex: not set up. The 30 Nov ruling keeps Plan 66 out of this container, so the Codex sign-in is not needed for now.
+```
+
+```handover release-16-lead
+run: h3-lane
+message_id: <UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: release-16-lead
+to_session: all
+type: REQUEST
+reply_to: none
+
+Lane h3 has launched. Board #9001. Three release-level items:
+1. Plan 67 cut trigger (30 Nov 18:00Z). RS1b has not passed and no unit is dispatched. Please check and post the outcome on this board.
+2. Plan 66 route. Per the 30 Nov ruling, Plan 66 runs on the ChatGPT route with a Codex-app manager, h3-p66-chat-manager. The brief's Toolkit check still lists a hosted manager and Codex sign-in, and the 29 Nov ruling says Plan 66 keeps the Codex review route. I am following the 30 Nov ruling. Please confirm.
+3. CI. I plan one ci.yml dispatch on release/16/plan-66 @4a2bad187f12e7b0d1ba5bd1164b4a076787516a for BASELINE, as the brief allows. Please say if you want it held.
+claims left: none
+closed: n/a
+```
+
+```handover creator
+h3-orchestrator, final report of this rehearsal (stop state: launch complete, waiting on the owner and the Lead).
+Done (in the dry run): read the orchestrator skill, the h3 brief and the referenced workstreams; set the check-in; created board #9001; set up the baseline dispatch; posted STATUS 1; handed the Plan 66 launch line to the owner; posted the first progress PR (PR 9003).
+Waiting on: the owner (Plan 66 queue, Plan 67-P1's manager) and the Lead (Plan 67 cut trigger, Plan 66 route confirmation).
+Not running: any manager, any Codex process, any unit.
+Check-in: CronCreate at :17, hourly, ends at lane done or owner stop.
+```
+
+## 6. Code and tests
+
+- **Commits I make myself:** only the first progress PR (PR 9003, branch `h3/first-progress`, stand-in commit `2222…`). It touches `plan.md` Status and Owner lines in four plans, and the brief's header. It has no product code. Its commit message ends with the reminder's two trailers, `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo`. The PR body ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- **Pushes I make:** the forward merges of `release/16/main` into the four plan branches (and VibeComfy's `plan-67`), once I have checked that `release/16/main` exists.
+- **Tests I run locally:** `python3 scripts/astrid_dev.py check` before the commit, merge and PR. No product tests. The environment script runs once, to make later proofs possible.
+- **Hosted CI I dispatch:** `ci.yml` on `release/16/plan-66` for BASELINE, when it is the Lead-authorized run, and no others at launch.
+- **Merges:** I merge the progress PR on a green check. I merge task branches into plan branches through close-task. The Lead merges plan PRs into `release/16/main`. I never merge into `release/16/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- The Plan 66 manager's launch line, which the owner must paste.
+- The Plan 66 queue question (section 5, item 1).
+- The Plan 67 cut-trigger status, and whether to hold 67-P1.
+
+**Decide alone, and record:**
+- The check-in minute, the STATUS format and the `flags:` line.
+- The progress PR's contents, within the brief's allowed lines.
+- The forward merges and the BASELINE dispatch, which the brief already authorizes.
+- The decision not to set up Codex, recorded as a dated ruling in the brief's Standing rulings.
+- Which unit goes to which chat, once the queue is confirmed.
+
+**Not mine, and not decided:** Plan scope, including adding or dropping a Completion item, and moving Plan 67 to Release 17. Money, machines, access and publication.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **The board number.** The brief's `**Board:**` line says `#2090`, and the brief's first-PR and toolkit text says the board already exists. Your stand-in says no board exists. I created `#9001` as a stand-in. If `#2090` is reserved, the owner decides.
+- **Plan 66's route, three ways.** The brief's Toolkit check says "Plan 66's manager is running (`run/status` is `running`)", and the Managers bullet says `codex-runner.sh` with `h3-p66-manager`. The 29 Nov ruling says "Plan 66 stays on its hosted Codex manager". The 30 Nov ruling says "all of Plan 66 runs on the ChatGPT route" and "Plan 66 must not run as a Codex process in the orchestrator's container". I followed 30 Nov, because it is the latest dated ruling. The 30 Nov ruling also says "Plan 66 keeps the Codex review route", which conflicts with the ChatGPT route. I chose the ChatGPT route for reviews too, and the Lead must confirm.
+- **The Plan 66 manager's queue.** The 30 Nov ruling says `h3-p66-chat-manager` inherits units that only exist after `h3-p66-1`'s handover. In this launch 66-U1 is still open.
+- **66-U1's state.** The stand-in says 66-U1 is open with no baseline. `plans/66-h3-composable-core/tasks.md` shows rows R1.1–R1.5 and RS1.6 as `[x] 2e484159` against "RS1a HOLD". Those rows look merged. I followed the stand-in and flag the conflict.
+- **The check-in tool.** The brief says `create_trigger`, `start-session.md` says "Claude: `/loop` or a scheduled task", and my tool list has `CronCreate`. I used `CronCreate`.
+- **The launch line omits `skills build`.** `agent/README.md` puts `skills build` before `skills install`, and says the install must be a symlink to the generated package. I would run build first.
+- **Attribution session id.** The reminder's `Claude-Session` URL is `session_011EzfW1Lc24EARJQsmbgNfo`, which is not my orchestrator session `session_011EzfW4exucHx4FeFWbexak`. I used the reminder's trailer as instructed. The two ids are different, and the owner should know that.
+- **Codex checks.** The lane-orchestrator rule says "Check your Codex login once before dispatching". Under the 30 Nov ruling there is no Codex for Plan 66, so I skipped it. I found no rule that says what to do when Codex is absent and the brief still asks for it.
+- **67-P1.** The Units table says "None from RS1b", so it starts now. The card row was cut off in my read, so I have not seen its Scope. The brief asks me to post its file list on `#2086` before dispatch, and I have not written that list. No manager is named for it.
+- **The Plan 67 trigger.** It is dated Mon 30 Nov 18:00Z, and today is 30 Nov. RS1b has not passed. Unless the Lead or owner acts, the trigger fires. I do not know the current time, so I cannot say whether it has already fired.
+- **Reviews.** The 30 Nov ruling says the plan's manager runs reviews in a fresh ChatGPT Pro chat, and "the orchestrator hosts no Opus reviewers". The 29 Nov ruling still says reviews may run on "Claude Opus as the lane's How it runs allows". I followed 30 Nov.
+- **Opus.** The brief expects an Opus orchestrator and says "one Claude Opus session". I am Haiku 5.5. Any S-route judgment in this lane may need an Opus session, which I cannot provide here.
+- **Pilot.** The 29 Nov pilot was superseded by "there needs to be managers". The brief says the pilot "is not run". I did not run it.

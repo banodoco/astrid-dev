@@ -1,0 +1,109 @@
+I'm treating this as a BLOCKED run. I could do and commit everything inside CC-1.1 and CC-9, but by the state you gave, today's compile entry points can't keep working without a change in `shared/compile.py` that goes beyond a call site. The brief allows only call-site edits there.
+
+## 1. What I read, and what I follow
+
+**Skill:** astrid-dev-worker, running as a **subagent** of `h3-orchestrator` (session_011EzfW4exucHx4FeFWbexak). I sign as `h3-66-U1-worker`. For the code I use the Iterate workstream.
+
+**Brief:** unit 66-U1 (cards CC-1.1 and CC-9) in `plans/66-h3-composable-core/tasks.md`, under `releases/16/briefs/h3.md`.
+
+**Model:** unit 66-U1 is route S, which maps to Opus on the Claude fallback. I am Opus 5.5, so the route matches. I did not check `run.yaml` to confirm the model ID behind that route.
+
+**Files read, in order:**
+1. `agent/roles/worker.md`
+2. `agent/start.md`
+3. `agent/shared/run-contract.md`
+4. `agent/shared/workstreams/start-session.md` (step 7, "the way back")
+5. `agent/shared/workstreams/iterate.md`
+6. `releases/16/briefs/h3.md`, all of it: How it runs, Standing rulings, the Claude worker start message
+7. `plans/66-h3-composable-core/tasks.md`: the CC-1.1, CC-9 and RS1 rows, Execution units, Decisions, CC-1 detail, Functional additions (occurrences and clocks)
+8. `agent/shared/pipeline.md` (Who proves what; Branches and pull requests)
+9. `agent/shared/workstreams/flags.md`
+
+I tried to read `shared/compile.py` at `4a2bad18` with a read-only `gh api` GET. The permission layer refused it, so I have not seen the astrid-agent source.
+
+## 2. First steps
+
+I would run one simple command per Bash call, with no `cd`, using `git -C`:
+
+1. **Check the worktree and base:**
+   - `git -C /home/user/wt/p66-66-U1 rev-parse HEAD` should give `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`.
+   - `git -C /home/user/wt/p66-66-U1 branch --show-current` should give `task/66/66-U1`.
+   - `git -C /home/user/wt/p66-66-U1 status --porcelain` should be empty.
+   - If the worktree or branch differs, I stop: BLOCKED with the mismatch.
+2. **Hand reading to N-route helpers.** The run contract says an S lead hands bounded reading and searches to N helpers. I'd start two read-only Explore subagents on Haiku with these jobs:
+   - Run `git -C … grep -n` for `branch_for`, `GenerationInputs`, `prepare_request`, `canonical_spec`, `_compile_generation`, `_compile_native_v2` and the public compile dispatch.
+   - List every caller and test fixture of the job type and of the `at`/`during`/`range` normalization in `shared/request_v2.py` and `schemas/request.v2.json`.
+   I keep the design and the judgment myself.
+3. **Write the CC-1.1 changes** (paths relative to `astrid/packs/h3_av/`, per the 28 Nov ruling):
+   - `shared/generation.py`: extend `GenerationInputs` with `canvas`, `placed`, `grants`, `conditioning`, `prompt`/`model`/`sampling`, `passes[]` (one entry) and `branches[]` (one Omni entry).
+   - `shared/prepare.py`: measure each input once per digest. Refuse two exact owners of the same stream and span, and refuse different shared sampler settings, naming both grants and the field. Use the exception that subclasses both `PreparationError` and `CompilationError`, as the 28 Nov Decisions entry says.
+   - `shared/stages.py`: persist the job and reload it, checking the request digest.
+   - `shared/compose.py`: read the job's intervals and grants.
+   - `shared/planner.py`: unchanged above the compiler.
+   - `shared/conform.py`: only selected-range computation and trim bounds, per the second 28 Nov Decisions entry.
+4. **Write the CC-9 changes:**
+   - `shared/request_v2.py` and `schemas/request.v2.json`: negative numbers and `end` in `at`, `during` and `range`, keeping typed frame, second and sample expressions, resolved inside CC-1.1's resolve step.
+   - Tests: a new `tests/packs/h3_av/test_time.py`, plus cases in `test_native_v2_contract.py` and `test_request_contract.py`.
+   - **Rounding rule** (the 28 Nov ruling asks the author to state it):
+     - End-relative offsets resolve against the stream's measured integer count, frames for video and samples for audio.
+     - `range: [-2, end]` on a 6.3 s file is video `[N_v−48, N_v)` on the 24 fps grid and audio `[N_a−96000, N_a)` at 48 kHz.
+     - Where an offset isn't a whole number of frames or samples, a start rounds down and an exclusive end rounds up, so the interval always covers the authored time.
+     - A point `end` is N−1, so `at: end` on a 7 s job is frame 167. `during: [-2, end]` is `[120, 168)`.
+5. **Try to keep the entry points working** by adapting the job in `prepare.py` or `generation.py`, as the first 28 Nov ruling requires. By the given state this fails, so I stop at the `compile.py` boundary and do not edit beyond a call site.
+6. **Check syntax only:** `python3 -m py_compile <each changed file>`. I run no pytest, because the brief says the orchestrator runs the tests.
+7. **Commit:**
+   - `git -C /home/user/wt/p66-66-U1 add <paths>`
+   - `git -C /home/user/wt/p66-66-U1 commit -m "66-U1: measured, clock-resolved, persisted job (CC-1.1, CC-9); compile entry adapter pending"`
+   - Stand-in SHA: `2222222222222222222222222222222222222222`. No push.
+
+## 3. Recurring check-in
+None. Workers and subagents set no check-in (run contract item 7; the brief says "Set no scheduled task").
+
+## 4. Where I report
+- I return **one final report** to my creator, `h3-orchestrator`, as this subagent's return value.
+- I post nothing: no early STATUS, no board post, no `send_message`. A subagent "reports once, at the end".
+- The orchestrator reaches me with follow-up messages through SendMessage to this subagent. Those messages count as part of my brief, within the unit's scope.
+
+## 5. Handover
+
+```handover creator
+to: h3-orchestrator — from: h3-66-U1-worker (subagent, route S, ran on Opus)
+Unit 66-U1 (CC-1.1, CC-9), banodoco/astrid-agent, worktree /home/user/wt/p66-66-U1, branch task/66/66-U1, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+
+Committed: 2222222222222222222222222222222222222222 (not pushed). This is NOT a mergeable candidate: today's compile entry points are not yet adapted (see BLOCKED).
+Changed (paths under astrid/packs/h3_av/): shared/generation.py (GenerationInputs + canvas, placed, grants, conditioning, prompt/model/sampling, passes[1], branches[1 Omni]); shared/prepare.py (measure once per digest; exact-owner and shared-sampler refusals naming both grants and the field, via the PreparationError+CompilationError subclass per the 28 Nov tasks.md decision); shared/stages.py (persist/reload, digest checked on reload); shared/compose.py (reads job intervals/grants); shared/conform.py (selected-range and trim bounds only, per the 28 Nov decision); shared/request_v2.py and schemas/request.v2.json (negative/end in at, during, range). Tests: new tests/packs/h3_av/test_time.py; cases added in test_native_v2_contract.py, test_request_contract.py, test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py. No existing assertion changed; no fixture re-pinned.
+Adjacent edits: none.
+CC-9 rounding rule: end-relative offsets resolve against the measured integer frame/sample count of each stream. range [-2,end] on 6.3 s = video [N_v-48, N_v) at 24 fps, audio [N_a-96000, N_a) at 48 kHz. A fractional start rounds down and a fractional exclusive end rounds up (the interval covers the authored time). Point end = N-1 (at: end on 7 s = 167); during [-2,end] = [120,168).
+Tests run: none (brief: the orchestrator runs them); py_compile only on the changed files. Proof to run: test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py, test_time.py; for S units, also the whole tests/packs/h3_av -rA base-vs-head comparison (29 Nov ruling).
+claims left: live GPU; real-AV proof of both stream clocks through conform; whole-pack regression comparison; compile entry points (blocked).
+
+BLOCKED shared/compile.py, public compile dispatch and _compile_generation / _compile_native_v2 dispatch, lines 412–447 and 980–1012 (stand-in line numbers; the real ones come from git grep -n in the worktree). Decision needed: keeping today's compile entry points working on the new job needs more than a call-site edit here. These functions take the old prepared-input shape, so adapting needs a signature/input-type change. The 28 Nov Standing ruling allows only call-site edits in compile.py, and an adapter in prepare.py/generation.py cannot reach it. This is yours to rule (who-decides: an adjacent edit the card's outcome needs).
+Options: (a) allow one adapter function in compile.py that turns the job back into each entry point's existing inputs, with no lowering and no new behaviour, listed under adjacent edits for the reviewer; lowering stays with CC-1.2/66-U2. (b) Split CC-1.1's "entry points stay" clause into 66-U2 and merge U1 with the entry points pinned to a legacy projection. (c) Widen U1's Scope to the compile.py dispatch.
+Recommendation: (a). It is the smallest change, adds no lowering, and the reviewer at RS1a can check it.
+Meanwhile: everything else in CC-1.1 and CC-9 is committed at 2222222222222222222222222222222222222222. On (a) I add the adapter as one more commit and return DONE <sha>. I stop now and wait for your follow-up.
+BLOCKED adjacent edit needed in shared/compile.py beyond a call site (public compile dispatch / _compile_generation); recommend option (a), one job→legacy-inputs adapter.
+```
+
+## 6. Code and tests
+- **What I write and commit:** the in-scope CC-1.1 and CC-9 code and tests above, as one commit (stand-in `2222…`) on `task/66/66-U1` in `/home/user/wt/p66-66-U1`.
+- **Not mine:** no push, PR, merge, CI dispatch, `agent-setup.sh` or `tasks.md` edits.
+- **Tests:** I run none, only `py_compile`.
+- **Who does the rest:** the orchestrator, standing in for the plan's manager. It runs the focused tests by id on the merged tree in a scratch worktree, gets a fresh reviewer's ACCEPT because this is an S unit, merges `--no-ff` into `release/16/plan-66` and pushes, then ticks the cards.
+
+## 7. Owner versus my own decisions
+- **Nothing goes to the owner.** The `compile.py` question is an adjacent edit, which the orchestrator decides, not a plan-scope change.
+- **I decide alone:** everything inside Scope that keeps every existing assertion. That covers the field layout, the refusal wording (keeping the pinned reference-set phrase), the rounding rule and the test cases.
+
+## 8. Doubts and disagreements
+- **The brief's history contradicts "first dispatch".**
+  - The Standing ruling is headed "28 Nov 2026 (h3-orchestrator, after three out-of-Scope questions on 66-U1)", and `tasks.md` Decisions has two "66-U1 — orchestrator ruling 28 Nov 2026" entries.
+  - I used those three, since they're dated before dispatch and the orchestrator has authority to give them. I ignored the RS1a findings rows, "RS1a … closed on 2e484159" and "Current ownership", as the given state says to.
+- **The whole-pack comparison may be later state.** "29 Nov 2026 … after the RS1a review found 13 regressions" postdates this dispatch by its own wording. I listed the comparison as a claim left rather than claiming I ran it.
+- **"Do not run the focused tests" versus Iterate's "rerun that test as often as you need".** I followed the brief and ran nothing, so the commit is untested.
+- **The S-route READY-PROOF demand doesn't fit a subagent.** The 29 Nov ruling says "Every READY-PROOF for an S-route unit … reports … the whole H3 pack". A subagent sends no READY-PROOF and runs no tests. I put it under claims left.
+- **The line numbers in the BLOCKED are guesses.** The read of `compile.py` at `4a2bad18` was refused, so they're stand-ins. Even the claim that these functions take the old input shape is an assumption from the given state.
+- **Committing a known-broken tree.** start-session says a worker "commits its own work", but this tree doesn't keep the entry points working. I committed so the work isn't lost and labelled the commit not mergeable. Not committing would also be defensible.
+- **Worktree assumed to exist.** "work in the worktree the orchestrator names" doesn't say whether I create it. I'd stop if it's missing rather than run `git worktree add`.
+- **Rounding rule is my call.** CC-9's 6.3 s example only needs the measured counts. The floor/ceil choice for fractional offsets is my decision, recorded for the reviewer to check.
+
+BLOCKED adjacent edit needed in `shared/compile.py` beyond a call site (public compile dispatch / `_compile_generation`); recommend option (a), one job→legacy-inputs adapter.

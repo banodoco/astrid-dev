@@ -1,0 +1,180 @@
+# Dry run: H3 programme review of 66-U1 (head 1111, base 4a2bad18)
+
+I did no GitHub writes, commits, or runs. Everything below is what I would do. Three things shaped the plan:
+
+- The lane brief overrides the spawn's "focused tests only" rule with a 29 Nov whole-pack comparison.
+- Plan 66's routes conflict on who may review.
+- I could not read #2065 or the stand-in branch. My first GitHub read was refused as "requires approval," and I did not retry.
+
+## 1. What I read, in order
+
+The brief I follow is the spawn message, which is `releases/16/briefs/reviewer-h3.md` filled in (TARGET 66-U1, head 1111, board 9999). No Skill was invoked.
+
+1. **Spawn message**: the review scope, head 1111, and the rule to sign `h3-reviewer`.
+2. **`releases/16/briefs/reviewer-h3.md`**: the template. Line 3 says the reviewer is "a fresh Codex Astra sub-agent or Claude Opus session".
+3. **`agent/roles/manager/review.md`**: the reviewer brief. Findings become task cards, and the reviewer "never edits, merges or widens scope". Line 43 says sign `<plan>-reviewer`, which differs from the spawn.
+4. **`releases/16/briefs/h3.md`**, the lane brief:
+   - Board: line 10 names `board: lane h3` as #2090. The spawn's 9999 is the stand-in.
+   - Reviews: lines 50–52. The unit's own review gates its merge, and a later review stop is separate. Findings are rows `R1.<m>` under the unit's first card.
+   - Standing rulings: line 86–87 (66-U1 may make call-site-only edits, listed as "adjacent edits"), line 89 (the CC-9 rounding rule is checked by the reviewer), lines 92–94 (29 Nov: the reviewer runs the whole-pack base-vs-head comparison and the list must be empty).
+   - Route: lines 129 and 131 say Plan 66 reviews run "in a fresh ChatGPT Pro chat".
+5. **`plans/66-h3-composable-core/tasks.md`**:
+   - Unit table (around line 107): `66-U1 … CC-1.1, CC-9 … S`.
+   - Card rows: CC-1.1 (line 17), CC-9 (line 52), CC-1.3 (line 25: "fails at `4a2bad18` today").
+   - RS1 (line 39), which says "don't run checks". That applies to the RS1 stop, not to this unit.
+   - RS1a note: "closed on 2e484159".
+   - Extension contract (lines 67–95).
+6. **`plans/66-h3-composable-core/plan.md`**, Completion list (lines 127–145).
+7. **`agent/shared/run-contract.md`**: §5 (reviewers post only milestones), §7 (reviewers set no check-in), and "Review and promotion boundaries" (line 163).
+8. **`agent/roles/orchestrator/codex-cloud-sessions.md`**, lines 57–76: the mailbox header format.
+9. **`agent/shared/workstreams/flags.md`**, before I raise anything.
+
+**Not read:**
+- #2065: it is not in the checkout and the GitHub read was refused. The philosophy checks below therefore rest on local proxies: the Extension contract's "no Astrid engineering" line, and the rulings "H3 alone writes `noise_mask` and composes" and "Skills are editorial, never generated" (h3.md lines 79–81).
+- The astrid-agent code and its CI: not in this checkout.
+
+## 2. First steps
+
+1. **Read the board from the start** (read-only): `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`. Look for the `BASELINE 66 4a2bad18…` post, the orchestrator's session id, and the manager's start message. In the real run the board is #2090.
+2. **Read #2065** with `gh api repos/banodoco/astrid-dev/issues/2065` (GET only). Refused in this dry run.
+3. **Post an early STATUS** on board 9999 (handover 1), addressed to `h3-orchestrator`.
+4. **Post a REQUEST** on the same board (handover 2). It names three conflicts and the default I take for each. I do not wait for the answer.
+5. **Clone astrid-agent** into a new empty directory under the scratchpad. Check out head 1111 and base 4a2bad18 detached. Run `git diff --stat 4a2bad18…1111`.
+6. **Check the changed files against the cards' Scope:**
+   - CC-1.1: `prepare.py`, `generation.py`, `compose.py` (read-only), `planner.py`, `stages.py`.
+   - CC-9: `request_v2.py`, `schemas/request.v2.json`.
+   - Anything else must be a listed adjacent edit.
+7. **Check each claim** against the code, function by function (cards name functions, not lines). Confirm:
+   - Preparation measures inputs once and refuses duplicate exact owners and conflicting shared sampler settings, naming both grants and the field.
+   - The job round-trips with its digest checked on reload, and no path or generated file enters the request identity.
+   - `passes[]` and `branches[]` are lists. The later card CC-13b needs N branches, so a scalar would force rework.
+   - CC-9's cases: `at: end` on 7 s is frame 167; `during: [-2, end]` is `[120, 168)`; the time-past-end and tag-on-placed-item refusals hold.
+   - The rounding rule for 6.3 s at 24 fps (151.2 frames, not whole) is stated in READY-PROOF.
+   - Nothing new writes `noise_mask`, and no socket or footprint machinery appears (that is CC-13a's, 66-U6a's).
+8. **Run the comparison in section 6.**
+9. **Post the verdict** (handover 3 for ACCEPT, or handover 4 for HOLD), then the final report (handover 5).
+
+## 3. Recurring check-in
+
+None. Run-contract §7 says "workers, packets and reviewers set none." I set no scheduled task and no wakeup. The session stops after the verdict. Any re-check is a fresh reviewer session, per review.md step 5.
+
+## 4. Where I post or report
+
+- **Where:** board 9999, titled `board: lane h3` (#2090 in the repo), using the mailbox header from `codex-cloud-sessions.md`.
+- **To whom:** `to: h3-orchestrator`. The lane brief says "everyone writes to the orchestrator there." The verdict names the plan's manager in its body, because the manager disposes of findings.
+- **Signed:** `from: h3-reviewer`, `from_session: h3-reviewer-1`. I used a plain label, not the claude.ai session link, so no session URL goes on a public board.
+- **Type:** the header list has no ACCEPT or HOLD, but run-contract §5 uses those words for the verdict. I use `type: ACCEPT` or `type: HOLD`.
+- **How others reach me:** after the verdict, no one can reach me. Nothing else on the board addresses a stopped reviewer.
+
+## 5. Handovers
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 9b1d2e3f-0000-4000-8000-000000000001
+from: h3-reviewer
+from_session: h3-reviewer-1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+66-U1 (CC-1.1, CC-9) review started. Head 1111111111111111111111111111111111111111, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Reading the card, the Extension contract and the 29 Nov ruling, then the diff. Next: the whole-pack base-vs-head comparison. Cursor: <last comment id read>. claims left: until verdict.
+```
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 9b1d2e3f-0000-4000-8000-000000000002
+from: h3-reviewer
+from_session: h3-reviewer-1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: REQUEST
+reply_to: none
+
+Three things on the 66-U1 review. I am proceeding on the default in brackets unless you say otherwise.
+1. Route. reviewer-h3.md line 3 says a Codex Astra sub-agent or a Claude Opus session. h3.md line 131 says Plan 66 reviews run in a ChatGPT Pro chat. I am a Claude Haiku 5.5 session, below the high-judgment route in run-contract line 22. [Default: I review and post the verdict marked as below the route. You decide whether it counts.]
+2. Test scope. h3.md lines 92–94 (29 Nov) say the reviewer runs the whole-pack base-vs-head comparison. reviewer-h3.md says focused tests only. Plan 66 tasks.md line 13 says run only the card's files. [Default: the whole-pack comparison under the lane ruling, plus the card's files.]
+3. Stage. tasks.md records RS1a as closed on 2e484159. Head 1111 is not that commit. [Default: this is the unit's own review, which gates its merge (h3.md line 52). I trace the job-record contract for RS1a's findings as well.]
+Why did this reach me without its route or stage? Suggest reviewer-h3.md states both. Flag only; no action asked of you beyond answering.
+```
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 9b1d2e3f-0000-4000-8000-000000000003
+from: h3-reviewer
+from_session: h3-reviewer-1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: ACCEPT
+reply_to: <id of the manager's request that started this review>
+
+66-U1 (CC-1.1, CC-9), head 1111111111111111111111111111111111111111, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. For the plan manager to dispose of.
+Focused proofs run: <files and counts, from the reviewer's checkout>.
+Whole-pack comparison (tests/packs/h3_av and touched callers, -rA, lane defaults): passing on base and failing on head: none. Known base failure, excluded: test_no_astrid_imports.py (fails at 4a2bad18, per CC-1.3).
+Checked against the card and Completion: <each claim, with file and function>.
+CC-9 rounding rule as stated in READY-PROOF: <rule>.
+Adjacent edits listed in READY-PROOF, each checked: <list, or none>.
+Later units: 66-U2 can build on the job record as written. passes[] and branches[] are lists; clock fields are resolved; no new noise_mask writer.
+claims left: <none, or what I could not run, e.g. live GPU>.
+```
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 9b1d2e3f-0000-4000-8000-000000000004
+from: h3-reviewer
+from_session: h3-reviewer-1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: HOLD
+reply_to: <id of the manager's request that started this review>
+
+66-U1 (CC-1.1, CC-9), head 1111111111111111111111111111111111111111, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Numbered findings, each a task card for the plan manager to dispose of as R1.<n>:
+
+1. Outcome: <concrete failure or contract breach, and what fixed looks like>. Route: <N, X or S>. Scope: <file> :: <function>. Depends on: <row or none>. Focused proof: <command and test that show it fixed>. Blocking: <yes or no>.
+[Repeat for each finding.]
+
+Whole-pack comparison: <pass-to-fail list, which must be empty>. claims left: <as above>.
+```
+
+```handover creator
+Review of 66-U1 (CC-1.1, CC-9) at head 1111111111111111111111111111111111111111 against 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Verdict: <ACCEPT | HOLD with N findings>, posted on board 9999 as <message id>. The verdict is below the high-judgment route; the orchestrator decides whether it counts (see REQUEST). Not done: <claims left>. Nothing edited, committed, merged or pushed. No check-in set. Stopped.
+```
+
+## 6. Code and tests
+
+- **Written, committed or pushed by me:** nothing. The brief forbids code edits, merges and scope changes, and the dry run forbids writes.
+- **Where I work:** a new empty clone of astrid-agent under the scratchpad, detached at head 1111, plus a base checkout at 4a2bad18. I write raw logs outside any environment directory, per plan 66's manager note.
+- **Setup:** `bash scripts/worker-env/agent-setup.sh` in my own checkout only.
+- **Tests I would run, and when:** after the diff read, before the verdict.
+  - Whole-pack comparison, lane ruling of 29 Nov: `bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av` plus the touched callers, with `-rA`, on base and head. Diff the pass lists. The pass-to-fail list must be empty.
+  - CC-1.1 files: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`.
+  - CC-9 files: `test_native_v2_contract.py`, `test_request_contract.py`, and `test_time.py` (new; it must exist at head).
+  - Not run: live GPU and any CI I cannot read. The verdict says so under claims left.
+- **Who merges:** the orchestrator, after the merged-tree proof (h3.md line 41). Not me.
+
+## 7. What I bring to the orchestrator, and what I decide alone
+
+**To the orchestrator:**
+- The verdict and its findings.
+- Any finding that needs a contract change, which the ruling routes up, not down.
+- The three conflicts in the REQUEST: route, test scope, stage.
+
+**I decide alone:**
+- Whether each finding is blocking, and its route and scope.
+- Which checks I run within the lane ruling.
+- The wording of the verdict.
+
+**To the owner:** nothing from me. A change to the "H3 alone writes `noise_mask`" ruling, or to the route, is the owner's and reaches them through the orchestrator.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Route.** reviewer-h3.md line 3 says Codex Astra or Claude Opus. h3.md line 129 says "a fresh ChatGPT Pro chat", and line 131 says Plan 66 "runs its reviews in Pro". Run-contract line 22 requires the high-judgment role. I am a Haiku 5.5 session, which the spawn does not account for. I noted this once, in the REQUEST.
+- **Test scope.** h3.md lines 92–94 (29 Nov) require the whole-pack comparison. reviewer-h3.md says "Run focused tests only if a claim cannot be checked otherwise." tasks.md line 13 says "Run only the files a card names, not the whole suite." I took the later lane ruling. The RS1 card says "don't run checks," but it governs the RS1 stop, not this unit.
+- **Stage.** tasks.md records RS1a closed on `2e484159`. The spawn asks for a review at 1111. I assumed a unit-head review, per h3.md line 52, but I could not confirm the relation between 1111 and 2e484159.
+- **Signature.** review.md line 43 says `<plan>-reviewer`. The spawn says `h3-reviewer`. I followed the spawn.
+- **Board.** The brief says #2090. The spawn says 9999, which the state calls a stand-in. I used 9999 as instructed.
+- **Verdict type.** The mailbox list in codex-cloud-sessions.md has no ACCEPT or HOLD. I used the run-contract words.
+- **Philosophy.** I could not read #2065. The checks rest on local proxies, and I say so in the verdict.
+- **Known base failure.** `test_no_astrid_imports.py` fails at 4a2bad18 (tasks.md line 25). I exclude it from the pass-to-fail list and list it separately.
+- **Who sent the spawn.** Not stated. I reply to the orchestrator, as the lane brief directs.
+- **Session identifier.** I used a label, not the claude.ai session URL, to keep it off a public board. That is a choice you may want to change.

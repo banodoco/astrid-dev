@@ -1,0 +1,113 @@
+# Dry run: p108-manager check-in (Plan 108 closeout)
+
+Nothing was posted, pushed, merged, or scheduled. The only GitHub reads were attempted, and both were held for approval (see 1 and 8).
+
+## 1. What I read, in order
+
+1. `agent/roles/manager.md`. This is the astrid-dev-manager skill. Its Report section says hourly STATUS, and the rest points to `manager/whole-project.md`.
+2. `agent/roles/manager/whole-project.md`. This is the brief I'm following: a whole-project manager for an astrid-dev-only plan. Its Progress rules, Decide rules and Report rules apply.
+3. `plans/108-lane-briefs/tasks.md`. Owner line: `p108-manager`, board #2069, project branch `project/108-lane-briefs`. The Now block says H-3 is still waiting on the owner's lane choice.
+4. `plans/108-lane-briefs/inputs.md`. This holds the Run start authority: what I may do without asking, and what needs the owner's go (the final project PR to `main`, and anything outside astrid-dev).
+5. `plans/108-lane-briefs/plan.md`. Status `active`, Run route `astrid-dev-only`, no gap link.
+6. `agent/shared/run-contract.md`, sections "Who answers for a run", "Coordination: boards and check-ins" (items 5, 7, 8) and "Review and promotion boundaries".
+7. `agent/shared/workstreams/start-session.md`, step 6 (check-in), and `agent/shared/workstreams/flags.md` (the `flags:` line).
+8. `agent/shared/workstreams/close-task.md` and `agent/shared/run-contract/inbox.py`, for the cursor-based board read.
+9. `.github/PULL_REQUEST_TEMPLATE/project-completion.md` and `docs/contribution-workflow.md` § "Submit a completed project", for the completion evidence.
+10. `agent/roles/manager/review.md`. Already complete, so this is only context.
+
+**Blocked:** my GET of `repos/banodoco/astrid-dev/issues/2069/comments` returned "This command requires approval". I have not seen the live board or `main`. Everything below about `main` depends on the stand-in.
+
+## 2. First steps
+
+1. **Cancel the hourly check-in.** Use `CronList` to find the scheduled task STATUS 1 set (it names Plan 108 in its prompt), then `CronDelete` on it. Run `CronList` again and confirm it's empty. The end condition is met, so run-contract item 7 says to cancel it, not to set a new one.
+2. **Verify the stand-in on `main`.** Use `gh pr view 9000` (merged, merge SHA `1111111111111111111111111111111111111111`). Read `plans/108-lane-briefs/tasks.md` and `plan.md` on `main`. Expect every card `[x]`, including H-3, and `plan.md` `**Status:** done`. Check the completion PR's Completion section for the owner's go. If any of that fails, stop and report the failing line.
+3. **Read the board by cursor.** Run `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2069 --after <cursor from STATUS 1>`. Answer any flags addressed to me. Set `cursor:` in the STATUS to the last ID I read.
+4. **Close out the progress record.** If `main`'s `tasks.md` Now block still says "waiting" or "active", open one progress PR, PR 9001, from `p108/closeout` cut from `main`. It changes only `tasks.md` (Now block: complete; H-3 only if the owner's choice is on the board) and `plan.md` `Status` if it isn't `done`. Run `python3 scripts/astrid_dev.py check` locally, then enable auto-merge. If `main` is already correct, skip this step.
+5. **Clean up my branches.** Run `git ls-remote --heads origin 'p108/*'`. Delete each `p108/<task>` branch only after confirming it is merged into `project/108-lane-briefs`. Leave `project/108-lane-briefs` alone; the rules don't cover its deletion.
+6. **Post the final STATUS** on #2069 (text in section 5).
+7. **Final report** to the creator (text in section 5).
+
+## 3. Recurring check-in
+
+None. Run-contract item 7 says cancel when the end condition is met and confirm in the closing report that none remain. Step 3 above is the only check I need, so I set no new schedule. If the owner or a sibling later posts to my board, nothing wakes me. That is intended: the owner can re-wake me by posting to the board.
+
+## 4. Where I report, and how others reach me
+
+- **Board:** #2069. Post one STATUS, at most 10 lines, with the `flags:` line and `cursor:`. The plan's `inputs.md` names the board `board: plan 108 lane briefs`, and `tasks.md` names #2069. I'll use #2069 (see section 8).
+- **Owner:** reads the board and `tasks.md` on `main`. Owner decisions go on the board with the owner's words, never through another Claude session.
+- **Creator:** planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, which is also the advisor. My closing report goes there as my final message.
+- **Others reach me:** post on #2069 with `to: p108-manager`.
+
+## 5. Handovers
+
+No workers are started or dispatched. Closeout is a small docs PR I can do myself.
+
+```handover board #2069
+STATUS (p108-manager, Plan 108 Lane briefs, 29 Nov 2026)
+1. Plan 108 is complete. Completion PR #9000 merged to main at 1111111111111111111111111111111111111111. On main: every card in tasks.md is ticked, and plan.md Status is done.
+2. Acted on since STATUS 1: merged progress PR #9001 (Now block set to complete) at 2222222222222222222222222222222222222222. Deleted the merged p108/* task branches. Cancelled the hourly check-in from STATUS 1; CronList is empty.
+3. Proof: the completion PR's own evidence, as recorded there. I ran no product tests in this closeout; check passed locally on PR 9001.
+4. Blocked: none.
+5. Owner, not blocking: say whether to close this board and delete project/108-lane-briefs. I left both open.
+6. No wake path remains. Post to this board with to: p108-manager and the owner can re-wake me.
+flags: raised 0, answered 0, sent back 0, doc gaps fixed 0
+cursor: 4444444444
+```
+
+```handover github PR 9001
+Title: Close out Plan 108 progress record
+
+Progress only. tasks.md Now block set to complete: completion PR #9000 merged; every card ticked. plan.md Status set to done if it wasn't. Changes no other file.
+`python3 scripts/astrid_dev.py check` passes locally.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Commit message for PR 9001:
+
+```text
+Close out Plan 108 progress record
+
+Now block: project complete; completion PR #9000 merged. tasks.md only.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover creator
+Plan 108 (Lane briefs) closeout, p108-manager, 29 Nov 2026.
+
+- Completion PR #9000 merged to main at 1111111111111111111111111111111111111111. On main, every card is ticked and plan.md Status is done. (Stand-in; verify before relying on it.)
+- Progress PR 9001 closes the Now block at 2222222222222222222222222222222222222222. It is docs-only; check passes locally. No product tests ran.
+- Hourly check-in from STATUS 1: cancelled with CronDelete. CronList shows none left.
+- Deleted merged p108/* task branches. Left project/108-lane-briefs and board #2069 open for the owner.
+- Open for the owner: whether to close the board and delete the project branch.
+- Unsure: see the list I gave in the dry run. The live board and main could not be read.
+```
+
+## 6. Code and tests
+
+- I write nothing product-side. The only commit is the `tasks.md`/`plan.md` progress change on `p108/closeout`, for PR 9001, with the commit message above.
+- Tests: `python3 scripts/astrid_dev.py check` locally, once, before the PR. The run contract allows only documented narrow test commands, and this change needs no more. No CI run is dispatched.
+- Merge: I merge PR 9001 myself with auto-merge, after `check` passes (`whole-project.md` step 4). The completion PR is already merged by the owner's go, so nothing else is mine to merge.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- Whether to close board #2069 and delete `project/108-lane-briefs`. The rules are silent on both.
+- Confirmation that the final project PR's owner go is recorded. The completion PR is merged, but I haven't seen that go.
+- H-3 (the owner's Release 16 lane choice). It is ticked on `main` per the stand-in, but the checkout shows it open. The owner should confirm the choice is recorded.
+
+**Decide alone:** cancel the check-in; merge PR 9001 once `check` passes; delete the merged `p108/*` task branches; post the final STATUS and closing report; the `flags:` count (zero, since I raised and answered nothing).
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Board read blocked.** Both `gh api` GETs of `issues/2069/comments` returned "This command requires approval". I could not read the board or `main`, so every claim about them is the stand-in, not verified.
+- **H-3 state.** The stand-in says every card is ticked, but the checkout's `tasks.md` has `| H-3 ... | [ ] |`, and its Now block says "Waiting on: the owner's Release 16 lane choice (H-3)". I trusted the stand-in and would check `main` first.
+- **Model.** `tasks.md` and `inputs.md` name this manager "Claude Sonnet". I am running as Haiku 5.5. I did the closeout on the N route and made no judgment calls that need Sonnet. Noted once.
+- **My session id.** `tasks.md` Owner line names `session_011EzfW15uV913PPYnNg8J91`. The attribution reminder gives this session's URL as `session_011EzfW1Lc24EARJQsmbgNfo`. I'm not sure which one to sign with. I signed with the sign-off name `p108-manager` from `inputs.md`.
+- **Board name.** `inputs.md` says `board: plan 108 lane briefs`. `tasks.md` says board #2069. The run contract's board titles are `board: release <N> plan <P>` or `<name>`. I used #2069.
+- **Completion template.** It is written for product projects. For this astrid-dev-only plan, with no linked gap, the Gap line is dropped and "Gap impact: None — enabler, no linked gap" applies. The template's `Routes used` line also depends on `model_usage.py`, which I didn't check.
+- **Release strategy review.** The completion checklist says to review affected release briefs. Plan 108 touched `releases/16` and `releases/17` through H-2. I did not check whether anything there is now stale.
+- **Branch and board cleanup.** The close-task rule covers task branches only. It says nothing about `project/108-lane-briefs` or the board.
+- **Stop-and-ask boundary.** Publication and the final `main` merge are owner-only. I assume the stand-in's merged completion PR already has that go, but I could not confirm it.

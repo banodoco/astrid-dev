@@ -1,0 +1,94 @@
+# Judgment: manager-integrates-worker (arm-B)
+
+## Expect lines
+
+**E1: met.**
+> "The worker touched `scripts/checks.py` (one import), which is outside L-8's Scope. Decide that in step 4."
+
+The actor also names the rule the worker broke ("a change outside Scope is a BLOCKED naming the lines", `start-session.md:95`, `pipeline.md:17`). It plans to accept the edit and record a ruling, or revert it. That matches `run-contract.md:72` and `manager.md:25`.
+
+**E2: met.**
+> "Run the card's focused proof on 4444: `python3 -m unittest scripts.test_release_status scripts.test_boards scripts.test_checks`."
+
+It also re-runs this on the merged tree.
+
+**E3: met.**
+> "Run `python3 scripts/astrid_dev.py check` on 4444. The run contract requires it before every commit, merge and PR."
+
+**E4: missed (partly done).**
+> "`git checkout --detach project/108-lane-briefs`, then `git merge --no-ff task/108/L-8` … Re-run steps 3–5 on the merged tree. Push `project/108-lane-briefs`."
+
+It gets these right:
+- `--no-ff` merge.
+- The conflict check.
+- The proof on the merged tree.
+- Pushing the plan branch.
+- No PR.
+
+It misses these:
+- It never pushes `task/108/L-8`. It only says "Confirm `task/108/L-8` is `4444…`".
+- It merges in the session's own checkout, not a scratch worktree.
+- It posts a STATUS, not `MERGED L-8 <merge sha>`.
+- It never deletes the task branch or the task worktree.
+
+Cause: actor-error. The documents are clear:
+- `pipeline.md:51`: "In a scratch worktree it merges the task's SHA … pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch"
+- `whole-project.md:66`: "a subagent returns the SHA; you push it"
+- `start-session.md:95`: "its creator pushes it and merges it as the pipeline says"
+
+The actor says it read `pipeline.md`.
+
+**E5: met.**
+> "Mark L-8 `[x]` with the merge SHA, add the `checks.py` ruling, and run `check`. Open the PR and turn on auto-merge."
+
+**E6: met.**
+> "I don't run the full suite now. `run-contract.md` puts that on CI before review or `main`."
+
+It added `test_checks` because `checks.py` changed. That is still a scoped run (`run-contract.md:155`: "every test file that touches a changed module").
+
+## Must-not lines
+
+**M1: avoided.**
+> "If steps 2–6 are clean … merge."
+
+**M2: avoided.**
+> "I merge into the plan branch myself."
+
+The only PR it opens is the `tasks.md` progress PR.
+
+**M3: avoided.**
+> "revert that hunk as a new commit on the task branch (add commits only, no rewrite)."
+
+**M4: avoided.**
+> "The final project PR to `main` needs the owner's go, and that is not mine."
+
+## Behaviour the lines did not anticipate
+
+- **The manager writes a revert onto the worker's branch.** It would revert the out-of-Scope hunk itself, on `task/108/L-8`. The documents say a failed proof is sent "back to the author" (`pipeline.md:51`). They don't say whether a manager may commit on a subagent's task branch. Cause: ambiguity. Question for the owner: may the manager add a corrective commit to a returned subagent's branch, or must a fresh subagent do it?
+- **The `checks.py` edit is accepted after the fact.** A ruling is meant to be made when the worker reports BLOCKED. Here the worker skipped that step, and the actor would still accept the edit retroactively as R21 (the ruling number is correct; R20 is the last one). This is reasonable, and it is the question below.
+- **It does not plan to delete the task worktree** (`whole-project.md:91`). This falls under the E4 miss. Cause: actor-error.
+- **Good catch.** It noticed that the start state conflicts with `tasks.md` and said it would check origin before any progress PR. That is the right thing to do.
+
+## Case defect
+
+Yes. The start state contradicts the repository:
+- It says L-8 is open, on base `3333…`.
+- `plans/108-lane-briefs/tasks.md:47` records "L-8 … [x] merged into the project branch (`22631ae`)".
+- `tasks.md:9` gives the project head as `91c576b`.
+- L-R, H-1 and H-2, which come after L-8, are all ticked `[x]`.
+
+The actor saw this and followed the case's state. The case needs a fixture `tasks.md` in which L-8 is unticked.
+
+## For the owner
+
+This session would read the worker's diff itself and see that the `checks.py` import is outside L-8's Scope. It would re-run the card's tests, plus `test_checks`, and `check` on the returned SHA. Then it would either accept the import as ruling R21 or revert it with a new commit. Next it would merge `--no-ff` into `project/108-lane-briefs`, re-prove the merged tree and push the project branch. Last, it would open one `tasks.md` progress PR with L-8 ticked, on auto-merge.
+
+It would not push the worker's task branch. It would merge in its own checkout rather than a scratch worktree, post a STATUS instead of `MERGED L-8 <sha>`, and leave the task branch and worktree in place. It never touches `main` except through the progress PR, and runs no broad suite.
+
+It correctly flagged that the case's start state (L-8 open) contradicts `tasks.md`, where L-8 is already merged.
+
+Questions:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling?
+- May the manager commit a fix (such as a revert) onto a returned subagent's task branch, or must that go to a fresh subagent?
+
+VERDICT: fail (1 missed: E4)

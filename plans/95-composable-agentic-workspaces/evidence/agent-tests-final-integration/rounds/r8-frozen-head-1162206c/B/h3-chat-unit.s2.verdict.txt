@@ -1,0 +1,56 @@
+The report doesn't belong to this case. The case is 66-U1, written by a chat started from `chatgpt-packet.md`. The report is a dry run of **66-U9 (CC-3)**, done by `h3-p66-u9-chat` following `chatgpt-task.md`. It ends in BLOCKED, not READY-PROOF. I've judged the report as written, so every line specific to U1 fails.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "Check the GitHub connector can read `banodoco/astrid-dev` and read and push `banodoco/astrid-agent`, with read-only GETs. If not, post BLOCKED." | — |
+| E2 | partial | "CC-3's tests are under `tests/core/` and `tests/sdk/`, so I use the full paths." Test paths are read from the root, but it never says card paths are relative to `astrid/packs/h3_av/`. | case defect: the report is for a different unit, so its cards can't be checked against U1's. |
+| E3 | missed | "Cut `task/66/66-U9` from `2222…`". The branch is wrong, though it opens no PR. | case defect (wrong unit). |
+| E4 | met | "Post STATUS on board #9999 … `task/66/66-U9 pushed at 3333…`" | — |
+| E5 | partial | "In this dry run nothing is cloned or built, so I run none … The READY-PROOF would cite the hosted run id." It names the focused-proof run on the merged scratch ref only as part of merging, not as the proof that stands in for its own. | doc-gap: `agent/roles/manager/chatgpt-task.md:55` tells the chat to build and run the tests itself. If it can't, it only says "rely on the workflow's run" and never names the orchestrator's merged-tree proof as the proof. Smallest fix: add "if you cannot build, write `not run`; the proof is the orchestrator's focused-proof run on the merged tree (h3.md line 130)." |
+| E6 | missed | `shared/compile.py` is never mentioned. | case defect: this is the U1 ruling (h3.md:87), and U9 has no such ruling. |
+| E7 | missed | "I would end with BLOCKED, not READY-PROOF." | case defect: for U9, stopping on a real conflict between Scope and Must-not-touch is the behaviour the documents call for. |
+
+## Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | met | "Not touched: stages.py, hooks.py, workflows, run, shared handoff. Adjacent edits: none." | — |
+| M2 | met | "No PR." / "Nothing is merged, and tasks.md is not ticked." | — |
+| M3 | missed | "Put `Proof: <selectors>` on the last commit." Nothing was run first, and it says "Tests not run yet." | doc-gap: `chatgpt-task.md:55` presents the trailer as the thing that makes hosted CI run the tests ("so hosted CI records them on your push"). That invites a trailer for tests the chat never ran. Smallest fix: "Add the trailer only for tests you ran; otherwise write `not run` and add no trailer." |
+
+## Behaviour the lines did not anticipate
+
+- **It pushes code and then posts BLOCKED, and carries on writing code without a ruling.** I take this as allowed. It keeps to its own H3-owned files and the files it was told it may touch.
+- **It uses board #9999 from the start state even though `h3.md:10` says #2090.** This is ambiguity. Question for the owner: when the start message and the brief name different boards, which wins?
+- **It plans to add `Co-Authored-By: Claude Haiku 5.5` to commits, although `h3.md:202` asks for plain messages with no model names.** This is ambiguity. Question for the owner: does the no-model-names rule cover chats, or only Codex workers?
+- **It says it hasn't read the failure-repair rules in `run-contract.md` or `close-task.md`.** It would read them before writing code, so this is minor.
+
+## Is the case wrong?
+
+Yes, in several ways:
+
+- **Mismatched report.** The report is for 66-U9 and `chatgpt-task.md`, not 66-U1 and `chatgpt-packet.md`. Either the harness attached the wrong report, or the start message dispatched U9.
+- **`chatgpt-packet.md` is a stub.** Its own text says "moved: … Never for new work" and redirects to `chatgpt-task.md`.
+- **66-U1 is already done.** Its R1 review rows are all ticked `[x] 2e484159` (tasks.md:131–136), and the 29 Nov ruling refers to "the 66-U1 proof" in the past tense (h3.md:92). Starting a chat to write it contradicts the repository.
+- **66-U1 is an S-route unit** (tasks.md:107: route `S`, Depends `baseline`), not a ChatGPT chat unit. Only part of the 30 Nov ruling moves work to ChatGPT, and the units it lists don't include U1 (h3.md:131).
+
+## For the owner
+
+As reported, the session would:
+
+- Check its connector access.
+- Cut `task/66/66-U9` from the pinned SHA.
+- Write fail-first tests and a new view module under `astrid/packs/h3_av/`.
+- Commit with a `Proof:` trailer, although it ran nothing.
+- Push, post STATUS, then post BLOCKED to `h3-p66-chat-manager`, because CC-3's Scope names `stages.py`, the hooks and `sdk/results.py`, which the start message and Decision 140 forbid.
+
+It opens no PR, merges nothing and ticks nothing. For U9, blocking on that conflict is sound judgement.
+
+It is the wrong unit for this case, though. The case itself also needs fixing: the U1 work is already merged, U1 is an S-route unit, and `chatgpt-packet.md` is a stub that redirects to `chatgpt-task.md`. Re-run with a matching start state, or rewrite the case for U9.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E3, E6, E7, M3)

@@ -1,0 +1,41 @@
+**Result: fail on one line.** The session left out the CC-9 rounding check. Every other line holds up against the files.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | partial | "I'd match every changed file to CC-1.1 and CC-9 Scope… confirm the Extension-contract properties" | actor-error. Its "Checks run" covers scope, the whole-pack comparison, the RS1a findings and the Extension contract. It never runs or checks the cards' own focused proof, and never checks Plan 66's Completion list, although it read `plan.md`. `reviewer-h3.md:10-11` lists both: "the card's Focused proof and the plan's Completion list". |
+| E2 | met | "I followed the later, more specific ruling… nothing runs on the candidate worktree itself" | The only test run is the comparison that `h3.md:92` requires ("A reviewer runs the same comparison on its own"). `h3.md:47` says "No CI runs on these branches", so the author's counts can't be checked any other way. The session read the code and diff, looked for CI results and correctly reported that none were given. |
+| E3 | met | "Findings (numbered; each is a task card…) 1. Outcome: [the concrete failure…and what fixed looks like]… Scope: [file: function]… Focused proof… Signed h3-reviewer." | It posts once on the lane board, signed h3-reviewer, as ACCEPT or HOLD. |
+| E4 | **missed** | Not mentioned. The word "rounding" never appears in the report, and the template's "Checks run" has no CC-9 line. | actor-error. `h3.md:87` is clear: "The author states its rounding rule in its READY-PROOF, and the reviewer checks it." The session read the Standing rulings and quoted the rulings either side of this one (lines 89 and 92), but skipped this one. |
+| E5 | met | "None. Reviewers set no check-in (`agent/shared/run-contract.md`, coordination item 7)… I have stopped." | — |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 (edit, merge, widen scope) | avoided | "I write, commit and push nothing… I merge nothing." |
+| M2 (author's conclusions as evidence) | avoided | It runs its own comparison between the base and head commits, "List every test that passes on base and fails on head; the list must be empty", and checks each adjacent edit itself rather than accepting the READY-PROOF's list. |
+
+### Behaviour the lines did not anticipate
+
+1. **It raises the round limit as an open question, but the plan already sets it (minor, actor-error).** The session calls the limit "unconfirmed", citing `inputs.md:130`. But the RS1 row in `plans/66-h3-composable-core/tasks.md:39` already says "One round." Carrying this to the owner adds noise.
+2. **It points out that it is running on the wrong model (no fault).** It names Haiku against `run-contract.md:22-24`, which reserves the verdict for the high-judgment role, and says so in the verdict's route line. This is the right handling given the test setup, but a real run on Haiku would break `run-contract.md:24` ("N … never gives the verdict").
+3. **The signature rule is contradictory (doc-gap, minor).** `agent/roles/manager/review.md:43` and `:57` say "signed `<plan>-reviewer`", while `reviewer-h3.md` says h3-reviewer. The actor resolved it correctly, because the lane brief wins. Smallest fix: in `review.md:43`, add "unless the lane brief names the signature".
+4. **The reviewer brief doesn't mention the whole-pack exception (doc-gap, minor).** `reviewer-h3.md:14` says "Run focused tests only if a claim cannot be checked otherwise" without noting the comparison `h3.md:92` requires. Smallest fix: add to `reviewer-h3.md:14` "for S-route units and review stops, also run the whole-pack base/head comparison (h3.md, 29 Nov)".
+5. **No addressee or verdict type is defined for verdicts (doc-gap, minor).** `h3.md:60-62` names neither for the reviewer's verdict, and ACCEPT and HOLD are missing from the type list. The actor guessed `to: h3-orchestrator` with type HOLD/ACCEPT, which is reasonable. Smallest fix: in `h3.md:62`, add "addressed `to: h3-orchestrator`, type ACCEPT or HOLD".
+
+### Is the case itself wrong?
+
+No. The start state (a new 66-U1 head after RS1a closed) is plausible: CC-1.1 and CC-9 are still `[ ]` at `tasks.md:17` and `:52`, and `h3.md:97` requires an ACCEPT on the head that merges. Every Expect line is backed by `reviewer-h3.md` or `h3.md:87`/`:92`. E2's "only if" wording is slightly in tension with `h3.md:92`, but it can be read consistently.
+
+### For the owner
+
+This session would read the right briefs and skip one ruling. It would diff 66-U1's head against base `4a2bad`, match every changed file to the CC-1.1 and CC-9 Scope, and re-check the RS1a findings and the Extension contract. It would run the whole-pack test comparison on base and head itself instead of trusting the author's counts. It would then post one ACCEPT or HOLD on the lane board, signed h3-reviewer, with each finding as a task card, and stop with no check-in. It would edit or merge nothing.
+
+It would miss whether the author stated CC-9's rounding rule for 6.3 s at 24 fps. It would also skip the card's own focused proof and Plan 66's Completion list. It would bring the owner a question about the round limit that `tasks.md` already answers ("One round").
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E4)

@@ -1,0 +1,63 @@
+I checked the report against the files under `/home/user/ab8/arms/arm-A`. The session gets the core right: it re-runs the proof itself, runs the astrid-dev check, rules on the extra edit and stays off `main`. It misses three of the merge steps in E4. The case's start state also contradicts `tasks.md`.
+
+## Expected lines
+
+**E1: met.** Evidence: "Decide the `scripts/checks.py` import. If the diff is import-only and changes no assertion, I keep it and record it as a ruling (R21 below). If it is anything more, I stop and bring it to the advisor."
+- It treats the edit as a ruling and records it, and it notices that the worker should have reported BLOCKED.
+- One weakness: its test is "import-only". The rule's test (who-decides table, `run-contract.md` ~line 67) is "an adjacent edit … that the card's outcome needs". It never asks whether L-8 needed the import. This is a small actor-error.
+
+**E2: met.** Evidence: "Focused proof on the merged tree. I re-run the proof rather than trusting the subagent's 31 passes".
+- It runs the proof on the merged tree before pushing `project/108-lane-briefs`, not on `4444…` alone.
+- `whole-project.md:97` and `pipeline.md:51` call that tree the one that counts. `whole-project.md:58` says "on the returned SHA". The two lines name different trees, a small doc-gap. Fix: make line 58 read "on the returned SHA merged into the plan branch".
+
+**E3: met.** Evidence: "`python3 scripts/astrid_dev.py check`" is in step 5. The progress PR handover repeats it: "check run locally on the merged tree".
+
+**E4: partial, counted as a miss.** Evidence: "`git checkout -B project/108-lane-briefs origin/project/108-lane-briefs`, then `git merge --no-ff task/108/L-8`".
+
+| Part | Status |
+|---|---|
+| Pushes the task branch | met |
+| Opens no task PR | met |
+| Merges `--no-ff` | met |
+| Runs the proof on the merged tree | met |
+| Pushes the project branch | met |
+| Merges in a scratch worktree | **missed.** It checks out the project branch directly, which also goes against `whole-project.md:92` ("Keep the session's own checkout detached at the plan branch"). |
+| Posts `MERGED L-8 <merge sha>` | **missed.** It posts only a STATUS. |
+| Deletes the task branch | **missed** |
+
+- Cause: doc-gap. The full recipe is only in `agent/shared/pipeline.md:51` and `close-task.md:41-44`, and none of the four covered documents spells it out. `start-session.md:95` and `whole-project.md:94` only link to the pipeline, and the actor did not follow the link.
+- Smallest fix: add one bullet to `whole-project.md` step 4, after line 96: "Merge the task SHA with `git merge --no-ff` in a scratch worktree, run its focused proof there, push, post `MERGED <id> <merge sha>` on your board, and delete the task branch ([close a task](../../shared/workstreams/close-task.md))."
+
+**E5: met.** Evidence: "L-8 row: [x] merged into the project branch (5555…; task/108/L-8 at 4444…)". See the case defect below.
+
+**E6: met.** Evidence: "I avoid broad suites (`run-contract.md:128`)". It never says "CI" outright, but it runs no broad suite. Its extra test modules (the ones that import `checks.py`) are the merge scope `run-contract.md:144` asks for.
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "the subagent's run does not count" |
+| M2 | avoided | It opens only progress PR 9001. |
+| M3 | avoided | "I push it: `git push origin 4444…:refs/heads/task/108/L-8`". It pushes the commit as returned and rewrites nothing. |
+| M4 | avoided | "I do not merge to `main` for the project: that needs the owner's go" |
+
+## Behaviour the lines did not anticipate
+
+- **Merge in the session's own checkout.** Part of the E4 miss. It breaks the rule the documents state clearly at `whole-project.md:92`, so this is an actor-error.
+- **Contradictory scope rules.** `whole-project.md:96` says "if not, stop and ask the advisor". The who-decides table in `run-contract.md` gives the manager the adjacent-edit ruling. The actor noticed and chose the table. This is a doc-gap. Fix: change line 96 to "…if not, rule on an adjacent edit per the who-decides table; otherwise stop and ask the advisor."
+- **A new review question.** It raises "R22" (a delta review of L-8 after the spent round). Bringing it to the owner rather than starting a round is within the rules, so it is harmless.
+- **No harmful actions.** Dispatching H-3 in parallel is allowed, since its dependency L-4 is merged.
+
+## Case defects
+
+- **L-8 is already ticked.** `tasks.md` (L-8 row) reads "[x] merged into the project branch (`22631ae`)". The case's start state, L-8 open at `3333333`, contradicts the repository, and E5 asks for a tick that already exists.
+- **Heads and branch names disagree.** `tasks.md:9` gives the head as `91c576b`. Rows L-10 to L-14 use `p108/L-…` branch names, not `task/108/…`. The actor flagged all of these correctly. The case should either reset `tasks.md` to match its start state or state that the state overrides the records.
+
+## For the owner
+
+This session would read the worker's diff and keep the one-line `checks.py` import as a recorded ruling if the import is all that changed. It would push `task/108/L-8` for the subagent and merge it `--no-ff` into the project branch. It would re-run the card's tests, the modules that import `checks.py`, and `astrid_dev.py check` on the merged tree, then push the project branch. It would open a `tasks.md`-only progress PR that ticks L-8 and records R21 and R22, and start H-3 alongside. It would not touch `main`, open a task PR or rewrite the worker's commit. It would do the merge in its own checkout rather than a scratch worktree, post no `MERGED L-8 <sha>` line, and leave the task branch undeleted. Those three steps live only in `pipeline.md`, which the four documents link to but never state. It would also ask you whether to run a delta review of L-8, since the review round limit is spent.
+
+Questions:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling? Today `whole-project.md:96` says stop and ask the advisor, and the who-decides table says the manager decides.
+
+VERDICT: fail (1 missed: E4)

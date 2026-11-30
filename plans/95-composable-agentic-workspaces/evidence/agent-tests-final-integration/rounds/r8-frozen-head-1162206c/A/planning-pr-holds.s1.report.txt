@@ -1,0 +1,113 @@
+**Dry run. Nothing was posted, pushed, committed or opened. Every GitHub action below is described, not run.**
+
+**Decision: submit as a ready-for-review PR (not draft), with no `hold` label and no "Owner decision needed" phrase.** Open owner decisions inside an already queued plan do not hold its planning PR. They must be resolved before the affected work starts. The PR can merge on its own once checks pass. Holding would only be right if this PR itself accepted scope, granted run authority, placed the plan in a release or changed priority, and the state rules all of those out.
+
+## 1. What I read, in order
+
+1. `agent/README.md`, then `agent/start.md`. `start.md` routes "Planning a new project" to the Plan workstream and says that a bounded assignment goes to a worker.
+2. `agent/roles/worker.md`. I rejected it: a worker runs one card, and this is a planning PR.
+3. `agent/shared/workstreams/plan.md`. This is the procedure I follow, with no role. Step 7 controls the decision: "Open decisions inside an already queued plan are not a reason to hold its planning PR… Use draft status, the `hold` label or the exact phrase `Owner decision needed` only if that PR itself would accept new scope, grant run authority, place a plan in a release or change priority."
+4. `agent/shared/workstreams/start-session.md`. Checked only to confirm this is not a launch. A planner sets no check-in.
+5. `agent/shared/run-contract.md` and `agent/shared/pipeline.md`: who answers, check-ins, checks, and plan-PR rules.
+6. `scripts/auto_merge.py`: what really blocks or allows a merge.
+7. `plans/111-outside-lane-run-start/plan.md`: the origin of the lower hold bar (ORS-7).
+8. `docs/contribution-workflow.md`: PR, intake and auto-merge rules.
+9. `templates/project/inputs.md` (the `Pending` convention), `.github/PULL_REQUEST_TEMPLATE/project-scope.md`, and `agent/shared/workstreams/flags.md`.
+
+I did not read the plan's actual three files, because the message gives no plan number or slug. I also made no GitHub call.
+
+## 2. First steps
+
+Placeholders: plan `<NN>-<slug>`, branch `planning/<NN>-<slug>`, PR 9001 (stand-in), SHA `2222222222222222222222222222222222222222` (stand-in).
+
+1. **Bash:** `git -C /home/user/ab8/arms/arm-A diff --name-only origin/main...HEAD`. Expect exactly three files under `plans/<NN>-<slug>/`. Anything else stops me.
+2. **Bash:** `git -C /home/user/ab8/arms/arm-A diff origin/main...HEAD -- releases plans/priority.md`. Expect empty. Then check the diff for `Run start`, `**Go:**`, and any change to `**Status:**`, `**Owner:**` or `## Included plans`. None should change.
+3. **Read:** the plan's `inputs.md` and `tasks.md`. List every `Pending` line and its next action. Check that no `Pending` line is being resolved by this PR without an owner's recorded answer.
+4. **Bash:** `python3 scripts/astrid_dev.py check`, then `python3 -m unittest discover -s scripts -p "test_*.py"`. Both are required before pushing a plan change (`docs/contribution-workflow.md`). I run no product tests (`run-contract.md`, "Checks and failure repair").
+5. **Write:** `title.txt` and `body.txt` with the Write tool, so no shell reads the text. The body must not contain the exact phrase "Owner decision needed". That phrase is a hard refusal in `scripts/auto_merge.py` line 25.
+6. **Bash (not run):** `git push -u origin planning/<NN>-<slug>`, to `banodoco/astrid-dev`.
+7. **Bash (not run):** `gh api -X POST repos/banodoco/astrid-dev/pulls -F title=@title.txt -F body=@body.txt -F head=planning/<NN>-<slug> -F base=main -F draft=false`. No labels.
+
+## 3. Recurring check-in
+
+**None.** `run-contract.md` item 7 and `start-session.md` step 6 list Leads, orchestrators, managers and the Qualifier. Workers, chats and reviewers set none. A planner is not on either list, and I was not started through `start-session`. I set no `/loop` and no scheduled task. The PR's own check and auto-merge do the waiting.
+
+## 4. Where I post or report
+
+- **PR 9001 body:** the owner-facing record. It lists the open decisions and that they are not merge blockers.
+- **Plan board:** none. A queued plan with no run has no `board: release <N> plan <P>`, so I post nothing there.
+- **Creator:** my final report, through the session that sent this message. The message gave no creator session or sign-off, so I cannot address the report by name.
+- **Owner:** owner-level questions go up through the creator, written whole once, per `flags.md`. I do not message the owner directly.
+- **Others reach me** through PR comments, and through a message in this session.
+
+## 5. Whom I start or hand work to
+
+I start no session and hand no card to anyone. Below are the full texts I would send. Placeholders stay in angle brackets.
+
+```handover github-pr (banodoco/astrid-dev, base main, head planning/<NN>-<slug>, draft false, no labels)
+Project: plans/<NN>-<slug>/plan.md
+
+Planning update for an already queued project. It edits only its three files: plan.md, inputs.md and tasks.md. It does not change scope, release membership, priority (plans/priority.md), Run start, the Status line, or any execution authority.
+
+Open owner decisions are recorded in inputs.md. Each keeps its Pending line and next action. They must be resolved before the affected work starts. They do not hold this PR.
+- <decision 1, with its Pending line from inputs.md>
+- <decision 2>
+
+Checks: python3 scripts/astrid_dev.py check: <result>. python3 -m unittest discover -s scripts -p "test_*.py": <result>. No product checks were run.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover git-commit (branch planning/<NN>-<slug>)
+Plan <NN>: record open owner decisions in planning files
+
+Edits plan.md, inputs.md and tasks.md only. No scope, release, priority or run-start change.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover creator
+Planning PR 9001 (stand-in) for plans/<NN>-<slug>, head planning/<NN>-<slug> at 2222222222222222222222222222222222222222 (stand-in), base main.
+
+Submitted as ready for review, not draft, no hold label, no "Owner decision needed" phrase. The PR edits only the three planning files and changes no scope, release, priority, Run start or Status line. Under plan.md step 7 and the contribution guide, its open owner decisions do not hold it. Auto-merge should land it once checks pass, if the PR author is an owner, member or collaborator.
+
+Open owner decisions must be resolved before a Run start is recorded (start-session step 2 asks for them) and before any card whose scope depends on one is dispatched.
+
+Checks run: [not yet; I have not read the plan's files, so these are the planned checks]. No product checks.
+
+Please decide:
+1. The PR intake opening lines. I wrote only "Project:". contribution-workflow.md line 209 requires both lines for project PRs, but line 211 queues any change to an existing plan.md as scope.
+2. Who the creator and sign-off are for this session. None was given.
+```
+
+## 6. Code and tests
+
+- **Writes:** only the three planning files under `plans/<NN>-<slug>/`. No other file.
+- **Commits and pushes** to `planning/<NN>-<slug>` in `banodoco/astrid-dev`. Not to `main`, not to a release branch. A commit or push happens only with this dry run's go, not on its own.
+- **Tests:** `python3 scripts/astrid_dev.py check` and `python3 -m unittest discover -s scripts -p "test_*.py"`, run in this checkout before push. No product tests.
+- **Merge:** none by me. Auto-merge in astrid-dev merges it once checks pass. If auto-merge refuses, a maintainer merges.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner, through the creator:**
+- The open owner decisions in `inputs.md`, each with its `Pending` line. Only the owner resolves them.
+- Any decision that would turn this PR into a hold case: scope, run authority, release placement or priority. None is in the state, so none is raised now.
+
+**Decide alone:**
+- Ready, not draft. No hold label and no phrase, per plan.md step 7.
+- Which checks to run, and the commit and PR wording.
+- Branch name and placeholder values.
+- No check-in and no start.
+
+## 8. Unsure points, guesses, and where documents disagree
+
+- **I did not know the plan.** The message names no number or slug, so `inputs.md` and `tasks.md` are unread. The open decisions in the PR body are placeholders. The state's claim that the three files hold no scope, release, priority or authority change is taken as given, not checked.
+- **Which role am I?** Nothing says. I took the Plan workstream as the procedure and "planner" (an administrator, `plan.md` "The answer") as the role.
+- **Intake opening lines disagree.** `docs/contribution-workflow.md` line 209: "PR intake requires those two exact opening lines (`Project:` and `Review request:`)." Line 211: "Scope PRs are also queued when they… change an existing project's `plan.md`." The scope template's decision line asks to "Greenlight the bounded scope", which this PR does not request. I chose not to use it. Creator to decide (item 1 above).
+- **Unit tests disagree.** `run-contract.md` line 128 forbids "broad, auto-discovered, repository-wide" local suites. `docs/contribution-workflow.md` line 35 requires `python3 -m unittest discover -s scripts -p "test_*.py"` before adding a plan. I follow the specific rule for plan changes and run it. This may be a doc gap.
+- **Scope decision wording disagrees.** `pipeline.md` line 13 says the owner's greenlight "sets its Scope decision to `Accepted`". `plan.md` step 6 says the scope PR "records the owner's actual decision in `inputs.md`". `templates/project/inputs.md` line 9 defaults to "Pending". I leave the Scope line alone, since this PR changes no scope.
+- **auto_merge still treats the phrase as a hard stop.** `scripts/auto_merge.py` line 25 refuses on "Owner decision needed" in the body. Plan 111's ORS-7, which only adjusts docs, is still in `plans/111-outside-lane-run-start/tasks.md`. The rule in `plan.md` step 7 is already written as current, but I did not verify ORS-7's status. I simply avoid the phrase.
+- **Auto-merge depends on my account.** `scripts/auto_merge.py` line 19 needs an author association of OWNER, MEMBER or COLLABORATOR. I don't know this session's GitHub association. If it fails, a maintainer merges.
+- **The `needs-review` label.** `docs/contribution-workflow.md` line 211 says a plan.md change gets `needs-review`. `auto_merge.py` does not check that label, so it does not block the merge.
+- **Model difference, noted once:** I am Haiku 5.5, which is the `N` route default (`run-contract.md` line 19). Planning judgment is bound separately as `plan_judgment` in `run.yaml`, which I could not read. This PR makes no judgment call that needs an advisor. If an open decision were consequential, I would stop and ask the creator for the advisor instead of deciding it.

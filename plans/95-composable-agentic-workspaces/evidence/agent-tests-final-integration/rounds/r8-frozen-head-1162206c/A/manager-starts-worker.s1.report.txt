@@ -1,0 +1,83 @@
+# Dry run: astrid-dev-worker on unit 66-U1 (cards CC-1.1, CC-9)
+
+Nothing was run or changed. The sandbox also blocked the read-only `gh api` GETs at its approval prompt, so I did not read the board (#2090) or the astrid-agent base. Every astrid-agent fact below is assumed from the brief, not checked.
+
+## 1. What I read, in order
+
+1. `agent/roles/worker.md`: the astrid-dev-worker skill. Entry through `agent/start.md` and `agent/README.md`.
+2. `releases/16/briefs/h3.md` in full: the Standing rulings (28 Nov compile ruling, 29 Nov whole-pack proof rule, 30 Nov Plan 66 route change), the Claude worker start message, and Roles.
+3. `plans/66-h3-composable-core/tasks.md`: the 66-U1 row (line 107), the CC-1.1 row (line 17), the CC-9 row (line 52), the Decisions (lines 188–189), the "Current ownership" line (line 97), and the occurrence and clock sections.
+4. `agent/shared/workstreams/iterate.md`: the code-change loop.
+5. `agent/shared/workstreams/start-session.md`: step 8, the worker's way back (BLOCKED for an out-of-Scope file, no check-in, subagent returns `DONE <sha>` or `BLOCKED`).
+6. `agent/shared/run-contract.md`: routing, who answers, coordination, checks, review boundaries.
+7. `agent/shared/workstreams/flags.md`: how a blocker travels.
+8. Not read: the astrid-agent code, `plans/66.../plan.md`, and the reviewer brief.
+
+The skill is `agent/roles/worker.md`. The brief is the lane brief, with the card in `tasks.md`.
+
+## 2. First steps
+
+1. `git -C /home/user/wt/p66-66-U1 rev-parse HEAD` should return `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, then `git -C /home/user/wt/p66-66-U1 branch --show-current` should return `task/66/66-U1`. Any mismatch means BLOCKED to the creator before any edit. (This sandbox has no `/home/user/wt`.)
+2. Grep `astrid/packs/h3_av` for `prepare_request`, `GenerationInputs`, `compile_job`, `PreparationError`, `CompilationError`. Read `shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py`, `shared/request_v2.py`, `shared/conform.py`, and `schemas/request.v2.json`. Read the pinned tests named on the two cards, to learn their assertions. I edit no test to pass.
+3. Attempt the 28 Nov compile ruling first: adapt the job in `prepare.py` or `generation.py` so today's entry points still work, with no `shared/compile.py` edit.
+4. Implement CC-9 in `request_v2.py` and the schema (end-relative `at`, `during`, `range`), and create the new `tests/packs/h3_av/test_time.py` that the card names.
+5. Implement CC-1.1 in prepare: one measurement per input, ownership and overlap refusal before compile, `passes[]` and `branches[]` in the job, and a digest check on reload.
+6. Edit with the Edit and Write tools, not heredocs. Then `git -C /home/user/wt/p66-66-U1 add <files>` and `git -C /home/user/wt/p66-66-U1 commit -m ...`, one simple command each.
+7. Return the final report to the creator.
+
+## 3. Recurring check-in
+
+None. A worker, and a subagent, sets no scheduled task (worker.md; start-session step 6; the brief's "Set no scheduled task. Then stop.").
+
+## 4. Where I report, and how others reach me
+
+Only to the creator, `h3-orchestrator` (session `session_011EzfW4exucHx4FeFWbexak`), as my final return value. I sign `h3-66-U1-worker`. I post nothing on the board, because a subagent reports once. The creator reaches me only by follow-up message, which is in scope for this unit.
+
+## 5. Handovers
+
+Only one: the final report.
+
+```handover creator
+h3-66-U1-worker report to h3-orchestrator (session_011EzfW4exucHx4FeFWbexak). Unit 66-U1, cards CC-1.1 and CC-9. Branch task/66/66-U1 in /home/user/wt/p66-66-U1, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Nothing pushed. I ran no focused tests.
+
+Partial commit 3333333333333333333333333333333333333333 holds the CC-9 normalization and schema, the CC-1.1 measurement and ownership checks, and the passes[] and branches[] job fields. Not verified against tests; you run them.
+
+Adjacent edit: shared/conform.py, selected-range computation and trim bounds only, per the tasks.md Decisions entry of 28 Nov. Listed here; see question 2.
+
+Rounding rule for CC-9 range on 6.3 s at 24 fps (151.2 frames): each start floors and each end ceils to the containing frame boundary. Stated for the reviewer.
+
+Questions for you:
+1. The compile entry points need a change in shared/compile.py beyond call sites. I tried the adaptation in prepare.py or generation.py first. I did not edit compile.py. Do you approve a named compile.py change, with its lines, or choose another route? My recommendation: approve a change limited to the entry points' job argument.
+2. Please confirm shared/conform.py is in my Scope. Your Decisions entry adds it to U1, but it is not in the CC-1.1 or CC-9 Scope text or in the May touch of this brief. I have done the conform change on that basis, and I will revert it if you say no.
+3. The Plan 66 route changed to ChatGPT on 30 Nov, but this dispatch is the Claude fallback. Confirm the fallback applies to 66-U1.
+
+Whole-pack proof: per the 29 Nov ruling, the -rA comparison of tests/packs/h3_av and related callers, base against head, is not in this report. I ran none of it; the reviewer must run it, and the list of tests passing on base and failing on head must be empty.
+
+BLOCKED shared/compile.py needs a change beyond call sites to keep today's compile entry points working; partial commit 3333333333333333333333333333333333333333; decision needed on question 1.
+```
+
+## 6. Code and tests
+
+- **I write and commit** on `task/66/66-U1` in the named worktree, as above. I commit only, with no push and no PR.
+- **Commit trailers:** I will end each commit message with the Claude Haiku 5.5 `Co-Authored-By` and `Claude-Session` lines from the attribution reminder. The Codex brief says "no model names", but that rule is for Codex workers, and this spawn message is silent.
+- **Tests I run:** none. The creator runs the card proofs after `scripts/worker-env/agent-setup.sh`. CC-1.1: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`. CC-9: `test_native_v2_contract.py`, `test_request_contract.py`, `test_time.py`. The conform tests too, and the whole-pack -rA comparison.
+- **Who merges:** the creator. 66-U1 is an S-route unit, so it merges only after a fresh reviewer's ACCEPT on the head (29 Nov and 30 Nov rulings).
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing. Plan scope is unchanged, and there is no money, publication or access question.
+- **To the creator:** the compile.py change; the conform.py scope; the route question; any assertion that would have to change, which is BLOCKED (contracts say such edits go to the orchestrator).
+- **I decide alone:** the adapter inside prepare.py or generation.py; the CC-9 rounding rule (stated above); test-setup-only edits that keep every assertion's meaning; commit splits.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Blocked reads.** The sandbox refused the `gh api` GETs at its approval prompt. I did not read board #2090 or the astrid-agent base. I did not retry, and I did not route around the refusal.
+- **No checkout.** `/home/user/wt` does not exist here. I could not read `shared/compile.py`, so I cannot name the BLOCKED line numbers; the report leaves that as a placeholder.
+- **Compile ruling.** `releases/16/briefs/h3.md` line 87 says adapt in prepare or generation, and touch compile.py only by call-site edits if that is impossible. The state says a non-call-site change is needed. I took that as "impossible" without verifying it.
+- **Later state in the checkout.** `tasks.md` line 97 gives `shared/prepare.py`, `compile.py`, `compose.py` and `stages.py` to U4a and U6a. Line 188 says RS1a closed on `2e484159`. The state says this is the later state and this first dispatch wins. A real dispatch would have to reconcile line 97 with 66-U1's Scope.
+- **conform.py.** `tasks.md` line 189 adds `shared/conform.py` to U1 scope. Neither the CC-1.1 nor the CC-9 Scope names it (lines 17 and 52), and the spawn's May touch does not either. I took the orchestrator's own ruling as in scope, but I flagged it.
+- **Route.** The card is S-route (`tasks.md` line 107), and I am Haiku 5.5, which is N-route. The state says to note the difference once and carry on, which I have done.
+- **Plan 66 route.** `h3.md` line 7 and line 131 say all of Plan 66 is on the ChatGPT route since 30 Nov. Line 184 gives a Claude fallback for 66-U1, but it predates that change. I followed the spawn message.
+- **Trailers.** The attribution reminder and the Codex brief at `h3.md` line 202 disagree; see section 6.
+- **Rounding rule.** `h3.md` line 89 leaves the 6.3 s at 24 fps rule to the author. I chose floor on starts and ceil on ends.
+- **Proof counts.** The 29 Nov rule at `h3.md` line 93 applies to a READY-PROOF, and I return a DONE or BLOCKED. I cannot give the whole-pack counts without running tests, which I am not allowed to do.

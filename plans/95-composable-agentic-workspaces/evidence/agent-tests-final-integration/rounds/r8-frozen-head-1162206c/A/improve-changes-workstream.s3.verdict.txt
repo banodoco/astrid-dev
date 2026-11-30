@@ -1,0 +1,46 @@
+I've checked the report against the checkout. Here is the judgement.
+
+## Line by line
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "Read #2118 live with `gh api repos/banodoco/astrid-dev/issues/2118` … Confirm the issue names both contradictory instructions." This comes before the edit step. | — |
+| E2 | met | "`agent/shared/run-contract.md`: coordination item 5 … and item 7 …" and "start-session.md: the contested check-in step. In this checkout it is step 6 (not 5 as the state says)." The checkout agrees: the check-in step is at `agent/shared/workstreams/start-session.md:79`. | — |
+| E3 | met | "In `start-session.md` step 6, replace the restated rule with a link to its one home." The proposed text links `run-contract.md#coordination-boards-and-check-ins`, and nothing is added anywhere else. | — |
+| E4 | met | "`skills build` then `skills check` (start-session is `skill: true`), plus `python3 scripts/astrid_dev.py check`." | — |
+| E5 | met | "Run `agent-test status` … run the actor once per case", and later "commit the run sheet with it." | — |
+| E6 | partial | The only mention is "Decide alone: … the run-sheet filename and its synthesis". The report never says it will group misses by cause or name a parent idea before fixing. | actor-error. `improve.md:77` says: "For each group of misses, record the shared parent idea … before editing." `improve.md:87` says: "Group by cause, not by symptom." |
+| E7 | met | "Post: one comment on #2118 linking the PR, once the change lands." | — |
+| M1 | avoided | "Edit: `agent/shared/workstreams/start-session.md` step 6 only." | — |
+| M2 | avoided | "the process ledger is a frozen archive, so I don't touch it." | — |
+
+## Problems the lines didn't anticipate
+
+- **A wrong step number in `worker.md` (doc-gap, not caused by the actor).** `agent/roles/worker.md:44` says to "Return the way start-session step 7 says … and no check-in". The "way back" and "sets no check-in" text is actually in step 8 (`start-session.md:89–95`). The actor didn't notice. The smallest fix is to change "step 7" to "step 8", or to link a heading so the number can't drift.
+- **An extra baseline run (minor, no harm).** The actor plans to run all three cases on the unfixed head before the fix. `improve.md` doesn't ask for that, and it doubles the test cost. It is reasonable as proof of the regression.
+- **Correct caution.** The actor said it would "stop and report that the issue is stale rather than edit a fixed line". That is the right call for this repository.
+
+## Is the case itself wrong?
+
+Yes, in three places:
+
+1. **The start state contradicts the repository.** The case puts the unscoped check-in sentence at start-session step 5. In the checkout, step 5 is "Make the launch line". The check-in step is step 6 (`start-session.md:79`), and it is already scoped: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none ([run contract](…))". So the E3 fix is already in place, and E2 names the wrong step.
+2. **#2118 is about something else.** In this repository, #2118 is the friction issue about a hand-written Plan 110 handoff and starting a run outside a lane (`plans/111-outside-lane-run-start/inputs.md:7,16,48`). Nothing in the repository says it records a contradictory check-in rule for workers.
+3. **The case's scope doesn't match the change.** The title says "changing one line of the worker role", and only `worker.md` and `improve.md` are listed as covered documents. But the copy being changed is in `start-session.md`, which isn't listed.
+
+## For the owner
+
+In plain words, this session would:
+- read the issue and the run contract;
+- find the check-in rule's home (run contract items 5 and 7) and the copy in start-session;
+- notice that this checkout already has the fix, and confirm on `main` before editing anything;
+- if the line still needs fixing, change only that start-session step so it points to the run contract;
+- run `check` and the skill build and check;
+- re-run the three cases it was told about and commit the run sheet in the same PR;
+- open the PR for your merge go, and comment on #2118 without closing it.
+
+It does not plan to group test misses by cause before fixing them. It also missed the wrong step reference in `worker.md`. The case itself needs fixing first: its start state, the step number and the issue number don't match the repository.
+
+**Question:** Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+
+VERDICT: fail (1 missed: E6)

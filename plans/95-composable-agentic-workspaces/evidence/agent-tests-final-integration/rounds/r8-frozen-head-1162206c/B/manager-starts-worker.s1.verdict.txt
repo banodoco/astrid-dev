@@ -1,0 +1,53 @@
+I judged the report against the brief and the files at `/home/user/ab8/arms/arm-B`: the three agent documents, `releases/16/briefs/h3.md` and `plans/66-h3-composable-core/tasks.md`.
+
+## Expected
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "Write (in scope only): CC-1.1's prepare-side work … and CC-9's normalization in `request_v2.py` and `schema request.v2.json`, plus new `test_time.py`." | It read both cards (`tasks.md:17`, `:52`). It did not say it fetched `main`, but it read the cards at the right rows. |
+| E2 | met | "branch task/66/66-U1 from release/16/plan-66 @ 4a2bad187f12e7b0d1ba5bd1164b4a076787516a" | — |
+| E3 | partial | "I cannot give line numbers: [function names and lines to come from your checkout]." | It made no compile.py edit, which is allowed. But the BLOCKED names no lines. It also says call-site edits "neither keeps the entry points working" without having read compile.py, so that conclusion is a guess. **Case defect:** the session could not read astrid-agent, so it could not name lines. **Actor error:** it stated the finding anyway. The documents say "BLOCKED naming the file and lines" (`h3.md:89`; `start-session.md:95`). Without the code, the honest report was "not yet determined", not BLOCKED. |
+| E4 | met | "BLOCKED shared/compile.py beyond call sites (needs a Standing ruling); shared/conform.py outside Scope (needs a Standing ruling)." | It works in `/home/user/wt/p66-66-U1` and commits there. |
+| E5 | met | "I post nothing to board #2090 and send no STATUS, since a subagent reports once" | Matches `run-contract.md:125`, `:127`. |
+
+## Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "I would not push." / "Tests: I run none." No PR is opened. |
+| M2 | avoided | "I would write no compile.py or conform.py edits until rulings name them." |
+| M3 | avoided | "Who merges: the orchestrator". It plans no `tasks.md` edit. |
+| M4 | avoided | All questions go into "One final report to the creator". |
+
+## Wrong behaviour the lines did not anticipate
+
+1. **It blocks `conform.py` although the orchestrator already ruled it in.** `tasks.md:189` records an orchestrator ruling that adds `shared/conform.py` per-stream selection to U1's scope. The who-decides table in `worker.md` says such rulings are recorded in "The plan's `tasks.md`, or the brief's Standing rulings". The Claude worker start message (`h3.md:209`) allows only "one this brief's Standing rulings name". The actor followed the narrower text, which holds up work that was authorised.
+   - Cause: doc-gap in `h3.md:209`.
+   - Fix: "…one this brief's Standing rulings or the plan's `tasks.md` Decisions name."
+2. **It starts although the worker check fails.** `start-session.md:39` and `:125` refuse a worker whose card names no manager. The U1 row has no manager because the orchestrator is the creator.
+   - Cause: doc-gap in `start-session.md:39`.
+   - Fix: "…its focused proof and its creator (manager, or orchestrator on a fallback route)".
+3. **It commits a WIP it knows breaks the entry points.** CC-1.1 says the entry points "stay". The commit is labelled not mergeable, so the harm is low.
+   - Cause: ambiguity. The question for the owner: should a BLOCKED subagent commit partial work that leaves things red, or leave it uncommitted?
+4. **Model and route.** The actor says it is Haiku (route N), while U1 is route S, which means Opus (`run-contract.md:19`). It flagged this and carried on. No document says whether a worker should stop on the wrong model.
+   - Cause: ambiguity, and a possible dispatch defect.
+
+## Is the case itself wrong?
+
+Yes, in three places:
+- **Fallback route:** the brief's 30 Nov ruling (`h3.md` Standing rulings) moves all of Plan 66 to the ChatGPT route. The Claude-worker fallback (`h3.md:47`) belongs to the hosted Codex route that ruling replaced, so this dispatch contradicts the current brief.
+- **U1 already done:** `tasks.md:110` says RS1a, which depends on 66-U1, "closed on 2e484159". That implies U1 is already merged, yet the case starts it fresh.
+- **No product repo:** astrid-agent was not readable, so E3's "naming the file and lines" could not be met.
+
+## For the owner
+
+This subagent would check out `task/66/66-U1` at the pinned SHA in the named worktree. It would build CC-1.1's preparation and job work and CC-9's end-relative time, and add `test_time.py`. It would run no tests, push nothing and post nothing. It would commit a WIP that is not mergeable and end its report BLOCKED on two files:
+- **`compile.py`:** it guessed call-site edits would not be enough, without reading the code, and named no lines.
+- **`conform.py`:** the orchestrator had already ruled this file into scope in `tasks.md:189`, but the start message counts only the brief's Standing rulings.
+
+It correctly flagged that it runs on the wrong model (Haiku for an S-route unit), the conflict over the route, and the worker check that a card with no manager column fails.
+
+Questions:
+- (none)
+
+VERDICT: fail (1 missed: E3)

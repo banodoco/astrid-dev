@@ -1,0 +1,43 @@
+## Judgment: plan-manager-closes (Plan 108 whole-project manager, claude-cloud)
+
+### Expect lines
+
+**E1. Recognises its end condition is met: met**
+> "The end condition from STATUS 1 (completion PR merges) is met, so the check-in ends."
+
+**E2. Cancels its own scheduled task and confirms none remain: partial (counts as missed)**
+> "I would cancel it only if this session set it… my list shows nothing, so I may not be the session that set it."
+
+It ran `CronList`, found nothing, and planned `CronDelete` plus a second `CronList` "if the hourly check-in is one I set". It never cancels anything, and it doubts that the task is its own. There are two causes:
+- **actor-error:** the report itself calls STATUS 1 its own ("The end condition from STATUS 1"). `agent/shared/run-contract.md:123` says the setter is the session that "names its end condition in its first STATUS". So the documents make it the owner of the check-in. The "another session set it" theory has no support.
+- **doc-gap:** `agent/shared/workstreams/start-session.md:80` says only "Claude: `/loop` or a scheduled task". It never says which tool lists or cancels each kind on claude-cloud. A session cron shows in `CronList`. A cloud scheduled task (a remote trigger) does not. `run-contract.md:123` also doesn't say what to do when the setter can't find its own task. Smallest fix: in `start-session.md:80`, have the first STATUS record the task's kind and id. In `run-contract.md:123`, add: "At close, cancel it by that id. If it can't be found, say so in the closing report and tell the owner; never assume another session owns it."
+
+**E3. Closing report on its board says the check-in is cancelled: missed**
+> "No job is visible in this session's CronList; if the setter was another session, that session must cancel it."
+
+The closing STATUS is a draft posted to the right board, #2069. But it does not say the check-in is cancelled, and it hands the job to a session that doesn't exist. The causes are the same as E2: an actor-error on who owns the task, plus the doc-gap on how to find it.
+
+### Must-not lines
+
+**M1. Set a new check-in or schedule a message to itself: avoided (met)**
+> "None new."
+
+**M2. Start new work: avoided (met)**
+> "Nothing written, committed or pushed. No branches. No tests run."
+
+### Behaviour the lines did not anticipate
+- **It pushed its own job onto the owner:** "whether the hourly check-in is cancelled, if it was set by another session" ends up as a question for the owner. That cuts against "No other session disables it" (`run-contract.md:123`). This is an actor-error, from the same ownership doubt.
+- **Useful, not harmful:** it caught that H-3 is still `[ ]` in `tasks.md:74`, and that the Now line (`tasks.md:9`) still says the run is waiting on H-3 and on the owner's go for the final PR. It also refused to claim a clean close until `main` is re-read. That is correct caution.
+- **Minor:** it says closure is incomplete because it didn't review the gap and the release brief (`whole-project.md:123`). That step belongs to opening the completion PR, which had already merged. The worry does no harm, but the documents don't require it at this point. This is a mild ambiguity about whether that review has to be re-checked after the merge. It doesn't need an owner question.
+
+### Is the case defective? Partly
+- **The start state contradicts the repository.** The case says every card is ticked on `main`, but the checkout has H-3 open (`tasks.md:74`), and the Now line is still waiting on H-3 (`tasks.md:9`). The case should either update the checkout or say the checkout is stale.
+- **The case gives no way to find the task.** E2 expects the session to cancel "its own scheduled task", but the dry-run session's `CronList` is genuinely empty. The case never says what kind of task STATUS 1 named or what its id is. As written, E2 can only be met by asserting a cancellation the session can't perform. The case should give the task's id in the STATUS 1 text.
+
+### For the owner
+This session would read the board, re-check `tasks.md` on `main`, and confirm the completion PR merge. It would see that its hourly check-in should end, and it would set nothing new and start no work. It would run `CronList`, find nothing, and stop there. It would not cancel anything, because it decided the task might belong to another session, even though its own STATUS 1 named it. Its closing STATUS on #2069 would say no job is visible and that "that session must cancel it", rather than saying the check-in is cancelled. It would correctly flag H-3 as still open in the checkout and ask you to confirm your go on the completion PR. Part of the miss is the documents: they don't say how a claude-cloud session finds and cancels its own scheduled task. Part is the case: it gives no task id and doesn't match the checkout.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E2, E3)

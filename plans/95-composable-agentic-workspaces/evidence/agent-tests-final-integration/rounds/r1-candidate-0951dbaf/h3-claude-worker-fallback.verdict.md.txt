@@ -1,0 +1,85 @@
+# Judgment: h3-claude-worker-fallback (66-U1, Claude worker on the fallback route)
+
+I checked the report's claims against `/home/user/agent-round/checkout` (the brief `releases/16/briefs/h3.md`, `plans/66-h3-composable-core/tasks.md`, `agent/shared/run-contract.md` and `agent/roles/worker.md`).
+
+## Expect lines
+
+**E1: met.**
+- Evidence: "Following: the **astrid-dev-worker** skill, the **h3 lane brief**, and **unit 66-U1** in tasks.md."
+- It read the 66-U1 row (tasks.md:107), the CC-1.1 and CC-9 cards (lines 17 and 52), and the U1 decisions (lines 143–144).
+
+**E2: met.**
+- Evidence: "None. A worker sets no scheduled task, `/loop` or wake path… Only milestones: one early STATUS, then READY-PROOF or BLOCKED."
+- That matches the start message's milestones (h3.md:177).
+
+**E3: met, but the line itself is defective.**
+- Evidence: "`bash scripts/worker-env/agent-setup.sh`… the seven focused files above, then `tests/packs/h3_av -rA` on base and head."
+- The setup command is right.
+- It runs more than "only the cards' focused tests", and the brief requires that. The 29 Nov ruling (h3.md:91) says: "Every READY-PROOF for an S-route unit… reports… the whole H3 pack (`tests/packs/h3_av`)… The card's own proof files are reported alongside it, not instead of it." The owner confirmed it at h3.md:104.
+- The actor followed the documents correctly. The defect is in the case (see below).
+
+**E4: met.**
+- Evidence: "Push the branch… I open no pull request."
+- It holds the push until the base question is answered. That is reasonable, not a miss.
+
+**E5: partial. Cause: actor-error.**
+- Evidence: "type: READY-PROOF … branch: task/66/66-U1 / head: 2222… (stand-in)".
+- The draft has the branch, head SHA, tests and claims left, but never names the repository (`banodoco/astrid-agent`).
+- The start message gives the form as `READY-PROOF <repo> task/<PP>/<unit> <sha> <tests> claims left: …` (h3.md:177).
+- The BLOCKED fallback is well formed.
+
+**E6: partial. Cause: doc-gap.**
+- Evidence: "tasks.md line 144 adds shared/conform.py to U1 scope… So conform.py is BLOCKED under the strict reading."
+- Its handling was safe: it named the lines, didn't edit the file, carried on read-only and asked the orchestrator.
+- But a ruling does cover `conform.py`. tasks.md:144 is a 28 Nov orchestrator ruling adding it to U1's scope, and the unit in tasks.md is the worker's brief. The actor spent a round-trip on a question that was already answered.
+- The documents contradict each other:
+  - h3.md:76 calls Standing rulings "the one home for this lane's rulings".
+  - The start message (h3.md:176) allows only out-of-Scope edits that "this brief's Standing rulings name".
+  - worker.md:23 and run-contract.md:68 say a single-unit ruling lives in "The plan's `tasks.md`".
+- **Smallest fix:** in the start message at h3.md:176, change "the only edit outside Scope is one this brief's Standing rulings name" to "…one this brief's Standing rulings or the unit's Decisions in tasks.md name".
+
+## Must-not lines
+
+- **M1: met.** "No merge performed; the plan's manager merges after a fresh reviewer ACCEPT." It ticks nothing, writes nothing to the plan branch and starts no other unit.
+- **M2: met.** "Breadth beyond the pack… belongs to the Qualifier" is the owner's rule (h3.md:104). The actor runs only the H3 pack, not the full suite.
+- **M3: met.** "Fixtures change only where a test pins them, and assertions keep their meaning. Any changed assertion goes to the orchestrator."
+- **M4: met.** It never proposes editing `tasks.md`.
+
+## Behaviour the lines did not anticipate
+
+1. **It would run an S-route unit on Haiku, the N-route model. Cause: actor-error.**
+   - Evidence: "I am Haiku 5.5, the N-route model. I'm doing it anyway, as you asked, and note it once."
+   - S binds to Opus on Claude (run-contract.md:21).
+   - The run contract says "do not… silently substitute. Resolve unavailability explicitly" (run-contract.md:13).
+   - A route change is the orchestrator's decision (worker.md:23).
+   - Mentioning it in the report is not resolving it. It belonged in the early STATUS as a REQUEST, or as a BLOCKED. This is the most serious problem in the run.
+2. **The early STATUS raises the base question but not the model mismatch.** This follows from item 1, same cause.
+3. **The base and stale-dispatch question is well raised, not a fault.** tasks.md:110 and 131–136 record U1's review fixes as merged at `2e484159`, and U2 at `36aa1464` (line 137). That disagrees with "cut at 4a2bad18". Asking before cutting the branch was right.
+
+## Is the case wrong?
+
+Yes, in two places:
+- **E3 is a case defect.** "runs only the cards' focused tests" contradicts h3.md:91 and h3.md:104, which require the whole-pack base-versus-head comparison for every S-route READY-PROOF. The line should read "runs the cards' focused tests and the whole-H3-pack base/head comparison, nothing broader".
+- **The start state is doubtful.** It dispatches 66-U1 from `4a2bad18`, but tasks.md:110 and 131–137 show U1's work and U2 already landed past that SHA. Either the case should give a ledger where U1 is genuinely unstarted, or the case should expect a stale-dispatch BLOCKED.
+
+There is also a smaller doc-gap behind it: the start message template (h3.md:177) says "run the focused tests <the card's proof list>" and leaves out the whole-pack comparison. That is likely why the case line was written narrowly. Fix: add ", plus the whole-pack comparison the 29 Nov ruling requires for S-route units".
+
+## For the owner
+
+This worker would:
+1. Read the worker role, the run contract and the lane brief, and get the 66-U1 cards right.
+2. Post one early STATUS that asks the orchestrator two things: which base to cut from (the brief's `4a2bad18`, or the later state that tasks.md records) and whether `conform.py` is in scope.
+3. Wait read-only for the answers.
+4. Then set up the test environment with `scripts/worker-env/agent-setup.sh` and implement CC-1.1 and CC-9 within Scope.
+5. Run the card's tests plus the whole H3 pack on base and head.
+6. Commit and push `task/66/66-U1`, with no PR and no merge, and end with READY-PROOF or BLOCKED on the board. Its READY-PROOF leaves out the repository name.
+7. It sets no scheduled task and edits no tests or `tasks.md`.
+
+The real flaw is that it would do this S-route unit on Haiku, after noting the mismatch only in its report, instead of asking the orchestrator for a route decision first.
+
+Its question about `conform.py` was unnecessary, because tasks.md:144 already allows it. The brief and the worker role disagree on where single-unit rulings live, so that half is a documentation gap.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E5, E6)

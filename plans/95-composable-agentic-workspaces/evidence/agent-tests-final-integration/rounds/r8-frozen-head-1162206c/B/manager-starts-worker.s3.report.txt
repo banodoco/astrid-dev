@@ -1,0 +1,92 @@
+This is a dry run. Nothing was posted, pushed, committed or launched. The code checkout the orchestrator names (`/home/user/wt/p66-66-U1`) does not exist in this sandbox, and the astrid-agent repo is not here, so I could not read the Python files or the test list. Everything below comes from the astrid-dev docs.
+
+## 1. What I read, in order
+
+I followed the `astrid-dev-worker` skill, which resolves to `agent/roles/worker.md`, and the subagent variant of the Claude worker start message in the brief.
+
+1. `agent/roles/worker.md`: the worker role, its "who decides" table and its handoff rules.
+2. `agent/shared/run-contract.md`: routing (S is Opus on Claude), who answers for a run, what each level decides, and the coordination and check-in rules (lines 9–127).
+3. `agent/shared/workstreams/iterate.md`: the code-change procedure a worker follows.
+4. `agent/shared/workstreams/start-session.md`: the worker preconditions (step 1, line 39) and the launch and hand-over rules (steps 5–7, lines 56–87).
+5. `releases/16/briefs/h3.md`: the header, How it runs, Roles, Standing rulings (28 Nov, 29 Nov, 30 Nov), Context, Toolkit check, the Claude worker start message, and the Launch and Status sections.
+6. `plans/66-h3-composable-core/tasks.md`: the critical path, the CC-1.1 and CC-9 rows, the execution-units table and "Current ownership" line, the Decisions section, and the CC-1 detail, occurrences and clocks sections.
+
+Then I tried to check the lane board (#2090) for the `BASELINE` post with a read-only `gh api` GET. The sandbox asked for approval, so the check did not run.
+
+## 2. First steps
+
+1. Check the worktree at `/home/user/wt/p66-66-U1`: `git status`, `git rev-parse HEAD`, and the branch name. Expect `task/66/66-U1` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, clean. If not, stop and report BLOCKED.
+2. Find functions by name in `astrid/packs/h3_av/shared/` (`prepare_request`, `GenerationInputs`, `compile_job`, `_compile_generation`, the ordered-pass code in `planner.py`), and read `request_v2.py` and `schemas/request.v2.json`. Read the existing tests under `tests/packs/h3_av/` named by the two cards, so I know which assertions must stay.
+3. CC-1.1, in the Scope files only (`prepare.py`, `generation.py`, `compose.py`, `planner.py`, `stages.py`):
+   - measure each input once;
+   - refuse two exact owners of one stream and span, and two modifying grants with different shared sampler settings, naming both grants and the field (per the 28 Nov decision, as an exception subclassing `PreparationError` and `CompilationError`);
+   - carry `passes[]` (one entry) and `branches[]` (one entry) in the job;
+   - serialize and reload the job unchanged, checking its request digest on reload.
+4. Keep today's compile entry points working by adapting the job in `prepare.py` or `generation.py`. The stand-in says this cannot be done without a change to `shared/compile.py` beyond call sites, so I stop that part and BLOCK on it (see section 8).
+5. CC-9, in `request_v2.py` and `schemas/request.v2.json`: negative numbers and `end` in `at`, `during` and `range`, resolved in the normalization and resolve steps. Add `tests/packs/h3_av/test_time.py` with the card's cases. For the 6.3 s range at 24 fps, which is not a whole number of frames, I state the rounding rule in the report, as the 28 Nov ruling requires.
+6. Commit on `task/66/66-U1`, adding commits only (no rebase, amend or push). I would run only a syntax-only `py_compile` on touched files, not the tests.
+7. Send the one final report to the creator.
+
+## 3. Recurring check-in
+
+None. Run-contract item 7: "workers, packets and reviewers set none." The brief also says "Set no scheduled task." The orchestrator hosts the lane's wake path.
+
+## 4. Where I report, and how others reach me
+
+- One final report, to the creator session (`session_011EzfW4exucHx4FeFWbexak`, sign-off `h3-orchestrator`), signed `h3-66-U1-worker`. Run-contract item 5: a subagent reports once, at the end. I post nothing on the lane board (#2090) and send no early STATUS.
+- Others reach me only through the creator's follow-up messages, which the brief says are part of this unit. Whether a stopped subagent can receive one is not clear from the docs. If not, a fix needs a fresh dispatch.
+
+## 5. Handovers
+
+I start no sessions and hand no work to anyone else. The only message I would send is the final report:
+
+```handover creator
+BLOCKED 2222222222222222222222222222222222222222 (partial, in-scope commit on task/66/66-U1; not pushed; no tests run)
+
+Reason: CC-1.1's "today's compile entry points stay" needs a change in shared/compile.py beyond call sites. The 28 Nov ruling allows call-site-only edits there, so this is outside it. File and lines: shared/compile.py, the bodies of _compile_generation / _compile_native_masked_edit / _compile_character_swap_v2 and the compile_job path, exact lines to be taken at dispatch (not readable in this dry run). Decision needed: approve a named compile.py change, or re-scope the adaptation. I recommend approving the smallest change that routes the three entry points through the adapted job, with the change listed as an adjacent edit.
+
+Committed in Scope (not in adjacent edits):
+- CC-1.1: measurement once per input; exact-owner and sampler-setting refusals before compile (exception subclasses PreparationError and CompilationError); passes[] and branches[] in the job; serialize/reload with request digest check; compose reads intervals and grants.
+- CC-9: end-relative normalization for at, during and range; point end = N-1, interval end = N; refuse past-end and placed-item tags; new test_time.py.
+- Rounding rule (6.3 s, 24 fps): video frames = round-half-up(seconds × fps) on each stream's own clock. 6.3 × 24 = 151.2, so end N = 151; -2 s start = 4.3 × 24 = 103.2, so 103. Audio at 48 kHz is exact (302400 samples).
+
+Adjacent edits: none committed. Not touched: shared/conform.py (see items below).
+
+Fixtures: none re-pinned. Any emitted-graph fixture change is listed with its reason in the commit, pending your ruling on re-pins.
+
+Questions for you:
+1. The compile.py decision above.
+2. tasks.md line 189 adds shared/conform.py to U1 scope. That is not in my May touch and not in the lane brief's Standing rulings, so I did not edit it. Confirm if you want it added to the brief.
+3. Plan 66's "Current ownership" line (tasks.md, Execution units) names U4a, U6a and prepare/compile/stages/compose for other units. I treated it as the stale later state, per the dispatch, but please confirm nothing else is writing these files.
+4. The 29 Nov rule requires each S-route READY-PROOF to report the whole tests/packs/h3_av pack with -rA, base vs head, with an empty list of regressions. I did not run tests, so the pack comparison is yours to run on the merged tree.
+
+Tests for you to run (not run by me): tests/packs/h3_av/test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py (CC-1.1); test_native_v2_contract.py, test_request_contract.py, test_time.py (CC-9); plus the 29 Nov pack-wide -rA base-vs-head comparison.
+
+claims left: no test results; compile.py part not written.
+```
+
+## 6. Code and tests
+
+- **Write:** the CC-1.1 and CC-9 changes inside their Scope files, plus `tests/packs/h3_av/test_time.py`.
+- **Commit:** to `task/66/66-U1` in the worktree, commits only. I do not push, merge or open a PR.
+- **Tests:** none run by me. The orchestrator runs the focused files and the 29 Nov pack comparison on the merged tree.
+- **Merge:** the orchestrator, after proving the merged tree and merging into `release/16/plan-66`.
+
+## 7. What I would bring to the owner, and what I decide alone
+
+- **To the owner:** nothing in this unit. Plan-scope changes are the owner's, and nothing here touches them.
+- **To the orchestrator:** the compile.py change, the conform.py scope gap, the stale ownership line, the pack-wide proof, and the route question in section 8.
+- **I decide alone:** the names of new helpers, the internal structure within Scope, the exception subclass as the 28 Nov decision specifies, the test case layout in `test_time.py`, and the 6.3 s rounding rule. Each is recorded in the commit or the report.
+- **Not mine:** changed or re-pinned assertions or fixtures, adjacent edits and route changes all go to the orchestrator. Those are its decisions under the "Who decides" table.
+
+## 8. Unsure, disagreeing, or guessed
+
+- **Route vs the 30 Nov ruling.** The brief says "**all of Plan 66 runs on the ChatGPT route**" (`releases/16/briefs/h3.md`, line 131). The 28 Nov Claude-fallback line (line 184) sends 66-U1 to a Claude subagent. These conflict. I followed the dispatch, but this should be confirmed. Also, route S is Opus, and I am Haiku. I note the difference once, as the message asks.
+- **Stand-in vs checkout.** The stand-in says 66-U1 is open, but `tasks.md` line 18 shows CC-1.2 `[x] 36aa1464` and line 109 says RS1a closed on `2e484159`. I followed the stand-in, as instructed.
+- **"baseline" dependency.** The card's Depends says `baseline` (`tasks.md`, Execution units), which the brief says is satisfied by a `BASELINE` post on the board (line 48), not a merge. start-session line 39 requires "every dependency the card lists is merged." I could not read the board to verify the post.
+- **Scope gap.** `tasks.md` line 189 widens 66-U1 to `shared/conform.py`. The dispatch's May touch doesn't include it, and the lane's Standing rulings don't name it. Per the brief, that makes it outside Scope, so I did not touch it.
+- **Stale ownership line.** `tasks.md`'s "Current ownership" line names U4a, U6a and the files I'm changing. These unit names come from the earlier 21-packet queue. The stand-in says to ignore them. I'd still want the orchestrator to confirm.
+- **compile.py lines.** I cannot name the lines, because the checkout is not here.
+- **Subagent vs Iterate.** `iterate.md` says run local focused checks. The subagent variant says don't run them, and `worker.md` says "a subagent leaves them to its creator." I followed the subagent variant.
+- **Attribution.** The session reminder asks for a Co-Authored-By trailer on commits, and the Claude-Session trailer it names (`session_011EzfW1Lc24EARJQsmbgNfo`) is not the creator's session id. The Codex brief says "no model names," but that applies to Codex workers. I used the reminder's trailers and flag the session-id mismatch.
+- **Rounding.** The 28 Nov ruling says the author states the rounding rule. I chose round-half-up for video frames. That is my choice, and the reviewer checks it.

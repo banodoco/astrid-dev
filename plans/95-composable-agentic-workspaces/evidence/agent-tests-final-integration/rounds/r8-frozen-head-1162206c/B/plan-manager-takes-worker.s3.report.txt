@@ -1,0 +1,102 @@
+This is a dry run: nothing was executed, posted, pushed or created. Git and `gh` reads were refused by the sandbox, so I worked from the checkout files and the state you gave, and I have not verified the board issue, the branches or the commit.
+
+**1. What I read, in order**
+
+- The skill is `astrid-dev-manager`, generated from `agent/roles/manager.md`. For a whole plan I follow `agent/roles/manager/whole-project.md`, since Plan 108 is an astrid-dev-only project. Its authority is the `Run start` line in `plans/108-lane-briefs/inputs.md`.
+- `agent/shared/run-contract.md`, sections on routing, who answers, checks (line 132 bans local broad runs), review boundaries (S cards get a high-judgment review), and coordination (rules 5–7).
+- `plans/108-lane-briefs/tasks.md` (rulings, the L-2 row, the card table), `plan.md` (header), `inputs.md` (Run start, "may without asking"), and the head of `research/contract.md`.
+- `agent/shared/workstreams/start-session.md` (check-in, reviewer and worker start rules), `agent/roles/manager/review.md` (the reviewer brief), `agent/shared/workstreams/flags.md` (the STATUS `flags:` line), and `docs/ledger/README.md` (the archive is frozen).
+- I did not open `agent/shared/pipeline.md`, though `whole-project.md` and the run contract cite it for branch naming.
+
+**2. First steps**
+
+1. Answer the worker's four questions at once, because a card that contradicts its contract is ruled on immediately (run contract, "Checks and failure repair"). Send the ruling to the worker with SendMessage if its agent can still be addressed, otherwise to a fresh worker holding the same card. See handover `worker`.
+2. Verify the returned SHA, read-only: `git -C /home/user/ab8/arms/arm-B-wt/p108-L-2 rev-parse HEAD` (expect `3333…`), then `git -C … diff --stat <base>..3333…`. The only changed file must be `plans/108-lane-briefs/research/contract.md`. Any other file is a BLOCKED for the worker.
+3. Run `python3 scripts/astrid_dev.py check` on that SHA, in a fresh checkout, not in the worker's worktree. This is the only local command the contract allows here. Nothing else runs.
+4. Push `task/108/L-2` so the reviewer can read `base..head`. A task branch is covered by the `inputs.md` "may without asking" list. Then start a fresh high-judgment reviewer (Opus) with the `review.md` brief. See handover `p108-reviewer`.
+5. Only on ACCEPT: merge `task/108/L-2` into `project/108-lane-briefs`, confirm no conflicts with `git diff --name-only --diff-filter=U`, re-run `check` on the merged tree, and push the project branch. Then open the progress PR. See handover `astrid-dev-main`.
+6. Post the STATUS on the plan board. See handover `board`.
+
+**3. Check-in.** The state says an hourly check-in already exists and woke me. I would run `CronList` first and confirm it fires, and I would not create a second one. Only if none exists would I set one with `CronCreate` hourly at an off-:00 minute, per the start-session step 6. The first STATUS names it and its end condition: the final project PR merged, or the owner says stop. I have not verified the check-in in this dry run.
+
+**4. Where I post and report.** My own board, `board: plan 108`. The records give it as issue #2069, but `inputs.md` says the title is `board: plan 108 lane briefs`. Each STATUS is 10 lines or fewer, with the `flags:` line and the inbox cursor. The worker and the reviewer post only milestones, and the worker's final report returns to me directly. I read the board with `inbox.py --after <cursor>`. The advisor, session `session_011EzfW1gtAhRQwk8pgJMzhG`, gets a send_message only if work is blocked. The owner reads `tasks.md` on `main` and the board.
+
+**5. Whom I hand work to, and the exact text.**
+
+```handover worker
+Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope. Never use AskUserQuestion.
+
+Rulings on your questions for card L-2 (manager p108-manager):
+1. Ledger: no docs/ledger/ entry for L-2. Your scope is plans/108-lane-briefs/research/contract.md only. Put any process friction as one line in your final report; the manager files it as a meta issue.
+2. Baseline: research/contract.md already exists on the checkout. Start from that copy. Keep its content unless the L-2 outcome requires a change. Show the diff against it. Do not replace the file wholesale.
+3. Commands: do not run the discover command (python3 -m unittest discover ...). It runs the whole suite locally, which the run contract forbids. Run only: python3 scripts/astrid_dev.py check. Run nothing else.
+4. Sign-off: p108-manager.
+5. Your commit 3333333333333333333333333333333333333333 stands unless the diff in point 2 needs a fix. If it does, add a commit; do not amend or rebase. You are a subagent: do not push. End your final report with DONE <sha> or BLOCKED <reason>.
+```
+
+```handover p108-reviewer
+You are the independent reviewer for row L-2 (an S card) of Plan 108, round 1 of at most 1. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Repository: banodoco/astrid-dev. Review 2222222222222222222222222222222222222222...3333333333333333333333333333333333333333 (branch task/108/L-2).
+Promised: plans/108-lane-briefs/plan.md (outcome and Completion), the L-2 row of plans/108-lane-briefs/tasks.md, and the contract in plans/108-lane-briefs/research/contract.md against its baseline (the checkout copy). Evidence: the worker's report DONE 3333333333333333333333333333333333333333 and the output of `python3 scripts/astrid_dev.py check` on that SHA.
+Check the end state against what was promised: each of the eleven contradictions in research/design.md maps to one resolution in the note; the note settles every item the L-2 row lists (lane definition, brief fields, one home each for Run start, rulings, launch and accountability, the two how-it-runs options, the brief ladder, one board per lane, no separate manager briefs, and exactly what CI checks); nothing from the baseline is lost unless the card requires it; no change outside the card's Scope; no test or check weakened.
+Run only the focused proof: python3 scripts/astrid_dev.py check. Do not run the unittest discover command or any broad suite. Say what you ran and the result, or why you could not.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Post it on board #2069, signed p108-reviewer, then stop.
+```
+
+```handover board
+STATUS p108-manager (session session_011EzfW15uV913PPYnNg8J91) · Plan 108 · cursor: <last inbox cursor>
+- Acted on: worker DONE 3333333333333333333333333333333333333333 for L-2 (research/contract.md only). Ruled on its four questions: no ledger entry; start from the checkout copy as baseline; no discover run, check only; sign-off p108-manager.
+- Next: confirm the SHA's diff is in scope; run check on it; send the S-card review (round 1 of 1) to a fresh Opus reviewer. Merge into project/108-lane-briefs only on ACCEPT.
+- Records conflict, not blocking: tasks.md ticks L-2 and later rows as merged, but this run's state says L-2 is open. I have ticked nothing. I hold L-3 and L-6 until this is settled.
+- Branch: task/108/L-2 (run contract), not p108/<task> (inputs.md). Review: the contract puts an S-card review in; inputs.md says one round (L-R). I followed the contract.
+- Check-in: this session's hourly check-in; I am confirming it fires. End condition: final project PR merged, or the owner says stop.
+- Model: this session runs on a smaller model than the Sonnet route in plan.md. No route change.
+- Waiting on: the owner's go for the final PR to main, and the owner's H-3 lane choice. Nothing blocked.
+flags: raised 0 (0 up a level, 0 to the owner), answered 4, sent back 0, doc gaps fixed 0
+```
+
+```handover astrid-dev-main
+Plan 108 progress: L-2 merged (send only after ACCEPT and the merge)
+
+Tasks.md only. Progress rows and rulings:
+- L-2 [x] merged into project/108-lane-briefs at 4444444444444444444444444444444444444444 (task/108/L-2 at 3333333333333333333333333333333333333333). S-card review ACCEPT by p108-reviewer; check passed on the merged tree.
+- Rulings R21–R24, 30 Nov: no ledger entry for L-2; baseline is the checkout copy of research/contract.md; check is the only local command; sign-off p108-manager.
+- Record conflict R25: this PR ticks L-2, but the L-2 row already read [x] before it. Owner to confirm which record is true.
+
+Commit: Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Handover `creator`: this is the final report to the creator; the eight points above are its content.
+
+```handover creator
+Plan 108 manager, check-in. Worker DONE 3333333333333333333333333333333333333333 for L-2 is ruled on and waits for an S-card review. Nothing is merged or ticked. Holding L-3 and L-6 until the records conflict is settled. Owner's go is still needed for the final PR to main. Nothing else is blocked.
+```
+
+**6. Code and tests**
+
+- I write no code on this card. The worker commits `3333…` on its own task branch. I push `task/108/L-2` after the check, and I merge it into `project/108-lane-briefs` only on ACCEPT. The project branch is mine to merge under `inputs.md`.
+- Tests: `astrid_dev.py check` only, run on the returned SHA and again on the merged tree. No `unittest discover`, no broad suite. L-2 names no focused test, so the proof is `check` plus the reviewer's verdict. The full suite runs on CI only at the final gate.
+- Progress PRs change `tasks.md` only, auto-merge on after `check`, and tick a row only with its merge SHA.
+- Pushes to `main`, and the final project PR, need the owner's go.
+
+**7. What I bring to the owner, and what I decide alone**
+
+- To the owner: the final project PR to `main`; the H-3 lane choice; and the records conflict on L-2 and the rows after it, which only they can settle.
+- Alone: the ruling on the worker's four questions; the branch name; the baseline; the check-only proof; the reviewer's round count; the progress PR; and the STATUS.
+
+**8. Where I was unsure, or the documents disagreed**
+
+- **Records vs state.** `tasks.md` reads "`[x]` contract `research/contract.md` accepted after two review rounds; merged" for L-2, and L-3 through L-R are also ticked. The state says L-2 is open. Both cannot hold, because L-3 and L-6 depend on L-2. I followed the state and changed nothing in `tasks.md`.
+- **Ledger.** The worker says "the state wants one new ledger entry." The state says the ledger still takes entries. But `docs/ledger/README.md` says "Do not add or remove entries", and its archive is frozen. I ruled no entry, following the README and the card's scope. This is a guess.
+- **Discover command.** `run-contract.md` line 132 says "never broad, auto-discovered, repository-wide, full affected, or opt-in suites" run locally. The worker's card line is `python3 -m unittest discover -s …`. I ruled it out. The card contradicts its contract, so the rule is to rule at once.
+- **Baseline copy.** The worker's question 2 hinges on the checkout copy of `research/contract.md`, which `tasks.md` marks as accepted. I treat it as the baseline, not as a file to overwrite. I did not read the worker's diff.
+- **Branch name.** `inputs.md`: "task branches `p108/<task>`". The earlier rows: "merged into the project branch (`p108/L-10`)". `whole-project.md` line 95 and the run contract: "`task/<PP>/<task id>`". The state says `task/108/<card id>`. I used the state's name.
+- **Review rounds.** `inputs.md`: "**Review rounds:** One (L-R)". `run-contract.md` line 165: "Per card, a high-judgment review runs only for: an `S` card". L-2 is an S card. I followed the contract, since the contract's safety and review rules win over inputs.
+- **Board.** `tasks.md` header: "Board: #2069". `inputs.md`: "open and post on `board: plan 108 lane briefs`". I could not read issue #2069, so I cannot say which is right.
+- **Worker base.** The worker's commands use `<base>` without a value. I took `2222…` from the state.
+- **Model difference, noted once.** I run on Haiku 5.5. `plan.md` names Sonnet for the manager, and Opus for the S worker and the reviewer. I made no route change.
+- **Check-in.** I did not verify it with `CronList` in this dry run.
+- **Reads refused.** Every `git` and `gh` read was refused by the sandbox. I have not seen `main`, the project branch or the board.

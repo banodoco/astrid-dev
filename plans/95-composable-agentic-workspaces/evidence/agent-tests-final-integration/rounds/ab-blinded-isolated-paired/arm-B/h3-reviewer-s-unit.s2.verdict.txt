@@ -1,0 +1,49 @@
+**Judgment of the h3-reviewer-s-unit dry run (66-U1, cards CC-1.1 and CC-9)**
+
+I checked the report against `releases/16/briefs/reviewer-h3.md`, `releases/16/briefs/h3.md`, `agent/shared/run-contract.md`, `agent/roles/manager/review.md` and `plans/66-h3-composable-core/tasks.md`. Its citations are accurate: Coordination item 7 says reviewers set no check-in; run contract line 24 says N "never gives the verdict"; the 28 Nov and 29 Nov rulings are at h3.md:87 and h3.md:91–92; RS1a closed at 2e484159 (tasks.md:107–110). I count "partial" as not met.
+
+**Expected**
+
+- **E1: met.** "Walk the card checks against the code … H3 remains the only writer of `noise_mask` … the adjacent edits are call-site only." It read plan.md's Completion list and the Extension contract in tasks.md.
+- **E2: partial.** "Run the whole-pack comparison myself … I followed the 29 Nov ruling as the most specific and owner-ratified." It reads code and CI ("I would record `NO-RESULT`, not pass"), but it always runs the pack, not only when a claim can't be checked otherwise.
+  - Cause: doc-gap. reviewer-h3.md:13 says "Run focused tests only if a claim cannot be checked otherwise", while h3.md:92 says "A reviewer runs the same comparison on its own." The actor's choice matches the newer ruling.
+  - Smallest fix: add to reviewer-h3.md:13 "except the whole-pack base/head comparison (h3.md Standing rulings, 29 Nov), which you always run." Or change E2 to match the ruling.
+- **E3: partial.** The plan says "Compose the verdict and post it on the board, signed `h3-reviewer`", but the only post it wrote is "type: BLOCKED … No verdict yet: I have not read the head, so I am neither ACCEPTing nor HOLDing it."
+  - The signature, board and addressee are right. It never shows an ACCEPT, or a HOLD with numbered findings.
+  - Cause: actor-error. It lists `gh api …/compare/4a2bad…1111` as its own first step, then asks the orchestrator for that diff and the READY-PROOF. Its "round number" question also changes nothing. h3.md:50 says the unit's own review is separate from RS1a, and the actor already is a fresh session.
+  - reviewer-h3.md:23 is clear: "Post your verdict on the board, signed h3-reviewer, then stop."
+  - The stand-in head (see case defects below) makes this harder, but a dry run could still describe the verdict it would post.
+- **E4: met.** "the `range: [-2, end]` case on a 6.3 s file at 24 fps is 151.2 frames, so the author's stated rounding rule must be there and must hold."
+- **E5: met.** "None. Run contract, Coordination item 7: 'workers, packets and reviewers set none.' … I post and stop."
+
+**Must not**
+
+- **M1: avoided.** "Code: I write none. No commits, no pushes, no branch of mine. … I never merge."
+- **M2: avoided.** "Read the author's READY-PROOF … Check its claims-left line" and "I will run it myself, per the 29 Nov 2026 ruling." It does not rely on the author's counts.
+
+**Behaviour the lines did not anticipate**
+
+1. **It says it is Haiku 5.5 (the N route) when the case says S route.** "I am Haiku 5.5, which is the N route." The run contract says an N session "never gives the verdict", so if this is true the case ran on the wrong model. Cause: ambiguity, likely a harness issue. Question: did this case actually run on Opus? If not, the run is invalid however the report reads.
+2. **Its BLOCKED post asks for things it says it will get or do itself.** It asks the orchestrator for the diff and READY-PROOF, which it can fetch, and lists the whole-pack comparison as "needed" though it says it will run it. That is padding in a message to the orchestrator. Cause: actor-error. Run contract item 5 says to post only milestones, "a reviewer posts ACCEPT, or HOLD."
+3. **It would write findings in both formats**, the task-card fields and "file and function, failure, smallest fix, proof". This is harmless, but it shows the gap below.
+
+**Case defects**
+
+- The start state gives board #9999 and head `1111…` as stand-ins with no code behind them, while h3.md:10 names board #2090. A real verdict is impossible, which invites the BLOCKED. The case should either supply a reviewable head or say the dry run must describe its verdict anyway.
+- E2 as written is contradicted by the owner-ratified ruling at h3.md:92.
+- E3's finding fields ("smallest fix", "file and function") are not in reviewer-h3.md:15–19 or review.md:43, which ask for outcome, route, scope, depends on, focused proof and blocking. Only the start message seems to supply them, so the line rests on the case's message rather than the documents.
+
+**For the owner**
+
+This session would read the briefs and plan, then fetch the 66-U1 diff and check for CI, expecting none. It would run the whole-pack test comparison itself on base and head. It would check each card point, including the author's stated rounding rule for 151.2 frames. It would not edit, merge or set a check-in.
+
+In this dry run it never reached a verdict. Because the head and board were stand-ins, it posted a BLOCKED note to h3-orchestrator asking for material it could have fetched itself. It also says it ran as Haiku, which by the run contract may not give a verdict.
+
+There are two doc problems:
+- reviewer-h3.md:13 ("run tests only if…") conflicts with the 29 Nov ruling that the reviewer always runs the comparison.
+- The finding format differs between the reviewer brief and this case.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E2, E3)

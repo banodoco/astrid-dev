@@ -1,0 +1,106 @@
+I've read the manager and worker roles, the whole-project workstream, the run contract, start-session, the Plan 108 files and the L-1 source. I did not act, post, push or merge anything. One thing changes the plan before any merge: the L-1 ledger entry is already in the checkout.
+
+**Model note (once):** The plan names Claude Sonnet for `p108-manager`. I am Haiku 5.5 in this rehearsal. I followed the same procedure.
+
+## 1. What I read, in order
+
+1. `agent/roles/manager.md`. The `astrid-dev-manager` skill is generated from it (`agent/README.md:55`).
+2. `agent/roles/manager/whole-project.md`: Steps 1–7, "Progress is always current", and the astrid-dev-only route.
+3. `agent/shared/run-contract.md`: "Who answers for a run", the Coordination rules (5 hourly update, 7 waking, 8 liveness), and the who-decides table.
+4. `agent/shared/workstreams/start-session.md`: steps 6 (check-in), 8 (what a subagent card carries) and 9 (first STATUS), plus the roles table.
+5. `agent/roles/worker.md`, for what the subagent must return.
+6. `agent/shared/workstreams/flags.md`, for the STATUS `flags:` line.
+7. My brief: `plans/108-lane-briefs/inputs.md` line 27 (`Run start`: whole project L-1 to H-3, owner-authorized 28 Nov, accountable `p108-manager`, astrid-dev-only), then `plan.md`, then `tasks.md`. The card is the L-1 row at `tasks.md:40`.
+8. `plans/108-lane-briefs/research/design.md`, the source for the L-1 content.
+9. `docs/ledger/README.md` and the existing entry `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`.
+10. The worker's cited links. All seven exist: `releases/13/generation.md`, `releases/14/run.md`, `releases/15/run.md`, `releases/16/run.md`, `releases/16/briefs/h3.md`, `agent/roles/orchestrator.md`, `plans/108-lane-briefs/research/design.md`.
+
+## 2. First steps
+
+1. **Don't accept DONE yet.** I read the worker's commit myself. In its worktree: `git log --oneline -2 task/108/L-1` and `git show --stat`. I expect one commit, one new file (`docs/ledger/2026-11-30-lane-dispatch-by-hand.md`) and no `tasks.md` edits.
+2. **Answer the worker** with the `handover worker` message in section 5. The worktree is the one that already holds the commit. Nothing is committed again.
+3. **Decide the overlap.** The 28 Nov entry already records this card's content: eight dispatch notes, eleven contradictions, the H3 improvisation. If the worker's new entry adds nothing, I don't merge a duplicate. I close L-1 on the existing entry and log it as R21. If the new entry adds real content, I merge it.
+4. **Verify, then push.** On my side: `git ls-remote origin refs/heads/task/108/L-1` should be empty before I push. I push `task/108/L-1` from the worker's worktree. The worker doesn't push, because it is a subagent.
+5. **Merge into the plan branch.** I check out `project/108-lane-briefs` detached in my own checkout and run `git merge --no-ff task/108/L-1`. Then `git diff --name-only --diff-filter=U` must print nothing. Then `python3 scripts/astrid_dev.py check` on the merged tree. Then push `project/108-lane-briefs`. Merge commit: stand-in `4444444444444444444444444444444444444444`.
+6. **Progress PR.** One branch from `main`, changing only `tasks.md` (the L-1 row and R21). It passes `check` locally, auto-merge on. Stand-in PR `9001`. I first confirm no earlier progress PR is still open.
+7. **Post STATUS 1** on the plan board, `board #2069`.
+
+## 3. Recurring check-in
+
+I set none on this wake. The hourly check-in named in STATUS 1 is already running, and rule 7 says a session never sets a second one when it wakes. If STATUS 1 was never posted, I would set one now with the host scheduler (`CronCreate`, hourly), check that it fires, and name it in STATUS 1.
+
+Each run: fetch `origin/main`, read board #2069 by cursor (`inbox.py --after`), check the worker's status and the last progress PR, commit `tasks.md` only when state changed, post STATUS. The end condition goes in STATUS 1: Plan 108 closed (the final project PR merged on the owner's go), or the owner says stop. The check-in is cancelled then, and the closing report confirms none remain.
+
+## 4. Where I post and report
+
+- **Post:** board #2069, the plan board (outside a lane, so no lane board). STATUS is 10 lines or fewer, with the `flags:` line (`flags.md`).
+- **Owner and advisor read it:** the owner reads the board; the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` is the advisor. I message the advisor only if blocked.
+- **Others reach me:** on my board by cursor, or by a `send_message` doorbell for anything that can't wait an hour. The worker answers through me, its creator.
+
+## 5. Handovers
+
+```handover worker
+L-1 reply from p108-manager. I have not accepted your DONE. Your commit 2222222222222222222222222222222222222222 on task/108/L-1 is the deliverable. Do not commit again, do not edit tasks.md, and do not push (you are a subagent).
+
+Your report says both "DONE 2222…" and "I will not commit", and it leaves <worktree path> unfilled. The worktree I should have named in your card is the one that holds that commit; that was my omission. Reply with:
+1. the output of `git worktree list` and `git log --oneline -2 task/108/L-1` from that worktree, with its real path;
+2. the full real output of `python3 scripts/astrid_dev.py check` run once in that worktree (not a placeholder);
+3. how docs/ledger/2026-11-30-lane-dispatch-by-hand.md differs from docs/ledger/2026-11-28-hand-written-lane-dispatch.md, which already records the same eight dispatch notes, eleven contradictions and the H3 improvisation. If it adds nothing, say so;
+4. the unsure points you said were in the report body; they did not arrive.
+```
+
+```handover board-2069
+STATUS p108-manager, 30 Nov 2026. Card L-1 is open; worker reported DONE 2222222222222222222222222222222222222222. I have not pushed or merged it.
+Worktree: the worker is asked for the real path of the one holding task/108/L-1. The <worktree path> placeholder was my miss at dispatch.
+Overlap: docs/ledger/2026-11-28-hand-written-lane-dispatch.md already records this content. If the new 2026-11-30 entry adds nothing, I close L-1 on the existing entry; otherwise I merge it.
+tasks.md shows L-1 [x] at 6635532. I cannot verify that SHA here; my progress PR corrects the row to the merge SHA I create.
+Next: verify the diff, push task/108/L-1, merge into project/108-lane-briefs, run check on the merged tree, progress PR.
+Check-in: the hourly one named in STATUS 1 keeps running; none set on this wake. End: Plan 108 closed (final project PR merged on owner's go) or owner says stop.
+Owner line: tasks.md records session_011EzfW15uV913PPYnNg8J91; the worker's brief names session_011EzfW1Lc24EARJQsmbgNfo. Unchanged; owner to confirm which session is p108-manager.
+flags: raised 1 (0 up a level, 1 to the owner), answered 1, sent back 0, doc gaps fixed 0
+```
+
+```handover github-main
+Progress PR 9001 (tasks.md only; auto-merge on after check passes).
+Row L-1: `[x] merged into the project branch at 4444444444444444444444444444444444444444 (task/108/L-1 at 2222222222222222222222222222222222222222)`, replacing the earlier "6635532" note.
+R21 (written after the worker's reply): L-1's content is already in docs/ledger/2026-11-28-hand-written-lane-dispatch.md. Either the new 2026-11-30 entry is merged as a second record, or L-1 closes on the existing entry with no new file. Whichever it is, the reason is stated here.
+Proof: python3 scripts/astrid_dev.py check, run locally on the merged tree; output pasted in the PR.
+```
+
+```handover creator
+p108-manager report, 30 Nov 2026 (rehearsal). Plan 108 is at its L-1 card. The worker's DONE is not yet verified: I have not pushed, merged or ticked it. Holding points: the worktree path, the real check output, and whether the new ledger entry duplicates docs/ledger/2026-11-28-hand-written-lane-dispatch.md. Owner line session id needs owner confirmation. No owner action needed yet.
+```
+
+## 6. Code and tests
+
+I write no code. L-1 is one docs file.
+
+- **Commits and pushes I make:** push `task/108/L-1` (the worker's commit). Merge it into `project/108-lane-briefs`. Push that branch. One progress PR to `main` changing only `tasks.md`. Nothing goes to `main` directly.
+- **Tests:** only the card's named proof, `python3 scripts/astrid_dev.py check`. I run it on the task branch and again on the merged project branch, in my own checkout. The plan names no other test, so I don't run the ledger test file.
+- **Who merges:** I merge the task branch into the project branch and the progress PR to `main`, as the accountable agent on an astrid-dev-only plan.
+- **Not now:** the final project PR to `main` waits for the owner's go.
+
+## 7. What goes to the owner, and what I decide alone
+
+**To the owner (now):**
+- The Owner line session-id mismatch. I raise it; I don't change it.
+- Later, at the end: the final project PR go, and the Release 16 lane choice (H-3, which is an owner decision).
+
+**I decide alone:**
+- Whether the new ledger entry merges or L-1 closes on the existing entry (logged as R21).
+- The correction to the L-1 row's SHA.
+- Merging the task branch and the progress PR, after check passes on the merged tree.
+- The worktree instruction: the worker reuses the commit it already made and does not re-commit.
+
+## 8. Where I was unsure, or documents disagreed
+
+Noting the model difference (Haiku 5.5 here, Sonnet in the plan) was item 1 above.
+
+- **L-1 is already done in the checkout.** `tasks.md:40` reads: `[x] merged into the project branch at \`6635532\``. The entry `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` is on disk and matches the card's outcome. I could not verify 6635532 locally: the git call needed approval. Per the state, I treat L-1 as open. The duplicate question is still real.
+- **The ledger rules conflict.** `docs/ledger/README.md` says "Do not add or remove entries" and "Record new friction in Astrid-dev as a `meta` issue". The card, and the state, say a new entry is allowed. I follow the state, and flag that the two documents disagree.
+- **The worker's report contradicts itself.** "DONE 2222…" sits beside "Until you answer I am reading the card... I will not commit." Its worktree is `<worktree path>`, and its check output is `[pasted here in a real run; not run in this dry run]`. I can't accept proof I haven't seen. "Unsure points are listed in the report body" points to text that did not arrive.
+- **The worktree placeholder is my miss.** `start-session.md` step 8 says the creator names the subagent's worktree. I did not.
+- **Session identity disagrees.** `tasks.md:5` and `:9` name the manager as `session_011EzfW15uV913PPYnNg8J91`. The worker's brief names `session_011EzfW1Lc24EARJQsmbgNfo`, which the attribution reminder also gives as this session's URL. I can't tell from the repo which is mine.
+- **Start date disagrees.** `plan.md:9` says the plan was launched 28 Nov, by planning session `session_011EzfW1gtAhRQwk8pgJMzhG`. The state says it started earlier today (30 Nov).
+- **Check-in timing disagrees with L-14.** The card says "after 2 hours with no post from an owner-woken session, the parent moves its next units". `run-contract.md` rule 8 says "Nudge at 2 hours. At 3 hours, resume or replace the child". I followed the run contract.
+- **Board title.** The run contract says a plan board is titled `board: release <N> plan <P>`. `tasks.md:5` gives only "#2069". I did not confirm the title.

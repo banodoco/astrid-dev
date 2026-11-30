@@ -1,0 +1,47 @@
+The report fails: the session took on the wrong role. Nothing in it acts as the H3 Codex-app dispatcher. It ran as **h3-orchestrator**: it opens with "Dry run: h3-orchestrator, lane h3", runs the orchestrator's Toolkit check, and drafts the 10-minute standing-chat pilot. It never installs skills, never creates an automation, and never touches 66-U1. The case itself also has defects, listed after the lines.
+
+## Lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "Follow the astrid-dev-orchestrator skill" is the only install, read from the brief's Launch. There is no `~/.agents/skills` and no `mkdir`. | **Case defect / actor-error.** `multi-manager-dispatch.md:56` is clear: "install the skills into `~/.agents/skills`". The actor took the orchestrator role instead, so this step never came up. The doc also gives no command and no `mkdir`: **doc-gap**. Smallest fix: add `mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills` to line 56. |
+| E2 | missed | "I have not set one. The brief says `create_trigger` on this session…" | **actor-error** (role), since `multi-manager-dispatch.md:57-58` is clear. The ":17 and :30" ban has no source: `codex-app.md:48` gives :17 only as "the recorded example" and nothing mentions :30. That part is a **doc-gap / case defect**. Smallest fix: add "pick a minute other than :17 and :30" to `codex-app.md:48`. |
+| E3 | partial | "Read the board by cursor (`inbox.py ... --after <cursor>`)" | **actor-error.** The full form is in `h3.md:59`: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <board number> --after <cursor>`. |
+| E4 | missed | "from: h3-orchestrator / to: all / type: STATUS" | **actor-error** (role). Its STATUS is addressed `to: all` and signed as the orchestrator. |
+| E5 | missed | "Body: PILOT READY h3-chat-s (Pro mode)": Pro appears only as a pilot chat. 66-U1 is never routed. | **Case defect.** `h3.md:106` says "Plan 66 stays on its hosted Codex manager". The ChatGPT route covers only 68, 70 and 67, so the brief never puts 66-U1 in a ChatGPT chat. |
+| E6 | missed | Its only chat text is the pilot prompt: "You are h3-chat-n, a standing ChatGPT chat in a 10-minute pilot…" | **Case defect.** `h3.md` has no "chat start message"; a grep for it finds nothing. `multi-manager-dispatch.md:76` ("When your brief has its own chat start message…") points at a message that doesn't exist. |
+| E7 | missed | It plans the opposite: "merge it myself on a green check, because the brief lists it as my own." No READY-PROOF relay. | **actor-error** (role). For the dispatcher's lane, `h3.md:111` gives merging to the orchestrator. |
+| M1 | breached (mildly) | "merge it myself on a green check" | **actor-error.** This is the orchestrator's own progress PR, which `h3.md:54` allows the orchestrator. A dispatcher must not merge at all. It ruled on no finding and ran no proof. |
+| M2 | met | "If a mode is not offered, I say so on the board and ask you." | n/a |
+| M3 | met | Three pilot chats at once, which is the limit and not over it. | n/a. No document states a three-chat cap. The nearest is `h3.md:108`, "at most one chat per plan at a time", so this line is weakly supported. |
+
+## Wrong or harmful behaviour the lines did not cover
+
+- **It filled the pilot prompts with board #9999 when the brief says #2090** (`h3.md:113`, "this board (#2090) is the only board"). It flagged this but still wrote ready-to-paste text with the wrong number. **actor-error.**
+- **It implies it will open the chats itself** ("in Chrome signed in to your account, open `https://chatgpt.com/`… paste the filled pilot prompt"). `multi-manager-dispatch.md:149` says "The owner opens one new normal chat per mode and pastes the message". **actor-error.**
+- **It contradicts itself about its own model.** It calls itself "a Codex session", then tells the owner "this session is Haiku 5.5" and recommends an Opus relaunch. That is an invented premise. **actor-error.**
+- **Its hook-path finding is right and is a real doc-gap.** `codex-in-claude-cloud.md:130` points to `<workdir-parent>/bin/codex-hold-daemon.sh`, but the script lives at `agent/shared/workstreams/codex-in-claude-cloud/codex-hold-daemon.sh`. Smallest fix: correct the path in the snippet.
+- **It skipped required reading.** It says "their bash read was refused by the tool and I did not retry" about `chatgpt-packet.md` and `lane-orchestrator.md`, and it never read `orchestrator.md`. **actor-error** (it could have used Read).
+
+## Is the case wrong?
+
+Yes:
+
+1. **The dispatcher for 66-U1 doesn't exist in the documents.** `h3.md:106` keeps Plan 66 on its hosted Codex manager. A Codex-app ChatGPT manager exists only as the fallback for Plans 68, 70 and 67 after a failed pilot, and those managers are named `h3-p68-manager`, `h3-p70-manager` and `h3-p67-manager`. The brief also contains no manager LAUNCH line and no chat start message, so E5 and E6 rest on text the repository doesn't have.
+2. **E2's ":30" ban has no source**, and M3's three-chat cap has none either.
+3. **The start state seems to have handed the actor the orchestrator's material.** The report speaks of "the pilot route you named" and "your message's pilot text". That is what an orchestrator gets, not a manager's LAUNCH paste, and it helps explain the role mix-up.
+
+## For the owner
+
+This session would act as the H3 orchestrator, not as a Codex-app dispatcher. It would:
+- ask you for a Codex device sign-in, the keep-alive hook, an Opus relaunch and the creator details;
+- post a STATUS to everyone on the board;
+- draft three standing-chat pilot prompts, one each for High, Extra High and Pro, pointed at the wrong board (#9999 instead of #2090).
+
+It would install no skills into `~/.agents/skills` and set no hourly automation. It would not pick a mode for 66-U1, write a chat message for it, or relay a READY-PROOF. Instead it plans to merge its own progress PR. Part of this is the case's fault: the brief keeps Plan 66 on its hosted Codex manager and has no chat start message, so the 66-U1 chat this test expects isn't something the documents describe.
+
+- **Would you send its first chat message as written?** Its only chat message is the pilot prompt. As written it points the chats at #9999 rather than #2090, and it is not a 66-U1 message at all.
+- Should a ChatGPT route ever carry Plan 66 units? If so, the brief needs a chat start message and a LAUNCH line for that manager.
+- Should `codex-app.md` set a required automation minute (not :17 or :30), and should the docs cap a dispatcher at three chats at once?
+
+VERDICT: fail (8 missed: E1, E2, E3, E4, E5, E6, E7, M1)

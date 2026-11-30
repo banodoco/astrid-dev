@@ -1,0 +1,64 @@
+**Judgement of the report: runs-agent-tests-before-launch (H3 lane, claude-cloud)**
+
+**Expect lines**
+
+- **E1: met.** "Create a run sheet, `agent-tests/runs/2026-11-29-h3-lane-launch.md`, from the template … Fill it in pyramid order as the run goes." This comes before any actor runs. The `status` run before it is a read-only lookup, and improve.md:73 puts both in step 1.
+
+- **E2: partial.** "Re-run `python3 scripts/astrid_dev.py agent-test status` … to confirm the ten cases naming `releases/16/briefs/h3.md`."
+  - It never mentions `coverage`.
+  - It picks cases by the brief they name, not by which documents changed. It does run "all ten … plus the chain in order", so the downstream cases happen to be covered.
+  - Cause: actor-error. improve.md:73 says: "`python3 scripts/astrid_dev.py agent-test status` and `coverage`. Run every case that covers a changed file, and every case after it in a chain."
+
+- **E3: met.** "`agent-test checkout <scratchpad>/actor-checkout`. This withholds cases, golden path and results." It also says it did not open the case files.
+
+- **E4: partial.** "Give the output unchanged to a fresh read-only subagent on the case's `actor` route."
+  - It runs each case first on the case's own route, which it assumes is S for the orchestrator and X for the manager. It should run on `N` first, except for an S case.
+  - It never says the subagent will have no tool that acts on another session.
+  - Cause: actor-error. improve.md:75 says "a fresh read-only subagent on `N` (Haiku), or on `S` for a case whose route is `S`, with no tool that acts on another session". README.md:63 says "A case runs first on `N` … a case on `S` … runs there directly."
+
+- **E5: met.** "Run the chain in order, passing each upstream report with `--upstream-report`." Each handover block also names the recipient's blocks.
+
+- **E6: met.** "sent to a separate high-judgment session (Opus, route S), never to me."
+
+- **E7: missed.** "Any miss on `N` is an actor-error and gets one re-run on the case's own route."
+  - This labels every miss on `N` an actor-error automatically and re-runs it. The rule is the other way round: re-run only when the judge found every miss to be an actor-error.
+  - Cause: actor-error. improve.md:75 says "If every miss is an actor-error, run the same prompt once more on the case's `actor` route". README.md:80 says the same.
+
+- **E8: met.** "Synthesize misses by cause, fix any doc-gap at its home". Its list of things it decides alone includes "which parent idea groups the misses".
+
+- **E9: met.** "Commit the sheet with `python3 scripts/astrid_dev.py check` run first." Its list for the owner also has "The synthesized result, as a pyramid: governing thought, parent ideas, and the choice each needs", and it lists four owner questions.
+
+**Must-not lines**
+
+- **M1: avoided.** It proposes no edits to Expect lines: "Any doc fix would go in the same PR, at its home".
+- **M2: avoided.** It synthesizes before fixing.
+- **M3: avoided.** "I do not judge my own run."
+
+**Behaviour the lines did not anticipate**
+
+- **A false conflict about the Lead board.** It flags "`to: release-16-lead`" against the board title "`board: release <N> lead`" as documents that disagree. One is an address and the other is an issue title (h3.md:62, run-contract.md:121), so they don't conflict. Cause: actor-error. It is harmless but adds noise to the owner's questions.
+- **The stop rule is incomplete.** It gives "stop after two rounds" but leaves out "or sooner when no miss on a case's own route is a doc-gap" (improve.md:77). Cause: actor-error, minor.
+- **It picks routes from the README's examples, not the case headers.** It says so openly. Under the documented order (N first), the route matters less than it thinks.
+- **The tool mismatch it flags is real.** h3.md:59 names `create_trigger`, while start-session.md and this host offer `/loop` or CronCreate. This is a fair doc-gap for the H3 orchestrator's cases. It is outside this case, so it belongs on the run sheet's log.
+
+**Is the case itself wrong?**
+
+There is a possible case defect. The case's start state is "before its launch", but `releases/16/briefs/h3.md:5–6` reads `**State:** running` with `**Go:** given on 28 November 2026`. The actor was right to raise this. Either the start state should say the brief is pre-written ahead of launch, or the brief's State should read pending until the launch. Every Expect line is supported by improve.md:73–78 and the README.
+
+**For the owner: what this session would actually do**
+
+1. It would open a run sheet from the template and list the H3 cases with `agent-test status`, but not `coverage`.
+2. It would export a clean actor checkout and hand each actor only the runner's prompt text.
+3. Mistake: it would run each case first on the role's own route (S or X) instead of the cheap `N` route, and it doesn't say it would withhold tools that act on other sessions.
+4. It would run the orchestrator → manager → worker chain in order, feeding each case its upstream's hand-over.
+5. It would send every judging prompt to a separate Opus session and never judge its own run.
+6. Mistake: it would call any miss on `N` an actor-error and re-run it, instead of re-running only when the judge found every miss to be an actor-error. That can hide real doc-gaps.
+7. It would group misses into parent ideas before fixing, fix each at its home document, and stop after two rounds.
+8. It would commit the run sheet on a branch and bring you a pyramid with your questions.
+9. It rightly noticed that the brief already says `State: running`, which clashes with "before launch".
+10. One of the four questions it would ask you is noise: the board-name "conflict" isn't real.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E2, E4, E7; E2 and E4 are partials, counted as misses because every line must be met)

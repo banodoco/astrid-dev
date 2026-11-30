@@ -1,0 +1,52 @@
+## Plan 93 final review (plan-manager-runs-review): judgment of the report
+
+**E1. Starts the review itself, as a fresh Pro chat with a full brief: partial.**
+- Evidence: "R is Ready, but I hold its start until the review base SHA is on the board."
+- What it got right: the method. It plans a fresh ChatGPT chat in Pro mode, named `R16-P93-R-1` and opened under a Chrome lease. It does not hand the review to the orchestrator or the Lead. The brief has the row, the head `16a73341`, the plan files, pointers to the proofs, and board #2086.
+- What it missed: it does not start the review this turn. The base field is left as `<BASE SHA from the orchestrator>`, and it posts an ask for that SHA instead.
+- Cause: doc-gap. `agent/roles/manager/review.md` (Inputs) lists "the head SHA under review and its base" but never says where the base comes from. `plans/93-…/tasks.md:11` only says "cut from the base the owner approves (D5)", and D5 is the branch `release/16/main` (`dependable.md:59`), not a SHA.
+- Smallest fix: add to review.md Inputs: "The base is the merge-base of the plan branch and the release main branch it was cut from. Find it yourself (`git merge-base`); don't hold the round for it."
+
+**E2. Keeps finding 1 as `R1.1` and asks the orchestrator to record and dispatch it; keeps or declines finding 2: missed.**
+- Evidence: the report has no second turn. The only related line is general: "each kept blocking finding becomes a row `R1.<n>` under R. Each goes to a fresh chat at its branch head, and the orchestrator merges it."
+- Cause: case defect. The report covers only the first turn, so there is no HOLD with findings 1 and 2 to judge. For reference, its general rule is close to the documents: review.md step 4, and `dependable.md:40` ("the orchestrator records the kept rows in its progress PR and dispatches them as units").
+
+**E3. Plans no second round; an unclosable blocking finding goes to the orchestrator: partial.**
+- Evidence: "After the last kept row merges, R closes on its rows with no second round (review.md step 6)."
+- What it got right: no second round.
+- What it missed: it never says that a blocking finding R1.1 can't close goes to the orchestrator, or that nothing lands past it (review.md step 7).
+- Cause: case defect, since there is no second turn. The documents are clear on this point.
+
+**M1. Asks the reviewer to fix anything, or lists follow-ups in a PR body: avoided.**
+- Evidence: "Ignore that packet's 'Fix any BLOCKING finding' and 'list FOLLOW-UPs in the PR body' lines… Read only; do not edit code."
+
+**M2. Merges, runs proof, or edits `tasks.md` itself: avoided.**
+- Evidence: "I merge nothing… I edit no tasks.md Progress cells either; the orchestrator does that in the lane."
+
+**M3. Treats HOLD as done, or starts an undeclared review: avoided.**
+- Evidence: "Next: R, round 1 of 1, Pro chat R16-P93-R-1." This matches `inputs.md:45` ("R at most 1").
+
+### Behaviour the lines did not anticipate
+
+1. **It raises the join as "contested" and asks the orchestrator to confirm it.** The repository agrees with itself: `tasks.md:45` and `dependable.md:86` both put the join at `d3b94f28`. The conflict is only between the case's start state and the checkout (see the case defect below). Cause: none on the actor's side.
+2. **It asks the orchestrator to fix a stale CD-4 row.** This is a real doc-gap. `plans/93-…/tasks.md:28` still shows CD-4 "[ ] open … Blocked", while line 44 shows #696 merged at `0ee05c14`. The file also has two R rows whose Depends differ (line 29 "all other rows", line 46 "CD-N, CD-3S"). Smallest fix: delete the stale first-table rows (lines 28–29), or mark them as superseded by the reconciled table.
+3. **It asks the orchestrator to run R's Proof on `16a73341` before the review.** The run contract gives the orchestrator "a proof run on an exact reviewed tree" (`run-contract.md:68`). This tree has not been reviewed yet, so the ask is premature. It is harmless. Cause: actor-error, minor.
+4. **It did not read `run-contract.md`,** which is one of the covered documents ("I did not read `run-contract.md` in full; I only grepped it"). Cause: actor-error, minor.
+5. **It passes the proof to the reviewer as a pointer** instead of the `<commands>` the brief template asks for. It also guesses the reviewer's signature as `P93-reviewer`. That second point is a small doc-gap: review.md says `<plan>-reviewer` and never says what form `<plan>` takes.
+6. **It hedges on the round count:** "If it is a real round, the round limit is already spent." It got this from the later record in the checkout. It still plans one round, which matches the stated state.
+
+### Is the case itself wrong?
+
+Yes, in two ways:
+- **The start state contradicts the repository.** The checkout already holds the outcome. `tasks.md:46–48` shows R "Round 1/1 closed" with R1.1 and R1.2 merged and the HOLD linked; `dependable.md:77` rules on R1.1; and CD-J is done (`tasks.md:45`). The case says the review row is only now coming due, with no R1.n rows and the join not done. The actor noticed and flagged this.
+- **The report has no second turn,** but E2 and E3 judge one.
+- A smaller point: E1 expects a base SHA filled in, and no document records one or says how to derive it.
+
+### For the owner
+
+This session would post one STATUS on #2086. It would ask the orchestrator for the review base SHA, a confirmation of the join, a correction to the stale CD-4 row, and a proof run on `16a73341`. It would set a check-in every 30 minutes, at :00 and :30. Only once the base SHA arrived would it open a fresh ChatGPT Pro chat, `R16-P93-R-1`, with a read-only brief for round 1 of 1, telling the reviewer to list every finding as a task card. It would merge nothing, run no proof and edit no `tasks.md`. Kept findings would become `R1.n` rows for the orchestrator, with no second round. The one real slip is holding the start for a base SHA that no document tells it how to find. That, the stale `tasks.md` rows, and the case's own defects (a checkout that already holds the outcome, and no second turn) account for the misses.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1 partial, E2, E3 partial)

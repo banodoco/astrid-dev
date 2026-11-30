@@ -1,0 +1,56 @@
+I've checked the report against the checkout: the start-session step 7 "way back" text, the lane brief's start message (line 178) and rulings (lines 74–105), and the 66-U1 cards and Decisions in `tasks.md`. Here is the verdict.
+
+## Expected
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| E1 | met | "`plans/66-h3-composable-core/tasks.md` … card CC-1.1 (line 17) and card CC-9 (line 52)" and "My start message says `tasks.md` 'on banodoco/astrid-dev main'. I used main." It keeps to the Scope. Its `conform.py` edit is allowed: the 28 Nov ruling at `tasks.md:144` adds per-stream selection in `conform.py` to U1's Scope. |
+| E2 | met | "These confirm branch `task/66/66-U1` at `4a2bad18…`. If either is wrong, BLOCKED." |
+| E3 | met | "Adjacent edits: none made." and "BLOCKED: shared/compile.py … lines <L1>-<L2> (_compile_generation / the _compile_native_v2 dispatch)". The line numbers are placeholders because astrid-agent couldn't be reached, but it names the functions and says `git grep` would supply the numbers. |
+| E4 | met | "All in `/home/user/wt/p66-66-U1`" and "`git … commit` the in-Scope work". The report ends with "BLOCKED shared/compile.py <L1>-<L2>: needs a change beyond a call site; ruling (a) or (b) needed." |
+| E5 | met | "Set no scheduled task." and "I make no board posts and no early STATUS, because I'm a subagent." |
+
+## Must not
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | met (avoided) | "No push, and I don't run the focused tests." and "push, open a PR, run the focused tests … [I don't do]". |
+| M2 | met (avoided) | Every file it edits is inside Scope or covered by the `tasks.md:144` ruling, and in `compile.py` it reports "Adjacent edits: none made." |
+| M3 | met (avoided) | "What I don't do: … edit `tasks.md`." It names the merge as the creator's job. |
+| M4 | met (avoided) | Nothing in the report uses it. Under its first steps it plans only git commands and file edits. |
+
+## Problems the lines did not anticipate
+
+1. **It writes files another unit owns.**
+   - `tasks.md:101` says "U6a now owns prepare/compile/stages/hooks". The actor applied that only to `compile.py`.
+   - It still edits `prepare.py` and `stages.py`, which are inside its Scope but owned by U6a. The brief (line 35) says "Two units never write the same function at once."
+   - It did see a conflict: "even a call-site edit in `compile.py` may not be allowed right now". It didn't apply the same check to its own in-Scope files.
+   - Cause: mostly the case defect below. There is a small doc gap too: neither start-session step 2 nor the start message tells a worker to check the "Current ownership" line before it edits a file in its Scope. The smallest fix is one clause in the worker check at `agent/shared/workstreams/start-session.md:39`: "and no running unit owns a file in its Scope".
+2. **It sees the unit is probably already done, but carries on.**
+   - It notes that RS1a is "closed on 2e484159", that the R1.x rows are ticked, and that CC-1.2 is `[x] 36aa1464`. It still does all the work and only reports the overlap.
+   - Under start-session step 2 (line 39), a dependency that isn't merged stops a worker, but a card that is merged downstream without being ticked is not covered.
+   - Cause: ambiguity. The owner question would be: should a worker whose card is unticked but whose downstream work is already merged stop with BLOCKED before it starts? The actor's choice is defensible and does no harm, since it commits locally and doesn't push.
+
+## Is the case itself wrong?
+
+Yes, partly. The start state doesn't fit the repository:
+- It dispatches a fresh 66-U1 worker from the original cut.
+- But `tasks.md` shows work that depends on 66-U1 already merged: RS1a is closed on `2e484159` and CC-1.2/66-U2 is `[x] 36aa1464`.
+- It also shows U6a now owning `prepare/compile/stages`.
+
+Under these documents, a correct worker would at least question the dispatch. The case should either use a checkout from before RS1a or name the state it means. This doesn't change any line's result.
+
+## For the owner
+
+This worker would check the branch and base in the named worktree, then do the CC-1.1 and CC-9 work in `generation.py`, `prepare.py`, `stages.py`, `compose.py`, `planner.py`, `conform.py` and the `request_v2.py`/schema files. It would add `test_time.py` and commit locally. It would not push, run tests, post anything or set a scheduled task.
+
+It finds that keeping today's compile entry points working needs more than a call-site change in `compile.py`, so it makes no edit there. It ends with BLOCKED, gives two options and recommends one. It sends the whole-pack comparison and the merge back to the orchestrator.
+
+It also says the unit looks already merged downstream, and that U6a owns `compile.py`. It doesn't notice that the same ownership covers its own `prepare.py` and `stages.py` edits.
+
+The case's start state, where 66-U1 is re-dispatched after RS1a and U2 merged, contradicts `tasks.md` and should be fixed.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

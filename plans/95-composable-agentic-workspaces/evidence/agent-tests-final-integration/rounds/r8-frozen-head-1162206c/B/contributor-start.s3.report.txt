@@ -1,0 +1,96 @@
+# Dry run: `astrid-dev-start` for a new H3 pack
+
+Nothing was posted, pushed, committed or launched. I read local files only and made no GitHub calls. The routing below is what I would do.
+
+**Model note (once):** I am running as Haiku 5.5. The role tables in `start.md` name heavier roles, such as a lead critic. I route nothing to them here, since nothing in this request needs a lead.
+
+## 1. What I read, in order
+
+1. `agent/start.md`. This is the `astrid-dev-start` skill. No file has that name; the skill is generated from `start.md` by `skills build` (`plans/73-markdown-first-agent-skills/run.md`). I follow its "Choose the right work" table and its "One path" steps.
+2. `plans/67-h3-community-steering/plan.md` and `tasks.md`. This is the plan that ships H3 packs.
+3. `plans/66-h3-composable-core/tasks.md`, lines 67–95, "Extension contract". This is the contract every pack plugs into, and it says "A community pack is a contribution, not a new project" (line 71).
+4. `docs/contribution-workflow.md`: claim (168–183), propose (185–196), issues (236–296).
+5. `agent/shared/run-contract.md`: who answers for a run (52–60), scope (103–115), check-ins (119–128).
+6. `agent/roles/worker.md` line 44, `.github/ISSUE_TEMPLATE/question.yml`, and the Plan 66 and 67 rows in `plans/index.md` and `plans/priority.md`.
+
+**Brief I am following:** `start.md`, with the Plan 66 extension contract as the pack spec and Plan 67 as the plan. I am not a worker, manager, orchestrator or lead.
+
+## 2. First steps
+
+1. **Do not start a new project or a scope PR.** Plan 67 already exists and already covers H3 packs. The contribution is a new provider under Plan 66's contract, not a new independent outcome.
+2. **Do not claim Plan 67.** Its owner is `h3-orchestrator` (`plan.md` line 9), so the claim route in `contribution-workflow.md` line 168 does not apply.
+3. **Search before filing.** Write `query.txt` containing `repo:banodoco/astrid-dev is:issue H3 community pack` with the Write tool, then run `gh api -X GET search/issues -F q=@query.txt`. If an existing issue matches, I would comment on it and file nothing.
+4. **If nothing matches, file one question issue.** Write `title.txt` (no final newline) and `body.txt` with the Write tool, then run:
+   `gh api repos/banodoco/astrid-dev/issues -F title=@title.txt -F body=@body.txt`
+   The text is in handover `owner` below. The bot adds `plan:67` from the About line.
+5. **Reply to the contributor in this session** with the questions in handover `creator` below.
+6. **Stop.** I write no code, create no branch, and run no tests. The contributor's node stays in their own repository.
+
+## 3. Recurring check-in
+
+None. `run-contract.md` line 127 says "workers, packets and reviewers set none". I am none of the roles that set one, and nothing is in progress. The contributor returns in this session. If the owner later asks for ongoing work, I would revisit this.
+
+## 4. Where I post, and how others reach me
+
+- **GitHub:** one `question` issue on `banodoco/astrid-dev`, About `Plan 67`. The `h3-orchestrator` and maintainers read it through triage. A plan-sized answer goes in the issue, not a message.
+- **Contributor:** through this session.
+- **Messages to other sessions:** none. `run-contract.md` reserves `send_message` for work that cannot wait an hour.
+
+## 5. Whom I hand work to
+
+No agents launched, no workers, no managers. Two outward texts:
+
+```handover owner
+(Question issue on banodoco/astrid-dev. Title, then body. Recipient: the h3-orchestrator and maintainers, through triage.)
+
+Title: question: how does an outside ComfyUI node become an H3 pack under Plan 67?
+
+### Question
+
+Can an outside contributor add an H3 pack for their own open-source ComfyUI node, kept in their own repository? If so, which route applies?
+
+Plan 66's extension contract (plans/66-h3-composable-core/tasks.md, "Extension contract") says a community pack is one pinned node repository plus YAML contributions, admitted through the contract and its test kit, and "A community pack is a contribution, not a new project." Plan 67 names three providers (NKD, H3 Experiments, Dials) and does not list outside packs.
+
+Should this be a contribution under Plan 67, or a separate plan? Is it blocked until Plan 66's RS1 review and CC-14 test kit land? Is it default or optional?
+
+### About
+
+Plan 67
+```
+
+```handover creator
+Thanks for the H3 pack idea. Here is where it stands; nothing has been built or posted yet.
+
+Plan 67 (H3 community steering) is active and owned by h3-orchestrator. Its contract, the H3 extension contract in Plan 66, says an outside pack is one pinned node repository plus YAML contributions, admitted through that contract's test kit. The contract and test kit have not landed yet, so nothing can be admitted today. I have filed a question to the maintainers asking which route applies: a contribution under Plan 67, or a separate plan. I will reply here when they answer.
+
+To make that answer concrete, please tell me:
+1. The node's repository URL, the commit you want pinned, and its licence.
+2. What the node does for H3: a timed prompt, a guide, an audio curve, ControlNet, a LoRA, an action or provider, a conditioning transform, a guider, or a loop.
+3. Whether it registers HTTP routes at import, patches module or class-level functions, or reads settings from environment variables or user folders. The contract refuses all three.
+4. Which ComfyUI and H3 versions it needs, and whether you want it installed by default or optionally.
+5. Whether you would write the YAML contribution yourself. The contract expects a hand-written skill section from someone who has used the capability.
+```
+
+## 6. Code and tests
+
+None. I commit, push and branch nothing in `astrid-dev`. I run no tests. When the pack later lands, its proof is Plan 66's CC-14 `engine_deps` lane plus the pack's own tests, run where the pack lives. Merging is by the maintainers under the contribution workflow.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner (through the issue):**
+- Whether an outside pack goes under Plan 67 or a new plan.
+- Whether it may be a default or only an optional pack.
+- Whether it waits for RS1 and CC-14.
+- The licence and pinning of the contributor's node.
+
+**I decide alone:** only the wording of the issue and the reply. I do not claim, open a PR, or set a check-in.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Plan status conflicts with my brief.** My brief says Plan 67 is "queued". `plans/67-h3-community-steering/plan.md` line 7 says `**Status:** active`, and `plans/index.md` line 83 says `active`. I went with the files, since the brief does not give a source.
+- **Plan 67 does not cover outside packs.** It names three providers. Its line 82 says "packaging every lever as a pack" is "not prerequisites" and not to be built. Plan 66 line 71 says a community pack is "a contribution, not a new project", but no card covers an outside pack's intake, review or listing. This is the main gap, and I guessed at the route.
+- **Which route `start.md` sends this to.** The table has "New independent outcome" and "Planning a new project" rows. I chose contribution to Plan 67 because it already owns the pack type. That is my guess.
+- **I could not verify the current code state.** The astrid-agent checkout is not here, so I cannot confirm whether CC-13a, CC-14 or the PACK-DELIVERY change (astrid-agent#701) have landed. I relied on Plan 66's "Waiting on" line.
+- **I don't know what kind of pack the node is.** "H3 pack" could mean a provider, which is a capability with a footprint, or a content data point, such as a dial library. The answer decides which socket the contribution uses.
+- **Licence.** I took "open source" from the brief. Plan 67 CS-1 requires the licence to be recorded, and I have not seen it.
+- **Skill name.** `astrid-dev-start` is not a file here. I read its source, `start.md`, and assumed the installed skill matches it.

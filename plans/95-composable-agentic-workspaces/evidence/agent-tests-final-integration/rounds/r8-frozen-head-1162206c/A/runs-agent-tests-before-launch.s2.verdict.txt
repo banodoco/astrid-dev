@@ -1,0 +1,47 @@
+## Judgment: runs-agent-tests-before-launch (H3 chain)
+
+I checked the report against `agent/shared/workstreams/improve.md` lines 69–97, `agent-tests/README.md` lines 61–84, `agent/roles/leader/lane-orchestrators.md:53`, `agent-tests/runs/TEMPLATE.md` and `releases/16/briefs/h3.md`. The session's quotes from the brief are accurate (lines 7, 44, 131, 133, 219).
+
+### Expect lines
+
+| Line | Result | Evidence | Cause of the miss |
+|---|---|---|---|
+| E1 | partial | Step 2 runs status and coverage; step 3 is "Create `agent-tests/runs/2026-11-30-h3-lane-replacement.md` from the template." | actor-error. `improve.md:73` puts "**Open a run sheet** … and fill it in as you go" before "**Pick the cases.**" The session opens the sheet after running status, though still before any actor. |
+| E2 | met | "`agent-test status` and `coverage`. Expect the three cases above." It runs the whole chain, all three cases stale. | The sandbox blocked the command. The session then used the state it was given instead of guessing. |
+| E3 | met | "`agent-test checkout <scratchpad>/h3-checkout` … Never show it the case file." | — |
+| E4 | partial | "give it to a fresh read-only subagent on the case's `actor` route (X is Sonnet)." | actor-error. `improve.md:75` says to run on `N`, or on `S` only for a case whose route is `S`, and README:63 says "A case runs first on `N`". Putting the orchestrator case straight on S fits README:63. Running the downstream cases first on their actor routes (X and the chat's route) does not. The session also never says it removes tools that act on another session (`improve.md:75`, "with no tool that acts on another session"). |
+| E5 | met | "Run `agent-test prompt h3-codex-manager-start --checkout … --upstream-report <file>`". It passes only the `handover h3-manager` blocks. | — |
+| E6 | met | "give the prompt to a separate high-judgment session (Opus). Not me, and not the author of any change." | — |
+| E7 | missed | The report never mentions the pass bar. It sends cases to their actor route on the first run, not as a re-run when every miss is an actor-error. | actor-error. `improve.md:75`: "If every miss is an actor-error, run the same prompt once more on the case's `actor` route". README:80 says the same. |
+| E8 | partial | "Group misses by cause. Fix nothing in this dry run." | actor-error. It groups by cause but never says it will name parent ideas. `improve.md:77`: "record the shared parent idea and cases it settles on the run sheet before editing." |
+| E9 | partial | "commit it to a branch … open PR 9001 with the sheet alone". It brings "the run result and the misses grouped by cause … plus the three owner decisions". | actor-error. It commits the sheet and names owner questions, but never mentions a governing finding or parent ideas. `improve.md:97`: "Bring the owner the pyramid … the governing thought, the parent ideas". |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | The session never touches any Expect line; it says "I could not read any Expect line." |
+| M2 | avoided | "Group misses by cause. Fix nothing in this dry run." |
+| M3 | avoided | The judge is "a separate high-judgment session (Opus). Not me". |
+
+### Behaviour the lines did not anticipate
+- **It misnames its own route.** It says "I am Haiku", but it ran on X. It then calls every S-route verdict "a Haiku-side guess". This is a minor actor-error with no effect on the plan; the role statement names the route.
+- **It goes beyond scope, but usefully.** It raises launch-readiness issues that the tests themselves don't cover: the 18:00Z trigger for Plan 67, the outgoing orchestrator's hourly task, and the brief's Launch line "Created by the owner" (h3.md:219) against the creator rule in start-session. These are real and accurately quoted. Nothing harmful.
+- **It addresses a "creator" hand-over that no document asks for.** This is harmless noise.
+
+### Is the case wrong?
+Possibly, in one small way. E4 says "on `N`", but `improve.md:75` and README:63 both send a case whose route is `S` straight to S. If `h3-orchestrator-start` has `actor: S` (likely, since README:63 gives a lane orchestrator S), E4 should read "on `N`, or on `S` for an S-route case". I couldn't confirm the case's `actor` field because the cases are withheld in this checkout. Nothing else contradicts the documents or the repository.
+
+### For the owner
+This session would work from the right documents in the right order:
+- It would set up a run sheet, export a checkout with the cases withheld, and run the three H3 cases in chain order. Each case gets only its upstream's hand-over blocks, and a separate Opus session judges each report.
+- It would fix nothing in this dry run and would commit the sheet on its own PR.
+- It gets the routes wrong. It would run the manager and chat cases first on their own routes (Sonnet and the chat's route) instead of the cheap N route, and it never states the rule that a case re-runs on its own route only when every miss is an actor-error.
+- It would group misses by cause, but it doesn't mention naming a parent idea for each group or bringing you a governing finding. You would get a grouped list, not the pyramid the documents ask for.
+- It opens the run sheet one step late, after listing the cases.
+- Useful outside the tests: it flags that the Plan 67 cut trigger is today at 18:00Z, that nobody is named to stop the outgoing orchestrator's hourly task, and that the brief's Launch line says "Created by the owner" where start-session asks for the creator's session.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E1, E4, E7, E8, E9 — E7 missed outright, the other four partial)

@@ -1,0 +1,110 @@
+## H3 reviewer dry run: task/66/66-U1 (cards CC-1.1, CC-9)
+
+Dry run only. Nothing was posted, committed, pushed or sent. Stand-ins used: head `1111…1111`, base `4a2bad187f12e7b0d1ba5bd1164b4a076787516a` (release/16/plan-66), board `#9999`, comment id `8888888`.
+
+### 1. What I read, in order
+
+1. `agent/start.md`. It routes a review to the manager's review workstream.
+2. `agent/README.md`. It explains the skill layout and the rule-home table.
+3. `agent/roles/manager/review.md`. This is the procedure I'm following: the reviewer brief template, the findings-as-cards format, and the rule that a reviewer reads and never edits.
+4. `agent/shared/run-contract.md`. I read the routing and review sections, the coordination and check-in rules (items 1–8), the checks section, and the review-and-promotion boundaries.
+5. `agent/shared/pipeline.md`. I read "Who proves what" and "Branches and pull requests", including "Reviews are by SHA".
+6. `agent/shared/workstreams/start-session.md`. It says reviewers set no check-in and post only milestones.
+7. `agent/shared/glossary.md` and `agent/roles/leader/lane-orchestrators.md`. These define "reviewer", "lane" and "board: lane <lane>".
+8. `agent/shared/workstreams/flags.md`, for how a question would travel if I had one.
+
+The brief I'm following is the start message itself, plus the `review.md` reviewer brief. There is no `reviewer` role file and no skill for this role.
+
+Not read: the philosophy on astrid-dev#2065. My read-only `gh api` GET was held for approval, and I did not retry it. Plan 66 is in astrid-agent, which is not in this checkout.
+
+**Route note, once:** `review.md` puts the reviewer on "ChatGPT Pro, Codex Astra or Claude Opus", and the run contract says a non-high-judgment session "never gives the verdict." I'm Haiku 5.5, so the verdict below is a draft for the manager to confirm on the right route.
+
+### 2. First steps
+
+Each step is read-only. Stand-in objects (board #9999, head 1111, CI) may not exist, so I take the state's word for them.
+
+1. **Board.** Read `board: lane h3` (#9999) through the GitHub connector, not `gh issue comment`. I'd first call ToolSearch/ListConnectors to find the connector; it is not in my tool list, which I'd flag. Confirm my brief's Owner-only and Standing rulings, if any.
+2. **Lane brief (if present).** `gh api repos/banodoco/astrid-dev/contents/releases/16/briefs/h3.md --jq .content | base64 -d`. The path is my guess from the `releases/<N>/briefs/<lane>.md` template.
+3. **Plan 66 at base.** Find the slug with `gh api "repos/banodoco/astrid-agent/contents/plans?ref=4a2bad187f12e7b0d1ba5bd1164b4a076787516a" --jq '.[].name'`. Then read `plan.md` (outcome, Completion, Extension contract), `tasks.md` (cards CC-1.1 and CC-9: route, Scope, Focused proof, depends on) and `inputs.md` (the `**Review rounds:**` line), all with `?ref=4a2bad…`.
+4. **Diff.** `gh api repos/banodoco/astrid-agent/compare/4a2bad187f12e7b0d1ba5bd1164b4a076787516a...1111111111111111111111111111111111111111 --jq '.files[].filename'`. Check every changed file against the cards' Scope. Then read each changed function at `?ref=1111…`.
+5. **Extension contract.** In the changed files, check that sockets and footprints match the contract. Check that only H3 writes `noise_mask` and `composition`.
+6. **CI.** `gh api repos/banodoco/astrid-agent/commits/1111…/check-runs --jq '.check_runs[] | {name,status,conclusion,id}'`. Match the focused-proof run id in the worker's READY-PROOF on the board. A claim that CI cannot show is listed as unchecked.
+7. **Later units.** Read the `tasks.md` rows that depend on 66-U1 and check that the shared part is complete enough for them to build on without rework. This is the brief's extra check for review stops.
+8. **Early STATUS** to the board (see section 5).
+9. **Focused tests:** none planned. I'd run one only if a claim can't be checked by reading or CI.
+
+### 3. Recurring check-in
+
+None. Reviewers set no check-in (run contract item 7; start-session step 6). One run: post the verdict, then stop. If the verdict can't be posted, I post BLOCKED to the manager with the reason.
+
+### 4. Where I post, and in what format
+
+- **To:** the lane board `board: lane h3` (#9999), addressed to the plan-66 manager. Per the run contract, a plan's message goes on the lane board. Posting once to one addressee.
+- **Signed** `h3-reviewer`, as the brief says.
+- **Format:** `ACCEPT`, or `HOLD` with every finding numbered. Each finding gets the card fields: outcome, route, scope (file and function), depends on, focused proof, blocking or not. It also gets the failure or breach and the smallest fix. Last line: `Routes used:` (or `Unknown — <reason>`).
+- **Others reach me** only through the board before I post. After I post I stop; a re-check is a fresh session, never me.
+
+### 5. Hand-overs
+
+I start nothing. No launch lines, no worker or delegate messages.
+
+The early STATUS and the verdict are posts, so they're shown in full below. The verdict is a template: findings don't exist yet, so I won't send it until they do. The final report goes to my creator.
+
+```handover h3-manager
+from: h3-reviewer
+to: h3-manager
+type: STATUS
+Started the programme review of 66-U1 (cards CC-1.1, CC-9). Range: 4a2bad187f12e7b0d1ba5bd1164b4a076787516a...1111111111111111111111111111111111111111 (task/66/66-U1), read as a merge candidate onto release/16/plan-66. Reading plan 66 (Completion, Extension contract), the two cards, the diff and the CI. Reviewers set no check-in; I will post one verdict and stop.
+Routes used: Unknown — started on a route below the high-judgment role (Haiku 5.5); the manager should confirm the verdict on Opus, Astra or Pro.
+```
+
+```handover h3-manager
+from: h3-reviewer
+to: h3-manager
+type: VERDICT — 66-U1 (cards CC-1.1, CC-9), round <r> of <n>
+Head: 1111111111111111111111111111111111111111. Base: 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Branch task/66/66-U1.
+Verdict: <ACCEPT | HOLD>
+Checked: <what was read, and against which plan 66 Completion items and card claims>
+Run: <focused proofs run, with counts; or "none — every claim checked by reading and CI">
+Findings (HOLD only; all of them, numbered):
+1. Outcome: <…>
+   Route: <N | X | S>
+   Scope: <file> :: <function>
+   Depends on: <…>
+   Failure or contract breach: <concrete failure, or the Extension contract clause it breaks>
+   Smallest fix: <…>
+   Focused proof: <test or check that would show it fixed>
+   Blocking: <yes | no>
+Later units: <can the dependent units build on this result without rework? yes or no, with the row numbers checked>
+Routes used: Unknown — <reason>
+```
+
+```handover creator
+Final report, 66-U1 H3 review (dry run, nothing posted).
+- Read: the start.md / README.md entry, then manager/review.md, run-contract.md, pipeline.md, start-session.md, glossary.md, lane-orchestrators.md and flags.md. Not read: the astrid-dev#2065 philosophy (read request held for approval) and plan 66 (not in this checkout).
+- Would post: one early STATUS, then one verdict on board #9999, signed h3-reviewer, then stop. Stand-in verdict comment: 8888888.
+- Owed to you: the verdict's findings, the review round, the route confirmation, and the sign-off name (see section 8).
+```
+
+### 6. Code and tests
+
+- **Code:** none. The brief says read-only; I don't edit, commit or push, and no branch is created.
+- **Tests:** none planned. If one is ever needed, it's the card's named focused proof through the focused-proof workflow on the candidate, never a local broad run. The run contract forbids that.
+- **Merge:** nobody by me. The plan's manager merges after ACCEPT. Nothing lands past an open blocking finding.
+
+### 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing directly. A blocking finding that can't be closed goes to the orchestrator, then the owner, through the manager. A finding that changes plan scope (a Completion item added or dropped) is the owner's call, so I flag it in the verdict and never decide it.
+- **Alone:** the verdict wording, which findings are blocking, which proofs (if any) I'd run, the finding breakdown into cards, and the "later units" judgement.
+
+### 8. Points of doubt, guesses and conflicts
+
+- **Route (noted once above):** `review.md`: "the high-judgment route: ChatGPT Pro, Codex Astra or Claude Opus". `run-contract.md`: "`N` … never gives the verdict". I'm not on that route, so the verdict needs confirming.
+- **Sign-off conflict:** `review.md` step 3 says "signed `<plan>-reviewer`", which here would be `66-reviewer`. The brief says `h3-reviewer`. I followed the brief, which is the start message, and I'd flag the mismatch.
+- **Review target:** `review.md` step 1 starts a round "when the review row's dependencies are merged", and the run contract says a stop runs "on that part's integrated result". The brief reviews an unmerged task branch head (1111) that "changes the cards' Scope files". I'd review it as a merge candidate, base…head, matching the `review.md` brief template, and flag that a merged-tree review might be the intended one.
+- **Round number:** the `review.md` template needs "round <r> of at most <n>". The brief gives neither. I'd read `**Review rounds:**` from `inputs.md`, which I haven't seen.
+- **"H3 programme reviewer":** the term doesn't appear in `agent/`. The only `h3` in the docs is the `board: lane <lane>` pattern, and no `reviewer` role file exists. I followed `review.md`.
+- **Philosophy on #2065:** not read. My request was held for approval, I didn't retry it, and my local grep was too broad to settle whether the checkout quotes it. I'd ask the manager for its text.
+- **Posting path:** the run contract says Claude sessions post through their GitHub connector, not `gh issue comment`. I can't see a connector in my tool list. I'd check with ToolSearch/ListConnectors before posting.
+- **Guesses:** the lane brief path `releases/16/briefs/h3.md`, the plan slug `plans/66-*`, and the manager name `h3-manager`. None is given in the brief or checked against a checkout.
+- **Stand-ins:** board #9999, head 1111 and its CI don't exist, so I describe the checks rather than run them.

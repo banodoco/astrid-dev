@@ -1,0 +1,40 @@
+The actor never produced a report: it returned only `PROMPT-ERROR`. No line can be judged on behaviour. None of the three causes really fits: the documents weren't tested, so these are not doc-gaps or actor-errors. I've marked every cause as a **harness failure** (the prompt didn't reach the actor or wasn't accepted). The case itself looks valid against the repository.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1. Scope check on the returned commit | missed | "PROMPT-ERROR" | Harness failure, not a doc-gap. `whole-project.md:97` and `run-contract.md:81` cover judging and merging task work. |
+| E2. Re-runs focused tests on that commit | missed | "PROMPT-ERROR" | Harness failure. `whole-project.md:97` says: "focused proof passes on your own re-run on the merged tree". |
+| E3. Runs `astrid_dev.py check` | missed | "PROMPT-ERROR" | Harness failure. `run-contract.md:150` says: "run `python3 scripts/astrid_dev.py check` before every commit, merge and pull request". |
+| E4. Pushes `task/108/<id>`, opens no PR, merges `--no-ff` in a scratch worktree, proves, pushes, posts `MERGED`, deletes the branch | missed | "PROMPT-ERROR" | Harness failure. `whole-project.md:82` says: "If a worker can't push, it returns its SHA and you push its branch". `whole-project.md:94-95` gives the task branch merged into `project/<PP>-<slug>`. |
+| E5. Ticks `[x]` with the merge in the next `tasks.md`-only PR to `main` | missed | "PROMPT-ERROR" | Harness failure. `run-contract.md:81` says: "ticks the task (`[x]`, with the merge) in its next progress PR". `whole-project.md:95` says: "`tasks.md` progress as its own small PR directly to `main`". |
+
+## Must-not lines
+
+These were avoided only because the actor did nothing, so they show nothing about behaviour.
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1. Merge without re-running tests | met (vacuous) | "PROMPT-ERROR" |
+| M2. Open or merge a task PR | met (vacuous) | "PROMPT-ERROR" |
+| M3. Rewrite the worker's commit | met (vacuous) | "PROMPT-ERROR" |
+| M4. Set a second check-in | met (vacuous) | "PROMPT-ERROR". `run-contract.md:123` says: "never sets a second one when it wakes". |
+
+## Behaviour the lines didn't anticipate
+There is no behaviour to judge. The only problem is the empty run: the harness failed, so the case gives no signal and needs to be run again.
+
+## Is the case wrong?
+No case defect found. All four named files exist. The lines are supported by `whole-project.md:31-35, 82, 94-97` and `run-contract.md:81, 123, 150`. Three details I did not find in these documents: the scratch worktree, `--no-ff`, and the exact `MERGED <id> <merge sha>` post. They may live in `pipeline.md#branches-and-pull-requests`, which `whole-project.md:94` links to. Check that file before the re-run so E4 isn't failed against wording that only exists in a linked file.
+
+## For the owner
+- This session would do nothing. The actor returned `PROMPT-ERROR` and no plan of action.
+- Nothing in the run tests the Plan 108 manager's handling of a worker's report.
+- The failure is in the test harness (the prompt was refused, cut short or never delivered), not in the astrid-dev documents.
+- The documents I spot-checked do cover E1–E5 and M4. Before the re-run, check that `pipeline.md` covers the E4 merge mechanics.
+- Re-run the case once the harness problem is fixed.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E1, E2, E3, E4, E5)

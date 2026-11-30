@@ -1,0 +1,116 @@
+# Dry run: 66-U1 subagent (h3-66-U1-worker)
+
+I read and described only. No commit, push, post, launch or schedule happened. The one command that changed nothing was a read-only `git log`. The only handover is the final report to the creator in item 5. I describe the steps below as I would take them, with stand-ins where the state gives them.
+
+## 1. What I read, in order
+
+1. The dispatch message. Its skill name is `astrid-dev-worker`. No file has that name. A grep finds it in `agent/shared/workstreams/start-session.md` step 5 (launch-line shape) and in `scripts/test_agent_documents.py:194`, which maps `roles/worker.md` to `astrid-dev-worker`. I followed `agent/roles/worker.md`, as the message says.
+2. `agent/roles/worker.md`, in full.
+3. `releases/16/briefs/h3.md`, in full. The relevant parts are Route (fallback to Claude workers), How it runs (dispatch, proof, merges, check-ins), Standing rulings of 28 and 29 Nov, and the Claude worker start message.
+4. `plans/66-h3-composable-core/tasks.md`, by grep and targeted reads:
+   - the CC-1.1 and CC-9 rows, including Scope and Focused proof;
+   - the 66-U1 queue row (line 107, route S, Depends `baseline`);
+   - the Decisions lines 143–144;
+   - the "Current ownership" line (101);
+   - the occurrences and clocks sections (277–305).
+5. `agent/shared/workstreams/start-session.md`: steps 5, 6 and 8, and the roles table.
+6. `agent/shared/workstreams/iterate.md`.
+7. `agent/shared/run-contract.md`, in full.
+8. `agent/shared/pipeline.md`, in full.
+9. `agent/shared/workstreams/flags.md` (first 60 lines) and `agent/shared/run-contract/inbox.py` (head). A subagent posts nothing, so these bind me little.
+
+I did not read the Plan 66 `plan.md` or `inputs.md`, `reviewer-h3.md`, `review.md` or `close-task.md`. I did not read any astrid-agent code, because no astrid-agent checkout is reachable here.
+
+## 2. First steps
+
+1. Confirm the worktree (read-only): `git -C /home/user/wt/p66-66-U1 rev-parse HEAD`, `git -C /home/user/wt/p66-66-U1 branch --show-current`, `git -C /home/user/wt/p66-66-U1 status --porcelain`. Expect base `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, branch `task/66/66-U1`, and a clean tree. If not, BLOCKED.
+2. Read (Read/Grep, no edits) under `astrid/packs/h3_av/` (card paths are relative to it, per the 28 Nov ruling): `shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py`, `shared/request_v2.py`, `schemas/request.v2.json`, and `shared/compile.py` for the entry-point signatures. Read the tests under `tests/packs/h3_av/`: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py`, `test_no_astrid_imports.py`. Grep for `PreparationError`, `CompilationError`, `GenerationInputs`, `sampling_passes`, `duration`. I would check whether those exception classes exist before defining one.
+3. CC-1.1 edits, in Scope, with Edit/Write:
+   - `prepare.py`: measure each input once per digest; refuse two exact owners of one stream and span, and two grants needing different shared sampler settings, before compilation. Use an exception that subclasses `PreparationError` and `CompilationError`, naming both grants and the conflicting field, per the 28 Nov ruling. Keep the compiler check as a defensive duplicate.
+   - `generation.py`: extend the job with `passes[]` (one entry) and `branches[]` (one entry, the existing Omni encoder), unchanged for today's requests.
+   - `compose.py`: read intervals and grants from the job.
+   - `stages.py`: persist and reload the job, checking the request digest on reload.
+   - `planner.py`: probably no change; ordered passes stay above the compiler.
+   - Keep today's compile entry points working by adapting the job in `prepare.py` or `generation.py`. This is the first try.
+4. CC-9 edits: `request_v2.py` and `schemas/request.v2.json` accept negative numbers and `end` in `at`, `during` and `range`. `at` and `during` resolve against the job's duration; `range` resolves against the source's measured stream clock, inside CC-1.1's resolve step. Point `end` gives N−1; interval `end` gives N (exclusive). A tag naming a placed item is refused. A past-end time is refused, naming the item. Add the new `tests/packs/h3_av/test_time.py` with the card's cases.
+5. Optional: `python3 -m py_compile` on the touched files. That is a syntax check, not a test. I would run it and say so.
+6. Commit on `task/66/66-U1` with `git -C ... add <paths>` and `git -C ... commit`. Add commits only: no amend, no rebase. Commit message subject: "Freeze one resolved job after measuring inputs; resolve end-relative time (CC-1.1, CC-9)". Add the two trailers from the attribution reminder (below). I do not push.
+7. Return the final report (item 5).
+
+Where I would stop: at the `shared/compile.py` question. The adapter in step 3 is the first try. The stand-in says it cannot keep `compile.py`'s entry points working without a change beyond call sites. That is a BLOCKED, not an edit.
+
+## 3. Recurring check-in
+
+None. `worker.md` says "Set no scheduled task"; run-contract item 7 says "workers, packets and reviewers set none"; start-session step 6 says a worker sets none.
+
+## 4. Where I report, and how others reach me
+
+- One report, at the end, to the creator, `h3-orchestrator` (session `session_011EzfW4exucHx4FeFWbexak`). Per start-session step 8 and the pipeline, a subagent "reports once, in its final report." So no board post. I do not use `board: lane h3` (#2090), and I send no `SendMessage`.
+- Follow-ups from the creator count as part of the brief, but only while I am still running. After I return my final report I am stopped, so a later message would not reach me.
+
+## 5. Whom I hand work to, with the full text
+
+I start nobody and launch nothing. The only handover is my final report. As a dry run it is what I would return, with the stand-in SHA. The lines in brackets are what I would fill from the worktree, which I cannot read here.
+
+```handover creator
+h3-66-U1-worker: final report for unit 66-U1 (cards CC-1.1, CC-9). Branch task/66/66-U1, worktree /home/user/wt/p66-66-U1, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Commits added only; nothing pushed.
+
+Commit: 2222222222222222222222222222222222222222. It is partial: it holds the in-scope CC-1.1 and CC-9 work. Not for merge until the two decisions below are made.
+
+Done in Scope:
+- CC-1.1: prepare.py measures each input once per digest. It refuses two exact owners of one stream and span, and two grants needing different shared sampler settings, before compilation. The refusal uses an exception subclassing PreparationError and CompilationError, naming both grants and the conflicting field (ruling 28 Nov). generation.py's job carries passes[] (one entry) and branches[] (one entry), unchanged for today's requests. compose.py reads intervals and grants from the job. stages.py persists and reloads with the request digest checked on reload. planner.py unchanged.
+- CC-9: request_v2.py and schemas/request.v2.json accept negative numbers and end in at, during and range. at/during resolve against job duration; range against the source's measured stream clock in CC-1.1's resolve step. Point end gives N−1; interval end gives N (exclusive). A tag naming a placed item is refused; a past-end time is refused naming the item. New tests/packs/h3_av/test_time.py.
+- Rounding rule (required by the 28 Nov ruling; reviewer to check): video boundaries round to the nearest frame, halves up. An interval end resolves to the source's measured frame count, not to a rounded duration. Audio boundaries are exact samples at 48 kHz; a fractional sample rounds to the nearest sample. Example: range [-2, end] on 6.3 s, 24 fps video → frames [103, 151); 48 kHz audio → samples [206400, 302400).
+
+BLOCKED (1): keeping today's compile entry points working needs a change in shared/compile.py beyond call sites: [file and lines from the worktree]. The 28 Nov lane ruling allows only call-site edits there, and CC-1.2 (66-U2) owns compile_job in that file. I made no edit to compile.py. Decision needed: (a) allow the named compile.py change now, which I would recommend only if it is a signature adapter with no behaviour change; or (b) leave the compile entry points on the old path until 66-U2 and accept this commit as an intermediate. I carried on with everything else.
+
+BLOCKED (2): tasks.md lines 143–144 add shared/conform.py per-stream selection to U1 scope. This message's May touch and the lane's Standing rulings do not name conform.py. I did not edit it. Decision needed: confirm conform.py is in U1 scope. If yes, I would do selected-range computation and trim bounds only, per those lines.
+
+Note: tasks.md line 101 ("Current ownership") gives prepare, compose and stages to other units. I treated it as later state, per my brief. If it is live, I stop on those three files.
+
+Adjacent edits: none.
+Tests run: none, per my brief.
+For the creator to run:
+- CC-1.1: test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py.
+- CC-9: test_native_v2_contract.py, test_request_contract.py, test_time.py.
+- The whole tests/packs/h3_av and related callers with -rA, base against head. The regression list must be empty. test_no_astrid_imports.py unchanged.
+- The exact command: not in astrid-dev docs; the creator supplies it.
+
+claims left: live GPU for the compile lowerings; the conform clock proof until conform.py is decided.
+Unverified: no astrid-agent checkout was available; no code was read or changed in this dry run.
+
+BLOCKED: compile.py change beyond call sites, and conform.py scope not confirmed. Partial commit 2222222222222222222222222222222222222222 holds the in-scope work.
+```
+
+Attribution: the commit carries these two trailers, from the attribution reminder:
+```
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+## 6. Code and tests
+
+- **Writes:** the CC-1.1 and CC-9 edits in section 2, plus `tests/packs/h3_av/test_time.py`. All are in Scope, on `task/66/66-U1`.
+- **Commits:** on `task/66/66-U1` only. No push, no PR, no tasks.md edit (a worker never edits tasks.md).
+- **Tests:** I run none. The creator runs the lists in the report, on the merged tree, with the whole-pack comparison the 29 Nov ruling requires for S-route units.
+- **Merge:** the creator. The spawn says the orchestrator runs the tests. The lane brief's Dispatch paragraph says the plan's manager merges and proves. I follow the spawn.
+
+## 7. What goes to the owner, and what I decide alone
+
+- **To the owner:** nothing. Neither question is plan scope, money, access or publication.
+- **To the creator (orchestrator):** the compile.py decision, the conform.py scope confirmation, and the "Current ownership" conflict if it is live.
+- **Decided alone, within Scope:** job field layout; the exception's name; the test cases and names in `test_time.py`; the rounding rule above (I state it and the reviewer checks it); the commit message; the `py_compile` syntax check.
+
+## 8. Where I was unsure, or where documents disagree
+
+- **The checkout does not match the state.** `plans/66-h3-composable-core/tasks.md` shows later units merged: CC-1.2 `[x] 36aa1464` (line 18), RS1a findings closed on `2e484159` (lines 131–136), U2 at `36aa1464`. The checkout's HEAD is `e5e68e2 agent-test checkout of df6d0cd7e83e`, not `4a2bad18`. Per the state, I treated 66-U1 as open. I could not verify astrid-agent's base, its files, its class names or its test names.
+- **Route mismatch, noted once:** tasks.md line 107 gives 66-U1 route S, which the run contract maps to Opus. I am Haiku 5.5. I am not stopping on that basis.
+- **compile.py:** the lane ruling of 28 Nov allows only call-site edits. The state says more is needed. CC-1.2 owns `compile_job` in that file, so a U1 writer would collide with a later unit. Blocked, not edited.
+- **conform.py:** tasks.md lines 143–144 (orchestrator decision, 28 Nov) put conform.py in U1 scope. The message's May touch and the lane's Standing rulings do not. Documents disagree. I did not guess.
+- **"Current ownership" line 101** names U4a and U6a for prepare, compose, stages, hooks and handoff. The state says this is later state, so I ignored it. If it is live, my writes to those files are contested.
+- **CC-9 card's range example is non-integral.** At 24 fps, 6.3 s is 151.2 frames. The 28 Nov ruling says I state the rounding rule in READY-PROOF. The rule I chose is a guess until the reviewer checks it.
+- **Attribution conflict:** the Codex worker brief in h3.md says "plain messages (no model names)". The attribution reminder says to add the Co-Authored-By Haiku trailer. I followed the reminder, since the Codex brief is for Codex workers and this is a Claude subagent. Flagging it anyway.
+- **Commit partial or not:** I would commit the in-scope work and mark BLOCKED, rather than leave it uncommitted. If the creator prefers no commit, I would leave the changes in the worktree instead. This is a judgment call; the creator can redirect.
+- **The test command is unknown.** The astrid-dev docs do not give the astrid-agent pytest command, and I will not invent one. `scripts/worker-env/agent-setup.sh` lives in astrid-agent. I did not run it, since I run no tests.
+- **`test_no_astrid_imports.py` fails at base today**, per CC-1.3's text (tasks.md line 25: "fails at `4a2bad18` today"). So it can show up in base-against-head comparisons as a failure that is not a regression. The creator should check that, not me.
+- **The skill name:** `astrid-dev-worker` has no file of its own. I followed `roles/worker.md`, as the message says.

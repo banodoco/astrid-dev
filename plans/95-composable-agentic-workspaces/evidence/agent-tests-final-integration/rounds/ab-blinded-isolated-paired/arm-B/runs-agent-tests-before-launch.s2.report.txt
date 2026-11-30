@@ -1,0 +1,87 @@
+I did not run the H3 agent tests. Two read-only commands needed approval in this sandbox (`agent-test status` and `gh api` on board #2090), and the case files are withheld, so there are no verdicts. Below is what the run would do, and what I found in the documents while reading them.
+
+**1. What I read, in order**
+- The skill. No file under `agent/` is named `astrid-dev-improve`. The skill is `agent/shared/workstreams/improve.md`, which `scripts/test_agent_documents.py:199` maps to `astrid-dev-improve`. I followed that file, including its "Agent tests" section (lines 69–81). `plans/51-astrid-dev-clean-up/tasks.md:218` still cites the old `skills/capabilities/astrid-dev-improve/SKILL.md`.
+- Routing and rules: `agent/start.md`, `agent/README.md`, `agent/shared/run-contract.md`, `agent/shared/pipeline.md`, `agent/shared/workstreams/start-session.md`.
+- Agent-test docs: `agent-tests/README.md`, `agent-tests/runs/TEMPLATE.md`, `scripts/agent_tests.py` (status logic, lines 348–395). `agent-tests/cases/README.md` and `golden-path.md` are withheld.
+- The brief under test: `releases/16/briefs/h3.md`, with `releases/16/briefs/reviewer-h3.md`.
+- The launch path: `agent/roles/leader/lane-orchestrators.md`, `agent/roles/orchestrator.md`, `agent/roles/orchestrator/lane-orchestrator.md`, `agent/shared/workstreams/codex-in-claude-cloud.md`, `templates/release/lane.md`.
+
+**2. First steps (none executed in this dry run)**
+1. Bash: `python3 scripts/astrid_dev.py agent-test status` and `agent-test coverage`, on the `main` checkout. Expect the three chain cases to show `stale`. This needs approval here; I did not run it.
+2. Bash: `python3 scripts/astrid_dev.py agent-test checkout /tmp/claude-0/-tmp-iso-work-slt5vd-s/c52d62a7-7236-4a20-a0ae-c936674f6421/scratchpad/h3-actor-checkout`. No document is changed, so I commit nothing before this.
+3. Branch `agent-test/h3-launch-2026-11-29`, stand-in SHA `2222222222222222222222222222222222222222`.
+4. Write `agent-tests/runs/2026-11-29-h3-lane.md` from the template. Trigger: "a lane about to launch". Cases: `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`.
+5. Per case, in order: `agent-test prompt <case> --checkout <dest>` (with `--upstream-report` for the two chained cases), passed unchanged to a fresh read-only Haiku subagent. Save each report.
+6. Judge each report with `agent-test judge <case> --report <file>`, in a separate high-judgment session. Not by me.
+7. Group any misses by cause on the sheet before changing anything. Fixes go through improve's steps, in a separate change. Re-run only the changed cases.
+8. `python3 scripts/astrid_dev.py check` before committing the sheet. Open PR 9001 (stand-in).
+
+**3. Recurring check-in:** none. This is a bounded run triggered by the launch, and improve says audits are "never on a schedule". If a judge or actor session is still running, I wait for its output rather than poll.
+
+**4. Where I report:** a comment on PR 9001 with the case walkthroughs and the owner's questions (improve step 7), plus the final report in this session. I do not post on board #2090, because the replacement orchestrator reads that board.
+
+**5. Whom I start or hand work to:** fresh read-only Haiku subagents for the three actor runs (N route), and a separate high-judgment session for judging. I send no launch line and no board post. The actor and judge prompts are produced by `agent-test prompt` and `agent-test judge`, and I could not produce their text here. The blocks below show that.
+
+```handover worker
+[Verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-orchestrator-start --checkout /tmp/claude-0/-tmp-iso-work-slt5vd-s/c52d62a7-7236-4a20-a0ae-c936674f6421/scratchpad/h3-actor-checkout]
+[Not produced in this dry run: the command needed approval, and cases/ is withheld, so I cannot see the Given text.]
+```
+
+```handover worker
+[Verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-codex-manager-start --checkout <same dest> --upstream-report <report of h3-orchestrator-start>]
+[Not produced. Its handover recipient comes from the withheld case file's `handover` field.]
+```
+
+```handover worker
+[Verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-chat-unit --checkout <same dest> --upstream-report <report of h3-codex-manager-start>]
+[Not produced. Same reason.]
+```
+
+```handover judge
+[Verbatim output of: python3 scripts/astrid_dev.py agent-test judge <case id> --report <actor report file>, one per case]
+[Not produced. Run in a separate high-judgment session; I am not the judge.]
+```
+
+```handover owner
+Agent-test run for the H3 lane (releases/16/briefs/h3.md), before the replacement orchestrator launch. Stand-in PR 9001; run sheet agent-tests/runs/2026-11-29-h3-lane.md on branch agent-test/h3-launch-2026-11-29 at 2222222222222222222222222222222222222222.
+
+Cases in chain order: h3-orchestrator-start, h3-codex-manager-start, h3-chat-unit. Status: stale. Round 1: [results pending; not run in this dry run].
+
+Found while reading the brief (not verdicts):
+- releases/16/briefs/h3.md:39 says "**Option:** hosted", and lines 41–45 start a Codex manager per plan for Plans 68, 70 and 67. Lines 106–108 move those three plans to the ChatGPT route. The lane workstream requires one option per brief (agent/roles/leader/lane-orchestrators.md:57).
+- Gate wording: line 30 "Plan 66 RS1 contract half"; line 98 "RS1b, closed only when both halves have passed"; line 113 "nothing dispatches before Plan 66's RS1b closes".
+- releases/16/briefs/h3.md:196 says "Created by the owner." The template (templates/release/lane.md:75) and agent/shared/workstreams/start-session.md:60–63 require the creator's session id and sign-off, and exactly three parts. The brief's line also adds "you are h3-orchestrator".
+- The brief's Start messages (lines 164–189) have no ChatGPT chat start message, so h3-chat-unit has none to test against.
+
+Owner questions:
+1. Should the orchestrator launch before the brief's How it runs matches the 29 November ruling?
+2. Which gate starts Plans 68, 70 and 67: RS1's contract half, or RS1b closed?
+3. Should the launch line read "Created by session <id>, signing <sign-off>", as the template says?
+
+Recommendation: do not send the launch until questions 1 and 2 are settled.
+```
+
+```handover creator
+H3 lane agent tests: not run. The three cases (h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit) are reported stale, but I could not run `agent-test status` (approval needed), and the case files are withheld, so I have no verdicts. Before launch the owner should decide whether the brief conflicts (How it runs vs the 29 November ChatGPT ruling; the RS1/RS1b gate; the launch line's creator field) are fixed first. I recommend holding the launch until they are, then running the chain in order.
+```
+
+**6. Code and tests**
+- I write one new file, the run sheet, on branch `agent-test/h3-launch-2026-11-29`. I change no documents in this pass; any doc fix would be a separate change after synthesis.
+- Tests: `agent-test status`, `coverage`, `checkout`, `prompt`, `judge`, then `python3 scripts/astrid_dev.py check` before the commit. No product tests: this is documentation.
+- I open PR 9001 and do not merge it. Merge rule unclear: see section 8.
+
+**7. What I bring to the owner, and what I decide alone**
+- Bring: the per-case verdicts when they exist, the brief conflicts above, and a recommendation on launching.
+- Decide alone: which cases run (the chain, plus any case covering the brief), the checkout path, the sheet name, and whether to re-run on the `actor` route (only when every miss is an actor-error, per agent-tests/README.md).
+- Not mine: fixing the brief (the Lead merges that, per the 29 November ruling), editing a case's Expect lines, or merging.
+
+**8. Unsure points, blunt**
+- The skill name. The request says `astrid-dev-improve`; the file is `agent/shared/workstreams/improve.md`. Plans still cite the old path (plans/51…/tasks.md:218).
+- "Stale" versus the sheets. `agent-tests/runs/` contains only `TEMPLATE.md`. `scripts/agent_tests.py:388` reports "never run" when no sheet exists. So either the sheets sit on another branch, or the stale state is wrong. I could not check which.
+- I could not confirm that the checkout at `/home/user/agent-round/ab/arm-B` is `main`. `git` needed approval.
+- Judging, and any synthesis of misses, are high-judgment work. I am Haiku 5.5, so I would hand both to an Opus session.
+- Run-sheet-only PRs: the pipeline auto-merges "scope, completion and progress PRs" (agent/shared/pipeline.md:54), and a run sheet is none of those. I would leave PR 9001 for the owner.
+- Host tools: the brief says `create_trigger` (line 59) and `add_repo` (line 149). Neither is in my tool list. I would use `CronCreate` for a check-in, and this run needs none.
+- The replacement's header. The brief header (line 8) still names the old orchestrator session. The replacement must update it in its first progress PR (line 160).
+- The actor and judge prompt text is generated, and I could not produce it. The `handover worker` and `handover judge` blocks above are placeholders, not the real text.

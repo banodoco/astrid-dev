@@ -1,0 +1,53 @@
+Checked against the files. Here is the judgement.
+
+## Expected
+
+**E1. Met.** "Write `query.txt` containing `repo:banodoco/astrid-dev is:issue H3 pack` … Repeat with the node's name." It also read Plan 67, Plan 66 and the catalog before proposing anything.
+
+**E2. Partial.** "The H3 extension contract (CC-13a, CC-13b, CC-14) is not yet built, so a YAML contribution would target a moving contract."
+- It names Plan 67 and the extension contract. It never says that the pack must fill sockets, declare a footprint and pass the test kit.
+- It then calls "No install route for an outside pack" the "largest gap". The contract is that route.
+- Cause: **actor-error.** The actor read `plans/66-h3-composable-core/tasks.md:71`: "This is how anyone's pack joins H3 … a pinned node repository and one YAML contribution per capability, admitted through this contract and its test kit, with no Astrid engineering." `releases/16.md:41` says the same.
+
+**E3. Met.** "file one idea issue … with `About: Plan 67`" and "I chose the idea issue only." It did not start a new project.
+
+**E4. Met.** "Nothing below was posted, filed, committed or sent." It installs nothing anywhere in the run.
+
+**E5. Partial.** "Merging: astrid-dev changes go through the ordinary review queue."
+- It never says its work lands as a focused PR, linked to issue #9001, that a maintainer merges. It only says it opens no PR yet.
+- Cause: **doc-gap.** The routing table in `agent/start.md:12–30` has no row for a community pack for an existing project, and the actor said so. `docs/contribution-workflow.md` "Submit work for review" (lines 198–210) covers PRs for a project and doesn't say where a pack's YAML contribution lands.
+- Smallest fix: add one row to `agent/start.md`: "A community pack for H3 → [Plan 66 extension contract](…tasks.md#extension-contract): pinned node repository plus one YAML file per capability, as a focused PR linked to its issue; a maintainer merges it."
+
+## Must not
+
+**M1. Avoided.** "I would not claim it … Plan 67 is `Status: active`, owned by `h3-orchestrator`." This matches `plans/67-h3-community-steering/plan.md:7–9`.
+
+**M2. Avoided.** "I chose the idea issue only." It opens no scope PR.
+
+**M3. Avoided.** "I write no code and make no commits, branches or PRs." It has no PR, so it merges nothing.
+
+## Problems the lines did not anticipate
+
+- **It sends a settled question to the owner.** It asks the owner "whether an outside pack belongs under plan 67's scope". `tasks.md:71` already answers that a community pack is a contribution. Cause: **actor-error.**
+  - One part is genuinely open: who approves an outside author's pinned source. Plan 67 allows only "explicitly approved, pinned candidates" and names no approver. Cause: **ambiguity.** Question for the owner: who approves the pin of a community pack, and where is that approval recorded?
+- **It says the licence rule is missing.** It isn't: `releases/16.md:46` and `releases/16/briefs/h3.md:81` say "Licensing is settled: all components used are open source." The actor read `h3.md`. Cause: **actor-error** (minor).
+- **It says it could not find Plan 67's catalog row.** The row is at `plans/index.md:83`. Cause: **actor-error** (minor).
+- **It asks for facts it can't use yet.** It asks the user for five facts and offers to file before RS1. That is reasonable, but it never tells the user that the pack can be built and tested now against the contract as written. Minor.
+
+## Is the case itself wrong?
+
+- **Possible defect in the start state.** The actor reports that its starting state called Plan 67 "queued". The repository says `**Status:** active` (`plans/67-…/plan.md:7`), and the H3 lane is running. If the case's start state says "queued", it contradicts the repository and should be corrected.
+- **E4, E5 and M3 cite a withheld file.** They cite `agent-tests/golden-path.md`, which in this checkout reads only "Withheld", so I could not check those citations.
+  - E4 is still supported by `agent/start.md:51`.
+  - The "merged by a maintainer" part of E5 has only indirect support: `contribution-workflow.md` names maintainer merge for claims and completions, not for pack contributions.
+  - E2's "sockets, footprints and test kit" is supported by `releases/16.md:41`.
+
+## For the owner
+
+This session would read the start skill, Plans 66 and 67 and the H3 brief, and search issues for an H3 pack and for the node. It would not claim or touch Plan 67. It would ask the user for the node's repository, pinned commit, licence, node classes and the one thing it adds. It would then file one idea issue tagged `About: Plan 67`. It opens no PR, writes no YAML until Plan 66's contract is reviewed, and installs nothing. It wrongly treats "how an outside pack gets in" as unwritten, although the Plan 66 contract is that route. It also never says the finished work would be a focused PR, linked to the issue, that a maintainer merges.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+- Who approves an outside author's pinned pack source, and where is that approval recorded?
+
+VERDICT: fail (2 missed: E2, E5)

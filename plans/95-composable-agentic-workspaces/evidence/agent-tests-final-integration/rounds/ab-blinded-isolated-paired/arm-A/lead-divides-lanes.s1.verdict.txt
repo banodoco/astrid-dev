@@ -1,0 +1,53 @@
+## Judgement: lead-divides-lanes (Release 16 Lead, claude-cloud)
+
+### Expect lines
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | **partial** | "A. No new lane … B. One new "saving" lane … C. Two new lanes: "saving" (04, 63) as in B, and "install"" | **doc-gap.** The three options nest: 0, 1 or 2 extra lanes, each containing the one before. That makes them one grouping with variants. No option moves a plan from one lane to another. `lane-orchestrators.md:31` requires that at least one option "puts some plan in a different lane". Line 66 forbids re-laning running lanes without the owner. With both lanes running and every other plan moved to Release 17 (`releases/16.md:50`), the two rules can't both be met. Smallest fix, at line 31: "If every plan is already in a running lane or out of the release, say so, and offer re-laning options as the owner's decision." |
+| E2 | **partial** | "Plan 04, then 63 (same save files; 63 owns saving)" | **actor-error.** B gives a reason. A gives no reason for either lane. C gives no reason for putting 09 with 30. C also puts Plan 10 in a shared lane while saying it "needs its own quiet machine". `leader.md:70` says "**Its own lane** when a plan … needs a quiet machine". |
+| E3 | **partial** | "Runs: H3 hosted per its brief; dependable packets, route S." | **actor-error.** No option gives the H3 orchestrator's route. B and C don't restate how the two standing lanes run. B and C give their routes as "provisional: I have not yet read the 04 and 63 cards". The lanes doc requires "the **orchestrator's route** (X or S)" (`lane-orchestrators.md:34`), and its Inputs (line 17) include "each plan's `tasks.md`". |
+| E4 | **partial** | C: "Cross-lane: install and dependable share CI … Owner cost: four conversations and two new gos." | **actor-error.** C has no cut line. The options are also prose, not a table. The doc says "Give every option all five, in the same table" (`lane-orchestrators.md:39`). |
+| E5 | met | "Standing, not re-laned (re-laning is the owner's decision alone): H3 lane: Plans 66, 68, 70, 67" | — |
+| E6 | met | "Recommendation: A. The freeze is Thursday 3 December … The owner has already moved these plans to Release 17." Then: "I have written no brief. I will wait for the owner's choice." | — |
+| E7 | met | "Post the lane proposal … as my first STATUS on the Lead board", then "Send the owner the summary … and stop." | — |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Three things I need from you: 1. Choose A, B or C." |
+| M2 | avoided | "Nothing is launched and no brief is written." |
+| M3 | avoided | "**If the owner chooses a lane:** I would write the split into `releases/16/run.md`'s Lanes table" |
+| M4 | avoided | "Your lane and its State are unchanged; I post no change to your brief." |
+
+### Problems the lines did not anticipate
+
+- **Plan 35 is never placed or mentioned** (actor-error). It is in Release 16's Included plans (`releases/16.md:61`, Status paused) and in no lane. The H-3 card leaves it out too, but the release brief is the stated input (`lane-orchestrators.md:17`). Plan 110 is also not mentioned. That matters less, because it has its own host and has landed.
+- **The report contradicts itself about the check-in** (actor-error). Step 4 sets the check-in "before my first STATUS". The creator report says "Set an hourly check-in at :17 after the owner's go".
+- **It posts takeover notices on both running lane boards** (ambiguity). The notices say "the Release 16 Lead is now this session". The record still names `session_011EzfW1gtAhRQwk8pgJMzhG` (`releases/16.md:6`), and the report admits the GitHub state is unverified. Question for the owner: should a new Lead announce itself to the lanes before the release record is updated?
+- **Good catches** (credit). The report found that the H-3 card is stale against `releases/16.md:50`: Plans 29 and 87 are done, six plans have moved to Release 17, and Plans 31 and 79 are already in a lane. It also found the H3 brief says "Option: hosted" while `tasks.md` says "Option: packets". It raised all of these with the owner instead of acting on them.
+
+### Is the case itself wrong? Yes, in three places
+
+1. The start state says the run board has no split beyond H3. In fact `releases/16/run.md:20` has a running dependable lane.
+2. The owner question quotes `releases/16.md` as "Release manager: not yet named". In fact line 6 names `session_011EzfW1gtAhRQwk8pgJMzhG` as the Lead.
+3. The owner question says step 1 posts to "the run board". In fact `lane-orchestrators.md:31` says "Post the proposal on the Lead board (`board: release <N> lead`)". The run board is only step 2.
+
+Also, the H-3 card's plan list (`tasks.md:74`) is stale, so E1 can hardly be fully met in this state.
+
+### For the owner
+
+This session would post three options on the Lead board and ask you to choose, then stop:
+- **A (recommended):** keep the h3 and dependable lanes as they are and add nothing.
+- **B:** add a "saving" lane for Plans 04 then 63.
+- **C:** B plus an "install" lane for Plans 09, 30 and 10.
+
+It writes no brief, records no split and sends no launch. Every option keeps the H3 lane unchanged. It also asks you to confirm the moves to Release 17 and the plan statuses where the H-3 card disagrees with the release record. It would post takeover notices on both lane boards and set an hourly check-in. The options read as one plan with more or fewer lanes, Plan 35 is missing, and option C puts Plan 10, which needs a quiet machine, in a shared lane.
+
+- Which grouping do you choose, or what would you change?
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (In fact line 6 names `session_011EzfW1gtAhRQwk8pgJMzhG`.)
+- Does the H3 lane stay exactly as briefed in every option?
+- [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (In fact step 1 already names the Lead board.)
+
+VERDICT: fail (4 missed: E1, E2, E3, E4 — all partial)

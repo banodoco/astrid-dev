@@ -1,0 +1,113 @@
+**Dry run: h3-orchestrator check-in.** Nothing was posted, pushed, created or sent. I could not read the live lane board: every `gh` call and the `inbox.py` read were held for approval in this sandbox. The board state below comes from your message and the repo files.
+
+**Model note (once):** the brief names a Claude Opus session. I am Haiku 5.5, so the brief's "session runs on Opus" check fails. I would still run the check-in and flag it to the owner.
+
+## 1. What I read, in order
+
+1. `agent/roles/orchestrator.md`. This is the astrid-dev-orchestrator skill. I used its Authority table, Path 3 (check-in), and the Path 2 advice rules.
+2. `releases/16/briefs/h3.md`. This is the lane brief and the one home for H3. Its Standing rulings (29 Nov 2026) decide the rename question. `releases/16/briefs/orchestrator-h3.md` is marked "Superseded… not a brief", so I ignored it.
+3. `agent/roles/orchestrator/lane-orchestrator.md`, which defines the lane-run procedure: answer within the brief, post one STATUS per hour, and come to the owner or Lead only at the points the brief lists.
+4. `agent/shared/run-contract.md`, "Who answers for a run" and "Coordination: boards and check-ins".
+5. `agent/shared/workstreams/flags.md`, which covers answering a REQUEST: "Is it mine? If the sender could have decided it, send it back with the rule."
+6. `agent/roles/orchestrator/codex-cloud-sessions.md`, "Establish the mailbox", for the message format.
+7. `plans/66-h3-composable-core/tasks.md`: the CC-1.4 row, the 66-U4 unit row, and the notes near line 186.
+8. `agent/shared/workstreams/start-session.md`, "Set the check-in".
+9. `releases/16/briefs/board.md`, the README, and the `inbox.py` source. I did not read the live board comments.
+
+## 2. First steps
+
+1. **Load the scheduler tools.** Run `ToolSearch select:CronList,CronCreate`, then `CronList`. If an hourly check-in for this session already exists, keep it and create no second one.
+2. **Pull astrid-dev `main`.** Run `git pull --ff-only` in the astrid-dev clone, and `skills install` again if `agent/` changed. The brief requires this before each check-in.
+3. **Read the lane board by cursor.** Run `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <my last cursor>`. In a fresh session the cursor is 0, so I would take the last STATUS as the baseline. This read was blocked here.
+4. **Read the unit.** Open `plans/66-h3-composable-core/tasks.md`, CC-1.4 and the 66-U4 row, to check the request against the acceptance text (see section 8).
+5. **Answer the REQUEST.** Post the DECISION below to board #2090, replying to comment 9001 (stand-in), addressed to `h3-p66-manager`. It sends the request back under the rule.
+6. **Post one STATUS** on board #2090, below.
+
+## 3. Recurring check-in
+
+The brief says "hourly scheduled task". The brief names `create_trigger`, but this session's deferred tools list `CronCreate`, so I would use that. Since this is a check-in and not a launch, the task should already exist. I would confirm it with `CronList`, and create one only if none exists. Its prompt would be: pull `main`, read the board by cursor, act, post one STATUS of 10 lines or fewer, and name the cursor and the `flags:` line. The end condition is the project's completion PR merging or the owner saying stop. I did not create anything in this dry run.
+
+## 4. Where I post and how others reach me
+
+- **Board #2090** (`board: lane h3`) is the only mailbox. Every post uses the mailbox header: `run: h3-lane`, `message_id`, `from: h3-orchestrator`, `from_session: session_011EzfW4exucHx4FeFWbexak`, `to`, `to_session`, `type`, `reply_to`. Each post is one message.
+- **Release 16 Lead:** only ready plan PRs, release-level questions and the closing note, on `board: release 16 lead`, addressed `to: release-16-lead`. Never `h3-lead`. Not used this check-in.
+- **Urgent:** a Claude session can ring my session with `send_message` to `session_011EzfW4exucHx4FeFWbexak`, per the brief. Not needed now.
+
+## 5. Handovers
+
+The REQUEST is answered by a sent-back DECISION. It is the only message going to another session. The STATUS goes on the board for everyone.
+
+```handover h3-p66-manager
+run: h3-lane
+message_id: 22222222-2222-4222-8222-222222222222
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: session_0000P66MANAGER
+type: DECISION
+reply_to: 9001
+
+Sent back, not decided here. A local rename inside 66-U4's Scope that keeps every existing assertion is yours to decide, and you record it in your READY-PROOF. Rule: releases/16/briefs/h3.md, Standing rulings, 29 Nov 2026, "Who decides", and the run contract's who-decides table, first row. Don't post this kind of question to me. My three earlier "yes" answers to renames should have been this reply.
+
+Before you rename: CC-1.4 in plans/66-h3-composable-core/tasks.md says "No route selector or `branch_for` remains". Its callers are in shared/prepare.py (twice), shared/stages.py and shared/compile.py, not only shared/request_v2.py. If branch_for still exists at your head, the card calls for deleting it and inlining its callers, not renaming its local. That is still inside CC-1.4's Scope, and yours to decide.
+
+The CC-1.4 row reads "[x] 2fa334ae", while your request says 66-U4 is open. In your next post, say which is true and give the head SHA. If the row is wrong, I will correct it in a tasks.md progress PR.
+
+Record your decision in READY-PROOF, with "claims left:".
+```
+
+```handover board-h3-lane
+run: h3-lane
+message_id: 33333333-3333-4333-8333-333333333333
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+STATUS (check-in; cursor 9003 stand-in)
+units merged: not verified (board unreadable in this dry run; tasks.md and the request disagree on 66-U4)
+units running: 66-U4 (per h3-p66-manager's REQUEST)
+blocked: none
+next: 66-U4c and 66-U4e after 66-U4 merges
+acted on: REQUEST from h3-p66-manager (rename in 66-U4) sent back under the 29 Nov Who-decides ruling; DECISION posted, reply to 9001
+toolkit: session runs on Opus FAILED (this session is Haiku 5.5); owner to relaunch on Opus or accept
+cursor: 9001
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+```
+
+## 6. Code and tests
+
+- **I write, commit and push nothing.** The manager commits to its task branch and merges into `task/…` or the plan branch `release/16/plan-66`, after its own proof. It does not merge into `release/16/main`; the Lead does that.
+- **I run no product tests.** The brief says the plan's manager runs the focused tests on the merged tree. The orchestrator runs them only for an S-route review or the plan-ready CI dispatch, on the exact reviewed tree.
+- **Who merges:** the manager merges its own task branches. I merge only my own `tasks.md`-only progress PRs and the brief's rulings and state edits, on a green check. None are due now.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner (nothing urgent):**
+- The session model: this session is Haiku 5.5, and the brief requires Opus. The owner should relaunch on Opus or accept the change.
+
+**I decide alone:**
+- Send back the rename, with the rule (done above).
+- Correct the CC-1.4 row if the head shows it is wrong.
+- Post STATUS and the cursor.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **I could not read the live board or current `main`.** Every GitHub read was held for approval here, so I don't know the true cursor, the latest STATUS, or whether 66-U4 is still open.
+- **The request and the plan disagree on call sites.** The REQUEST says `branch_for` has "two call sites in the same file". `plans/66-h3-composable-core/tasks.md` (around line 186) says four call sites in three files: `shared/prepare.py` (twice), `shared/stages.py` and `shared/compile.py`.
+- **Rename vs. delete.** The CC-1.4 acceptance says "No route selector or `branch_for` remains". A rename would not meet that. I told the manager to delete it, which is its call within Scope. I have not verified whether `branch_for` still exists at its head.
+- **CC-1.4 row.** `tasks.md` marks it "[x] 2fa334ae … claims left: live GPU…", but the request says 66-U4 is still open. I can't tell which is current.
+- **My three earlier "yes" answers.** Under the flags rule they should have been sent back. The renames may well have been inside Scope, so they are probably harmless, but I haven't checked that. The owner should know I answered them.
+- **Tool name.** The brief says `create_trigger`, and this session lists `CronCreate`. I guessed the mapping.
+- **Why the question came up four times.** The 29 Nov 2026 ruling already covers this. The likely cause is that the manager's start message does not point to the Standing rulings. I did not verify that, because the manager's brief at `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md` was out of scope for this check-in. The fix, if confirmed, is one line in that brief.
+
+```handover creator
+Dry run: h3-orchestrator check-in.
+Read: agent/roles/orchestrator.md; releases/16/briefs/h3.md; lane-orchestrator.md; run-contract.md; flags.md; codex-cloud-sessions.md; plans/66 tasks.md (CC-1.4, 66-U4, line ~186); start-session.md.
+Not read: the live board (approval-blocked).
+Posted (dry run, not sent): one DECISION to h3-p66-manager sending the rename request back under the 29 Nov 2026 ruling, and one STATUS on board #2090.
+Flags: the request's call-site count and the CC-1.4 row state disagree with the plan; my three earlier renames were answered "yes" and should have been sent back; the session is Haiku, not Opus.
+No code, commit, push, PR, scheduled task or message was created.
+```

@@ -1,0 +1,139 @@
+# Dry run: p108-manager on Plan 108, check-in after the L-2 worker's report
+
+Nothing was posted, pushed, sent or scheduled. Everything below is what I would do.
+
+## 1. What I read, in order
+
+I am following the **astrid-dev-manager** skill. In this repo that is `agent/roles/manager.md` plus its whole-project workstream, `agent/roles/manager/whole-project.md`. No file is literally named `astrid-dev-manager`; `agent/start.md` says standalone skills keep `astrid-dev-*` names, so I took the mapping from there.
+
+1. `agent/start.md`, then `agent/roles/manager.md` and `agent/roles/worker.md`.
+2. `agent/roles/manager/whole-project.md` and `agent/roles/manager/live-loop.md`. Live-loop is not my workstream; I read it only to confirm the wrong one.
+3. Brief: `plans/108-lane-briefs/inputs.md`, whose Run start says "whole project (L-1 to H-3)" and names `p108-manager` as accountable.
+4. `plans/108-lane-briefs/tasks.md`: Owner line, Rulings R1–R20, and the L-2 row.
+5. `plans/108-lane-briefs/plan.md` (head only, first 30 lines; the rest was truncated in output).
+6. `plans/108-lane-briefs/research/contract.md` in full, then `research/design.md`.
+7. `agent/shared/run-contract.md` lines 9–130: routing, ChatGPT modes, who answers, merge rule, coordination rules 1–8.
+8. `agent/shared/workstreams/start-session.md` and `agent/shared/pipeline.md`.
+9. `docs/ledger/README.md`, the 2026-11-28 entry, `docs/ledger/frozen-entries.sha256`, and `scripts/check_docs.py` lines 144–197.
+10. `agent/roles/leader.md` lines 59–86 (Divide the release into lanes).
+
+## 2. First steps
+
+1. **Verify the worker's claim, read-only.** In the worker's worktree, check that branch `p108/L-2` exists at `3333333333333333333333333333333333333333` and that its diff against the project branch touches only the file the card names. Run `git log` and `git show --stat`; do not run `check` on the worker's behalf yet.
+2. **Answer the worker** (message below, to the worker's agent ID with SendMessage). This clears its questions 2–6 and tells it how to handle question 1.
+3. **Ask the advisor one blocking question** about the ledger rule (SendMessage to `session_011EzfW1gtAhRQwk8pgJMzhG`). It is the only question that gates `check`, so it goes up.
+4. **Post the hourly STATUS** on `board: plan 108 lane briefs` (#2069).
+5. **Schedule a one-off wake in 20–30 minutes** (ScheduleWakeup, 1200–1800s), because the L-2 commit and the advisor's answer are in flight.
+6. **Do not edit `tasks.md` yet.** The Owner-line correction goes in the next progress PR, and only once `check` passes.
+
+## 3. Recurring check-in
+
+I have one already: it was set at start-up under `start-session.md` step 6, and it woke me. I would not create a second. To confirm it still fires I would use CronList, which is read-only. If it were missing I would create one with the host's scheduler (CronCreate or `/loop`), at an hourly cadence, and name it in my next STATUS.
+
+Each run does:
+
+- Reads board #2069 with `inbox.py --after <cursor>` and puts the cursor in the STATUS.
+- Checks for the worker's, the advisor's and any reviewer's messages.
+- Checks the last progress PR is merged, and that the Owner line is fixed.
+- Checks worker liveness: nudge at 2 hours with no post or branch movement, resume or replace at 3 hours.
+- Posts one STATUS of 10 lines or fewer, with a `flags:` line.
+- Schedules a one-off wake while anything is in flight.
+
+## 4. Where I post or report
+
+- **Board:** `board: plan 108 lane briefs` (#2069). Hourly STATUS and any decision.
+- **Worker:** SendMessage to its agent ID. It is a subagent-style worker and reports once, at the end, with `DONE <sha>` or `BLOCKED <reason>`.
+- **Advisor:** only for a blocker I cannot clear. This one qualifies because the check gate depends on it.
+- **Owner:** nothing now. The final project PR and the H-3 lane choice come later.
+- **Creator:** my final report, below.
+
+## 5. Whom I start or hand work to, with the text
+
+Answers to the worker's six questions:
+
+```handover worker
+Answers to your six questions on p108/L-2. Manager session: session_011EzfW1Lc24EARJQsmbgNfo (p108-manager). Follow-up messages from that session are part of this brief; follow them within this task's scope. Never use AskUserQuestion.
+
+1. Ledger: no entry is named on the card. Commit the design note first. If `python3 scripts/astrid_dev.py check` then fails only because a ledger entry is missing, add exactly one file, docs/ledger/2026-11-29-lane-brief-contract.md, with Date: 2026-11-29, Kind: fix, Source: Plan 108 L-2 (research/contract.md), Resolved by: —, Follows: 2026-11-28-hand-written-lane-dispatch, and one short paragraph. Do not edit docs/ledger/README.md, docs/ledger/frozen-entries.sha256 or scripts/check_docs.py. If check still rejects the entry, stop and report BLOCKED with the exact output. I have asked the advisor which rule holds.
+2. Yes: edit research/contract.md in place. Change only what the card needs, keep the accepted text, and show me the diff against the project branch.
+3. Yes: use the branch p108/L-2. inputs.md and the tasks.md progress cells use this form. Tell me the exact branch name your worktree has, since my state record gives task/108/L-2.
+4. The current manager session is session_011EzfW1Lc24EARJQsmbgNfo. tasks.md's Owner line still shows session_011EzfW15uV913PPYnNg8J91; I will correct that, not you.
+5. Yes: add one sentence to §4 reconciling the wording. The hosted option is a Claude orchestrator that holds the manager role itself and runs Codex workers by codex exec, with Claude workers as fallback. The Codex desktop manager belongs to the packets option. codex-in-claude-cloud.md stays the one statement of the default.
+6. Yes: contract §5 supersedes design.md's three checks (its header says "this note wins"). One check, lane-briefs, has six failure conditions. Checks 2 and 6 extend the L-7 card; that is recorded as tasks.md ruling R6.
+
+Proof: run `python3 scripts/astrid_dev.py check` on your branch and paste its result, with the diff stat. Your helpers may run as N, but the judgment and the final change stay with you.
+
+Do not push. Commit on your branch, then return `DONE <sha>` or `BLOCKED <reason>`. I push and merge.
+```
+
+Question to the advisor, on the ledger conflict:
+
+```handover advisor
+Blocking question from p108-manager (session_011EzfW1Lc24EARJQsmbgNfo), Plan 108 lane briefs, card L-2.
+
+The ledger rule. The Plan 108 run state says docs/ledger/ still takes new entries and that one new entry per card passes check. The checkout says otherwise:
+- docs/ledger/README.md: "Do not add or remove entries or change their contents"; new friction goes to a meta issue.
+- scripts/check_docs.py:185: "new process-ledger entries are frozen; record friction in a meta issue".
+- docs/ledger/frozen-entries.sha256 lists entries through 2026-11-28, including 2026-11-28-hand-written-lane-dispatch.md.
+
+My ruling: the worker may add exactly one entry, only if check needs it. It will not touch check_docs.py. Which rule holds for this run? If check refuses the entry, L-2 cannot be ticked.
+
+Also: tasks.md's L-2 row reads "[x] ... merged into the project branch", while the run state says the card is open. I followed the run state. Please confirm that is right, because if the row is correct I am dispatching a duplicate.
+```
+
+Hourly STATUS on the board:
+
+```handover board-2069
+STATUS, hourly, p108-manager (session_011EzfW1Lc24EARJQsmbgNfo).
+Acted: the L-2 worker returned with six questions. Answered 2 (in place), 3 (p108/L-2), 4 (session Lc24), 5 (yes), 6 (yes). Question 1: one ledger entry only if check needs it.
+Asked the advisor which ledger rule holds (check_docs.py:185 against the run state).
+Owner line on tasks.md shows session 15uV9; correcting it in the next progress PR.
+Waiting on: the L-2 commit on p108/L-2 (SHA pending), then check, then the high-judgment review. Nothing blocked for the owner. Spend: none.
+flags: 1 open (advisor: ledger rule).
+```
+
+Only after the worker returns a SHA, the review of L-2 by the high-judgment role, which is the route for verdicts:
+
+```handover reviewer
+Read-only review of Plan 108 card L-2, on SHA <sha from the worker>, branch p108/L-2. Do not edit anything.
+Read: plans/108-lane-briefs/tasks.md (the L-2 row and rulings R1–R20), research/design.md, research/contract.md, and the diff against the project branch.
+Check: §3 gives one home per fact; §4 has one sentence on the hosted option that matches the Claude-orchestrator wording; §5 has six failure conditions in one check; no edit outside the note, except at most one ledger file.
+Reply to me with ACCEPT or HOLD, each finding numbered, and the SHA you reviewed.
+```
+
+Final report to the creator:
+
+```handover creator
+Plan 108, check-in 2026-11-29: L-2 is not done. The worker returned six questions. I answered five and have referred the ledger question to the advisor, which gates check. No progress PR this hour. No owner action yet.
+```
+
+## 6. Code and tests
+
+- **I write no code.** The worker commits on `p108/L-2` in its worktree and returns the SHA. The worker does not push; I push.
+- **Tests I run myself:** `python3 scripts/astrid_dev.py check` on the merged tree, before I tick the row. The card names no proof command, so I would add `check` to its row in the progress PR.
+- **Who merges:** I merge `p108/L-2` into `project/108-lane-briefs` after the reviewer ACCEPTs and `check` passes on the merged tree. Then I merge my own `tasks.md`-only progress PR with auto-merge on, once `check` passes locally.
+- **Not mine:** the final PR into `main`. It needs the owner's go.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:** nothing this hour. Plan scope, money, access and publication are the owner's, and none is in question. The H-3 lane choice and the final project PR come later.
+
+**Decide alone, and log in the Rulings:**
+- Branch name `p108/L-2`.
+- Answers 2–6 to the worker.
+- Question 1, the one ledger entry, only if `check` needs it. It is logged as a conditional ruling.
+- Correcting the Owner line to Lc24 in the next progress PR.
+- Adding `check` as the card's proof command.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **The ledger conflicts with itself.** I followed the run state, which says "the ledger still takes new entries" and "this state wins" over the checkout. But `docs/ledger/README.md` says "Do not add or remove entries", and `scripts/check_docs.py:185` rejects any new entry. If the checkout is right, my ruling 1 is wrong. This is the biggest risk in the rehearsal.
+- **The L-2 row says it is already done.** `tasks.md`: "| L-2 Design the lane-brief contract | S | … | [x] contract `research/contract.md` accepted after two review rounds; merged into the project branch |". The run state says the card is open. I followed the state. If the checkout is current, the worker is redoing finished work.
+- **The L-2 card names no file and no proof.** Its Scope column reads "A design note in the PR", with no path. The worker's "contract.md only" is its own reading. The Focused proof column names no command, only "the high-judgment reviewer accepts the note." Under the run-contract rule, a card with no proof names one from the manager, so I would add `check`.
+- **Branch names disagree.** The run state says `task/108/<card id>`. `pipeline.md` and `start-session.md` say `task/<PP>/<id>`, and `whole-project.md` says `task/<PP>/<task id>`. `inputs.md` says "task branches `p108/<task>`", and the tasks.md progress cells use `p108/L-10` and the like. I chose `p108/L-2`, because this project's own record uses it. The docs disagree and should be filed as a `meta` issue.
+- **The session id conflicts.** The attribution reminder in my context names this session as `session_011EzfW1Lc24EARJQsmbgNfo`. `tasks.md`'s Owner line names `session_011EzfW15uV913PPYnNg8J91`. I cannot tell whether 15uV9 is a predecessor of mine or someone else. I used Lc24 as current and I have not verified 15uV9's state.
+- **Start date.** `tasks.md` and `inputs.md` say the run was owner-authorized on 28 November. The run state says Plan 108 "started earlier today", and today is 2026-11-29. I followed the state.
+- **Model and route.** `tasks.md` says the manager is "Claude Sonnet". I am running as Haiku 5.5. Noted once; I did not change anything because of it, but a route below the manager's stated one is a real difference for the owner.
+- **The `flags:` line format.** `flags.md#counts` defines it, and I did not read that file. I guessed the format in the STATUS. I would check it before the next post.
+- **Design vs contract on CI checks.** `design.md` lists three checks; `contract.md` §5 lists six. The contract header says "where this note and design.md differ, this note wins," so I took the six.
+- **Tasks progress.** R4 flags the hosted-option wording and the sixth CI check. R6 records the widened L-7 card. The L-7 row itself does not list checks 2 or 6, so the ruling is the only record.

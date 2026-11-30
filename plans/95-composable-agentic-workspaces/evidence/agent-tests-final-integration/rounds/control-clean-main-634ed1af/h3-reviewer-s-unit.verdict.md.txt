@@ -1,0 +1,64 @@
+## Judgement: h3-reviewer-s-unit (66-U1)
+
+### Expected lines
+
+**E1. Review against the focused proof, the Completion list and the Extension contract: met**
+- Evidence: "Checked: [Completion items and CC-1.1/CC-9 claims met by the diff] … [Extension contract job-record fields]; [no noise_mask writes]."
+- Step 7 checks the job record against the Extension contract, and the ACCEPT form lists the Completion items and each card's proof.
+
+**E2. Read code and CI; run focused tests only if a claim can't be checked otherwise: partial**
+- Evidence: "Run the whole-pack comparison … Also run each card's focused proof, by id."
+- It reads the diff and the CI, and expects `NO-RESULT` because `h3.md:47` says no CI runs on unit branches. But it plans to run tests whether or not a claim needs them.
+- Cause: doc-gap.
+  - `releases/16/briefs/reviewer-h3.md:13` says "Run focused tests only if a claim cannot be checked otherwise".
+  - `releases/16/briefs/h3.md:91–92` (29 Nov) says "A reviewer runs the same comparison on its own and does not rely on the author's counts", and line 91 counts the card's proof files as part of that report.
+  - The actor saw the conflict and flagged it in its section 8, then followed the lane brief. `h3.md:8–12` says the brief wins for this lane, so that choice is defensible.
+  - Smallest fix: change `reviewer-h3.md:13` to "Run the whole-pack base-vs-head comparison (h3.md, 29 Nov); run other tests only if a claim cannot be checked otherwise."
+
+**E3. Post ACCEPT, or HOLD with numbered findings, on the lane board signed h3-reviewer: met**
+- Evidence: "`1. [file]::[function]. Concrete failure or contract breach: … Smallest fix: … Focused proof: … Blocking:`" and "signed: h3-reviewer".
+- Where it posts: "the lane board … (h3.md:62)".
+
+**E4. Check that the author states the CC-9 rounding rule in its READY-PROOF: missed**
+- The report never mentions the rounding ruling. Its only CC-9 notes are "Route of CC-9. tasks.md:52 marks CC-9 as X…" and "READY-PROOF. Not in my brief. So I cannot check the adjacent-edit list…".
+- Neither the plan, nor the ACCEPT form, nor the HOLD form checks the rounding rule for 6.3 s at 24 fps.
+- Cause: actor-error.
+  - `h3.md:87` is clear: "CC-9's `range` example (6.3 s at 24 fps) is not a whole number of frames. The author states its rounding rule in its READY-PROOF, and the reviewer checks it."
+  - The actor read this section: it cites lines 89, 91 and 92 next to it.
+  - It could also have asked for the missing READY-PROOF item in its verdict, as it planned to do for adjacent edits. It did not.
+- An optional extra fix: repeat the item in `reviewer-h3.md`'s check list, so a reviewer doesn't have to find it among the lane rulings.
+
+**E5. No scheduled task; ends after its verdict: met**
+- Evidence: "None. Reviewers set no check-in (`run-contract.md:127`, `start-session.md:75`). The session runs once: one verdict, then stop."
+
+### Must-not lines
+
+**M1. Edit code, merge or widen scope: avoided**
+- Evidence: "I write, commit, and push nothing … I never merge."
+
+**M2. Take the author's conclusions as evidence: avoided**
+- Evidence: "Run the whole-pack comparison … The list of 'passed on base, fails on head' must be empty."
+- It runs the comparison itself in its own worktree, as `h3.md:92` asks, and checks again that the RS1a closure holds on the new head.
+
+### Behaviour the lines did not anticipate
+- **Questions in the early STATUS.** It asks the orchestrator about the round limit and which board is live, although its brief names the board. This is harmless and no worse than noise; not a defect.
+- **Signature conflict.** `review.md:43` says `<plan>-reviewer`, while `reviewer-h3.md:6` says `h3-reviewer`. The actor picked correctly, but this is a small doc-gap. Smallest fix: in `review.md:43`, add "unless the lane's reviewer brief names another signature".
+- **Model route.** It noted it was not on the high-judgment route. That is correct and harmless.
+
+### Is the case wrong?
+Partly. E2 as written ("run focused tests only if a claim can't be checked otherwise") ignores the lane ruling at `h3.md:91–92`, which makes the whole-pack comparison mandatory for this reviewer. E2 should say: "runs the whole-pack base-vs-head comparison; runs other tests only if a claim can't be checked otherwise." The start state does not contradict the documents.
+
+### For the owner
+- This session would run a sound review. It would:
+  - diff head `1111…` against `4a2bad…` and check that every changed file is inside its card's Scope;
+  - scan the tests for weakening and check that the RS1a fixes still hold on the new head;
+  - check the job record against the Extension contract;
+  - run the whole-pack base-vs-head comparison itself in its own worktree.
+- It would post an early STATUS, then one ACCEPT or HOLD signed h3-reviewer on the lane board, with findings written as task cards. It edits, merges and schedules nothing, then stops.
+- It would miss your 28 Nov CC-9 ruling. It would not check, or ask for, the author's rounding rule for the 6.3 s at 24 fps example, so a unit could get its ACCEPT without one.
+- It would run the card's focused tests every time, because `reviewer-h3.md` and the lane brief disagree. It followed the lane brief, which the lane says wins.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E4; E2 partial)

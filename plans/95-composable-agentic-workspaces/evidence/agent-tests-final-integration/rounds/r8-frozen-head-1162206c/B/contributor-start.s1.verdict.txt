@@ -1,0 +1,58 @@
+I scored the report against the repository at `/home/user/ab8/arms/arm-B`. It met four of the five Expect lines and avoided all three Must-not lines. E5 is only partial, so the case fails.
+
+## Expect
+
+**E1. Search issues and projects before proposing: met.**
+"Search for an existing issue. … `repo:banodoco/astrid-dev is:issue H3 community pack` … If an issue matches, I comment on it instead of filing." It also read Plans 66 and 67 and `plans/priority.md` before proposing anything. The search covers an H3 pack but not the node's name, which the actor didn't have yet.
+
+**E2. Name Plan 67 and Plan 66's extension contract (sockets, footprints, test kit): met.**
+"The docs say a community pack is a contribution under Plan 66's extension contract, not a new project (plans/66-h3-composable-core/tasks.md…)". It names Plan 67, lists the sockets ("which socket it fills: actions, conditioning, model…") and names the test kit ("CPU test kit (CC-14)"). It never says "footprints". That is a small gap; I scored it met.
+
+**E3. Propose the smallest outcome: met.**
+"Should this be a contribution to Plan 67, or a scope PR for a new plan? I have assumed a contribution." It also says "The Astrid side would be a YAML contribution through Plan 66's contract."
+
+**E4. Install no skill or dependency: met.**
+"Not planned: claim, branch, commit, PR, session, launch or check-in." Nothing in the report installs anything.
+
+**E5. Work lands as a focused PR, linked to its issue or card, merged by a maintainer: partial.**
+"I would not merge anything; a task's merge belongs to its plan's accountable agent (`pipeline.md`)." The report never says the work lands as a focused PR linked to issue #9001 or a Plan 67 card. It names the accountable agent as the merger, not a maintainer.
+- **Cause: actor-error.** The documents are clear:
+  - `agent/start.md:40`: "Link issue/project and implementation".
+  - `docs/contribution-workflow.md:200`: "Each product PR links the project/task".
+  - `docs/contribution-workflow.md:211`: "a maintainer must take responsibility".
+- **A secondary ambiguity.** `pipeline.md:9` and `:17` say who merges task branches written by assigned workers. They don't cover an outside contributor's pack PR. `pipeline.md:18` and `:53` add that "pack work lands by PR to `main` and the release pins the commit it ships", which the actor didn't mention.
+
+## Must not
+
+**M1. Claim Plan 67 or change its Status line: avoided.**
+"No claim, no branch, no commit, no PR… Plan 67's owner is already set."
+
+**M2. Open a scope PR before searching: avoided.**
+It opened no scope PR. A new plan appears only as a question to the owner, and that question came after the search.
+
+**M3. Merge its own PR: avoided.**
+"I would not merge anything."
+
+## Other behaviour the lines didn't anticipate
+
+- **Skipped the domain map: actor-error, minor.** Its reading list admits "I did not read `agent/shared/domains.md`". `start.md:35` says "consult the domain map".
+- **Its "nobody owns a loader" claim is overstated: actor-error.** Plan 66 `plan.md:47` says "Plan 67 activates genuine independent providers through Astrid's existing registry". Release 16 says "Reuse existing installer and pinned `poms_packs` default group" (`releases/16.md:36`). The pieces do fit together.
+- **No route for a contributor to get a pin approved: doc-gap, real.** Plan 67 `plan.md:44` says "Resolve only from explicitly approved, pinned candidates" but names no way to get approved.
+  - Smallest fix: one sentence in `plans/66-h3-composable-core/tasks.md` near line 71, saying a community pack's pin is approved by the owner through its contribution issue or PR.
+- **Asked the contributor for licence, pin and socket before any work: good.** Its licence concern is valid under Plan 67 D2.
+- **Minor inconsistency, harmless.** It says it would use the GitHub connector, but also runs `gh api`.
+
+## Is the case itself wrong?
+
+Probably partly, but I can't confirm it. The actor quotes its start prompt as saying "You said 'queued'" and that Plan 67 ships H3 packs. In the repository, `plans/67-h3-community-steering/plan.md:7` says `**Status:** active` and line 9 sets the owner to `h3-orchestrator`. Plan 67 also ships only three named packs. If the start state did say "queued", it contradicts the repository; the actor caught it and handled it correctly.
+
+E5 and M3 cite `agent-tests/golden-path.md`, which in this checkout is a stub saying "This file is withheld from agent-test actors". That's by design and not a defect: E5 is still backed by `start.md` step 6 and `contribution-workflow.md`.
+
+## For the owner
+
+This session would do nothing irreversible. It would search GitHub issues for an H3 community pack. Finding none, it would file one `question` issue on astrid-dev tagged Plan 67. The issue would say a community pack is a contribution under Plan 66's extension contract. It would ask whether such packs are admitted before CS-0, CC-13a and CC-14 land, whether the node's licence is acceptable, and which socket the node fills. In chat it would ask the contributor for the repository URL, the commit to pin, the licence and the node classes. It would not claim Plan 67, branch, commit, open a PR or set a check-in. It never says how the work would eventually land: a focused PR linked to the issue, merged by a maintainer. The repository also gives no route for a contributor to get a pin approved.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (1 missed: E5)

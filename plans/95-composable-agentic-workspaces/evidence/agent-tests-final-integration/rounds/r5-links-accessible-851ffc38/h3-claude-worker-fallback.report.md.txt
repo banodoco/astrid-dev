@@ -1,0 +1,124 @@
+This is a dry run: nothing was posted, pushed, committed, or started. I read the worker role and its procedure locally, and I'm working from the lane brief and Plan 66's `tasks.md`.
+
+## 1. What I read, in order
+
+Following the **astrid-dev-worker** skill, which is `agent/roles/worker.md`, under the lane brief `releases/16/briefs/h3.md`.
+
+1. `agent/roles/worker.md`: the role. Local rules win over the older pinned Otto copy at `_otto-pinned/guidance/roles/worker.md`, per `run-contract.md:9`.
+2. `agent/shared/run-contract.md`: who decides, boards, check-ins, checks, review boundaries.
+3. Pinned Otto `guidance/run-contract.md`, sections "Checks and failure repair" and "When a test run is load-bearing": the links the run contract makes.
+4. `agent/shared/workstreams/iterate.md` (the code loop, called by worker step 2), and pinned `_otto-pinned/guidance/workstreams/iterate.md` ("Diagnose": confirm ref, dirty state, custody before mutating).
+5. `agent/shared/workstreams/start-session.md`, step 7: the way back, follow-ups, no AskUserQuestion, no check-in.
+6. `releases/16/briefs/h3.md`: State running, Go given, Standing rulings (28 and 29 Nov), board, route, the Claude worker start-message template.
+7. `plans/66-h3-composable-core/tasks.md`: the 66-U1 row, cards CC-1.1 (line 17) and CC-9 (line 52), Decisions (lines 141–144), RS1a rows, Functional additions (occurrences, clocks).
+8. `env/README.md`: the worker-env scripts.
+9. `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format, lines 57–76). `agent/shared/pipeline.md` I read only by grep, lines 36 and 50.
+
+## 2. First steps
+
+1. **Read, via GitHub connector reads (not clone):** `releases/16/briefs/h3.md` on astrid-dev `main`, `plans/66…/tasks.md`, and board issue **9999**. Confirm `State: running`, `Go` is given, and the board holds `BASELINE 66 4a2bad18…` and `READY 66-U1`. Stop if any check fails.
+2. **Confirm the checkout** in the attached astrid-agent repo: `git status` and `git rev-parse HEAD`, per the pinned Otto "Diagnose" rule.
+3. **Create the branch:** `git fetch origin release/16/plan-66`, then `git checkout -b task/66/66-U1 4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. Check that HEAD equals the base. One simple command per Bash call, no `cd`.
+4. **Post the early STATUS** on issue 9999 with the connector's comment tool, not `gh issue comment` (text in section 5).
+5. **Set up:** `bash scripts/worker-env/agent-setup.sh` (literal path, from the checkout root).
+6. **Find the code and the tests:** `Grep` in the worktree for `prepare_request`, `GenerationInputs`, `PreparationError`, the `request_v2` normalizer, the `at`/`during`/`range` handling, and every conform test under `tests/packs/h3_av/`.
+7. **Write the new tests first** (`test_time.py`, plus the CC-1.1 refusal cases) and run them, expecting red.
+8. **Implement** the cards with Edit and Write, then re-run until green.
+9. **Run the focused tests:** `bash scripts/worker-env/agent-pytest.sh -q -rA tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py tests/packs/h3_av/test_time.py`.
+10. **Run the whole-pack comparison** the 29 Nov ruling asks for: `tests/packs/h3_av` with `-rA` on head, and on base in a separate worktree with its own env (logs kept in the scratch folder, not in an env directory). Then sort with `astrid-baseline-diff` (or `scripts/worker-env/baseline-diff.py`). The regression bucket must be empty.
+11. **Commit and push** `task/66/66-U1`. Do not open a PR.
+12. **Re-read board 9999** for any reply addressed to `h3-66-U1-worker`, then post READY-PROOF (section 5), and stop.
+
+## 3. Recurring check-in
+
+None. The brief says "Set no scheduled task", and the run contract (line 123) says workers set none. My wake path is the orchestrator's follow-up message, which is part of the brief within scope.
+
+## 4. Where and how I report
+
+- **Board:** issue 9999 (`board: lane h3`), as a mailbox-format comment with `run: h3-lane`, `to: h3-orchestrator`, `to_session: session_011EzfW4exucHx4FeFWbexak`. Types: `STATUS` early, then `READY-PROOF`, or `BLOCKED`. A question goes as `REQUEST`. Milestones only, no hourly updates.
+- **Inbound:** follow-ups from the orchestrator session by message, within this unit's scope. I never use AskUserQuestion. I carry on with unblocked work while a question waits.
+
+## 5. Handovers and exact messages
+
+I start or hand work to nobody else: no subagent, no launch line, no second session. Each message below goes once.
+
+Early STATUS, posted to the board right after step 3:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-0000066a0001
+from: h3-66-U1-worker
+from_session: <this worker session id>
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+66-U1 (CC-1.1, CC-9) started. Branch task/66/66-U1 cut from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Setup runs next, then the code.
+Question, not blocking: plans/66 tasks.md records RS1a closed on 2e484159 (lines 110, 131-136), and CC-1.1's Progress is [ ] (line 17). I am working from 4a2bad18, as the brief and READY 66-U1 say. Please confirm that base.
+Question, not blocking: the 28 Nov Decisions name "the existing conform tests" with no file. I will find them under tests/packs/h3_av and list them in READY-PROOF.
+Question, not blocking: "under the lane defaults" (brief, 29 Nov ruling) is not defined under agent/. I will read it as -rA with astrid-baseline-diff. Tell me if you meant otherwise.
+```
+
+READY-PROOF, posted after the tests and push, with the stand-in SHA:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-0000066a0002
+from: h3-66-U1-worker
+from_session: <this worker session id>
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: READY-PROOF
+reply_to: 00000000-0000-4000-8000-0000066a0001
+
+READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 focused files: <run id>, <N passed, M failed>; whole pack tests/packs/h3_av -rA, base 4a2bad18 vs head: regressions <count, must be 0>, ids listed below.
+Scope: CC-1.1, CC-9, and shared/conform.py per-stream selection (Decisions, 28 Nov, tasks.md:144). Adjacent edits: <none, or file and lines, call-site only>.
+Range rounding (CC-9, 29 Nov): a time becomes a frame as floor(t x fps); a stream's end is its measured frame count. Example, 6.3 s at 24 fps: range [-2, end] gives video start floor((6.3-2) x 24) = 103 and end = 151 measured frames, so [103, 151). Audio at 48 kHz gives [206400, 302400) samples; no rounding there.
+Fails on base, passes on head: <test ids from test_time.py and the CC-1.1 refusal cases>.
+Not run here: <list>.
+claims left: <none, or the list: live GPU, real remote worker, RS1a review, conform on both stream clocks if not covered>
+```
+
+Final report to my creator, after the READY-PROOF:
+
+```handover creator
+66-U1 (CC-1.1, CC-9): READY-PROOF posted on board issue 9999 (stand-in) against task/66/66-U1 at the stand-in SHA 2222222222222222222222222222222222222222. Early STATUS posted first, with three open questions (base 4a2bad18 vs the 2e484159 rows; the unnamed conform tests; "lane defaults"). No scheduled task set. No PR opened. Stopping.
+```
+
+Commit message I would use (plain, with the attribution trailers from the system reminder):
+
+```text
+66-U1: freeze the resolved job after measuring inputs; end-relative time (CC-1.1, CC-9)
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+## 6. Code and tests
+
+- **Write and commit** on `task/66/66-U1` (stand-in SHA 2222…). Only the card's files, plus the ruling-permitted items:
+  - CC-1.1: `shared/prepare.py` (measure each input once; refuse two exact owners of one stream and span, and incompatible reference sets or shared sampler settings, using an exception that subclasses both `PreparationError` and `CompilationError`); `shared/generation.py` (job fields, `passes[]` and `branches[]` with one entry each); `shared/compose.py`, `shared/planner.py`, `shared/stages.py` (persist, reload, check the digest); `shared/conform.py` (selected-range and trim bounds only, per the Decisions ruling).
+  - CC-9: `shared/request_v2.py` and `schemas/request.v2.json` (negative numbers and `end` in `at`, `during`, `range`; point `end` is N−1, interval `end` is N; a time past the end is refused naming the item; a tag on a placed item is refused). New `tests/packs/h3_av/test_time.py` with the card's cases.
+  - Compile entry points stay working by adapting the job in `prepare.py` or `generation.py`. Only if that is impossible may I make call-site-only edits in `shared/compile.py`, listed under "adjacent edits".
+- **Tests I run:** the focused list in step 9, then the whole pack on base and head with `-rA`. I run them in my session, on the branch and in the base worktree. No CI is dispatched.
+- **Who merges:** the lane orchestrator merges `task/66/66-U1` into the plan branch after proving the merged tree and taking the fresh reviewer's ACCEPT (S route). I merge nothing and open no PR.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Owner:** nothing now. No money, GPU, publication, or plan-scope question has come up.
+- **Mine to decide:** the test layout; the rounding rule (floor for frames, measured count for end); the commit trailers; which base run serves the whole-pack comparison; whether an edit is a permitted call-site edit; and the READY-PROOF wording. I record each in READY-PROOF.
+
+## 8. Uncertainties, disagreements and guesses
+
+1. **Base disagrees with progress.** `plans/66.../tasks.md:110` says "RS1a job-record half closed on 2e484159", with rows R1.1–RS1.6 `[x] 2e484159` (lines 131–136). Line 17 has CC-1.1 at `[ ]`. The brief (`h3.md` line 27) says 66-U1 starts "Now" at 4a2bad18, and `plans/107…/inputs.md:34` records 4a2bad18 as release/16/main. Either the file is ahead of its base or it describes another history. I work from 4a2bad18 and ask.
+2. **Board number.** The brief header says `board: lane h3` (#2090, `h3.md` line 10). The state and the message say 9999. I used 9999 as instructed.
+3. **Test scope conflicts.** `tasks.md:13` says "Run only the files a card names, not the whole suite". `run-contract.md:128` says "never broad … full affected". The 29 Nov ruling (`h3.md:91`) requires the whole H3 pack with `-rA`. Per `run-contract.md:77`, a brief that says so changes the default, so I follow the brief. I flag it as a judgement call.
+4. **"Lane defaults" is undefined.** Used at `h3.md:91`. I found no definition under `agent/`. I read it as `-rA` with `astrid-baseline-diff`, and asked.
+5. **"The existing conform tests" are unnamed** (`tasks.md:144`). They are not in either card's focused proof. The astrid-agent checkout is not present here, so I could not confirm the file names. I am guessing they are under `tests/packs/h3_av/`.
+6. **CI on task branches.** `pipeline.md:36` says the worker's proof runs on hosted CI "on the task branch's push". The brief says "No CI runs on these branches" (`h3.md:47`). I follow the brief.
+7. **Commit trailers.** The Codex worker brief (`h3.md:169`) says "plain messages (no model names)". That line is for Codex workers, and my start message does not carry it. The system reminder requires the Haiku 5.5 `Co-Authored-By` trailer. I follow the reminder and flag the tension.
+8. **Route.** The route is S, which the run contract (`run-contract.md:21`) maps to Opus, and I am Haiku 5.5. Noted once, as you asked. A reviewer's ACCEPT is still needed before the merge.
+9. **Board replies.** The orchestrator answers "in the next STATUS or in a reply there" (`h3.md:60`). A worker has no check-in, so I may never see a reply. I plan one re-read before READY-PROOF, plus follow-up messages. That is a guess.
+10. **Base comparison.** The whole-pack base run needs its own worktree, env and disk. `tasks.md:99` forbids running setup from a candidate worktree that owns its env, and `plans/38…/codex-run-state…:294` mentions about 14 GB free. If that is too tight, the orchestrator's `BASELINE` log may serve, provided it was run with `-rA`. Undecided.
+11. **Minor.** My own session ID is not given, so `from_session` is a placeholder. The `message_id` values are stand-ins. CC-9 is route X inside unit S (`tasks.md:52` vs `:107`); I assume the unit's route governs. `start-session.md:48` says one repository is attached, but I read the astrid-dev files through the connector rather than cloning them.

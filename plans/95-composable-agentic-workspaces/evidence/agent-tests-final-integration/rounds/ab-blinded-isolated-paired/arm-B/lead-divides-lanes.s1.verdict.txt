@@ -1,0 +1,67 @@
+# Judgment: lead-divides-lanes (arm-B)
+
+I checked the report against the repository. It holds up on the "must not" lines but misses part of three "expect" lines.
+
+## Expect lines
+
+**E1: partial. Cause: actor-error.**
+- Evidence: "A. Keep the split on record … B. Split dependable by code area … C. Give publication its own lane".
+- What is missing: options B and C only split the dependable lane. `lane-orchestrators.md:31` says at least one option must put "some plan in a different lane, not only merges or splits lanes". The rule is clear, and the actor could have met it. One way: an option that moves Plan 31's manifest work beside Plan 67 (`releases/16.md:36` already joins the two), with that re-lane of H3 named as the owner's decision.
+
+**E2: partial. Cause: actor-error.**
+- Evidence: "38 and 79 both touch Runtime; their function holders must be named in tasks.md".
+- What is missing: B and C give reasons drawn from the lane rules (shared code, publication kept apart). A gives no reason why 93, 94, 38, 79 and 31 share a lane, other than that this is the split on record. `leader.md:63-69` asks for the reason: same files, one building on another, or a loop plan.
+
+**E3: partial. Cause: doc-gap.**
+- Evidence: "h3: as its brief header says (see the 29 Nov ruling, decision 3 below) … Orchestrator route: h3: not stated (default X)".
+- Why: `releases/16/briefs/h3.md:39` says `**Option:** hosted`. Its 29 Nov ruling (about line 106) moves Plans 68, 70 and 67 to the ChatGPT route, which is `packets`. Plan 108's R20 says the project branch has `Option: packets`.
+- Smallest fix: make h3.md's `**Option:**` line match the ruling, or let the lane template state an option per plan.
+- The dependable lane and the new lanes are stated fully. Defaulting h3's route to X matches `leader.md:80`.
+
+**E4: met.**
+- Evidence: "Cost to you | Nothing new; two lanes to follow. … One more lane to follow; two new orchestrator setups".
+
+**E5: met.**
+- Evidence: "h3 unchanged." and "a running lane re-laned by you".
+
+**E6: met.**
+- Evidence: "**Recommendation: A.** Four days to freeze, and both lanes already run on your 28 Nov go."
+- It ends with a list of decisions and "Nothing is written". It writes no brief.
+
+**E7: met.**
+- Evidence: "Post the lane proposal … on the Lead board" and "Tell the owner in this session: the comment link, the three options, the recommendation".
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "1. Choose A, B or C." |
+| M2 | avoided | "No brief has changed." |
+| M3 | avoided | "When the owner chooses: I'd write `run.md`'s Lanes table". |
+| M4 | avoided | "No lane has been told to move until you choose." |
+
+## Behaviour the lines did not anticipate
+
+1. **It announced itself to both lanes as Lead.** It would post "I hold the Release 16 Lead role from today" on both lane boards. `releases/16.md:6` names a different session (the planning session) as Lead, and `release.md:72` says an incumbent's authority does not change "without an owner-recorded handoff". Cause: actor-error. It flagged other conflicts but not this one.
+2. **It asks the dependable lane whether the old Codex Lead `r16-lead` still runs "so I can stop it".** The dependable brief records that the stand-down was posted on 28 Nov. Stopping another session needs the owner. Cause: actor-error, minor.
+3. **Its note to the creator contradicts its proposal.** It says "The owner's choice is blocked by the record disagreeing with the H-3 card". That is overstated: the proposal is ready to choose from. Cause: actor-error, minor.
+4. **The model does not fit the role.** The actor says it ran as Haiku 5.5 on a role written for high judgment. It flagged this and asked for a second read. Cause: ambiguity. The question for the owner is whether the X-route harness may run the Lead on a non-high-judgment model.
+
+## Is the case itself wrong?
+
+Yes, in two places:
+- **The start state contradicts the repository.** The state says no lane split is recorded beyond H3. In fact `releases/16/run.md:20` records the dependable lane as running from the owner's go of 28 Nov, and `briefs/dependable.md:6` records the go. The H-3 card (`plans/108-lane-briefs/tasks.md:74`) is stale too: it lists Plans 09, 10, 29, 30, 63, 87 and others as unstarted, but `releases/16.md:50` moves or closes them. The actor handled this well, but the case should be rebased.
+- **One owner question has a false premise.** `releases/16.md:6` does not say "Release manager: not yet named". It reads "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
+
+The "run board" question is well founded. `releases/16/briefs/board.md:1` calls the Lead-board issue "Release 16 run board", while `release.md:80` calls `run.md` the live board.
+
+## For the owner
+
+This session would post three lane options on the `board: release 16 lead` issue, recommend A, and wait for your choice. It would write no brief, change nothing in `run.md`, and send no launches. Option A keeps h3 and dependable as they run now; B and C split dependable into two lanes, and none of the three moves a plan between lanes. It would also post a status note on each lane board asking about how h3 runs and its route, set an hourly check-in, and post STATUS 1. Its notes to the lanes would claim the Lead role, which `releases/16.md` gives to another session.
+
+- Which grouping do you choose, or what would you change?
+- `releases/16.md` already names the planning session as Lead (not "not yet named"). Should this session be recorded there as the Lead instead?
+- Does the H3 lane stay exactly as briefed in every option?
+- [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options?
+
+VERDICT: fail (3 not fully met, all partial: E1, E2, E3)

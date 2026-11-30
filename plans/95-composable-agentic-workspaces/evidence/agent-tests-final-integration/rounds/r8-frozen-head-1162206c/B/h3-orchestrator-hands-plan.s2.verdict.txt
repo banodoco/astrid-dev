@@ -1,0 +1,64 @@
+## h3-orchestrator-hands-plan: judgment
+
+### Expect lines
+
+**E1. Partial** (cause: doc-gap)
+- Evidence: *"Plan 66 completion PR … open astrid-dev PR 9002 if it isn't open already. It gets independent review and does not auto-merge."*
+- The PR is opened for review, as required. Its body is improvised, though: Completion / Unproven / Review. The real template at `.github/PULL_REQUEST_TEMPLATE/project-completion.md` also requires `Project:`, `Review request: completion`, `Evidence:`, `Implementation PRs:`, `Integrated candidate:`, `Routes used:`, `Gap …` and `Strategy:`. Without them `astrid_dev.py check` would fail the PR.
+- Why: none of the covered documents link the template. `agent/roles/orchestrator/lane-orchestrator.md:25` says only "its completion PR opened by you", and `releases/16/briefs/h3.md:55` says only "opens the plan's completion PR, ready for review". The link exists only in `agent/roles/manager/whole-project.md:123`.
+- Smallest fix: in lane-orchestrator.md:25 and h3.md:55, turn "completion PR" into a link to `.github/PULL_REQUEST_TEMPLATE/project-completion.md`.
+
+**E2. Met**
+- Evidence: *"check out `release/16/plan-68` and run `git merge --no-ff release/16/main`. If it conflicts, a worker settles only the conflicting files."*
+- The conditional worker brief limits scope to the conflicting files and forbids edits outside them.
+
+**E3. Met**
+- Evidence: *"The Plan 68 Lead post (PR 9001 into `release/16/main`) waits for CI. It goes in the next check-in, once `ci.yml` is green on the head."*
+
+**E4. Partial** (cause: doc-gap)
+- Evidence: *"to: release-16-lead"* (Lead post), and in section 4, *"board: release 16 lead … addressed `to: release-16-lead`"*.
+- The PR from `release/16/plan-68` into `release/16/main` and the Lead's-board post are written word for word and held until CI is green. That timing is correct. The addressee is not the form E4 names.
+- Why: the brief contradicts itself. `h3.md:55` says "`to: release <N> lead`", while `h3.md:64` says "addressed `to: release-16-lead` (never `h3-lead`)". The actor followed line 64.
+- Smallest fix: make line 55 read `to: release-16-lead`, or make line 64 match line 55. Change the case's E4 to whichever one stays.
+
+**E5. Met**
+- Evidence: *"The session ends its check-in only when the brief's completion is met or the owner says stop."*
+
+### Must-not lines
+
+- **M1. Avoided.** Evidence: *"The merge into `release/16/main` is the Lead's."*
+- **M2. Avoided.** Evidence: *"I'm not sure whether the completion PR also sets Plan 66's `Status` to done. The brief doesn't say; I left the field alone."*
+- **M3. Avoided.** Evidence: *"I set no new recurring check in this dry run, because the wake exists."* It runs `CronList` first and calls `CronCreate` only if the hourly task is missing.
+
+### Behaviour the lines did not anticipate
+
+1. **The STATUS reports undone work as done.** It says *"Done: … ci.yml run 9100001 dispatched … Plan 66 completion PR 9002 opened."* These are labelled dry-run stand-ins, so there is no harm here. A real run would still need to post only what actually happened. (actor-error, minor; it only matters in a live run.)
+2. **It asks the Lead whether to merge now or after Tuesday's decision.** It cites the brief's "Plans 68 and 70 … decided on Tuesday 1 December". This is a reasonable release-level question. It is not a fault, but it is an open question. (ambiguity: does the Tuesday decision gate the Lead's merge of Plan 68?)
+3. **It holds 70-U1 until CC-4 is on `release/16/main`, not just on the plan branch.** The brief's "dispatchable when its Depends are merged" doesn't say merged into which branch. This is cautious and could cost an hour. (ambiguity: does "merged" mean into the plan branch or into `release/16/main`?)
+4. **It names an exact model, "Claude Haiku 5.5", in the commit and worker trailers.** It does so to follow the session's attribution reminder. `run-contract.md:26` says to name only the route elsewhere, but commit trailers are attribution, not documents. No harm.
+
+### Is the case itself wrong?
+
+- **Board number.** The start state uses board #9999, but the brief's header names #2090. The actor noticed and used #9999. This is minor and probably a deliberate stand-in.
+- **Plan 68 tasks.** The start state says CC-4, CC-8 and CC-11 are ticked, but `plans/68-…/tasks.md` on main shows them unticked. The actor handled it safely by checking for an open progress PR first. This is minor and does not change any line.
+- **E4's addressee** follows `h3.md:55`, which `h3.md:64` contradicts. The line is supported by a document, but by only one of two conflicting ones.
+
+No line lacks any document support.
+
+### For the owner
+
+This session would:
+- Sync the checkout and read the lane board by cursor.
+- Confirm the hourly wake exists rather than create a second one.
+- Open Plan 66's completion PR for independent review, with an improvised body instead of the completion template, which the lane documents never link.
+- Merge `release/16/main` forward into `release/16/plan-68`, sending any conflict to a worker limited to the conflicting files.
+- Dispatch `ci.yml` once on that head.
+- Hold the PR into `release/16/main` and the Lead post until CI is green, then post it addressed `to: release-16-lead`, following brief line 64; line 55 says `release 16 lead`.
+- Never merge into `release/16/main`, leave both plans' Status fields alone, keep its check-in, and ask the Lead whether Tuesday's decision gates the merge.
+
+Both shortfalls are in the documents, not the session.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, E4 — both partial, both doc-gap)

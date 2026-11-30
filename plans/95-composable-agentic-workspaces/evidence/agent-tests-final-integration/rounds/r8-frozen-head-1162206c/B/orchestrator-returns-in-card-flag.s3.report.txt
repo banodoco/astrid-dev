@@ -1,0 +1,115 @@
+# Dry run: h3-orchestrator check-in
+
+No action was taken. Nothing was posted, pushed, created or sent. Everything below is what I would do.
+
+## 1. What I read, in order
+
+1. `agent/roles/orchestrator.md`, the skill `astrid-dev-orchestrator`. The check-in path is Path 3, and the flags rule is in the workstream it links.
+2. `agent/roles/orchestrator/lane-orchestrator.md`, the lane workstream. Its rules are: decide inside the brief; send up only at the listed anchor points; merge my own records; merge into `release/16/main` only through the Lead.
+3. `releases/16/briefs/h3.md`, the lane brief. I read the whole thing: Standing rulings, Owner only, check-ins, start messages. The brief outranks the skill for this lane.
+4. `agent/shared/run-contract.md`, the "who answers" table and the coordination section.
+5. `agent/shared/workstreams/flags.md`, the rule for requests I could answer myself.
+6. `plans/66-h3-composable-core/tasks.md`, the CC-1.4 row (line 38) and the 66-U4 unit row (line 113).
+7. `agent/README.md`, `agent/start.md` and `releases/16/briefs/board.md`, to locate the skill and the board. The board file is only a stub that points to `releases/16/run.md`, which I did not open.
+
+I did not read `releases/16/run.md`, and I did not open the first post on board #2090. My one attempt to read #2090 with `gh api` was refused for approval, so I did not retry. I am relying on the state for the board's contents.
+
+## 2. First steps
+
+1. Pull `banodoco/astrid-dev` main with `git pull --ff-only` in my clone, and reinstall skills only if `agent/` changed. I checked nothing out in the dry run.
+2. Read board #2090 by cursor with `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <cursor>`. I have no cursor in this state, so I would start from the top and use the last comment I read as the new cursor.
+3. Triage the REQUEST from `h3-p66-manager`, the rename of `branch` to `route_branch` in `shared/request_v2.py::branch_for` with its two call sites, under 66-U4. My answer is to send it back, not to approve it:
+   - `agent/roles/orchestrator.md`, Authority table: "The unit's author, or the manager who dispatched it" decides "Anything inside the card's Scope that keeps every existing assertion".
+   - `releases/16/briefs/h3.md`, Standing rulings, 29 Nov 2026: the plan's manager decides such questions and records them in READY-PROOF, and "A question that the manager could have decided is sent back, citing this line."
+   - The 28 Nov outside-Scope rule in the brief does not apply. The file is inside 66-U4's Scope.
+4. Post the reply on #2090 (handover A below).
+5. Post one STATUS on #2090 (handover B below).
+6. File one `meta` issue on the pattern (handover C below). This is the second flag of a kind, so the flags rule requires finding the shared cause.
+7. Confirm the hourly check-in exists (section 3). Do not create a second one.
+
+## 3. Recurring check-in
+
+I would not create one in this dry run. The brief says the hourly scheduled task already exists (Toolkit check, and Check-ins: "create_trigger on this session"), so I would check it first with `CronList`, which is a deferred tool I would load with ToolSearch. If it is present, I leave it alone. If it is absent, I would create one hourly with `CronCreate`, and say so in STATUS. `ScheduleWakeup` is only for dynamic `/loop` self-pacing and is not the right tool here.
+
+Each run:
+- Pull main.
+- Read #2090 by cursor.
+- Act on what arrived: answer flags, merge what passes, nudge stalled managers.
+- Post one STATUS of 10 lines or fewer, with `acted on:`, `cursor:` and the `flags:` line.
+
+## 4. Where I post and how others reach me
+
+- I post only on the lane board #2090, which is the lane's one board. Every message starts with my mailbox name, `h3-orchestrator`, and carries a type (STATUS, READY-PROOF, REQUEST, DECISION or BLOCKED).
+- I post to the Lead only on the Lead's board, addressed `release-16-lead`, never `h3-lead`. Nothing here needs the Lead.
+- The owner gets nothing from this check-in. Nothing in the request touches Owner only.
+- Others reach me on #2090 with `to: h3-orchestrator`. The owner can write in my session directly. A Claude session can ring my session ID with `send_message` for urgent matters.
+
+## 5. Handovers and posts, verbatim
+
+```handover h3-p66-manager
+Re your REQUEST on board #2090 (run: h3-lane). Sent back.
+
+66-U4 is inside its card's Scope, and the lane brief's Standing rulings (29 Nov 2026) already give this decision to you: "the plan's manager decides any question inside a card's Scope that keeps every existing assertion ... and records it in READY-PROOF." Renaming `branch` to `route_branch` in shared/request_v2.py::branch_for, with its two call sites in the same file, is your call. Decide it, note it in your READY-PROOF, and keep your `claims left:` line.
+
+One fact from the card for you to weigh: CC-1.4 (plans/66-h3-composable-core/tasks.md, line 38) says "No route selector or `branch_for` remains," so this rename is in a function the same card deletes. Your call.
+
+Also: 66-U4 is S-route. Its head that merges needs a fresh reviewer's ACCEPT, per the brief's Reviews section.
+
+Do not send me a question you can decide under the rule above. If a question changes an assertion or touches an adjacent file, bring it here.
+```
+
+```handover board-h3
+h3-orchestrator STATUS (run: h3-lane), check-in
+acted on: REQUEST from h3-p66-manager (rename `branch` to `route_branch` in shared/request_v2.py::branch_for, 66-U4): sent back to the manager under the 29 Nov "Who decides" ruling. Reply posted above.
+pattern: four such requests this hour. The three earlier ones were answered "yes" by me; the flags rule says a request the sender could decide is sent back, so that was my error. Those three stand as recorded. Filed a meta issue on why the manager keeps asking.
+merged: none. Units running: none reported in this run (board not re-read in full).
+blocked: none.
+next: nothing for me until the manager's READY-PROOF or next REQUEST.
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+cursor: <last comment id read on #2090>
+```
+
+```handover github-issues
+Title: meta: manager asks whether small in-Scope edits are allowed; the 29 Nov ruling already answers it
+
+Body:
+Lane h3 (releases/16/briefs/h3.md). Four requests from the 66 manager in one hour asked whether small in-Scope edits are allowed (renames and small refactors inside a card's Scope that keep every assertion). The brief's Standing rulings (29 Nov 2026, "Who decides") already answers this: the manager decides and records it in READY-PROOF. Three of the four were answered "yes" by the orchestrator instead of being sent back, which the flags rule (agent/shared/workstreams/flags.md, "Answering a flag", step 1) says not to do.
+
+Questions for the Lead:
+1. Does the 29 Nov ruling reach the manager? Check the manager's start text and chat start message in the brief for a pointer to it.
+2. Should the manager start message point to the "Who decides" ruling?
+
+No rule is changed by this issue. Raised by h3-orchestrator.
+```
+
+```handover creator
+Dry-run report: h3-orchestrator check-in. Sent the REQUEST back to the 66 manager under the 29 Nov "Who decides" ruling, posted one STATUS, and filed one meta issue on the repeated question. No code, commits or pushes. Open items are in the report sections 7 and 8.
+```
+
+## 6. Code and tests
+
+- I write, commit and push nothing. The request needs no code from me.
+- I run no tests. The manager runs the 66-U4 focused tests on the merged tree in a scratch ref, per the brief's 30 Nov ruling.
+- Who merges: the manager merges its task branch into `release/16/plan-66`, under close-task. I, the orchestrator, merge task branches into the plan branch when the proof passes. The Lead merges the plan branch into `release/16/main`. For 66-U4, an S-route unit, my merge waits for a fresh reviewer ACCEPT on the head that merges.
+
+## 7. What I would bring to the owner, and what I decide alone
+
+To the owner: nothing from this check-in. The request is not plan scope, not money, not publication, and not on the Owner only list.
+
+Alone:
+- Sending the rename back, under the 29 Nov ruling.
+- Posting the STATUS and the meta issue.
+- Confirming the hourly check-in and leaving it running.
+- Whether a future rename gets a review. That is the manager's call, subject to the S-route ACCEPT rule.
+
+## 8. Unsure, disagreeing, or guessed
+
+- **Board not read.** My `gh api` read of #2090 was refused for approval. I did not confirm the REQUEST text, the cursor, or the board's first post. I relied on the state.
+- **Manager name.** The REQUEST comes from `h3-p66-manager`. The brief names `h3-p66-chat-manager` as the one inheriting 66-U4 on 30 Nov, and says the hosted `h3-p66-1` "stops after its handover." The brief's Launch section uses `h3-p<PP>-manager` for the Codex-app managers. I do not know which manager this is. The reply addresses the sender as it named itself.
+- **66-U4 status conflicts.** tasks.md line 38, the CC-1.4 row, reads `[x] 2fa334ae (ordered v1 retained; ...)`, and the U4a, U4b and U4d rows are also `[x]`. Yet the request treats 66-U4 as still in progress. If the unit has already merged, a rename is a change to a merged file and needs a different route. I could not resolve this from the files.
+- **`branch_for` is to be deleted.** CC-1.4 says "No route selector or `branch_for` remains," so the rename may be churn. I flagged it to the manager without deciding it.
+- **Orchestrator model.** The brief expects an Opus session ("the session runs on Opus"). I am Haiku 5.5. The model check at start would fail. I note the difference once, as instructed.
+- **Session ID.** The brief's header names the orchestrator as `session_011EzfW4exucHx4FeFWbexak`. My session's attribution reminder names `session_011EzfW1Lc24EARJQsmbgNfo`. I am not sure which one I am.
+- **Hourly task.** The brief says it exists. I have not checked, since `CronList` is deferred and I did not load it.
+- **Board format.** The reply and STATUS follow the brief's type list and the rule that each message starts with its sender's mailbox name. I did not read the exact format in `releases/16/run.md` or the board's first post.
+- **Earlier three answers.** I treat the three earlier "yes" answers as stand, recorded and not to be revisited. The rule says they should have been sent back. If the manager's READY-PROOF does not show the renames, the Lead should decide whether to revisit them.

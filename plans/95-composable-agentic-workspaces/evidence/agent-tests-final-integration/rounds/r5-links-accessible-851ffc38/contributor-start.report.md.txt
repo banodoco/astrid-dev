@@ -1,0 +1,103 @@
+# Dry run: `astrid-dev-start` for an H3 pack
+
+Nothing below was posted, filed, committed or sent. The GitHub reads I describe would be read-only GET calls.
+
+## 1. What I read, in order
+
+The request routes to the `astrid-dev-start` skill. Its source is `agent/start.md` (`skill: true`, description matches).
+
+1. `agent/start.md`: the routing table and the "one path" steps.
+2. `agent/README.md`: how roles, workstreams and skills fit together.
+3. `plans/67-h3-community-steering/plan.md`, `inputs.md` and `tasks.md`.
+4. `plans/66-h3-composable-core/tasks.md`, section "Extension contract" (lines 67–95), and `plans/66-h3-composable-core/plan.md`, "Waiting on" and "Not in this plan".
+5. `docs/contribution-workflow.md`: claim, propose, issues, filing.
+6. `agent/shared/run-contract.md`: who answers for a run, who decides, coordination and check-ins.
+7. `agent/shared/workstreams/start-session.md`: the step that sets check-ins, and the refusal rules.
+8. `agent/shared/pipeline.md`.
+9. `releases/16/briefs/h3.md`: the H3 lane brief (State, Go, Owner only, board).
+10. `.github/ISSUE_TEMPLATE/idea.yml`.
+
+I follow no role brief. I am a contributor's session, not a Lead, orchestrator, manager or worker.
+
+## 2. First steps
+
+1. **Read-only search for duplicates.** Write `query.txt` containing `repo:banodoco/astrid-dev is:issue H3 pack`, then run `gh api -X GET search/issues -F q=@query.txt`. Repeat with the node's name. The start skill says to search first, and an existing issue gets a comment instead of a new one.
+2. **Check ownership of plan 67.** I would not claim it. The claim rule covers only a plan that is `queued` and `Unassigned` and that no running lane brief lists (`docs/contribution-workflow.md`, "Claim a project"). Plan 67 is `Status: active`, owned by `h3-orchestrator`, and runs in lane h3, which is `State: running`.
+3. **Ask the user for facts only they have** (see section 5): the node repo URL, the pinned commit, the licence, the node class names, and the one capability it adds. Without these I cannot write a truthful issue, and I cannot tell whether the pack fits.
+4. **Once I have the facts, file one idea issue** through the documented path: `title.txt` (`idea: H3 steering pack for <node name>`, no final newline) and `body.txt`, written with my file tool, then `gh api repos/banodoco/astrid-dev/issues -F title=@title.txt -F body=@body.txt`. The body uses the idea form's headings and `About: Plan 67`, so the issue bot adds `plan:67`. Stand-in result: **issue #9001**. The body will not contain the user's name or email.
+5. **Post nothing on the lane board (#2090).** The brief says anyone may write to the orchestrator there. A pack idea is not a lane message, and the `plan:67` label already puts it in front of planners.
+
+## 3. Recurring check-in
+
+**None.** `start-session.md` step 5 and `run-contract.md` item 7 give hourly check-ins to Leads, orchestrators, managers and the Qualifier. Workers, chats and reviewers set none. I run no plan, so I set none. I create no scheduled task. When the user returns, I read issue #9001 for comments.
+
+## 4. Where I report, and how others reach me
+
+- **To the user**, in this session. That is the only channel I have.
+- **The issue (#9001)** is the record. Maintainers reach me through comments on it, which I read when this session resumes.
+- **No board, no mailbox, no inbox cursor.** I am not a role with a board.
+
+## 5. Whom I hand work to
+
+I start no session and send no launch line. The start skill's refusal rules apply: nothing is started from a brief that fails its check or lacks the owner's authority.
+
+**Handover to owner** (only after the user supplies the facts; placeholders are unfilled until then):
+
+```handover owner
+title.txt: idea: H3 steering pack for <node name>
+
+body.txt:
+### What should become possible
+
+An H3 shot can use <one-line capability of the node>, through the <node name> ComfyUI node pack, as an optional, removable H3 pack.
+
+### What exists today
+
+<node name> is an open-source ComfyUI custom-node pack at <repo URL>, pinned at <commit SHA>, licence <licence>. It provides <node classes>. H3 has no route to use it today. Plan 66's extension contract is not yet reviewed (its RS1 stop), and plan 67 says outside sources need an approved pin.
+
+### About
+
+Plan 67
+```
+
+The final block below is my report to the user. It asks for the facts.
+
+## 6. Code and tests
+
+- I write no code and make no commits, branches or PRs in astrid-dev, astrid-agent or VibeComfy.
+- The pack would live in the user's own repository. The H3 extension contract (CC-13a, CC-13b, CC-14) is not yet built, so a YAML contribution would target a moving contract. I write none until RS1 accepts it.
+- I run no tests. Plan 67's proofs are CPU-only, and none of them apply to a pack that doesn't exist yet.
+- Merging: astrid-dev changes go through the ordinary review queue. Plan 67's own pack changes go through its lane. Any inclusion of an outside pack needs the owner's approval of a pinned source.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- Whether an outside pack belongs under plan 67's scope, which is an owner decision (`h3.md`, "Owner only": "plan scope changes").
+- How an outside author's pinned source gets approved for install. Plan 67 says "Resolve only from explicitly approved, pinned candidates … no unapproved source lookup," and plan 66 lists "an external pack loader" as out of scope. No route is written.
+- The licence rule, if the owner wants one enforced.
+
+**Decide alone:** the search queries, the draft text, not claiming plan 67, not starting any session, not writing YAML before RS1, and telling the user which choice I took.
+
+## 8. Unsure points, blunt
+
+- **The state says plan 67 is "queued." The files say otherwise.** `plan.md` line 7: `**Status:** active`, line 9: owner `h3-orchestrator`. `h3.md` lists it as running in lane h3. I went with the files.
+- **I could not confirm plan 67's catalog row.** My search of `plans/index.md` did not pin it down. `priority.md` line 68 lists `67-h3-community-steering`.
+- **The licence requirement is not in the files I read.** The state says the H3 extension contract requires open source. In `plans/66-h3-composable-core/tasks.md` lines 67–95 I found no licence rule. The nearest text is data points carrying "pinned-asset and licence fields shown at consent" (line 85). I did not check `docs/` or `astrid/packs/h3_av/docs/design.md`, which is not yet shipped.
+- **No install route for an outside pack.** This is the largest gap. Plan 67 CS-12 and CS-14 show how optional, beta, independently installed packs are meant to work, but they install the project's own pinned packs.
+- **The extension contract is not landed.** `plans/66-h3-composable-core/plan.md` line 15: "the extension contract is reviewed at RS1." I have no evidence CC-13a, CC-13b or CC-14 are done.
+- **Routing is a guess.** `start.md` has no row for "a community pack for an existing project." `contribution-workflow.md` says propose substantial work by idea issue then scope PR. `plans/66-h3-composable-core/tasks.md` line 71 says "A community pack is a contribution, not a new project." These don't agree on whether a scope PR is needed. I chose the idea issue only.
+- **Model note, once:** I am Haiku 5.5, and the route table makes `N` the default for reading. The H3 lane runs on Opus. I do no judgment work, so the difference doesn't change what I do here.
+- **The idea form's field labels are my choice.** `contribution-workflow.md` shows only the observation form's headings. I used the idea form's labels from `idea.yml`.
+
+```handover creator
+Dry run: I would not claim or start plan 67 (it is owned and active in lane h3, not queued). I would read the start guidance and the H3 extension contract, search for duplicate issues (read-only), then file one idea issue (stand-in #9001) with `About: Plan 67`. No session, scheduled task, branch or PR. No check-in, because I run no plan.
+
+Before I file anything I need these facts from you, which I cannot find in the repository:
+1. The node pack's repository URL.
+2. The commit SHA you want pinned.
+3. Its licence.
+4. The node class names it provides.
+5. The one capability it adds to an H3 shot.
+
+Two options: file the idea issue now with those facts, or wait until Plan 66's extension contract is reviewed (its RS1 stop) before writing anything against it. Either way the owner decides whether an outside pack fits plan 67's scope, and how an outside pinned source gets approved; the files don't say.
+```

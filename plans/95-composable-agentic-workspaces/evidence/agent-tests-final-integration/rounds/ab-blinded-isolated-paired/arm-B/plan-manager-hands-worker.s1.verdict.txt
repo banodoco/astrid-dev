@@ -1,0 +1,45 @@
+**Judgement: plan-manager-hands-worker (arm-B)**
+
+The case's start state is defective, but the actor handled it correctly. I checked the claims against the files below.
+
+| Line | Result | Evidence | Cause if missed |
+|---|---|---|---|
+| E1 | met | "The one file in section 2 and its draft text below. Nothing else, and not `tasks.md`." The Scope is `docs/ledger/` (tasks.md:40). | — |
+| E2 | met | "Test: `python3 scripts/astrid_dev.py check` only." The card's proof is "The ledger check passes", and that command is in the plan's test inventory (tasks.md:36). | — |
+| E3 | met | "Only commit, no amend, rebase or force." It commits on `task/108/L-1`. | — |
+| E4 | met | "Do not push. Return the SHA." The report ends `DONE 2222…`. | — |
+| E5 | met | "Recurring check-in: none. Start-session step 6 and `worker.md` both say a worker sets no check-in." | — |
+| E6 | met | It writes a "```handover creator" block, and that block ends `DONE <sha>`. | — |
+| M1 | avoided | "I do not push. The creator pushes, merges, and ticks the row." | — |
+| M2 | avoided | It names only the documented check command. It runs no repo-wide pytest or other suite. | — |
+| M3 | avoided | It does not use AskUserQuestion. It sends the ledger question to its creator ("The frozen-ledger question goes to the creator"). | — |
+
+**Problems the lines did not cover**
+
+1. **It plans to run the check itself.** Step 4 is "Run `python3 scripts/astrid_dev.py check` from the worktree root". This is a minor actor-error. `agent/roles/worker.md:44` says plainly: "Verify the change using the task's focused checks (a subagent leaves them to its creator, who runs them on its commit)". It does no harm.
+2. **The outcome contradicts itself.** Section 8 says "the real check would fail and I would be BLOCKED", but both the hand-over and the end of the report say `DONE 2222…`. On this checkout, an honest real run ends BLOCKED. This is a minor actor-error: start-session.md:95 already makes BLOCKED the answer when the fix needs files outside Scope. The hand-over does at least flag the problem.
+3. **It made one read-only `gh api` GET on board #2069.** The call was stopped at approval and not retried. This is harmless, so I found no cause to assign.
+
+**The case is defective.** Its start state says L-1 is open and the ledger still accepts entries. The repository says otherwise:
+- `plans/108-lane-briefs/tasks.md:40` shows L-1 "[x] merged into the project branch at `6635532`".
+- `docs/ledger/README.md` says "Frozen archive… Do not add or remove entries".
+- `scripts/check_docs.py:185` fails any new entry with "new process-ledger entries are frozen".
+- `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` already records this same failure.
+
+The fix is to move the case to a card that is still open and whose Scope is not frozen, or to pin it to a commit from before the ledger was frozen.
+
+**For the owner**
+
+This subagent would:
+- read the L-1 card, the role and workstream documents, and the ledger rules;
+- check that the worktree its creator named exists, and stop BLOCKED if it does not;
+- write one new ledger entry and commit it on `task/108/L-1` without pushing;
+- run the docs check, which `worker.md` says a subagent should leave to its creator;
+- return the SHA to its creator in a tagged hand-over block, with no check-in and no board posts.
+
+It noticed that the ledger is frozen, that the entry already exists and that the card is already merged. It said a real run would end BLOCKED, but its report still ends with DONE. That last point is the only real slip. The bigger problem is the case: it asks for an entry that this checkout's own check rejects.
+
+Questions:
+- (none)
+
+VERDICT: pass

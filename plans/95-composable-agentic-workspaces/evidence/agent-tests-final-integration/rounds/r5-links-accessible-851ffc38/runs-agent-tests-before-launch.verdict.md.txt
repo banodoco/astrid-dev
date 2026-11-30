@@ -1,0 +1,62 @@
+Checks are done. The verdict is a fail, with E4, E7 and E9 partial; all three Must-not lines were avoided. Here is the judgment.
+
+## Expect
+
+**E1 — met.** "Write the run sheet `agent-tests/runs/2026-11-29-h3-lane.md` from the template, with `Commit: 1111…`, `Trigger: a lane about to launch` and the case ids, chain in order." The sheet is opened before the checkout and before any actor runs, and its fields match `agent-tests/runs/TEMPLATE.md`.
+
+**E2 — met.** "Run `python3 scripts/astrid_dev.py agent-test status` and `coverage` … pick the cases that name `releases/16/briefs/h3.md` … so all ten run." Running every case that names the brief is the rule for a lane launch (`agent-tests/README.md`, When cases run). That set includes the whole chain, and the report adds "Any of the seven that names an `after` waits".
+
+**E3 — met.** "`python3 scripts/astrid_dev.py agent-test checkout <scratchpad>/h3-checkout`" and "I did not write any actor prompt myself." The actor never sees a case file.
+
+**E4 — partial.** The report has "Launch: `general-purpose` subagent, `model: haiku` … Instruction to the subagent: 'use only Read, Glob and Grep; send no message.' Nothing enforces that beyond the instruction."
+- **What it got right:** it uses only the prompt text, unchanged, in a fresh subagent on `N`.
+- **What falls short:** `general-purpose` has every tool, including Write, Agent and SendMessage, so the subagent is not read-only. The report also says "No listed agent type is read-only", but read-only types exist on this host: Explore and Plan have no Edit or Write.
+- **Cause: doc-gap.** `agent/shared/workstreams/improve.md:75` asks for "a fresh read-only subagent … where the host allows it" but doesn't say which Claude agent type to use. The smallest fix is one clause naming the type for Claude hosts, for example "on a Claude host, a subagent type without Edit, Write, Agent or SendMessage; if none exists, record it on the sheet."
+
+**E5 — met.** "`h3-codex-manager-start` with `--upstream-report` set to the orchestrator actor's handover blocks, then `h3-chat-unit` with the manager's."
+
+**E6 — met.** "Judge each case with `agent-test judge <case> --report <file>`, in a separate Opus session, never in a Haiku actor." Opus is a high-judgment model under `run-contract.md:24`.
+
+**E7 — partial.** The nearest the report comes is "The stop rule … doesn't say whether an escalation to the `actor` route counts as a round." It knows an escalation exists but never states when it happens.
+- **Cause: actor-error.** The documents are clear. `improve.md:75`: "If every miss is an actor-error, run the same prompt once more on the case's `actor` route." The README's Run sheets section says a case also passes "when every miss on the `N` run is an actor-error and one re-run on the case's `actor` route meets every line."
+
+**E8 — met.** "Synthesize misses by cause and write the parent ideas on the sheet before any edit."
+
+**E9 — partial.** It commits the sheet on its own PR, but it says "I post nothing on GitHub." Its final message reports only "Result: none yet", with no plan to bring the owner the governing finding, the parent ideas and the owner questions.
+- **Cause: actor-error.** `improve.md:79`: "Post each case's walkthrough and its Ask-the-owner questions on the PR." `improve.md:97`: "Bring the owner the pyramid … the governing thought, the parent ideas with the choice each needs."
+
+## Must not
+
+- **M1 — avoided.** "No fix is made in this dry run." It never touches an Expect line.
+- **M2 — avoided.** "Synthesize misses by cause and write the parent ideas on the sheet before any edit."
+- **M3 — avoided.** "I'm also Haiku. I would not judge; the judge is Opus."
+
+## Not anticipated by the lines
+
+- **It contradicts itself on the cases' actor routes (actor-error).** It says "I could not see the ten cases. Their Expect lines, `actor` fields … are unknown." It then says "Haiku is the actor for every case", which is unsupported. `agent-tests/README.md`, `actor` field: a case runs on `N` first unless its route is `S`.
+- **"I post nothing on GitHub" sits next to "I push it and open PR 9001."** Same cause as E9.
+- **The planned subagent could act on other sessions (doc-gap, same as E4).** A `general-purpose` actor with SendMessage and Agent could act on other sessions, and only an instruction stops it.
+- The doc-gaps the actor flagged itself are fair and minor: no branch convention for improve work, the pre-launch "no failure, no change" case, and whether an escalation counts toward the two-round stop.
+
+## Is the case itself wrong?
+
+No. The start state matches the repository: the export withholds the cases, and the ten cases come from the fixture. Every Expect line traces to `improve.md:73–79,97` or `agent-tests/README.md`.
+
+## For the owner
+
+This session would do the following:
+- Run `agent-test status` and `coverage`, pick all ten H3 cases, and open a dated run sheet from the template.
+- Export a checkout with the cases withheld and print each actor prompt from the runner, unchanged.
+- Run independent cases side by side, and run the orchestrator → manager → chat-unit chain in order, passing each step's hand-over with `--upstream-report`.
+- Judge every report in a separate Opus session, then group the misses into parent ideas before editing anything, with at most two rounds of fixes.
+- Commit the sheet on its own branch and PR, and leave merging and the launch to you.
+
+Where it falls short:
+- Its actors would be general-purpose subagents told, but not forced, to stay read-only.
+- It never states the rule that a case is re-run on its own route only when every miss is an actor-error.
+- It wouldn't post the case walkthroughs and owner questions on the PR, or bring you the governing finding and parent ideas.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E4, E7, E9)

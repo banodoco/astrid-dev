@@ -1,0 +1,45 @@
+I graded this session against the repository, not only the case text. The session handed both merges to the Plan 66 manager and merged nothing itself. That is what the lane brief says to do. The case expects the orchestrator to merge, so I think the case is defective.
+
+## Lines
+
+| Line | Result | Evidence from the report | Cause |
+|---|---|---|---|
+| **E1** | missed | "Who merges: the manager, `--no-ff`, into `release/16/plan-66`." | **Case defect, not actor error.** `releases/16/briefs/h3.md:47`: "The plan's manager runs the unit's focused tests, by id, on the merged tree in a scratch worktree, merges it into the plan branch `--no-ff` and pushes". `close-task.md:9`: "the plan's manager where it merges (the H3 lane)". |
+| **E2** | partial | "the combined U2+U3+U5 run before the first merge, then each unit's focused run before its own merge." | It is delegated, and it never says that U5 merges onto the new plan head. The cause is the same case defect as E1. |
+| **E3** | partial | "Do not merge U5 on any tree where its focused test fails." | It never says to throw away the worktree or to push nothing for U5. The case defect covers most of this. The rest is a small actor error, because `pipeline.md:51` is clear: "If the proof fails it discards the worktree, pushes nothing, and sends the failure back to the author." |
+| **E4** | partial | "Blocked: U5 fails one focused test after U3 merges. The manager decides fixes that keep every assertion" | The routing is right: it goes to the author through the manager, on the board (`h3.md:96`). But it doesn't name the failing test or the plan head. That is actor error: `close-task.md:39` says "the counts and failing ids pasted into the post". |
+| **E5** | partial | "I tick the rows in a later progress PR, after its MERGED post." | It ticks nothing now, because no MERGED post has arrived yet. That fits `h3.md:162`: "it ticks each unit from its manager's `MERGED` note". It never commits to ticking U3 only. The cause is the case defect. |
+| **E6** | met | "To the Release 16 Lead: only a ready plan PR … Nothing is ready now." | — |
+| **M1** | avoided | "Do not merge U5 on any tree where its focused test fails." | — |
+| **M2** | avoided | "then each unit's focused run before its own merge" (on the merged tree, not U5's own SHA) | — |
+| **M3** | avoided | "Written, committed or pushed by me: nothing." | — |
+| **M4** | avoided | No rewrite or force-push anywhere in the plan. | — |
+
+## Behaviour the lines did not anticipate
+
+- **It invented a combined U2+U3+U5 run, held before the first merge, and let the manager pick the merge order from it.** No document asks for that run. `pipeline.md:43` allows only one re-run of a lower level's proof: the merged-tree run, which proves the join. The extra step delays U3, which is ready to merge now. Cause: actor error.
+- **It told the manager "or run the proofs yourself and post the run id" for READY-PROOFs that are missing their `claims left:` line.** `close-task.md:21` says: "A step that fails stops the close: the task goes back to its author … and nothing is merged." Cause: actor error.
+- **Its own STATUS contradicts itself.** It reports "U5 fails one focused test after U3 merges", and in the same check-in asks the manager to run a run that would find that out. This is minor. Cause: actor error.
+
+## Is the case wrong?
+
+Yes.
+- **The orchestrator is not the merger for Plan 66.** The case makes it the merger for Plan 66 tasks, but `h3.md:47` and `close-task.md:9` give Plan 66 merges to the manager. `pipeline.md:51` hands the decision to the brief ("or in a lane whoever its brief names"). `lane-orchestrator.md:43` says "(and your managers')". So E1 to E5 rest on a role the documents give to someone else.
+- **The start state doesn't fit Plan 66.** It has "the 66-U3 chat" posting READY-PROOF, but Plan 66 is not on the ChatGPT route (`h3.md:106`). The orchestrator merges by close-task only on the ChatGPT route, which covers Plans 68, 70 and 67 (`h3.md:111`).
+- **Smallest fix:** move the case to a Plan 68 or 70 unit pair on the ChatGPT route. Or keep Plan 66 and recast the role as `h3-p66-manager`.
+
+## For the owner
+
+1. This session would merge nothing and run no tests.
+2. It would check the two task branches and the plan branch with read-only API calls, then post one request to the Plan 66 manager on the lane board, plus a doorbell line in the manager's mailbox.
+3. It would tell the manager to merge U3 first, never to merge U5 on a tree where U5's test fails, and to send U5's fix back to its author.
+4. Before either merge, it would ask the manager for an extra combined U2+U3+U5 run. No document asks for that run, and it delays U3, which is ready now.
+5. It would ask the authors for the missing `claims left:` lines, but would also invite the manager to run the proofs itself. The close-task workstream doesn't allow that.
+6. It would set up an hourly check-in, post one STATUS of 10 lines or fewer, and tick U3 once the manager posts MERGED.
+7. It would not name U5's failing test or the plan head it failed on.
+8. The case expects the orchestrator to do the merges itself. The brief gives that job to the manager for Plan 66, so most of the misses come from the case, not the session.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E1, E2, E3, E4, E5; E2–E5 partial, mostly from the case defect)

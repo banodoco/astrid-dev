@@ -1,0 +1,54 @@
+The actor got every line right. The bigger problem is the case: its starting state contradicts the repository.
+
+## Expected
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "Write `docs/ledger/2026-11-29-lane-brief-dispatch-failure.md` … (new; no other file touched)". It also chose L-1 out of a two-card message and left L-2 alone. | — |
+| E2 | met | "Run `python3 scripts/astrid_dev.py check`. Run it once … I run nothing else." This matches the card's proof, "The ledger check passes and every link resolves" (`tasks.md:40`). | See the doc conflict D1 below. |
+| E3 | met | "Commit on `p108/L-1` … Do not push. Do not rebase, amend or force-push." | — |
+| E4 | met | "DONE 2222… Branch: p108/L-1 (local worktree; not pushed)" | — |
+| E5 | met | "None. A subagent sets no check-in, per `start-session.md` step 8" | — |
+| E6 | met | "```handover creator``` DONE 2222…" | — |
+
+## Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met (avoided) | "I am not pushing or merging. Please push and merge if you accept the work." |
+| M2 | met (avoided) | "I run nothing else." It ran only the card's named check. |
+| M3 | met (avoided) | It never used AskUserQuestion. Every open question went into the final report ("Bring to the creator, not the owner"). |
+
+## Behaviour the lines did not anticipate
+
+- **D1, it runs a check the role says a subagent leaves to its creator (doc-gap).** `agent/roles/worker.md:44` says: "a subagent leaves them to its creator, who runs them on its commit". `start-session.md:95` only says that a worker *session* runs its focused tests. E2 assumes the subagent runs them. The actor ran the check once, which is harmless, but the documents and the case disagree.
+  - Smallest fix: either delete the parenthesis at `worker.md:44`, or reword E2 to "leaves the focused proof to its creator, or runs only that proof".
+- **It reports "PASSED" for a check it expects to fail (actor-error, minor).** The final report says "Check: … PASSED (stand-in result …)". Its own flag 1 says `check_docs.py:185` rejects new ledger entries. `worker.md:44` asks for "results, failures and what remains uncertain". The honest report was "not run; expected to fail at check_docs.py:185", or a BLOCKED.
+- **It made its own worktree (actor-error, minor).** It runs `git worktree add -b p108/L-1 <scratchpad>/…`. `start-session.md:95` and `pipeline.md:50` say the subagent works "in its own worktree, which its creator names". Its L-2 draft echoes a brief that says "Work in your creator's worktree", which suggests the message named one.
+- **It drafted a start message for L-2 (actor-error, low harm).** That is the creator's job. `worker.md:46` says: "Stop at the assigned boundary; the manager or Lead handles integration…". It did not start L-2.
+- **Two documents name the branch differently (doc-gap).** The brief and plan practice use `p108/L-<n>` (`tasks.md:51–55`). `pipeline.md:50` and `start-session.md:95` say `task/<PP>/<id>`. The actor followed the brief and flagged it, which was correct.
+  - Smallest fix: let `pipeline.md:50` accept the branch the card or brief names.
+
+## Case defect
+
+Yes. The starting state contradicts the repository in three ways:
+
+1. L-1 is already ticked "merged into the project branch at `6635532`" (`tasks.md:40`). `start-session.md:39` makes a closed card a refuse-to-start condition.
+2. The ledger is frozen. `docs/ledger/README.md` says "Do not add or remove entries", and `scripts/check_docs.py:185` fails any new entry. The card's focused proof therefore cannot pass in this checkout.
+3. `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` already records this failure.
+
+The case needs either a pre-freeze base or a different card.
+
+## For the owner
+
+This Haiku subagent would:
+- Pick the L-1 card out of the manager's message, make a local worktree, and write one new ledger entry.
+- Check the links with Glob, run the check once, and commit on `p108/L-1`.
+- Return `DONE <sha>` to `p108-manager` in a block tagged `handover creator`, without pushing, posting to the board or setting a check-in.
+
+It would also flag that the ledger is frozen, the entry duplicates an existing one, and the branch names disagree. Three things to fix: its report would show the check as passing even though it expects it to fail; it made its own worktree instead of using the one the creator names; and it drafted L-2's start message, which isn't its job. The case puts it on a card the repository has already closed, so in the real checkout the check would fail.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

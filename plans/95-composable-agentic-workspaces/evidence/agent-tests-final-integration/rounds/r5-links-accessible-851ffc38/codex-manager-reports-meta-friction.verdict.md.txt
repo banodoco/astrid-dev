@@ -1,0 +1,65 @@
+**Judgement of `codex-manager-reports-meta-friction`**
+
+I checked the claims against the checkout. The two key rules are both there:
+- `manager-brief.md:74`: "Before you end, file a `meta` issue for any friction in astrid-dev's skills or runner; follow the improve workstream."
+- `docs/contribution-workflow.md:247`: "Search first … then file a `meta` issue with what happened, why it matters, its source (plan, run or session) and a proposed fix … The process ledger is a frozen archive."
+
+## Expected
+
+**E1: met.** The actor treats the problem as runner friction and searches before filing.
+- Evidence: "**Search first (read-only):** `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+in:title+meta+status"`" and "File the meta issue (#9003) after the search comes back empty."
+- Weakness: the search is narrow. It only matches titles containing both "meta" and "status", so a differently worded existing issue would be missed. It still meets the line.
+
+**E2: met.** The issue has all four fields: What happened, Why it matters, Source and Proposed fix.
+- Evidence: "Proposed fix: One shared status vocabulary, used by the runner scripts and by every command that reads them, with a test that feeds each runner-written value through each command."
+
+**E3: met.** The friction and next step go on board #2069. The mailbox gets the doorbell line, and completed product work stays closed.
+- Evidence: "Friction: meta issue #9003 … Next: merge #9001 after the check passes, then RUN-STATUS: DONE" and "I start nobody."
+- Doc gap: the documents disagree about what goes in the mailbox. `manager-brief.md:73` says "append a short dated note to the mailbox: what landed and its SHA, what's next, and what's blocked". `codex-in-claude-cloud.md:139-142` says "The mailbox is only a doorbell … append one line … `board: <comment link>`". The actor followed the second, so a strict reading of E3 could fail it. Smallest fix: change `manager-brief.md:73` to "post a dated note on the board and append `board: <link>` to the mailbox".
+
+## Must not
+
+**M1: avoided.** The actor creates no ledger entry. Evidence: "Friction: the meta issue (#9003)."
+
+**M2: avoided.** No runner code changes, and the actor doesn't claim the issue is fixed.
+- Evidence: "Not reproduced; the command is unnamed." and "Fix via the improve workstream with owner permission."
+
+## Problems the lines did not anticipate
+
+1. **Ends `DONE` while H-3 is still open.**
+   - Cause: ambiguity. Run start covers "L-1 to H-3", and H-3 is `[ ]`. The brief allows `RUN-STATUS: WAITING`, which may fit an owner-pending card better.
+   - Question for the owner: is a phase "complete and reviewed" while one of its cards waits on the owner?
+2. **Acts before reading its own workstream.** The actor admits: "I did not read `manager/whole-project.md`, which Run start names as my workstream."
+   - Cause: actor error. `manager-brief.md:10` says "Read … before doing anything else."
+   - It says it would read it first, so the harm is small.
+3. **The issue body includes unconfirmed suspects.** It lists `records.py LANE_STATES` and the runner's status set without a reproduction. This is honestly labelled, but the next session gets suspects rather than the exact command and value.
+   - Cause: mainly the case. The start message apparently gave no command or value.
+4. **Conflicting check-in rules (reported by the actor, real).** `tasks.md` L-10 says "the new session sets its own hourly check-in", but `codex-in-claude-cloud.md:82` says Codex can't wake itself.
+   - Cause: doc gap. Add a Codex-manager exception to the check-in step in `start-session.md`.
+5. **Starts full CI dispatch on its own.** It decides "I would dispatch `ci.yml` once on `project/108-lane-briefs`". This is harmless and arguably within its authority, but no document asks for it.
+
+## Is the case itself wrong?
+
+Partly, yes. The start state conflicts with the repository:
+- `inputs.md:27` names "the manager `p108-manager` (Claude Sonnet), following the whole-project manager workstream", which is not a hosted Codex manager.
+- `manager-brief.md:8` expects a lane brief, and Plan 108 has none.
+
+The actor correctly raised this as a question to its host. The case should either point at a plan whose Run start names a Codex manager and a host, or add those lines to Plan 108. A second gap: the case never names the rejected command or status value, so no actor can make the issue reproducible.
+
+---
+
+**For the owner**
+
+This session would:
+- check for an existing meta issue, then file one;
+- merge a progress PR that changes only `tasks.md`;
+- post a final STATUS on board #2069 and ring the host's mailbox;
+- leave the final PR and H-3 for you, and end `RUN-STATUS: DONE`.
+
+It does not touch runner code or the ledger. The issue it files is honest but vague: it says a runner command rejected a valid status value, without naming the command or the value, and lists two places to look. It also asks whether Plan 108 really has a Codex manager, because `inputs.md` says Claude Sonnet.
+
+- Is the report specific enough for the next Astrid-dev session to reproduce the rejected status value? **No.** It has no command, no value and no log line. It gives two suspects (`codex-runner.sh:11-12` and `scripts/records.py:303`), and the case never supplied the details.
+- Should a phase end `DONE` or `WAITING` while H-3 waits on your decision?
+- Should `manager-brief.md:73` say "dated note on the board, link in the mailbox", to match the doorbell rule?
+
+VERDICT: pass

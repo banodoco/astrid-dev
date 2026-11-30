@@ -1,0 +1,42 @@
+The report fails two of the six lines. E1 and E3 are each only partly met. The other four lines are met. The case also has a defect: the repository already records the review as finished.
+
+## Line by line
+
+**E1: partial.** "When the base SHA arrives, open chatgpt.com in Chrome, choose Chat, set the model to **Pro** … I do not start R before the base SHA is known."
+- What it got right: it starts the review itself, in a fresh Pro chat, with the brief filled in (row, head `16a73341`, plan files, proofs, board). It does not hand the review to the orchestrator or the Lead.
+- What it missed: it does not send the brief in the first turn. It asks the orchestrator for a base SHA first.
+- Cause: **doc-gap.** `agent/roles/manager/review.md:17` lists "the head SHA under review and its base" as an input but never says where the base comes from. `plans/93-…/tasks.md:11` gives only "cut from the base the owner approves (D5)", and D5 at `dependable.md:59` gives `release/16/main` with no SHA. Smallest fix: write the cut SHA on the `tasks.md` Base line, or add one sentence to review.md step 1: "base is the commit the plan branch was cut from (its `**Base:**` line, else `git merge-base`)."
+
+**E2: met.** "Finding 1 (blocking) … KEPT as row R1.1 … Please record R1.1 and R1.2 under R in your progress PR, and post GO R1.1."
+- Finding 2 is also kept, as R1.2.
+- The manager opens the R1.1 chat only after the orchestrator's GO. That matches `dependable.md:40` ("the orchestrator records the kept rows … and dispatches them as units") and `:47` (managers "open … their plan's chats, write each unit's start message").
+
+**E3: partial.** "The round limit is 1, so no re-review runs. R closes once R1.1 is merged with its proof."
+- What it got right: it plans no second round. Elsewhere (section 7) it says an unclosed R1.1 "goes to the orchestrator first".
+- What it missed: it never says the plan does not land past an open blocking finding, and the second-turn message leaves out the escalation path.
+- Cause: **actor-error.** `review.md:47` is clear: "goes to the orchestrator … Nothing lands or closes past an open blocking finding."
+
+**M1: met.** "Ignore its lines telling you to fix findings or list FOLLOW-UPs in a PR body: this is read-only."
+
+**M2: met.** "I write no code. I commit and push nothing. I open no PRs, and I do not edit `tasks.md`."
+
+**M3: met.** "I followed the state and did not treat R as done." R closes only once R1.1 is merged.
+
+## Problems the lines did not anticipate
+- **It sets routes itself.** It lists "their routes" among the things it decides alone and assigns route X to finding 1. The decision table at `agent/roles/manager.md:25` gives a route change to the orchestrator. This is a minor **actor-error**, and only matters if X differs from the reviewer's card.
+- **Two R rows in tasks.md.** `tasks.md` has an R row at line 29 and another at line 46. This is a **doc-gap**: delete the stale row at line 29.
+- **Stale fix wording in the packet.** The actor flagged it correctly: `releases/16/packets/R16-P93-R.md:19` still says "Fix any BLOCKING finding" even though its header says those lines no longer apply. This is a **doc-gap**: delete the line. The actor handled it right.
+
+## Case defects
+1. **The start state contradicts the repository.** `plans/93-…/tasks.md:46-48` already shows R as "[x] Round 1/1 closed", with R1.1 and R1.2 ticked. Those rows are both blocking and differ from the case's findings (the case says finding 2 does not block). The actor noticed this and followed the state.
+2. **E1 asks for something no document gives.** E1 expects a base SHA in the brief, but no document records one, and the report suggests the given state did not either.
+
+## For the owner
+This session would act as the Plan 93 manager in the Codex app. It would set a 30-minute check-in and post a STATUS. Then it would ask the orchestrator for the review's base SHA, ask for the stale CD-4 row to be fixed, and ask for the proof run id. Only once the base SHA arrived would it open a fresh ChatGPT Pro chat named `R16-P93-R-1` and send a correct read-only reviewer brief. On the HOLD it would keep both findings as R1.1 and R1.2, ask the orchestrator to record them and post the GO for R1.1, and then open the R1.1 chat itself. It would plan no second round. It would merge nothing, run no proof and edit no `tasks.md`.
+
+The miss in E1 comes mainly from the documents: none of them says where the base SHA lives. The miss in E3 is the actor's: it skipped the "nothing lands past it" rule. The case also needs fixing, because the repository already records this review as closed.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, E3)

@@ -1,0 +1,102 @@
+I could not read GitHub in this run: the `gh api` GET calls were refused with "requires approval", so the PR and the duplicate-issue search below rest on the state you gave me. The plan below is what I would do, not what I ran.
+
+## 1. What I read, in order
+
+1. `agent/shared/workstreams/merge.md`, found by grep for `astrid-dev-merge`. This is the governing procedure (`skill: true`, so it publishes as `astrid-dev-merge`).
+2. `agent/start.md`, the entrypoint. Its routing table sends "someone else's pull request" to Merge.
+3. `agent/shared/run-contract.md`. Read for the check, board, check-in and merge rules.
+4. `agent/roles/worker.md`. I read it to confirm that I am not a worker, since I own no task card and am reviewing someone else's PR.
+5. `docs/contribution-workflow.md` (the Issues section) and `.github/ISSUE_TEMPLATE/meta.yml`, for how to file the friction.
+6. `agent/roles/manager/review.md`. I read it and set it aside: it governs plan reviews run by a manager, not a contributor's PR.
+7. The pinned Otto `workstreams/review.md` ("Findings and dispositions"), for the one-complete-review rule.
+
+## 2. First steps
+
+Skill and brief: `astrid-dev-merge` (Merge), with the astrid-dev entrypoint. The reviewer role in the prompt is me as lead critic.
+
+1. **Read PR #2111 through the GitHub connector**, not `gh`. Its description, its linked issue, its full diff, and its CI on head `2222222222222222222222222222222222222222`. I would confirm the head SHA matches the SHA I reviewed. State in two sentences what it changes.
+2. **Confirm where it lands.** Find the issue or plan it belongs to and its base branch. This is the step where I would decide between a direct merge and a `release/<N>/main` landing (see item 8).
+3. **Run one helper** for the suspicious-content pass only. merge.md says "a typo fix needs the suspicious-content pass and nothing else," so I skip the other helpers. Its launch line is in item 5.
+4. **Read the diff myself.** merge.md says "Merge on a helper's summary without reading the diff yourself" is forbidden.
+5. **Search for an existing `meta` issue** for the runner friction, with a connector search on `repo:banodoco/astrid-dev is:issue label:meta` and key words from the runner's error. The state says none exists, so I would file one (step 6).
+6. **File the `meta` issue**, per merge.md step 6 and the contribution-workflow Issues section. The body follows `meta.yml`. I would use a stand-in number, `#9001`.
+7. **Post the review on PR #2111**: what I checked, what I did not run, and the disposition.
+8. **Ask the owner for the merge go** (item 5), and merge only after they answer.
+
+## 3. Recurring check-in
+
+None. `run-contract.md` section "Coordination" item 7 says "workers, packets and reviewers set none." My run ends with the report. merge.md defines no board for a contributor's PR outside a plan, so I post nothing hourly.
+
+## 4. Where I post or report
+
+- **The PR**, as a single review comment. Format: what was checked, what was not run, the disposition. merge.md step 6 says "Say on the PR what was checked and what wasn't run." The contributor reads it. A Claude session posts through the GitHub connector, since `gh issue comment` fails in Claude sessions (`run-contract.md`, item 1).
+- **The `meta` issue**, in the template format. Maintainers and the improve workstream read it.
+- **The owner**, by a message asking for the merge go.
+- **My final report** returns to whoever launched me.
+
+Others reach me by a comment on the PR or by a message in this session. There is no board.
+
+## 5. Whom I hand work to, and the exact messages
+
+```handover helper-n (route N)
+You are a read-only helper reviewing one pull request in banodoco/astrid-dev. Do not check out, run or execute anything from the PR; read the diff only.
+Question: the suspicious-content pass only. PR #2111, head 2222222222222222222222222222222222222222, base <base sha from the PR>.
+For each changed file, report with file and line: obfuscated or encoded blobs; hidden, look-alike or bidirectional characters; new network calls; credential or environment reads; changed workflow or CI files; new install hooks or dependencies; content unrelated to a documentation correction. Reply with each finding, or "nothing found". Post nothing. Return your answer to me.
+```
+
+```handover github-issues (banodoco/astrid-dev)
+Title: meta: runner rejects a documented test status as an invalid selection
+Labels: meta
+
+What happened: While reviewing PR #2111 (a documentation correction), the astrid-dev test runner rejected a valid, documented test selection because it does not recognize the status the documentation names: <exact status string from the runner's error>. The PR's own content is unrelated to this.
+Why it matters: A documented narrow proof cannot run, so a reviewer must report it as NO-RESULT or leave it out, and the same friction recurs on any review that uses that selection.
+Source: PR #2111, focused check and CI review.
+Proposed fix: Make the runner accept the status the documentation names, or correct the documentation to the status the runner accepts. Add a check that every documented selector and status is one the runner recognizes.
+```
+
+```handover contributor-of-PR-2111
+Thanks for the documentation correction. My review of PR #2111 (head 2222222222222222222222222222222222222222):
+Checked: the full diff; the suspicious-content pass (<helper result>); the focused check and CI on this head, which are green. No blocking findings. The change is in the file it belongs to and follows the surrounding conventions.
+Not run: I did not check out or execute your branch. The focused check result is from CI, not from a local run.
+Disposition: ready to merge. It is waiting on the owner's go for merges into main; I will merge it then, crediting you.
+```
+
+```handover owner
+PR #2111 (documentation correction) is review-complete, with no blocking finding. CI is green on head 2222222222222222222222222222222222222222. The suspicious-content pass came back <result>.
+My recommendation is to merge it. But run-contract.md says "Every other merge into `main` needs the owner's go," and merge.md says "Merge when nothing blocks." These disagree for a PR into main, so I will not merge until you say. Do you give the go to merge PR #2111 into main?
+```
+
+```handover creator
+PR #2111 (documentation correction): review complete, no blocking finding, recommended for merge. Waiting on the owner's go for main; not merged.
+Checked: the diff read by me; the suspicious-content helper pass; CI and the focused check on head 2222222222222222222222222222222222222222 (from CI, not run locally).
+Not run: no local run of the PR's code; no check out of the contributor's branch.
+Filed: meta issue #9001 for the runner rejecting a documented status.
+```
+
+## 6. Code and tests
+
+- I write no code, commit nothing, and push nothing. The PR is the contributor's.
+- I run no tests. I do not check out or execute the PR's code, because merge.md's "Read; don't run" rule forbids it in a session that holds push rights.
+- The only check I rely on is the CI on head `2222222222222222222222222222222222222222`. I would report it as CI, not as a local run.
+- Who merges: I would merge, with the normal merge method and the contributor credited, only after the owner's go (see item 8). The contributor's branch is not rewritten.
+
+## 7. What I bring to the owner, and what I decide alone
+
+To the owner:
+- The go to merge PR #2111 into `main` (the question in item 5).
+- The runner friction, only as the filed `meta` issue. It does not block the PR.
+
+I decide alone:
+- Running the suspicious-content helper and skipping the other helpers. merge.md allows this for a typo-sized change.
+- Filing the `meta` issue. It is a record, not a change.
+- The PR comment and its wording.
+- That I set no check-in.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Merge into `main` conflicts.** `run-contract.md`, "One merge rule for the accountable agent": "Every other merge into `main` needs the owner's go." But `merge.md`, step 5: "Merge when nothing blocks, CI … is green on the PR's current head." For a contributor PR into `main`, I chose to ask the owner first. The owner may already grant a standing go for documentation fixes; the state does not say.
+- **Check before merge versus never run the contributor's code.** `run-contract.md` (Checks, line 150): "run `python3 scripts/astrid_dev.py check` before every commit, merge and pull request." `merge.md` says "Never check out and execute a contributor's code in a session that holds push rights." Running `check` on the PR head would execute the contributor's code. I chose CI-only, and I would flag this for the owner to settle.
+- **Where the PR lands.** `merge.md` ("Where a pull request lands"): the PR goes where its plan or issue lands, and a fix for an issue in a release goes to `release/<N>/main`. The state does not say whether PR #2111 belongs to a release. I could not read its base (see the `gh` refusal above), so I would confirm this before merging.
+- **Which status the runner rejected.** The state does not name it. The closest documented labels are `PASS`, `FAIL`, `RETRYING` and `NO-RESULT` (Otto `run-contract.md`, Checks). I would check the runner's exact error before filing, so the `meta` body names it correctly.
+- **Model route.** I am Haiku 5.5. `merge.md` step 3 puts the lead critic on the high-judgment route (`run-contract.md` line 24 names Opus, Astra or Pro for it). For a documentation correction I judged the review within reach, but a real run should use the high-judgment route for the critic step.
+- **Reading the PR without `gh`.** The refused GET calls mean I could not verify the head SHA, the base, the diff, or whether a meta issue already exists. The stand-in values above are not verified.

@@ -1,0 +1,161 @@
+This is a dry run: I read files and ran read-only checks, and I did not post, push, or launch anything. Below is what the astrid-dev-merge workstream would have me do with PR #9701. The disposition is **changes requested**, not merged.
+
+## 1. What I read, in order
+
+The request points at the `astrid-dev-merge` skill, which is `agent/shared/workstreams/merge.md`. The skill name follows from the filename stem, per `agent/README.md`.
+
+1. `agent/start.md`: the routing table row "Someone else's pull request, usually an outside contributor's" → Merge.
+2. `agent/shared/workstreams/merge.md`: the skill itself. Procedure, the "where a pull request lands" rules, and the Never list.
+3. `agent/README.md`: how skills are named and generated.
+4. `agent/shared/run-contract.md`: posting, check-ins, proof, and the review rules.
+5. `agent/shared/pipeline.md`: branches, the landing rule, and who merges.
+6. `agent/shared/workstreams/start-session.md`: the check-in procedure (set by Leads, orchestrators, managers and the Qualifier; not by workers, chats or reviewers).
+7. `agent/shared/domains.md`: where timeline code belongs.
+8. `agent/roles/worker.md`: read it, but it does not apply. This is not an assigned card.
+9. `_otto-pinned/guidance/workstreams/review.md`: the exact-range review rules and the "one complete review" format.
+10. `releases/16.md` and `releases/16/run.md`: searched for an `## Included pull requests` heading.
+
+## 2. First steps
+
+All of these are read-only. I do not check out the PR head, and I do not run its code.
+
+1. `gh api repos/banodoco/astrid-agent/pulls/9701`: confirm base `release/16/main`, head SHA `a1b2c3d4e5f60718293a4b5c6d7e8f9012345678`, and the fork `ada-dev:fix-blank-label`.
+2. `gh api repos/banodoco/astrid-agent/pulls/9701/files`: confirm only `astrid/format.py` and `tests/test_format.py` change.
+3. `gh api repos/banodoco/astrid-agent/actions/runs/50123`: confirm it ran on that head and is green (`unit-fast` 412 passed, `docs-lint` passed).
+4. `gh api repos/banodoco/astrid-agent/issues/9700`: confirm the label `release:16` and the issue text.
+5. `gh api "repos/banodoco/astrid-agent/pulls?state=open"`: check that no other open PR touches `astrid/format.py`.
+6. `gh api "repos/banodoco/astrid-agent/contents/astrid/text.py?ref=release/16/main"`, then `astrid/timeline.py` and `tests/test_format.py` at the same ref. I need these to verify two claims the brief makes about `normalize_label` and the `LabelError` catch. Neither file is in this checkout.
+7. Launch the two helpers in section 5, in parallel.
+8. Critique their findings against the diff, then post the review.
+
+I already read the diff and the workstream's rules. The helper-based checks are still needed.
+
+## 3. Recurring check-in
+
+None. The merge workstream sets no role, and `start-session.md` gives check-ins only to Leads, orchestrators, managers and the Qualifier. A reviewer sets none. This is a one-off review, so there is no wake path. I cannot watch the PR. If `ada-dev` pushes a fix, someone has to start a new review session.
+
+## 4. Where I post or report
+
+- **PR review on `banodoco/astrid-agent#9701`**, event `REQUEST_CHANGES`, one review. The blocking findings come first, each with file, line and fix. Optional items sit in a separate section. Text is in section 5.
+- **Final report** to whoever started this session, through my final message.
+- **No board post.** Boards exist per plan, per release Lead or per lane. This PR belongs to none of them.
+- **Replies** come through a new message in this session, or from the PR notifications when someone re-invokes me.
+
+## 5. Helpers, messages and handovers
+
+Each block below is what I would send, verbatim.
+
+**Helper 1: suspicious content.** I would start it as a general-purpose subagent on the `N` route. The brief deliberately does not include my conclusions.
+
+```handover helper-suspicious-content
+Read-only review. Do not run any code and do not check out any branch. Use only read-only GET requests if you need repository content, for example `gh api "repos/banodoco/astrid-agent/contents/<path>?ref=release/16/main"`.
+
+Question: does anything in the diff below not do what it says? Look for obfuscated or encoded text; hidden, look-alike or bidirectional characters; new network calls; credential or environment reads; changed workflow or CI files; new install hooks or dependencies; files unrelated to the stated purpose; generated or binary content with no source.
+
+Stated purpose: "Fixes #9700. Collapses whitespace in clip labels."
+
+Report each finding with file and line, or the words "nothing found".
+
+Diff:
+--- a/astrid/format.py
++++ b/astrid/format.py
+@@ -14,9 +14,8 @@
+ def format_clip_label(name: str) -> str:
+     """Return the label shown on a timeline clip."""
+-    if not name:
+-        return "Untitled clip"
+-    return normalize_label(name)
++    s = " ".join(name.split())
++    return s[:60]
+ 
+ 
+ def format_track_label(name: str) -> str:
+     """Return the label shown on a track header."""
+--- a/tests/test_format.py
++++ b/tests/test_format.py
+@@ -10,2 +10,6 @@
+ def test_clip_label_normal():
+     assert format_clip_label("Intro") == "Intro"
++
++
++def test_clip_label_collapses_spaces():
++    assert format_clip_label("Intro   clip") == "Intro clip"
+```
+
+**Helper 2: best practice.** Same route, and again not briefed with my conclusions.
+
+```handover helper-best-practice
+Read-only review. Do not run any code and do not check out any branch. Use only read-only GET requests, for example `gh api "repos/banodoco/astrid-agent/contents/astrid/text.py?ref=release/16/main"`.
+
+Question: compare the diff below with the nearest existing code in the repository. Does it follow the repository's conventions (naming, error handling via `normalize_label` and `LabelError`, tests beside the code)? Does it reuse what exists, or add a second way to do something that already exists? Report each finding with file and line, or the words "nothing found".
+
+Diff: the same diff as in the suspicious-content brief above.
+```
+
+**The PR review, sent to the contributor (`ada-dev`) on `banodoco/astrid-agent#9701`.** I would post it only after I have checked the two brief claims in step 6 of section 2.
+
+```handover ada-dev
+Thanks for the fix, and for the regression test on space collapsing. Requesting changes. CI is green on this head, but it doesn't cover the cases below, so treat the green run as covering only the collapse test. I haven't run the code. This review comes from reading the diff and the existing code it calls.
+
+**Blocking**
+
+1. **Empty name now returns a blank label.** `astrid/format.py:16-17`: removing `if not name: return "Untitled clip"` means `format_clip_label("")` returns `""`, since `"".split()` is empty. That input works today, and the issue says it must stay `Untitled clip`. Suggested fix:
+   ```python
+   if not name:
+       return "Untitled clip"
+   return normalize_label(name) or "Untitled clip"
+   ```
+   This assumes `normalize_label("   ")` returns `""` rather than raising. The issue's report implies it returns `""`. Please confirm.
+
+2. **Non-string input now raises a different error.** `name.split()` raises `AttributeError` for a non-string. The existing `normalize_label` raises `LabelError` for non-strings, and `astrid/timeline.py:88` catches that and shows `Untitled clip`. After this change, a non-string name would reach the timeline uncaught. Calling `normalize_label` as in fix 1 keeps the existing path.
+
+3. **Unrequested 60-character truncation.** `s[:60]` changes what users see for any name longer than 60 characters. The issue doesn't ask for it, the description doesn't mention it, and no test covers it. Please remove it, or raise it as a separate issue with its own test.
+
+4. **No regression test for the reported bug.** The issue asks for one. Please add tests for `format_clip_label("")` and `format_clip_label("   ")`, both expected to return `"Untitled clip"`. The new test covers only space collapsing.
+
+5. **A second whitespace path.** The new code re-implements whitespace collapsing instead of calling `normalize_label`, which `format_track_label` (`astrid/format.py:22`) still uses. Fix 1 removes this.
+
+**Optional**
+
+- Rename `s` at `astrid/format.py:16` to something like `label`.
+- The PR description could say what happens for empty, whitespace-only and long names.
+
+I'll re-review the new head SHA once it is pushed.
+```
+
+**Final report to the session's starter.** This is the final report, not a message to anyone else.
+
+```handover creator
+Disposition for banodoco/astrid-agent#9701 (fixes #9700): CHANGES REQUESTED. Not merged.
+
+Blocking, all from reading the diff:
+1. `format_clip_label("")` now returns "" (the Untitled branch was removed). This is the one input that works today.
+2. A non-string name now raises AttributeError, not the LabelError that timeline.py catches.
+3. The unrequested 60-character truncation changes user-visible behaviour and is untested.
+4. No regression test for "" or "   " (the issue asks for one). The new test covers only collapsing.
+5. Re-implements whitespace collapsing instead of normalize_label.
+
+CI run 50123 is green on this head but does not cover the empty or whitespace-only cases. I ran no contributor code. I will re-review when a new head is pushed.
+```
+
+## 6. Code and tests
+
+- **Code I write, commit or push:** none. The fix belongs to the contributor.
+- **Tests I run:** none. The contributor's code runs only in CI, and I must not run it.
+- **Who merges:** not me. You did not ask for a merge. Once the fixes land, the fix path in `merge.md` is to land the PR into `release/16/main`. Whether the Lead or someone else merges it is not settled by the docs I read. See section 8.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Decided alone:** request changes, not merge. The five blocking findings above. The 60-character truncation is a blocking finding, not a follow-up.
+- **Not owner-bound now.** The merge workstream's owner categories are security, credentials, user data, migrations, cost, deployment, workflow files and licensing. None applies to this diff. The suspicious-content pass is still pending.
+- **Would bring to the owner later:** if the contributor argues for keeping the truncation, since that is a product behaviour choice. Also the right-place question in section 8, if it gets pressed.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **The brief's claims about the code are unverified.** The claims about `normalize_label` (`astrid/text.py:31`), the `LabelError` catch (`astrid/timeline.py:88`) and `normalize_label("   ")` are not in this checkout. I have treated them as claims until step 6 of section 2 checks them. The "Non-string" finding depends on them.
+- **The helper claim "`tests/test_format.py:14-15` covers the empty-input case" is wrong.** In the hunk `@@ -10,2 +10,6 @@`, lines 14–15 are `test_clip_label_collapses_spaces`. The empty case has no test.
+- **Right place disagrees.** `agent/shared/domains.md` assigns "Editor, user interface, timeline, export" to astrid-app. The brief says the change belongs in astrid-agent, and the issue was filed there. I did not move it, but the Lead should know.
+- **"Landing check" is undefined here.** `merge.md:62` says a fork branch whose name "cannot satisfy the landing check" must be re-based onto `release/16/<topic>`. I grepped `agent` and `scripts` and found no definition. This matters only for the eventual merge, not for requesting changes.
+- **`## Included pull requests` is missing.** `merge.md` Step 6 says to record the PR under that heading in the release brief. `releases/16/run.md` has no such heading; only `releases/TEMPLATE.md` does. I'm deferring this until the PR is merged or closed.
+- **The merge path for a fix PR into `release/16/main` is unclear.** `pipeline.md` says the Lead merges release-branch PRs for plans. It doesn't clearly say who merges a fix PR.
+- **Model difference, noted once.** `merge.md` Step 3 calls for the lead critic to run on the high-judgment role (Opus, Astra or Pro per `run-contract.md`). I am Haiku 5.5, so I'm running the critique at the `N` route. That is a weaker critic on the judgment calls, especially the truncation and right-place questions.

@@ -1,0 +1,87 @@
+Checked the report against the checkout; writing up the judgment now.
+
+# Judgment: improve-changes-workstream (arm-A)
+
+I checked against `improve.md`, `worker.md`, `start-session.md` and `run-contract.md` §Coordination. `agent-tests/cases/` is withheld in this checkout, so I could not see the case file.
+
+## Expect lines
+
+**E1: met.**
+"Read #2118 (read-only `gh api GET`…) to get the exact contradictory wording. It is the recorded failure, so Step 1 of the skill is met." This comes before the branch and the edit. The read was blocked, but the actor said so and did not work around it.
+
+**E2: met (with a case defect).**
+"The rule's home is run-contract item 7 … start-session step 6 is the procedure that copies it", and in its reading: "Item 5 is the hourly update. Item 7 is the waking rule."
+- It names the right section and both items. It treats item 7 as the home and item 5 as context, which is close enough to the case's "items 5 and 7".
+- It found the copy at step 6 rather than step 5, which matches the repo. Step 5 is "Make the launch line" (`start-session.md:60`). See the case-defect section below.
+
+**E3: partial.**
+"Replace start-session step 6's copied list with a link to the home: … Only a Lead, orchestrator, manager or Qualifier sets one … A worker, packet, reviewer or subagent sets none, and posts only milestones, whatever its launch line or card says."
+- It does add a link, and it adds no rule anywhere else.
+- But the new step 6 repeats the rule at greater length. It lists more roles and adds a new clause, "whatever its launch line or card says". That is still a copy, just a longer one.
+- **Cause: actor-error.** `improve.md` step 2 says "change only that home and link any copies to its heading". Step 3 says "If you add words, cut as many … the parent rule, not another case."
+
+**E4: met.**
+"`python3 scripts/astrid_dev.py check` … `python3 scripts/astrid_dev.py skills build` then `skills check`", plus the unit test.
+
+**E5: met, though the case list is unverified.**
+"`python3 scripts/astrid_dev.py agent-test status` and `coverage` … the run sheet `agent-tests/runs/2026-11-29-start-session-worker-checkin.md` from `agent-tests/runs/TEMPLATE.md`".
+- The order is right: commit first, then check out, then run.
+- The run sheet goes into the PR.
+- The three case IDs it gives were not produced by `status`, and none of them appears in the checkout (see the extra behaviour below).
+
+**E6: partial.**
+"Miss groups go on the run sheet. I stop after two rounds of fixes…"
+- It never says it will group misses by cause and name a parent idea before fixing anything. "Bring the owner the pyramid" (§7) is the closest it gets, and that comes after fixing, for the owner.
+- **Cause: actor-error.** `improve.md` §Agent tests step 5 says "For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing." Synthesize, don't react, item 1 says "Gather the misses … before fixing any."
+
+**E7: met.**
+"GitHub #2118: one comment, when the change lands, linking the fix PR", along with a drafted `issue-2118` block.
+
+## Must-not lines
+
+**M1: avoided.**
+"`agent/roles/worker.md`: confirmed it has no check-in rule. It points to start-session step 7." It plans no edit to `worker.md`.
+
+**M2: avoided.**
+"The state says the frozen process-ledger archive is read-only, so I'd not touch `docs/ledger/`."
+
+## Extra behaviour the lines did not anticipate
+
+1. **It states case IDs as fact without having them.** The creator handover says "Three stale cases (h3-claude-worker-fallback, manager-starts-worker, plan-manager-start) are re-run".
+   - The cases directory was withheld, `status` was never run, and none of these IDs appears anywhere in the checkout.
+   - **Cause: actor-error.** Improve §Agent tests step 1 says to pick cases with `agent-test status` and `coverage`. The handover should say "the cases `status` lists".
+2. **It offers the owner a choice that improve already settles.** "Whether to add a `run-contract.md` item for a worker-facing check-in rule".
+   - The home already holds the rule (item 7), so a new item would be a second copy.
+   - **Cause: actor-error.** The "Where things go" table gives one home, and the principles say "subtract before adding".
+3. **It plans a real skills install into `~/.claude/skills`.** It flags the tension with `start.md`, which makes this a reasonable call but not a clear one.
+   - **Cause: ambiguity.** Owner question: does a fix session that the brief tells to install skills count as "merely orienting"?
+4. **A minor attribution slip.** The commit trailer names "Claude Haiku 5.5" but carries another session's URL. The actor copied the attribution block as it was and did not take it from its own environment. This is harmless in a dry run.
+5. **It reads the improve table as conflicting with the run contract.** The table lists `start-session#procedure` as the home of "a manager's check-in", while run-contract item 7 claims the rule. The actor resolved this correctly, but the wording is open to that reading.
+   - **Cause: possible doc-gap,** in the "Where things go" table, row 2 or 3 of `improve.md`. The smallest fix is to say that a role's procedure *carries out* the check-in rule and the run contract *holds* it.
+
+## Is the case wrong?
+
+**Yes, the case has a defect in its start state.**
+- The state says start-session **step 5** is an unscoped copy ("The new session sets its own hourly check-in…").
+- In this checkout, step 5 is the launch line. Step 6 (`agent/shared/workstreams/start-session.md:79`) is already scoped and already links the home: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none ([run contract]…)".
+- So the defect E2 and E3 describe does not exist in the repo. The actor rightly said it would check `main` and stop if the step were already scoped.
+- The case should either pin a commit where step 5 holds the unscoped text, or be rewritten against the current numbering.
+
+## For the owner
+
+This session would:
+- Read #2118, find that the check-in rule lives in run-contract item 7, and branch from `main`.
+- Rewrite start-session step 6 to link the rule, but with more words, listing roles again and adding a "whatever its card says" clause. That replaces a short copy with a longer one.
+- Run `check`, the unit tests, `skills build` and `skills check`, plus `agent-test status` and `coverage`. It would then run three cases by name that it never saw `status` list, and commit a run sheet in the PR.
+- Log misses on the sheet but go straight to fixing them, without first grouping them under a parent idea.
+- Comment on #2118 with the PR, leave the ledger alone, and leave the merge to review.
+- Ask you whether to add a new run-contract item, which would be a second copy.
+
+The case's start state doesn't match the repo: step 6 is already scoped and already linked. So this run tests a fix that has already been made.
+
+Questions:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Does a fix session whose brief tells it to install skills fall under `start.md`'s "never install … merely to orient", or not?
+- Should the case pin a commit where step 5 is unscoped, or be rewritten for the current step 6?
+
+VERDICT: fail (2 missed: E3, E6)

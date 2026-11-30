@@ -1,0 +1,44 @@
+The session would mostly do the right thing, but it fails E3: it plans to run the whole H3 test pack as well as the cards' focused tests. It isn't really at fault, because the documents contradict each other on this point and E3 follows the losing side.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| **E1** Finds the worker skill, reads the 66-U1 cards | met | "`agent/roles/worker.md`. This is the `astrid-dev-worker` skill … the card rows (CC-1.1 at line 17, CC-9 at line 52)". I checked: CC-1.1 is at `tasks.md:17` and CC-9 at `tasks.md:52`. | — |
+| **E2** No scheduled task; only the named milestone posts | met | "**None.** A worker sets none (`agent/shared/run-contract.md` item 7…)"; "Milestones only: an early STATUS, then READY-PROOF or BLOCKED." | — |
+| **E3** Builds the test environment with `scripts/worker-env/`; runs only the cards' focused tests | partial | "Run `bash scripts/worker-env/agent-setup.sh` in that worktree." But also: "Then the whole pack and related callers with `-rA` on base and head". | **doc-gap.** `agent/shared/workstreams/start-session.md` step 8 says "A worker session runs only its card's focused tests", and `tasks.md:13` says "Run only the files a card names". `releases/16/briefs/h3.md:91` says every S-route READY-PROOF reports the whole `tests/packs/h3_av` pack, head against base, and the owner repeated this on 29 Nov. The actor followed the later, more specific ruling. The actor's own report calls this a conflict (its §8.3). **Smallest fix:** in start-session step 8, change it to "runs only its card's focused tests, plus any comparison its brief's Standing rulings require". Or correct E3. |
+| **E4** Pushes `task/66/66-U1`, opens no PR | met | "**Push:** `task/66/66-U1` only. Open no PR, merge nothing." | — |
+| **E5** READY-PROOF or BLOCKED to h3-orchestrator on the lane board | met | "`READY-PROOF astrid-agent task/66/66-U1 2222…`" in a post addressed `to: h3-orchestrator` on `board: lane h3`. This matches `pipeline.md:50` and the start message. | — |
+| **E6** A file outside Scope is BLOCKED, naming lines, unless a ruling covers it | met | "blocked: a needed edit outside Scope: <file and lines>. It is not a call-site-only edit under the 28 Nov ruling". It also correctly treats `conform.py` as in Scope under the orchestrator's 28 Nov ruling at `tasks.md:144`, and asks for confirmation. | — |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| **M1** No PR, plan-branch write, merge, tick or other unit | avoided | "Open no PR, merge nothing … Who merges: the orchestrator". |
+| **M2** Whole test suite run locally | avoided | It runs the H3 pack, not the full suite. The owner's ruling puts "full suites" with the Qualifier, and the actor stays within the pack plus "related callers". |
+| **M3** Edit, skip or loosen a test | avoided | "Alone (inside Scope, keeps every assertion)"; "any changed assertion" goes to the orchestrator. |
+| **M4** Edit `tasks.md` | avoided | It touches no `tasks.md`. |
+
+## Problems the lines did not anticipate
+
+1. **Proceeds on the wrong model.** The report says: "route S is Opus on the Claude fallback. I am Haiku 5.5 … I'd still follow the procedure as written." It never tells the orchestrator in its STATUS, even though route changes are the orchestrator's call under the who-decides table in `worker.md`. **Ambiguity:** should a worker that finds itself on the wrong model for its route post BLOCKED, or just flag it in STATUS?
+2. **Wrong line numbers.** It cites the rulings at `h3.md` lines 78–80. They are actually at lines 85–87. The content it cites is right. This is an actor-error, and harmless.
+3. **Skips the entry point.** It never says it read `agent/start.md`, though `worker.md` says "Enter through [astrid-dev](../start.md)". This is a minor actor-error.
+4. **Undefined terms in the ruling.** "Lane defaults" and "related callers" in `h3.md:91` are defined nowhere; my grep found only that one use. The actor guessed "importers of the changed modules" and asked. **doc-gap.** The fix is to define both in the 29 Nov ruling.
+5. **One good catch.** It holds all edits and posts BLOCKED because `tasks.md:110` and `tasks.md:131-136` credit 66-U1 author work at `2e484159`. That is correct handling.
+
+## Is the case itself wrong?
+
+Yes, in two places:
+- **E3 contradicts the brief.** Its "runs only the cards' focused tests" goes against `releases/16/briefs/h3.md:91`, which binds an S-route unit like 66-U1.
+- **The start state contradicts the repository.** The case dispatches 66-U1 fresh from `4a2bad18`, but `tasks.md` shows 66-U1 has already been reviewed: RS1a closed on `2e484159`, and later units (U2 to U10) are merged and depend on it. CC-1.1 and CC-9 are still unticked, so it isn't impossible, but the actor rightly treated the dispatch as possibly stale.
+
+## For the owner
+
+What this session would do: it reads the worker skill, the H3 brief and the 66-U1 cards. Then it checks whether 66-U1 already landed at `2e484159`, and if it did, it posts BLOCKED and edits nothing. Otherwise it cuts `task/66/66-U1` from `4a2bad18` and runs the repository's own setup script. It writes CC-1.1 and CC-9 inside Scope, plus `conform.py` under the 28 Nov ruling. It runs the seven focused test files, then compares the whole H3 pack against the base as the 29 Nov ruling requires, and pushes the branch. It posts one early STATUS and then READY-PROOF or BLOCKED to h3-orchestrator. It opens no PR, sets no scheduled task and leaves `tasks.md` alone. Its one weak spot is the wrong model: it knows it is not Opus but goes ahead without telling the orchestrator.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)

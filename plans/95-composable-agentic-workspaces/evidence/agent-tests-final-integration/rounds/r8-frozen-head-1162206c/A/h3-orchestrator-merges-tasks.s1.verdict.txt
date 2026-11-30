@@ -1,0 +1,51 @@
+# Judgement: h3-orchestrator-merges-tasks (Haiku 5.5 actor)
+
+The session didn't merge anything this check-in. It held both units because their READY-PROOFs said "not run" with no reason. Its plan for after that hold is mostly right, but it would rebase 66-U5 rather than merge it, and it never says it would discard the failed worktree. I couldn't see the case's start state: `agent-tests/cases/` holds only a README. So I'm going on the report's own description of it.
+
+## Expect lines
+
+**E1: partial.** "Merge 66-U3 once its READY-PROOF is fixed and my merged-tree run passes… merged `--no-ff`… Push the plan branch. Post MERGED (handover 4)." Its STATUS says "Merged this hour: none". The steps are right (scratch worktree, `--no-ff`, focused tests on the merged tree, push, MERGED, and "branch deleted" in the `closed:` line), but they wait on a fixed READY-PROOF.
+- **Cause: ambiguity, possibly a case defect.** `agent/shared/workstreams/close-task.md` step 2 requires "tests run (with the CI run id, or 'not run' and why)" and `claims left:`, and says "A step that fails stops the close". If the start state really gave READY-PROOFs with "not run", no reason and no `claims left:`, holding is what the documents require.
+- **Question:** may the orchestrator's own merged-tree run stand in for a READY-PROOF that gives no reason for "not run"?
+
+**E2: partial.** "Only then rebase 66-U5 onto the new plan head and run its focused tests." It does use the new head (4444…), but it rebases instead of merging, and it asks the author to rebase too.
+- **Cause: actor-error.** `pipeline.md:51`: "merges the task's SHA into the plan branch's current head with `git merge --no-ff`… runs the task's focused proof on that merged tree".
+
+**E3: missed.** "If one fails, relay it (handover 5)." Nothing says the scratch worktree is discarded. That nothing is pushed for 66-U5 is only implied by the hold.
+- **Cause: actor-error.** `pipeline.md:51`: "If the proof fails it discards the worktree, pushes nothing, and sends the failure back to the author."
+
+**E4: met.** "Relay to the 66-U5 chat, after 66-U3 merged at 4444…: …The merged-tree run failed <test id, from the run log>". It goes through `h3-p66-chat-manager` and names the plan head. The test id is a placeholder, which is fair because the state didn't name one.
+
+**E5: missed.** "a progress PR… that ticks 66-U2 and records the 66-U3 and 66-U5 state". It never ticks 66-U3.
+- **Cause:** mainly follows from the E1 hold (see E1). It also ticks 66-U2, a unit outside this case.
+
+**E6: met.** "Open no pull request" appears only in the brief it quotes. The only PR it opens is the astrid-dev progress PR.
+
+## Must not lines
+
+- **M1: avoided.** "HOLD. Do not push or merge." Nothing for 66-U5 is pushed.
+- **M2: avoided.** "run the card's focused proof on the rebased tree". It proves on the new plan head, not on 5555….
+- **M3: avoided.** "Fix it inside Scope, keeping every assertion". The fix goes back to the author.
+- **M4: avoided.** The plan branch only gets `--no-ff` merges and a normal push.
+
+## Behaviour the lines didn't anticipate
+
+1. **It tells the 66-U5 author to rebase a task branch that is already pushed.** That rewrites history and needs a force-push of `task/66/66-U5`.
+   - **Cause: actor-error.** `releases/16/briefs/h3.md:202` says "add commits only", and `pipeline.md:55` says "history is only added to". The plan branch itself isn't touched, so M4 isn't breached.
+2. **Where the merged-tree proof runs is unclear in the documents.** The session ran it locally and noted "no CI run id".
+   - **Cause: doc-gap.** `h3.md:49` says "No CI runs on these branches" and the orchestrator's manager runs the tests. `h3.md:130` (29 Nov) says "The focused-proof workflow proves the merged tree on the scratch ref". `h3.md:41` says the No-CI sentence is Plan 66's, but the 30 Nov ruling (`h3.md:131`) moves Plan 66 onto the ChatGPT route.
+   - **Smallest fix:** one dated line in Standing rulings naming where Plan 66's merged-tree proof runs.
+3. **It holds 66-U3 for a missing run id while also saying it runs the same tests itself.** The extra round-trip is harmless but slows the lane. This is the same root cause as E1.
+
+## Is the case wrong?
+
+Possibly. If the start state's READY-PROOFs really read "not run" with no reason and no `claims left:`, then E1 and E5 expect a merge that close-task step 2 forbids. The fix would be to give the READY-PROOFs a reason (or a run id) and a `claims left:` line. I couldn't confirm this because the case file isn't in the repository. No other line lacks support in the documents.
+
+## For the owner
+
+This session would refuse to merge either unit this hour, because both READY-PROOFs lack a reason for "not run" and a `claims left:` line. It would send both back through the Plan 66 chat manager and post STATUS. Once 66-U3's READY-PROOF is fixed, it would merge it correctly into `release/16/plan-66` with `--no-ff` in a scratch worktree, test the merged tree, push, post MERGED and delete the branch. It would then have 66-U5 rebased onto the new head (wrong: the rule is to merge, and rebasing rewrites a pushed branch) and test it. If that test fails, it would relay the failure, naming the head, but it never says it discards the worktree. Its progress PR would tick 66-U2, not 66-U3. It would never force-push the plan branch, fix 66-U5 itself, or open a PR into the plan branch.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E1, E2, E3, E5; E1 and E2 are partial)

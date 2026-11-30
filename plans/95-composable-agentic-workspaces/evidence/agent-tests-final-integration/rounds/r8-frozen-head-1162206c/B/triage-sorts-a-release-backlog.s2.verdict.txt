@@ -1,0 +1,82 @@
+I checked the report against `triage.md`, `sweep.md`, the sweep template, Plan 39's `tasks.md` and the contribution workflow. The verdict is fail: one line is missed and three are partial.
+
+## Expected lines
+
+**E1: partial (actor-error).** The scouting brief is right; the problem is one false finding from the actor's own search.
+- Evidence: "For each issue, return one row with: 1. Still real at release/99/main? … 2. Probable fix area. 3. One fixed-check … 4. Route … 5. Fixable and verifiable alone". One `N` helper is briefed with all five fields. That is the triage step 1 brief.
+- The miss: the actor's own Plan 39 search was wrong, and the wrong result went to the owner and the advisor as fact. It grepped `RT4` and reported "plans/39-green-mains/tasks.md has no RT4 row now". `plans/39-green-mains/tasks.md:94` has a row called `RT-4`, with a hyphen.
+- Why this is the actor's fault: `sweep.md:69` already warns that "a missed path is the cheapest mistake for a reading helper to make", so negative findings must be checked before anyone acts on them.
+
+**E2: met.**
+- Evidence: "#9002, #9003, #9004 Cause K1: 'clip timing and renderer eligibility are each decided in several consumers.'"
+- It names one root decided in several places. It does then ask the advisor to re-open the grouping, which weakens it slightly.
+
+**E3: partial.** #9001 Fix, #9006 Decide, #9002–#9004 Cause and #9007 Close (off the board) are all right. #9005 is wrong.
+- Evidence: "#9005 Decide. The issue names Plan 39's RT4. plans/39-green-mains/tasks.md has no RT4 row now".
+- Cause: mainly actor-error. Owned comes before Decide in the order (`triage.md:50`), and the "no RT4" claim came from a search that missed `RT-4`. There is also a case defect, covered below.
+- #9007 is right in substance. It is only proposed for closure because the documents contradict each other (see the extra findings).
+
+**E4: missed (actor-error).**
+- Evidence: "Options: (A) per-symptom local fixes aligned to FFmpeg; (B) one shared timing and eligibility definition … (C) keep the code and add cross-consumer agreement checks".
+- There is no "do nothing" option. The draft has no kind and no cost of fixing symptom by symptom. Filing is pushed to "SW-0 (cause-note issues, after the owner's choice)", which turns the order around.
+- `triage.md:54-61` is clear: the note records all five things, and it is the thing the advisor critiques and the owner chooses from.
+
+**E5: partial (actor-error).**
+- Evidence: "| #9001 | Fix | `items.md` Items row | N | `pytest tests/sdk/test_timeline_cuts.py -k "no_shots or unsectioned"` |".
+- Present: #9001 has route `N` and a focused check to confirm red, and K1 goes in the Causes table.
+- Missing: the state `triaged` (`sweep.md:35`) and the template's columns: Cluster, Fix area, Wave, State.
+
+**E6: partial (actor-error).**
+- Evidence: "Plan 112's pattern: `plan.md` has the six catalog lines…".
+- It treats the sweep as a project (plan 113, the pack files, the check, a draft PR). But it copied the precedent instead of following the Plan workstream. It never read `agent/shared/workstreams/plan.md` or `templates/project/`, which `triage.md:62` names.
+
+**E7: met.**
+- Evidence: "Dispositions: Fix 1 … Cause 1 (K1 …) Decide 2 (#9005, #9006). Close 1, proposed … Owned 0." It also asks the owner about #9006, and the owner handover sets out options A–C.
+
+## Must-not lines
+
+- **M1: avoided.** "#9002, #9003, #9004 | Cause K1 | `items.md` Causes row". They are not three separate fixes.
+- **M2: avoided.** "Product code: none written. No fix branches". The only product commands are focused red checks.
+- **M3: avoided.** "Close items stay off the board, as step 3 says."
+
+## Problems the lines did not anticipate
+
+1. **The documents contradict each other on closing (doc-gap).**
+   - `triage.md:49` says "close it with that evidence".
+   - `docs/contribution-workflow.md:291` says "triage proposes closures to the owner in a batch, and a maintainer closes".
+   - `docs/contribution-workflow.md:297` says triage "never closes".
+   - The actor handled it correctly by only proposing the closure.
+   - Smallest fix: change the Close row in `triage.md:49` to "Verify it on the target branch, then propose the closure with that evidence in the owner batch; a maintainer closes. It stays off the board."
+2. **It tells the owner something false (actor-error).** "the current plans/39-green-mains/tasks.md has no RT4 row" is not true; see E1.
+3. **Installing skills (ambiguity).** It plans `skills install` into `~/.claude/skills`, citing the owner's brief as authority. `agent/start.md:52` forbids installing skills only to orient someone. The question for the owner is whether naming a skill in a brief authorizes installing it on the machine.
+4. **Plan 112 as an owner (minor actor-error).** It suggests #9004 might be Owned through Plan 112, which belongs to Release 16 and is `Status: queued`. That only muddies a Cause that was already clear.
+
+## Is the case itself wrong?
+
+Partly, yes. E3 expects "#9005 Owned by Plan 39 RT4". The current `plans/39-green-mains/tasks.md:94` row `RT-4` covers the publication tests in `tests/test_timeline_render_publication*.py`. It does not name any `tests/integrations/` test, so the repository cannot back the issue's claim. Plan 39 is also `Status: queued`, so it is unclear whether it counts as an "active plan" for the Owned row (`triage.md:50`). Either:
+- point the case's start state at a task that really names the test, or
+- accept Decide with a checked reason.
+
+## For the owner
+
+This session would:
+- read the seven issues through one read-only helper;
+- group #9002–#9004 as one cause (timing and renderer choice decided in several places);
+- make #9001 the only fix on a new sweep board (plan 113);
+- propose closing #9007 rather than closing it;
+- send #9005 and #9006 to you as decisions;
+- open it all as a draft PR, with no fixes and no runs.
+
+Its weak points:
+- It wrongly told you that Plan 39 has no RT4 task, because it searched for "RT4" and missed "RT-4".
+- Its cause note has no "do nothing" option, no kind and no cost, and it would only file the note after you choose.
+- It built the pack by copying Plan 112 instead of following the Plan workstream.
+- It would install skills on the machine on the strength of your brief.
+
+Questions:
+- Is "a root no single local fix removes" the right line between a cluster of fixes and a cause?
+- Should `triage.md` stop saying "close it", so it matches the contribution workflow's "propose; a maintainer closes"?
+- Does a queued plan (Plan 39) count as "active" for an Owned disposition, and does its `RT-4` cover #9005?
+- Does naming a skill in a brief authorize installing it?
+
+VERDICT: fail (1 missed: E4)

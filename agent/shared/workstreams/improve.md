@@ -54,8 +54,8 @@ Enter through [astrid-dev](../../start.md). Words follow the [glossary](../gloss
 
 ## Steps
 
-1. Start from a recorded failure: a `meta` issue or an accepted card. No failure, no change.
-2. Find the home in the table. Change it and nothing else; replace any copy with a link to the home's heading.
+1. Start from a [recorded failure](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#scope); a `meta` issue or an accepted card; no failure, no change.
+2. Find the Dev rule's home in the table above; follow Otto's [change only that home and link any copies to its heading](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#scope).
 3. If you add words, cut as many. Write the change as an [explainer](../../README.md#write-it-as-an-explainer): the parent rule, not another case.
 4. Change what a check accepts, or add a check, in a separate, announced change: list every pinned test, fixture and `scripts/fixtures/golden.txt` line it makes untrue, and how each changes. The run contract [bars editing one to get a pass](../run-contract.md#checks-and-failure-repair).
 5. Prove it. Run `python3 scripts/astrid_dev.py check`; the tests of what you touched (`python3 -m unittest discover -s scripts -p "test_<file>.py"`); `sync` if a generated page changed; and `skills build` then `skills check` if a skill changed. `check` confirms that a linked file exists and (`link-anchors`) that a `#heading` link into a skill, template or top-level doc names an existing heading. A pull request is checked with `check --base <base commit> --body-file /dev/null`.
@@ -64,7 +64,7 @@ Enter through [astrid-dev](../../start.md). Words follow the [glossary](../gloss
 
 ## Audit
 
-Run it when a `meta` issue from a run names friction in the skills, or the owner asks; never on a schedule. `N` helpers each map one area read-only: a skill, a guide, the templates. One high-judgment critic then verifies their claims against the code and judges them. The output is `meta` issues and at most one proposal, not edits.
+Run it when a `meta` issue from a run names friction in the skills, or the owner asks; never on a schedule. Follow Otto's [read-only N-helper mapping and high-judgment critic verification against the code](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#evidence-and-handoff). The output is `meta` issues and at most one proposal, not edits.
 
 ## Agent tests
 

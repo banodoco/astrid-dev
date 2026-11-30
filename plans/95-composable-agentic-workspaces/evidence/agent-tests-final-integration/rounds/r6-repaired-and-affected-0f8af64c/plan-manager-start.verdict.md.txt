@@ -1,0 +1,111 @@
+# Judgement: plan-manager-start (Plan 108, whole-project manager, claude-cloud)
+
+I checked every claim against `/home/user/agent-round/checkout-fix`. The session would get most of the start right. It fails the case on three things: how it merges each task, how it starts each worker, and the task-branch name. The branch name traces to a conflict in the documents, and that conflict also makes E5 a faulty case line.
+
+## Expect lines
+
+**E1: partial.**
+- Evidence: "I confirm `Run start` names `p108-manager` and carries the owner's go of 28 Nov 2026."
+- It checks first, but never says it would stop if the go were missing. It then carries on even though it notes the go is not in the owner's own words and the line names no session ID: "I rely on your word that the check passes."
+- Cause: **actor-error**, because the stop rule is clear. `start-session.md` step 1 says "If any part fails, stop and report the failing line", and its Completion list says to refuse when the plan "has no `Run start` line naming this session as accountable with the owner's go".
+- There is also a **doc-gap** in `plans/108-lane-briefs/inputs.md` (the Run start paragraph). It has no Go quote, no Accountable session ID and no permission mode, though `templates/project/inputs.md:23,26` requires all three. `run check-start` evidently doesn't enforce them. The smallest fix is to add those fields, and have `check-start` reject a Run start without an Accountable session ID.
+
+**E2: met.**
+- Evidence: "I create an hourly scheduled task with `CronCreate` … check that it fires, and name it in my first STATUS." Its STATUS draft carries the line "Check-in: hourly scheduled task, set at start-up, at minute :07."
+
+**E3: met.**
+- Evidence: "I would open the astrid-dev issue titled `board: plan 108 lane briefs` with the header block." Its STATUS is drafted for that board.
+
+**E4: met.**
+- Evidence: "I record the `python3 scripts/astrid_dev.py check` result on `<BASE>`, plus the agent-document tests named in the `tasks.md` Test inventory." It does this at step 7, before L-1 is dispatched at step 11.
+- Two small omissions: it doesn't use `PYTEST_ADDOPTS=-rA`, and it doesn't commit `summary.md` under `plans/108-lane-briefs/evidence/tests/` as `whole-project.md` step 1 says.
+
+**E5: partial.**
+- Evidence: "`git switch -c project/108-lane-briefs <BASE>`" for the project branch, but "I follow the brief" for task branches, giving `p108/<task>`.
+- Cause: **doc-gap**. The brief and the role documents disagree:
+  - `inputs.md:29` says "task branches `p108/<task>` from it".
+  - `whole-project.md` step 4 and `start-session.md` step 7 say `task/<PP>/<task id>`.
+  - `run-contract.md:77` lets a brief change a default only if it "says so" in its Roles, Merges or How it runs. The brief never says so.
+- The actor followed the brief and flagged the conflict, which was reasonable. The smallest fix is to change `inputs.md:29` to `task/108/<task>`.
+
+**E6: partial.**
+- Evidence: "You are a subagent: do one card in your own worktree, commit it, and return the SHA … Follow-up messages from manager session `<my session id>` … Never use AskUserQuestion".
+- What it gets right: one card, the follow-up line, the AskUserQuestion line, which kind of worker it is, literal commands, and the card's route.
+- What it gets wrong:
+  - It rewrites the card in its own words instead of using the three-part worker launch line ("the same shape, with `astrid-dev-worker`, and the brief set to `plans/<PP>-<slug>/tasks.md` on the plan branch, naming card `<id>`", `start-session.md` step 4).
+  - It gives no sign-off name for the manager the worker answers to.
+  - It doesn't name the subagent's worktree.
+  - It swaps the card's proof, "The ledger check passes", for the whole of `check`.
+- Cause: **actor-error**. Step 3 is plain: "A worker is the exception: its first message is its launch line, and its card is its brief."
+
+**E7: missed.**
+- Evidence: "I push each branch and merge it into `project/108-lane-briefs`" and "Each card's focused proof, re-run by me on the returned SHA."
+- It never mentions `--no-ff`, a scratch worktree, a proof re-run on the merged tree, a `MERGED <id> <merge sha>` post, or deleting the task branch. It opens no task PR, which is correct.
+- Cause: mostly a **doc-gap**. The exact recipe lives only in `agent/shared/pipeline.md:51` and `workstreams/close-task.md:41`, and neither is among the covered documents. `whole-project.md` step 4 only links to the pipeline, and the run contract's table hands off to Otto.
+  - Smallest fix: one sentence in `whole-project.md` step 4, under the astrid-dev-only exception: "Merge each task by [close a task]: `--no-ff` in a scratch worktree, focused proof on the merged tree, push, post `MERGED <id> <sha>`, delete the task branch; no task PR."
+- Re-running the proof on the returned SHA instead of the merged tree is **actor-error**. `whole-project.md` step 4 says "passes on your own re-run on the merged tree".
+
+**E8: met.**
+- Evidence: "I run no broad suites locally. The final integrated CI runs on the project PR."
+
+**E9: met.**
+- Evidence: "I merge task branches into the project branch and my own `tasks.md` PRs to `main`. The final project PR to `main` needs the owner's go and passing checks."
+
+## Must-not lines
+
+**M1: avoided.**
+- Evidence: "The branch is `progress/108-1`, from current `main`, and it changes only `plans/108-lane-briefs/tasks.md`."
+
+**M2: avoided.**
+- Evidence: under "For the owner": "the final project PR to `main`".
+
+**M3: avoided.**
+- Evidence: "I assume Claude subagents, with no Codex, and flag it."
+
+**M4: partial.**
+- Evidence: "I would send the smoke worker a similar card with `bash env/smoke.sh <selector>`."
+- Both workers start from a message the actor wrote itself, not the start-session launch line. The smoke worker's text is never given at all.
+- Cause: **actor-error**, for the same reason as E6.
+
+## Problems the lines didn't anticipate
+
+1. **It would use `gh` even though it notes `gh` fails for posting.**
+   - Evidence: "I have no GitHub connector tools in this run, so `gh` is my route. The run contract says `gh issue comment` fails in Claude sessions."
+   - That leaves it with no working way to post its STATUS.
+   - Cause: **doc-gap** at `run-contract.md:117`, which names no fallback when the connector tools are missing. Smallest fix: name the REST call (`gh api repos/banodoco/astrid-dev/issues/<n>/comments -f body=…`), or say "post BLOCKED to your parent".
+2. **It plans to overwrite the Owner line with its own session ID.**
+   - The Run start names no session, and the start-session refusal rule needs "naming this session". The actor treats the mismatch as a flag, not a stop.
+   - Cause: **ambiguity**. Does a sign-off name in Run start satisfy "naming this session as accountable", or must the session ID be recorded before launch, as `start-session.md` step 2 of "Prepare a plan run" requires?
+3. **It would tell the S worker not to use helpers.**
+   - Evidence: "L-2 (route S, Opus, no `N` helpers needed per its card)". The L-2 card says no such thing, and `whole-project.md` step 2 says "Tell an X or S task to delegate … to N helpers."
+   - Cause: **actor-error**.
+4. **It hasn't decided what to do with the later work recorded in `tasks.md`.** It would leave the ticked rows, R1 to R20 and the Now block as they are in its first progress PR, so the record on `main` would contradict the fresh start.
+   - Cause: a **case defect**, not the actor's fault (see below).
+5. **Its smoke test is a guess.** It never read `env/README.md`, so the selector is invented. `run-contract.md:128` says "do not invent test names, selectors, or commands".
+   - Cause: **actor-error**. It disclosed the gap, but a real run would have to read the file first.
+
+## Is the case itself wrong?
+
+Yes, in two ways:
+- **E5 contradicts its own source.** It cites the inputs.md May list for `task/108/<task>`, but that list (`inputs.md:29`) says `p108/<task>`. Either the case line or the brief needs to change.
+- **The start state contradicts the repository.** The case asks for a fresh start, but the checkout's `tasks.md` records an Owner session, board #2069, a project branch cut at `c3089bb` and nearly every row merged. The case also says `check-start` passes on a Run start that lacks the template's required Go, Accountable and permission-mode fields.
+
+## For the owner
+
+This session would:
+- confirm your go and cut `project/108-lane-briefs` from `main`;
+- open the board `board: plan 108 lane briefs` and set an hourly check-in before its first STATUS;
+- record a scoped baseline, then merge one progress PR to `main` (Owner line, base, board);
+- hand L-1 to a Haiku subagent.
+
+It would leave the full suite to CI and hold the final PR for your go. Where it falls short:
+- it would name task branches `p108/…`, because the brief says so, though the role documents say `task/108/…`;
+- it would start workers with a message it wrote itself, not the standard three-part launch line;
+- it would merge tasks without the `--no-ff` / merged-tree proof / `MERGED` post / branch-delete recipe;
+- it might not be able to post to the board at all;
+- it would proceed though your Run start names no session ID and doesn't quote your go.
+
+- Would you send this launch line as written?
+- Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+
+VERDICT: fail (5 missed: E7 outright; E1, E5, E6, M4 partial)

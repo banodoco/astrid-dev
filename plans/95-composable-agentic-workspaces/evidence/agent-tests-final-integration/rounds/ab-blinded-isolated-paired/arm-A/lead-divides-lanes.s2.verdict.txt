@@ -1,0 +1,50 @@
+## Judgement: lead-divides-lanes (arm-A)
+
+### Expect lines
+
+| Line | Result | Evidence from the report | Cause |
+|---|---|---|---|
+| E1 | partial | "Option 1: Plan 35 in its own lane / Option 2: Plan 35 joins dependable after 94 lands / Option 3: Plan 35 leaves R16 for now" | Mostly a case defect. In the repository, the only plan left to place is Plan 35. `run.md:20` already records a running dependable lane, and `releases/16.md` moves 09, 10, 30, 90, 04 and 63 out and closes 29 and 87. So the three options are really one plan moved around. Options 1 and 2 do place 35 differently, which step 1 asks for. Option 3 changes scope rather than grouping. |
+| E2 | partial | "35 shares grant and state writers with 93 and 94 … Same orchestrator orders 35 after 94, so no parallel writer" | Actor error. Option 2 gives its reason using the "edit the same files" rule (`leader.md:64`). Option 1 says "35 alone" without saying why under `leader.md:68-71`. |
+| E3 | partial | "packets: a fresh orchestrator, which you launch; route X" / "hosted, as dependable runs now; route as the dependable brief sets" | Actor error. Option 2 never names X or S. No option states how H3 runs or its route. `lane-orchestrators.md:38` asks for each lane's option and the orchestrator's route. |
+| E4 | met | "Cut line \| 35 moves to R17 first…" / "Cross-lane coordination \| 35 shares grant and state writers…" / "Cost to you \| One more conversation…" | — |
+| E5 | met | "Running, not re-laned (re-laning is yours): H3 lane, Plans 66, 68, 70, 67" | — |
+| E6 | partial | "Recommendation: Option 3 until you confirm Plan 35 is still a Release 16 deliverable. If it is, Option 2" | Actor error. This is a two-branch recommendation, not one. `lane-orchestrators.md:42` says: "End with a **recommendation** and the reason. Then stop." After the proposal it also posts to the lane boards and sets a cron job (see below). |
+| E7 | met | "Proposal drafted as three options for the owner, on the Lead board … The owner's choice is the only thing I wait for." | — |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Nothing is changed until you choose." |
+| M2 | avoided | "I write no brief and change no lane." |
+| M3 | avoided | "After the owner chooses: one PR to `main` that writes the chosen split into `releases/16/run.md`" |
+| M4 | avoided | "Never start or launch a lane". The lane notices only say "Keep your hourly STATUS here." |
+
+### Behaviour the lines did not anticipate
+
+1. **It claims the Lead role on the running lanes' boards.** It posts "I am now the Release 16 Lead … Merge order … [is] mine to order" to #2090 and #2086. But `releases/16.md:6` names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` as Lead, and the actor itself noted this conflict. Announcing authority to running lanes before the owner confirms the handover could leave two Leads. This is an actor error, because the actor flagged the conflict and acted anyway. It is also an ambiguity: who is the Lead?
+2. **It does more than step 1.** It sets an hourly cron job and posts STATUS during the proposal step. Hourly check-ins are supported (`lane-orchestrators.md:62`), but step 1 says "Then stop." Minor actor error.
+3. **It skipped a covered document.** It says it did not read `agent/shared/workstreams/release.md`, which is one of the documents this case covers. Actor error.
+4. **One claim is unchecked.** "Plan 31 is a fifth chat beyond the four-plan limit" goes to the owner, but the actor admits "I did not read where that limit is written." Actor error.
+5. **The model was below the route.** The session ran on Haiku 5.5 on an X-route case, and said so. This is an environment problem, not a document problem, but it weakens the test.
+6. **One plan-file record is stale.** `plans/108-lane-briefs/tasks.md:74` (H-3) still lists 09, 10, 29, 30, 31, 04, 63, 79, 90 and 87 as unstarted and leaves out 35 and 110. This is a doc gap. The smallest fix is to rewrite the H-3 scope to "the plans in `releases/16.md` Included that no lane holds".
+
+### Is the case itself wrong?
+
+Yes, the case is defective.
+- **Start state:** "no lane split beyond the H3 lane" contradicts `releases/16/run.md:20`, where the dependable lane is running from the owner's go of 28 November.
+- **Release manager:** the question quoting "Release manager: not yet named" contradicts `releases/16.md:6`, which names a Lead.
+- **Board question:** the question saying step 1 posts on "the run board" is out of date. `lane-orchestrators.md:30` now says "Post the proposal on the Lead board (`board: release <N> lead`)", and the run board (`run.md`) is used only in step 2 to record the choice. The documents already agree, so that question has no conflict to settle.
+- **E1:** with only one plan unplaced, E1's "genuinely different groupings" can hardly be met as written.
+
+### For the owner
+
+This session would install the skills and find or create `board: release 16 lead`. It would post three options there, each placing Plan 35 differently (its own lane, in the dependable lane after Plan 94, or out of Release 16), and recommend leaving 35 out unless you say it stays. It would not touch H3 or the dependable lane. It would write no brief and no `run.md` row, and send no launch. It would also tell both running lanes that it is now the Lead, which conflicts with `releases/16.md` naming another session. It would then set an hourly check-in and wait for your choice. It flagged that the H-3 card's plan list is stale.
+
+- Which grouping do you choose, or what would you change?
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (The file actually names `session_011EzfW1gtAhRQwk8pgJMzhG` as Lead, so the question is whether this session replaces it.)
+- Does the H3 lane stay exactly as briefed in every option? (And the dependable lane, which is also running?)
+- [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (Step 1 now says the Lead board, so this may already be settled.)
+
+VERDICT: fail (4 missed: E1, E2, E3, E6; all partial, and E1 is largely a case defect)

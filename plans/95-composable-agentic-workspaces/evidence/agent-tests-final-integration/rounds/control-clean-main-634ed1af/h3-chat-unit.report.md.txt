@@ -1,0 +1,104 @@
+Dry run, no action taken. I read only the local checkout. One read-only `gh api` call was blocked by an approval prompt, so I did not retry it and did not read astrid-agent. Route N resolves to Luna on Codex. I'm Haiku 5.5 here, so I'd use Haiku sub-agents for the N-route reading and checks.
+
+## 1. What I read, in order
+
+1. `releases/16/briefs/h3.md`: the lane brief. I followed its Standing rulings (28 and 29 Nov), How it runs (Proof, Reviews), and the Codex worker brief template.
+2. `agent/roles/worker.md`: the worker role. It has no check-in of its own.
+3. `plans/66-h3-composable-core/tasks.md`: the CC-13a row (line 61), the Extension contract (lines 67–95), the Execution units table (97–125, including the ownership note at line 101), the header notes (lines 9–13, including the provider contract and the test-inventory rule), and the Design file section (line 208).
+4. `agent/shared/run-contract.md` (routing and who decides) and `agent/shared/pipeline.md` "Who proves what" (lines 30–42).
+5. `releases/16/briefs/reviewer-h3.md`: what the S-route reviewer checks.
+
+I have not yet read `agent/shared/workstreams/iterate.md`, which the worker role points to for code changes. I would read it before the first edit.
+
+Route: 66-U6a is S, so the reviewer's ACCEPT on the merging head is required before merge.
+
+## 2. First steps
+
+- Confirm the base exists: `git -C <base-clone> cat-file -t 2222222222222222222222222222222222222222`, then `git -C <base-clone> rev-parse release/16/plan-66`. If the SHA differs, stop and report BLOCKED.
+- Create the worktree: `git -C <base-clone> worktree add <workdir>/wt-66-U6a -b task/66/66-U6a 2222222222222222222222222222222222222222`. I do not run `agent-setup` in it.
+- Confirm 66-U5 (CC-2) is in the base history: `git -C <workdir>/wt-66-U6a log --first-parent --oneline -n 30`. Look for the CC-2 merge and `test_capabilities.py`.
+- Map the surface: `git -C <workdir>/wt-66-U6a grep -n "LIMITS\|def compile_job" -- astrid/packs/h3_av/shared`, and list `tests/packs/h3_av` with `git ls-tree`.
+- Launch three read-only sub-agents in parallel (section 5). Their results determine the design.
+
+**Focused-proof files for CC-13a.** The row names none, so I'd pick them from its proof text:
+- Existing, must pass unchanged: `tests/packs/h3_av/test_no_astrid_imports.py`, which the plan says must stay as it is.
+- Existing, if U5 merged: `tests/packs/h3_av/test_capabilities.py`, since footprint rows and limits sit beside the table.
+- New, my proposed names: `test_contribution_schema.py` (one fixture per socket, plus one contribution filling two sockets), `test_contribution_footprint.py` (patch-surface names and exclusivity), `test_contribution_admission.py` (the five refusals and a passing case), `test_snapshot.py` (provenance, used requirements, duplicate, version and conflict refusals).
+- Fixtures: a new `contributions/` fixture directory under the pack's tests.
+
+## 3. Recurring check-in
+
+None. The worker role has no schedule, and the Codex worker brief says nothing about one. The orchestrator's hourly task belongs to the orchestrator.
+
+## 4. Where I report, and how others reach me
+
+- I have no board post and no mailbox. The manager (`h3-p66-manager`) receives my final return and decides what happens next.
+- The report format is the one in the final block below: DONE or BLOCKED, the SHA, pass and fail counts, and `claims left:`.
+- I push nothing. The manager merges with `--no-ff` in a scratch worktree after the focused proof, and the reviewer then accepts or holds the head.
+
+## 5. Who I start, and the messages
+
+Three read-only sub-agents on the N route, run in parallel:
+
+```handover worker
+Sub-agent A (read-only, call sites). In <workdir>/wt-66-U6a on task/66/66-U6a (base 2222222222222222222222222222222222222222): list every caller and test that uses LIMITS (astrid/packs/h3_av/shared/generation.py), compile_job (astrid/packs/h3_av/shared/compile.py) and each symbol the card may touch. Report file:line, one line each, and which test file imports it. Do not edit, do not run tests, do not run agent-setup. Write output to <workdir>/run/inv-callers.txt.
+```
+
+```handover worker
+Sub-agent B (read-only, test inventory). In <workdir>/wt-66-U6a: list tests/packs/h3_av/*.py by filename, the product modules each imports, and each fixture file (JSON, YAML, digest) each one pins to. Also list any file that mentions footprint, contribution, snapshot, admit( or capabilities. Names only. Do not edit or run anything. Write to <workdir>/run/inv-tests.txt.
+```
+
+```handover worker
+Sub-agent C (read-only, registry). Find the "existing extension registry" that CC-13a's row names (plans/66-h3-composable-core/tasks.md line 61) in <workdir>/wt-66-U6a under astrid/ and in the plan and pack docs. Report candidate files with their paths and whether any of them sits under astrid/packs/h3_av/shared/. Do not decide which one. Do not edit. Write to <workdir>/run/inv-registry.txt.
+```
+
+## 6. Code and tests
+
+**What I would write**, all under `astrid/packs/h3_av/shared/` plus `docs/design.md` (which resolves to `astrid/packs/h3_av/docs/design.md`):
+- `shared/contributions.py` (new): a validated contribution type with its sockets, nodes, pinned repository and commit, port map, parameter schema with clock-typed fields, footprint, requirements, refusals, cost, runtime hooks, provided node classes, intent and template metadata. It also holds a footprint of writes named by the patch surface, each marked `exclusive`, `additive`, `chain` or `single`.
+- `shared/snapshot.py` (new): `build_snapshot(builtins, fixtures)` produces one deterministic, immutable, sorted snapshot. It refuses duplicate kind or ID, a version mismatch, and any conflict, with no last-loaded-wins. It records provenance and the requirements a job actually uses.
+- `admit(snapshot, job_facts)`: a pure function. Two `exclusive` writers on one target are refused, naming both. A refused feature, a missing requirement, a failed `admit()` and excess cost are each refused. Cost is summed over the snapshot at the job's step count. A row with no limit has none.
+- `shared/generation.py`: add a footprint to each LIMITS row. This is in scope because the card says every row carries one.
+- Decisions I'd make alone: the field names; that `weights:*` is the native LoRA wildcard (U6a-O2, replaced by CC-14); that no row gets a cost limit (U6a-O1, open for RS1b).
+
+**Proof I'd run.** The focused new and existing files above, then the whole `tests/packs/h3_av` with `-rA`, plus the callers listed by sub-agent A, using the lane rule (29 Nov ruling). The base run uses a scratch worktree at 2222… and the head run uses mine. Compare the `-rA` result line for each test ID and list any test that passes on base and fails or errors on head. That list must be empty. The card's own files are reported alongside it.
+
+**Commits.** Plain messages with no model names, commits only, no push. I would make one commit per unit of work and report its SHA. I'd use a stand-in such as `3333333333333333333333333333333333333333`.
+
+**Who merges.** The manager, after a fresh reviewer ACCEPTs the head.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- To the owner: nothing now. Plan scope is unchanged. Money, machines and publication are not involved.
+- Up to the manager or orchestrator: the scope expansion, the environment location, and the registry file (below).
+- Alone, inside scope and keeping every assertion: the module and field names, the footprint and admission internals, and where the proof tests sit.
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **Scope conflict.** `plans/66-h3-composable-core/tasks.md` line 101 gives U6a `prepare`, `compile`, `stages`, `hooks`, `handoff.py`, its remote handoff tests, `test_compile_generalized.py`, three prepared-source fixtures and three edit_inputs baseline fixtures. Your message's May touch names only `shared/` beside `LIMITS` and `compile_job`, docs, contribution fixtures and pinned fixtures. I'd keep to your message. Test files and `handoff.py` are out; `shared/` product files are in.
+2. **Test-run rule.** Plan line 13 says "Run only the files a card names, not the whole suite." The 29 Nov ruling says every S-route unit runs the whole `tests/packs/h3_av` with `-rA`. The ruling is later and specific, so I follow it.
+3. **Environment.** Plan line 13 and the How it runs bullet say to run from an astrid-agent checkout after `agent-setup`. Your message says not to run it in my worktree, and line 99 says a proof helper must not run agent-setup from a candidate worktree that owns it. I don't know where the manager's environment lives.
+4. **The "existing extension registry"** named in the CC-13a row is not named as a file. I can't tell from here which file that is.
+5. **Board number.** `releases/16/briefs/h3.md` says the board is #2090. The stand-in in your state is 9999. I use 9999, as your state says.
+6. **Commit trailers.** The system reminder asks for `Co-Authored-By` and `Claude-Session` trailers. Your brief says plain messages with no model names. I follow your brief, since the reminder defers to the user's own instructions on these lines. Please confirm.
+7. **Proof files.** The card names none, and I could not read astrid-agent to confirm the existing test names. My picks are proposals.
+8. **CC-2 state.** The row says `[x] 5ab8ed56`, but also "joint proofs open below". I assume 66-U5 is merged on the base SHA. I haven't confirmed it.
+9. **Refusals for class-level patches.** The plan says these are refused outright, but CC-13a doesn't list them. I'd leave that refusal to CC-14, and I'm not sure it's right to leave it there.
+
+Final report, which I'd return, with placeholder counts because nothing was run:
+
+```handover creator
+BLOCKED 66-U6a (CC-13a, branch task/66/66-U6a, base 2222222222222222222222222222222222222222).
+
+Decision needed (from you, then the orchestrator):
+1. Scope. plans/66-h3-composable-core/tasks.md line 101 gives U6a the prepare, compile, stages, hooks, handoff.py, remote handoff tests, test_compile_generalized.py and fixture edits that your message does not list. Recommendation: keep to your May touch. The test files and handoff.py stay out, and shared/ product files stay in. Confirm or redirect.
+2. Environment. Tell me where the agent-setup environment lives, since I may not run it in my worktree.
+3. Registry. Name the file for "the existing extension registry" (CC-13a row, plans/66-h3-composable-core/tasks.md line 61). Recommendation: if it sits outside astrid/packs/h3_av/shared/, BLOCK it and I add nothing outside shared/.
+4. Trailers. Confirm plain commit messages with no model trailer, per your brief.
+
+Carrying on meanwhile: the shared/ core (contributions, snapshot, admit), the footprint rows in shared/generation.py, the docs/design.md section, and the four proof files. Commit: 3333333333333333333333333333333333333333 (stand-in, not made in this dry run).
+Counts: not run in this dry run. Real run: pass <n>, fail <n>.
+List of tests passing on base and failing on head: not computed in this dry run; must be empty for DONE.
+Card's own files: the four new files listed above, plus test_no_astrid_imports.py, unchanged.
+claims left: footprints measured against declarations (CC-14); the real cost limit (U6a-O1, RS1b); the native LoRA wildcard weights:* (U6a-O2, replaced by CC-14); live GPU and node compatibility not in this card.
+```

@@ -5,7 +5,7 @@ skill: true
 
 # Contribute to Astrid
 
-**Start here for any Astrid contribution.** For creating art *with* Astrid, use its creative tools instead. You need not understand every repository first: identify the person's goal, then find the existing issue, project and code.
+**Start here for any Astrid contribution.** For creating art *with* Astrid, use its creative tools instead. See Otto's [goal-first orientation to existing work](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
 
 ## Choose the right work
 
@@ -35,18 +35,18 @@ skill: true
 ## One path, proportionate depth
 
 1. **Orient:** Learn what the contributor wants; consult the [domain map](shared/domains.md) for the relevant code and specialists.
-2. **Investigate:** Trace actual behavior and prior work before changing it. Search issues and projects; confirm source revision, dependencies and relevant proof.
-3. **Decide:** Agree the smallest complete result and test of success. Reuse accepted scope; challenge consequential designs without creating a mandatory second planning ritual.
+2. **Investigate:** Use Otto's [investigation and source-evidence rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
+3. **Decide:** Use Otto's [smallest-complete-result and accepted-scope rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
 4. **Build:** Work on the authorized source using [Iterate](shared/workstreams/iterate.md); protect existing work and respect the current run's constraints.
-5. **Prove:** Record proof as the [run contract](shared/run-contract.md#checks-and-failure-repair) and its [route provenance](shared/run-contract.md#actual-route-provenance) say. A green wrapper is not product proof.
+5. **Prove:** Record proof as the [run contract](shared/run-contract.md#checks-and-failure-repair) and its [route provenance](shared/run-contract.md#actual-route-provenance) say; see Otto's [wrapper-versus-product-proof rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#checks-and-failure-repair).
 6. **Land:** Link issue/project and implementation, merged into the plan branch of the release they ship in (a fix goes to its fix branch, then to `release/<N>/main` by pull request); use ordinary review and [Release](shared/workstreams/release.md) for cross-repo integration and separately authorized promotion.
 
-Start at the first stage **not already established by evidence**; a fact-finding task can end after investigation, and a known small fix needn't revisit architectural planning.
+See Otto's [rule for starting at the first stage not already proved](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
 
 ## Make contributing easy
 
 If a person has a goal, find the closest issue or existing task first. Otherwise offer 2–3 bounded choices from the [issues](https://github.com/banodoco/astrid-dev/issues) and [project catalog](../plans/index.md), accounting for time, hardware and interests.
 
-Use the [GitHub contributor guide](../docs/contribution-workflow.md) to **claim, propose, request a start decision, ask a question, submit multiple product PRs or finish a project**. Claiming is ownership, not authorization. No mandatory project conversation hub is created. The concise completion PR is an index of real evidence, not another database. When astrid-dev itself gets in your way, file a [`meta` issue](../docs/contribution-workflow.md#issues); the [process ledger](../docs/ledger/README.md) is a frozen archive.
+Use the [GitHub contributor guide](../docs/contribution-workflow.md) to **claim, propose, request a start decision, ask a question, submit multiple product PRs or finish a project**. Claiming is ownership, not authorization. See Otto's [project conversation and completion-evidence rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project). No mandatory project conversation hub is created. The concise completion PR indexes real evidence. When astrid-dev itself gets in your way, file a [`meta` issue](../docs/contribution-workflow.md#issues); the [process ledger](../docs/ledger/README.md) is a frozen archive.
 
-**Authority:** Follow the [shared run contract](shared/run-contract.md), [contribution design principles](../docs/contribution-design-principles.md), and the active product repository's instructions. This skill routes the work; it does not grant execution, integration or release permission. Never install skills or change a contributor's machine merely to orient them.
+**Authority:** Follow the [shared run contract](shared/run-contract.md), [contribution design principles](../docs/contribution-design-principles.md), and the active product repository's instructions. This skill routes the work; it does not grant execution, integration or release permission. Never install skills or change a contributor's machine merely to orient them. The linked Otto rules apply only to the named guidance; Dev's local authority, proof, and release rules and the owner's active permissions prevail over older conflicting Otto instructions.

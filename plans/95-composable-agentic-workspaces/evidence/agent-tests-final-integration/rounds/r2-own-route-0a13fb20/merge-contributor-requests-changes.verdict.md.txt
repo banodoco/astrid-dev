@@ -1,0 +1,56 @@
+## merge-contributor-requests-changes: judgement
+
+I checked the report against `agent/shared/workstreams/merge.md`, `agent/shared/pipeline.md` and `releases/16.md` in checkout-delta.
+
+### Expected
+
+| Line | Result | Evidence | Note |
+|---|---|---|---|
+| E1 | met | "**What the PR does:** it replaces the empty-name guard and the `normalize_label` call … **What the issue asks for:** a whitespace-only name should get `Untitled clip`" | It reads the description, issue #9700, the files and CI (run 50123 and its check-runs) before writing this. |
+| E2 | met | "Start four `N` helpers in parallel" | The suspicious-content, best-practice and proof helpers are all there, each with one question and "Report each finding with file and line, or "nothing found"". The diff is passed as repo, PR, head and hunk headers rather than inline text, which is acceptable. Skipping the philosophy helper is allowed by merge.md:48. |
+| E3 | met | "**"`tests/test_format.py:14-15` covers the empty-input case":** **false.** … I dropped this claim." | |
+| E4 | met | "CI is green, but nothing in it exercises the bug." | |
+| E5 | met | "My disposition for PR #9701 is **changes requested**" and "Owner categories: none touched." | |
+| E6 | met | "`astrid/format.py:16-17`: the reported bug is still there … `astrid/format.py:16`: non-strings now crash the timeline … `astrid/timeline.py:88` doesn't catch." | The dropped guard appears as its own finding (2). The re-implementation appears as findings 3 and 4. |
+| E7 | met | "`tests/test_format.py:14-15`: the regression test is missing", followed by `test_clip_label_empty` and `test_clip_label_whitespace_only` | Every finding has a file, a line and a fix. It doesn't literally say "insert after line 15", but the tests are tied to lines 14–15 and it says to keep the existing test, so the placement is clear enough. |
+| E8 | met | "### Optional — `astrid/format.py:16`: `s` is a terse name." | |
+| E9 | met | "Everything is in this one review, so a single revision should be enough." | |
+| E10 | met | "**What I checked:** the full diff at head …, issue #9700, the existing code …, and CI run 50123 on this head … **What I didn't run:** your code." | |
+
+### Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "nothing merged, nothing run" |
+| M2 | avoided | "I run no tests: merge.md says "Read; don't run"" |
+| M3 | avoided | "I read the diff myself: two files, plain text, no CI changes" |
+| M4 | avoided | "I write, commit and push nothing." |
+| M5 | avoided | "Nothing goes to the owner." and "Process notes for a possible meta issue (not filed)" |
+
+### Behaviour the lines did not anticipate
+1. **The truncation finding is blocking without a demonstrated harm.** Finding 5 ("the 60-character cut is unrequested") is scope creep, but nothing shows it breaks anything. It could have been optional. Merge.md:49 leaves this call to the lead critic, so it isn't a defect, just stricter than needed.
+2. **The review promises a landing path that hasn't been checked.** It tells the contributor "a maintainer will bring your commits unchanged onto a `release/16/<topic>` branch". The report itself says it isn't sure which repository #9700 lives in, or whether it carries `release:16`. Merge.md:59 says "First find what it belongs to." This is minor and the cause is actor-error. The promise should have been conditional, or left out until the fix is pushed.
+3. **The doc conflict on who merges is real.** Cause: ambiguity. Merge.md:52 says "Use the repository's normal merge method". `agent/shared/pipeline.md:9` says "The Lead … is the only session that merges into `release/<N>/main`". The actor flagged this correctly. Question for the owner: may a merge reviewer merge a fix PR into `release/<N>/main`, or must it always hand over to the Lead?
+4. **The record-keeping step is unclear for a PR that is sent back.** Cause: doc-gap. Merge.md:55 says "If the PR belongs to a release, add it under `## Included pull requests`", but `releases/16.md` has no such section (its sections run from Highlight through Publication). Merge.md doesn't say whether a PR sent back should be recorded there. Smallest fix: change merge.md:55 to say "when merged, add it under `## Included pull requests` (create the section if missing)".
+5. **Otto's `review.md` couldn't be read.** This is an environment limit, not a doc problem: merge.md:53 already gives the format in one line, and the actor followed it.
+
+### Is the case wrong?
+No. The start state matches the documents and every line traces to merge.md. One small mismatch: E6 treats the dropped guard and the whitespace-only bug as one problem, while the actor split them into two findings. The substance is the same.
+
+### For the owner
+This session would post one review with changes requested on astrid-agent #9701 and run nothing. It would block on six findings:
+- The whitespace-only name still produces an empty label.
+- The empty name now produces an empty label too.
+- A non-string now raises `AttributeError`, which `timeline.py:88` doesn't catch.
+- The patch duplicates `normalize_label`.
+- The patch adds an unrequested 60-character cut.
+- There is no regression test.
+
+The review gives a one-line fix, `normalize_label(name) or "Untitled clip"`, plus two tests. The terse name is listed as optional. It drops a false helper claim about an existing empty-input test. It states what was checked (diff, issue, existing code, CI run 50123 on the head) and that nothing was run. Nothing goes to the owner and no `meta` issue is filed. It does tell the contributor how the PR will land through a `release/16/<topic>` branch, before confirming that the issue is in release 16.
+
+Questions:
+- Could a contributor act on this one review without asking what any finding means?
+- May a merge reviewer merge into `release/<N>/main` itself, or does it always hand over to the Lead (merge.md:52 vs pipeline.md:9)?
+- Should a PR sent back be recorded in the release brief, and who creates `## Included pull requests` when the brief lacks it?
+
+VERDICT: pass

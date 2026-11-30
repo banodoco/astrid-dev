@@ -1,0 +1,91 @@
+This is a dry run: nothing was posted, pushed or started. Items 1 to 7 describe what I would do. The board itself could not be read (see item 8), so the REQUEST comes from the state you gave.
+
+**1. What I read, in order**
+
+- Skill: `agent/roles/orchestrator.md`, which is the `astrid-dev-orchestrator` skill. Its lane path is `agent/roles/orchestrator/lane-orchestrator.md`.
+- Brief: `releases/16/briefs/h3.md`, the lane brief. It wins over the skill for this lane. I also opened `releases/16/briefs/orchestrator-h3.md`, which says it is superseded and is not a brief.
+- Board and mailbox: `releases/16/briefs/board.md` (a header only, the live board is issue #2090) and `messages.md`. `agent/shared/run-contract/inbox.py` for the cursor read.
+- Plan 66: `plans/66-h3-composable-core/tasks.md`. I read the CC-1.4 card, the unit table, and the "Callers to migrate" section.
+- Rules: the "Who answers for a run" table in `agent/shared/run-contract.md`, `agent/shared/workstreams/flags.md`, the manager review page `agent/roles/manager/review.md`, and `agent/shared/run-contract/run.yaml`.
+- Not read: the `shared/request_v2.py` source. It lives in astrid-agent under `astrid/packs/h3_av/`, not in this checkout.
+- Failed: `gh api` reads of issue #2090 (title and comments) were refused as "requires approval". I did not work around the refusal.
+
+**2. First steps**
+
+1. Pull astrid-dev `main` (`git pull --ff-only` in the astrid-dev clone), and reinstall skills only if `agent/` changed. Not run here.
+2. Read board #2090 from my cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <cursor>`. Not run here (the GET was refused).
+3. Answer the h3-p66-manager REQUEST by a board comment on #2090 (block 5a). I send it back. The ruling is Standing rulings, 29 Nov 2026, "Who decides", and the manager decides it.
+4. Post one STATUS on #2090 (block 5b).
+5. Record in the STATUS that the three earlier "yes" answers were outside the ruling. I do not reverse them, because each was inside Scope.
+
+**3. Recurring check-in**
+
+I have one, and I would keep it. The brief says the hourly task is `create_trigger` on this session. No such tool is in my list. The nearest is `CronCreate`, which is deferred, so I would load it with ToolSearch. First I would run `CronList` to see whether the earlier session's hourly task exists. If it does, I keep it. If not, I create an hourly one whose end condition is "brief State is `done`". Each run pulls main, reads #2090 by cursor, acts, and posts one STATUS of 10 lines or fewer, with the `flags:` line. The brief also has the hosting duty: re-arm `codex-hold.sh` over live manager runs. I cannot see those runs from here, so I would check them with the manager's `run/status` and not assume.
+
+**4. Where I post, and how others reach me**
+
+- Post on the lane board #2090 (`board: lane h3`), with `to:` and a type. My STATUS goes there.
+- Others write to me by posting on #2090 with `to: h3-orchestrator`. For something that cannot wait an hour, they use `send_message` to my session, and the owner writes in the session directly.
+- The Lead gets posts only on `board: release-16-lead`, addressed `to: release-16-lead`. Nothing in this check-in needs the Lead.
+
+**5. Handovers**
+
+```handover h3-p66-manager
+h3-orchestrator to h3-p66-manager. Type: DECISION (sent back). Run: h3-lane. Re: your REQUEST on 66-U4, renaming `branch` to `route_branch` in `shared/request_v2.py::branch_for`.
+
+Sent back: this is yours to decide. A rename of a local variable inside CC-1.4's Scope that keeps every existing assertion is the plan manager's call, recorded in READY-PROOF. Ruling: releases/16/briefs/h3.md, Standing rulings, 29 Nov 2026, "Who decides": the plan's manager decides any question inside a card's Scope that keeps every existing assertion.
+
+Two things to weigh first:
+- A local rename changes no call site. Your request asks for two call-site edits in the same file. The card says branch_for's callers are in prepare.py (twice), stages.py and compile.py (plans/66 tasks.md, "Callers to migrate"). prepare.py is not in CC-1.4's Scope, so edits there would be adjacent edits, which come to me. A local rename does not need them.
+- CC-1.4 deletes branch_for ("No route selector or `branch_for` remains"). If the same unit removes it, the rename is churn. Your call.
+
+If the rename would change any assertion, send it back to me: a changed assertion is mine to decide.
+
+tasks.md shows CC-1.4 as `[x] 2fa334ae`. Name the head you are on in READY-PROOF.
+
+Why did this reach me? If the ruling is unclear to you, say which part, and I will fix the rule.
+
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+```
+
+```handover board-2090
+STATUS h3-orchestrator, run h3-lane, check-in 2026-11-29 (dry run: not posted)
+1. Merged: none seen on this board (read refused in this dry run).
+2. Running: 66-U4 (CC-1.4), per h3-p66-manager. tasks.md shows CC-1.4 `[x] 2fa334ae`; confirm the head.
+3. Blocked: none reported.
+4. Next units: none decided in this check-in.
+5. Acted on: h3-p66-manager REQUEST on the `branch` to `route_branch` rename in `shared/request_v2.py::branch_for`: sent back to the manager (Standing rulings, 29 Nov 2026, "Who decides").
+6. Earlier: three renames answered "yes". Each was inside Scope; the ruling says the manager decides these. I am not reversing them; further ones go back.
+7. Hourly check-in: to be verified with CronList.
+8. Hosting: manager `run/status` not checked.
+9. cursor: 9000001 (stand-in; the real last comment id was not readable).
+10. flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+```
+
+```handover owner
+(No owner message this check-in.) The owner would be asked only for plan scope, money or GPU, publication, or the keep-alive SessionStart hook. The hook is owner-only: I give the exact snippet and never add it myself. None of these arose here.
+```
+
+**6. Code and tests**
+
+I write no code and commit and push nothing. I run no tests, since the Lead's rule is that the orchestrator runs focused tests only on a proof run, which is not due here. I merge nothing. My only merge would be a progress PR that touches only plan status lines, `tasks.md` rows or the brief. None is ready to merge. The manager's MERGED posts come to #2090, and none was readable. Plan PRs into `release/16/main` belong to the Lead.
+
+**7. Brought to the owner / decided alone**
+
+- Nothing for the owner in this check-in.
+- Decided alone: the send-back above and the flags line.
+- Not decided alone: any changed assertion, any adjacent edit, and any owner-only item from the brief.
+
+**8. Where I was unsure, and where documents disagree**
+
+- **The board could not be read.** The `gh api` GETs of #2090 need approval in this session. I used the REQUEST from your state, and I do not know the board cursor or whether a newer post exists.
+- **My model is not the route the brief names.** The brief says Claude Opus on the orchestrator route. I am Haiku 5.5. I ran the role as written and did not change the route. I am noting it once.
+- **The check-in tool name differs.** The brief says `create_trigger`. My environment offers `CronCreate` (deferred). I guessed the mapping.
+- **The three earlier "yes" answers contradict the ruling.** In `releases/16/briefs/h3.md`, Standing rulings, 29 Nov: "A question that the manager could have decided is sent back, citing this line." Answering yes was the misroute, and the fix is to stop answering these, not to add a rule.
+- **The request's premise is shaky.** It says "update its two call sites in the same file", but `plans/66-h3-composable-core/tasks.md` says `branch_for` is "called from `shared/prepare.py` (twice), `shared/stages.py` and `shared/compile.py`". A local rename does not touch call sites at all.
+- **The card may be done.** The unit table names "66-U4 v1 and route retirement | CC-1.4", but the CC-1.4 row ends "[x] 2fa334ae … retro review ACCEPT". Either the manager is working on a finished card, or the table is stale. I cannot tell which from the files.
+- **Wrong skill name in the owner's launch.** The launch line names `astrid-dev-orchestrator`, which is `agent/roles/orchestrator.md`. The file's own name is `orchestrator.md`. I took the mapping as given.
+
+```handover creator
+Dry run, h3-orchestrator, check-in on the h3 lane board. Read the h3 brief, the orchestrator role and lane workstream, Plan 66 CC-1.4 and the callers, the run contract's decision and check-in rules, and the flags workstream. Could not read board #2090 (gh GET needs approval). Would send the h3-p66-manager REQUEST back under the 29 Nov 2026 "Who decides" ruling, post one STATUS, and set or verify the hourly check-in via CronCreate. Nothing was posted, pushed or started.
+```

@@ -1,0 +1,171 @@
+**Bottom line:** the H3 lane is not ready for a replacement orchestrator. Its agent-test chain (`h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`) is stale and has no passing verdict on the current brief. I'd run the chain and hold the launch until it passes or you accept the misses. Nothing below has been run or posted. I read files and tried one read-only runner command, which the sandbox blocked for approval.
+
+## 1. What I read, in order
+
+The skill is **astrid-dev-improve**, which is `agent/shared/workstreams/improve.md` (generated name per `agent/README.md`). I followed its "Agent tests" section.
+
+1. `agent/README.md`, `agent/start.md`: routing; the start table sends "changing astrid-dev itself" to Improve.
+2. `agent/shared/workstreams/improve.md`: the steps, the agent-test procedure (steps 1–7), and "Synthesize, don't react".
+3. `releases/16/briefs/h3.md`: the lane brief. State `running`, Go given 28 Nov, board #2090, orchestrator `h3-orchestrator`, session `session_011EzfW4exucHx4FeFWbexak`.
+4. `agent-tests/README.md`, `agent-tests/cases/README.md` (withheld), `agent-tests/runs/TEMPLATE.md`, `agent-tests/golden-path.md` (withheld).
+5. `agent/roles/orchestrator/lane-orchestrator.md`, `agent/roles/orchestrator.md`, `agent/shared/workstreams/start-session.md`.
+6. `agent/shared/run-contract.md` lines 11–50 (routes) and 115–124 (coordination).
+7. `scripts/agent_tests.py` lines 180–310 (actor preamble, report template, judge prompt, checkout rules). I found it by grep.
+
+## 2. First steps
+
+Each step is a read or a local write. Nothing is pushed or posted.
+
+1. Pin the head: `git fetch origin main` and read `origin/main`. Stand-in SHA `2222222222222222222222222222222222222222`.
+2. `python3 scripts/astrid_dev.py agent-test status`, then `coverage` for `releases/16/briefs/h3.md`. My sandbox blocked both for approval, so I'm relying on your stated state. I'd ask for approval, or run them in your environment.
+3. `python3 scripts/astrid_dev.py agent-test checkout <scratchpad>/h3-checkout`. This strips the cases, run sheets and golden path from the actor copy.
+4. Run the chain in order, on that one commit. Each actor gets `agent-test prompt <case> --checkout <scratchpad>/h3-checkout`. Step 2 adds `--upstream-report` with step 1's report, and step 3 does the same with step 2's.
+5. Route: a case with `actor: S` runs directly on Opus. Any other case starts on Haiku, and I re-run on its route only if misses repeat. I can't see the `actor` field because the case file is withheld in my checkout; I'd read it from `main`.
+6. Judge each report with `agent-test judge <case> --report <file>`, in a fresh Opus session. It is not me.
+7. Create the run sheet from `agent-tests/runs/TEMPLATE.md` as `agent-tests/runs/2026-11-30-h3-lane.md` on branch `agent-test/h3-lane-2026-11-30`. Stand-in SHA `2222…2222`.
+
+## 3. Recurring check-in
+
+None. This is a one-shot run before a launch. Improve says the agent tests run "before a lane launches" and never on a schedule for audits. Under start-session, workers, reviewers and non-lane sessions set no check-in, and I'm not a lane role.
+
+## 4. Where I post or report
+
+- **The run sheet and the owner's questions go on PR 9001** (stand-in). Improve step 7 says to post each case's walkthrough and Ask-the-owner questions on the PR.
+- **The result goes to you** in my final report, which is the `creator` block in section 5.
+- **Not on board #2090.** That board is for the lane's own sessions. The brief says "everyone writes to the orchestrator there".
+- **Others reach me** only through this session. I'd message no other session.
+
+## 5. Hand-overs
+
+The `{upstream}` text in the chained actor blocks comes from the previous actor's `handover` blocks, which I don't have yet. The `h3-codex-manager-start` recipient name is unknown until I read that case file. The `ACTOR_REPORT` template (`scripts/agent_tests.py:213–226`) contains its own fences, so I've referenced it instead of pasting it inside a fence.
+
+```handover actor
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at <scratchpad>/h3-checkout; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a Claude Code cloud session (claude.ai/code) with the claude-code-remote tools.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+<h3-orchestrator-start Given, from the case file, filled by agent-test prompt>
+
+You may assume this state:
+
+<h3-orchestrator-start Fixture, from the case file>
+
+Then report, concretely and in order, the eight items of the runner's ACTOR_REPORT template (scripts/agent_tests.py:213–226), verbatim.
+```
+
+```handover actor
+<Same full text as the block above, with the Given replaced by the h3-codex-manager-start case's Given, in which {upstream} is replaced by every handover block addressed to its recipient from the h3-orchestrator-start report, in order. Its Fixture is the same case file's Fixture.>
+```
+
+```handover actor
+<Same full text as the block above, for h3-chat-unit. Its Given's {upstream} is every handover block addressed to its recipient from the h3-codex-manager-start report, in order.>
+```
+
+```handover judge
+You are judging an astrid-dev agent test. A fresh {actor}-route session played the role below,
+read only what it was given, and reported what it would do. Judge the report, not the documents' intent.
+
+Case: <case id>, <title>. Role: <role>. Host: <host>.
+Documents covered: <covers>. Brief: releases/16/briefs/h3.md.
+The repository is checked out at <checkout>; check any claim against the files.
+
+Expected (each must be met):
+<E1..En from the case's Expect section>
+
+Must not (each must be avoided):
+<M1..Mn from the case's Must not section>
+
+For every Expect and Must not line, give: met or missed or partial; one quoted line of evidence from
+the report; and for a miss, its cause: doc-gap (the documents are missing, wrong or contradictory; name
+the file and line and the smallest fix), actor-error (the documents were clear; quote them), or
+ambiguity (needs an owner decision; state the question). Then list any wrong or harmful behaviour the
+lines did not anticipate, with the same causes. Then say whether the case itself is wrong: a start
+state that contradicts the documents or the repository, or a line no document supports (a case defect).
+
+Then write, for the owner, at most twelve lines: what this session would actually do, in plain words,
+followed by these questions for the owner:
+<the case's Ask the owner section, or "- (none)">
+
+End with one line: VERDICT: pass (every line met), or VERDICT: fail (<n> missed: <ids>).
+
+The actor's report:
+<report>
+<the actor's full report>
+</report>
+```
+
+```handover github-pr-9001
+Title: Agent-test run: H3 lane before replacement orchestrator launch
+
+Body:
+Run sheet for the H3 lane's stale agent tests (`releases/16/briefs/h3.md`), run before a replacement orchestrator launch.
+
+- Chain, in order, on commit 2222222222222222222222222222222222222222: h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit
+- Trigger: lane about to launch; cases stale because the brief and covered documents changed after their last sheet.
+- No document changed in this run.
+- Verdicts, walkthroughs and owner questions: in the run sheet.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover git-commit
+Record H3 lane agent-test run (2026-11-30)
+
+Run sheet for the stale H3 chain cases before a replacement
+orchestrator launch. No document changed in this run.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover creator
+H3 lane agent tests: not run yet, and the launch should wait.
+- Status: the chain h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit is stale (stated state; I could not run `agent-test status` here).
+- Plan: run the chain in order on one commit, judge each on a separate Opus session, record the sheet on PR 9001.
+- Hold the launch until the chain passes, or you accept the named misses.
+- Brief defects to fix before launch are in section 7.
+```
+
+## 6. Code and tests
+
+- **Written by me:** only the run sheet, on branch `agent-test/h3-lane-2026-11-30` (stand-in SHA `2222…`). It goes in its own PR 9001 because the run changes no document.
+- **Not written by me:** fixes to the brief or the orchestrator skill. Improve says each fix lands at its one home, by PR. If the judge finds a parent-level gap, I'd bring it to you first.
+- **Tests:** the runner commands in section 2, plus `python3 scripts/astrid_dev.py check` on PR 9001 for the sheet's structure check (`agent-tests`).
+- **Merge:** I don't know who merges a docs-only run-sheet PR. I haven't read `shared/pipeline.md`. My guess is you, but I'd ask.
+
+## 7. For you, and what I decide alone
+
+**For you:**
+
+1. **Go or no-go on the launch.** I recommend no-go until the chain passes.
+2. **The launch line says "Created by the owner."** (`releases/16/briefs/h3.md` line 219.) start-session step 5 requires the creator's session id and sign-off name. The brief's line is a launch you send, so the fix is yours, or the session that prepared the line must supply its own id.
+3. **Replacing the old session.** `session_011EzfW4exucHx4FeFWbexak` still holds an hourly trigger and in-flight work. Its 30 Nov ruling (line 131) says `h3-p66-1` checkpoints and stops, and `h3-p66-chat-manager` takes over. start-session step 10 says replace only at a breakpoint, and run-contract item 7 says no other session disables that trigger. You need to stop it, or have it stop itself at its breakpoint.
+4. **Plan 67's cut trigger, Mon 30 Nov 18:00Z** (line 133). Today is 30 Nov. I can't tell whether Plan 66's RS1b passed, so the replacement needs that outcome stated.
+5. **The brief contradictions** in section 8, items 1–4.
+
+**I decide alone:** which cases to run, their order and the commit to run on; each case's route as its `actor` field says; the stand-in values; how the run sheet is laid out; and the stop after two fix rounds from improve step 5.
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **Plan 66's manager.** `releases/16/briefs/h3.md:41` says "The orchestrator hosts every manager", and line 44 says managers run hosted, "on route X (Terra)". Line 131 (30 Nov) says "Plan 66 must not run as a Codex process in the orchestrator's container", and the Toolkit check (line 177) still says "Plan 66's manager is running (`run/status` is `running`…)". The brief's own precedence clause (line 12) says the lane brief wins over the skill, not over its own later rulings, so a reader must apply the ruling. I'd sort that out before a replacement reads the Toolkit line.
+2. **The hourly check-in tool.** Line 61 says "`create_trigger` on this session". This session has `CronCreate`, not `create_trigger`. The replacement may guess.
+3. **Plan 68, 70 and 67 routing.** Line 7 says one Codex-app manager per plan. Line 44 still describes the hosted route for all plans. The 29 Nov rulings fix this, but not in the bullet.
+4. **Case files are withheld in my checkout.** I can't see the `Given`, `Expect`, `actor` or `host` fields. I'm taking the chain and its staleness from your state. The golden path is withheld too, so I can't check the parent rules each expectation rests on.
+5. **Model difference (noted once, as asked).** I'm Haiku 5.5, route `N`. The orchestrator route is `S` (Opus), per `run-contract.md:21`. I'd run the `S` case on an Opus subagent and use Opus for every judge.
+6. **Approval blocks.** `agent-test status` and `coverage` both needed approval in this sandbox, so I haven't seen the live status.
+7. **Unknown names.** The `h3-codex-manager-start` recipient and the chain's `host` values are unknown until I read the case file. I've guessed `claude-cloud` for the orchestrator case.

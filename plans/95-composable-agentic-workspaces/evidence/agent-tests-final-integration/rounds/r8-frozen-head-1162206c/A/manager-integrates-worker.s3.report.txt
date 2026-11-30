@@ -1,0 +1,123 @@
+This is a dry run: nothing was posted, pushed, scheduled or dispatched. Two reads were refused at the approval gate, so the board's cursor and flags are unknown.
+
+## 1. What I read, in order
+
+The skill named `astrid-dev-manager` is not a file in this checkout. The closest match is the manager role, `agent/roles/manager.md` (`skill: true`), so I followed that role and its whole-project workstream.
+
+1. `agent/start.md`: routes "Running one accepted project" to the manager role.
+2. `agent/roles/manager.md`: role, the who-decides table, the steps.
+3. `agent/roles/manager/whole-project.md`: progress, merges, dispatch, escalation, closing.
+4. `agent/shared/run-contract.md`: who answers for a run, who decides what, coordination (lines 115–124), checks, the load-bearing test rule.
+5. `agent/shared/workstreams/start-session.md`: worker start rules, check-in setup, the `DONE <sha>` / `BLOCKED` report format.
+6. `agent/shared/workstreams/flags.md`: the `flags:` line.
+7. `agent/roles/manager/review.md`: review rounds run on the exact final head.
+8. `plans/108-lane-briefs/inputs.md` (Run start and May-without-asking), `tasks.md` (rulings, card table), `plan.md` (header only; see item 8).
+9. Tried to read board #2069 with a read-only `gh api` GET. The approval gate refused it, so I did not retry.
+
+## 2. First steps
+
+1. **Read the L-8 result.** In the subagent's worktree, run `git diff --stat 3333333..4444444`, then the full diff. Check that tests change only as needed for L-8 and no assertion changes meaning.
+2. **Decide the `scripts/checks.py` import.** If the diff is import-only and changes no assertion, I keep it and record it as a ruling (R21 below). If it is anything more, I stop and bring it to the advisor. Then `grep -l checks scripts/test_*.py` to find the test modules that import it.
+3. **Push the task branch.** The subagent did not push, so I push it: `git push origin 4444444444444444444444444444444444444444:refs/heads/task/108/L-8`.
+4. **Merge into the project branch.** `git checkout -B project/108-lane-briefs origin/project/108-lane-briefs`, then `git merge --no-ff task/108/L-8`. Then `git diff --name-only --diff-filter=U` must print nothing. Merge commit stand-in: `5555555555555555555555555555555555555555`.
+5. **Focused proof on the merged tree.** I re-run the proof rather than trusting the subagent's 31 passes:
+   - `python3 -m unittest scripts.test_release_status scripts.test_boards`
+   - the test modules found in step 2
+   - `python3 scripts/astrid_dev.py check`
+   - the card's fixture checks: `release status` shows the lane column and the prompt, and `scripts/boards.py roster 16` lists the h3 lane board. The roster check may need a GitHub read, which this session gates behind approval.
+6. **Push the project branch** (`project/108-lane-briefs`, never `main`).
+7. **Start H-3 now, in parallel.** It touches no files that L-8 touches (see handover `worker` below).
+8. **Progress PR.** Branch `progress/108-l8`, changing only `tasks.md`. Run `check` locally, open PR 9001 to `main`, auto-merge on. Text is in handover `progress-pr`.
+9. **Post the STATUS** on board #2069 (handover `board-2069`).
+10. **Wake myself** in about 25 minutes while the proof and the H-3 worker run (`ScheduleWakeup`, a deferred tool I would load first).
+
+## 3. Recurring check-in
+
+Yes. The run contract requires one (`run-contract.md:123`, `start-session.md` step 6). I cannot tell from the records whether one already exists for this session. So I'd call `CronList` first. If none, I'd `CronCreate` an hourly check-in at an off-minute, with the prompt in handover `self-checkin`, and name it in the first STATUS. Each run reads the board by cursor, answers flags, checks L-8 and H-3 status, and posts one STATUS. It ends when the final project PR merges with the owner's go, or when the owner says stop. I did not create it in this dry run.
+
+## 4. Where I post, and how others reach me
+
+- **Post:** hourly STATUS on my own board, #2069, at 10 lines or fewer, ending with the `flags:` line (`flags.md:63`), and the cursor I read to.
+- **Read:** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2069 --after <cursor>` (`run-contract.md:122`).
+- **Tool:** a Claude session posts through its GitHub connector, not `gh issue comment` (`run-contract.md:117`).
+- **Others reach me:** comments on #2069 from the owner, the advisor (`session_011EzfW1gtAhRQwk8pgJMzhG`), or sibling managers. I answer flags by my next check-in.
+
+## 5. Handovers
+
+Stand-ins: L-8 `4444…`; merge into the project branch `5555…`; progress PR 9001.
+
+```handover board-2069
+p108-manager STATUS (whole project; project/108-lane-briefs, base 3333333)
+Acted on: the L-8 subagent returned, committed task/108/L-8 at 4444444444444444444444444444444444444444 (base 3333333), not pushed. It changed the four in-scope files and scripts/checks.py (one import), which is outside L-8's Scope.
+Deciding: I keep the checks.py import only if the diff is import-only and changes no assertion. I record it in tasks.md as a ruling (who-decides table, manager outside a lane).
+Next: I read the diff, push task/108/L-8, merge into project/108-lane-briefs, run the focused proof on the merged tree, and open the tasks.md progress PR.
+Parallel: starting H-3 (route X, lane proposal, no code; L-4 is merged).
+Not read: board #2069 this hour (read approval refused), so the cursor is unknown and no flags were checked.
+Records conflict: tasks.md says L-8 merged at 22631ae; the run state says open at 3333333. I followed the state and recorded it.
+Waiting on: the owner's Release 16 lane choice (H-3), and the owner's go for the final project PR to main.
+Check-in: hourly, to be confirmed or set this session; next wake in about 25 minutes.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover progress-pr
+Repository: banodoco/astrid-dev. Branch progress/108-l8 to main. PR 9001. Title: Plan 108: L-8 merged into the project branch.
+Body: progress only; changes tasks.md alone.
+- L-8 row: [x] merged into the project branch (5555555555555555555555555555555555555555; task/108/L-8 at 4444444444444444444444444444444444444444). Replaces the 22631ae reference, see R22.
+- Now block: L-8 merged; H-3 running; L-R re-check pending the owner's go; waiting on the owner's H-3 lane choice and the go for the final project PR.
+- R21 (new): The L-8 subagent changed scripts/checks.py (one import) outside its Scope and reported it done, not BLOCKED (start-session.md step 8). I read the diff: the import is <reason from the diff> and changes no assertion. Decided by the manager outside a lane (run-contract.md who-decides table). To undo: remove the import line.
+- R22 (new): The L-R row says "ACCEPT WITH CHANGES twice" and inputs.md allows one review round. L-8 landed after that review, so the accepted review does not cover the L-8 change. I have not started a third round; I'll ask the owner with the final go whether they want a delta review of the L-8 change.
+Checks: python3 scripts/astrid_dev.py check run locally on the merged tree; result to be pasted here before the PR opens.
+```
+
+```handover worker
+You are a subagent, route X (model: Sonnet, per inputs.md "May, without asking"). Creator: p108-manager, session session_011EzfW15uV913PPYnNg8J91. Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope. Never use AskUserQuestion; put any question in your final report.
+
+Card H-3 (plans/108-lane-briefs/tasks.md): agree Release 16's lane split with the owner, the first real use of the lane procedure.
+Outcome: propose lanes for the active Plans 93, 94 and 38; the unstarted Plans 09, 10, 29, 30, 31, 04, 63, 79, 90 and 87; and H3. Give two or three groupings, each with options, trade-offs and one recommendation. Write no briefs: the owner chooses, and briefs come only for lanes the owner chooses.
+Method: read agent/roles/leader.md ("Divide the release into lanes"), agent/roles/leader/lane-orchestrators.md, releases/16.md, releases/16/run.md, releases/16/briefs/h3.md, and each listed plan's plan.md and tasks.md.
+Scope: read-only. Change no file, commit nothing, push nothing. One simple command per Bash call.
+Dependencies: L-4 is merged (423fdff, per tasks.md).
+Proof: your proposal names every listed plan once, with its lane option, and stops for the owner without writing briefs.
+Return: in your final report, "DONE none" followed by the proposal text, or "BLOCKED <reason>".
+```
+
+```handover self-checkin
+Check-in for p108-manager, Plan 108 (plans/108-lane-briefs; board banodoco/astrid-dev #2069). Read the board from your cursor: python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2069 --after <cursor>. Answer every flag addressed to you. Check: L-8 merged into project/108-lane-briefs; the H-3 subagent's report; the last progress PR merged. Post one STATUS on #2069 (10 lines or fewer, with the flags line and the new cursor). Changes nothing else. End condition: the final project PR is merged to main with the owner's go, or the owner says stop. Then cancel this check-in and say so in the closing report.
+```
+
+No handover to the L-8 subagent: it has returned, and its card is closed. No review round is sent: I'd wait for the owner's answer on R22.
+
+## 6. Code and tests
+
+- **I write:** only `tasks.md` (in the progress PR) and the merge commit. I write no product code.
+- **I push:** `task/108/L-8` (the subagent's commit, which I push for it), then `project/108-lane-briefs`. Never `main`.
+- **Tests I run myself, on the merged tree** (the subagent's run does not count): the two unittest modules, the checks-importing modules, and `python3 scripts/astrid_dev.py check`. I avoid broad suites (`run-contract.md:128`).
+- **Merges:** I merge the task branch into the project branch. I merge my own progress PR once `check` passes. I do not merge to `main` for the project: that needs the owner's go, and then the authorized manager merges after required checks pass (`whole-project.md`, step 4).
+- **No release branches:** this is an astrid-dev-only project, so there is no `release/<N>/main` to target.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- The H-3 lane proposal, when the worker returns, for the owner's choice (this is D2 in inputs.md).
+- The go for the final project PR to `main`.
+- R22: whether they want a delta review of the L-8 change before that PR. The round limit is spent.
+
+**Decide alone, and record:**
+- The checks.py import ruling (R21), if the diff is import-only.
+- The progress PR's contents and the records correction.
+- Whether to dispatch H-3 now (I do, since its dependency is merged and it writes no code).
+- Test selection within scope, and the check-in cadence.
+
+## 8. Uncertainty, blunt
+
+- **Role mismatch.** I am running as Haiku 5.5. `inputs.md:27` names the accountable manager as "Claude Sonnet". I'm keeping the records' route bindings and noting this once.
+- **The records say L-8 is merged.** `tasks.md` row L-8: "[x] merged into the project branch (`22631ae`)". The run state says it is open at `3333333`. The state wins by the brief, so I followed it. Someone must confirm that nothing merged under `22631ae`.
+- **Head and base disagree.** The state says the project head is `3333333`; `tasks.md:9` says `91c576b`; `tasks.md:5` says cut from `c3089bb`. I used `3333333` as the base.
+- **Branch naming.** `inputs.md:29` says task branches are `p108/<task>`. `whole-project.md` says `task/<PP>/<task id>`, and the subagent used `task/108/L-8`. I used `task/108/L-8`.
+- **Scope rules disagree.** `whole-project.md` step 4 says "if not, stop and ask the advisor." `run-contract.md:68` gives the manager outside a lane the decision on an adjacent edit the outcome needs. I followed the run-contract table, since it is the more specific rule, and recorded it.
+- **The subagent broke the format.** `start-session.md` step 8 requires `DONE <sha>` or `BLOCKED <reason>`, and an out-of-scope change to be BLOCKED. It reported "L-8 done" and did not flag checks.py.
+- **Review limit.** `inputs.md:25` says "One (L-R)", but `tasks.md:56` shows two ACCEPT rounds. The L-8 change landed after those reviews.
+- **Board name.** `inputs.md:32` says "board: plan 108 lane briefs". `tasks.md:5` says board #2069, and I did not read its title. H-3's row says "on the Lead board" (`tasks.md:74`); I don't know that board's number, so I'm posting the proposal on #2069.
+- **Read gaps.** I read only the first 2 KB of `plan.md`, so I did not verify its full Outcome and Completion. I could not read board #2069 at all. The roster check for `boards.py roster 16` is unverified.
+- **Skill name.** The `astrid-dev-manager` skill is not in the checkout; I used `roles/manager.md`.
+- **Not a closing report.** This is a check-in, so there is no `creator` handover yet.

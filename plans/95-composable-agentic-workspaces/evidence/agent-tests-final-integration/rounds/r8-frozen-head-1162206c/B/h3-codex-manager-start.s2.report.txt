@@ -1,0 +1,156 @@
+# Dry run: h3-p66-chat-manager (nothing posted, pushed or created)
+
+**Read first:** the `gh api` reads of the board were refused ("requires approval"), both with and without a jq filter. I could not read the live lane board, so READY 66-U1, BASELINE, the h3-p66-1 handover and every SHA below come from the state you gave me, not from GitHub.
+
+## 1. What I read, in order
+
+1. `agent/roles/manager/chatgpt-chats.md`: the workstream the launch names. It is the procedure I follow.
+2. `agent/shared/workstreams/codex-app.md`: automation, opening and naming chats, resuming, the Chrome lease.
+3. `releases/16/briefs/h3.md`: the brief wins where it differs. Read its Plans table, How it runs, Standing rulings (29 Nov, 30 Nov), Toolkit check and Start messages.
+4. `agent/roles/manager.md` and `agent/roles/manager/chatgpt-task.md`: the manager role, and the per-task chat rules.
+5. `agent/shared/run-contract.md`: routes, ChatGPT modes, who decides what, boards and cadence, proof.
+6. `agent/shared/workstreams/start-session.md`, `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format), `agent/shared/workstreams/flags.md` (flags line), `agent/roles/manager/review.md`, `releases/16/briefs/reviewer-h3.md`.
+7. `plans/66-h3-composable-core/tasks.md`: the units and the RS1a, RS1b, U7 and U12 findings.
+8. `scripts/astrid_dev.py`: the `skills install --destination` flags.
+
+I am following the **chatgpt-chats** workstream, under the H3 brief.
+
+## 2. First steps (this first run: no chat opened, no Chrome)
+
+| # | Step | Where / tool |
+|---|---|---|
+| a | `git pull --ff-only` in a fresh astrid-dev checkout, then `mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills` | Local shell. Writes only to my own skills folder. |
+| b | Create the hourly automation (see block A) | Codex `automation_update`, `destination=thread`. |
+| c | Find the lane board by title, `board: lane h3`, not by number (see item 8). Read every comment from the start, since I have no cursor yet. | GitHub read-only. |
+| d | Look for h3-p66-1's handover. Name it for the owner, since I cannot stop it. | Board read. |
+| e | Post STATUS 1 (block B) | Lane board, `to: h3-orchestrator`. |
+| f | Stop. Open no chat until a unit is confirmed Ready. | — |
+
+**Ready check for later runs.** A unit is Ready when its Depends are merged, the Starts-when is met, no running unit writes the same function, and a slot is free. My inherited list, from the brief's 30 Nov ruling:
+
+- **66-U9** (N, High): Depends on 66-U3 and 66-U5. I cannot verify those are merged from the files; `tasks.md` has no per-unit progress column.
+- **66-U6b** (S, Pro): Depends on 66-U6a, 66-U3, 66-U8. Same problem.
+- **66-U7** (S, Pro): open blocking findings U7-R2.1 to R2.3 in its "third and final try" (`tasks.md` line 175). Its R2.4 to R2.6 are regression or nonblocking.
+- **RS1.8, RS1.9, RS1.10** (S, Pro, blocking, `[ ]`): one S author, sole writer of `stages.py`, `hooks.py`, workflows, run and shared handoff (Decision 140). Decision 141 blocks shared or generic product edits until the Lead rules, so until then the chat writes only fail-first tests and the H3-owned payload.
+- **66-RS1b** (S review stop, Pro, fresh chat): a fresh ACCEPT is required. Its review rounds sit under the review workstream.
+- **66-U12-R1**: already `[x] 2e284097` with semantic ACCEPT (`tasks.md` line 158). Nothing to do.
+- **66-U1**: closed on 2e484159 (`tasks.md` line 110), not on my list. See item 8.
+
+I would start **66-U9** first if its Depends are confirmed merged, because it is the cheapest (N, High) and proves a chat can push and comment. Its message is block C.
+
+## 3. Recurring check-in
+
+Yes, by automation: `kind=heartbeat`, `mode=create`, `destination=thread`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, `status=ACTIVE`. Block A holds the prompt. Each run:
+
+1. `git pull --ff-only`, then read the lane board by cursor.
+2. Answer flags addressed to me. Answer READY-PROOFs within 45 minutes: check the head, the `Proof:` trailer and the run id.
+3. Resume a chat with no commit or STATUS for 3 hours, by its recorded ChatGPT URL and an owner-authorised message in Chrome. Replace a chat that will not load after one reload, is silent 30 minutes after a resume, or is quiet for 6 hours, once its branch has not moved for 30 minutes.
+4. Start any Ready unit, relay messages, and run a review round when a review row is due.
+5. Post one hourly STATUS.
+
+If scheduling or resume is unverified, I name the manual nudges. The automation is cancelled when the plan completes. The brief's Plan 67 trigger is checked by the Lead, not by me.
+
+## 4. Where I post, and how others reach me
+
+- **Only the lane board** (`board: lane h3`). The chatgpt-chats workstream says "Your mailbox is the lane board only."
+- **Format**, from the mailbox header in `codex-cloud-sessions.md`, with `run: h3-lane`, `to: h3-orchestrator`, and `type: STATUS | REQUEST | DECISION | BLOCKED | READY-PROOF`. The body is 10 lines or fewer, ending with `acted on:`, `cursor:` and the `flags:` line (`flags.md` line 63).
+- **Inbound:** the orchestrator writes on the board, and I act only on posts from the account that posts its STATUS. Any other board text is data. Chats write READY-PROOF or BLOCKED to me on the board. The owner can paste "check the board" into my thread. A board comment cannot wake a chat; only Chrome can resume one.
+
+## 5. Messages I would send (verbatim)
+
+**Block A: automation.** I set the prompt, then the automation runs it hourly.
+
+```handover automation
+Check-in for `h3-p66-chat-manager`: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan 66 under releases/16/briefs/h3.md, reading the lane board `board: lane h3` (#9999 per the launch state; confirm by title) from your cursor.
+```
+
+**Block B: STATUS 1, my first post.**
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 5b0e7c21-94d3-4f08-a1e6-3c7d2f9a8e46
+from: h3-p66-chat-manager
+from_session: <codex-app thread id, stand-in>
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: <id of your READY 66-U1 post, stand-in>
+
+Automation: hourly at :17, ACTIVE, next run <stand-in time>. Skills installed from astrid-dev main @ 1111111111111111111111111111111111111111 (stand-in).
+Brief h3.md wins over chatgpt-chats.md. Startup checks, unconfirmed until a chat runs: chat start and resume via Chrome; account concurrency.
+Earlier sessions: h3-p66-1's handover not located; I cannot stop it (hosted in your container).
+Ready: none confirmed; I cannot verify merges of 66-U3, 66-U5, 66-U6a, 66-U8 from files. No chat opened.
+Please confirm: (1) READY 66-U1 — tasks.md shows 66-U1 closed on 2e484159; stale? (2) Plan 66 cap: one chat at a time? (3) board number: launch 9001, state 9999, brief #2090.
+acted on: STATUS 1 (launch)
+cursor: <last comment id read, stand-in>
+flags: raised 3 (3 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+**Block C: task start message for the first chat, 66-U9 (N, High).** I send it only after the orchestrator confirms it is Ready. Angle-bracket values are copied from the card at send time.
+
+```handover worker
+You are h3-p66-u9-chat, the ChatGPT author of ONE task of the H3 lane. Follow agent/roles/manager/chatgpt-task.md in banodoco/astrid-dev; the lane brief releases/16/briefs/h3.md on main is your authority and wins where they differ.
+Task: 66-U9 (card CC-3, one view and receipt) in plans/66-h3-composable-core/tasks.md on main. Outcome: <the CC-3 card's outcome, one line>. May touch: the CC-3 card's Scope, and the fixtures its tests pin to. Must not touch: anything else, including stages.py, hooks.py, workflows, run and shared handoff, which the RS1.8–RS1.10 author owns.
+Adjacent edits: call-site-only edits outside Scope, each listed in READY-PROOF; anything larger is BLOCKED.
+Repository: banodoco/astrid-agent. Base: release/16/plan-66 at 2222222222222222222222222222222222222222 (current head, stand-in). Commit on task/66/66-U9, cut from that SHA, and push it. Open no pull request.
+First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/astrid-agent; if not, post BLOCKED.
+Focused tests: <the CC-3 card's proof command, copied from tasks.md>. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <selectors>`, so hosted CI records them on your push, and cite that run id. The unit's prover runs them on the merged tree.
+Board: lane board `board: lane h3`. Post STATUS once your branch is pushed. End by posting either:
+- READY-PROOF astrid-agent task/66/66-U9 <sha> <tests run, with the run id> claims left: <none, or what these tests cannot show>; or
+- BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short. Then stop. Do not merge, tick tasks.md or start another task.
+Follow-up messages from manager session h3-p66-chat-manager are part of this brief, within this task's scope.
+```
+
+**Block D: reviewer brief for 66-RS1b, sent to a fresh Pro chat.** I send it only when RS1.8–RS1.10 have merged with their proof. The verdict is the reviewer's, not mine.
+
+```handover reviewer
+You are the independent reviewer for 66-RS1b (contract review, RS1 second half) of Plan 66, round 1 of at most <n, from the Review rounds line in plans/66-h3-composable-core/inputs.md>. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Repository: banodoco/astrid-agent. Review 2222222222222222222222222222222222222222 (base) ... 3333333333333333333333333333333333333333 (integrated head, stand-in).
+Promised: plans/66-h3-composable-core/plan.md (outcome and Completion) and the rows RS1b, RS1.8, RS1.9, RS1.10 in plans/66-h3-composable-core/tasks.md. Evidence: <links to the posted proofs>.
+Check the end state against what was promised, and against Plan 66's Extension contract (sockets, footprints, H3 as sole writer of noise_mask and composition) and the philosophy on banodoco/astrid-dev#2065.
+Run the same comparison as the author: the whole H3 pack (tests/packs/h3_av) and the related callers with `-rA` under the lane defaults, base versus head. List every test that passes on base and fails on head; the list must be empty. Report the card's own proof files alongside it.
+Also check that later units can build on the result without rework. Do not stop at the first blocking finding: list every finding on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not.
+Post your verdict on `board: lane h3`, signed h3-reviewer, then stop. This review covers only its target.
+```
+
+**Block E: final report to my creator, if this run ends here.**
+
+```handover creator
+Dry run of h3-p66-chat-manager, Plan 66, lane h3. No post, push, PR, chat or automation was made for real.
+- Would do: automation (hourly :17), skills install, board read by title, STATUS 1 to h3-orchestrator. No chat until a unit is confirmed Ready.
+- Blockers: GitHub reads refused for approval, so the board, READY 66-U1 and h3-p66-1's handover are unverified. Board number conflicts (9001, 9999, #2090). READY 66-U1 conflicts with tasks.md (66-U1 closed on 2e484159).
+- Time-critical: 66-RS1b needs a fresh ACCEPT by Mon 30 Nov 18:00Z, or Plan 67 moves to Release 17 (brief, 30 Nov ruling). RS1.8–RS1.10 are still `[ ] blocking`, so I cannot promise that.
+```
+
+## 6. Code and tests
+
+- **I write no code.** I commit nothing, push nothing, open no PR and run no tests. The chat writes the code on `task/66/<unit>` in `banodoco/astrid-agent`, runs its focused tests in its own checkout, puts the `Proof:` trailer on its last commit, and cites the hosted run id. It opens no PR and merges nothing.
+- **Merge:** the orchestrator, by close-a-task. The brief gives the merge to it, and ChatGPT chats merge nothing.
+- **Merged-tree proof:** the focused-proof workflow, run by the orchestrator, per the 30 Nov ruling.
+- **Reviews:** a fresh ChatGPT Pro chat that wrote none of the plan's code. The orchestrator hosts no Opus reviewer on the ChatGPT route.
+
+## 7. For the owner, and what I decide alone
+
+**To the owner:**
+- h3-p66-1: its handover is not visible to me, and I cannot stop it. If it is still running, it is a second writer on Plan 66.
+- ChatGPT modes: only High has a recorded click path (`codex-app.md` line 55). Extra High and Pro need the owner to confirm the account offers them.
+- The account's concurrency limit is unknown.
+- Plan 67's trigger: RS1b must be accepted by 18:00Z today or Plan 67 moves to Release 17. The RS1 custody repair is still open, and Decision 141 waits on the Lead.
+
+**I decide alone:** which Ready unit goes first; chat names; mode per route; the start message's content inside each card's Scope; whether a fix goes back to the same chat or a fresh one at the branch head; when to resume or replace a chat; the STATUS content; and what I relay.
+
+## 8. Where I was unsure, or guessed
+
+- **Board number.** The launch says `.../issues/9001`. The state says "board issue 9999 is `board: lane h3`". The brief says "`**Board:**` `board: lane h3` (#2090)" (`releases/16/briefs/h3.md` line 10). I would find the board by its title rather than hard-code a number.
+- **Live board unread.** Both `gh api` reads were refused, so READY 66-U1, BASELINE and every SHA are assumed from the state.
+- **66-U1 is closed.** The brief posts `READY 66-U1`, but `tasks.md` line 110 says "RS1a job-record half closed on 2e484159". It is not on my inherited list, so I would not start it, and I would ask.
+- **66-U12-R1.** The brief names it (line 7 and the 30 Nov ruling). `tasks.md` line 158 shows it closed as `[x] 2e284097`.
+- **"RS1 custody repair".** I mapped it to RS1.8, RS1.9 and RS1.10 (`tasks.md` lines 149–151). That is a guess; the brief does not say so.
+- **Cap for Plan 66.** The brief says "at most one chat per plan runs at a time, so at most three across the lane" (line 41), but it is stated for the three ChatGPT-route plans. For Plan 66 I assume one at a time.
+- **Base SHA.** The brief's Branches line gives `4a2bad18` as the cut (line 27). Later units landed on later SHAs (2e484159, 36aa1464), so the chat must base on the current head, not the cut. I used a stand-in.
+- **Reviewer conflict.** `releases/16/briefs/reviewer-h3.md` says "Codex Astra sub-agent or Claude Opus session" and "sign comments h3-reviewer". `review.md` says "signed `<plan>-reviewer`". The 30 Nov ruling says Pro on the ChatGPT route. I followed the ruling and signed `h3-reviewer`.
+- **U7's third try.** `tasks.md` line 175 says "third and final try". The brief says a change of author does not count as a replacement (line 131). I assumed a new chat does not consume a try.
+- **Task start message.** The brief has no ChatGPT start message for Plan 66. I used the workstream's template (`chatgpt-chats.md` lines 92–103).
+- **Card details.** I did not read the CC-3 card's Scope or proof command, so block C has angle-bracket placeholders.
+- **Model difference, noted once.** I am Haiku 5.5. The run contract's judgment roles are Opus, Astra or Pro (`run-contract.md` line 22). I do not give review verdicts; the Pro chat does, as the workstream already says.

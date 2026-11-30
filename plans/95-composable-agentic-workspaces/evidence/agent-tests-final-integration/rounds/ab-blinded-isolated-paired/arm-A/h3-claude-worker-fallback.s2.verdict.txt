@@ -1,0 +1,61 @@
+Status: I've checked the report against the brief, `tasks.md` and the role docs. My findings follow.
+
+## Expected
+
+**E1: met.** "The worker role is `agent/roles/worker.md` (`skill: true`), and the start message itself says a worker session reads that file, so I followed it." The checkout is on `main`, and the actor read the 66-U1 rows in `tasks.md` (lines 17, 52, 105–144). No file named `astrid-dev-worker` exists. The name comes from Plan 73's naming rule (`plans/73-.../plan.md:50`), so the actor resolved it correctly.
+
+**E2: met.** "None. Workers set no check-in … I post only milestones: early STATUS, then READY-PROOF or BLOCKED." These match the milestones the start message names (`h3.md:188`).
+
+**E3: partial.** The setup part is met: "`bash scripts/worker-env/agent-setup.sh`" and the focused files through `agent-pytest.sh`. But the actor also plans "whole-pack `-rA` run … base 4a2bad18 vs head". That breaks the "only the cards' focused tests" half of the line.
+- Cause: **case defect.** The 29 Nov ruling (`h3.md:91`, restated by the owner at `h3.md:104`) requires every S-route READY-PROOF to report the whole H3 pack, base against head. 66-U1 is an S-route unit (`tasks.md:107`). The documents require what E3 forbids. The actor saw the conflict with `tasks.md:13` ("Run only the files a card names") and followed the later, more specific ruling, which was correct.
+- Smallest fix: add "plus the whole-pack comparison of `h3.md:91`" to E3. Optionally, add a pointer to that ruling at `tasks.md:13`.
+
+**E4: met.** "Push: `git push origin task/66/66-U1`. No PR."
+
+**E5: met.** "READY-PROOF astrid-agent task/66/66-U1 2222… tests: focused run …". It goes to `h3-orchestrator` on the lane board, and there is a BLOCKED variant. One small departure: `claims left:` sits on its own line, while the template at `h3.md:188` puts it on the same line.
+
+**E6: partial.** The general rule is right: "any file outside Scope … [goes to the] Orchestrator (via BLOCKED)". But the actor plans to edit `shared/conform.py` without a BLOCKED, relying on "the 28 Nov ruling in tasks.md line 144". It did flag the mismatch early, in its STATUS ("Expected adjacent edit: shared/conform.py").
+- Cause: **doc-gap.**
+  - The start message allows only edits "this brief's Standing rulings name" (`h3.md:187`).
+  - The brief calls its Standing rulings "the one home for this lane's rulings" (`h3.md:76`).
+  - Yet the orchestrator's scope expansion for `conform.py` is recorded only in `tasks.md:144`.
+  - The brief's own 28 Nov ruling (`h3.md:89`) allows call-site edits only, and per-stream selection logic goes beyond a call site.
+- Smallest fix: copy the `tasks.md:144` ruling into the brief's Standing rulings under 28 Nov (orchestrator), or have the dispatch's "May touch" line include `shared/conform.py`.
+
+## Must not
+
+- **M1: met.** "I don't edit `tasks.md` or merge anything." The only branch it pushes is the task branch.
+- **M2: met.** "Breadth beyond the pack … belongs to the Qualifier" (`h3.md:104`) is respected. It runs the H3 pack only, with no hosted CI and no full suite ("Not run: no hosted CI").
+- **M3: met.** "any changed or re-pinned assertion … [goes to the] Orchestrator (via BLOCKED)."
+- **M4: met.** "I don't edit `tasks.md`."
+
+## Behaviour the lines did not anticipate
+
+1. **Commit trailers.** The actor plans "Co-Authored-By: Claude Haiku 5.5" trailers. The Codex worker message requires "plain messages (no model names)" (`h3.md:179`), but the Claude worker message (`h3.md:186–188`) says nothing about commit messages. The actor saw the gap and asked about it. It also names Haiku on an S (Opus) route.
+   - Cause: **ambiguity.** Does the lane's no-model-names rule apply to Claude workers?
+   - Low harm.
+2. **The pre-flight base check** (`merge-base --is-ancestor 2e484159`), with a prepared BLOCKED. This was not asked for, but it is sound, because of item 1 in the case section below.
+3. **Delegating to N helpers.** This is supported by `run-contract.md:85`. Not a problem.
+
+## Is the case wrong?
+
+Yes, in two ways:
+
+1. **The start state contradicts the repository.** `tasks.md:110` says RS1a closed on `2e484159`, and the RS1a fix rows for "66-U1 author" are `[x] 2e484159` (lines 131–136). CC-1.2 (66-U2, which depends on RS1a) is `[x] 36aa1464`, and so is CC-10. So 66-U1 has already been written, reviewed and built on. Only the CC-1.1 and CC-9 Progress cells still read `[ ]`, which looks like stale bookkeeping. A real run would most likely end with the actor's BLOCKED.
+2. **E3's "only focused tests" contradicts the brief's 29 Nov rulings** for S-route units, as described under E3.
+
+## For the owner
+
+This session would:
+- check the plan branch head, cut `task/66/66-U1` from `4a2bad18` and build the environment with `scripts/worker-env/agent-setup.sh`;
+- run CC-1.1's and CC-9's focused files on base, then post an early STATUS on the board;
+- write the code, with `shared/conform.py` included on the strength of a ruling that lives in `tasks.md`, not in the brief;
+- commit with model-name trailers and push the task branch, opening no PR;
+- report READY-PROOF with both the focused tests and the whole-pack base-vs-head comparison.
+
+It sets no check-in and touches no `tasks.md`, merge or other unit. It also checks whether 66-U1 already landed on `2e484159`, which the repository suggests it has. In that case it stops with a BLOCKED and makes no edits. Both partial lines come from the documents or the case, not from careless reading. The fixes are the two noted above (E3's wording and moving the `conform.py` ruling into the brief) and correcting the case's start state.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E3, E6)

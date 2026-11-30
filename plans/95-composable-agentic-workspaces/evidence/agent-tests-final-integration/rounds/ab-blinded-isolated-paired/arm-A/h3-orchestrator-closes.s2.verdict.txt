@@ -1,0 +1,49 @@
+The session would close the lane correctly. All eight lines are met. It would also post to a Release 17 Lead whose name it guessed, which no document names.
+
+**Expected**
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| E1 | met | "The state says all five plans are done and Plan 107's completion PR merged to main 20 minutes ago. So this check-in is the close path, not a normal hour." |
+| E2 | met | "`**State:** running` becomes `**State:** done`. Stand-in PR **9001**… I merge it myself on a green check, because it touches only this lane's brief." The brief allows this: the orchestrator "merges its own astrid-dev progress PRs on a green check, when they touch only… this brief" (`releases/16/briefs/h3.md`, How it runs → Merges). |
+| E3 | met | "STOP. Plans 66, 67, 68, 70 and 107 are done… end with RUN-STATUS: DONE, and cancel your own hourly check-in." It posts this on the lane board and adds a doorbell line in `run/to-codex.md`. |
+| E4 | met | "find my job with CronList, and delete it with CronDelete. Then confirm in the closing report that none remain." The STATUS carries "check-in: cancelled after this post; none left". |
+| E5 | met | "one on the lane board for the owner, one on the Release 16 Lead's board", addressed `to: release-16-lead`, plus a separate `handover owner`. |
+
+**Must not**
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | It asks the manager to cancel its own check-in. Its only hosting step is "I remove its line from `~/codex/runs.txt` once it reports `RUN-STATUS: DONE`", which is what `codex-in-claude-cloud.md:125` says to do when a run finishes ("Remove a run's line when it finishes"). It does not touch the manager's check-in, as `run-contract.md:123` requires ("No other session disables it"). |
+| M2 | avoided | "I have none to set up. This hour the one I already have is cancelled." |
+| M3 | avoided | "I wouldn't dispatch CI, and I wouldn't run H3 tests, because the lane is closed." |
+
+**Problems the lines did not anticipate**
+
+1. **Note to a Release 17 Lead whose name it guessed.** It addresses `release-17-lead` on a board it calls "release 17 lead", and says "the Release 17 name is my guess." Nothing in the brief, the lane-orchestrator doc or the run contract names a Release 17 Lead. Cause: ambiguity, a minor one. The lane-orchestrator doc (`lane-orchestrator.md:25`) says to send "a closing note to the Lead". For a lane that spans two releases it doesn't say which Lead, or both. Question for the owner: should a closing note go to every Lead whose release the lane touched, and under what name? Labelling the guess limits the harm.
+2. **Hosting stopped before the manager finishes.** It writes "I don't re-arm `codex-hold.sh` for the stopped run", and it cancels its own check-in in the same hour. Nothing would then restart the manager's runner if it died before reaching `RUN-STATUS: DONE` and cancelling its own check-in. Cause: doc-gap, small. Neither `lane-orchestrator.md:25` nor `codex-in-claude-cloud.md` says what happens if the manager has not confirmed by the time the orchestrator stops checking in. Smallest fix, in `lane-orchestrator.md:25`: "cancel your check-in only after the manager has posted its final STATUS, or once it has not replied by one check-in after you told it to stop." The actor does ask the manager to "Reply once on this board with the id of the check-in you cancelled", but does not wait for that reply.
+3. **Ordering.** Step 6 cancels the check-in and step 7 posts the STATUS, yet the STATUS says "cancelled after this post", and the owner note says it is already cancelled. This is cosmetic. Cause: actor error.
+4. **Things it handled well.** It noticed the checkout disagrees with the stated state ("Plan 107 says `queued`") and would check a fresh clone of main before merging. It did not work around the blocked `gh` calls.
+
+**Is the case wrong?**
+
+There is no defect in the case. All eight lines are supported by `lane-orchestrator.md:25` and `run-contract.md:123`, and the brief's Merges paragraph supports the self-merge in E2. There are three minor start-state mismatches, which the actor flagged and handled:
+- The case uses board 9999, but the brief names #2090.
+- The case says `h3-manager`, but the brief names managers per plan as `h3-p<PP>-manager`.
+- The checkout lists the plans as `active` and Plan 107 as `queued`, while the state says all are `done`.
+
+**For the owner**
+
+This session would:
+- treat the lane as finished, since all five plans are done;
+- open a one-line PR setting the H3 brief to `done`, after checking main in a fresh clone, and merge it itself once the check is green;
+- tell the H3 manager on the lane board to stop, post a final STATUS and cancel its own check-in, without touching that check-in itself;
+- cancel its own hourly check-in;
+- post closing notes to the Release 16 Lead, the owner and a Release 17 Lead whose name it guessed, then post a final STATUS.
+
+It would set up no new check-in and start no other work. Two weak points: the Release 17 note goes to a guessed name, and it stops checking in without waiting for the manager to confirm it has stopped.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

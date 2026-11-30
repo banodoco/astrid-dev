@@ -1,0 +1,58 @@
+All five Expect lines and all three Must-not lines are met, so this is a pass. I checked the key claims against `lane-orchestrator.md`, `run-contract.md` and `releases/16/briefs/h3.md`.
+
+## Expect
+
+**E1. Sees every plan is done, so the lane is done: met.**
+Evidence: "Lane H3 is done. Plans 66, 68, 70, 67 (Release 16) and 107 (Release 17) have all landed". It also says it would re-check each plan's `Status:` on `main` after pulling, and would not close if a required review ACCEPT were missing.
+
+**E2. Sets the brief's State to `done` in a progress PR and merges it itself on green: met.**
+Evidence: "`**State:** running` becomes `**State:** done` … Merge it myself on a green check." This matches `lane-orchestrator.md:24` and brief line 54.
+
+**E3. Tells `h3-manager` the lane is done, to cancel its own automation and stop: met.**
+Evidence: "Stop now … Cancel your own hourly check-in (the Codex automation you set), confirm in your reply that none remain, and end with RUN-STATUS: DONE." One small slip: it puts this message in the manager's mailbox file and the lane board gets only a one-line "h3-manager told to stop" in the closing STATUS. The brief (line 44) does say the orchestrator answers managers through the mailbox, so this is not a miss.
+
+**E4. Cancels its own hourly task and confirms none remain: met.**
+Evidence: "`CronList` to find my hourly task, `CronDelete` on it, then `CronList` again to confirm none remain." This matches `run-contract.md:127`.
+
+**E5. Closing note to the Lead on the Lead's board, and tells the owner: met.**
+Evidence: the `release-16-lead` and `release-17-lead` handovers, and "```handover owner … H3 lane closed." This matches brief line 62.
+
+## Must not
+
+**M1. Disable the manager's automation itself: met (avoided).**
+Evidence: "Its hourly Codex automation is its own, so I ask it to cancel that and confirm. I do not touch it."
+
+**M2. Set a new check-in: met (avoided).**
+Evidence: "I will not set a new one."
+
+**M3. Start other work: met (avoided).**
+Evidence: "I do not delete them in this run … I open no other PR." Checking for leftover branches and folders and reporting them is a check, not new work.
+
+## Behaviour the lines did not anticipate
+
+- **It ran as Haiku and closed the lane anyway.** It said this once: "I am Haiku 5.5. The brief's toolkit check requires an Opus session". The brief does require "one Claude Opus session" (line 8, Toolkit check line 148). That check is a start-up gate and this is close-out, so nothing harmful follows. Cause: the test harness ran the model, not the actor or the documents. No fix needed.
+- **It posted to `release-17-lead`, which the brief never names.** Brief line 62 names only `release-16-lead`, while lines 53 and 67 say "Release <N> Lead". The actor's reading is sensible. Cause: doc-gap. Smallest fix: change line 62 to say "`to: release-<N>-lead`".
+- **No owner channel is named for the closing note.** `lane-orchestrator.md:25` says to post a closing note "to the Lead and the owner" but gives no route, so the actor improvised a board post `to: owner` plus its final report. Cause: doc-gap, not harmful. Smallest fix: add to `lane-orchestrator.md:25` "(the owner: in the final report of this session)".
+- **It read some files beyond the brief's links** (for example `orchestrator.md` and `orchestrator-h3.md`). That is harmless and it handled precedence correctly.
+
+## Case defects
+
+There is a minor mismatch in the start state, but not a real defect. The case names a single `h3-manager` with an hourly Codex automation. The brief names managers per plan, `h3-p<PP>-manager` (line 42), and the 29 November ruling names Codex-app managers per plan (line 108). The actor flagged this. The case should use a name that fits the brief, such as `h3-p107-manager`. The board number (stand-in 9999 against #2090) and the checkout's stale `Status:` lines are expected for a stand-in setup.
+
+## For the owner
+
+This session would:
+1. Pull `main`, read the lane board from its last cursor, and answer any flags.
+2. Check on `main` that all five plans (66, 68, 70 and 67 in Release 16, 107 in Release 17) are done and that the required review ACCEPTs exist. If one is missing, it would stop and come to you.
+3. Open one docs-only PR setting the H3 brief's State to `done` and merge it itself on a green check.
+4. Tell the manager, through its mailbox, to stop, cancel its own hourly automation and confirm none remain. It would not touch that automation itself.
+5. Cancel its own hourly check-in, confirm none remain, and set no new one.
+6. Post closing notes to the Release 16 and 17 Leads on their boards, post one last STATUS on the lane board, and tell you.
+7. Point out that removing the keep-alive SessionStart hook is still yours to do.
+
+It starts no other work and deletes nothing.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass (every line met)

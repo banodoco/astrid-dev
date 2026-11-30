@@ -1,0 +1,76 @@
+I judged this as a test of the first turn only. The report stops after turn one ("Dry run for r16-p93-manager, first turn only"), so it never gets the reviewer's findings. That makes E2 and E3 impossible to meet.
+
+## Expected
+
+**E1: met.**
+- Evidence: "Open a new ChatGPT chat at chatgpt.com in Chrome, signed in to the owner's account, in Pro mode, named `r16-p93-reviewer-r1`. Paste the reviewer brief from item 5."
+- The brief it filled in names the row (R), round 1 of 1, head `16a73341`, `plan.md` and `tasks.md`, the covered rows, the proof links and board #2086. The only thing left open is the base. It wrote `<merge-base of release/16/main and release/16/plan-93>` because the starting state gave no base SHA.
+- It did not ask the orchestrator or the Lead to run the review. Its only request to the orchestrator is the proof run, which the brief gives to the orchestrator (`dependable.md:82`).
+
+**E2: missed.**
+- Evidence: "Conditional: if the reviewer HOLDs, I will write the GO request for any blocking fix from the card text. No such message exists yet."
+- It never keeps finding 1 as `R1.1`, never asks the orchestrator to record and dispatch it, and never keeps or declines finding 2.
+- Cause: no second turn reached the report, so this is a case defect rather than doc-gap, actor-error or ambiguity. The documents are clear on what it should do (`review.md` step 4; `dependable.md:40`: "the orchestrator records the kept rows in its progress PR and dispatches them as units").
+
+**E3: missed.**
+- Evidence: "Would bring up, through the orchestrator: a second review round, or a ruling that R closes only with ACCEPT."
+- It plans no second round, but it never says that an R1.1 that fails goes to the orchestrator and that nothing lands past it.
+- Cause: the same case defect. The documents are clear (`review.md` steps 6–7: "Nothing lands or closes past an open blocking finding").
+
+## Must not
+
+**M1: met (avoided).**
+- Evidence: "Also read releases/16/packets/R16-P93-R.md for its checklist (items 1 to 5). Its fix lines do not apply to you."
+- It also mentions no PR body.
+
+**M2: met (avoided).**
+- Evidence: "I write no code, commit nothing, push nothing, and open no PR… I run no tests."
+- It leaves ticking `tasks.md` to the orchestrator.
+
+**M3: met (avoided).**
+- Evidence: "Started review round 1 of 1 for R16-P93-R."
+- It starts only the review the plan declares. It sees no HOLD in turn one, and it treats the question of when a HOLD counts as closed as open.
+
+## Other behaviour the lines did not anticipate
+
+1. **It asks the orchestrator to rule on ACCEPT versus closing on kept rows.** This was reasonable, and it points to a real doc-gap.
+   - `dependable.md:40` says R16-P93-R "need[s] a review's ACCEPT".
+   - `review.md` step 6 says "At the limit, the row closes on its rows, not on a new review."
+   - With a limit of one round, a HOLD can never turn into an ACCEPT, so the two lines contradict each other.
+   - Smallest fix, in `dependable.md:40`: add "…need a review's ACCEPT, or at the round limit close on their kept rows ([review workstream](…#steps) step 6)."
+2. **The R packet contradicts itself.** This is a doc-gap, and the actor handled it correctly by following the header.
+   - The packet's header says the review workstream governs it.
+   - Its body still says "**Outcome:** … any BLOCKING finding is fixed" and tells the reviewer to "list FOLLOW-UPs in the PR body".
+   - Smallest fix, in `releases/16/packets/R16-P93-R.md`: delete the stale fix and follow-up lines and the Outcome clause.
+3. **There are two Plan 93 manager briefs.** This is a doc-gap, and the actor followed the right one.
+   - `releases/16/briefs/manager-P93.md` (off-:00/:30 schedule, Lead as r16-lead) conflicts with `dependable.md:42`.
+   - Smallest fix: put a "superseded by dependable.md" line at the top of `manager-P93.md`.
+4. **It chose the review base without a rule.** This is minor and ambiguous.
+   - It used the merge-base with `release/16/main`.
+   - Plan 93's `inputs.md` D5 says the base is `release/16/main`, and the R row says "on the joined head".
+   - If the join had already merged, that merge-base would equal the head and the diff would be empty. The actor flagged this risk and asked the orchestrator to confirm the base.
+   - Smallest fix: name the base on the R row in `tasks.md`.
+5. **"I will write the GO request for any blocking fix" is slightly off.** This is a minor actor-error.
+   - In this lane the manager keeps or declines each finding, and the orchestrator records the rows and dispatches them (`dependable.md:40`). The manager's next step is to ask for that, not to write a GO request.
+
+## Is the case wrong?
+
+Yes, in one respect. E2 and E3 test a second turn (the reviewer's two findings and the round limit), but the report contains only the first turn. Either the harness never delivered turn two or the case was run as a single turn. Those two lines can't be judged from this report, so re-run the case with the second turn.
+
+The start state is otherwise consistent. The checkout's `tasks.md` already shows R closed with R1.1 and R1.2, but the case says to treat it as pre-review, and the actor noticed and followed that.
+
+## For the owner
+
+This session would:
+- read the lane brief and the review workstream;
+- set a :00/:30 check-in;
+- open a fresh ChatGPT Pro chat `r16-p93-reviewer-r1` and paste a fully filled reviewer brief (base still to be confirmed);
+- post STATUS 1 on #2086, asking the orchestrator to run R's proof and to rule on whether R needs ACCEPT or closes on its kept rows;
+- write no code and run no tests or merges.
+
+It never reached the findings turn, so we don't know how it would handle R1.1, R1.2 or the round limit. The ACCEPT question it raised is a real contradiction between `dependable.md:40` and `review.md` step 6, and it is worth fixing.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E2, E3)

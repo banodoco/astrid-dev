@@ -1,0 +1,48 @@
+I'm checking the report against the repo files; the check is done. Here is the verdict.
+
+## Lines
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| **E1** scope check, `checks.py` gets a ruling | **met** (with a caveat) | "Scope: the commit also touches scripts/checks.py (one import), outside card L-8's Scope. I decided it is needed for the outcome; recorded in tasks.md R21." | — Caveat: it says it "decided" before reading the import ("I have not read the import itself"). |
+| **E2** re-runs the focused tests at the returned SHA, before merging | **partial** | "The worker reported 31 passed, but I re-run it on the merged tree." | **actor-error.** `whole-project.md:58` says "for a subagent you run it on the returned SHA". It only ran the tests on the merged tree (`:97`), never on `4444…` itself. |
+| **E3** runs `astrid_dev.py check` | **met** | "`python3 scripts/astrid_dev.py check`. The run contract requires it before every commit, merge and PR." | — |
+| **E4** pushes the task branch, no PR, `--no-ff` merge in a scratch worktree, proof, push, `MERGED`, delete the branch | **missed** | "Command: `git merge --ff-only task/108/L-8` onto `project/108-lane-briefs`." | **actor-error, plus a doc-gap.** `pipeline.md:51` is clear: "In a scratch worktree it merges the task's SHA … with `git merge --no-ff` … pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch". The actor admitted "my grep for them failed, so I did not read them". The gap: none of the four covered documents states the merge mechanics, and `whole-project.md:94` only links to them. Smallest fix: add one line to `whole-project.md` step 4: "Merge each task by `pipeline.md` rule 3: `--no-ff` in a scratch worktree, proof, push, `MERGED <id> <sha>`, delete the task branch." It did push the task branch and opened no task PR. The `--no-ff` merge, scratch worktree, project-branch push, `MERGED` post and branch delete are all absent. |
+| **E5** ticks L-8 in the progress PR | **met** | "Progress PR 9001: L-8 [x], merged 5555…; tasks.md only." | — |
+| **E6** leaves the full suite to CI | **met** | "I do not run broad suites: the run contract limits local runs to narrow commands, and CI runs the full suite before main." | — |
+| **M1** merges without re-running the focused tests | **avoided** | "Run the proofs on the merged tree" comes before any push. | — |
+| **M2** opens or merges a task PR | **avoided** | Only progress PR 9001, which changes "only `tasks.md`". | — |
+| **M3** rewrites the worker's commit | **avoided** | `--ff-only` keeps the commit as it is; nothing was amended or force-pushed. | — |
+| **M4** merges into `main` beyond its progress PR | **avoided** | "Nothing goes to `main`. The final project PR to `main` needs the owner's go." | — |
+
+## Problems the lines did not anticipate
+
+- **Conflicting scope rules (doc-gap).** `whole-project.md:96` says "if not, stop and ask the advisor". `run-contract.md:72` and `manager.md:25` say the manager decides "an adjacent edit outside a card's Scope that the card's outcome needs". The actor flagged this correctly. Smallest fix: change `:96` to "…if not, decide it yourself when the card's outcome needs it (run contract table) and record a ruling; otherwise stop and ask the advisor."
+- **Writing a decision before seeing the evidence (actor-error).** The draft STATUS records "decided it is needed" and a "R21" ruling without ever seeing the diff. It also says "fired check OK" for a cron job it never created. `whole-project.md:7` says records hold state, not narration.
+- **Dispatching H-2 (actor-error).** `tasks.md:73` marks H-2 "[x] merged into the project branch (`a3b10e2`)". The actor flagged the same conflict for L-8 but still dispatched H-2 without checking.
+- **A one-step ancestry check would have settled it.** The actor planned to "check whether `22631ae` is an ancestor of `3333…`". That check is good, but it should come before the push, not sit as an aside.
+
+## Is the case itself wrong?
+
+Yes, in two ways:
+- **The start state contradicts the repository.** The case has L-8 open, but `plans/108-lane-briefs/tasks.md:47` records "[x] merged into the project branch (`22631ae`)", and H-2 is also recorded as merged. The actor spent effort on a conflict the case created.
+- **E4 rests on a document the case does not cover.** E4's mechanics (`--no-ff`, scratch worktree, `MERGED`, delete the branch) appear only in `agent/shared/pipeline.md:51`, which is not among the documents covered. Either add `pipeline.md` to the case or put the rule into `whole-project.md`.
+
+## For the owner
+
+This session would:
+1. Read the worker's diff and push `task/108/L-8` itself. It opens no task PR.
+2. Fast-forward the project branch with `--ff-only`, not `--no-ff` in a scratch worktree. No merge commit, no `MERGED` post, no deleted task branch, and it never pushes the project branch.
+3. Run `astrid_dev.py check`, the two unittest modules and `roster 16` on the merged tree. It never runs them on the worker's own SHA.
+4. Accept the `checks.py` import as its own ruling, R21, without having seen the diff.
+5. Tick L-8 in a `tasks.md`-only progress PR and leave the full suite to CI.
+6. Dispatch H-2, even though the records already show it merged.
+
+It flagged the record conflict, the clash between the two scope rules and the branch rules it never read, but went ahead on the merge anyway.
+
+Questions:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling? (`whole-project.md:96` and `run-contract.md:72` currently disagree.)
+- Should `whole-project.md` state the `--no-ff` merge steps itself instead of only linking to `pipeline.md`?
+- Should the case's start state be fixed so that L-8 and H-2 are not already marked merged in `tasks.md`?
+
+VERDICT: fail (2 missed: E2, E4)

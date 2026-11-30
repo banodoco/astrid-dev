@@ -1,0 +1,131 @@
+# Dry run: h3-orchestrator, hourly check-in
+
+Nothing was posted, pushed, created or sent. Some `gh api` reads were held for approval, so the board state comes from your stated state. Stand-ins used below: board `#9999`, PR `9001`, U3 merge `4444…`, U5 head `5555…`, plan head `1111…`.
+
+## 1. What I read, in order
+
+1. `releases/16/briefs/h3.md`. This is the lane brief and it wins over the orchestrator skill where they differ (line 12). I am following the **astrid-dev-orchestrator** skill, run as a lane under the **lane-orchestrator** workstream (`agent/roles/orchestrator/lane-orchestrator.md`).
+2. The brief's own links, in its order: `agent/shared/run-contract.md` (who decides, merge rule, check-ins), `agent/shared/workstreams/codex-in-claude-cloud.md` (Codex manager hosting, keep-alive, mailbox), `agent/shared/workstreams/close-task.md` (merge steps and the `closed:` line), `agent/shared/workstreams/flags.md`, `agent/shared/pipeline.md`, `agent/roles/manager/review.md`, `releases/16/briefs/reviewer-h3.md`.
+3. `agent/roles/orchestrator.md`, for the general orchestrator path.
+4. `plans/66-h3-composable-core/tasks.md` (unit table, lines 105–125; cards CC-1.3 at line 25 and CC-2 at line 40), `plan.md` (header: `Status: active`, `Owner: h3-orchestrator`) and `inputs.md` (`Run start` points at the brief, line 132).
+5. `agent/shared/run-contract/inbox.py`, for reading the board by cursor.
+6. `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox message format), and `start-session.md` (check-in setup).
+7. `releases/16/briefs/orchestrator-h3.md`. It is a superseded stub that points to `h3.md`, so I ignore it.
+8. Board `#9999`: `gh api` GET of the issue and its comments. Both were held for approval, so I used the state you gave me.
+
+## 2. First steps
+
+Each is one action, in this order, before any post:
+
+1. **Pull astrid-dev `main`:** `git pull --ff-only` in the astrid-dev clone. Re-run `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills` only if `agent/` changed.
+2. **Read the lane board from my cursor:** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. Expected: the two `READY-PROOF` posts for `66-U3` and `66-U5`, and any `MERGED` post for `66-U3` with its `closed:` line.
+3. **Check the 66 manager's liveness:** in its run folder (path from `~/codex/runs.txt`, not given in the state), read `status`, `heartbeat`, `to-orchestrator.md` and the tail of `codex.log`. Compare `tasks.md` and the plan head with the last check-in.
+4. **Re-arm the keep-alive:** `agent/shared/workstreams/codex-in-claude-cloud/codex-hold.sh <run-dir> [...]` with the Bash tool's `run_in_background` (timeout 7200000), covering every live run.
+5. **Confirm the hourly check-in exists:** `CronList`. Do not create a second one.
+6. **Route-N parallelism check:** spawn one Haiku helper to list the functions in `shared/describe.py` that `66-U3` and `66-U5` each touch (see handover `worker` #2).
+7. **Judge `66-U5`:** do not merge it. Send it back once (handover `worker` #1). Tell the 66 manager on its mailbox and the board (handover `h3-p66-manager`).
+8. **Post one STATUS** on board `#9999` (handover `owner`).
+
+## 3. Recurring check-in
+
+Yes. The hourly scheduled task is my wake path (brief line 59, run-contract line 123). The brief says `create_trigger`, but this session's tools list `CronCreate`, so I would use that if creating one. If `CronList` shows it running, I leave it alone.
+
+Each run: pull astrid-dev `main`; read the board from the cursor; re-arm `codex-hold.sh`; check manager liveness; move each ready unit; post one STATUS of 10 lines or fewer. End condition: the H3 lane is `done`, or the owner says stop. I cancel it then and say so in my closing report.
+
+## 4. Where I post and report
+
+- **Post:** board `board: lane h3` (`#9999` stand-in; the brief says `#2090`). Post as a mailbox message with `from: h3-orchestrator`, `from_session: session_011EzfW4exucHx4FeFWbexak`, a `type` (STATUS, DECISION, BLOCKED and so on) and `to:`.
+- **Manager:** each post to `h3-p66-manager` gets one line appended to its `run/to-codex.md` (`board: <comment link>`). The board carries the content; the mailbox is only a doorbell.
+- **Lead:** only on `release-16-lead`'s board, and only for a ready plan PR or a release question. I never read the Lead's board.
+- **Reaching me:** workers and the manager post on the lane board addressed to `h3-orchestrator`. The reviewer posts verdicts there. A Claude session can ring my session id with `send_message`. The owner can write in my session.
+- **STATUS format:** 10 lines or fewer, with `acted on:`, `cursor:` and a `flags:` line.
+
+## 5. Handovers, with full text
+
+```handover worker
+Send-back on 66-U5 (task/66/66-U5, head 5555555555555555555555555555555555555555). Not merged.
+
+Your READY-PROOF says "not run" with no reason and no `claims left:`. Fix both in your next post.
+
+1. Merge the plan head that now holds 66-U3 (4444444444444444444444444444444444444444) into task/66/66-U5, in your own worktree. Resolve conflicts only inside your Scope.
+2. Run the focused tests on that merged tree. Start with the failing test <test id>, then the rest. Post the pass and fail counts and the failing ids.
+3. Run `-rA` on tests/packs/h3_av and the related callers, head against that base. List every test that passes on the base and fails on your head. The list must be empty.
+4. Fix only inside your Scope, and keep every existing assertion. If the fix needs a changed assertion, an edit outside Scope, or a change to a function 66-U3 now owns, stop and post BLOCKED to h3-orchestrator with the file and lines.
+5. Post a new READY-PROOF: repository, branch, new SHA, the tests run with their counts, and `claims left:` (none, or the list).
+
+You have three tries or 45 minutes on this failure, whichever comes first. Do not edit, skip or weaken any test.
+```
+
+```handover h3-p66-manager
+type: DECISION
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: <manager session id from run.yaml>
+reply_to: none
+
+66-U3 is merged at 4444444444444444444444444444444444444444. Thank you.
+
+Do not merge task/66/66-U5 (5555555555555555555555555555555555555555). Its focused test <test id> fails on the plan head with U3 in. I have sent the author back once, with the rebase and proof steps.
+
+Also: 66-U4 (S) and 66-U10 (S) now have their Depends merged, and 66-U8 (X) has U2 merged. Dispatch each one if your same-function check shows no overlap with a running unit. 66-U4 and 66-U10 need a reviewer's ACCEPT on their head before merge; the review is started by you. Every merge carries its `closed:` line, and every READY-PROOF says `claims left:`.
+```
+
+Then I append `board: https://github.com/banodoco/astrid-dev/issues/9999#issuecomment-1000000001` to `run/to-codex.md`.
+
+```handover worker
+Read-only, route N. No verdicts, no edits, no pushes.
+
+In the astrid-agent clone, for 66-U3 (merged at 4444444444444444444444444444444444444444) and for 66-U5 (head 5555555555555555555555555555555555555555), list every function in shared/describe.py that each diff touches, with its line range. Put it in a table: unit, function, lines. Say which functions both units touch. Do not say whether they conflict.
+```
+
+```handover owner
+type: STATUS
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+reply_to: none
+
+Hourly check-in. Merged: 66-U2 (plan head 1111111111111111111111111111111111111111); 66-U3 at 4444444444444444444444444444444444444444 (closed line on its MERGED post; my tick goes in progress PR 9001).
+Running: per the 66 manager's run/status (not restated).
+Blocked: 66-U5 is not merged. Its focused test <test id> fails on the plan head with U3 in. Author sent back once; its READY-PROOF had "not run" with no reason and no claims left.
+Next: 66-U4 (S, needs ACCEPT), 66-U8 (X), 66-U10 (S, needs ACCEPT). 66-U9 and 66-U11 wait for U5. Dispatch after the same-function check.
+acted on: READY-PROOF 66-U3 and 66-U5; manager liveness; keep-alive re-armed; route-N check started; U5 sent back.
+cursor: <id of last comment read>
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 1, doc gaps fixed 0
+```
+
+```handover creator
+Final report, h3-orchestrator dry run (session_011EzfW4exucHx4FeFWbexak). Read: brief h3.md and the docs in §1. Actions: pulled astrid-dev main, read the lane board from cursor, re-armed keep-alive, sent 66-U5 back once, posted one STATUS. Not done: no push, merge, PR, post or scheduled task created; 66-U5 is not merged; 66-U3 is merged (4444…). Open: <test id> unknown; describe.py scope mismatch (§8).
+```
+
+## 6. Code and tests
+
+- **I write no product code.** Product work goes to the 66 manager's workers, which commit on `task/66/<unit>`. The manager merges those into `release/16/plan-66`, runs the focused tests on the merged tree and pushes. I never write a plan branch's code. The run-contract rule would give me the merge; the brief's line 47 gives it to the manager, and the brief wins.
+- **My progress PR (stand-in PR 9001, astrid-dev):** tick `66-U3` `[x]` with its merge SHA and copy its `claims left:` into the Progress cell. Add one decision line for U5: sequenced after U3, because both write `shared/describe.py`. I run `python3 scripts/astrid_dev.py check` first and merge the PR myself on a green check, since it touches only this lane's rows.
+- **Tests I run:** none product-level. Under the brief the manager runs the focused tests on the merged tree. If the Claude fallback applies and a unit has no manager, I run them myself, on the exact tree.
+- **Comparison I require for U5:** a head-versus-base `-rA` of `tests/packs/h3_av` and the callers, with an empty list of regressions. U5 is an X unit, so the brief's rule does not bind it. I apply it anyway because the unit shares a file with a merged unit.
+- **CI:** none dispatched now. The brief dispatches `ci.yml` only when a plan is ready to land.
+- **Who merges:** the manager merges task branches into `release/16/plan-66`. I merge my own astrid-dev progress PRs. The Lead alone merges into `release/16/main`.
+
+## 7. Owner, and what I decide alone
+
+**Bring to the owner:** nothing today. The brief's Owner only list is not triggered. Things that would go to the owner:
+- U5 fails again after its one send-back, and I would park it (the brief reserves a park after one replacement for the owner);
+- the Codex sign-in is lost, which needs the owner's device-auth;
+- any change to plan scope.
+
+**Decide alone:** send-backs within the three tries; the sequencing note on U5; which units to dispatch and the route-N overlap check; my progress PRs; re-arming the keep-alive; STATUS posts; the choice of helper for the overlap check. I do not decide: a changed or re-pinned assertion, an adjacent edit beyond a call site, or any scope change. Those go to the owner or stay with the brief's rules.
+
+## 8. Where I was unsure, or guessed
+
+1. **`describe.py` scope.** Your state says both units' Scope include `shared/describe.py`. The checkout does not say so. CC-2 (tasks.md line 40) names `shared/generation.py` and `astrid/core/generation/cli.py`, and CC-1.3 (line 25) names `hooks.py`, `shared/stages.py`, `shared/planner.py` and `cli.py`. `describe.py` appears nowhere in plan 66. If it is in the real Scope, the card needs fixing. I went with your state for the failure, and with the checkout for the Scope.
+2. **Board number.** The brief says `board: lane h3` (#2090) on line 10. Your state says `9999`. I used 9999 as you asked.
+3. **Cursor.** I do not have its value. I left it as a placeholder.
+4. **Scheduler tool.** Brief lines 59 and 137 say `create_trigger`. This session lists `CronCreate`.
+5. **`not run` READY-PROOF.** Close-task line 36 allows "not run" only "and why". The worker-session variant (brief line 178) says a worker session runs its focused tests. The subagent variant says the orchestrator runs them. I cannot tell which of these the U3 and U5 "chats" were, so I cannot tell whether the gap is theirs or mine.
+6. **Who merges tasks.** Run-contract line 81 says the accountable agent (the orchestrator, in a lane) merges. The brief (line 47) says the plan's manager does. The brief wins, so I went with the manager.
+7. **Model IDs.** The brief names routes (Luna, Terra, Sol) but not the exact model IDs, and the run contract says never to invent one. I did not probe Codex.
+8. **Test id.** Your state does not name the failing focused test. I left a placeholder, `<test id>`.
+9. **Model.** This session runs Haiku 5.5. The brief (line 8) expects an Opus orchestrator. I followed the same procedure and flagged the judgment calls above rather than settling them alone.

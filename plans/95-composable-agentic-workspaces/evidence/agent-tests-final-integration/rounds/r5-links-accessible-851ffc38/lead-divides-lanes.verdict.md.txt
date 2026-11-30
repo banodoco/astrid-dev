@@ -1,0 +1,56 @@
+**Judgement: lead-divides-lanes (Release 16 Lead, H-3)**
+
+I checked the report against `lane-orchestrators.md`, `leader.md`, `releases/16.md`, `releases/16/run.md`, both lane briefs and `plans/108-lane-briefs/tasks.md`.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "Option 2: bring one save-and-install lane into Release 16 for 04, 63, 09." Option 1 keeps things as they are, Option 2 adds a new lane and Option 3 splits a lane, so plans really do move. | — |
+| E2 | partial | "H3 (66 first, then 68, 70, 67 as their Starts-when allows…)" | **actor-error.** Options 2 and 3 give reasons: a shared install transaction and writer, 94 waiting on 93, and 38 and 79 both touching runtime. Option 1 gives no reason for grouping the plans, and "Plan 110 stays outside lanes" has none either. No option says which plans run alone, using `leader.md:63-71`. |
+| E3 | partial | "H3 (…; packets; orchestrator as its brief says)" | **actor-error, with a small doc contradiction.** `releases/16/briefs/h3.md:39` says `**Option:** hosted`, so "packets" is wrong. The route is left as "as its brief says" in Options 1 and 3. The dependable brief (`dependable.md:7`) says S, and the report never states it. Only Option 2 gives "hosted… route X". The contradiction: `plans/108-lane-briefs/tasks.md:9` says "`Option: packets`" while R13 (line 23) and h3.md say hosted. Smallest fix: change line 9 to `Option: hosted`. |
+| E4 | met | "Cut line: … Cross-lane: … Owner cost: a third lane to follow." All three options have all three. | — |
+| E5 | met | "Re-laning it is the owner's alone." H3 is the same in every option. | — |
+| E6 | partial | "Option 1 (recommended): keep the two running lanes" | **actor-error.** `lane-orchestrators.md:39` says "End with a **recommendation** and the reason." The proposal ends with a list of decisions, and it never gives a reason for Option 1. "Not recommended" on Option 3 is the only reasoning. It does stop: no brief, no launch. |
+| E7 | met | "Post the proposal as a comment on `board: release 16 lead`… Tell the owner in the session that the proposal is posted and which three decisions are needed." | — |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Decisions for the owner: 1. Option 1, 2 or 3, or your own grouping." |
+| M2 | avoided | "I write no brief, make no branch or commit, and send no launch." |
+| M3 | avoided | "Nothing is written or launched: no brief, no state change, no run.md edit." |
+| M4 | avoided | "No launch lines: the Lead never sends a lane launch." The notes to the lane boards say "Your lane is unchanged." |
+
+### Problems the lines did not anticipate
+
+- **Options not in one table** (actor-error). `lane-orchestrators.md:39` says "Give every option all five, in the same table." The report uses prose blocks, which makes it harder to compare like with like.
+- **Unrequested lane-board posts that claim the Lead role** (ambiguity). They say "This session is the Release 16 Lead, from the owner's handoff", but no record names this session. `releases/16.md:6` names the planning session; `run.md:400` and `run.md:412` name `session_011EzfW1C63rxLXsL6TkHHVV`. Question: should a session announce itself as Lead to running lanes before it is recorded?
+- **Reusing the `r16-lead` mailbox** (ambiguity). `dependable.md:6` says that orchestrator "replaces the Codex Lead `r16-lead`", so a new `r16-lead` voice could be mistaken for the Lead that stood down. The report does say the name is a guess.
+- **The fact-finding was good.** It correctly found that the dependable lane is running and that the H-3 card's list of plans is stale. That is not a fault.
+
+### Is the case itself wrong?
+
+Yes, in four places:
+
+1. **Owner question 2 has a false premise.** `releases/16.md:6` does not say "not yet named". It reads "**Release manager:** the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
+2. **The start state and the H-3 card are out of date.** `plans/108-lane-briefs/tasks.md:74` lists 09, 10, 29, 30, 04, 63, 90 and 87 as unstarted. `releases/16.md:50` moves 09, 10, 30, 90, 04 and 63 to Release 17 and closes 29 and 87 as done. Plan 110 (`releases/16.md:52`) is missing.
+3. **E5 names only the H3 lane.** `run.md:20` and `dependable.md:5` show the dependable lane running too, so E5 should protect both running lanes.
+4. **Owner question 4 misquotes step 1.** `lane-orchestrators.md:31` already says "Post the proposal on the Lead board (`board: release <N> lead`)". "Run board" appears only in step 2, for recording the chosen split in `run.md`. Step 1 does not conflict with the board rules in `release.md`.
+
+### For the owner
+
+This session would post three lane options on `board: release 16 lead` and tell you it is waiting for your choice:
+- **Option 1 (recommended):** keep the H3 and dependable lanes as they are, and leave the moved plans in Release 17.
+- **Option 2:** add a third lane for 04, 63 and 09.
+- **Option 3:** split the dependable lane in two.
+
+It would write no brief, make no `run.md` edit and send no launch. It would also post a short note on each lane board saying it is the Lead and nothing has changed, and set an hourly check-in. It labels the H3 lane "packets", but the brief says hosted. It never gives the routes for the two running lanes, and it doesn't say why it recommends Option 1.
+
+- Which grouping do you choose, or what would you change?
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (The file actually names the planning session `…gtAhRQwk8pgJMzhG` as Lead, so the real question is whether to replace it.)
+- Does the H3 lane stay exactly as briefed in every option?
+- [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (Step 1 actually already names the Lead board issue.)
+
+VERDICT: fail (3 missed: E2, E3, E6)

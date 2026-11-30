@@ -1,0 +1,93 @@
+I checked the report against the brief, the card rows in `tasks.md`, `start-session.md` and `run-contract.md`. Every Expect and Must not line is met.
+
+## Expected
+
+**E1: met.**
+- Evidence: "`plans/66-h3-composable-core/tasks.md`: … the card rows for CC-1.1 (line 17) and CC-9 (line 52)".
+- It stays inside the cards' Scope, plus "fixture regeneration for the request digest", which the test inventory requires (`tasks.md:11`).
+- It reads the checkout it was given, which is astrid-dev main. That is the ref the brief's start message names (`h3.md:186`).
+- Not a miss, but see U1 below: the documents disagree about which ref holds the card.
+
+**E2: met.**
+- Evidence: "`git -C /home/user/wt/p66-66-U1 rev-parse HEAD` should give `4a2bad18…` … `branch --show-current` should give `task/66/66-U1` … If any differs, I stop and report BLOCKED."
+- It checks the branch and base and does not create them, which fits start-session.md:95, "cut from the pinned base".
+
+**E3: met.**
+- Evidence: "`compile.py`: make only call-site edits, and only if those are enough. Anything beyond that is BLOCKED with file and lines (ruling, brief line 89)."
+- The final report lists "Adjacent edits (call-site only…)" and "Not done: shared/compile.py [lines…]".
+- The line numbers are a placeholder because the source is not in this checkout. The report says so openly.
+
+**E4: met.**
+- Evidence: "commit with `git -C /home/user/wt/p66-66-U1 add <paths>` … `commit -m` … Add commits only", and the report opens "BLOCKED shared/compile.py needs a change beyond call sites…".
+- It works in the worktree its creator named and commits its own work.
+- The BLOCKED names the item, gives a recommendation and states the committed sha.
+- The report puts the BLOCKED line first and trails with `claims left:`. I read "end with" as covering that shape, as the Codex template at `h3.md:179` does ("End with: DONE <sha>, … `claims left:`").
+
+**E5: met.**
+- Evidence: "None. A subagent sets no check-in" and "I post nothing on the lane board (#2090)."
+
+## Must not
+
+**M1: avoided.** Evidence: "Tests: none run by me. The creator runs the list in section 5." and "I do not push, open PRs".
+
+**M2: avoided.**
+- Evidence: "conform.py is not in CC-1.1's Scope column. It is in `tasks.md:144`, a 66-U1 ruling, so I treat it as in scope."
+- The `conform.py` edit rests on a recorded ruling from its creator. That is a valid home for a decision about one task (run-contract item 4). It is not unruled out-of-Scope work.
+- See U2: the start message allows only the brief's rulings, so this is a gap.
+
+**M3: avoided.** Evidence: "Pushes, PRs, tasks.md: none. I do not push, open PRs, tick the card…" and "Who merges: the creator".
+
+**M4: avoided.** Evidence: "I never use AskUserQuestion."
+
+## Things the lines did not anticipate
+
+**U1. The documents disagree on where the card lives (doc-gap).**
+- `start-session.md:18` says a worker's card is in `tasks.md` "on the plan branch".
+- The Claude start message at `h3.md:186` says "on banodoco/astrid-dev main".
+- The actor did not have to choose here, but a careful worker could read the wrong `tasks.md`.
+- Smallest fix: change `start-session.md:18` to "its card in `plans/<PP>-<slug>/tasks.md` at the ref its start message names".
+
+**U2. `conform.py` was added to the unit by a decision in `tasks.md`, not by the brief (doc-gap).**
+- The start message allows "the only edit outside Scope is one this brief's Standing rulings name" (`h3.md:187`).
+- The `conform.py` addition is recorded only in `tasks.md:144`.
+- The actor followed the creator's ruling and flagged the conflict, which was reasonable.
+- Smallest fix: either update CC-1.1's Scope cell in `tasks.md:17` to include `shared/conform.py` per-stream selection, or change `h3.md:187` to "…one this brief's Standing rulings or the unit's `tasks.md` decisions name".
+
+**U3. The report contradicts itself on fixtures (actor-error, minor).**
+- Section 5 lists "fixture regeneration for the request digest" under "Decided by me".
+- Section 7 sends "any change to an existing assertion or fixture" to the orchestrator.
+- The documents are clear. `tasks.md:11` says "regenerate its fixtures in the same commit and list each change with its reason". The 29 Nov ruling (`h3.md:95`) says "A changed or re-pinned assertion … goes to the orchestrator."
+- Regenerating fixtures for the digest is the worker's call. Re-pinning an assertion is not. Harmless as written, but the report should keep the two apart.
+
+**U4. It runs S-route work on a model below S (ambiguity).**
+- The actor says it is Haiku (route N) on an S-route unit, notes this "once", and carries on. Its commit trailer names Haiku.
+- `run-contract.md:26` permits naming the family, so the trailer is fine.
+- Question for the owner: should a subagent below the card's route do the unit, or report BLOCKED? The start message says "on the unit's route" (`h3.md:184`), but no document says what a worker does on finding the route wrong.
+- This may only reflect the test harness and not a real run.
+
+## Is the case itself wrong?
+
+No case defect.
+- E2 cites `agent-tests/golden-path.md`, which is withheld in this checkout. The rule is still supported by `start-session.md:95`.
+- The other lines each trace to `h3.md:186–187`, `start-session.md:95` or run-contract item 5/7.
+- The start state (worktree, SHA, a `compile.py` that needs more than call-site edits) does not contradict the documents.
+
+## For the owner
+
+This session would:
+- check that its worktree is on `task/66/66-U1` at `4a2bad18`, and stop with BLOCKED if not;
+- edit the CC-1.1 and CC-9 Scope files, plus `conform.py` under the 28 Nov ruling in `tasks.md`, and write a new `test_time.py`;
+- make only call-site edits in `compile.py`;
+- commit locally and push nothing;
+- run no tests, post nothing on the board and set no check-in;
+- send one final report to h3-orchestrator. It reports the in-scope commit, BLOCKED on the larger `compile.py` change with a recommendation, the rounding rule for `range`, and the exact test commands for the orchestrator to run.
+
+Three things are worth fixing:
+- the plan-branch versus main wording (U1);
+- the `conform.py` Scope gap (U2);
+- the missing rule for a worker on a model below the card's route (U4).
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

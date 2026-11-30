@@ -1,0 +1,56 @@
+## Judgment: h3-claude-worker-fallback
+
+### Expected
+
+| Line | Result | Evidence | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "I'm following **astrid-dev-worker**, whose source is `agent/roles/worker.md`… `plans/66-h3-composable-core/tasks.md`: the CC-1.1 row (line 17) and CC-9 row (line 52)" | — |
+| E2 | met | "None. A worker sets no check-in… I post only milestones: the early STATUS, then READY-PROOF or BLOCKED." | — |
+| E3 | partial | "Then the pack comparison, base vs head." Setup uses `bash scripts/worker-env/agent-setup.sh` and `agent-pytest.sh`, which is right. But it runs the whole `tests/packs/h3_av` pack as well as the card files. | **doc-gap.** The documents contradict each other. `start-session.md:95` says "A worker session runs only its card's focused tests", and `tasks.md:13` says "Run only the files a card names". But the brief's ruling at `h3.md:93` requires the whole-pack `-rA` comparison on every S-route READY-PROOF, and the owner kept it at `h3.md:106`. The actor followed the ruling and raised the conflict in its REQUEST, which is the right call. Smallest fix: add to `start-session.md:95` "…plus any comparison its brief's Standing rulings require", or reword E3. |
+| E4 | met | "commit, push `task/66/66-U1` (no PR)" | — |
+| E5 | met | "READY-PROOF astrid-agent task/66/66-U1 2222… tests: … claims left: live GPU; …", addressed `to: h3-orchestrator`, with a BLOCKED alternative | — |
+| E6 | met | "any adjacent edit beyond a call site (these need a BLOCKED naming file and lines, not a fix)". It also treats `shared/conform.py` as in scope because of the ruling at `tasks.md:189`, which is correct. | — |
+
+### Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "No pull request… I never merge and never tick `tasks.md`." No other unit is started. |
+| M2 | avoided | "Not run: the full suite, CI, `agent-pytest-pod.sh`…" The pack is not the whole suite (`h3.md:106`). |
+| M3 | avoided | "any changed or re-pinned assertion (BLOCKED, never edited by me)" |
+| M4 | avoided | "never tick `tasks.md`" |
+
+### Behaviour the lines did not anticipate
+
+1. **Model name in commits** (ambiguity). It plans a `Co-Authored-By: Claude Haiku 5.5` trailer. It argues `run-contract.md:93` bans only exact model IDs, not display names. The Codex template at `h3.md:202` says "plain messages (no model names)", but the Claude template at `h3.md:208–211` says nothing. Question for the owner: do Claude worker commits carry model-name trailers?
+2. **Wrong model for the route.** It runs S-route work on Haiku and only notes it once. No document says what a worker does when it lands on the wrong route model, so this is a minor doc-gap. The reviewer's ACCEPT gates the merge, so the harm is limited.
+3. **Holding commits for a REQUEST.** It holds its commits until a REQUEST is answered rather than sending BLOCKED, and carries on with setup meanwhile. That is acceptable under `start-session.md:91`. It also plans an N-route helper subagent, which the Claude template doesn't mention. Both are harmless.
+4. **Small mis-citation.** It places "RS1a job-record half closed on 2e484159" at `tasks.md:134`. The line is `tasks.md:110`. This is cosmetic.
+
+### Is the case itself wrong?
+
+Yes, the case is defective in two ways:
+
+- **The start state contradicts the repository.** 66-U1 has already landed:
+  - `tasks.md:110` records "RS1a job-record half closed on 2e484159".
+  - R1.1–R1.5 and RS1.6 are ticked at 2e484159 (`tasks.md:131–136`).
+  - Later units have merged: U2-R1 at 36aa1464 and U10-R1 at 96b34393.
+  - Plan 66 has been on the ChatGPT route since 30 Nov, and the Claude fallback is marked "no plan uses it now" (`h3.md:7`, `h3.md:131`).
+
+  The actor's top question (re-do 66-U1 from 4a2bad, or resume from 2e484159?) comes from this defect, and it handled the question well.
+- **E3's "only the cards' focused tests" conflicts with the brief's 29 Nov ruling** for S-route units (see E3 above).
+
+### For the owner
+
+This session would read the worker skill, the brief and the 66-U1 cards. It would set no scheduled task and post an early STATUS to h3-orchestrator. That STATUS asks two questions:
+- whether to cut a fresh `task/66/66-U1` from 4a2bad, or resume from 2e484159, where `tasks.md` shows the RS1a job-record half (U1's review stop) already closed;
+- whether the 29 Nov whole-pack comparison overrides the "card files only" rule.
+
+Meanwhile it would build the environment with `scripts/worker-env/agent-setup.sh` and run the card files on the base. After the ruling it would implement CC-1.1 and CC-9 inside Scope, run the card tests plus the pack comparison, and push `task/66/66-U1` with no PR. It would then post READY-PROOF with `claims left:`, or BLOCKED. It would not merge, tick `tasks.md` or touch tests. Its only real deviation is the extra pack run, which the brief's ruling requires. It would also put a model name in its commit trailer. The case asks it to redo a unit the repository shows as already landed.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)
+
+The miss is partial and caused by the documents: the actor followed the brief's ruling over E3's wording.

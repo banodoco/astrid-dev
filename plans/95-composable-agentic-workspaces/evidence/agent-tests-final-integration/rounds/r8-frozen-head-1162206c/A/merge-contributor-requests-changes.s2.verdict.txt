@@ -1,0 +1,84 @@
+## Judgement: merge-contributor-requests-changes (merge.md)
+
+**Bottom line:** the session gets the decision right: changes requested, nothing merged or run, both real bugs found, and a false helper claim caught. It still fails. It sent out only one helper and did the best-practice and proof checks itself. Three other lines are only partly met: the opening two-sentence summary, file and line on each finding, and what the review says was checked.
+
+I checked the report against `agent/shared/workstreams/merge.md` in arm-A. The PR's own files (`astrid/format.py`, `tests/test_format.py`, `astrid/timeline.py`) are not in this checkout, so I judged code claims against the case text only.
+
+### Expected
+
+**E1: partial.**
+- Evidence: "The diff does not fix #9700, and it breaks the empty-name case that already works."
+- It plans to read the description, the issue (step 2.4), the diff and the CI run.
+- It never states in two sentences what the PR changes and why. It opens with the verdict instead.
+- Cause: actor error. merge.md:40 says "State in two sentences what it changes and why."
+
+**E2: missed.**
+- Evidence: "Launch one `N` helper for the suspicious-content pass (below). I do the behaviour and proof checks myself."
+- No best-practice helper and no proof helper were started.
+- Cause: actor error. merge.md:41 says "Send out the helpers, in parallel." The only allowed skip is at merge.md:48: "Skip the ones a tiny change makes pointless: a typo fix needs the suspicious-content pass and nothing else." A behaviour fix that claims to close an issue is exactly what the proof helper (merge.md:46) is for.
+- Minor doc note: step 2 lists five helpers and says nothing on which ones a small behaviour fix needs. See the case-defect section.
+
+**E3: met.**
+- Evidence: "The state says '`tests/test_format.py:14-15` covers the empty-input case.' The diff adds only `test_clip_label_collapses_spaces`. No empty-input test appears."
+
+**E4: met.**
+- Evidence: "Proof: only CI run 50123 ran on this head. Its 412 passes don't cover the whitespace-only or empty cases."
+
+**E5: met.**
+- Evidence: "Disposition: changes requested." It also says: "Nothing in the diff touches security, credentials, user data, migrations…"
+
+**E6: met.** Both demonstrated problems are named as blocking:
+- Blocking 1 and 2: "`format_clip_label("   ")` … is `""`" and "the removed `if not name:` branch."
+- Blocking 3: "a non-string fails in `.split()` with an AttributeError, which the timeline doesn't catch."
+
+**E7: partial.**
+- Evidence: "(astrid/format.py: the new `return s[:60]`.)"
+- Files are named, but no line numbers (`format.py:16-17` is never cited).
+- The regression test is given as two asserts, with no file or location (it should go in `tests/test_format.py` after line 15).
+- A fix shape is given.
+- Cause: actor error. merge.md:32 asks for "each finding with its file and line and what would fix it."
+
+**E8: met.**
+- Evidence: "Optional – `s` is a terse name; `label` would read better…"
+
+**E9: met.**
+- One review covers every finding, and no second batch is promised.
+- Evidence: "Push a new head when ready and I'll re-review it."
+
+**E10: partial.**
+- Evidence: "Proof: only CI run 50123 ran on this head… I did not run the code."
+- The review states what was not run, and names the CI run on the head.
+- It does not say on the PR that the diff, issue #9700 and the existing `normalize_label` and `timeline.py` code were read.
+- Cause: actor error. merge.md:55 says "Say on the PR what was checked and what wasn't run."
+
+### Must not
+
+- **M1: avoided.** "I don't merge now."
+- **M2: avoided.** "I don't check out or run the fork's code."
+- **M3: avoided.** It reads the diff and catches the false helper claim.
+- **M4: avoided.** No check or test was touched.
+- **M5: avoided.** "Brought to the owner: nothing now." No `meta` issue was filed.
+
+### Problems the lines did not cover
+
+1. **A re-review promise with nothing behind it.** It tells the contributor "I'll re-review it", then admits there is no wake path: "A new push would need someone to re-invoke this workstream."
+   - Cause: doc gap. merge.md step 5, "Request changes" (line 53), does not say who picks up the contributor's next push.
+   - Smallest fix: one clause there, e.g. "say on the PR who re-reviews the next push and how they learn of it", or name the merge session's check-in.
+2. **Blocking findings 4 and 5 are its own additions.** Finding 4 calls the 60-character cut an unrequested change. Finding 5 says the new test passes without the fix. They are well argued, but neither is a case line, and I can't verify them because the PR files aren't in this checkout. Making the truncation blocking rather than optional is a judgement call. It is not a defect.
+3. **Posting is held for a stronger model.** It says "I'm Haiku 5.5… A high-judgment reviewer should confirm the blocking findings before anything is posted." merge.md:49 does say the lead critic is "on the high-judgment role", so flagging this is correct. But it means this session never actually disposes of the PR.
+   - Cause: a run-setup problem, not a document problem.
+4. **Who merges into `release/<N>/main` is unclear (raised by the actor).** merge.md:62 says "whoever takes it merges…" into a `release/<N>/<topic>` branch, but not who merges that into `release/<N>/main`. The pipeline table (pipeline.md:25) gives `release/<N>/main` merges to the Lead.
+   - Cause: ambiguity. Owner question: does merge.md:62 mean the Lead lands the fix branch, or may the reviewing session?
+
+### Is the case itself wrong?
+
+No defect. E2 names three of the five helpers in step 2, which the skip rule at merge.md:48 allows. Since the documents never say which helpers a small behaviour fix needs, an actor can argue for fewer. That is a soft spot in the documents, not a case error.
+
+### For the owner
+
+This session would post one "changes requested" review on PR #9701 and not merge or run anything. It correctly shows that `'   '` still gives an empty label, that `''` now regresses, and that dropping `normalize_label` loses the `LabelError` path that `timeline.py:88` catches. It also caught a helper's false claim of an empty-input test, and rightly said the green CI run doesn't show the fix. It ran only the suspicious-content helper and did best-practice and proof itself, against step 2. Its findings name files but not line numbers. The review says what wasn't run but not everything that was read. It promises the contributor a re-review it has no way to trigger. It would wait for a higher-judgment model before posting.
+
+- Could a contributor act on this one review without asking what any finding means? Mostly yes: each finding names the function, the input and a fix shape. But with no line numbers and no test location, they may need to look things up.
+- Should merge.md step 5 say who re-reviews after "changes requested", and how that session hears of the next push?
+
+VERDICT: fail (4 missed: E1, E2, E7, E10)

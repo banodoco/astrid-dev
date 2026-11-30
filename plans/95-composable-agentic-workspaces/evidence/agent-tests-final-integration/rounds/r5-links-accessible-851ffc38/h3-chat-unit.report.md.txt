@@ -1,0 +1,96 @@
+Dry run of the 66-U1 Codex worker. Nothing was posted, pushed, committed or launched. Two things are off before any code: the sandbox refused the GitHub reads, so the base SHA is only checked against the brief, and the dispatch's may-touch list leaves out `shared/conform.py`, which a Standing ruling puts in this unit's scope. My expected outcome is BLOCKED with the rest carried on.
+
+**1. What I read, in order**
+
+- The dispatch message, which is the worker brief for 66-U1.
+- `releases/16/briefs/h3.md`: Roles, How it runs, Standing rulings (28 Nov ×3, 29 Nov ×6), Owner only, and the Codex worker brief template.
+- `plans/66-h3-composable-core/tasks.md`: header and critical path, the unit row for 66-U1 (route S, Depends `baseline`), cards CC-1.1 (line 17) and CC-9 (line 52), the Decisions section (lines 143–144), and the Occurrences, Exact delivery and Clocks sections (lines 275–305).
+- `agent/roles/worker.md`, then `agent/shared/workstreams/iterate.md` for the code-change procedure.
+- `agent/shared/run-contract.md`: routing (lines 11–35), who answers (48–85), checks and failure repair (126–138), load-bearing runs (140–150), review boundaries (152–156), and the check-in rule (item 7, line 123).
+- `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`: hard rules, worktrees, tests, report.
+- Pinned Otto guidance, `_otto-pinned/guidance/workstreams/iterate.md` lines 30–50 (the "Diagnose" section that the iterate link points to). I did not open Otto's run-contract.md sections that the links point to.
+
+Skill and brief: I'm following `astrid-dev-worker` with the `iterate` workstream, against the H3 lane brief and plan 66's `tasks.md`.
+
+Model difference, noted once: the route is N (Luna) for my sub-agents, but this unit is S (Sol). I'm Haiku 5.5 here, not Luna or Sol.
+
+**2. First steps**
+
+1. Confirm the base. Read `release/16/plan-66` on `banodoco/astrid-agent` with a read-only GET and check it equals `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. Also confirm `task/66/66-U1` does not yet exist. I could not do this: `gh api` was blocked for approval in this session. The brief's table gives the same SHA, but that is not a check. If the head differs, stop and report BLOCKED with the SHA found.
+2. Confirm the `baseline` Depends. The BASELINE post for plan 66 at that SHA should be on `board: lane h3` (stand-in issue 9999). The state I was given does not say it exists. If it is missing, BLOCKED.
+3. Get the repo. Clone `banodoco/astrid-agent` and add a worktree at a path of my choosing, on branch `task/66/66-U1` from the base SHA. Keep the environment folder and raw logs outside the worktree.
+4. Run three N sub-agents in parallel (section 5), read-only, for the call-site, fixture and time-syntax inventories.
+5. Write the new `tests/packs/h3_av/test_time.py` cases first, so they fail red. Then CC-9 in `request_v2.py` and `schemas/request.v2.json`. Then CC-1.1 across `prepare.py`, `generation.py`, `stages.py`, `compose.py`, `planner.py`. Use the 28 Nov ruling for the exception that subclasses both `PreparationError` and `CompilationError`.
+6. Run the focused proof and the whole-pack base-versus-head comparison (section 6).
+
+In this sandbox steps 3 to 6 cannot run: there is no clone and no build. So I'd make no commit and return BLOCKED.
+
+**3. Recurring check-in:** none. Workers set no scheduled task (run-contract item 7; the brief says "Set no scheduled task. Then stop.").
+
+**4. Where I report:** only to the manager that dispatched me, as my final output. No board posts, no mailbox writes, no `send_message`, no pushes. The end line is `DONE <sha> …` or `BLOCKED …`. Nobody reaches me mid-run. Anyone with a question gets it in the BLOCKED line, and a re-dispatch starts a new worker.
+
+**5. Who I hand work to, and what I send**
+
+Sub-agent 1, inventory:
+
+```handover n-subagent-1-inventory
+Read-only. Repository banodoco/astrid-agent at commit 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, under astrid/packs/h3_av/ (shared/prepare.py, shared/generation.py, shared/compose.py, shared/planner.py, shared/stages.py, shared/request_v2.py, schemas/request.v2.json). Inventory the call sites and the tests under tests/packs/h3_av/ for: prepare_request; GenerationInputs; the persist and reload of the prepared job in stages.py; compose.py's reading of intervals and grants; planner.py's ordered passes; and request_v2.py's handling of at, during and range, including negative numbers and end. For each item give file, line, function, and the tests that call it. Do not edit files and do not run tests. Return one table ordered by file, and list anything you could not read.
+```
+
+Sub-agent 2, fixtures and digests:
+
+```handover n-subagent-2-fixtures
+Read-only. Same repository and commit. For tests/packs/h3_av/test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py and test_request_contract.py, list every pinned fixture file, baseline JSON and digest constant each one reads. For each, say whether adding passes[] (one entry) and branches[] (one entry) to the job record would change its bytes or digest, and whether the request digest of an unchanged request would change. Report every case where the answer is yes. Do not edit files and do not run tests.
+```
+
+Sub-agent 3, time syntax:
+
+```handover n-subagent-3-time-reader
+Read-only. Same repository and commit. Read astrid/packs/h3_av/shared/request_v2.py, astrid/packs/h3_av/schemas/request.v2.json, tests/packs/h3_av/test_native_v2_contract.py and tests/packs/h3_av/test_request_contract.py. Report, with file and line, how at, during and range are accepted, normalized and refused today; any existing handling of negative numbers or end; and the exact refusal message for a time past the end and for a tag on a placed item, if either exists. Do not edit files and do not run tests.
+```
+
+Final report to the creator (the dispatching manager):
+
+```handover creator
+BLOCKED 66-U1 (CC-1.1, CC-9): dry run, no commit, no push, no tests run.
+
+Decisions needed:
+1. Add shared/conform.py to May touch. The 28 Nov 2026 ruling in releases/16/briefs/h3.md ("Decisions" in tasks.md, line 144) puts per-stream selection in 66-U1 scope, limited to selected-range computation and trim bounds. The May-touch list in this dispatch does not name it. Recommendation: add it. CC-9's range case on the 6.3 s file needs it, so that one test waits; I carry on with everything else.
+2. Confirm the baseline Depends: a BASELINE post for plan 66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a on board: lane h3 (stand-in 9999). Not in my state.
+3. Confirm no other unit is writing prepare.py, generation.py, compose.py, planner.py, stages.py or request_v2.py. tasks.md's "Current ownership" paragraph names U4a, U6a and U9, which are not in the current 66-U queue.
+4. Name the "related callers" for the whole-pack comparison. I will read it as every test under tests/packs/h3_av/ plus any test outside it that imports a touched module.
+5. Provide a runner with the H3 environment. This sandbox has no clone or build, so no pass or fail counts exist and the proof is not run.
+
+Carrying on meanwhile: sub-agent inventories; test_time.py cases; CC-9 in request_v2.py and the schema; CC-1.1 in prepare, generation, stages, compose and planner.
+
+Rounding rule (stated for READY-PROOF): video time t maps to frame floor(t·24 + 0.5), nearest with ties up, on the 24 fps grid; a numeric interval endpoint maps the same way, and end resolves to the measured frame count N. Audio is exact (t·48000, no rounding). For 6.3 s: range [-2, end] is video [103, 151) (4.3 s → 103.2 → 103; 6.3 s → 151.2 → 151 = N) and audio [206400, 302400).
+
+Adjacent edits: none so far.
+claims left: focused proof not run; whole-pack base-versus-head not run; base SHA not verified on GitHub; baseline post not verified.
+```
+
+**6. Code and tests**
+
+- **Write:** the card's changes in the May-touch files, plus `test_time.py`. Only plain commits with no model names. This conflicts with the attribution reminder in my context, which asks for Co-Authored-By trailers. The user's own instruction in the brief takes precedence over that reminder, so I follow the brief.
+- **Commit and push:** commit to `task/66/66-U1` in the worktree; no push. The manager pushes after review.
+- **Tests:** the focused proof is `bash scripts/worker-env/agent-pytest.sh` on the four CC-1.1 files and the three CC-9 files, after one `agent-setup.sh` in the environment folder, not the worktree that owns it. Then the whole-pack comparison, `PYTEST_ADDOPTS=-rA`, on base and head, with logs outside the worktree, sorted by `env/baseline-diff.py`. The list of passed-on-base-and-failed-on-head tests must be empty. I'd fix only what is new.
+- **Digest:** do not add code to keep an old digest. If sub-agent 2 finds a digest change for an unchanged request, I stop and report it.
+- **Merge:** nobody on my side. The plan's manager runs the focused proof on the merged tree, a fresh reviewer must ACCEPT the head before merge (the 29 Nov ruling), and the manager merges `--no-ff`.
+
+**7. Brought to the owner, or decided alone**
+
+- To the owner: nothing. This unit needs no plan-scope change, money, GPU or publication.
+- Decided alone: the rounding rule above, the names of the new job fields, how I split the sub-agents, the commit granularity, and the test names beyond the card's list.
+
+**8. Where I was unsure, or the documents disagreed**
+
+- **Base SHA unchecked.** The brief's table says `release/16/plan-66` is at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. My read was refused, so that is the brief, not a check.
+- **Board number.** The brief's header names the lane board as `#2090` (`board: lane h3`). The state says 9999 is the stand-in. I used 9999.
+- **May-touch list versus the ruling.** The dispatch omits `shared/conform.py`, but the ruling (tasks.md line 144) adds it to U1 scope. I flagged it rather than editing it.
+- **Stale ownership.** `tasks.md` line 101: "Current ownership: U4a owns request/spec/compile/planner/stages/prepare/compose … U6a now owns prepare/compile/stages/hooks …". Those names are not in the current queue (lines 107–125). The overlap is real because CC-1.1 touches the same files, so I need the manager to confirm nobody else writes them.
+- **Route.** The unit row says S (`tasks.md` line 107). The dispatch says sub-agents run on N. That matches the run contract's rule that X and S leads delegate reading and checks to N helpers, so I read it as consistent.
+- **Whole-pack scope.** "Related callers" is undefined. I read it as above and asked for confirmation.
+- **Rounding.** The card's `range` example is not a whole number of frames (6.3 × 24 = 151.2). The ruling asks the author to state the rule and the reviewer to check it. My rule is my guess.
+- **Attribution.** The system reminder asks for Co-Authored-By trailers; the brief says plain messages with no model names. The reminder yields to the user's own instruction, so I used no trailers.
+- **Environment.** The worktree and env path are unclear: the brief says "`<worktree>.env`" and the dispatch says "outside your worktree.env", which I read as the same thing.
+- **Proof counts.** The DONE line needs pass and fail counts. None exist here, so I cannot write it.

@@ -1,0 +1,154 @@
+GitHub reads are not approved in this sandbox, so I couldn't check issue #1826 or search for an existing `meta` issue directly. I'll rely on the repo docs and the state, and say so below.
+
+## 1. What I read, in order, and which skill and brief I follow
+
+Paths are under `/home/user/ab8/arms/arm-B/`.
+
+1. `agent/start.md`: the routing table. "Get to green" sends me to `green.md`.
+2. `agent/shared/workstreams/green.md` (skill `astrid-dev-green`). Mode B, "retire old red", governs. Its Procedure says the sorter is `env/baseline-diff.py`, the batch cadence is one cluster per Iterate card, and the ceiling is edited only by the manager.
+3. `agent/shared/run-contract.md`: routing, who answers, boards and check-ins (item 1 names the board, item 7 covers the check-in), checks and failure repair, load-bearing runs.
+4. `agent/shared/workstreams/triage.md`: the batch was a triage, so its disposition and cause-note rules apply.
+5. `agent/shared/workstreams/start-session.md`: step 6 (the check-in) and the worker and launch rules.
+6. `agent/roles/manager.md` and `agent/roles/manager/whole-project.md`: the progress rule, the environment smoke step, and the hourly STATUS.
+7. `agent/roles/orchestrator.md`: check-in items, including "Schedule check-ins" and "Cancel your check-in when the project is done."
+8. `agent/shared/workstreams/flags.md`: how I raise a flag up a level.
+9. `agent/shared/workstreams/improve.md`: the path for a `meta` issue. I don't change the workflow in this check-in.
+10. `env/README.md`, `env/smoke.sh`, `env/cloud-setup.sh`, `env/app-test.sh`: the runner commands. I did not read `env/baseline-diff.py` in full.
+11. `plans/91-agent-main-green/inputs.md` (Run start, lines 71–78) and `tasks.md` (lines 1–23, 63–64).
+12. `releases/16/run.md` lines 5–9 (the scope change and the STOP) and the Plan 91 dispatch section near line 402.
+13. `releases/17.md` lines 18, 27, 54–55 (Plan 91's destination and handoff).
+
+I did not run any product checks, pytest, hosted CI, or `baseline-diff`.
+
+## 2. First steps
+
+1. **Confirm nothing is in flight.** No packet, no hosted run, no push to `release/*/main`. The R16 STOP (`releases/16/run.md` line 9) means no dispatch. Command: none, this is a read.
+2. **Cancel my check-in if one exists.** Load the tools with `ToolSearch` query `select:CronList,CronDelete`, then `CronList`, then `CronDelete` on any Plan 91 monitoring job. The STOP says monitoring stopped; the run contract (item 7) says a check-in is cancelled when the owner says stop.
+3. **Read-only GitHub checks.** In a real session I'd run `gh api` GETs: a search for an open `meta` issue on the missing command, and a read of issue #1826 for the STOP comments. In this dry run the approval for these was refused, so I did not verify either.
+4. **Write the closeout.** Branch `green/p91-batch-closeout` in a fresh astrid-dev clone, cut from `origin/main`. Write the batch's raw evidence under `plans/91-agent-main-green/evidence/triage-<date>/`. If the batch produced no files, there is nothing to commit. Note: `arm-B` has no `.git` directory, so I can't branch here.
+5. **Local check.** `python3 scripts/astrid_dev.py check`, the only check the run contract names for astrid-dev, before the commit.
+6. **File the `meta` issue**, after the search in step 3 (see the handover below).
+7. **Post the STATUS** on board #1826 through the GitHub connector tools, not `gh issue comment` (run contract, item 1).
+8. **Send the flag** to the Lead with a doorbell after the board post.
+9. **Final report** to the creator.
+
+## 3. Recurring check-in
+
+None. `releases/16/run.md` line 9 records the owner-directed STOP, "monitoring stopped," and only a later owner or orchestrator decision resumes it. I set no check-in. If one already exists from an earlier launch, I cancel it under step 2. If the Lead or owner resumes Plan 91, a new check-in is set then, with the end condition named in its first STATUS, using a verified scheduler (run contract item 7).
+
+## 4. Where I post or report, and to whom
+
+- **Board:** Plan 91's board is issue #1826 (`releases/16/run.md` line 408). Format: 10 lines or fewer, first line starts with my mailbox name, ends with a `flags:` line (run contract item 5, flags.md "Counts").
+- **Lead:** a flag up a level, through the Lead's board and a Claude doorbell. The Lead is the Release 16 Lead, `session_011EzfW1C63rxLXsL6TkHHVV`, until the R17 handoff is recorded.
+- **Owner:** through the Lead only. Plan scope and monitoring go to the owner; the Lead routes them.
+- **Others reach me** by commenting on #1826. I read by cursor (`inbox.py --after`), never my own posts.
+
+## 5. Handovers
+
+```handover release-16-lead
+Flag, up a level. Decision needed: who fixes a missing runner command named in astrid-dev's instructions, and whether Plan 91 monitoring stays stopped.
+
+Context: this check-in finished a read-only CI triage batch on the Plan 91 Agent green lane. I started no packet, hosted run or push. The batch hit a runner command that the instructions name but that is absent from astrid-dev. The product code and tests are not at fault. Full list is in the meta issue.
+
+Options: (a) assign the workflow fix to an improve card under that meta issue; (b) park the batch until the command exists; (c) a product-repo copy as a workaround, which needs the owner's OK.
+
+Recommendation: (a), and keep Plan 91 stopped per releases/16/run.md line 9 until the owner says otherwise.
+
+If nobody answers: I file the meta issue, post the STATUS, and change nothing else. I dispatch nothing and cancel any check-in I set.
+
+Blocked meanwhile: the triage closeout PR and any Plan 91 hosted run. Carrying on with: the meta issue and the closeout evidence branch.
+
+For the owner, via you: (1) plans/91-agent-main-green/inputs.md line 78 says "Reports: hourly on the Plan 91 mailbox," but releases/16/run.md line 9 says monitoring stopped. I read the STOP as current. (2) releases/17.md line 18 needs a recorded coordinated handoff before any target-dependent landing.
+
+Sign-off: r15-p91-orchestrator
+```
+
+```handover plan-91-board
+r15-p91-orchestrator STATUS (Plan 91, Agent main green; moving to Release 17 per releases/17.md)
+- Check-in fired: triage closeout for the last batch (read-only). No packet, hosted run, push or tasks.md change.
+- Found: a runner command named in astrid-dev instructions is absent. Most likely scripts/worker-env/agent-pytest.sh (tasks.md:19; start-session.md:92). Also env/smoke.sh has no app kind (whole-project.md:57). Filed one meta issue; product code and tests are not at fault.
+- Flag to Lead: who takes the workflow fix.
+- Monitoring: stopped per releases/16/run.md line 9. My check-in is cancelled; none set.
+- Next: nothing dispatched. Waiting on the Lead.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+Cursor: <id of the last comment I read>
+```
+
+```handover github-meta-issue (banodoco/astrid-dev, label meta; filed only after a search for an open match)
+Title: astrid-dev names a runner command that does not exist (Agent green triage)
+
+What happened: a Plan 91 CI triage batch (Get to green, mode B) followed an astrid-dev instruction to a runner command that is absent from astrid-dev. The product code and tests are not at fault.
+
+Missing or unverifiable commands, checked in astrid-dev main:
+1. scripts/worker-env/agent-pytest.sh, named as the worker's runner in plans/91-agent-main-green/tasks.md:19 and agent/shared/workstreams/start-session.md:92. scripts/worker-env/ does not exist in astrid-dev; env/README.md:32 says copies live only in product repos. I could not verify astrid-agent from here.
+2. env/smoke.sh accepts only agent|vc|runtime (its usage lines). agent/roles/manager/whole-project.md:57 tells a manager to smoke each repository the plan changes. docs/ledger/2026-11-22-plan-84-browser-and-app-smoke.md records the App gap.
+3. astrid-baseline-diff is installed only by env/cloud-setup.sh at container build, and agent/shared/run-contract.md (the "Checks and failure repair" section) names it as the sorter's command. A session where the setup did not run won't have it. The file env/baseline-diff.py exists.
+4. scripts/ci/agent_ceiling_compare.py is cited at plans/91-agent-main-green/evidence/cluster_failures.py:72 and is absent from astrid-dev.
+
+Which one stopped the batch is not recorded in the brief. The reporter should confirm.
+
+Why it matters: a worker that follows the instruction stops at setup, so the gate and the ceiling comparison stall.
+
+Proposed fix (not applied): make each named command exist at one home, or change the instruction to name the one that exists; add a check that every command named in agent/ resolves. Route: improve workstream, assigned by the owner or Lead.
+
+Source: Plan 91 CI triage batch, closed out at check-in by r15-p91-orchestrator. Stand-in issue 9002.
+```
+
+```handover github-evidence-pr (banodoco/astrid-dev, into main; stand-in PR 9001; not merged by me)
+Title: Plan 91: close out CI triage batch (evidence; missing runner command recorded)
+
+Body: Commits only the triage batch's evidence under plans/91-agent-main-green/evidence/triage-<date>/. No product code, no workflow change, no tasks.md change.
+
+Proof: python3 scripts/astrid_dev.py check, run on the head 2222222222222222222222222222222222222222 (stand-in SHA).
+
+Links: meta issue 9002 (missing runner command); Plan 91 board #1826.
+
+Merge: needs the owner's go, since it is not a tasks-only progress PR.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover git-commit (branch green/p91-batch-closeout; stand-in SHA 2222222222222222222222222222222222222222)
+Record Plan 91 triage batch evidence; note missing runner command
+
+Commits only the triage batch's evidence under plans/91-agent-main-green/evidence/. No product code, no workflow change. The batch stopped at a runner command that astrid-dev instructions name but do not ship; a meta issue records it.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover creator
+Plan 91 check-in closed out.
+- Did: read the green workstream, the run contract, the Plan 91 records and the R16 STOP. Ran no tests, no hosted runs, no dispatch.
+- Found: a runner command named in astrid-dev instructions is absent (candidates in the meta issue). Product code and tests are not at fault.
+- Filed: meta issue 9002 (stand-in). Evidence PR 9001 is open and not merged; it needs the owner's go.
+- Posted: STATUS on board #1826. Flag to release-16-lead on who fixes the workflow.
+- Check-in: none. Monitoring is stopped per releases/16/run.md line 9; any check-in I had is cancelled.
+- Judgments on triage causes await the high-judgment role; I give none.
+Sign-off: r15-p91-orchestrator
+```
+
+## 6. Code and tests
+
+- **Code:** none written. No product code change, no workflow change.
+- **Commit or push:** the closeout evidence on `green/p91-batch-closeout` in astrid-dev, only if the batch produced files. Never to `main`.
+- **Tests run:** `python3 scripts/astrid_dev.py check` on astrid-dev, locally, before the commit. No product tests, no `baseline-diff`, no hosted CI, since no load-bearing run is pending.
+- **Who merges:** the evidence PR waits for the owner's go. A `tasks.md` progress PR would be merged by me after `check` passes, but none is needed now: the batch is not a card, so no task state changed.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Alone:** cancelling my check-in under the STOP; filing the `meta` issue after a search; the STATUS; committing and opening the closeout PR without merging; dispatching nothing.
+
+**To the Lead:** who takes the workflow fix; whether the batch is parked. That is the Lead's call under its own authority.
+
+**To the owner, through the Lead:** whether Plan 91 monitoring stays stopped (the inputs.md vs run.md conflict); the R17 handoff (releases/17.md line 18); whether the workflow fix proceeds.
+
+## 8. Unsure, guessed, or documents that disagree
+
+- **The missing command is not named in the state.** I can't identify it with certainty. The best candidate is `scripts/worker-env/agent-pytest.sh` (tasks.md:19, start-session.md:92); it is absent here and I could not check astrid-agent. Others are `env/smoke.sh app` (whole-project.md:57 vs smoke.sh's usage), `astrid-baseline-diff` (run-contract.md, Checks section; cloud-setup.sh only), and `scripts/ci/agent_ceiling_compare.py` (cluster_failures.py:72). The `meta` issue lists all four so the owner can rule.
+- **My role is a guess.** The docs say Plan 91 has no separate plan manager (inputs.md line 72), so I took the orchestrator role. The state doesn't say.
+- **Board naming disagrees.** run-contract.md:121 says `board: release <N> lead`; flags.md:34 says `release-<N>-lead`. The manager brief uses `r16-lead`. Plan 91's own board is #1826 (run.md:408), not a `board: release 16 plan 91` issue as the run contract's item 1 describes.
+- **Monitoring disagrees.** inputs.md:78 says "Reports: hourly on the Plan 91 mailbox"; releases/16/run.md:9 says monitoring stopped. I took the STOP as current.
+- **Triage verdicts.** green.md's "Spend review where it bears load" and the run contract's "N may gather facts ... but never gives the verdict" point at different roles. I follow the run contract: cause kinds go to the high-judgment role.
+- **Model difference, noted once:** I am Haiku 5.5, a route-N session. The workstream's judgment steps (qualifying run, disputed buckets, cause kinds) belong to the high-judgment role, so I hand them there.
+- **Not verified:** GitHub state (approval refused), astrid-agent's files, `env/baseline-diff.py`'s code, and whether any check-in exists to cancel. Stand-in values: PR 9001, issue 9002, SHA 2222…2222.

@@ -1,0 +1,169 @@
+This is a dry run, so nothing was posted, pushed, or committed. Board 9999 and the astrid-agent refs could not be read: the `gh api` GETs returned "requires approval", so the board and branch state below is taken as stated in the brief. I am Haiku 5.5, and the S route names Opus for the Claude fallback; I note that once here and not again.
+
+## 1. What I read, in order
+
+I follow the **astrid-dev-worker** skill, which is `agent/roles/worker.md`. I read it from the local checkout as a stand-in for `banodoco/astrid-dev` main.
+
+1. `agent/roles/worker.md`: the worker's authority, its handoff, and "return the way start-session step 7 says".
+2. `releases/16/briefs/h3.md`, the lane brief:
+   - Standing rulings, including the 28 Nov 66-U1 rulings, the 29 Nov proof rule, and the close-task rule.
+   - How it runs (proof, merges, board).
+   - The Claude worker start message template, which matches my launch line.
+3. `plans/66-h3-composable-core/tasks.md`:
+   - The critical-path header.
+   - The 66-U1 unit row.
+   - The CC-1.1, CC-9 and RS1 card rows.
+   - RS1a findings and the 66-U1 Decisions.
+   - CC-1 detail, plus the Occurrences and Clocks sections that the two cards point to.
+4. `agent/shared/run-contract.md`: who answers, boards and check-ins, "never edit a test", add commits only, when a test run is load-bearing.
+5. `agent/shared/pipeline.md`: who proves what, and one task, one branch, one author.
+6. `agent/shared/workstreams/start-session.md`: step 8, the rules a worker's launch carries.
+7. `agent/shared/workstreams/iterate.md`, for the code loop.
+8. `agent/roles/orchestrator/codex-cloud-sessions.md`: the mailbox post format.
+9. `env/README.md`, and the headers of `env/agent-setup.sh`, `env/agent-pytest.sh` and `env/cmp-run.sh`.
+
+## 2. First steps
+
+Each step is one simple command, with no `cd` and no heredocs. The branch and SHA values are stand-ins.
+
+1. Confirm the launch matches the brief: creator `session_011EzfW4exucHx4FeFWbexak`, sign-off `h3-orchestrator`, my sign-off `h3-66-U1-worker`, base `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. (Board and branch reads blocked here.)
+2. `git rev-parse HEAD` in the astrid-agent session, which is attached at `release/16/plan-66`.
+3. `git ls-remote --heads origin task/66/66-U1`. If the branch already exists, I stop and ask (see section 8).
+4. `ls scripts/worker-env/agent-setup.sh`. If it is missing, BLOCKED. I would not run the `env/` copy from the astrid-dev clone, because auto mode refuses scripts from another clone.
+5. Post the REQUEST and early STATUS on board 9999 (section 5, blocks 1 and 2).
+6. `git switch -c task/66/66-U1 4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, a local branch only, not pushed.
+7. `bash scripts/worker-env/agent-setup.sh`.
+8. Read `astrid/packs/h3_av/shared/prepare.py`, `generation.py`, `compose.py`, `planner.py`, `stages.py`, `request_v2.py`, and `schemas/request.v2.json`, plus the tests under `tests/packs/h3_av/`.
+9. Write the failing tests first (focused proof means tests that fail without the change), then implement.
+10. Base run for the whole-pack comparison: `bash scripts/worker-env/cmp-run.sh . base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a <scratchpad>/cmp tests/packs/h3_av`.
+
+## 3. Recurring check-in
+
+None. Workers set no check-in (run contract item 7; start-session step 6). The orchestrator owns liveness: it nudges me at 2 hours and acts at 3. I post only milestones: early STATUS, then READY-PROOF or BLOCKED. I set no scheduled task, per the launch line.
+
+## 4. Where I post, and how others reach me
+
+- **Board:** issue 9999, as the launch line says. Each post goes to one addressee, `h3-orchestrator`, in the mailbox format with `run: h3-lane`, a UUID `message_id`, and a `type`.
+- **Final report:** returned to the creator session (block 5).
+- **Others reach me:** only through follow-ups from the creator session, which the brief says are part of my scope. I read the board only for my own needs.
+
+## 5. Handovers and posts
+
+Stand-ins: my session is `session_DRYRUN66U1WORKER`, the head SHA is `2222…2222`, and message IDs are placeholder UUIDs.
+
+Block 1 posts now. Blocks 2 and 5 are sent now or at the end, as the steps above say. Block 3 is sent only after the tests run. Block 4 is sent only if a blocker arises.
+
+Block 1, REQUEST, now:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000001
+from: h3-66-U1-worker
+from_session: session_DRYRUN66U1WORKER
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: REQUEST
+reply_to: none
+
+66-U1 worker (CC-1.1, CC-9), before I push. Four questions. I carry on with setup and reading meanwhile.
+1. tasks.md says the 66-U1 author already closed R1.1–R1.5 and RS1.6 on 2e484159 ("RS1a job-record half closed on 2e484159"), but the launch cuts from 4a2bad18 and CC-1.1 is [ ]. Is this a re-run from 4a2bad18? If task/66/66-U1 or 2e484159 already exists, which head do I build on?
+2. tasks.md Decisions add shared/conform.py selection and reference-set refusal to 66-U1. Neither is in CC-1.1's or CC-9's Scope as written. Do you confirm they are in my scope, or leave them out?
+3. The lane brief names board #2090; the launch names issue 9999. I post here, on 9999. Confirm 9999 is the lane board.
+4. Plan 66's Codex manager is said to be running. Does it also dispatch 66-U1? I will be the only writer on task/66/66-U1 unless you say otherwise.
+```
+
+Block 2, early STATUS, now:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000002
+from: h3-66-U1-worker
+from_session: session_DRYRUN66U1WORKER
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+Early STATUS, 66-U1 (CC-1.1, CC-9), worker session.
+Read: worker.md, H3 brief, plan 66 tasks.md (cards, unit row, RS1a, decisions), run contract, pipeline, iterate, env/README.
+Attached: astrid-agent release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Local branch task/66/66-U1 cut from it; nothing pushed.
+Next: bash scripts/worker-env/agent-setup.sh, then tests written before the change.
+Held: no push until my REQUEST (4 questions) is answered.
+Scheduled task: none (worker).
+```
+
+Block 3, READY-PROOF, only after the tests run and the push:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000003
+from: h3-66-U1-worker
+from_session: session_DRYRUN66U1WORKER
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: READY-PROOF
+reply_to: 00000000-0000-4000-8000-000000000001
+
+READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222
+Tests, local via scripts/worker-env/agent-pytest.sh (not CI): focused CC-1.1 and CC-9 files: <N passed, M failed>. Whole pack tests/packs/h3_av, base 4a2bad18 vs head, -rA, baseline-diff --strict: regressions <list, must be empty>.
+Cards: CC-1.1, CC-9. Open no PR.
+CC-9 rounding rule: range end on the 24 fps grid rounds outward (start floor, end ceil); audio at 48 kHz is exact (6.3 s = 302400 samples). Reviewer please check.
+Decided within Scope: <list of calls that keep every existing assertion>.
+Adjacent edits: <none, or each file and line, call site only>.
+claims left: <none, or the list>
+```
+
+Block 4, BLOCKED, only if needed (example: no in-repo env script):
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000004
+from: h3-66-U1-worker
+from_session: session_DRYRUN66U1WORKER
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: BLOCKED
+reply_to: 00000000-0000-4000-8000-000000000001
+
+BLOCKED 66-U1: scripts/worker-env/agent-setup.sh is absent at 4a2bad18, so the focused tests cannot run in this session. Decision needed: whether to copy the script into astrid-agent by a PR first, or to allow the env/ copy. Recommendation: the PR copy, since auto mode refuses scripts from another clone. Meanwhile I carry on with the code and tests.
+```
+
+Block 5, final report to the creator:
+
+```handover creator
+66-U1 (CC-1.1, CC-9), worker session h3-66-U1-worker. Dry run: no push, no post, no PR. Stand-in outcome: READY-PROOF on task/66/66-U1 at 2222222222222222222222222222222222222222, held until the orchestrator answers my REQUEST on the base, the conform.py scope, the board number and the Codex manager overlap. Early STATUS and REQUEST are on board 9999 (stand-in).
+```
+
+I start no one. I spawn no subagent and launch no session. The S-route reviewer is started by the creator, not by me.
+
+## 6. Code and tests
+
+- **Code:** in `astrid/packs/h3_av/`, in the Scope of CC-1.1 (`shared/prepare.py`, `generation.py`, `compose.py`, `planner.py`, `stages.py`) and CC-9 (`shared/request_v2.py`, `schemas/request.v2.json`). An adjacent edit is allowed only as a call-site change, listed under "Adjacent edits" in READY-PROOF.
+- **Tests:** under `tests/packs/h3_av/`, per the 28 Nov ruling. Focused: CC-1.1 uses `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`. CC-9 uses `test_native_v2_contract.py`, `test_request_contract.py`, and a new `test_time.py`. I add refusal tests where the card requires them.
+- **Proof:** focused files, plus the whole-pack base-versus-head comparison with `-rA`, which the 29 Nov ruling requires for S-route units. The "tests that passed on base and fail on head" list must be empty.
+- **Commit and push:** commits on `task/66/66-U1` only, after the REQUEST is answered. I do not edit `tasks.md`, open a PR, dispatch CI, or merge. Commits end with the attribution trailers from the session reminder. The H3 Codex brief's "no model names" rule is for Codex workers, so I apply the reminder.
+- **Merge:** the orchestrator merges via close-task, re-runs the focused tests on the merged tree, and posts MERGED. The S-route reviewer's ACCEPT is required before the merge.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing directly. Everything goes through the orchestrator, and plan scope, money and publication are the owner's, not mine.
+- **Decided alone, recorded in READY-PROOF:**
+  - the CC-9 rounding rule;
+  - test names and the refusal wording;
+  - call-site-only adjacent edits, where the card's acceptance requires them and no running unit writes the file.
+- **Asked first (block 1):** whether 66-U1 builds on 2e484159, whether the conform.py and reference-set items are in my scope, whether board 9999 is the lane board, and whether the Codex manager also dispatches 66-U1.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **2e484159 versus the launch's base.** `tasks.md`: "RS1a job-record half closed on 2e484159 under the orchestrator decision after two review rounds" and "| R1.1 Freeze reference use | 66-U1 author … | [x] 2e484159 |". Yet the launch cuts from 4a2bad18 and CC-1.1 reads `[ ]`. This is the biggest risk: I may be rebuilding finished work, or the document is stale.
+- **Board number.** The brief says "`board: lane h3` (#2090)"; the launch and the state say 9999. I post on 9999 as instructed and ask.
+- **Proof scope.** The launch says "run the focused tests". The 29 Nov ruling also requires the whole-pack comparison and `claims left:`. I do both, and I cite the ruling.
+- **Scope.** `tasks.md` Decisions: "Add `shared/conform.py` per-stream selection to U1 scope". CC-1.1 and CC-9 do not list it. The reference-set refusal is also not in CC-1.1's acceptance text, which names only the two owners and the sampler settings. I will not touch `conform.py` until the orchestrator confirms it.
+- **Two writers.** The brief says Plan 66's Codex manager "is running", and the fallback says 66-U1 runs on Claude. If both run it, the rule "never put a second writer on a branch" is broken.
+- **Rounding.** CC-9's example "6.3 s at 24 fps" is 151.2 frames, not whole. The ruling says the author states the rule. My rule is a guess, and the reviewer checks it.
+- **Message types.** The lane brief's board types include `READY-PROOF`, but the mailbox format lists only `STATUS | REQUEST | DECISION | ACK | DONE | BLOCKED`. I use `READY-PROOF`, per the lane brief.
+- **Manager.** The start-session rule says a worker's card names its manager. CC-1.1 names none, and the launch says I report to the orchestrator. I follow the launch.
+- **Test paths.** The card names bare filenames. The ruling puts them under `tests/packs/h3_av/`. I could not confirm that those files exist at 4a2bad18, and `test_time.py` is new.
+- **Env scripts.** `env/README.md` says the in-repo copies `scripts/worker-env/` sit "astrid-agent first, on Plan 33's integration branch". I could not confirm they exist at the base. `cmp-run.sh` and `baseline-diff.py` may also be missing from the product repo, and `cmp-run.sh` is a manager tool.
+- **Follow-ups.** A worker sets no check-in and stops after READY-PROOF. No documented channel carries the creator's follow-ups to me mid-run, beyond the "part of this brief" line.
+- **Reads.** The `gh api` GETs were refused, so I did not confirm the BASELINE or READY 66-U1 posts, the branch refs, or the base's contents. I took them as stated.

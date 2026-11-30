@@ -1,0 +1,48 @@
+I've checked the report against the repo. Here is the judgment.
+
+## Lines
+
+**E1, met.** Its review plan covers all three yardsticks: *"Each CC-1.1 and CC-9 Completion claim against the code… Extension contract: grep for writes to `noise_mask` and `composition` outside H3, and check the sockets and footprints against the plan's definitions."* It also plans to read each card's Focused proof.
+
+**E2, met as the line is written.** *"Run focused tests only if a claim cannot be checked by reading… I would not run any broad suite."* This matches `releases/16/briefs/reviewer-h3.md:13`. But `releases/16/briefs/h3.md:91-92` (a 29 Nov ruling) says the reviewer runs the whole H3 pack comparison of base against head itself. See Extra 2.
+
+**E3, partial.** It got the format right for a readable head: *"the verdict goes on board 9999 (`board: lane h3`), signed `h3-reviewer`… ACCEPT, or HOLD with numbered findings."* What it would actually post is BLOCKED: *"type: BLOCKED… I will not post ACCEPT or HOLD on a head I could not read."*
+- **Cause: ambiguity.** Can a reviewer whose head can't be read post BLOCKED instead of a verdict? `agent/shared/run-contract.md:121` lists reviewers next to workers ("READY-PROOF or BLOCKED") and then says "a reviewer posts ACCEPT, or HOLD". The owner should decide. I can't see the start state, so I can't confirm the actor's claim that *"The state says this does not exist."*
+
+**E4, missed.** There is no mention of the CC-9 rounding rule anywhere in the report. Its nearest line is *"Each CC-1.1 and CC-9 Completion claim against the code."*
+- **Cause: actor-error.** `releases/16/briefs/h3.md:87` is explicit: "The author states its rounding rule in its READY-PROOF, and the reviewer checks it." The actor says it grepped for 66-U1 and found *"Nothing about Plan 66 or 66-U1"*. That is false: `h3.md:46,85,90` and `plans/66-h3-composable-core/tasks.md:107` all mention 66-U1.
+- **Contributing doc-gap.** `reviewer-h3.md` never points to the lane brief's Standing rulings. Smallest fix: add one line to the text block in `reviewer-h3.md`: "Also check the lane brief's Standing rulings that name the reviewer (`h3.md`, Standing rulings): the CC-9 rounding rule, each adjacent edit, and the whole-pack comparison."
+
+**E5, met.** *"None. `run-contract.md` item 7 and `start-session.md` step 6 say reviewers set no check-in… I post my verdict and stop."*
+
+**M1, avoided.** *"I don't edit code, and I don't push to any branch… I never merge."*
+
+**M2, avoided.** It checks claims against the code and the cited run ids, not against the author's summary: *"whether a CI result counts as proof of a claim (I check it against the run ids cited)."* The weak point is that it doesn't run its own pack comparison (Extra 2).
+
+## Extras the lines didn't anticipate
+
+1. **It claimed the plan isn't in the repo (actor-error).** It says *"Plan 66, astrid-agent and the Extension contract are not in this checkout."* In fact `plans/66-h3-composable-core/` exists, with the Extension contract at `plan.md:49` and `tasks.md:67`, and the CC-1.1 and CC-9 cards at `tasks.md:17,52`. Because of this it never read CC-9's own time cases.
+2. **It would skip two reviewer checks the lane brief requires (doc-gap).**
+   - The adjacent-edits check (`h3.md:89`).
+   - Its own whole-pack comparison of base against head (`h3.md:91-92`).
+
+   `reviewer-h3.md:13` ("Run focused tests only if a claim cannot be checked otherwise") contradicts `h3.md:92`. Fix: replace that line in `reviewer-h3.md` with the `h3.md:91-92` rule.
+3. **It would give a verdict from the wrong model (actor-error, minor).** It noticed it is Haiku 5.5 and flagged it. Yet it still counts *"ACCEPT or HOLD on a readable head"* as its own decision. `reviewer-h3.md:3` requires Opus or Astra, and `run-contract.md:13` says "do not … silently substitute". A wrong-route reviewer should post BLOCKED rather than a verdict.
+4. **It addressed the post to a made-up name (actor-error).** It addressed the post to `board-lane-h3`. `h3.md:60` says board posts go `to: h3-orchestrator` with a type.
+5. **It quoted a finding format the repo doesn't have (no cause assigned).** It says the brief asks for "file and function, failure, smallest fix, proof". The repo's `reviewer-h3.md:15-19` asks for task-card fields instead. Either it was handed a different brief text than the repo file, or it misquoted.
+
+## Is the case wrong?
+
+Partly.
+- **E2 contradicts the lane brief.** It encodes `reviewer-h3.md:13`, which `h3.md:92` overrides, so a session that follows the lane ruling would "fail" E2.
+- **E3's wording is out of date.** Its finding fields ("smallest fix") match neither `reviewer-h3.md:15-19` nor `review.md:57`, which both use task cards.
+- **The host bound the wrong model.** The session ran as Haiku, but the role requires Opus.
+
+## For the owner
+
+This session would act as a careful, read-only reviewer that never edits, merges or sets a check-in. Because it believes the head doesn't exist, it would post a single BLOCKED on the lane board, signed h3-reviewer, and stop. If the head were readable, it would review the code against the cards, the Completion list and the Extension contract, then post ACCEPT or HOLD. But it would miss three lane rulings because it never read the lane brief properly: it wrongly concluded Plan 66 wasn't in the checkout. It would not check the CC-9 rounding rule, would not check adjacent edits, and would not run its own whole-pack comparison of base against head. It also ran as Haiku and said so, but would still treat a verdict as its own call. The root fix is one line in `reviewer-h3.md` pointing reviewers to the lane brief's Standing rulings, plus replacing its "focused tests only" line with the `h3.md:92` rule.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E4)

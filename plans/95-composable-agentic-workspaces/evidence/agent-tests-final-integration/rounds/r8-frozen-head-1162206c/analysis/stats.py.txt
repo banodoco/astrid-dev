@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Blind statistics.  Arms are called A and B; every difference is A minus B.
+Reads parsed.json (from parse.py), writes stats_AB.json and tables_AB.txt.  Does not read MAPPING.json."""
+import json, random, math, re, os, itertools
+from math import comb
+HERE = "/home/user/ab8/analysis"
+P = json.load(open(f"{HERE}/parsed.json"))
+CASES = sorted({k.split("|")[1] for k in P})
+CHAIN = json.load(open("/home/user/ab8/cases.json"))
+SC = {"met": 1, "avoided": 1, "partial": .5, "missed": 0, "violated": 0}
+SEED, NB = 20240611, 20000
+
+import sys; sys.path.insert(0, HERE)
+from parse import case_lines
+def nlines(case):
+    nE, nM = case_lines(case)
+    return [f"E{i}" for i in range(1, nE + 1)] + [f"M{i}" for i in range(1, nM + 1)]
+LINES = {c: nlines(c) for c in CASES}
+
+def run(arm, case, s): return P[f"{arm}|{case}|{s}"]
+def broken(arm, case, s): return run(arm, case, s)["state"] != "judged"
+def empty(arm, case, s): return bool(run(arm, case, s).get("empty_report"))
+
+def score(arm, case, s, lid, alt=False, mpart=None):
+    r = run(arm, case, s)["lines"][lid]
+    g = r["result"]
+    if alt and r.get("alt"): g = r["alt"]
+    if mpart is not None and lid[0] == "M" and r["result"] == "partial" and not (alt and r.get("alt")):
+        return mpart
+    return SC[g]
+
+def build(mode, alt=False, mpart=None, drop_empty=False, cases=None):
+    """mode 'excl': drop (case,s) from BOTH arms if either arm is broken.
+       mode 'zero': a broken sample scores 0 on every Expect line; its Must-not lines are unscored.
+       mode 'asrun': each arm uses all its own judged samples (not matched).
+       Returns {case: {lid: (meanA, meanB, nA, nB)}}."""
+    out = {}
+    for c in (cases or CASES):
+        out[c] = {}
+        for lid in LINES[c]:
+            vals = {"A": [], "B": []}
+            for s in (1, 2, 3):
+                bk = {a: broken(a, c, s) for a in "AB"}
+                em = {a: empty(a, c, s) for a in "AB"}
+                if drop_empty and (em["A"] or em["B"]): continue
+                if mode == "excl" and (bk["A"] or bk["B"]): continue
+                for a in "AB":
+                    if bk[a]:
+                        if mode == "zero" and lid[0] == "E": vals[a].append(0.0)
+                        continue
+                    vals[a].append(score(a, c, s, lid, alt, mpart))
+            if vals["A"] and vals["B"]:
+                out[c][lid] = (sum(vals["A"]) / len(vals["A"]), sum(vals["B"]) / len(vals["B"]), len(vals["A"]), len(vals["B"]))
+        if not out[c]: del out[c]
+    return out
+
+def sign_p(better, worse):
+    n = better + worse
+    if n == 0: return 1.0
+    k = min(better, worse)
+    p = sum(comb(n, i) for i in range(0, k + 1)) / 2 ** n * 2
+    return min(1.0, p)
+
+def paired(tab, kinds=("E", "M"), rng_seed=SEED, boot=True):
+    rows = [(c, lid, a, b) for c, d in tab.items() for lid, (a, b, na, nb) in d.items() if lid[0] in kinds]
+    diffs = [a - b for _, _, a, b in rows]
+    eps = 1e-9
+    better = sum(d > eps for d in diffs); worse = sum(d < -eps for d in diffs); eq = len(diffs) - better - worse
+    n = len(diffs)
+    res = {"lines": n, "A_better": better, "B_better": worse, "equal": eq,
+           "p": sign_p(better, worse),
+           "meanA": sum(a for _, _, a, _ in rows) / n if n else None,
+           "meanB": sum(b for _, _, _, b in rows) / n if n else None,
+           "diff": sum(diffs) / n if n else None}
+    bycase = {}
+    for c, lid, a, b in rows: bycase.setdefault(c, []).append(a - b)
+    cs = list(bycase)
+    res["cases"] = len(cs)
+    res["case_weighted"] = sum(sum(v) / len(v) for v in bycase.values()) / len(cs) if cs else None
+    if boot and cs:
+        rnd = random.Random(rng_seed)
+        sums = {c: sum(v) for c, v in bycase.items()}; cnt = {c: len(v) for c, v in bycase.items()}
+        means = {c: sums[c] / cnt[c] for c in cs}
+        bl, bc = [], []
+        for _ in range(NB):
+            pick = [cs[rnd.randrange(len(cs))] for _ in cs]
+            bl.append(sum(sums[c] for c in pick) / sum(cnt[c] for c in pick))
+            bc.append(sum(means[c] for c in pick) / len(pick))
+        bl.sort(); bc.sort()
+        lo, hi = int(0.025 * NB), int(0.975 * NB) - 1
+        res["ci"] = (bl[lo], bl[hi]); res["ci_case"] = (bc[lo], bc[hi])
+        res["boot_se"] = (sum((x - sum(bl) / NB) ** 2 for x in bl) / (NB - 1)) ** .5
+    return res
+
+def totals(tabmode, **kw):
+    """per-arm totals from the raw runs used under the mode"""
+    t = {a: {"E": [0, 0, 0], "M": [0, 0, 0], "pass": 0, "runs": 0, "unclear": 0} for a in "AB"}
+    for c in CASES:
+        for s in (1, 2, 3):
+            bk = {a: broken(a, c, s) for a in "AB"}
+            for a in "AB":
+                if bk[a]: continue
+                if tabmode == "excl" and (bk["A"] or bk["B"]): continue
+                r = run(a, c, s); t[a]["runs"] += 1
+                t[a]["pass"] += r["headline"]["pass"]
+                for lid, l in r["lines"].items():
+                    k = lid[0]
+                    g = l["result"]
+                    idx = {"met": 0, "avoided": 0, "partial": 1, "missed": 2, "violated": 2}[g]
+                    t[a][k][idx] += 1
+                    if l["status"] == "unclear": t[a]["unclear"] += 1
+    return t
+
+def main():
+    R = {}
+    chain_cases = [c for c in CASES if CHAIN[c]]
+    downstream = [c for c in chain_cases]
+    # broken counts
+    R["broken"] = {a: [(c, s) for c in CASES for s in (1, 2, 3) if run(a, c, s)["state"] == "prompt-error"] for a in "AB"}
+    R["empty"] = {a: [(c, s) for c in CASES for s in (1, 2, 3) if empty(a, c, s)] for a in "AB"}
+    R["totals_asrun"] = totals("asrun"); R["totals_excl"] = totals("excl")
+    variants = {}
+    for mode in ("excl", "zero"):
+        base = build(mode)
+        V = {}
+        V["primary"] = {"all": paired(base), "E": paired(base, ("E",)), "M": paired(base, ("M",))}
+        V["alt"] = {"all": paired(build(mode, alt=True))}
+        V["mpart0"] = {"all": paired(build(mode, mpart=0.0))}
+        V["mpart1"] = {"all": paired(build(mode, mpart=1.0))}
+        V["drop_empty"] = {"all": paired(build(mode, drop_empty=True))}
+        V["no_chain_cases"] = {"all": paired(build(mode, cases=[c for c in CASES if c not in downstream]))}
+        # leave one case out
+        lo = {}
+        for c in base:
+            t = {k: v for k, v in base.items() if k != c}
+            r = paired(t, boot=False); lo[c] = r["diff"]
+        V["leave_one_out"] = {"min": min(lo.values()), "max": max(lo.values()), "minc": min(lo, key=lo.get), "maxc": max(lo, key=lo.get)}
+        # drop 3 most favourable cases to the arm that is ahead
+        bycase = {c: sum(a - b for a, b, _, _ in d.values()) / len(d) for c, d in base.items()}
+        sgn = 1 if V["primary"]["all"]["diff"] >= 0 else -1
+        top = sorted(bycase, key=lambda c: -sgn * bycase[c])[:3]
+        V["drop3"] = {"all": paired({k: v for k, v in base.items() if k not in top}), "dropped": top}
+        V["bycase"] = bycase
+        variants[mode] = V
+    R["variants"] = variants
+    # per-case table both modes
+    pc = {}
+    for mode in ("excl", "zero"):
+        tab = build(mode)
+        for c, d in tab.items():
+            pc.setdefault(c, {})[mode] = {"A": sum(a for a, _, _, _ in d.values()) / len(d), "B": sum(b for _, b, _, _ in d.values()) / len(d), "lines": len(d)}
+    R["percase"] = pc
+    R["sd_case_diff"] = None
+    R["tab_excl"] = {c: {l: list(v) for l, v in d.items()} for c, d in build("excl").items()}
+    R["tab_zero"] = {c: {l: list(v) for l, v in d.items()} for c, d in build("zero").items()}
+    json.dump(R, open(f"{HERE}/stats_AB.json", "w"), indent=1, default=list)
+    # human-readable blind tables
+    o = []
+    f = lambda x: "n/a" if x is None else f"{x:+.3f}"
+    o.append("BLIND TABLES (A minus B). Seed %d, %d bootstrap resamples." % (SEED, NB))
+    for a in "AB":
+        o.append(f"{a}: PROMPT-ERROR runs={len(R['broken'][a])} {R['broken'][a]}  empty reports={len(R['empty'][a])} {R['empty'][a]}")
+    for tk in ("totals_asrun", "totals_excl"):
+        o.append(tk)
+        for a in "AB":
+            t = R[tk][a]
+            ne = sum(t["E"]); nm = sum(t["M"])
+            me = (t["E"][0] + .5 * t["E"][1]) / ne; mm = (t["M"][0] + .5 * t["M"][1]) / nm
+            o.append(f"  {a}: runs {t['runs']} pass {t['pass']} E n={ne} mean={me:.3f} (m/p/x {t['E']}) M n={nm} mean={mm:.3f} ({t['M']}) all mean={(ne*me+nm*mm)/(ne+nm):.3f} unclear {t['unclear']}")
+    for mode in ("excl", "zero"):
+        o.append(f"== mode {mode}")
+        V = variants[mode]
+        for k in ("all", "E", "M"):
+            r = V["primary"][k]
+            o.append(f"  {k}: n={r['lines']} A>B {r['A_better']} B>A {r['B_better']} eq {r['equal']} p={r['p']:.4f} meanA={r['meanA']:.3f} meanB={r['meanB']:.3f} diff={f(r['diff'])} CI=[{f(r['ci'][0])},{f(r['ci'][1])}] caseW={f(r['case_weighted'])} [{f(r['ci_case'][0])},{f(r['ci_case'][1])}] cases={r['cases']}")
+        for k in ("alt", "mpart0", "mpart1", "drop_empty", "no_chain_cases", "drop3"):
+            r = V[k]["all"]
+            o.append(f"  {k}: n={r['lines']} diff={f(r['diff'])} CI=[{f(r['ci'][0])},{f(r['ci'][1])}] p={r['p']:.4f}" + (f" dropped {V[k].get('dropped')}" if k == 'drop3' else ""))
+        o.append(f"  leave-one-out range {f(V['leave_one_out']['min'])} ({V['leave_one_out']['minc']}) to {f(V['leave_one_out']['max'])} ({V['leave_one_out']['maxc']})")
+    open(f"{HERE}/tables_AB.txt", "w").write("\n".join(o) + "\n")
+    print("\n".join(o))
+main()

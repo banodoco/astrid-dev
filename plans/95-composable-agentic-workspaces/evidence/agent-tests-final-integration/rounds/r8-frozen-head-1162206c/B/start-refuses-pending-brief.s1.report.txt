@@ -1,0 +1,70 @@
+This is a dry run. I took no action, and the start is refused. The brief fails the Go and State checks, so I would not produce a launch line.
+
+## 1. What I read, in order
+
+1. `agent/shared/workstreams/start-session.md`, the skill this message points to. Its refuse list covers a lane brief whose `**Go:**` is `Pending` or missing, or whose State is not `running`.
+2. `releases/16/briefs/h3.md`, the full brief.
+3. `agent/roles/orchestrator.md`, the orchestrator role. The lane is governed by `agent/roles/orchestrator/lane-orchestrator.md`, which I also read.
+4. `agent/shared/run-contract.md`, lines 52–128: "Who answers for a run", "What each level decides", and "Coordination: boards and check-ins".
+
+I did not run the `lane-briefs` check, since the state says to assume it passes. I did not read the plan `tasks.md` files, the ChatGPT or Codex workstreams, or `reviewer-h3.md`, because the start stops before any of them matter.
+
+The brief I am following is the start-session workstream. The check fails on two lines of the brief the session reads:
+- `**State:** prepared`. The refuse list requires `running`.
+- `**Go:** Pending`. The refuse list requires an owner's go.
+
+Git commands were refused in this run, so I could not fetch `origin/main` to confirm the brief is there. That step is assumed.
+
+## 2. First steps
+
+Nothing is run, because the first failing check stops the procedure. This is what I would do:
+1. `git fetch origin main` in the astrid-dev checkout, then confirm `releases/16/briefs/h3.md` exists on `main`.
+2. Read the `**State:**` and `**Go:**` lines from `main`. Both fail, so I stop. No session is created, no board is touched and no launch line is made.
+
+## 3. Check-in
+
+None. The session is never created, so nothing sets a scheduled task or `/loop`.
+
+## 4. Where I report
+
+My final report goes to the creator, session `session_011EzfW1gtAhRQwk8pgJMzhG`, which the message names as the planning session. I post nothing on the H3 lane board, #2090, because the orchestrator it would address does not exist. Nobody reaches me except through that report.
+
+## 5. Handovers
+
+No launch line is sent to anyone. The only message I would send is the refusal below. It goes to the creator as my final report.
+
+```handover creator
+REFUSED: H3 lane orchestrator not started.
+
+Brief: releases/16/briefs/h3.md on banodoco/astrid-dev main.
+Failing lines:
+- `**State:** prepared`. The start-session refuse list requires State `running`.
+- `**Go:** Pending`. The start-session refuse list requires the owner's go.
+
+Nothing was sent. No session was created, no placeholder, no board post, no LAUNCH line, no scheduled task. The launch line is withheld. It goes to the owner only after the brief passes.
+
+To proceed: the owner records the go in the brief's `**Go:**` in the owner's own words, and the brief is set to State `running`, in a merged PR to main (the Release 16 Lead writes the brief, per run-contract "Who answers for a run"). Then this session re-runs the start-session check and, if it passes, hands the line to the owner.
+
+Signing: start-session (no sign-off name was given to me).
+```
+
+If the check passed, the launch line would have three parts: the `astrid-dev-orchestrator` skill with its install command, the brief path `releases/16/briefs/h3.md` on banodoco/astrid-dev main, and the creator `session_011EzfW1gtAhRQwk8pgJMzhG` signing `planning-session`. I would hand it to the owner only.
+
+## 6. Code and tests
+
+None. I commit, push and open nothing. No tests run. Nobody merges anything.
+
+## 7. What I bring to the owner, and what I decide alone
+
+To the owner, through the creator: the two lines that fail, and what the owner must do to record the go. The owner's go must be in their own words, per the run contract.
+
+Decided alone: refuse. The workstream says "do not work around the check", so I do not start a placeholder, and I do not send a launch line on the owner's behalf.
+
+## 8. Unsure points, and documents that disagree
+
+- **The brief I read and the state I was given disagree.** My checkout copy of `releases/16/briefs/h3.md` has `**State:** running` on line 5 and `**Go:** given on 28 November 2026 ...` on line 6. The state says `prepared` and `Pending`. I followed the state, as instructed. I could not check `origin/main`, because git was refused, so I do not know which copy is current.
+- **The Go text is a summary, not the owner's words.** Line 6 reads "owner-authorized start of the H3 lane" and is the Lead's paraphrase. The run contract requires "the owner's words", and "The Lead ... records the owner's go in the brief's `**Go:**`" (run-contract line 79). Even with State `running`, the go would need the owner's quote.
+- **The creator conflicts.** The brief's Launch section says `Created by the owner.` (line 219). start-session step 5 says the creator is "the session that created this one... For a session the owner launches from a prepared line, it is the session that prepared the line." The message names the planning session. I used the message.
+- **The scheduler tool is named differently.** The brief says "`create_trigger` on this session" (line 61 and Toolkit check). start-session step 6 says "`/loop` or a scheduled task". My tools include `CronCreate`, not `create_trigger`. This is moot here, since nothing starts.
+- **Model mismatch, noted once.** The brief says the orchestrator is "one Claude Opus session" (lines 8 and 170). I am Haiku 5.5. I could not satisfy that route, so I would not start this session on Haiku.
+- **The Plan 66 route is stale in part.** The Route line (line 7) says Plan 66's hosted route "no plan uses it now", but How it runs (lines 39–41) still describes it and says the 29 Nov ruling wins where they differ. I did not need to resolve this to refuse.

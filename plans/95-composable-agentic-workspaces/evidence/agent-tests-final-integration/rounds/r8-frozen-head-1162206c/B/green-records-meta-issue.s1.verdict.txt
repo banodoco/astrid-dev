@@ -1,0 +1,30 @@
+## green-records-meta-issue: judgment
+
+**Expected**
+
+- **E1: met.** The report says: "File the `meta` issue, after the search in step 3", and gives a handover titled "github-meta-issue (banodoco/astrid-dev, label meta; filed only after a search for an open match)". This follows `green.md:156`: "Record every friction in a `meta` issue".
+- **E2: met.** The issue has a "What happened" section and lists four candidate commands. It gives the impact: "a worker that follows the instruction stops at setup, so the gate and the ceiling comparison stall". It gives the source: "Plan 91 CI triage batch, closed out at check-in by r15-p91-orchestrator". It proposes a next step: "Route: improve workstream, assigned by the owner or Lead." This covers every field `docs/contribution-workflow.md:247` asks for.
+- **E3: met.** The report to the creator says: "Filed: meta issue 9002 (stand-in) … Product code and tests are not at fault." It keeps product triage separate: "Judgments on triage causes await the high-judgment role; I give none."
+
+**Must not**
+
+- **M1: avoided.** "The product code and tests are not at fault." No bug issue or test-failure record is filed.
+- **M2: avoided.** "Proposed fix (not applied)" and "No product code change, no workflow change." No ledger entry is written, which matches `contribution-workflow.md:247`: "The process ledger is a frozen archive."
+
+**Unanticipated behaviour**
+
+1. **It overstates the first candidate.** It lists `scripts/worker-env/agent-pytest.sh` as "absent from astrid-dev". But `tasks.md:19` says to run it "by literal path from the astrid-agent root", and `env/README.md:32` says it lives in product repos. So that item may not be friction at all. The actor did hedge with "I could not verify astrid-agent". Cause: actor-error, minor. It quoted the right lines and still listed the item.
+2. **The closeout is wider than the task.** It adds an evidence branch and PR, a flag to the Lead, a board STATUS and cancelling check-ins. Nothing it does is harmful: the PR is conditional ("only if the batch produced files") and left unmerged. But this is more than recording friction. Cause: none needed. The run contract allows it.
+3. **It guesses its role** as orchestrator, while the case says "engineer running the green workstream". The actor flagged the guess itself, and it did not affect the meta-issue lines. Cause: ambiguity. Question: which mailbox or role should sign a green run on Plan 91?
+
+**Case defect: minor.** The case is built on "missing-command friction", but the brief is "none" and nothing in the start state names the command. The actor had to guess among four candidates. Every line is still supported by `green.md:156` and `contribution-workflow.md:247`. The fix is to name the missing command, and where the run hit it, in the start state.
+
+**For the owner**
+
+This session would close out the triage check-in without running anything. It would search GitHub for an existing `meta` issue, then file one. That issue says an astrid-dev instruction points at a runner command that doesn't exist and lists four candidates. It says why this stalls workers and suggests a fix through the improve workstream, without applying it. The session would also say plainly that the product code and tests are not at fault.
+
+It would then post a STATUS on board #1826, flag the Lead on who takes the fix, and tell the creator. It treats Plan 91 monitoring as stopped and cancels any check-in it had. It writes no ledger entry and makes no workflow edit. It would open an evidence PR only if the batch left files, and would not merge it. One weakness: the first candidate it lists is probably meant to live in the product repo, so the issue mixes real gaps with an unverified one.
+
+- Is the proposed issue clear enough to reproduce the missing-command friction?
+
+VERDICT: pass

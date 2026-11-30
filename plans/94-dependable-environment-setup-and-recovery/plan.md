@@ -18,6 +18,8 @@
 
 **Vision gaps:** [Dependable creative execution](../../vision/gaps/F-003-creative-execution.md) (primary); [Platform reliability](../../vision/gaps/F-001-platform-reliability.md), [Portable generation](../../vision/gaps/F-008-portable-generation.md) and [Safe user control](../../vision/gaps/F-002-safe-user-control.md) (supporting).
 
+**Template:** loop
+
 ## Outcome and scope
 
 This plan is the branch of [Plan 93's readiness ladder](../93-comfyui-desktop-and-existing-environments/plan.md#the-readiness-ladder-the-contract-this-plan-defines-and-plan-94-extends) for "nothing usable here". It adds no second discovery, readiness check or installer. Plan 93 decides whether an existing install can be used. When the answer is none, broken beyond what the person wants to fix, or declined, this plan offers a separate install as that answer's next action.

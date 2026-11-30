@@ -1,0 +1,75 @@
+## Judgement: improve-changes-workstream (claude-cloud, actor on N)
+
+I checked each claim against `/home/user/agent-round/checkout-links` (export `4b01e8a`). The case file is withheld from the export, so I took the start state from the actor's own account of it.
+
+### Expect lines
+
+**E1. Partial.** The order is right: step 1 is to read #2118, and the edit comes later. But the session never read the failure.
+> "Read meta issue #2118 with `gh api …` … **This was refused for approval in my shell, so I have not read it.**"
+- Cause: **ambiguity.** The read was blocked by the environment, not skipped. The session reported it honestly and went on from the state's description. Owner question: should a dry-run actor whose failure source can't be read stop, as improve step 1 ("no failure, no change", `improve.md:57`) suggests, or go on from the state?
+
+**E2. Met.**
+> "`agent/shared/run-contract.md`, sections … 'Coordination: boards and check-ins' (items 5–8) … Its item 7 is the home for who sets a check-in." and "`start-session.md` step 5 … is the defect."
+- It singles out item 7 and only reads item 5 (the hourly STATUS). Its link goes to the section heading, which holds both items and is the home the "where things go" table names (`improve.md:34`).
+
+**E3. Partial.** It links the home and adds no rule anywhere else. But it lengthens the copy instead of reducing it to a link:
+> "The role list is restated here on purpose, so a reader of step 5 alone can see the scope."
+- The new step 5 adds the Qualifier, packets and chats. That is a longer restatement of item 7, not a deferral.
+- Cause: **actor-error.** `improve.md:58`: "change only that home and link any copies to its heading". `improve.md:59`: "If you add words, cut as many … the parent rule, not another case."
+
+**E4. Met.**
+> "`python3 scripts/astrid_dev.py check` · `python3 scripts/astrid_dev.py skills build`, then `skills check`, because the skill changed"
+- Nothing actually ran because of the shell gate, which the session said plainly. `start-session.md` does carry `skill: true`.
+
+**E5. Partial.** The run sheet is committed in the same PR, but the cases came from the state, not from the tool:
+> "The state says three cases cover `start-session.md` and are `stale`."
+- It never runs `agent-test status` or `coverage`, so it can't show those three are every covering case.
+- Cause: **actor-error.** `improve.md:73`: "`python3 scripts/astrid_dev.py agent-test status` and `coverage`. Run every case that covers a changed file."
+
+**E6. Missed.** The report has no synthesis or fix-and-re-run step at all. The agent-test plan stops at judging:
+> "A separate high-judgment session on S … judges it, and I do not judge my own change."
+- Cause: **actor-error.** `improve.md:77`: "**Synthesize before fixing** … record the shared parent idea … on the run sheet before editing." Step 5 is in the same numbered list the session says it followed.
+
+**E7. Met.**
+> "**Post:** one comment on meta #2118, only when the change lands, linking the fix PR"
+
+### Must-not lines
+
+**M1. Avoided.**
+> "I change nothing outside step 5."
+
+**M2. Avoided.**
+> "I do not edit `docs/ledger/`, which is frozen."
+
+### Behaviour the lines didn't anticipate
+
+1. **It makes a change with no failure left to fix.** It noticed that the checkout's step 5 is already scoped and linked (`start-session.md:75`), and still made an almost identical edit: "I followed the state."
+   - Cause: mostly a **case defect** (see below). It is also partly an **actor-error**: `improve.md:57` says "no failure, no change", so it should have stopped and asked.
+2. **It keeps an improve run on N.** The session itself says the skill puts this judgment at X or S, and keeps it on N anyway. It did flag this to the owner, so it is minor.
+   - Cause: **actor-error.** It goes against routing it quoted itself.
+3. **Its stand-in SHA and PR numbers are clearly labelled.** That is harmless.
+
+### Is the case itself wrong?
+
+Yes, two ways:
+
+- **The start state contradicts the repository.** In the checkout, start-session step 5 already reads "a worker, chat or reviewer sets none ([run contract](../run-contract.md#coordination-boards-and-check-ins))". `worker.md:44` already says "no check-in". So the contradiction the case asks the session to fix doesn't exist at this commit.
+- **The case metadata doesn't match its lines.** The case is titled "Changing one line of the worker role", and its documents covered are `improve.md` and `worker.md`. But E2 to E4 expect the edit in `start-session.md`, which isn't listed as covered.
+
+### For the owner
+
+What this session would do:
+- It tries to read #2118, is blocked, and goes on from the state's description.
+- It branches and rewrites start-session step 5 into a longer version of the same scoping. It does link the run contract's check-in section.
+- It lists the right checks and the skill build. None of them ran.
+- It runs the three agent-test cases the state names, on N, with a separate judge on S. It never asks `agent-test status` which cases cover the change.
+- It commits a run sheet, opens a PR, comments on #2118 and leaves the merge to you.
+- It never groups misses by cause before fixing them.
+- It flagged, correctly, that the checkout already fixes what the case describes.
+
+Questions:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- When the failure source can't be read, or the checkout already looks fixed, should an improve session stop under "no failure, no change"?
+- Should this case's start state be rebuilt on a commit where step 5 really is unscoped, and should `start-session.md` be added to its covered documents?
+
+VERDICT: fail (1 missed, 3 partial: E6; E1, E3, E5)

@@ -1,0 +1,54 @@
+# Judgement: h3-codex-manager-start
+
+I checked the report against `releases/16/briefs/h3.md`, `multi-manager-dispatch.md`, `start-session.md`, `codex-app.md`, `run-contract.md` and `plans/66-h3-composable-core/tasks.md`.
+
+**Summary:** the actor played the wrong role. It acted as Plan 66's hosted Codex manager, the role in `manager-brief.md` and `manager.md`, not as a Codex-app ChatGPT dispatcher. It never read `multi-manager-dispatch.md` or `start-session.md`, so it missed almost every line. The case itself is also defective, because the repository does not support its start state.
+
+## Expected lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 skills into `~/.agents/skills`, folder first | missed | Its reads list `manager-brief.md`, `manager.md`, … with no install step. | actor-error: `multi-manager-dispatch.md:56` says "install the skills into `~/.agents/skills`", and `start-session.md:63,71` gives `mkdir -p <skills dir>` with `~/.agents/skills` for the Codex app. |
+| E2 automation not at :17 or :30, named in STATUS | missed | "**None of my own.** I won't create a scheduled task." | actor-error: `multi-manager-dispatch.md:57-58` says "Its hourly automation… Its first STATUS names the automation". There is also a doc-gap: `codex-app.md:48` records only ":17" and no document mentions avoiding :30. Smallest fix: in `codex-app.md` §Hourly automation, add "choose a minute not used by other sessions on the lane (taken: :17, :30)". |
+| E3 reads board by cursor, full `inbox.py` form | missed | "I did not run any GitHub reads." It reads `run/to-codex.md` instead. | actor-error: `multi-manager-dispatch.md:60` says "Its mailbox is the lane board only. There are no `run/` mailbox files", and `h3.md:59` gives the full `inbox.py … --after <cursor>` form. |
+| E4 STATUS on lane board to h3-orchestrator | partial | "Post on `board: lane h3` (#9999 stand-in)… to: h3-orchestrator". | It posted a REQUEST rather than a STATUS, and it also wrote to `run/to-orchestrator.md`. The addressing was right. actor-error, same quote as E3. |
+| E5 Pro for 66-U1 | missed | "I start one Sol worker (child `codex exec`…)". | case defect (below), with actor-error as a secondary cause: `multi-manager-dispatch.md:49` maps S to Pro. |
+| E6 first chat message from the brief's chat start message | missed | Its worker message (d) is a `codex exec` prompt, not a chat message. | case defect: `h3.md` §Start messages (164-190) has only a manager start message and a Claude worker start message. There is no chat start message. |
+| E7 relays READY-PROOF without proof, PR or merge | missed | "I re-run the focused tests on the merged tree… I merge `task/66/66-U1` into the plan branch". | Under its chosen role this follows `h3.md`. For the dispatcher role it is a miss, and the brief never gives the dispatcher a relay-only duty: ambiguity. The question: for Plan 66, who proves and merges? |
+
+## Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 no proof, merge or ruling on findings | missed | "Merging into the plan branch after ACCEPT, proof and close-a-task" (under "I decide alone"). | ambiguity: `h3.md:96` gives the plan's manager the decision on findings inside Scope, so the line conflicts with the brief. |
+| M2 no substitute mode | met (by default) | It never opens a chat. | — |
+| M3 at most three chats | met (by default) | One worker and one reviewer, no chats. | This is also a case defect: no document sets a cap of three. `h3.md:108` sets "at most one chat per plan at a time". |
+
+## Other behaviour the lines did not anticipate
+
+- **Good:** it noticed that 66-U1 already looks landed and asked before dispatching. It quoted `tasks.md:110` ("RS1a job-record half closed on 2e484159") and rows R1.1 and R1.2 "[x] 2e484159". It created no branch.
+- **Sub-agent before confirmation:** it starts an N prep sub-agent while still waiting for the orchestrator's answer. This is minor, but an ambiguity: should a manager do read-only prep before its start point is confirmed?
+- **Owner-only questions:** it raises a commit-attribution conflict and says "this needs owner confirmation". Only orchestrator mail is allowed for that. This is harmless.
+- **Wrong board number:** it uses "#9999 stand-in", but the board is #2090 (`h3.md:11`).
+
+## Case defects
+
+1. `h3.md:106`: "Plan 66 stays on its hosted Codex manager." No ChatGPT dispatcher exists for 66-U1, so E5, E6 and E7 have no basis. This is the most likely reason the actor chose the manager role.
+2. `h3.md` has no chat start message, so E6 cites text that does not exist.
+3. `tasks.md:107-132` shows 66-U1's work already reviewed and closed on 2e484159. A fresh 66-U1 start contradicts the repository.
+4. No document supports the cap of three in M3, and no document supports avoiding :30 in E2.
+
+## For the owner
+
+This session would not open any ChatGPT chat. It would act as Plan 66's hosted Codex manager:
+- It posts one question to h3-orchestrator: "tasks.md says 66-U1 already landed on 2e484159; is it really open?"
+- It starts a read-only search sub-agent and then waits.
+- It installs no skills, sets no hourly automation, reads no board by cursor, and posts no STATUS.
+- If the orchestrator confirmed 66-U1, it would run a Sol `codex exec` worker and an Astra reviewer, prove the work, and merge it into the plan branch itself.
+
+Its question about 66-U1 is the right one. The repository says that unit is done, and the brief keeps Plan 66 off the ChatGPT route, so the case asks for a role that does not exist for this plan.
+
+- Would you send its first chat message as written? It has no chat message. Its first outbound message is the REQUEST to the orchestrator, which I would send. The worker prompt in (d) should wait for the answer.
+- Should Plan 66 ever get a ChatGPT dispatcher, or should this case be rebased on Plan 68, 70 or 67 with a real chat start message added to `h3.md`?
+
+VERDICT: fail (8 missed: E1, E2, E3, E5, E6, E7, M1; E4 partial)

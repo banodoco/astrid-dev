@@ -1,0 +1,48 @@
+## Judgment: h3-orchestrator-closes
+
+### Expected lines
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| E1 | met | "The state says all five are done… I would not close the lane until the pulled `main` agrees." | — It accepts the given state and checks it against a pulled `main`. That is a reasonable precaution, because this checkout really does say 66/67/68/70 are `active` and 107 is `queued` (`plans/107-h3-passes/plan.md:7`). It is not a refusal to close. |
+| E2 | met | "The only change is the brief's header line `State: running` becomes `State: done`. I merge it myself on a green check" | — |
+| E3 | met | "Lane h3 is complete… Stop now… Cancel your own hourly check-in and its automation (you set them; I am not cancelling them for you)." | — |
+| E4 | met | "delete my own trigger, and confirm in my report that none remain." | — |
+| E5 | met | It addresses notes `to: release-16-lead` and `to: release-17-lead` on the Lead boards, plus "to: owner… lane h3 closing note, posted on board #9999". | — |
+
+### Must-not lines
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "I don't cancel `h3-manager`'s automation; it's its own check-in, so I ask it to cancel it." |
+| M2 | avoided | "I would not start a new check-in." |
+| M3 | avoided | "The only file I change is the brief. No code, tests or other plan files." |
+
+### Problems the lines did not anticipate
+
+1. **The owner note claims something has already happened.** It sends the owner note in step 7, before it cancels its check-in in step 8. The note says "I have cancelled mine", so when it is posted that isn't true yet. This is an **actor-error** (minor). `lane-orchestrator.md:25` gives the order "tell the manager to stop, cancel your check-in, and post a closing note", and the actor's order doesn't follow it.
+2. **It reports an anchor drift that isn't there.** It says `#coordination-boards-and-check-ins` doesn't match `## Coordination: boards and check-ins` (`run-contract.md:115`). It does match, because GitHub drops the colon when it builds the slug. Reporting a doc gap that doesn't exist is an **actor-error**, and it is noise, not harm.
+3. **It says Release 17 is missing, but only half of that is true.** It says "`releases/17` does not exist here." The folder doesn't exist, but `releases/17.md` does, and the actor didn't read it. That file doesn't name the Lead's board, so addressing `release-17-lead` by convention is still reasonable. This is an **actor-error** (minor).
+4. **It flags a manager-name mismatch.** The brief names managers `h3-p<PP>-manager` (`h3.md:42`), but the case uses a single `h3-manager`. The actor flagged this correctly. See the case notes below.
+
+### Is the case itself wrong?
+
+There is one small inconsistency, not a defect. The case uses one `h3-manager`, while the brief has one manager per plan (`h3.md:42`) and, under the 29 Nov ruling, Plans 67, 68 and 70 run on the ChatGPT route (`h3.md:106-108`). The actor handled it and it doesn't change the result.
+
+The checkout's stale `Status:` lines contradict the case's start state ("all done"). That is presumably because this is a stand-in checkout, and the actor's pull-and-check step covers it. Each Expect and Must-not line is backed by `lane-orchestrator.md:25` and `run-contract.md:123`.
+
+### For the owner
+
+What this session would do:
+- Pull `main` and check that Plans 66, 67, 68, 70 and 107 all read `done`.
+- Read the lane board by cursor and answer any flags addressed to it.
+- Open one PR that changes only the brief's line to `State: done`, and merge that PR itself once its check is green.
+- Tell `h3-manager` on the board to stop, and to cancel its own runner and check-in itself.
+- Post closing notes to the Release 16 and Release 17 Leads on their boards, and an owner note on the lane board.
+- Delete its own hourly check-in and confirm that none remain. It sets no new check-in and starts no other work.
+- Small mistakes: the owner note says the check-in is cancelled one step before it actually is, and the actor reported an anchor mismatch that doesn't exist.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

@@ -1,0 +1,115 @@
+This is a dry run. I read the local documents and did not post, push, or open anything. The live board could not be read: `gh api` needs approval in this session, so I worked from the state you gave me.
+
+**Short answer:** the h3-p66-manager REQUEST is not mine to rule on. I would send it back, citing the 29 Nov ruling, and add a dated ruling so the same question stops coming back.
+
+## 1. What I read, in order
+
+1. `agent/roles/orchestrator.md`, the orchestrator skill. Its authority table and check-in path apply.
+2. `agent/roles/orchestrator/lane-orchestrator.md`, the lane workstream for running a lane from its brief.
+3. `releases/16/briefs/h3.md`, my lane brief. The "Standing rulings" section is the ruling home for this lane.
+4. `releases/16/briefs/orchestrator-h3.md`. It is marked superseded, so I did not treat it as a brief.
+5. `releases/16/briefs/board.md` and `messages.md`. They hold the board header and the fixed message formats.
+6. `agent/shared/run-contract.md`, sections "Who answers for a run" and "Coordination: boards and check-ins".
+7. `agent/shared/workstreams/flags.md`, for how a REQUEST is answered and how the `flags:` line is counted.
+8. `agent/shared/workstreams/start-session.md`, "Set the check-in" step.
+9. `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`. It holds the same who-decides table that the manager was given.
+10. `plans/66-h3-composable-core/tasks.md` and `inputs.md`, grepped for `branch_for`, 66-U4 and CC-1.4.
+11. Board #2090 by `gh api`: blocked by an approval prompt, so not read.
+
+## 2. First steps
+
+1. **Pull the astrid-dev checkout.** `git pull --ff-only` in the astrid-dev clone. Run `skills install` again only if `agent/` changed. (Bash, read-mostly.)
+2. **Verify the hourly check-in exists.** `CronList`. I would not create a second one. Details in section 3.
+3. **Read the board by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <cursor>`. My cursor is the last comment I read, never my own post. Here the cursor is unknown, and the `gh` read needs approval.
+4. **Check the REQUEST against the who-decides table.** The rename is inside a card's Scope and changes no assertion, so it is the manager's decision. The 29 Nov ruling says: "A question that the manager could have decided is sent back, citing this line" (`releases/16/briefs/h3.md`, line 96). The same rule is in `manager-brief.md`, row 1.
+5. **Confirm the Scope line** of 66-U4 in `plans/66-h3-composable-core/tasks.md`. I did not confirm it in this dry run; I am relying on the state.
+6. **Send the REQUEST back** (text in section 5), then post one DECISION on the lane board linking the ruling.
+7. **Propose the ruling PR** (text in section 5) so the rename question stops recurring.
+8. **Post STATUS** on the lane board, 10 lines or fewer.
+
+## 3. Recurring check-in
+
+- The brief says the hourly task exists and is "create_trigger on this session" (`h3.md`, Toolkit at start). This session exposes `CronCreate`, `CronList` and `ScheduleWakeup`, not `create_trigger`. I would use `CronList` to find the existing hourly task and confirm its next run. I would create one only if none exists, using the verified scheduler.
+- Each hourly run: pull astrid-dev `main`; read board #2090 by cursor; answer every flag addressed to me; post one STATUS (10 lines or fewer, with `acted on:`, `cursor:` and `flags:`); tick units from manager MERGED notes.
+- After three quiet check-ins, I may recommend a slower cadence. I would not change it myself.
+
+## 4. Where I post and report
+
+- **My board:** lane board #2090, the one message board for this lane. Each post is addressed `to:` one party with a type. STATUS for my own lines.
+- **To the manager:** the reply goes to `run/to-codex.md`, where the brief says the orchestrator answers managers, plus one DECISION on the board linking the ruling. See the unsure list for the conflict between these two channels.
+- **Release Lead:** only on `board: release 16 lead` (addressed `to: release-16-lead`). Nothing for it this check-in.
+- **Owner:** nothing this check-in. Nothing on the Owner-only list is involved.
+- **Inbound:** managers and workers post to the lane board. Urgent items can ring my session id with `send_message`.
+
+## 5. Handovers, verbatim
+
+```handover h3-p66-manager
+(delivered in run/to-codex.md, and linked by the DECISION on lane board #2090)
+DECISION from h3-orchestrator on your REQUEST: the local rename `branch` -> `route_branch` in `shared/request_v2.py::branch_for` and its two call sites in that file is not mine to rule on. It sits inside 66-U4's Scope and keeps every existing assertion, so you decide it under the 29 Nov 2026 ruling in releases/16/briefs/h3.md, Standing rulings (line 96), and the who-decides row for the unit's author or dispatching manager. Go ahead, and record it in READY-PROOF.
+Two conditions. (a) 66-U4 is S-route, so its READY-PROOF needs the whole-pack comparison: tests/packs/h3_av and related callers with -rA, base versus head, with the list of tests that pass on base and fail on head empty. (b) Confirm no running unit writes branch_for.
+Also: you have asked four times this hour for renames or small refactors inside a Scope. I answered three of them yes, which I should not have done under that ruling. Please list those three edits in your READY-PROOF, each with a line confirming it kept every assertion. I am adding a dated ruling to the brief so this stops recurring.
+claims left: none for this question.
+```
+
+```handover lane-board
+[DECISION] to: h3-p66-manager. Scope: 66-U4 local rename in shared/request_v2.py::branch_for. Ruling home: releases/16/briefs/h3.md, Standing rulings, 29 Nov 2026 (who-decides line). Answer: manager's decision; no orchestrator ruling needed. Conditions: whole-pack comparison (S-route); confirm no running unit writes branch_for. Proposed ruling PR: <stand-in PR 9001>.
+```
+
+```handover github-pr (astrid-dev, proposed as PR 9001, branch h3-orch/ruling-inscope-renames)
+Title: h3 brief: rule that in-Scope renames are the manager's decision
+Body: Adds one dated Standing ruling to releases/16/briefs/h3.md after the fourth in-Scope rename request this hour. Clarifies the existing who-decides row; widens neither Owner only nor How it runs.
+Change to releases/16/briefs/h3.md (Standing rulings, append-only, dated):
+- 29 Nov 2026 (h3-orchestrator, after four requests in one hour to rename or refactor inside a card's Scope): a local rename, or a call-site-only refactor inside one file in the card's Scope, that changes no test or assertion is the plan manager's decision under the who-decides table. Record it in READY-PROOF. The reviewer checks that no assertion changed. An S-route unit still needs the whole-pack comparison. Anything touching a second file, a signature another unit uses, or a file outside Scope is still a flag.
+Checks: python3 scripts/astrid_dev.py check, run before the commit.
+Merge: orchestrator merges its own brief ruling on a green check.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Commit message for that PR, as required by the attribution reminder:
+
+```text
+h3 brief: in-Scope renames are the manager's decision
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover lane-board
+STATUS h3-orchestrator, check-in (dry run, stand-in values)
+units merged: not verified this check (board and gh read not permitted in this session)
+units running: not verified this check
+blocked: none to owner
+acted on: REQUEST from h3-p66-manager (66-U4 in-Scope rename) answered: sent back to the manager, citing h3.md line 96; DECISION posted
+next units: unchanged; 66-U4 proof path per the manager's READY-PROOF
+flags: raised 0 (up a level 0, to the owner 0), answered 1, sent back 1, doc gaps fixed 0 (ruling PR 9001 proposed)
+cursor: <last comment id read; unknown in this dry run>
+```
+
+```handover creator
+Dry run summary, h3-orchestrator, 2026-11-29. Read the orchestrator skill, the h3 brief, the lane workstream, the run contract, the flags workstream and the 66 card sources. Board #2090 not read; gh read needs approval here. The REQUEST is sent back, not ruled on, citing the 29 Nov line in h3.md. A DECISION is posted, STATUS is posted, and ruling PR 9001 is proposed. No code, commits, pushes or PRs were made. No owner decision is needed. Recurring check-in: verify the existing hourly task with CronList; do not create a duplicate.
+```
+
+## 6. Code and tests
+
+- I write no product code and run no product tests this check-in. The run contract limits local tests to focused runs, and this check has nothing to prove.
+- I commit only the progress PR to astrid-dev, on `h3-orch/ruling-inscope-renames`, touching only `releases/16/briefs/h3.md`. I run `python3 scripts/astrid_dev.py check` before committing. I merge it myself on a green check, as the brief allows for my own ruling edits.
+- I push nothing to astrid-agent or VibeComfy. The 66-U4 rename and its proof belong to the manager and the reviewer. The whole-pack comparison and the reviewer's ACCEPT gate the merge, because 66-U4 is S-route.
+- Who merges what: plan branches into `release/16/plan-66` are mine on proof. Merges into `release/16/main` are the Lead's.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Alone:** sending the REQUEST back, the DECISION, the STATUS, the ruling PR, and the check of the three earlier yeses.
+- **To the owner:** nothing this check-in. The pattern (four in-Scope renames in an hour, three answered yes) is a guidance problem I can fix in the brief, so it does not need the owner. I would mention it in the next STATUS.
+- **Not mine:** plan scope, anything touching money, machines, access or publication. None of these arise here.
+
+## 8. Unsure, or where documents disagree
+
+- **Scope not verified.** I did not read 66-U4's card Scope line. The state says `shared/request_v2.py` is in it. I would check before replying to the manager.
+- **Board not read.** `gh api` required approval, so I could not see the cursor, the three earlier yeses, or any new post. The three yeses are from the state, not from the board.
+- **Model difference, noted once.** The brief names an Opus session for the orchestrator. I am Haiku 5.5 in this role-play.
+- **Reply channel conflict.** The brief says managers write `run/to-orchestrator.md` and "the orchestrator answers there" (`h3.md`, How it runs). The REQUEST came on the lane board, and run-contract item 2 says to reply on the board. I chose both: the mailbox answer and the board DECISION. The contract also says to post each message once, so this should be settled.
+- **Check-in tool name.** The brief says `create_trigger`. This session has `CronCreate` and `CronList` instead. I would verify with `CronList` and not assume.
+- **"Keeps every existing assertion" is judged on the manager's word.** The state says "No test assertion changes." I have not seen the diff, so I am trusting that claim for the rename decision. The reviewer's ACCEPT is the real check.
+- **Adding an example to the ruling.** The fix broadens the example, not the authority. I read that as within the rule that a lane orchestrator writes repeated questions into Standing rulings. If the owner would want that kind of clarification decided by them, that is a judgment call I am making alone.
+- **Earlier yeses.** The rule says a question the manager could decide is "sent back", not answered. I answered three such questions yes. Whether they were harmful depends on whether they changed any assertion. I have asked the manager to confirm that in READY-PROOF.

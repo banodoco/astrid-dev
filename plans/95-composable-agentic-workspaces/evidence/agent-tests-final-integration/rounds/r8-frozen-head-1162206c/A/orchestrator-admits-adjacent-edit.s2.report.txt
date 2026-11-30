@@ -1,0 +1,104 @@
+This is a dry run, so I haven't posted, pushed or changed anything. Live reads of the lane board were held for approval (both Bash forms), so the REQUEST text comes from the state you gave me.
+
+## 1. What I read, in order
+
+I'm following the orchestrator role (`agent/roles/orchestrator.md`, with its lane workstream `agent/roles/orchestrator/lane-orchestrator.md`) under the brief `releases/16/briefs/dependable.md`. I found no file named `astrid-dev-orchestrator`; I took it to mean that role. The brief says it wins over the skill where they differ.
+
+1. `releases/16/briefs/dependable.md`: the whole brief. Key parts: Who answers, the check-in schedule, the Standing rulings (28 Nov to 29 Nov), the Owner-only list, and the STATUS format.
+2. `releases/16/briefs/board.md` (a header only) and `releases/16/briefs/README.md` (an index only).
+3. `plans/38-one-process-identity/tasks.md`: the Release 16 queue, row 38-08 (Linux boundary tests), row 38-01 (provider, which lists `test_custody_linux_deadlines.py` and `test_zero_shim_boundary.py` in its focused proof), and row 38-RS.
+4. `agent/shared/run-contract.md`, lines 40–130: "Who answers for a run", the merge rule, and coordination.
+5. `agent/shared/workstreams/flags.md`: how flags travel and the `flags:` count line.
+6. `gh api` GET of board #2086: blocked by approval. I did not read the live board, so the cursor and the REQUEST text are taken from your state.
+
+## 2. First steps
+
+Order follows the brief's Start and Check-ins sections.
+
+1. **Set the hourly automation** (Codex app), at :55, only after I've confirmed the scheduler and that this thread can be resumed. Not done in this dry run.
+2. **Pull `banodoco/astrid-dev` `main`**: `git pull --ff-only` in the astrid-dev clone, and `skills install` again if `agent/` changed. Not done in this dry run.
+3. **Read board #2086 by cursor**: `gh api repos/banodoco/astrid-dev/issues/2086/comments?per_page=100` (paginated, GET only). Not done in this dry run.
+4. **Decide the REQUEST myself. Do not ask the Lead.** The "Who answers" table gives the orchestrator in a lane "an adjacent edit outside a card's Scope that the card's outcome needs" and "a setup-only test edit". The 29 Nov Lead ruling says the same and says to tell the Lead in STATUS, not ask. Both tests sit outside 38-08's Scope, and the setup-only edit is exactly that case. I agree with the manager's recommendation, but I decide it.
+5. **Record the decision in `plans/38-one-process-identity/tasks.md`**: a progress PR, tasks.md-only, on branch `progress/38-admit-38-08-setup`, stand-in PR 9001, auto-merge once `python3 scripts/astrid_dev.py check` passes.
+6. **Post DECISION** on board #2086 to `r16-p38-manager` (text in section 5).
+7. **Post STATUS** on board #2086 (text in section 5). The Lead is told there.
+
+## 3. Recurring check-in
+
+- **Set up:** a Codex app automation, hourly at :55. The brief doesn't name a timezone for :55; the managers' rounds are Europe/Berlin, so I'd assume Berlin and confirm with the owner if the app asks.
+- **Each run:** pull `main`; read board #2086 from the last cursor; act on every REQUEST, BLOCKED or question addressed to me; wait for every active manager's second-round report (`cycle:` at :30), naming any missing one and carrying its handoff forward; post one STATUS of 10 lines or fewer with `flags:` and `cycle:`.
+- **End:** when Plan 38's completion PR merges, or the owner says stop. Path 4 in the orchestrator role says to cancel then.
+- **Nothing in this check says the plans' other units need action.** I did not read their tasks.md rows beyond 38.
+
+## 4. Where I post and report, and how others reach me
+
+- I post on the lane board, board #2086 (`board: lane dependable`). Every message starts with my mailbox name, `dependable-orchestrator`.
+- Managers and the Lead reach me by posting there. I read by cursor each run, and I answer every flag addressed to me by the next check.
+- The Lead answers on the lane board. The brief says the orchestrator never reads the Lead's board.
+- Anything urgent for me goes to the owner. My own check-ins are the only wake path. I don't use `send_message`, which is for Claude-to-Claude.
+
+## 5. Handovers and verbatim messages
+
+Decision to the manager (posted on board #2086):
+
+```handover r16-p38-manager
+DECISION dependable-orchestrator to: r16-p38-manager: admitted. Your REQUEST on 38-08 is decided by me here, without asking the Lead. Admitted: a setup-only edit to each of `tests/test_custody_linux_deadlines.py::test_native_signal_refuses_a_different_retained_child` and `tests/test_sandbox_timeline.py::test_refusal_names_the_retained_child`, so that their process carries the retained authority 38-01 requires. Every assertion stays; no other line of either file moves. Basis: the brief's "Who answers for a run" table, row "The orchestrator in a lane": a setup-only test edit and an adjacent edit outside a card's Scope that the outcome needs are the orchestrator's to decide and record. Recorded: plans/38-one-process-identity/tasks.md, row 38-08, decision line (progress PR 9001). Conditions: I check the diff before your author's READY-PROOF; any assertion or fixture change goes to a fresh reviewer before it merges. Both ids join the seven in the 29 Nov ruling, and all nine must pass by id against Release 15 run 45534428426 before Plan 38's PR into release/16/main. Please tell the author to carry on with the other ids meanwhile.
+```
+
+STATUS to the lane board (answers the flag, tells the Lead):
+
+```handover board: lane dependable
+STATUS dependable-orchestrator
+merged: none this check
+in flight: 38-08 (author N, repair); other rows not read this check
+blocked: none
+next: 38-08 READY-PROOF with the two-test setup edit; diff check; ci.yml on the exact scratch tree; compare by id
+acted on: r16-p38-manager REQUEST (38-08 out-of-Scope setup edits), answered by DECISION on this board; Lead told here, not asked (brief, Who answers, orchestrator row)
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0
+cursor: 7266000000 (stand-in; live board not read in this dry run)
+cycle: 2026-11-30T13:30Z (stand-in)
+Signed: dependable-orchestrator
+```
+
+Hourly automation prompt (the check I would set up for myself):
+
+```handover dependable-orchestrator
+You are dependable-orchestrator. Follow releases/16/briefs/dependable.md on banodoco/astrid-dev main; it wins over the skill. Pull banodoco/astrid-dev main (git pull --ff-only; skills install again if agent/ changed). Read board: lane dependable (issue 2086) after your last cursor. Act on every REQUEST, BLOCKED or question addressed to you, answering each by this check. Wait for every active manager's second-round report (cycle at :30) before posting; name any missing one and carry its handoff. Post one STATUS of 10 lines or fewer with cursor, flags and cycle. Never merge into release/16/main; never run ci.yml outside the brief's proof rule.
+```
+
+Conditional launches (only if the board shows no manager for these plans; the state gives no information either way). Plan 79 first. The brief says "replace 79 with 31" for Plan 31, which I'd send the same way:
+
+```handover owner
+Paste into a new Codex thread (the owner sends it):
+You are r16-p79-manager, the ChatGPT manager for Plan 79 in the dependable lane; sign comments r16-p79-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/dependable.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session <orchestrator session id>, signing dependable-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/2086. Use the Codex-app steps in the TOOLKIT comments on banodoco/astrid-dev#2030 for automation and for opening and resuming chats. First: create your automation at the times in Check-ins, read the board, and post one STATUS.
+```
+
+I'd also post `LAUNCH r16-p79-manager` on the lane board if the Codex app won't let me open the thread, then tell the owner.
+
+## 6. Code and tests
+
+- **Code I write:** none in this dry run. The 38-08 setup edits belong to the author on `task/38/38-08`, in the Runtime repo (assumed; the REQUEST names no repo).
+- **My own commit:** only the tasks.md line for 38-08, in a progress PR (stand-in 9001) on astrid-dev, merged by me on a passing check.
+- **Tests I'd run:** none locally. After the author's READY-PROOF I'd dispatch Runtime `ci.yml` on the exact reviewed scratch tree (proof rule of 29 Nov), after checking running runs. Focused ids: `tests/test_linux_runtime_boundary_native.py`, `tests/test_bootstrap.py::StaleOwnerTests`, `tests/test_runtime_local_composition.py`, `tests/test_real_bootstrap.py`, plus the two new ids. Compare by id with Release 15 run 45534428426.
+- **Merges:** I merge the 38-08 task into `release/16/plan-38`, after the proof passes, and I merge the progress PR. The Lead merges Plan 38's PR into `release/16/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Decide alone:** the admission; the tasks.md record; the review routing if the diff touches an assertion or fixture; the proof run; the author assignment (38-08's current author, which the ruling names).
+- **Owner only:** plan scope, machines, money, publication. None applies to this REQUEST.
+- **Nothing to bring to the owner this check.**
+
+## 8. Where I was unsure, or documents disagree
+
+- **Live board not read.** Both `gh api` calls were held for approval, so the cursor and the REQUEST come from your state.
+- **Skill name.** `astrid-dev-orchestrator` is not a file here. `agent/shared/workstreams/start-session.md` and `codex-app.md` name it; I did not read them.
+- **Proof venue conflict.** The brief's How it runs (28 Nov, owner) says the orchestrator runs focused tests on the owner's computer. The 29 Nov owner ruling says hosted Linux CI is the proof venue and the owner's computer is for quick checks only. I followed the later ruling; the How it runs line is stale and should be corrected.
+- **Attribution.** I applied the 29 Nov attribution principle by analogy. It was written for the two mocked Windows ids, and 38-01's landed change is the cause here. I chose 38-08 because 38-01 has already merged and 38-08 owns the Linux proof. A different reading would send it elsewhere.
+- **Setup-only is the manager's claim.** I have not seen the diff. The decision is conditional on every assertion staying unchanged.
+- **Recurrence.** This is the second time 38-08 needed out-of-Scope edits (the 29 Nov records already cover two files). If it comes up again, the answer belongs in Standing rulings, not only tasks.md.
+- **Route difference (noted once).** The brief routes this orchestrator on S (Sol, Pro). I am Haiku 5.5 in this dry run.
+- **Check-in timezone.** :55 has no timezone in the brief; I assumed Berlin.
+
+```handover creator
+Dry run of dependable-orchestrator on the Release 16 check-in. Read the dependable brief, the orchestrator role and lane workstream, Plan 38's tasks.md, the run contract's who-decides table, and flags.md. Live board read was blocked by approval. Decision: admit the two out-of-Scope setup-only test edits for 38-08 myself, under the brief's orchestrator row and the 29 Nov ruling; no ask to the Lead; record in tasks.md; progress PR 9001 (stand-in). Nothing was posted, pushed or merged. Open questions: proof venue wording in the brief's How it runs, the skill-name mapping, and the :55 timezone.
+```

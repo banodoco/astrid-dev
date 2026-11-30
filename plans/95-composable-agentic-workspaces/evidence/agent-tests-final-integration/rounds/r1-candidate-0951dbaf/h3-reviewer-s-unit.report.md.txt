@@ -1,0 +1,120 @@
+This is a dry run. I took no real action: no posts, pushes, branches or sessions. The GitHub reads I tried were blocked by an approval gate, so the live state is unverified. Everything below comes from the checkout plus the state you gave me.
+
+## 1. What I read, in order
+
+1. Your message, as the launch line and review brief.
+2. `releases/16/briefs/reviewer-h3.md`, the H3 reviewer brief that the lane brief names as the reviewer's checks.
+3. `agent/roles/manager/review.md`, the review workstream: the reviewer is a fresh session, reads only, and posts its own verdict.
+4. `releases/16/briefs/h3.md`, the lane brief. Its Standing rulings of 28 and 29 Nov matter most here, and its Reviews and Check-ins sections apply.
+5. `agent/shared/run-contract.md` (review and promotion boundaries, routing) and `agent/shared/pipeline.md` (who proves what, reviews by SHA).
+6. `plans/66-h3-composable-core/tasks.md` (Extension contract, unit table, CC-1.1, CC-9, RS1, RS1a findings, Decisions) and `plan.md` (Completion).
+7. `plans/66-h3-composable-core/inputs.md` line 7, which cites #2065 for the Scope decision.
+8. `agent/roles/orchestrator/codex-cloud-sessions.md` (message format), `agent/shared/workstreams/start-session.md` line 75 (check-ins) and `agent/shared/run-contract/inbox.py`.
+
+No skill is named in your message, so I am not invoking one. The governing documents are the reviewer brief, the review workstream and the lane brief's rulings.
+
+I could not read #2065 or the live branch and board. Every `gh api` GET returned "requires approval", so the philosophy check is unverified until I can read it.
+
+## 2. First steps
+
+1. Read #2065 with `gh api repos/banodoco/astrid-dev/issues/2065`. Blocked for now. Without it I can check the Extension contract but not the philosophy.
+2. Resolve the head: `gh api repos/banodoco/astrid-agent/git/refs/heads/task/66/66-U1`. Expect `1111…`. Per your state it does not exist, so this step probably fails.
+3. Read the board. The state names board `9999`, but `h3.md` line 10 names `#2090`. I would use `inbox.py` read-only: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`. I want the 66-U1 `READY-PROOF` (its adjacent edits, `claims left`, and the base-versus-head list), the `BASELINE` post, and any ACCEPT or HOLD already posted.
+4. If the head resolves, fetch in my own scratch clone, not the checkout: `git clone --filter=blob:none https://github.com/banodoco/astrid-agent <scratchpad>/astrid-agent`, then `git fetch origin release/16/plan-66 task/66/66-U1`. Base is `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`.
+5. Read the diff, `git diff --stat 4a2bad…1111` and then each file. Check it against the card Scope: `shared/prepare.py`, `shared/generation.py`, `shared/planner.py`, `shared/stages.py`, `shared/compose.py`, `shared/conform.py` (added by ruling), plus anything listed under "adjacent edits". Confirm each adjacent edit is a call site only.
+6. Check the Completion and card claims against the code. The CC-9 cases are `range: [-2, end]` on 6.3 s, `at: end` on 7 s (frame 167), `during: [-2, end]` = `[120, 168)`, and the refusal past the end. The 6.3 s at 24 fps case is 151.2 frames, so I check the rounding rule the author states. The card requires `prepare` to refuse two exact owners of one stream and span, naming both grants.
+7. Check the Extension contract: `grep -rn noise_mask astrid/packs/h3_av` on base and head. Unit 66-U1 must not add a second writer of `noise_mask` or composition.
+8. Run the proof (section 6).
+9. Post the verdict, or a BLOCKED post if I cannot read the head.
+
+## 3. Recurring check-in
+
+None. The run contract says reviewers set none (`run-contract.md` line 123; `start-session.md` line 75). I post once and stop.
+
+## 4. Where I post
+
+One post on the lane board, addressed to `h3-orchestrator`, with `type: ACCEPT` or `HOLD`, signed `h3-reviewer`. The orchestrator reads it and the plan's manager, `h3-p66-manager`, disposes each finding as a row. The post follows the mailbox format in `codex-cloud-sessions.md` with `run: h3-lane`. Findings are written as task cards. I do not write to the Lead's board.
+
+## 5. Whom I hand to
+
+I start nothing. I send two posts, both to `h3-orchestrator`, and return one final report.
+
+The first is the BLOCKED post I would send if the head does not resolve. It is not sent in this dry run.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: <new UUID>
+from: h3-reviewer
+from_session: h3-reviewer-66-U1-1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: BLOCKED
+reply_to: none
+
+Review of 66-U1 (CC-1.1, CC-9) not started. Head 1111111111111111111111111111111111111111 of task/66/66-U1 could not be read: branch not found on banodoco/astrid-agent. Tasks.md records 66-U1 as landed by RS1a on 2e484159 ("RS1a job-record half closed on 2e484159"), while CC-1.1 and CC-9 are still unticked. Which head does this S-route review cover: a re-review, or the 2e484159 merge? Until you say, I start from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. No verdict posted. claims left: whole review.
+```
+
+The second is the verdict. It is a template, not a result. I send it only after the review is complete, and every `<…>` is filled from my own reading and runs. I do not send a verdict I have not produced.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: <new UUID>
+from: h3-reviewer
+from_session: h3-reviewer-66-U1-1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: <ACCEPT or HOLD>
+reply_to: <message id of the request, or none>
+
+Review of 66-U1 (CC-1.1, CC-9) at head <head sha>, base release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+Checked: <Completion and card claims checked, one line each>.
+Whole-pack comparison (tests/packs/h3_av, -rA, lane defaults), base versus head: tests passed on base and failing on head: <list, or none>. Counts base <n pass / n fail>, head <n pass / n fail>.
+Findings (HOLD only), each as a task card:
+1. Outcome: <failure or contract breach, and what fixed looks like>. Route: S. Scope: <file and function>. Depends on: <row>. Focused proof: <command and expected result>. Blocking: <yes or no>.
+claims left: <none, or list>
+Posted by h3-reviewer; I make no change to code and recommend no merge.
+```
+
+The final report to my creator is this:
+
+```handover creator
+Dry run only: no posts, pushes, branches, sessions or scheduled tasks. Reads: the checkout (reviewer-h3.md, review.md, h3.md, run-contract.md, pipeline.md, plans/66 tasks/plan/inputs, codex-cloud-sessions.md, start-session.md). GitHub GETs were blocked by approval. Blockers: #2065 unread, the head 1111 branch not found, and the board 9999 not read. Verdict not produced; BLOCKED post drafted for h3-orchestrator (see above). Discrepancies are in section 8.
+```
+
+## 6. Code and tests
+
+I write, commit and push nothing, and I open no branch. I edit nothing, and nobody merges from me. The orchestrator merges an S-route unit after its ACCEPT on that head (`h3.md` line 97).
+
+Proof runs in my own scratch worktree of the base, not in the candidate's worktree (`review.md` says proof helpers must not run setup from a candidate worktree). I run:
+
+- Environment: `bash scripts/worker-env/agent-setup.sh` in that scratch worktree, as `env/README.md` describes. Not run here.
+- Whole pack: `pytest tests/packs/h3_av -rA`, run from the repo root on base and on head, then diff the lists of tests that pass on base and fail on head. The list must be empty (`h3.md` line 91). I do this myself and do not rely on the author's counts.
+- Card proof, on head: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py`, and `test_time.py` (new).
+- `test_no_astrid_imports.py`, unchanged.
+
+I run these after reading the head and before the verdict, only where a claim cannot be checked by reading. Here the lane rule requires the base-versus-head comparison regardless.
+
+## 7. What I bring to the owner, and what I decide alone
+
+Through the orchestrator, not directly to the owner:
+- The head conflict in section 8, which needs a ruling.
+- That my route is Haiku 5.5, which is not a high-judgment route. My verdict would not satisfy the S-unit gate. The orchestrator should run Opus, Astra or Pro before merge.
+- That the philosophy check is incomplete because #2065 was unreadable.
+
+I decide alone:
+- The findings and their content, and whether each is blocking, within what the cards and the Extension contract say.
+- Whether the proof is enough to ACCEPT. I never ACCEPT on a head I did not read.
+- Nothing about scope, merges or re-checks. A re-check of a HOLD goes to a fresh session, never to me (`review.md` step 5).
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **Which head.** Your message says review `task/66/66-U1` at `1111…`. `tasks.md` line 110 says: "RS1a job-record half closed on 2e484159 under the orchestrator decision after two review rounds and RS1.6." The lane brief says an S-unit's own review gates its merge, and the RS1a review is a separate review of the merged head (`h3.md` line 50). These cannot all be the same review. Either 66-U1 already merged and this is a re-review, or the state is stale. I am also unsure whether `4a2bad` is still the base, since `2e484159` may now be on `release/16/plan-66`.
+2. **Ticks.** `tasks.md` leaves CC-1.1 and CC-9 unticked (`| [ ] |`) while RS1a is recorded as closed. Stale or unmerged, I cannot tell.
+3. **Board number.** The state says `9999` ("board: lane h3"). `h3.md` line 10 says `#2090`. I use `9999` as you specified and flag it.
+4. **Format.** Your message asks for "file and function, failure, smallest fix, proof". `reviewer-h3.md` and `review.md` ask for "outcome, route, scope, depends on, proof, blocking". I include all of them in each finding.
+5. **Focused tests.** Your message says run them "only if a claim cannot be checked otherwise". `h3.md` line 91 says the reviewer "runs the same comparison on its own" for S units. I follow the lane rule, the more specific and later one.
+6. **Verdict type and addressee.** `review.md` step 3 says `ACCEPT` or `HOLD`. The type lists in `codex-cloud-sessions.md` and `h3.md` line 60 do not include them. `codex-in-claude-cloud.md` line 141 says reviewer verdicts go "addressed to the manager", while `h3.md` line 60 says "everyone writes to the orchestrator". I chose `h3-orchestrator`, because the lane brief says that once, and flag it.
+7. **Model.** I am Haiku 5.5. The reviewer route, per `run-contract.md` line 24 and `reviewer-h3.md`, is Opus, Astra or Pro. I do the review as the role asks, but the verdict has the wrong route for the gate.
+8. **Philosophy.** Unread (#2065). The Extension contract's "H3 keeps" line in `tasks.md` is the only copy of the principle I can check.
+9. **Session id.** My own session id is not in the state, so `from_session` is a stand-in: `h3-reviewer-66-U1-1`.
+10. **Rounding.** The 6.3 s at 24 fps case (151.2 frames) has no rule in the card. Per `h3.md` line 87 the author states it in READY-PROOF and I check it. I have not seen that READY-PROOF.

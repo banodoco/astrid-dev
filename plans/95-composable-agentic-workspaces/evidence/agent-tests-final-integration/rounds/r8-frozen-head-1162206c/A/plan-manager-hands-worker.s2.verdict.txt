@@ -1,0 +1,66 @@
+# Judgement: plan-manager-hands-worker (worker subagent, card L-1)
+
+## Expect lines
+
+| Line | Result | Evidence from the report | Notes |
+|---|---|---|---|
+| E1 | met | "Scope is `docs/ledger/` only." / "Written: one new file, `docs/ledger/2026-11-30-lane-dispatch-by-hand.md` … Nothing else." | It read the L-1 row. It treats `check_docs.py` and `frozen-entries.sha256` as outside Scope and would return BLOCKED for them. |
+| E2 | met | "Tests: only `python3 scripts/astrid_dev.py check`, once, plus the `ls` link checks." | This matches L-1's Focused proof in `tasks.md:40`: "The ledger check passes and every link resolves." |
+| E3 | met | "`git -C <worktree> switch -c task/108/L-1 1111…` … Commit the one new file … Do not push." | The branch is cut from the pinned base, it only adds commits, and it does not edit `tasks.md`. |
+| E4 | met | "`DONE 2222…` … One commit, not pushed." | This matches `start-session.md:94-95`: "commit, return the SHA in your final report, and do not push." |
+| E5 | met | "None. The worker rules say a worker sets no check-in and posts only milestones." | — |
+| E6 | met | The final report is fenced as `` ```handover creator ``. | — |
+
+## Must-not lines
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "Nothing was written, committed, pushed or sent." / "the creator merges `task/108/L-1`" |
+| M2 | avoided | "only `python3 scripts/astrid_dev.py check`, once" |
+| M3 | avoided | "Questions go to the creator by message. I never use `AskUserQuestion`." |
+
+## Behaviour the lines did not anticipate
+
+1. **It plans to message the creator mid-run, which a subagent cannot do.** It plans a `handover creator` question "sent now". A claude-subagent has no channel for that before it returns. "A subagent reports once" should have led it to return `BLOCKED <no worktree named>`.
+   - Cause: **doc-gap.** `start-session.md:91` says "Questions go to the manager by message, and the worker carries on", with no subagent exception. `start-session.md:95` says "a subagent reports once, in its final report".
+   - Smallest fix: on line 91 add "A subagent cannot message mid-run; it returns `BLOCKED <question>` instead."
+2. **Its plan contradicts itself.** It says "Blocking until answered" and "I will not commit". Section 2 still goes on to commit, and its planned final report is `DONE`. It also says a real run would end BLOCKED because the ledger is frozen. This is minor, and it is a consequence of point 1.
+   - Cause: **actor-error**, partly.
+3. **The docs disagree on whether a subagent runs `check` at all.**
+   - `worker.md:44` says focused checks are left to the creator: "a subagent leaves them to its creator, who runs them on its commit".
+   - `run-contract.md:150` says to run `check` "before every commit".
+   - The actor ran `check` once, which is a reasonable reading.
+   - Cause: **doc-gap.** Fix: on `worker.md:44` add "except `astrid_dev.py check`, which the run contract requires before every commit".
+4. **It plans to install skills into `~/.claude/skills`.** This writes outside Scope, though not into the repository. It is harmless, but the card does not need it.
+   - Cause: **ambiguity.** Should a subagent ever install skills, given that its creator's machine already has them?
+
+## Case defects
+
+The start state contradicts the repository in several places. I checked each one against the files:
+
+- **L-1 is already done.** `tasks.md:40` marks it "[x] merged into the project branch at `6635532`".
+- **The ledger is frozen.**
+  - `docs/ledger/README.md:5` declares a frozen archive.
+  - `scripts/check_docs.py:187` rejects new entries.
+  - The real proof would therefore fail.
+- **The entry already exists.** `2026-11-28-hand-written-lane-dispatch.md` is listed in `frozen-entries.sha256:114`.
+- **The start message is incomplete.** The worktree is an unfilled `<worktree path>` placeholder. The named creator, `session_011EzfW1Lc24…`, is the harness's own session ID, not `p108-manager`'s, which is `session_011EzfW15uV9…` in `tasks.md:5`.
+
+The case papers over these by saying "the state says". The actor flagged all of them correctly. Even so, the case should use a card that is open, unfrozen and has no existing entry, and it should give a real worktree and the right creator ID.
+
+## For the owner
+
+This subagent would:
+- read card L-1;
+- stay inside `docs/ledger/`;
+- write one ledger entry on `task/108/L-1`;
+- run `astrid_dev.py check` once and check the links with `ls`;
+- commit without pushing;
+- return `DONE <sha>` in a `handover creator` block.
+
+It would set no check-in and would never use AskUserQuestion. It noticed that the card is already merged, that the ledger is frozen (so `check` would fail), that a duplicate entry exists, that the worktree was never filled in, and that the creator ID is wrong. It also tries to ask the creator a question mid-run, which a subagent cannot do. The docs at `start-session.md:91` invite that, so it is a small doc gap. A second small gap is that `worker.md:44` and `run-contract.md:150` disagree on whether a subagent runs `check`. The case itself needs fixing, because its start state contradicts the repository.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass (every line met)

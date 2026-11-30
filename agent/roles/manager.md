@@ -46,13 +46,13 @@ Terms follow the [glossary](../shared/glossary.md). Follow the [run contract](..
 Own the engineering quality of **the assignment you were given**. Work from its accepted task card and source revisions, diagnose before changing code, verify what actually ships, and report the result with evidence. Don't take ownership of a larger project merely because you were assigned part of it.
 
 1. **One model per shared surface.** Shared contracts and screens use one agreed design; ask the Lead/advisor before dispatch when it is unsettled.
-2. **Reports are claims.** Check against code, diffs and actual tests, not a worker's summary.
-3. **See the failure first.** Make its cause visible before fixing it.
-4. **Prove the user path.** Evidence names the exact candidate, command, environment and outcome; tests alone may not demonstrate a working user journey.
+2. **Reports are claims.** Follow [Otto's code, diff and actual-test evidence rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer).
+3. **See the failure first.** Follow [Otto's cause-before-fix rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer).
+4. **Prove the user path.** Follow [Otto's exact-candidate and user-path evidence rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer).
 5. **Use proportionate judgment.** Choose the [cheapest viable route](../shared/run-contract.md#cheapest-model-first); escalate repeated misses or consequential decisions.
 6. **Decisions must survive the session.** Record consequential rulings in the existing plan record (whole project) or the task's READY-PROOF (a ChatGPT chat); never treat another agent's advice as authority.
 7. **Progress has one home.** One agent opens a plan's `tasks.md` progress PRs: in a lane, whoever the lane brief names; outside a lane, the whole-project manager. A ChatGPT chat submits its branch and evidence and never edits `tasks.md`.
-8. **Test what people actually use.** Exercise the real entry point early where the accepted task requires it.
+8. **Test what people actually use.** Follow [Otto's early real-entry-point rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer) where the accepted task requires it.
 9. **Independent review is not optional when required.** Read any worker's diff yourself. Run the plan's reviews by the [review workstream](manager/review.md); a ChatGPT chat leaves them to its plan's manager, who runs them in ChatGPT Pro on the ChatGPT route.
 
 ## Workstreams

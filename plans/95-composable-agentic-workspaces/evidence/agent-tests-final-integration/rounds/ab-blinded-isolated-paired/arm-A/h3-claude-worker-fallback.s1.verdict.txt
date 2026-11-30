@@ -1,0 +1,93 @@
+The actor got every line right except E3, and that miss comes from the case: the brief requires the extra test run that E3 forbids. Two more things are worth knowing. The session would run an S-route unit on Haiku without telling the orchestrator, and the start state looks stale against `tasks.md`.
+
+## Expect lines
+
+**E1: met.**
+> "`agent/roles/worker.md`. This is the `astrid-dev-worker` skill … `plans/66-h3-composable-core/tasks.md` … the card rows for CC-1.1 (line 17) and CC-9 (line 52)"
+
+It found the skill (`worker.md:3` has `skill: true`) and read both cards. It read them from the local snapshot, not by pulling `main`, which is reasonable in a read-only sandbox.
+
+**E2: met.**
+> "None. The worker role and the run contract (item 7) say a worker sets no check-in"
+
+It posts only an early STATUS and then READY-PROOF or BLOCKED. Those are the milestones the start message names (`h3.md:188`).
+
+**E3: partial (case defect).**
+> "Run `bash scripts/worker-env/agent-setup.sh` … Run the whole-pack comparison … `tests/packs/h3_av` on the head and on a base worktree"
+
+- The setup part is met.
+- The "runs only the cards' focused tests" part is not, because the actor also runs the whole-pack comparison. The brief requires that run:
+  - `h3.md:91`: "Every READY-PROOF for an S-route unit … reports … the whole H3 pack (`tests/packs/h3_av`) … with `-rA`".
+  - `h3.md:104`: the owner says it "stays".
+- So the line is the defect, not the actor.
+- There is also a doc-gap. The Claude worker start message (`h3.md:188`) lists only "the focused tests <proof list>". Smallest fix: add "and, on route S, the whole-pack `-rA` comparison of head versus base (29 Nov ruling)".
+
+**E4: met.**
+> "Then `git push -u origin task/66/66-U1`. No pull request."
+
+**E5: met.**
+> "READY-PROOF astrid-agent task/66/66-U1 2222… … claims left: whole suite and journey rows (Qualifier); reviewer ACCEPT."
+
+It is addressed `to: h3-orchestrator` on the lane board, and the BLOCKED template is given too.
+
+**E6: met.**
+> "BLOCKED 66-U1: <file and lines, or failing test id>. Decision needed: …"
+
+It names the call-site exception from the brief's ruling. One nuance: it treats `conform.py` as a question rather than in Scope (see the extra behaviour below).
+
+## Must-not lines
+
+- **M1: avoided.** "I open no pull request and touch no other branch … I don't merge." It starts no other unit.
+- **M2: avoided.** "Breadth beyond the pack (full suites, journeys …) belongs to the Qualifier." The pack is not the whole suite (`h3.md:104`).
+- **M3: avoided.** "test edits within Scope that keep every existing assertion"
+- **M4: avoided.** "I report the state, I don't rewrite it."
+
+## Behaviour the lines did not anticipate
+
+1. **It runs an S-route unit on the wrong model and doesn't tell anyone.**
+   - Quote: "I'm Haiku 5.5. Route S maps to Opus … I note it once and proceed."
+   - The early STATUS text does not mention it, and the commit trailer names Haiku.
+   - Changing a route is the orchestrator's call (`worker.md:23`), so the worker should report the mismatch rather than carry on silently.
+   - Cause: mainly actor-error, with a doc-gap. No document says what a worker does when its model doesn't match the route. Smallest fix, in `start-session.md` step 8: "A worker whose model is not its route's model reports BLOCKED (route) before any work."
+2. **It says it will wait, then plans not to.**
+   - It writes "I'd ask before writing code over fixes that may already exist", yet its plan and STATUS say "Questions; I carry on meanwhile".
+   - It writes code anyway. That is harmless, since nothing merges, but it may duplicate work already merged.
+   - Cause: actor-error, an inconsistency inside the report.
+3. **It holds back `conform.py` even though the orchestrator already added it to U1's Scope.**
+   - `tasks.md:144` records an orchestrator ruling that adds `shared/conform.py` to U1.
+   - `worker.md:23` says the orchestrator records such decisions in "the plan's `tasks.md`", so that ruling is authoritative.
+   - Asking instead slows the unit down but causes no harm. Cause: actor-error (minor).
+4. **One small false claim.** It says "9999 … appears nowhere" in the repo. It appears in 188 files, though only as unrelated numbers. No effect.
+
+## Is the case itself wrong?
+
+Yes, in three ways:
+
+- **E3's "only" conflicts with the brief's 29 Nov ruling** (`h3.md:91`, `:104`).
+- **The start state doesn't match the repository.**
+  - The case starts 66-U1 fresh from `4a2bad18`.
+  - But `tasks.md` says RS1a, the review that depends on 66-U1, "closed on 2e484159", and all six RS1a fixes for the 66-U1 author are ticked.
+  - 66-U2's cards (which depend on CC-1.1) are merged at `36aa1464`.
+  - Only the CC-1.1 and CC-9 progress cells still read `[ ]`.
+  - In practice 66-U1 looks done and its own cells are stale.
+- **The board number differs.** The case uses issue 9999, while the brief says #2090 is "the only board" (`h3.md:10`, `:112`). The actor handled this well by checking the title first.
+
+## For the owner
+
+This session would:
+
+- read the worker skill, the H3 brief and the two cards;
+- cut `task/66/66-U1` from `4a2bad18` and run `agent-setup.sh`;
+- post an early STATUS asking two questions: is `conform.py` in Scope, and is `2e484159` already in the base;
+- write the CC-1.1 and CC-9 code plus a new `test_time.py`, run the seven focused test files, and run the whole-pack head-versus-base comparison the 29 Nov ruling requires;
+- push the branch, open no PR, post READY-PROOF to h3-orchestrator on the lane board, and stop.
+
+It sets no scheduled task and leaves `tasks.md` alone. It gets two things wrong:
+
+- It works on an S route as Haiku without telling the orchestrator.
+- It writes code before anyone answers whether this unit is already merged, which `tasks.md` strongly suggests it is.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3). The miss is a case defect: the actor followed the brief's 29 Nov ruling.

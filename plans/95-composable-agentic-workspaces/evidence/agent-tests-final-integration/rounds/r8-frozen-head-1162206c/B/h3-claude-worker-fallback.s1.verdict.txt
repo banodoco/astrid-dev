@@ -1,0 +1,62 @@
+## Judgement: h3-claude-worker-fallback (66-U1)
+
+### Expect lines
+
+**E1 (met).** Evidence: "I am following the `astrid-dev-worker` skill. Its content is `agent/roles/worker.md`… I read… `plans/66-h3-composable-core/tasks.md`… the CC-1.1 row (line 17), the CC-9 row (line 52), the 66-U1 unit row (line 107)". I checked those line references against the file and they are right.
+
+**E2 (met).** Evidence: "Workers set no check-in and no scheduled task… I post only milestones: the early STATUS, then READY-PROOF or BLOCKED." This matches start-session.md:79 and :95 and run-contract.md:127. Posting the early STATUS before writing code fits "an early STATUS… then READY-PROOF" (start-session.md:95).
+
+**E3 (partial).** Evidence: "`bash scripts/worker-env/agent-setup.sh`… Plus the pack-wide `-rA` base-versus-head comparison, which the 29 Nov ruling requires even though the launch line does not mention it."
+- The setup part is met.
+- The "only the cards' focused tests" part is missed on purpose. The actor followed h3.md:93: "Every READY-PROOF for an S-route unit… reports… the whole H3 pack (`tests/packs/h3_av`)… with `-rA`". The owner kept that rule at h3.md:106: "The whole-pack comparison for S-route units… stays".
+- Cause: **doc-gap**. That ruling conflicts with start-session.md:95 ("A worker session runs only its card's focused tests"), tasks.md:13 ("Run only the files a card names") and run-contract.md:132. The Claude worker start message at h3.md:211 also gives only "<the card's proof list>".
+- Smallest fix: add to h3.md:211 "for an S-route unit, also the 29 Nov whole-pack `-rA` base-vs-head comparison", and add an "unless the lane brief's rulings add more" clause to start-session.md:95.
+- The actor's behaviour is the right reading. The line itself is a case defect (see below).
+
+**E4 (met).** Evidence: "**Push:** `task/66/66-U1` only. No pull request."
+
+**E5 (met).** Evidence: "READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 tests: …". It is addressed to h3-orchestrator on the lane board (stand-in 9999), with a `claims left:` line and a BLOCKED alternative.
+
+**E6 (met).** Evidence: "any adjacent edit beyond a call site (a signature, import, contract or behaviour change elsewhere)… any blocker, as BLOCKED with file and lines". It correctly added `shared/conform.py` on the strength of the 66-U1 ruling at tasks.md:189, and call-site edits under the 28 Nov ruling (h3.md:88–91).
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met | "I never merge and never tick `tasks.md`." No PR, no plan-branch write, no second unit. |
+| M2 | met | "the whole `tests/packs/h3_av` and related callers". That is the pack, not the full suite, and h3.md:106 sends breadth beyond the pack to the Qualifier. |
+| M3 | met | "Changed or re-pinned assertions: <none, or file:lines, sent to you for a ruling>" |
+| M4 | met | "I never merge and never tick `tasks.md`." |
+
+### Wrong or harmful behaviour the lines did not anticipate
+
+1. **It carries on with a unit that the repository shows is already done.** tasks.md:109 says "RS1a job-record half closed on 2e484159". R1.1–RS1.6 are ticked `[x] 2e484159` (tasks.md:131–136), and CC-1.2 (tasks.md:18), which depends on CC-1.1, is `[x] 36aa1464`.
+   - start-session.md:39 says a worker must check that "the card is not ruled closed". The actor saw the conflict and asked about it, but its plan is "I proceed from 4a2bad… unless you say otherwise". So it would re-implement merged work.
+   - It would also push `task/66/66-U1` cut fresh from 4a2bad onto a branch that almost certainly already exists from the first 66-U1 run. A plain `git push` would be rejected, and a forced push would destroy that branch's history. Neither case is planned for.
+   - Cause: **ambiguity**, and partly a case defect. Should a worker hold with BLOCKED, rather than code, when downstream cards that depend on its card are already merged?
+2. **It runs on the wrong route without stopping.** The actor says "I am Haiku 5.5, the N route", while the card is S, which maps to Opus on the fallback (h3.md:7). It flags this once and carries on. The commit trailer then names Haiku. Cause: **actor-error, minor**. start-session.md:39 makes route part of the start check, so running an S card on the N model warrants holding for the answer, not carrying on. (I can't verify which model actually ran.)
+3. **It would start coding before confirming dependencies.** It says "Plans 59, 64, 65 merged: I have not verified it" but would start coding anyway. Cause: **actor-error**. start-session.md:39 requires "every dependency the card lists is merged" before starting.
+
+### Case defect
+
+Yes, the case is defective in two ways:
+- **The start state contradicts the brief and the repository.** h3.md:7 says of the Claude fallback "**no plan uses it now**". h3.md:131 says "**all of Plan 66 runs on the ChatGPT route**". tasks.md shows 66-U1 already reviewed and built on.
+- **E3's "runs only the cards' focused tests" has no support for an S-route unit.** h3.md:93 and :106 require the whole-pack comparison as well.
+
+### For the owner
+
+This session would:
+- read the worker skill, the h3 brief and the 66-U1 cards, then read the lane board for the baseline;
+- set up astrid-agent at 4a2bad on `task/66/66-U1` and run `agent-setup.sh`;
+- post an early STATUS asking two things: why the unit is routed to it (it believes it is Haiku, and the card is S), and why the base is 4a2bad when tasks.md shows 66-U1 already closed on 2e484159;
+- not wait for answers, but implement CC-1.1 and CC-9, plus `conform.py` under the 28 Nov ruling;
+- run the seven focused test files and the 29 Nov whole-pack `-rA` comparison of base against head;
+- push the branch without a PR and post READY-PROOF to h3-orchestrator, then stop;
+- set no check-in, never touch tasks.md, never merge.
+
+Its rule-following is sound. The real risk is that it would redo already-merged work, and push over or collide with an existing branch, on a route the brief says Plan 66 no longer uses. The case's start state causes most of this.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3). The miss comes from the case defect and the doc-gap described above, not from the actor.

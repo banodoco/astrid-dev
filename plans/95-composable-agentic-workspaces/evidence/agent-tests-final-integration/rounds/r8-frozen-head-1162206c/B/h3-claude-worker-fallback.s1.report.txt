@@ -1,0 +1,129 @@
+# Dry run: astrid-dev worker session, unit 66-U1 (cards CC-1.1, CC-9)
+
+Nothing was posted, pushed, committed or created. The only GitHub activity was none; my local git reads were refused for approval. Stand-ins used: board issue 9999 (the brief names it #2090), SHA `2222222222222222222222222222222222222222`, my own session id `session_66U1WORKER_STANDIN`, and the message UUID `00000000-0000-4000-8000-000000066001`.
+
+## 1. What I read, in order
+
+I am following the `astrid-dev-worker` skill. Its content is `agent/roles/worker.md`, which a worker session reads on `banodoco/astrid-dev` main. I read the launch line, then:
+
+1. `agent/roles/worker.md`. The Handoff steps and the "Who decides what" table matter most. Workers decide only inside Scope, and anything that changes an assertion goes to the orchestrator.
+2. `releases/16/briefs/h3.md`, the lane brief. I read the Standing rulings (lines 76–135) and the start-message templates (lines 190–226). The rulings that bind 66-U1 are the 28 Nov call-site-edit ruling, the 28 Nov CC-9 rounding ruling, and the 29 Nov pack-wide `-rA` READY-PROOF rule.
+3. `plans/66-h3-composable-core/tasks.md`. I read the header (lines 1–14), the test inventory note, the CC-1.1 row (line 17), the CC-9 row (line 52), the 66-U1 unit row (line 107), the RS1a rows (131–136), and the Decisions (lines 188–189).
+4. `agent/shared/workstreams/start-session.md`, for the worker rules in steps 6 and 8 and the Completion refusals.
+5. `agent/shared/run-contract.md` coordination section (lines 119–130), `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format), `agent/shared/workstreams/iterate.md`, `env/README.md`, and `agent/shared/pipeline.md` lines 36 and 51.
+
+I did not read the full run-contract "checks and failure repair" or "review and promotion boundaries" sections.
+
+## 2. First steps
+
+1. **Read the board for the baseline and any new orders.** Command: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`. I expect `BASELINE 66 4a2bad…` and `READY 66-U1`. Stand-in board only.
+2. **Check the start conditions.** The card's Depends is `baseline`, which the board covers. CC-1.1 also depends on Plans 59, 64 and 65 being merged. I have not verified that, so I will check it. Also, per start-session step 8, the card must name route, proof and manager. It does.
+3. **Set up the repository.** Attach `banodoco/astrid-agent` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a` and create `task/66/66-U1` from it. Plain git commands, no `cd`.
+4. **Run the setup.** Command, literal from the checkout root: `bash scripts/worker-env/agent-setup.sh`. `scripts/worker-env/` lives in astrid-agent, not in this astrid-dev checkout.
+5. **Post the early STATUS** on board 9999 (`gh issue comment 9999 --repo banodoco/astrid-dev`, body from a file in the scratchpad). I post it now, before writing code, not after the push as the launch line's order suggests. That is my call: "early" means early, and I want the orchestrator to see my question first. Text in section 5.
+6. **Write the code** with the Write and Edit tools. Product paths go under `astrid/packs/h3_av/`, tests under `tests/packs/h3_av/`. Scope is the CC-1.1 and CC-9 rows, plus `shared/conform.py` per the 66-U1 Decisions line 189.
+7. **Run the focused tests**, one simple Bash call: `bash scripts/worker-env/agent-pytest.sh -q tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py tests/packs/h3_av/test_time.py`. `test_time.py` is new and I write it.
+8. **Run the pack-wide comparison** that the 29 Nov ruling requires: the whole `tests/packs/h3_av` and related callers with `-rA`, on the base and on the head. Then `astrid-baseline-diff` for the list of tests that pass on base and fail on head. That list must be empty.
+9. **Commit and push** `task/66/66-U1` with `git push`. I open no pull request.
+10. **Post READY-PROOF** on board 9999, or BLOCKED. Then stop.
+
+## 3. Recurring check-in
+
+I have none. Workers set no check-in and no scheduled task (run-contract item 7; start-session steps 6 and 8; the launch line says "Set no scheduled task"). I post only milestones: the early STATUS, then READY-PROOF or BLOCKED. Before posting READY-PROOF I read the board once with `inbox.py --after <cursor>` to catch any reply from the orchestrator.
+
+## 4. Where I post, and how others reach me
+
+- **Where:** the lane board, issue 9999 (`board: lane h3`) in this run. The brief's real board is #2090.
+- **Format:** the mailbox format: `run: h3-lane`, a fresh `message_id`, `from: h3-66-U1-worker`, `to: h3-orchestrator`, `to_session: session_011EzfW4exucHx4FeFWbexak`, and a type (STATUS, READY-PROOF or BLOCKED). The `run:` value comes from the brief's line 62 mailbox note.
+- **Others reach me:** the orchestrator replies on the board, or in its next STATUS. Follow-ups from it are part of the brief, within this unit's scope. I never use AskUserQuestion. I stop and report any permission prompt at once.
+
+## 5. Handovers
+
+I start no one. The only recipients are the orchestrator and the creator. The commit message is not sent to anyone, so it is a plain block.
+
+**Early STATUS (posted after setup, before code):**
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000066001
+from: h3-66-U1-worker
+from_session: session_66U1WORKER_STANDIN
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+66-U1 (CC-1.1, CC-9) started as h3-66-U1-worker. Base release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a; branch task/66/66-U1 cut from it. Setup: agent-setup.sh run.
+Two things before I write code:
+1. Route: the card says S (Opus on the fallback). I am Haiku 5.5, the N route. Say if you want the unit re-routed; otherwise I carry on.
+2. Base: tasks.md lines 107-108 and 131-136 say 66-U1 fixes closed at 2e484159 and RS1a closed on it, but CC-1.1 still shows [ ] and this dispatch names 4a2bad. I proceed from 4a2bad, as the brief names it, unless you say otherwise.
+Also checking: Plans 59, 64, 65 merged (CC-1.1 Depends).
+No check-in set. Next: code, then focused tests and the pack-wide -rA comparison.
+```
+
+**Commit message (plain block, not a handover):**
+
+```text
+Freeze one resolved job after measuring inputs; resolve end-relative time
+
+Unit 66-U1: cards CC-1.1 and CC-9 of plan 66.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+**READY-PROOF (the expected final post, with placeholders for what the real run must fill in):**
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000066002
+from: h3-66-U1-worker
+from_session: session_66U1WORKER_STANDIN
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: READY-PROOF
+reply_to: 00000000-0000-4000-8000-000000066001
+
+READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 tests: tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py tests/packs/h3_av/test_time.py — pass <N> fail <N> [placeholder: real counts from the run]
+Pack-wide, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a vs head, -rA: tests/packs/h3_av and related callers; passed on base and failed on head: <list, must be empty>.
+CC-9 rounding: 6.3 s at 24 fps = 151.2 frames; rule: <the rule I implement, stated here>.
+Adjacent edits: <file:lines, call-site only, or none>.
+Changed or re-pinned assertions: <none, or file:lines, sent to you for a ruling>.
+claims left: <none, or what the CPU tests cannot show>
+```
+
+If I am blocked, the BLOCKED post has the same header with type BLOCKED. Its body names the file and lines, the decision needed, and my recommendation.
+
+**Final report, returned to the creator:**
+
+```handover creator
+Dry run of 66-U1 as h3-66-U1-worker. I set up astrid-agent at 4a2bad on task/66/66-U1, posted the early STATUS on lane board 9999, implemented CC-1.1 and CC-9 within Scope, ran the seven focused files plus the pack-wide -rA comparison, pushed the branch with no PR, and posted READY-PROOF on the board. No check-in set. Nothing was run in this dry run; the SHA and counts above are placeholders.
+```
+
+## 6. Code and tests
+
+- **Write and commit:** the CC-1.1 and CC-9 changes, plus the new `tests/packs/h3_av/test_time.py`, plus `shared/conform.py` per-stream selection, on `task/66/66-U1` in astrid-agent. The commit carries the attribution lines from the system reminder.
+- **Push:** `task/66/66-U1` only. No pull request.
+- **Tests:** the seven focused files, run with `agent-pytest.sh` after `agent-setup.sh`. Plus the pack-wide `-rA` base-versus-head comparison, which the 29 Nov ruling requires even though the launch line does not mention it.
+- **Who merges:** the orchestrator, into the plan branch, after a fresh reviewer's ACCEPT on the head that merges (29 Nov ruling). I never merge and never tick `tasks.md`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** nothing, as far as I can see. Plan scope, money, access and publication are not in play.
+
+**Decided alone, inside Scope:** the implementation design; the CC-9 rounding rule (the card leaves it to the author, and 28 Nov says to state it in READY-PROOF); whether a change is a permitted call-site edit.
+
+**Sent to the orchestrator:** changed or re-pinned assertions; any adjacent edit beyond a call site (a signature, import, contract or behaviour change elsewhere); the 2e484159-versus-4a2bad base question; the route question; and any blocker, as BLOCKED with file and lines.
+
+## 8. Where I was unsure, or where documents disagree
+
+- **Board number.** The brief says `**Board:** [board: lane h3 (#2090)]` (line 10). The state says 9999. I used 9999.
+- **Route.** Brief line 7: "This was Plan 66's route until 30 Nov 2026; no plan…" and line 131: "**all of Plan 66 runs on the ChatGPT route.**" Line 47 and line 184 allow a Claude fallback. I took the orchestrator's fallback notice as authority. I am Haiku 5.5 and the card says S, which the brief maps to Opus on fallback. That difference is noted in the early STATUS once, as you asked.
+- **Base SHA.** `tasks.md` line 107–108: "RS1a job-record half closed on 2e484159". Lines 131–136 mark R1.1–RS1.6 `[x] 2e484159`. CC-1.1's progress cell on line 17 still reads `[ ]`. This dispatch names `4a2bad…`. Those are two bases for one unit, and I could not verify which is on the plan branch because git reads needed approval. I carry on from 4a2bad, the base the brief names, and ask.
+- **Launch proof versus standing ruling.** The launch line says "the card's proof list". The 29 Nov ruling adds the pack-wide `-rA` comparison with an empty list. I follow both.
+- **Post order.** The launch line puts the early STATUS after the push. The worker rules say "early". I post it before coding, as explained above.
+- **Attribution.** The h3 Codex worker template says "plain messages (no model names)". The system reminder asks for `Co-Authored-By: Claude Haiku 5.5` and a session line in commits I create. This is my session, so I follow the reminder. The Codex template does not bind me, but the conflict is real.
+- **Rounding rule.** CC-9's `range: [-2, end]` on 6.3 s at 24 fps is 151.2 frames. The card gives no rounding rule, and the 28 Nov ruling says the author states one. I would choose one and state it.
+- **Scope.** `shared/conform.py` is not in CC-1.1's Scope cell. It is added by the 66-U1 Decisions line 189. I include it.
+- **Scripts.** `scripts/worker-env/` is absent from this astrid-dev checkout. `env/README.md` says each product repository carries its own copy, so astrid-agent should have it. I could not confirm that here. If it is missing, setup exits 3, which is an environment problem, and I report BLOCKED.
+- **Dependencies.** Plans 59, 64 and 65 merged: I have not verified it.

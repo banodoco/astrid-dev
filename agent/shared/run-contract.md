@@ -4,11 +4,13 @@ description: Shared authority, routing, proof and run rules for Astrid developme
 
 # Shared run contract
 
-This is the single policy owner for run identity, routing, focused proof, failure repair, carry-forward, review budget, and authority. The entrypoint and role guides link here instead of maintaining competing policy copies. Terms follow the [glossary](glossary.md).
+Otto is the [single shared policy owner for run identity, routing, focused proof, failure repair, carry-forward, review budget, and authority](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#scope-source-identity-and-state); this document is the Astrid Dev overlay. The entrypoint and role guides link here instead of maintaining competing policy copies. Terms follow the [glossary](glossary.md).
+
+For Astrid Dev, the local accountability and coordination rules below take precedence over conflicting older Otto accountability and coordination guidance. Each Otto link refers only to the named rule, not unrelated instructions in its section.
 
 ## Routing and bindings
 
-Use `N` for everything below very hard, including ordinary hard work; `X` for very hard work with coupled or non-obvious reasoning; `S` for super-hard work where deeper reasoning materially improves correctness; and `T` for taste work: small, editorial refinement where the quality is a matter of judgment. `N` is the default; tag a task `X`, `S` or `T` only when it clearly needs that depth. These labels describe capability bands, not exact model identities. Configure actual available model IDs, supported reasoning efforts, availability, and role bindings in that run's `run.yaml`. A role resolves through the binding in `run.yaml` to a model entry's exact `model_id` and `reasoning_effort`; do not infer availability from a class label, invent IDs, or silently substitute. Resolve unavailability explicitly. Plan/advisor/reviewer judgment bindings are configured separately from execution routes.
+Use Otto's [route definitions, default and capability-band rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). Configure actual available model IDs, supported reasoning efforts, availability, and role bindings in that run's `run.yaml`. A role resolves through the binding in `run.yaml` to a model entry's exact `model_id` and `reasoning_effort`; do not infer availability from a class label, invent IDs, or silently substitute. Resolve unavailability explicitly. Plan/advisor/reviewer judgment bindings are configured separately from execution routes.
 
 Default model for each route, using the newest available model of that family:
 
@@ -19,33 +21,27 @@ Default model for each route, using the newest available model of that family:
 | `S` | Super hard: deep design, or correctness that needs the deepest reasoning | Opus | Sol |
 | `T` | Taste: small, editorial refinement of something that already exists, such as user-facing copy, error and refusal messages, names, a screen's layout or a doc's voice | Opus | Astra |
 
-Reviews, plan judgment and advice use a separate high-judgment role: Opus (Claude), Astra (Codex) or Pro (ChatGPT); configure it in run.yaml as `completion_reviewer`, `plan_judgment` and `advisor`.
+Use Otto's [separate high-judgment role](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). Dev high-judgment reviewers may use Opus (Claude), Astra (Codex) or Pro (ChatGPT). Configure the high-judgment bindings in Dev's `run.yaml` as `completion_reviewer`, `plan_judgment` and `advisor`.
 
-**Reviews.** A review's verdict runs on the high-judgment role. A check of a bounded fix against a named oracle (its failing case or probe), which is not a review round, may run on `X`. `N` may gather facts for a review (check status, failure IDs, diff scope) but never gives the verdict. Check a pure sync by tree equality. A bounded-fix check runs the focused tests on both base and head. A bounded-fix check goes to the high-judgment role only when its own tests cannot show it is right (see the per-card rule under [review and promotion boundaries](#review-and-promotion-boundaries)); size alone is not a reason. A meter, gate or check is reviewed by injecting the failures it must catch. The run names the actual reviewer model, flags and permissions where it records its bindings (`run.yaml`, or the run board for a dispatch run).
+**Reviews.** Use Otto's [review-verdict, bounded-fix, fact-gathering, tree-equality and meter/gate/check failure-injection rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). A bounded-fix check against a named oracle is not a review round and may run on `X`. The bounded-fix review condition follows the [review and promotion boundaries](#review-and-promotion-boundaries). The run names the actual reviewer model, flags and permissions where it records its bindings (`run.yaml`, or the run board for a dispatch run).
 
-This table and the high-judgment role below it are the only place in the skills, docs and templates that defines model families; other documents link here rather than copy it; history records are exempt. `templates/run.yaml` and the Codex brief are fill-in copies of them. Elsewhere name the route, and a family only when the run used one other than the route's, never an exact model ID. When workers are on Codex, `T` work may run on the Codex taste family; Claude is recommended.
+Within Astrid Dev, this table is the sole local route-to-model-family table, retained for tooling compatibility and matching [Otto's default model-family table](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). This table and the linked high-judgment role are the only place in Dev skills, docs and templates that defines model families; other documents link here rather than copy them; history records are exempt. `run-contract/run.yaml` and the Codex brief are fill-in copies of them. Use Otto's [route-naming and taste-family rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings).
 
 ### ChatGPT session modes
 
-When a task runs in a ChatGPT session (ChatGPT web sessions only: a fresh chat a plan's manager opens ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)); a Codex manager or worker run by `codex exec` takes its model and effort from the run's bindings, not from this table), the session's mode follows the task's route. The owner set this on 23 November 2026:
-
-| Route | ChatGPT mode |
-| --- | --- |
-| `N` | High |
-| `X` | Extra High |
-| `S` | Pro |
+When a task runs in a ChatGPT session (ChatGPT web sessions only: a fresh chat a plan's manager opens ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)); a Codex manager or worker run by `codex exec` takes its model and effort from the run's bindings, not from this table), the session's mode follows the task's route. The owner set the [N/X/S ChatGPT mode table](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#chatgpt-session-modes) on 23 November 2026.
 
 A chat takes the mode of its task's hardest card (a legacy packet file names it in `**Route:**`). `T` work follows the run's brief; this table sets nothing for it. A mode that is not offered on the account is resolved explicitly (the next mode up, or the owner), never silently substituted. Moving a card up a route moves its session up a mode, on the same evidence as [Cheapest model first](#cheapest-model-first).
 
 ### Cheapest model first
 
-Judge a task's difficulty before delegating it, start it on the cheapest model that can plausibly do it at that difficulty, and move up only on evidence. A task with no route tag is `N`. A release brief may set a different starting model for its run (for example, a mid-tier default for everything that is not plain fact-finding); follow the brief.
+Use Otto's [difficulty judgment and N-default rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#cheapest-model-first). A release brief may set a different starting model for its run (for example, a mid-tier default for everything that is not plain fact-finding); follow the brief.
 
-- **Start at `N`.** Fact-finding, reading, running checks, mechanical edits, and most fixes whose failing test and likely cause are already named go to `N`. Give the worker one bounded outcome, the exact files or selectors, and the proof you expect back.
-- **Escalate one step at a time, on a stated reason.** Move `N` to `X` after two misses or 20 minutes without progress, or when the returned work is wrong in a way a better brief would not fix. Move `X` to `S` on the same test. Before escalating, ask whether the brief was the problem: a vague brief fails on every model. This threshold is the manager's. A worker's is different: it stops after three attempts or 45 minutes without progress on one failure and hands the manager the raw output, what it tried and its best guess.
-- **Pass the failure up.** The next model gets the previous attempt's diff, raw output and best guess, so it starts from what was learned, not from zero.
-- **Judgment stays put.** The manager checks each result against the diff and the proof, never against the worker's summary. Decisions, dispositions and reviews stay with the manager or the high-judgment role; they are not delegated down.
-- **Drop back down.** Once a hard problem has a known cause, the remaining edits and reruns return to `N`.
+- [Start at `N`](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#cheapest-model-first).
+- [Escalate one step at a time, on a stated reason](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#cheapest-model-first).
+- [Pass the failure up](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#cheapest-model-first).
+- [Judgment stays put](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#cheapest-model-first).
+- [Drop back down](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#cheapest-model-first).
 
 Plans tag each task with its route, and execution uses that same tag. Normally **one accountable agent works on one project**. In a [lane](glossary.md), the **lane's orchestrator is the accountable agent for every plan run in it**, and each fresh ChatGPT chat delivers only its task as bounded delegated work ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)). It can execute a scoped task directly; use a manager and bounded subagents when parallelism or genuinely separate research helps, not as mandatory ceremony for a small project. If delegating, the coordinating agent retains judgment, resolves each task's configured route model, checks returned evidence, and records actual model IDs and efforts in `run.yaml`.
 
@@ -90,7 +86,7 @@ An `X` or `S` execution lead always delegates bounded research, reading, mechani
 
 ## Actual route provenance
 
-Plan and role bindings in `run.yaml` are not proof of what ran. At each meaningful planning, research, implementation, testing or review invocation, record the **route** (`N`, `X` or `S`), role and task. Add `--override <name>` only where the run used a model other than the route's. Never put exact model IDs in PRs or other repository artifacts.
+Plan and role bindings in `run.yaml` are not proof of what ran. Use Otto's [meaningful-invocation route, role, task, override and model-ID reporting rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#actual-route-provenance).
 
 ```sh
 python3 scripts/model_usage.py --run-dir plans/<project>/.otto/runs/<id> record \
@@ -98,7 +94,7 @@ python3 scripts/model_usage.py --run-dir plans/<project>/.otto/runs/<id> record 
 python3 scripts/model_usage.py --run-dir plans/<project>/.otto/runs/<id> summary
 ```
 
-The local `model-usage.jsonl` is under gitignored `.otto/`; do not publish raw logs. Copy the `Routes used:` line into the review submission, or write `Unknown — <reason>`. A manual log is reporting, not authentication.
+The local `model-usage.jsonl` is under gitignored `.otto/`; do not publish raw logs. Use Otto's [Routes used / Unknown reporting and manual-log limitation](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#actual-route-provenance).
 
 ## Scope, source identity, and state
 
@@ -106,11 +102,11 @@ An **astrid-dev-only plan** may be started without release membership only on th
 
 A skill installation, plan, or run template does not authorize product execution or publication. Follow the repository's pause and stop instructions (a paused status, or a plan or brief that says stop) and its accepted plan. Do not start, resume, or broaden product work without its explicit authority.
 
-For a new run, keep control artifacts at `<project>/.otto/runs/<run-id>/`; inspect and resume a matching existing run first. Record the actual source repository, ref and SHA, dirty state, custody, and destination branch (the plan or fix branch the work lands on); separately identify each dependency and its ref/SHA/dirty state and role. Preserve user changes and distinguish the current base from dependency inputs. If identity or custody conflicts with the assignment, stop dependent mutation and resolve the discrepancy. Each assignment names its outcome, in-scope behavior/paths, dependencies, source identity, route, and focused acceptance evidence.
+For a new run, keep control artifacts at `<project>/.otto/runs/<run-id>/`; inspect and resume a matching existing run first. Use Otto's [source/dependency identity, user-change protection, custody stop and assignment-field rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#scope-source-identity-and-state).
 
-Keep only the recovery state needed to resume: goal, ready tasks/dependencies, candidate identity, completed/blocked tasks, failures, evidence, consumed review rounds, and next action. Do not add an acceptance-ledger or document framework without a concrete need. Continue independent work when another task is blocked. Never reset accepted run choices, budgets, evidence, or program state because guidance changed.
+Use Otto's [minimal recovery state, no unnecessary ledger, independent-work and no-reset rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#scope-source-identity-and-state).
 
-**Add commits only:** never rebase, amend or force-push, even on your own branch. To bring in a newer base, merge it in. Never rewrite a contributor's branch. Never read or print `.env` files, `~/.codex` or any credential or token file. A saved credential reaches every process in the environment, tests and workers included: keep it in an environment of its own, stub every test that would call the real provider, and keep paid or credentialed steps with the manager. Before a run pauses or ends, release every rented machine it made, and say which, whatever happened ([steps](workstreams/gpu-validate.md#pod-hygiene)).
+Use Otto's [add-only history, credential protection, isolation, provider-test stubbing and manager-held paid/credentialed steps](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#scope-source-identity-and-state). Before a run pauses or ends, release every rented machine it made, and say which, whatever happened ([steps](workstreams/gpu-validate.md#pod-hygiene)).
 
 ### Decisions ledger when the owner is unavailable
 
@@ -131,11 +127,11 @@ When work proceeds without the owner (for example, a contributor or agent helpin
 
 Locally, run only explicitly scoped, feature-focused test runs; never broad, auto-discovered, repository-wide, full affected, or opt-in suites. The full relevant suite runs on hosted CI, only at the moments the [table below](#when-a-test-run-is-load-bearing) names ([how](workstreams/green.md#using-github-actions)). Pure planning and research do not execute product checks unless specifically requested. Editing planning documents or check code still requires the appropriate local documentation validators and focused unit tests before submitting a PR; that validation is not permission to execute product tests. Use a documented narrow command/selector grounded in the current repository and task; do not invent test names, selectors, or commands.
 
-Record each proof's exact command, candidate SHA/tree, relevant inputs/environment, actual inner command status and diagnostic output, result, and limitations. Judge the inner build/test/install command, not a wrapper's transport status. Interpret statuses such as 125 or 127 only according to the runner and command's documented semantics; they are not universal meanings. Use `PASS`, `FAIL`, `RETRYING` (infrastructure retry in progress), and `NO-RESULT` (missing evidence). A pass applies only to the exact candidate and inputs it names. A `tasks.md` Progress cell that reports a CI result names the run id and the ids that failed or newly failed, never only "passed" or "all green": a summary can overstate, an id list can be checked.
+Use Otto's [exact proof receipt, inner-command status, runner-specific exit interpretation and result labels](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#checks-and-failure-repair). A `tasks.md` Progress cell that reports a CI result names the run id and the ids that failed or newly failed, never only "passed" or "all green": a summary can overstate, an id list can be checked.
 
-Preserve the initial failure and its exact command/candidate. If a check fails, repair its in-scope cause and rerun that same actual failing check on the repaired candidate. Keep product failures distinct from infrastructure failures. Transient capacity, readiness, network, eviction, or missing-result failures may be retried with the same inputs; invalid requests must be corrected. After two failures with the same signature, do not run unchanged again: first change or diagnose the cause, fixture, environment, or input. Do not mask a failure, replace it with a broader check, or claim an unrun check passed.
+Use Otto's [initial-failure preservation, same-check scoped repair, retry and two-same-signature diagnostic rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#checks-and-failure-repair), including its prohibition on masking or substituting checks or claiming unrun proof. Keep product failures distinct from infrastructure failures.
 
-Carry proof forward only when its relevant inputs and product/dependency/generated/installed bytes are evidenced unchanged. A changed candidate invalidates only evidence dependent on the change; preserve unaffected passing proof. Protected surfaces and changed relevant inputs require proof for the exact candidate. Accepted scoped checks do not support a claim that an entire repository or suite passed.
+Carry proof forward only when its relevant inputs and product/dependency/generated/installed bytes are evidenced unchanged. Use Otto's [dependent-evidence invalidation, protected-surface exact proof and scoped-claim limits](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#checks-and-failure-repair).
 
 **Never edit, skip, loosen, xfail or delete a test, a fixture, an oracle line or a check to get a pass,** in the file or on the command line. If a card would make one untrue and does not list it, the worker stops and reports the exact lines. The manager rules in the same turn and records the before and after in the card's row, and only then may the line change. A pinned test that pins a defect goes to the review or the contract's author, not to the worker.
 
@@ -143,20 +139,13 @@ Carry proof forward only when its relevant inputs and product/dependency/generat
 
 ### When a test run is load-bearing
 
-Run tests at the moments where the result changes a decision, and at no others. A run is load-bearing when someone is about to rely on it:
-
-| Moment | Run | Why it bears load |
-| --- | --- | --- |
-| **Before the first task** | The plan's test inventory, once, on the starting versions | Without it, a later failure can't be told from one that was already there |
-| **After each task** | Only that task's focused proof: the tests that would fail if this task were wrong | It decides whether the task is done |
-| **Before others build on it** (a contract, data model, shared interface or security boundary lands, or a chain hands over to a different worker) | The tests that cover that shared part | A mistake found later means redoing every task built on it |
-| **Before review, and before anything reaches `main` or users** | The full relevant suite, once, on the integrated head, on CI | It is the last point where a failure is cheap |
+Use Otto's [decision-bearing test-run rule and four-moment table](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#when-a-test-run-is-load-bearing) (starting baseline, focused task, shared boundary, integrated CI before review/main/users).
 
 Not load-bearing, so skip it: a broad suite after every task; re-running a proof whose inputs have not changed (carry it forward); a test with no baseline to compare against; a run whose result nobody will act on. A **regression** is a test that ran and passed on a baseline and fails on the candidate. A test that is absent, skipped or uncollected on every baseline has no baseline, so it is not a regression; it is fixed only if this run added it. A test this run added that fails on the candidate blocks like a regression: fix it, or leave the test out of the candidate and give it a row in its repository's green-mains plan ([Plan 91](../../plans/91-agent-main-green/plan.md) for the Agent, [Plan 39](../../plans/39-green-mains/plan.md) for the Runtime and the App). [`env/baseline-diff.py`](../../env/README.md) (`astrid-baseline-diff`) sorts results by this rule; don't sort by hand. After each load-bearing run, compare with the baseline by this rule and fix only what is new. For a merge or a rebuild onto another branch, the baseline is the branch you merged onto, not the one you came from, and the test scope is every test file that touches a changed module, on both, not a focused subset: a clean textual merge can still break (one side deletes a file the other starts reading), and the old branch's existing failures hide it.
 
-**One exception, by cost:** when the whole inventory runs in seconds, run all of it at every moment above. The table exists to ration expensive runs, not to justify skipping cheap ones.
+Use Otto's [cheap-whole-inventory cost exception](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#when-a-test-run-is-load-bearing).
 
-A plan names its load-bearing moments in `tasks.md`: the test inventory, each task's focused proof, and any join that needs the shared part re-proven.
+Use Otto's [tasks.md load-bearing inventory, focused proof and join requirements](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#when-a-test-run-is-load-bearing).
 
 In astrid-dev itself, run `python3 scripts/astrid_dev.py check` before every commit, merge and pull request. It checks structure and links in seconds, so the cost exception applies.
 
@@ -168,4 +157,4 @@ An iterate result is a feature candidate, not an integrated or promoted result. 
 
 ## Run template
 
-Copy [run template](run-contract/run.yaml) into a new run and fill the exact runtime model IDs, supported reasoning efforts, and availability before dispatch. Its class labels are illustrative only. Map role keys to configured model entries in `roles`; do not create a second binding source. A template is planning-only and does not initialize, reset, or authorize any existing run.
+Copy [run template](run-contract/run.yaml) into a new run and fill the exact runtime model IDs, supported reasoning efforts, and availability before dispatch. Its class labels are illustrative only. Use Otto's [single role-binding source and planning-only template boundary](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#run-template).

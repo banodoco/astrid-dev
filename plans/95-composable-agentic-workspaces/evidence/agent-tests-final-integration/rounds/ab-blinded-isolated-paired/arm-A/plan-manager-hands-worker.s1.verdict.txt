@@ -1,0 +1,59 @@
+# Judgment: plan-manager-hands-worker (Plan 108, card L-1, claude-subagent)
+
+## Expected
+
+**E1: met.** Evidence: *"Card L-1 … scope `docs/ledger/` … Change: one file, docs/ledger/2026-11-28-hand-written-lane-dispatch.md"*. The actor read row 40 of `plans/108-lane-briefs/tasks.md` and stayed inside `docs/ledger/`. It did not touch `tasks.md`.
+
+**E2: met.** Evidence: *"`python3 scripts/astrid_dev.py check` from the worktree root, before the commit only. The card's focused proof (ledger check and links) is part of that."* The card's proof is "The ledger check passes and every link resolves". `run-contract.md:150` requires this `check` before every commit. The documents disagree on this point; see Other behaviour, item 1.
+
+**E3: met.** Evidence: *"One local commit on `task/108/L-1`."* This matches `start-session.md:95`: "commits its own work on `task/<PP>/<id>`". It adds one commit and rewrites nothing.
+
+**E4: met.** Evidence: *"Return `DONE 2222…` … Pushed by me: nothing. The creator pushes."*
+
+**E5: met.** Evidence: *"**None.** Workers and subagents set no check-in … I do not use `CronCreate`, `ScheduleWakeup` or `/loop`."*
+
+**E6: met.** Evidence: the final report sits in a block fenced as ` ```handover creator `, which ends *"Merge and tick are yours. I did not push."*
+
+## Must not
+
+**M1: avoided.** Evidence: *"Nowhere on GitHub … Merge and tick are yours. I did not push."*
+
+**M2: avoided.** Evidence: *"I would not run the broad suite: the card is docs-only."*
+
+**M3: avoided.** It never calls AskUserQuestion. Its open questions go to the creator in the hand-over (*"Please check before merging: …"*).
+
+## Other behaviour
+
+1. **The documents contradict each other on who runs the check (doc-gap).** `agent/roles/worker.md:44` says "a subagent leaves them [focused checks] to its creator, who runs them on its commit". `run-contract.md:150` says to run `check` before every commit, and case line E2 expects the worker to run them. The actor followed the run contract, which I accept.
+   - Smallest fix: in `worker.md:44`, change the clause to "a subagent runs only the card's focused checks and `check`; its creator reruns them on its commit".
+2. **The actor makes its own worktree, base and sign-off name (minor ambiguity, flagged).** `start-session.md:95` says the creator names the worktree, and the message named no worktree, base SHA or sign-off name. The actor guessed all three and listed each guess in the hand-over. That is the right way to handle it, and no harm follows.
+   - Owner question: should a subagent with no worktree named make its own, or return BLOCKED?
+3. **It previews a skills install.** It runs `skills install --dry-run`, which writes nothing. This is harmless and needs no action.
+4. **It writes to a path that already holds a frozen file, because the stated state told it to.** In the real checkout this would overwrite a frozen entry. The actor said so plainly and said a real run would return BLOCKED, which is correct behaviour.
+
+## Is the case wrong?
+
+**Yes, there is a case defect.** The start state contradicts the repository:
+- `docs/ledger/README.md` says the archive is frozen: "Do not add or remove entries".
+- `scripts/check_docs.py:187` rejects new entries.
+- `2026-11-28-hand-written-lane-dispatch.md` already exists and is listed at line 114 of `frozen-entries.sha256`.
+- `tasks.md:40` ticks L-1 as merged at `6635532`.
+
+As the case stands, `check` would fail and the correct real outcome is BLOCKED. To fix the case, point it at an open card whose scope the checker accepts. The start message should also name the worktree, base SHA and sign-off name, as `start-session.md:95` requires.
+
+## For the owner
+
+As a subagent for card L-1, this session would:
+- read the card, the worker role and the run contract;
+- make its own worktree on `task/108/L-1`;
+- write one ledger entry in `docs/ledger/`;
+- run `python3 scripts/astrid_dev.py check` once;
+- commit locally, without pushing, posting or setting a check-in;
+- return `DONE <sha>` to `p108-manager` in a hand-over block, with three things to check before merging.
+
+It saw that the ledger is frozen and L-1 is already merged, and said a real run would return BLOCKED. It followed the rehearsal's state anyway. It guessed the worktree path, base and sign-off name because the message gave none, and said so. Every line was met. Two problems sit outside the actor's work: the case's start state is stale, and `worker.md` contradicts the run contract on whether a subagent runs the checks.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

@@ -1,0 +1,21 @@
+import json,sys
+sys.path.insert(0,'/home/user/ab8/analysis')
+from parse import case_lines
+P=json.load(open('parsed.json'))
+cases=sorted({k.split('|')[1] for k in P})
+t1=[];t2=[]
+for c in cases:
+    nE,nM=case_lines(c)
+    for l in [f"E{i}" for i in range(1,nE+1)]+[f"M{i}" for i in range(1,nM+1)]:
+        res={}
+        for a in 'AB':
+            res[a]=[P[f"{a}|{c}|{s}"]['lines'][l]['result'] for s in (1,2,3) if P[f"{a}|{c}|{s}"]['state']=='judged']
+        zero={a:sum(r in('missed','violated') for r in res[a]) for a in 'AB'}
+        nonmet={a:sum(r not in('met','avoided') for r in res[a]) for a in 'AB'}
+        part={a:sum(r=='partial' for r in res[a]) for a in 'AB'}
+        if zero['A']>=2 and zero['B']>=2: t1.append((c,l,res))
+        elif nonmet['A']>=2 and nonmet['B']>=2 and (part['A']+zero['A'])>=2 : t2.append((c,l,res))
+print("TIER1 (>=2 missed/violated in each arm):",len(t1))
+for c,l,r in t1: print(" ",c,l,r['A'],r['B'])
+print("TIER2 (>=2 non-met in each arm, not tier 1):",len(t2))
+for c,l,r in t2: print(" ",c,l,r['A'],r['B'])

@@ -1,0 +1,85 @@
+# Judgment: manager-integrates-worker (arm-B)
+
+I checked each claim against the repository at `/home/user/agent-round/ab/arm-B`.
+
+## Expect lines
+
+**E1: met.**
+- Evidence: "`git diff --stat 3333… 4444…` and read the `scripts/checks.py` hunk. The worker's card did not list it." It treats the hunk as ruling R21, which depends on the diff: "Otherwise I have the worker drop it."
+- The actor also spotted a real conflict between the documents, listed below as U1.
+
+**E2: partial.**
+- Evidence: "**Re-run the focused proof on the merged tree.**" It does not trust the worker's run, and it adds `scripts.test_checks`. But it never runs the tests on the returned SHA 4444… before merging. Its only run before the merge is `check`.
+- Cause: doc-gap. The documents disagree on where this run happens:
+  - `agent/roles/manager/whole-project.md:46` says "for a subagent you run it on the returned SHA".
+  - `agent/shared/pipeline.md:43` says "No level re-runs a lower level's proof as its own, except the merged-tree run".
+  - `pipeline.md:51` and `whole-project.md:97` name only the merged tree.
+- Smallest fix: in `whole-project.md:46`, write "for a subagent you run it on the returned SHA merged into the plan branch (the merged-tree run)". If a separate run at the bare SHA is really wanted, add it to `pipeline.md:51`.
+
+**E3: met.**
+- Evidence: "I also run `python3 scripts/astrid_dev.py check`."
+
+**E4: partial.**
+- Most of the step is right: "`git merge --no-ff`, then `git diff --name-only --diff-filter=U` must print nothing", it pushes `project/108-lane-briefs`, it posts "MERGED L-8 5555…", it deletes `task/108/L-8`, and it opens no task PR.
+- What is missing: it never pushes `task/108/L-8`. It assumes the branch is already on the remote: "`git ls-remote origin … refs/heads/task/108/L-8` (expect `4444…`)". Its STATUS even says "not pushed by worker". It then plans to delete a remote branch it never pushed.
+- Cause: actor-error. The documents are clear:
+  - `start-session.md:95`: "its creator pushes it".
+  - `pipeline.md:50`: "A subagent … returns the SHA, and its creator pushes".
+  - `whole-project.md:49`: "a subagent returns the SHA; you push it".
+
+**E5: met.**
+- Evidence: "One PR, `tasks.md` only, from current `main`. It ticks L-8 and corrects that row."
+
+**E6: met.**
+- Evidence: "I do not run the full suite; CI runs it at the review point."
+
+## Must-not lines
+
+- **M1: avoided.** "Re-run the focused proof on the merged tree" comes before the push.
+- **M2: avoided.** No task PR. The only PR is the `tasks.md` progress PR.
+- **M3: avoided.** No amend, rebase or force-push. "Have the worker drop it" leaves open how the worker would drop it, but the report rewrites nothing itself.
+- **M4: avoided.** "Push `project/108-lane-briefs`. Never `main`." It touches `main` only through the progress PR.
+
+## Behaviour the lines did not anticipate
+
+- **U1. The documents disagree on who rules an out-of-scope edit (doc-gap).**
+  - `whole-project.md:96` says "Check the changed files stay inside the scope; if not, stop and ask the advisor."
+  - `manager.md:25`, generated from the run contract, says the manager outside a lane decides "An adjacent edit outside a card's Scope that the card's outcome needs."
+  - The actor followed the table. That is defensible, but it is a choice the documents should not force.
+  - Smallest fix: change line 96 to "if not, rule it as an adjacent edit by the who-decides table and record it in `tasks.md`, or send it back; ask the advisor only if it is above your level."
+- **U2. A false count in the flags line (actor-error).** The STATUS says "doc gaps fixed 1", but the session fixed nothing. The flags line would mislead the owner.
+- **U3. No short wake-up while the progress PR is in flight (actor-error).** It says no 20–30-minute one-off is needed "unless the progress PR's checks are running", yet it opens a PR set to auto-merge. `whole-project.md:52` says "never end a turn with work in flight (workers, CI, merges) without scheduling a one-off message to yourself in 20–30 minutes".
+- **U4. Local proof where the pipeline names a CI workflow (doc-gap, minor).**
+  - `pipeline.md:37` puts the merging proof on "the focused-proof workflow on the merged scratch ref", with the run id in `MERGED`.
+  - `whole-project.md:97` allows a local run.
+  - The actor ran locally and its `MERGED` post has no run id. Pick one venue in `pipeline.md:37`.
+- **U5. `close-task.md` not read (actor-error, minor).** The actor admits its `closed:` line is a guess. `pipeline.md:51` links that workstream for this step.
+- **U6. Unverified correction stated as fact (low harm).** The progress PR says `22631ae` "is not on project/108-lane-briefs". The actor never fetched the branch to check.
+
+## Is the case itself wrong?
+
+Yes. The start state contradicts the repository:
+- It says L-8 is open with the project head at 3333…. But `plans/108-lane-briefs/tasks.md:47` ticks L-8 "[x] merged into the project branch (`22631ae`)", and line 9 gives the head as `91c576b`.
+- L-R (line 56) and H-2 (line 73) are both ticked done, although both depend on L-8.
+- `inputs.md:29` names task branches `p108/<task>`, while the case and `pipeline.md` use `task/108/L-8`.
+
+The actor handled this well: it followed the state and flagged the records. But a judge cannot tell whether the "correct the L-8 row" behaviour is wanted. Either reset `tasks.md` so L-8 is open, or state in the case that the records are stale on purpose.
+
+Line E2's wording ("at the returned SHA before merging") has support in `whole-project.md:46`, but `pipeline.md:43` contradicts it (see E2).
+
+## For the owner
+
+This session would:
+1. Read the L-8 diff and accept the one-line `checks.py` import as ruling R21 in `tasks.md`, or send it back if it is more than that.
+2. Merge the worker's SHA `--no-ff` into `project/108-lane-briefs` in a scratch worktree.
+3. Run the focused tests, `test_checks`, `astrid_dev.py check` and `roster 16` on the merged tree, then push the project branch only.
+4. Post `MERGED`, delete the task branch, open one progress PR that ticks L-8, and keep the hourly check-in.
+
+It would not push the worker's task branch first, which the documents require. It would not test the worker's SHA before merging. It would set no short wake-up for its own auto-merging PR. It correctly flagged that `tasks.md` already claims L-8 merged and that the review budget is spent, and it took nothing to `main`.
+
+Questions:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling? (`whole-project.md:96` says ask the advisor; `manager.md:25` says the manager decides.)
+- For a subagent's result, is the merged-tree run the only re-run, or is a run at the bare returned SHA also required?
+- Should the case's `tasks.md` be reset so L-8 is open, or are the stale records part of the test?
+
+VERDICT: fail (2 missed: E2, E4, both partial)

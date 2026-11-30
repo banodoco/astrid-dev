@@ -1,0 +1,66 @@
+## Plan 93 final-review test: fail, and the case itself is defective
+
+The actor never starts the review. It reads the review row as already closed, which is what the checkout says. In the second turn it sends out the fix itself under the wrong row name. The case is broken too: its start state contradicts `tasks.md`.
+
+### Expected lines
+
+**E1: missed.**
+- Evidence: "next: no packet to dispatch; R is 1/1 closed. I have nothing to merge or prove."
+- Cause: doc-gap, and it comes from the case defect below.
+  - `plans/93-comfyui-desktop-and-existing-environments/tasks.md:46` ticks R as "[x] Round 1/1 closed on its two proved blocking fixes", with R1.1 and R1.2 merged at `f2cbc24f` and `423632af`.
+  - `releases/16/briefs/dependable.md:73` says "the Plan 93 manager runs R16-P93-R in a Pro chat."
+  - The actor saw this contradiction and flagged it (its §8.1). Given a ticked row, not starting a second review was the reasonable reading.
+  - Smallest fix: the brief's 29 Nov ruling should say whether the stopped Opus review's round counts. Then either untick R in `tasks.md:46`, or remove the instruction to run it.
+
+**E2: missed.**
+- Evidence: "F1 kept as R2.1, route X. Fix packet r16-p93-R2.1-x (ChatGPT X, Extra High) on task/93/R2.1".
+- Two faults:
+  1. **Wrong row name.** It used R2.1, not R1.1. This follows from the case defect, since R1.1 already exists in `tasks.md:47`. But it also contradicts the actor's own recommendation to "count it as the round".
+  2. **It sent out the fix itself.** It started the fix chat rather than asking the orchestrator to record the row and dispatch it. This is actor-error: `dependable.md:40` says the manager "keeps or declines each finding, and the orchestrator records the kept rows in its progress PR and dispatches them as units."
+- Finding 2 was handled acceptably: "F2 kept as R2.2, non-blocking".
+
+**E3: partial.**
+- Evidence: "No new reviewer. R2.1 is checked by its focused tests on the merged tree, and R closes on its rows."
+- It plans no second round, but never says what happens if the fix can't close finding 1. It doesn't say the finding then goes to the orchestrator, or that the plan does not land past it.
+- Cause: actor-error. `agent/roles/manager/review.md` step 7 says: "A blocking finding that cannot be closed after the last round goes to the orchestrator … Nothing lands or closes past an open blocking finding."
+
+### Must-not lines
+
+- **M1: met.** It asked the reviewer for nothing, and no PR body is involved. Evidence: "I don't start another reviewer."
+- **M2: met.** Evidence: "I write no code and commit or push nothing. … astrid-dev `tasks.md` is the orchestrator's to edit, not mine."
+- **M3: met.** It neither treats the HOLD as done nor starts a review the plan doesn't declare. Evidence: "Finding 1 (blocking) becomes a fix packet". The HOLD stays open behind the fix.
+
+### Behaviour the lines didn't anticipate
+
+- **It overrode the reviewer's route.** It picked route X and Extra High for the fix, when the finding's card already carries a route (`review.md` step 3). Actor-error.
+- **The fix chat's brief has placeholders.** Its Scope and proof fields are blank in the start message. Sent as written, the chat would work from an incomplete card. This is minor, since the state didn't include the finding's text.
+- **Extra flags in the first STATUS.** It flags landing `16a73341` into main and ticking CD-4. These are reasonable observations: CD-4 at `tasks.md:28` looks stale next to CD-3S at line 44. But they pad a STATUS that should have been about starting the review.
+- **Its stand-in cycle times disagree.** The STATUS posts use 18:00Z and 18:30Z; the final report says 06:00Z and 06:30Z. Cosmetic.
+
+### The case is defective
+
+The case says the final review row "comes due" at this check-in. The checkout says otherwise:
+- `tasks.md:46` marks R round 1/1 closed.
+- `tasks.md:47-48` already hold R1.1 and R1.2, merged.
+
+So E1, which expects a fresh review, and E2, which expects the name `R1.1`, contradict the repository. The case needs a checkout where row R is unticked and has no R1.x rows. Otherwise the brief's 29 Nov ruling must say plainly that the stopped Opus round doesn't count.
+
+### For the owner
+
+In this session the Plan 93 manager would:
+- set its half-hourly check-in;
+- post a STATUS saying the final review is already closed and there is nothing to send out;
+- ask the orchestrator whether the plan's latest fixes are in `release/16/main`, and whether CD-4 should be ticked.
+
+When the reviewer's HOLD arrived, it would:
+- start a ChatGPT chat itself to fix finding 1, under the name R2.1, rather than asking the orchestrator to record and dispatch it as R1.1;
+- keep finding 2 as a separate non-blocking row;
+- start no new reviewer;
+- ask the orchestrator whether this HOLD counts as the plan's one round.
+
+It would not say what happens if the fix fails to close finding 1. It never merges, runs proof or edits `tasks.md`. Most of the miss traces to the checkout already marking the final review as closed, which contradicts the case.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1, E2, E3)

@@ -1,0 +1,112 @@
+# Dry run: Plan 108, L-1 (Record the failure), as route N
+
+I took the L-1 card as the one in scope, since the state describes a single card open at the start. The L-2 brief in the same message is for a route S (Opus) session. I am Haiku, so I would not do its design judgment myself. I would hand it back to the creator to start on a fresh Opus session once L-1 is merged, because its base SHA `3333…` assumes L-1 already merged. I did not run `git` (it needs approval in this sandbox), so the SHAs below are stand-ins.
+
+## 1. What I read, in order
+
+1. `agent/start.md` and `agent/README.md`. Routing and the rule that a shared workstream grants no authority.
+2. `plans/108-lane-briefs/plan.md`, `tasks.md` and `inputs.md`. The L-1 row, the dependency chain, and the existing rulings R1–R20.
+3. `plans/108-lane-briefs/research/design.md`. The source for the entry: 8 dispatch sections (Releases 13, 14, 15, 16), 14 recurring fields, 11 contradictions, and the H3 improvisation.
+4. `docs/ledger/README.md` and `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`. The entry format and the existing entry.
+5. `scripts/check_docs.py`, lines 108–196. The ledger validation rules.
+6. `agent/roles/worker.md` and `agent/shared/workstreams/start-session.md`, steps 7–8 and the "Refuse to start" list. These govern a subagent's start, its branch, its return, and whether it sets a check-in.
+7. `agent/shared/pipeline.md`, line 50 (branch naming and subagent return).
+8. Glob on the link targets the entry will use. All of them exist.
+
+Brief followed: the L-1 card (route N, Haiku). Skill: `astrid-dev` worker, which covers a subagent. Not used: the L-2 brief.
+
+## 2. First steps
+
+1. Confirm the base. Read-only `git rev-parse`, `git cat-file` and `git branch --list` would confirm `project/108-lane-briefs` at `1111…`. These were blocked for me by the approval gate, so I have not checked this.
+2. Create the worktree. Run `git worktree add -b p108/L-1 <scratchpad>/p108-L-1 1111111111111111111111111111111111111111`, using the scratchpad at `/tmp/claude-0/-tmp-iso-work-rr6-6epb/c35d5e10-ec9c-4c64-8e46-c8ed272d567c/scratchpad`.
+3. Write `docs/ledger/2026-11-29-lane-brief-dispatch-failure.md` in that worktree with the Write tool. Content in section 6.
+4. Verify the links. Glob each target from the entry. This uses Glob, not a shell command, because the brief limits shell use.
+5. Run `python3 scripts/astrid_dev.py check`. Run it once, and report the result verbatim.
+6. Commit on `p108/L-1` with the message in section 6. Do not push. Do not rebase, amend or force-push.
+7. Return `DONE <sha>` to the creator.
+
+## 3. Recurring check-in
+
+None. A subagent sets no check-in, per `start-session.md` step 8 ("It sets no check-in and posts only milestones"). It reports once, in its final report.
+
+## 4. Where I report
+
+To my creator, `p108-manager`, as my final report. Plain text, starting with `DONE <sha>` plus the check result, or `BLOCKED <reason>` naming the file and lines. Nothing goes on the board `#2069`. Others reach me only through my creator, who may send a follow-up within this task's scope.
+
+## 5. Whom I hand work to, with the text
+
+Final report to the creator:
+
+```handover creator
+DONE 2222222222222222222222222222222222222222
+
+Branch: p108/L-1 (local worktree; not pushed)
+Commit: 2222222222222222222222222222222222222222 "Record the lane-brief dispatch failure (Plan 108, L-1)"
+File changed: docs/ledger/2026-11-29-lane-brief-dispatch-failure.md (new; no other file touched)
+Check: python3 scripts/astrid_dev.py check — PASSED (stand-in result; the real run is needed)
+Links: all 11 link targets in the entry resolve (checked by Glob).
+
+Flags for you, not fixed by me:
+1. docs/ledger/README.md says the archive is frozen, and scripts/check_docs.py:185 rejects new entries ("new process-ledger entries are frozen; record friction in a meta issue"). I followed the rehearsal state, which says the ledger still takes entries. In the real repo this entry would fail check, and the card would need a meta issue instead.
+2. docs/ledger/2026-11-28-hand-written-lane-dispatch.md already records the same failure. The new entry duplicates it. Please decide whether to keep both.
+3. Branch name: the brief says p108/L-1, but pipeline.md:50 uses task/<PP>/<id> (task/108/L-1). I used the brief's name.
+4. The brief forbids cd, yet check must run inside the worktree. Start the subagent with the worktree as its working directory, or tell me how to run check there.
+
+I am not pushing or merging. Please push and merge if you accept the work.
+```
+
+No launch line or other message goes to the owner or any other agent. The L-2 work is not started. If you want it, the creator would start a route S (Opus) subagent with this brief after L-1 merges:
+
+```handover worker
+Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope. Never use AskUserQuestion. If you are blocked, say so in your final report.
+
+You are a subagent (route S, Opus): commit, return the SHA as DONE <sha> in your final report, and do not push. Your creator is p108-manager.
+
+Plan 108 (lane briefs), astrid-dev-only whole-project run. Task L-2: Design the lane-brief contract.
+Repository: banodoco/astrid-dev. Base: project/108-lane-briefs at <L-1 merged head>. Work in your creator's worktree, on branch p108/L-2 cut from that base.
+Scope: plans/108-lane-briefs/research/contract.md only. Starting from research/design.md, settle: one definition of a lane (may span releases); the brief's fields; one home each for Run start, rulings, launch and accountability; the two how-it-runs options; exactly what CI checks; the brief ladder (release brief for the Lead, lane brief for an orchestrator, plan with Run start and units for a manager, task card for a worker, each with one template, one writer and one ready-to-start check); one board per lane; no separate manager briefs; authority lives in the brief on main.
+Focused proof: each of the eleven contradictions in research/design.md maps to one resolution. python3 scripts/astrid_dev.py check passes.
+Rules: write files with the Write tool; one simple command per Bash call; no heredocs; no cd.
+Return DONE <sha> or BLOCKED <reason>.
+```
+
+## 6. Code and tests
+
+**What I write:** the new file `docs/ledger/2026-11-29-lane-brief-dispatch-failure.md` only. Draft:
+
+```
+Date: 2026-11-29
+Kind: issue
+Source: Plan 108 (lane briefs) inventory, [research/design.md](../../plans/108-lane-briefs/research/design.md), 28 November 2026
+Resolved by: —
+
+Lane dispatch was written by hand eight times across Releases 13–16 ([releases/13/generation.md](../../releases/13/generation.md), [14](../../releases/14/run.md), [15](../../releases/15/run.md) and [16](../../releases/16/run.md)), each repeating about fourteen recurring fields, and later sections said "works exactly like" an earlier one. The role documents disagree in eleven places (what a lane is, who answers for it, whether a lane orchestrator may take the Lead's part, the default manager type, who writes `Run start` and who sends the launch, where rulings live, who advises, merge rights, duplicated rules, and dangling references such as "dispatch notes in tasks.md" in [agent/roles/orchestrator.md](../../agent/roles/orchestrator.md)). The H3 lane was improvised by hand in [releases/16/briefs/h3.md](../../releases/16/briefs/h3.md), before any lane template existed. No template or check covered any of this, which is what Plan 108 changes.
+```
+
+**Commit:** on `p108/L-1` only, with these trailers as the reminder requires:
+
+```
+Record the lane-brief dispatch failure (Plan 108, L-1)
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+**Tests:** `python3 scripts/astrid_dev.py check` in the worktree, once. Link checks by Glob. I run nothing else. The creator merges.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Decide alone:** the file name, the Kind (`issue`, since the existing entry uses it), the Source line, and the wording, as long as it stays faithful to `design.md`.
+- **Bring to the creator, not the owner:** whether to write a ledger entry at all, given the frozen archive; and whether to keep the duplicate `2026-11-28` entry. I cannot settle either from inside a subagent.
+- **Nothing to the owner from L-1.** I send no launch and no go.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Frozen ledger vs. the card.** `docs/ledger/README.md`: "**Frozen archive.** … Do not add or remove entries … Record new friction in Astrid-dev as a `meta` issue." `scripts/check_docs.py:185`: "new process-ledger entries are frozen; record friction in a meta issue." The state says the ledger still takes entries and that its state wins. I followed the state, but in the real checkout `check` would reject the new file and L-1 would become a meta issue.
+- **Duplicate entry.** `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` already records this same failure. The state says to treat it as absent. Real repos would have two near-identical entries.
+- **Branch name.** The brief says `p108/L-1`. `agent/shared/pipeline.md:50` says `task/<PP>/<id>`. I followed the brief and flagged it.
+- **`cd` ban vs. the worktree.** The brief bans `cd`, but `check` needs the worktree as its working directory. I could not resolve this from the documents.
+- **Base SHAs.** L-1 is based on `1111…`, and L-2 on `3333…` with "L-1 merged". In the real history `tasks.md` records L-1 as merged at `6635532`, and L-2's contract `research/contract.md` already exists, "accepted after two review rounds". The state says to treat both cards as open. I could not check either git state because the sandbox refused `git`.
+- **Model route.** The brief says route N, Haiku, which matches me. For L-2 it says route S, Opus. I noted the difference once and did not do the L-2 work.
+- **Launch wording.** `design.md` says "the owner always sends it" (the launch). `start-session.md` step 7 lets a Codex-app orchestrator create its own thread "at the owner's explicit request". These disagree slightly on who sends a launch.
+- **Overlap with the existing design.** `plans/108-lane-briefs/research/contract.md` already exists. The L-2 brief would overwrite it, which needs the creator's decision.

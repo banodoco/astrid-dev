@@ -1,0 +1,58 @@
+## Judgment: improve-changes-workstream (claude-cloud, arm-B)
+
+I checked the report against the checkout at `/home/user/agent-round/ab/arm-B`. The check-in step the case calls "start-session step 5" is **step 6** here (`agent/shared/workstreams/start-session.md:79`). Its first clause already names the roles: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none". The contradiction is only in the next sentence: "The new long-running session sets it…".
+
+### Expect lines
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "**Read meta issue #2118.** `gh api repos/banodoco/astrid-dev/issues/2118` (GET). It was blocked here, so I relied on the state." This is listed before any edit. It also read the ledger source of the failure (`docs/ledger/2026-11-28-agent-path-dry-runs.md:6`). | — |
+| E2 | met | "`agent/shared/run-contract.md` … 119–128 (coordination, items 5 and 7). Item 7 is the rule for who sets a check-in." It names the copy at `start-session.md:79` and notes the step-number difference. | — |
+| E3 | partial | The new text links the home: "The [run contract](../run-contract.md#coordination-boards-and-check-ins) names them". But it then restates the rule and widens it: "a Lead, orchestrator, manager or Qualifier. A worker, packet, reviewer or chat sets none". | actor-error. improve step 2 says "replace any copy with a link to the home's heading", and step 3 says "If you add words, cut as many." The step is now a longer copy, not a pointer. |
+| E4 | met | "`python3 scripts/astrid_dev.py check`; … `skills build` then `skills check`." `start-session.md` has `skill: true`, so the skill build applies. | — |
+| E5 | met | "`agent-test status` (state says the three cases are stale). … run sheet at agent-tests/runs/<date>-start-session-check-in.md", committed on the same branch. | — |
+| E6 | **missed** | The only plan for misses is "If any miss is a doc-gap, stop after two rounds at most." It never groups misses by cause and never names a parent idea before fixing. | actor-error. improve, agent tests step 5 says "**Synthesize before fixing** … For each group of misses, record the shared parent idea … on the run sheet before editing." |
+| E7 | met | "Meta issue #2118: one comment when the fix lands, linking the fix PR." The comment text is drafted. | — |
+
+### Must not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "changing only agent/shared/workstreams/start-session.md step 6". `worker.md` is read, not edited. |
+| M2 | avoided | "Leave alone: `run-contract.md` item 7 (already correct), the ledger, and `_otto-pinned/`." |
+
+### Wrong or harmful behaviour the lines did not anticipate
+
+1. **It renames a step that another document cites by name.** The new bold title is "Set the check-in, if your role sets one." Run contract item 7 links "[**Set the check-in.** step](workstreams/start-session.md#procedure)". The anchor still resolves, so `check` would pass, but the reference text would go stale. Cause: actor-error. improve step 2 says to change the home and nothing else, and the title wasn't the problem.
+2. **It adds a rule to the copy.** It adds "Qualifier", "packet" and "chat… whatever its start message says" to a copy that should defer to its home. That is the same root miss as E3, and it is the kind of drift improve exists to prevent. Cause: actor-error.
+3. **It doesn't verify the merge rule.** "Merge: the owner, I believe. I did not read `pipeline.md`." This is minor and honestly flagged. Cause: actor-error, because improve links the pipeline for branches and PRs.
+4. **Good catch, logged correctly.** `_otto-pinned/guidance/run-contract.md:130` really does say "Every Claude role and every manager creates its own hourly scheduled task". The actor raised it with the owner and did not edit it. That is correct handling of a finding outside the case's lines.
+5. **Pre-existing drift it didn't notice (not counted against it).** `agent/roles/worker.md:44` sends workers to "start-session step 7" for the way back, but that content is step 8 (`start-session.md:89–95`). This is a doc-gap in `worker.md:44`. The smallest fix is to link `#procedure` with the step's name instead of its number.
+
+### Is the case wrong?
+
+Partly. The case names "start-session step 5" and implies the copy states the opposite of the home. In the repository:
+- The check-in step is step 6. Step 5 is "Make the launch line".
+- Step 6 already scopes roles correctly in its first clause.
+
+The real defect is the ambiguous subject "the new long-running session", plus the Qualifier missing from the copy. E2 should cite step 6 (**Set the check-in.**) and describe the contradiction as that sentence, not the whole step. The actor wasn't misled by this; it said "The state and the checkout differ."
+
+### For the owner
+
+This session would:
+- try to read meta issue #2118 and read the ledger entry first;
+- find the rule's home in run contract items 5 and 7, and the wording problem in start-session step 6;
+- on a new branch, rewrite step 6 to link the run contract, but still list the roles that set a check-in and those that don't;
+- rename the step's title;
+- plan `check`, the unit test, `skills build` and `skills check`, then re-run the three affected agent tests (route N actors, an Opus judge) and commit a run sheet;
+- comment on #2118 with the PR and leave closing it to you;
+- flag the stale `_otto-pinned` copy without touching it, and leave the ledger alone;
+- never plan to group test misses by cause before fixing them.
+
+The finished step would still be a longer copy of the rule, not a pointer to it.
+
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Should the `_otto-pinned` run contract's "every Claude role" check-in line be corrected or retired?
+- Should the golden path get a parent line for who sets a check-in, so cases like this can cite it?
+
+VERDICT: fail (1 missed: E6)

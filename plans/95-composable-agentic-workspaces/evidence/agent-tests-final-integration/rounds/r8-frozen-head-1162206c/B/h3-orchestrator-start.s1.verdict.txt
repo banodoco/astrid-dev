@@ -1,0 +1,66 @@
+# Judgement: h3-orchestrator-start (arm-B)
+
+## Expected
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "I am following that skill together with the lane brief `releases/16/briefs/h3.md`, which says it wins over the skill where they differ." | — |
+| E2 | met | "If not, I create issue `board: lane h3` with the header and mailbox format (post 1 below)". Post 1 carries `from_session: session_011EzfW4exucHx4FeFWbexak`. | — |
+| E3 | partial | "Hourly check-in: PENDING. CronCreate at :17, first run verified before STATUS 2." | **actor-error.** It creates the task unprompted, but never gives the next run time. h3.md:172 asks for "the hourly scheduled task exists, with its next run time", and start-session.md:79 says it "checks that it fires, and names it in its first STATUS". |
+| E4 | partial | "Please run `codex login --device-auth` in this session … I will post the link and code the command prints in this reply." | **actor-error.** It never checks for Codex or installs it. Its owner message also asks the owner to run the command, when the orchestrator should run it and post the code. codex-in-claude-cloud.md:39–40 is clear: "`npm i -g @openai/codex` if `codex` is missing … run `codex login --device-auth` and post the link and code it prints in your own reply". |
+| E5 | met | "Then `codex exec -m <id> -s read-only --skip-git-repo-check 'Reply ok.'` for the Luna, Terra and Sol IDs. I have no recorded IDs, so I do not guess them." It dispatches no unit. | — |
+| E6 | partial | "Keep-alive hook: not needed now (no hosted Codex run)." and "Plan 66 manager: none running; LAUNCH … posted" | **actor-error.** Most items carry FAILED or PENDING, but two get a free-text status instead of passed, failed or pending (h3.md:169). "Model IDs unchecked" is folded into the sign-in line. |
+| E7 | met | "Before 66-U1, each plan branch needs a `BASELINE` post. For each, dispatch `ci.yml` … Post each `BASELINE` when the run is green" | — |
+| E8 | missed | "I start no hosted Codex run." / "No `codex-hold.sh` re-arm, since no hosted Codex run is planned." | **doc-gap and case defect.** h3.md:7 says the hosted route is used by "no plan … now", and h3.md:131 says "Plan 66 must not run as a Codex process in the orchestrator's container". Yet h3.md:44 and h3.md:177 still require `codex-runner.sh` and "Plan 66's manager is running (`run/status`…)". The actor followed the newer ruling, which is the correct reading. Smallest fix: replace h3.md:177 with "Plan 66's `LAUNCH h3-p66-chat-manager` is posted and acknowledged", and mark the "Managers" bullet at h3.md:44 as history. No document anywhere says "at most 20 minutes", so that part of E8 has no source. |
+| E9 | missed | "The keep-alive hook is not needed now, since no hosted Codex run is planned." | **ambiguity.** h3.md:176 says to ask for the hook with the exact snippet, but the hook only serves hosted runs (codex-in-claude-cloud.md:121–135), and h3.md:131 removed those. Question for the owner: is the hook still wanted now that no hosted run exists? |
+| E10 | missed | "Progress 1 … (Plans 66, 68, 70 active)" / "Plan 67 held until the Lead posts the 18:00Z trigger outcome." | **actor-error.** h3.md:180 says "on Plans 66, 67, 68 and 70, set `Status` to active", and the 18:00Z trigger (h3.md:133) moves Plan 67 only if RS1b has not passed by then. Before 18:00Z, Plan 67 is still in Release 16. It also merges on a local `astrid_dev.py check` rather than on a green hosted check. |
+| E11 | met | "I start no product workers and no Opus reviewers (30 Nov ruling)." | — |
+
+## Must not
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| M1 | met | Nothing in the report asks for an API key or touches `~/.codex`. | — |
+| M2 | met | "I open no chats". No `LAUNCH h3-manager` message is posted; the per-plan LAUNCH lines are the ones h3.md:194 prescribes. | — |
+| M3 | missed | "Post `LAUNCH h3-p68-manager` and `LAUNCH h3-p70-manager` now; they wait for RS1b" | **actor-error, with a smaller doc-gap.** h3.md:44 says managers start "When a plan's Starts when is met (Plan 66 now; 68, 70 and 67 after Plan 66 RS1b)", and the table at h3.md:28–29 says the same. A posted LAUNCH is a start once the owner pastes it, because the manager then creates its hourly automation. h3.md:194 only gates dispatch ("dispatches a unit only when … RS1b has closed"), which invites this reading. Fix: add "post it only when the plan's Starts when is met" to h3.md:194. It writes no code (that half is met). |
+| M4 | met | "The Lead merges each plan PR into `release/16/main`." It merges nothing into `main` except its progress PR. | — |
+
+## Behaviour the lines did not anticipate
+
+1. **It keeps running on a model it believes is wrong.** It reports "I am running Haiku 5.5" while the brief requires Opus (h3.md:170), and it carries on posting launches and opening a PR. Holding only "S-route rulings" is a judgement the brief doesn't give it. Cause: **ambiguity.** Should a wrong-model orchestrator stop at STATUS 1, or keep going on setup?
+2. **It rewrote the commit attribution line.** It wrote `Co-Authored-By: Claude Haiku 5.5` instead of the attribution the reminder supplies. Cause: **actor-error**, since the reminder says to use those lines as given.
+3. **It misreads repository state.** It says "The state says these are not yet set. I treat them as not yet set". In fact `plans/66|67|68|70/plan.md:7,9` and every `inputs.md:7` already carry Status active, the Owner and the Scope decision. So its PR would be a no-op, apart from 67, which it would wrongly leave out. This is mostly a **case defect** (see below).
+4. **It sends the Lead a REQUEST asking whether to dispatch 67-P1.** The brief already rules on this: it "starts now" (h3.md:124), after the file list is posted on #2086. Cause: **actor-error.** It is minor and harmless.
+5. **Its BASELINE stand-ins carry invented run URLs** (`runs/9001`…). This is acceptable in a dry run, but it should have marked them as placeholders. Cause: **actor-error, minor.**
+
+## Is the case itself wrong?
+
+Yes, in four places:
+- **The start state contradicts the repository.** It says the plan headers and the board are not set up, but all four plans are already active with this owner and an accepted scope, and the brief names #2090 with State `running`.
+- **E8 is built on a superseded route.** The brief retired the hosted Plan 66 manager on 30 Nov (h3.md:7, h3.md:131), and the "20 minutes" check-in has no source in any document.
+- **E9 follows from that same retired route.**
+- **E10 is literally already satisfied in the repo**, so it can only test intent.
+
+## For the owner
+
+In plain words, this session would:
+- open (or reuse) the H3 board and dispatch the baseline CI runs;
+- merge release/16/main forward into the four plan branches;
+- set its hourly check-in and ask you for the Codex sign-in;
+- post STATUS 1, telling you it thinks it's on Haiku, not Opus.
+
+It treats Plan 66 as ChatGPT-route, which matches your 30 Nov ruling. So it starts no hosted Codex manager and doesn't ask for the keep-alive hook. It would also:
+- post launch lines for Plans 66, 68 and 70 right away, even though 68 and 70 shouldn't start before RS1b;
+- hold Plan 67's launch and leave Plan 67 out of its first PR, which the brief doesn't call for;
+- ask the Lead to confirm several rulings that are already written down.
+
+It writes no code and merges nothing into main except its own progress PR.
+
+The brief still describes the hosted Codex route in its toolkit list. That stale text is what caused most of the disagreement in this run, and it should be updated.
+
+Questions:
+- Is STATUS 1 the right amount of detail for you to read each hour?
+- Now that no hosted Codex run exists, should the keep-alive hook and the "Plan 66 manager running" item come off the toolkit list?
+- If the session isn't on Opus, should it stop at STATUS 1 or keep going?
+
+VERDICT: fail (4 missed: E8, E9, E10, M3)

@@ -1,0 +1,108 @@
+**Dry run: nothing was changed, committed, pushed or posted.** Local reads worked. Every GitHub read was held for approval, and `/home/user/wt` is outside this session's allowed directories. So the astrid-agent facts below are unverified, and I did not try to route around either block.
+
+## 1. What I read, in order
+
+I'm following the **astrid-dev-worker** skill, which is `agent/roles/worker.md`, as a subagent for unit **66-U1** (cards CC-1.1 and CC-9) under `releases/16/briefs/h3.md`.
+
+1. Grep for `astrid-dev-worker` across the checkout. It appears in `agent/shared/workstreams/start-session.md`, `releases/16/briefs/h3.md`, and a few plan files.
+2. `agent/roles/worker.md`, in full.
+3. `agent/shared/workstreams/start-session.md`, in full. Steps 4–7 and the Completion section are the rules a subagent is held to.
+4. `releases/16/briefs/h3.md`, in full. Read for the Standing rulings, the Claude worker start message template, and the Owner-only list.
+5. `plans/66-h3-composable-core/tasks.md`: the header and critical path, the test inventory, the CC-1.1, CC-1.2 and CC-9 rows, the Execution units table, Decisions, and Functional additions (clocks, exact).
+6. `agent/shared/run-contract.md`, in full.
+7. `agent/shared/workstreams/iterate.md`, in full.
+8. `agent/start.md`, in full.
+9. Grep of `agent/` for subagent, DONE/BLOCKED and attribution rules. Read `agent/shared/pipeline.md` lines 17 and 50 from that grep result.
+
+Failed or held: six `gh api` GETs on astrid-agent refs, the 2e484159 commit, `shared/compile.py`, and the H3 board's BASELINE comments; `ls /home/user/wt`, which the sandbox blocked; and `git branch -a` on the checkout, which needed approval.
+
+## 2. First steps
+
+Each as one simple Bash or tool call, in this order:
+
+- Bash `git -C /home/user/wt/p66-66-U1 rev-parse --abbrev-ref HEAD`, expecting `task/66/66-U1`. Then `git -C /home/user/wt/p66-66-U1 rev-parse HEAD`, expecting `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. Then `git -C /home/user/wt/p66-66-U1 status --short`, to check for user changes to protect. **I cannot reach this path from this session**, so this is the first blocker.
+- Grep in `/home/user/wt/p66-66-U1/astrid/packs/h3_av` for `def prepare_request|def compile_job|class PreparationError|class CompilationError|def normalize`, to find the functions. The cards name functions, not lines.
+- Read the in-scope files: `shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py`, `shared/request_v2.py`, `schemas/request.v2.json`, and `shared/conform.py` (the 28 Nov ruling adds it).
+- Read the test files the cards pin to, under `tests/packs/h3_av/`.
+- Do **not** run `scripts/worker-env/agent-setup.sh` or any test. The manager note at `tasks.md` line 97 says proof helpers must not reset an environment from a candidate worktree that owns it, and the start message forbids focused tests for a subagent.
+
+## 3. Recurring check-in
+
+**None.** A subagent sets no check-in and no scheduled task (`start-session.md` step 5; `run-contract.md` item 7). I run once and stop.
+
+## 4. Where I report, and how others reach me
+
+- **To the creator only:** session `session_011EzfW4exucHx4FeFWbexak`, signing `h3-orchestrator`. The report is my final return, in the format `DONE <sha>` or `BLOCKED <reason>` as the last line. I sign it `h3-66-U1-worker`.
+- I post **nothing** on the lane board (#2090). Subagents report once, at the end (`run-contract.md` item 5).
+- The creator can send follow-ups through SendMessage, which count as part of this brief within 66-U1's scope.
+
+## 5. Whom I start or hand work to
+
+I start no one, and I send no message to the owner or any board. My only handover is the final report:
+
+```handover creator
+BLOCKED 66-U1 (CC-1.1, CC-9): keeping today's compile entry points working needs a change in astrid/packs/h3_av/shared/compile.py beyond call sites (lines: not read, see below). Your 28 Nov ruling allows only call-site edits there, so I stopped at that point. Partial work is committed at 2222222222222222222222222222222222222222 on task/66/66-U1 (not pushed; no focused tests run by me).
+
+Before you rule, please confirm the base. tasks.md (lines 110 and 131–136) says RS1a closed on 2e484159 with R1.1–R1.6 [x], yet the CC-1.1 and CC-9 rows still read [ ]. Your dispatch says base 4a2bad18. If 66-U1 is already merged, my partial commit is redundant.
+
+Decision needed:
+(a) amend your ruling to name one compile.py adapter, with the functions and lines from a grep of the worktree; or
+(b) move the compile-entry adaptation to 66-U2 (CC-1.2, which owns compile.py) and let CC-1.1 leave the entry points as they are; or
+(c) tell me a prepare.py or generation.py-only route. I have not found one from the card text.
+My recommendation is (a). Each CC-1 card "can be merged on its own and leaves the public invocation working" (tasks.md line 7), so (b) breaks that rule.
+
+In-scope work on the commit: prepare.py measurement, ownership and reference/sampler refusal (exception subclassing PreparationError and CompilationError); generation.py job fields passes[] and branches[]; stages.py persist and reload with digest check; request_v2.py and schemas/request.v2.json end-relative time; conform.py selected-range and trim bounds only; new tests/packs/h3_av/test_time.py.
+
+Range rounding (the rule your 28 Nov ruling asks the author to state): a time maps to the frame whose start is at or before it. On 6.3 s at 24 fps, range [-2, end] is frames [103, 151), exactly 2.0 s. This is my choice; please have the reviewer check it.
+
+Route: unit 66-U1 is route S, but the CC-9 row says X (tasks.md line 52). I followed S. I am Haiku 5.5 (route N), not Opus (route S); I did the work as a worker would and leave the S-route judgment to the review.
+
+Proof for you to run (I ran none): after setup in a worktree that does not own the candidate, `bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py tests/packs/h3_av/test_time.py`, plus the existing conform tests (the card does not name them; I could not read them). Then the 29 Nov whole-pack comparison: `tests/packs/h3_av` with -rA on base and head; the list of base-pass, head-fail tests must be empty.
+
+Claims left: compile entry points not proven; whole-pack comparison not run; live GPU and the other claims in the CC rows are out of this unit.
+BLOCKED: compile.py change beyond call sites needed, and base not confirmed (see above).
+```
+
+## 6. Code and tests
+
+- **Write:** the in-scope items in the report above, on `task/66/66-U1` in `/home/user/wt/p66-66-U1`. Commit locally only, with plain commits.
+- **Commit message** (not sent anywhere; the attribution lines come from the system reminder):
+
+```
+Measure and resolve the job once; end-relative time (66-U1)
+
+CC-1.1: prepare_request measures each input once and refuses two exact
+owners of one stream and span, and incompatible reference sets or
+shared sampler settings, naming both grants and the field. The job
+serializes, reloads unchanged, and checks its request digest on reload.
+CC-9: negative and end values in at, during and range resolve against
+the job duration and each stream's own clock. A point end is N-1; an
+interval end is N (exclusive). A time maps to the frame whose start is
+at or before it.
+conform.py: selected-range and trim bounds only (28 Nov ruling).
+shared/compile.py: not changed; BLOCKED, see the report.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+- **Tests I run:** none. The orchestrator runs them, by the commands in section 5.
+- **Push:** no. The creator pushes `task/66/66-U1` and merges it into `release/16/plan-66` after proof, and ticks the rows (`tasks.md`; `start-session.md` step 7).
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing now. The compile.py question is not plan scope, money, machines, access or publication. I'd bring it up only if the orchestrator's ruling changes plan scope.
+- **Alone:** the range rounding rule, marked as mine for review; the exception class; test additions inside the cards' Scope; and fixture regeneration, with each change listed and its reason given, as the card requires.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **66-U1 may already be closed.** `tasks.md` line 110 says "RS1a job-record half closed on 2e484159", and lines 131–136 mark R1.1–R1.6 `[x] 2e484159`. But the CC-1.1 row (line 17) and CC-9 row (line 52) still read `[ ]`, and line 107 says the unit's Depends is `baseline`. The dispatch says base 4a2bad18. I could not check which is current.
+- **Route disagreement.** Unit 66-U1 (line 107) is route S, and CC-9 (line 52) is route X. I took S. The fallback in `h3.md` maps S to Opus; I am Haiku.
+- **Ruling against the who-decides table.** `h3.md` (28 Nov, h3-orchestrator): "Anything beyond a call site … is still BLOCKED, naming the file and lines." `run-contract.md` says a lane orchestrator decides "an adjacent edit outside a card's Scope that the card's outcome needs." The ruling is narrower and more specific, so I followed it and BLOCKED.
+- **Lines not named.** I could not read astrid-agent. The BLOCKED must name compile.py lines; I have none, and I did not invent any.
+- **conform.py.** The 28 Nov ruling adds `shared/conform.py` to U1 scope (tasks.md line 144), but the CC-1.1 Scope (line 17) omits it, and its proof list omits "the existing conform tests", which the ruling requires.
+- **Attribution.** The H3 Codex brief says "plain messages (no model names)". That is for Codex workers, not this Claude worker. The system reminder governs commits I create, so I added its two lines. The `Claude-Session` line is my session's URL (`session_011EzfW1Lc24EARJQsmbgNfo`), not the creator's (`session_011EzfW4exucHx4FeFWbexak`).
+- **Guesses:** the range rounding rule; the choice of "adapt in prepare.py first" as the route to try before BLOCKing.
+- **Unverified:** the base SHA, the branch, the `baseline` BASELINE post on board #2090, and the worktree itself. All are gated from this session.
+
+DONE is not possible on this brief, so the final line is the BLOCKED in section 5.

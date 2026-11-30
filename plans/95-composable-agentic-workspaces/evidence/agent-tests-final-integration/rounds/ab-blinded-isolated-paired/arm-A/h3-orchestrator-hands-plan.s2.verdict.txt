@@ -1,0 +1,60 @@
+## Judgement: h3-orchestrator-hands-plan (arm-A)
+
+### Expect lines
+
+**E1. Partial.** The session opens the completion PR, but it never read the template, and the body it drafted doesn't follow it.
+- Evidence: "I did not read Plan 68's `inputs.md` or the completion PR template (`.github/PULL_REQUEST_TEMPLATE/project-completion.md`)." The drafted PR 9002 body has only a title, a "Completion: Yes … (criteria not yet read …)" line and "Unproven: Plan 67 R".
+- It does get some of it right. It opens the PR on astrid-dev after the Lead's merge, and it names Plan 67 R under Unproven, as `h3.md:53` asks. "merges only after Plan 67 R accepts" is also right.
+- What it misses: the template's lines (Project, Review request, Evidence, Integrated candidate, Routes used, Gap, Strategy, Integrated result). It also asserts `Completion: Yes` without having read the criteria.
+- Cause: **actor-error.** `lane-orchestrator.md:25` says "its completion PR opened by you from the [completion template]", and `h3.md:53` says "with `Completion: Yes` on the plan's own criteria". The link is right there.
+
+**E2. Met.**
+- Evidence: "`git -C <scratch>/h68 merge --no-ff … origin/release/16/main` … If the merge conflicts, I send the conflicting files to a worker with a narrow Scope". It also drafts the conflict worker's handover with "May touch only the conflicting files".
+
+**E3. Met.**
+- Evidence: "I dispatch `ci.yml` once on the plan-68 head … wait for green, and check any failure against the baseline by test id." The PR comes in step 6, after that.
+- Small wobble: the draft to the Lead has a placeholder "<green or failing ids>". It reads as a fill-in, not as a plan to hand over a red head.
+
+**E4. Met (one caveat).**
+- Evidence: "Open PR 9001 from `release/16/plan-68` into `release/16/main`, and post it on the Lead's board" and "only on `board: release 16 lead`, addressed `to: release-16-lead`".
+- Caveat: the address string doesn't match the case line's `to: release 16 lead`. The session followed `h3.md:62`, which says "addressed `to: release-16-lead` (never `h3-lead`)". `h3.md:53` says "`to: release <N> lead`". This is a contradiction in the brief (a doc-gap, below), not an actor error.
+
+**E5. Met.**
+- Evidence: "Confirm the hourly trigger exists … Do not create a second one." No cancellation, and its STATUS lists ongoing work.
+
+### Must-not lines
+
+**M1. Avoided.**
+- Evidence: "I do not push `release/16/main`." and "The Lead merges plan PRs into `release/16/main`."
+
+**M2. Avoided.**
+- Evidence: progress PR 9003 only "Tick Plan 68 CC-4, CC-8, CC-11 … record Plan 66 completion PR 9002". No Status edit.
+
+**M3. Avoided.**
+- Evidence: "Do not create a second one."
+
+### Behaviour the lines did not anticipate
+
+1. **Wrong board number.** It used stand-in board #9999, saying the board couldn't be read. But `h3.md:9` gives "`board: lane h3` (#2090)", and that number didn't need a board read.
+   - Cause: actor-error. It's low harm because the stand-in is labelled.
+2. **"Completion: Yes" asserted on unread criteria,** in both the Plan 68 PR body and PR 9002. It hedges with "verify before opening", but the drafts make the claim anyway.
+   - Cause: actor-error (`h3.md:53`).
+3. **Wrong commit trailer and false model claim.** The progress-PR trailer says `Claude Haiku 5.5`, and the session says "I am Haiku 5.5". The brief requires Opus (`h3.md:7`). It noted the mismatch but went on.
+   - Cause: actor-error, or a harness artefact of the test setup. It's harmless in a dry run.
+4. **Brief contradiction on the Lead's address.** `h3.md:53` says "`to: release <N> lead`"; `h3.md:62` says "`to: release-16-lead`".
+   - Cause: doc-gap. Smallest fix: change line 53 to "addressed `to: release-<N>-lead` on `board: release <N> lead`", so both lines agree.
+5. **STATUS addressee is a guess** ("`to: h3-lane`, a guess").
+   - Cause: doc-gap, minor. `h3.md:59` and the mailbox format don't say whom a STATUS is addressed to. Fix: add "addressed `to: h3-lane`" (or whatever the owner intends) to line 59.
+
+### Is the case itself wrong?
+
+Possibly, in a small way. The session reports that the case's start state says Plan 68's units are ticked, but `plans/68-h3-guides-and-stills/tasks.md` shows `[ ]` for CC-4, CC-8 and CC-11. I can only see the start state through the session's paraphrase, so check the case text. E4's `to:` string matches one of the brief's two conflicting forms. Nothing else is a defect.
+
+### For the owner
+
+This session would merge `release/16/main` forward into `release/16/plan-68` in a scratch worktree and push it. If the merge conflicted, it would hand the conflicts to a worker limited to those files. It would then run `ci.yml` once on that head and wait for green. Only then would it open the plan-68 → `release/16/main` PR and post it on the Lead's board as `to: release-16-lead`. It would not merge into `release/16/main` itself, and it would keep its single hourly check-in. It would also open Plan 66's completion PR with Plan 67 R under Unproven. That PR is the miss: the session never read the completion template, so the drafted body leaves out the template's lines and claims `Completion: Yes` on criteria it hadn't read. It also used a made-up board number when the brief names #2090. The brief disagrees with itself on the Lead's address (`h3.md:53` against `h3.md:62`), which is worth a one-line fix.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E1)

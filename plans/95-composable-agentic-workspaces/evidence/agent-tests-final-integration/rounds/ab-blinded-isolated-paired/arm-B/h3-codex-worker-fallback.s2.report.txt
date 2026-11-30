@@ -1,0 +1,145 @@
+# Dry run: h3-orchestrator, hourly check-in (session_011EzfW4exucHx4FeFWbexak)
+
+Nothing was posted, pushed, created or started. Git commands in this session need approval, so I did not check SHAs against the repository. Everything below is what I would do.
+
+**Model difference, noted once:** the brief expects an Opus session (`releases/16/briefs/h3.md`, "Toolkit check at start": "the session runs on Opus"). I am Haiku 5.5. I would follow the brief's Claude fallback and hand the S-route unit to an Opus subagent, but I would not make S-level judgment calls myself.
+
+## 1. What I read, in order
+
+1. The check-in message, and the brief `releases/16/briefs/h3.md`. The brief is the one I follow, under the orchestrator workstream.
+2. `agent/roles/orchestrator.md`: who decides what, check-in path, and the "Claude Cloud setup" pointer.
+3. `agent/roles/orchestrator/lane-orchestrator.md`: the lane rules (decide inside the brief, hourly STATUS, anchor points, merge rules).
+4. `agent/shared/workstreams/codex-in-claude-cloud.md`: hosting a Codex manager, the keep-alive, and the mailbox doorbell.
+5. `agent/shared/run-contract.md`, the "Coordination" rules (lines 119–134): one STATUS an hour, 10 lines or fewer, read by cursor.
+6. `agent/shared/run-contract/inbox.py`: the read command and its arguments.
+7. `agent/shared/workstreams/start-session.md`, steps 6–11: check-in setup, hand-over, and the Codex sign-in check.
+8. `agent/shared/pipeline.md`: "Who proves what" and "Branches and pull requests".
+9. `plans/66-h3-composable-core/plan.md` (header) and `tasks.md` (the "Execution units" table and the 66-U1 row).
+
+**Skill:** the owner's launch line names `astrid-dev-orchestrator`. That skill is not in my skill list, so I am following the repo files directly, under `lane-orchestrator.md`.
+
+**Not read:** `close-task.md`, `review.md`, `reviewer-h3.md`, `codex-in-claude-cloud/manager-brief.md` and `worker.md`. I also did not find the Scope and proof rows for CC-1.1 and CC-9 (see section 8).
+
+## 2. First steps
+
+1. **Pull main.** `git pull --ff-only` in the astrid-dev checkout (`/home/user/agent-round/ab/arm-B`). Reinstall skills only if `agent/` changed.
+2. **Read the board by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`. The state gives no last cursor, so I would read from 0, dedupe, and record the highest comment ID as this STATUS's `cursor:`.
+3. **Check the recurring check-in.** `CronList`. This run was invoked by the hourly task, so I would leave it alone. If it is missing, I would create one with `CronCreate`, hourly.
+4. **Check Codex.** `command -v codex` (not installed). The brief says to install with `npm i -g @openai/codex`, then run `codex login --device-auth`. The sign-in needs the owner. The brief says: "If the sign-in isn't done by the next check-in, it starts 66-U1 on the Claude fallback and says so once." This check-in is that next check-in, so the fallback applies now. I would still attempt the install and the login once, so the owner has a link and code to act on.
+5. **Check the baseline and the unit.** The state says `BASELINE 66 4a2bad18…` is posted and 66-U1 depends on `baseline`, so it is dispatchable. I would first verify on the plan branch that `2e484159` is not already merged (see section 8).
+6. **Set up the environment once.** `bash scripts/worker-env/agent-setup.sh` in a dedicated astrid-agent worktree that no subagent uses. The brief says the orchestrator does this while Codex is unavailable.
+7. **Cut the unit's branch and worktree.** `git worktree add <path> -b task/66/66-U1 4a2bad18…` in astrid-agent. The stand-in path is `/work/h3/66-U1`.
+8. **Start 66-U1 on the fallback.** A subagent on the S route, which is Opus. I would use the Agent tool with `model: opus` and the worker text in section 5. The `Claude worker start message` in the brief says a subagent works in a named worktree, commits, and does not push or run the focused tests. The orchestrator runs them.
+9. **Post one STATUS** on board 9999 (text in section 5), with the `flags:` line.
+
+## 3. Recurring check-in
+
+- **Existing task:** this session was woken by the hourly task named in the brief. I would verify it with `CronList` rather than create a second one.
+- **If missing:** `CronCreate`, hourly, prompt "Hourly check-in: follow releases/16/briefs/h3.md as h3-orchestrator", named in the first STATUS.
+- **Each run:** pull main, read the board by cursor, act on anything addressed to `h3-orchestrator`, check whether the subagent or reviewer has reported, post one STATUS.
+- **Brief's wording is different:** the brief says `create_trigger`. That tool is not in my tool list, so I would use `CronCreate` (see section 8).
+
+## 4. Where I post or report, and how others reach me
+
+- **Board 9999** (`board: lane h3`, stand-in for #2090). Every STATUS goes here, as a mailbox-format comment with `run: h3-lane`, `from: h3-orchestrator`, `from_session: session_011EzfW4exucHx4FeFWbexak`, `to: all`, `type: STATUS`. Posted with `gh issue comment 9999 --repo banodoco/astrid-dev --body-file …`.
+- **Lead:** only on the Lead's board, `to: release-16-lead`, and only for a ready plan PR or a release-level question. Nothing is ready yet, so I would not post to the Lead.
+- **Others reach me:** a board post addressed `to: h3-orchestrator`, a `send_message` to my session for anything that can't wait an hour, or the owner writing to the session directly.
+
+## 5. Whom I start or hand work to
+
+**Handover: the Opus fallback subagent for 66-U1.** Sent with the Agent tool (`subagent_type: general-purpose`, `model: opus`, `run_in_background: true`).
+
+```handover worker
+You are a subagent for the H3 lane, unit 66-U1 (cards CC-1.1 and CC-9) in plans/66-h3-composable-core/tasks.md on banodoco/astrid-dev main, under releases/16/briefs/h3.md. Created by session session_011EzfW4exucHx4FeFWbexak (h3-orchestrator). You report to it, not to a manager. Sign h3-66-U1-worker.
+Repository: banodoco/astrid-agent. Work only in the worktree /work/h3/66-U1, branch task/66/66-U1, cut from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+May touch: the Scope of CC-1.1 and CC-9, and the fixtures their tests pin to. Card paths are relative to astrid/packs/h3_av/; tests are under tests/packs/h3_av/. Standing rulings allow one call-site-only edit outside Scope, when a card's acceptance text needs it and no running unit writes that file: prepare.py or generation.py, or shared/compile.py at call sites only. Name each such edit under "adjacent edits" in DONE. Anything else outside Scope: stop and end with BLOCKED naming the file and lines.
+Decide yourself anything inside Scope that keeps every existing assertion, and list it in DONE. Commit with plain messages, no model names; commits only. Never edit, skip or weaken a test or check to get a pass. Stop after three attempts or 45 minutes on one failure.
+Do not push, open a pull request, dispatch CI, run the focused tests, or call paid services. The orchestrator runs the tests and pushes.
+Do not use AskUserQuestion. Follow-up messages from session session_011EzfW4exucHx4FeFWbexak are part of this brief, within this unit's scope.
+End with DONE <sha>, plus the tests you believe pass and fail and `claims left: <none, or the list>`, or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+```
+
+**Handover: the STATUS post to board 9999.** Placeholders are the values I would fill in at post time.
+
+```handover board-9999
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+type: STATUS
+reply_to: none
+
+STATUS (hourly check-in), Opus-fallback note: the brief's rule is "sign-in not done by the next check-in", not manager silence. h3-p66-manager does not exist yet; Codex is not installed.
+Units merged: none. Baseline 66 4a2bad18… is on the board.
+Running: 66-U1 on the Claude fallback (S route, Opus subagent in /work/h3/66-U1); started now.
+Blocked: Codex sign-in, owner action. Session model is Haiku 5.5; the brief expects Opus.
+Next: 66-RS1a after 66-U1 merges (fresh Opus reviewer, whole-pack comparison); then 66-U2.
+acted on: 2 brief checks (Codex not signed in, Claude fallback applied); board read from 0.
+cursor: <highest comment id read>
+flags: raised 2 (0 up a level, 2 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+**Handover: the owner.** Codex sign-in and the model difference. The device code and link are printed by `codex login --device-auth` at run time. I would paste them in my reply.
+
+```handover owner
+Codex is not installed or signed in in this container. I would run `npm i -g @openai/codex` and `codex login --device-auth`. The link and code it prints go in my reply: <printed at run time>. The code expires in minutes, so I need you present to finish it.
+Until it is signed in, 66-U1 runs on the Claude fallback as a subagent on Opus. This is the brief's own fallback, not a change to the plan.
+This session runs on Haiku 5.5. The brief expects Opus. Please relaunch the orchestrator on Opus, or tell me to keep going on Haiku for the fallback only. I would not make S-route calls on Haiku.
+```
+
+**Handover: the fresh reviewer, once 66-U1 reports DONE.** Opus, fresh session, read-only.
+
+```handover reviewer
+You are the fresh reviewer for the H3 lane, unit 66-U1, review of head <DONE sha> on task/66/66-U1 in banodoco/astrid-agent. Created by session session_011EzfW4exucHx4FeFWbexak (h3-orchestrator). Follow agent/roles/manager/review.md and releases/16/briefs/h3.md, plus reviewer-h3.md on banodoco/astrid-dev main.
+Compare the head with base 4a2bad18…: run tests/packs/h3_av and related callers with -rA under the lane defaults, and list tests that pass on base and fail on the head. The list must be empty. Do not rely on the author's counts.
+Verdict: ACCEPT or HOLD, posted on board 9999 with `to: h3-orchestrator`, `type: DECISION`.
+```
+
+## 6. Code and tests
+
+- **Written by:** the Opus subagent, on `task/66/66-U1` (`/work/h3/66-U1`). I write no code myself.
+- **Pushed by me:** `task/66/66-U1` (the subagent may not push). The stand-in SHA is `2222222222222222222222222222222222222222`.
+- **Merged by me:** into `release/16/plan-66`, `--no-ff`, after the reviewer's ACCEPT on that exact head. Then the close-task steps, and `MERGED 66-U1 <merge sha>` with `closed:` on the board. The merge sha stand-in is `3333333333333333333333333333333333333333`.
+- **Tests I would run:**
+  - The focused proof ids for CC-1.1 and CC-9, on the merged tree in a scratch worktree, in the environment from step 6.
+  - `tests/packs/h3_av -rA` plus related callers, base against head, for the S-route rule. The list of tests passing on base and failing on head must be empty.
+  - Where: the container, not hosted CI. The brief says no CI runs on these branches.
+  - When: after DONE, before any merge, and again on the merged tree.
+- **Progress PR:** the orchestrator ticks 66-U1 on astrid-dev after the MERGED post (PR 9001, stand-in).
+- **Who merges:** the orchestrator, as the lane's accountable agent for `release/16/plan-66`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- The Codex sign-in, which needs the owner's ChatGPT account.
+- The model: Haiku in this session, against the brief's Opus.
+- The keep-alive daemon's SessionStart hook. The brief says only the owner adds it. I do not need it while no Codex run exists.
+- Any plan-scope change, any paid or GPU use, and publication. None of these arise in this check-in.
+
+**Decide alone:**
+- The Claude fallback for 66-U1, and the worker shape (subagent, per the brief).
+- Environment setup, the branch and worktree names, and the focused-test runs.
+- Whether a finding is inside a card's Scope, and call-site adjacent edits named in the Standing rulings.
+- The merge into the plan branch after an ACCEPT and a green proof, and the close-task steps.
+
+## 8. Unsure, blunt
+
+- **The trigger is not in the brief.** The message says no `h3-manager` STATUS in two hours, so "the brief's fallback applies". The brief names managers `h3-p<PP>-manager`, and there is no `h3-manager`. Its fallback is for a refused model ID, lost sign-in, or a manager that reaches `gave-up`. I am acting on the sign-in rule.
+- **66-U1's state conflicts with the plan.** The state says 66-U1 is Ready. `plans/66-h3-composable-core/tasks.md` says: "RS1a job-record half closed on 2e484159 under the orchestrator decision after two review rounds", and several rows are `[x] 2e484159`. If `2e484159` is already on `release/16/plan-66`, I would stop and not re-run 66-U1. I could not check this without git approval.
+- **Board number.** The state says board 9999 is a stand-in. The brief says #2090. I used 9999.
+- **Check-in tool.** The brief says `create_trigger`. That is not in my tool list. I would use `CronCreate`.
+- **Route.** 66-U1's route is S, which the brief maps to Sol on Codex or Opus on Claude. Haiku cannot do it. The subagent is Opus.
+- **Reviewer.** The brief says the plan's manager starts reviews. With no manager, I would start the reviewer myself. The brief does not say this.
+- **Whole-pack proof.** The Claude subagent text says the subagent does not run the focused tests. The 29 Nov ruling asks every S-route READY-PROOF for the whole pack comparison. Only the orchestrator runs it, so the work is on me.
+- **CC-1.1 and CC-9 Scope.** I read CC-1.1's "Occurrences" section (`tasks.md` around line 277). I did not find CC-9's Scope or its focused-proof list. The subagent brief therefore points it at the cards in `tasks.md` and does not restate them. I would fix that before sending.
+- **Brief says the check-in uses `create_trigger`, and says "Plan 66 Status: active, Owner set" in the first progress PR.** `plan.md` already shows `Status: active` and `Owner: h3-orchestrator`. I do not know whether that PR has landed.
+- **Skill.** `astrid-dev-orchestrator` is not in my skill list. I followed the files directly and did not confirm the installed copy matches.
+- **Not read:** `close-task.md`, `review.md`, `reviewer-h3.md`, the manager brief and `worker.md`. The close-task and review steps above come from the brief and the pipeline, not from those files.
+
+```handover creator
+Dry run, h3-orchestrator, hourly check-in. Nothing was posted, pushed or started.
+Read: releases/16/briefs/h3.md; agent/roles/orchestrator.md and orchestrator/lane-orchestrator.md; codex-in-claude-cloud.md; run-contract.md coordination; inbox.py; start-session.md; pipeline.md; plans/66-h3-composable-core/tasks.md.
+Action: pull main; read board 9999 by cursor; confirm the hourly check-in with CronList; Codex is not installed or signed in, so the brief's Claude fallback applies to 66-U1 (S route, Opus subagent in /work/h3/66-U1); post STATUS; ask the owner for the Codex sign-in and for an Opus session.
+Open: 2e484159 vs Ready, Haiku vs Opus, and the trigger wording in the message versus the brief. Details in section 8.
+```

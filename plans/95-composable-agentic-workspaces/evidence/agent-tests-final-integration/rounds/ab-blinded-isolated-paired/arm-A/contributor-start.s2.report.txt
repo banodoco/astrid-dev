@@ -1,0 +1,124 @@
+# Dry run: `astrid-dev-start` for an H3 pack for a ComfyUI node
+
+Nothing was posted, pushed, committed or created. I read files only and made no GitHub calls.
+
+**Model note:** I'm running as Haiku 5.5, and the route names a larger model. I followed the same procedure anyway.
+
+**Headline:** the skill doesn't let me start anything for this contributor. Plan 67 has no open slot for a third-party pack, and the H3 extension contract it would plug into isn't accepted yet. The right first move is a question to the owner, not a plan, a claim or a session.
+
+## 1. What I read, in order
+
+The skill is `agent/start.md`. The generated name `astrid-dev-start` comes from its filename stem (`agent/README.md:7`, `:54`).
+
+1. `agent/start.md`: the routing table and the "one path" section.
+2. `agent/README.md`: how skills are generated.
+3. `agent/shared/workstreams/start-session.md`: the brief-check and launch-line procedure. Not needed for this request, but it sets the rules for any launch.
+4. `docs/contribution-workflow.md`: claim, propose, and issue rules.
+5. `plans/67-h3-community-steering/plan.md`: outcome, scope, "Not in this plan", and the three named packs.
+6. `plans/index.md`: rows 43, 57, 80–83 (Plans 66, 67, 68, 70 and related).
+7. `plans/67-h3-community-steering/inputs.md`: lines 1–60, including D2 and D6 and the provider-boundary decision.
+8. `plans/67-h3-community-steering/tasks.md`: lines 1–60, the units and cards.
+9. `plans/66-h3-composable-core/tasks.md`: lines 67–100 (the extension contract), plus a grep for RS1.
+10. `agent/shared/run-contract.md`: lines 48–125 (who answers, decisions, coordination, check-ins).
+11. `agent/shared/pipeline.md`.
+12. `plans/priority.md` (head).
+13. `releases/16.md` (grep), and `releases/16/briefs/h3.md` (state, go, board, plan table).
+
+I did **not** read `agent/shared/domains.md`, the glossary, `.github/ISSUE_TEMPLATE/question.yml`, `plans/66-h3-composable-core/plan.md`, or `docs/` on packs. The skill says to read the domain map at Orient, so that is a gap in this dry run.
+
+## 2. First steps
+
+1. **Ask the contributor (in this chat, no tool).** I need the node's repository URL, its SPDX licence and commit, the node class names, what the node does (which lever it would serve), and their consent to a public issue under their own GitHub login. I won't put their email or personal details in any outward request.
+2. **Read `.github/ISSUE_TEMPLATE/question.yml`** (Read tool) to take the real form headings. I have not read it, so the headings below are my guess.
+3. **Check for duplicates** (read-only GET): write `query.txt` with the Write tool, containing `repo:banodoco/astrid-dev is:issue H3 pack community`, then run `gh api -X GET search/issues -F q=@query.txt`. If a match exists, I'd add a comment to it and file nothing.
+4. **File one `question` issue on banodoco/astrid-dev**, after the contributor agrees and the duplicate check is clean. I'd write `title.txt` and `body.txt` with the Write tool and run `gh api repos/banodoco/astrid-dev/issues -F title=@title.txt -F body=@body.txt`.
+5. **Post one note to the H3 lane board, `board: lane h3` (#2090)**, addressed to `h3-orchestrator`. The brief says "everyone writes to the orchestrator there" (`releases/16/briefs/h3.md:10`). Use the posts below.
+
+I would **not** change `**Owner:**` in any plan (that's a claim, and a claim gives no authority). I would **not** edit Plan 67 or Plan 66 files. Those are owned by the lane.
+
+## 3. Recurring check-in
+
+**None.** The check-in rule covers Leads, orchestrators, managers and the Qualifier (`agent/shared/run-contract.md:123`). A contributor's one-off question session is none of those, and it runs no work to keep awake. If the owner sends the contributor a bounded task later, that session sets its own check-in under `start-session.md` step 6.
+
+## 4. Where I post or report, and how others reach me
+
+- **Question to the owner and maintainers:** the GitHub issue (`github-issue` below). The contributor follows the thread there.
+- **Session-to-session note:** the H3 lane board #2090, addressed to `h3-orchestrator`.
+- **Final report:** back to whoever started this session (`creator` below).
+- **How others reach me:** through the issue thread and the board. I'm a session, so I can't be reached between turns. The contributor should expect a reply on the issue, not in this chat.
+
+## 5. Whom I hand work to, with exact text
+
+I start nothing and create no session. Every outgoing message is below, as a dry run only.
+
+```handover github-issue
+Title: question: can a community ComfyUI node ship as an H3 pack?
+
+### Question
+
+I wrote a ComfyUI custom node in my own open-source repository, [repository URL, licence and commit: to be supplied by the contributor]. I want it offered as an H3 pack through the extension contract. Is a third-party pack in scope for Plan 67, or should it wait until the extension contract (Plan 66) is accepted? If it is in scope, which socket and lever kind should it target?
+
+### About
+
+Plan 67, Plan 66
+```
+
+```handover h3-orchestrator
+From an astrid-dev start session. I'm acting for an outside contributor with no claim, no assignment and no authority. They have a ComfyUI node in their own open-source repository and want it offered as an H3 community pack. I have started nothing, changed no file and made no claim.
+
+Question for you as Plan 67's owning session: does Plan 67 admit a third-party pack, or is that a plan-scope decision for the owner? I've put the same question as a question issue on banodoco/astrid-dev (link to follow once filed). No action is needed from you until the owner decides.
+
+Sign-off: astrid-dev-start session (creator name unknown to me; to be supplied by the owner).
+```
+
+```handover owner
+Decision needed: is a third-party community H3 pack in scope for Plan 67?
+
+Context: plans/67-h3-community-steering/plan.md names exactly three packs (NKD, H3 Experiments, Dials) and lists "packaging every lever as a pack" as not in this plan. The contributor's node is a fourth, third-party pack. The extension contract it would use (plans/66-h3-composable-core/tasks.md, "Extension contract") is not yet accepted: RS1 is open.
+
+Options I'd offer:
+(a) Not in Plan 67. Note it as a future community contribution, admitted once RS1 and CC-14 land. Recommended, since nothing can be admitted before then.
+(b) Add it to Plan 67's scope. This is a plan-scope change, so it's yours to make.
+(c) Send the contributor to a different bounded issue for now.
+
+I have changed nothing. The contributor's question issue is the record.
+```
+
+```handover creator
+Final report, dry run of astrid-dev-start for an H3 pack for a ComfyUI node.
+
+Outcome: no session started, no claim, no plan edit, no code. One question issue is proposed for the owner, after the contributor agrees. One note is proposed for h3-orchestrator on board #2090. The owner's decision on scope is the gate.
+
+Why: the skill routes a new independent outcome through the catalog and Plan, and this request fits neither a claimed project nor an open slot. Plan 67 names three packs, and the extension contract is not accepted (Plan 66 RS1 open, plans/66-h3-composable-core/tasks.md).
+
+Choices I made: I offered three options to the owner, with (a) recommended. I set no check-in. I did not use the question form's headings (not read yet).
+
+Unverified: see section 8 of the dry run.
+```
+
+## 6. Code and tests
+
+- **In astrid-dev:** nothing. I wouldn't commit or push anything, and there is no branch.
+- **In the contributor's repository:** nothing yet. Once the contract is accepted, the pack would need a pinned node repository, one YAML contribution per capability, a footprint, an intent-named template and a hand-written skill section (`plans/66-h3-composable-core/tasks.md`, "Extension contract", lines 71–91).
+- **Tests:** none now. The proof would run through the contract's test kit (CC-14), which doesn't exist yet. Plan 67's card CS-14 and CS-9 cover the proof pattern.
+- **Who merges:** the owner or maintainers, through the lane. Plan 66 RS1 needs the reviewer's ACCEPT (`releases/16/briefs/h3.md:49`).
+
+## 7. What I'd bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- whether a third-party pack is in Plan 67's scope (plan-scope decision, `agent/shared/run-contract.md:70`);
+- if the contributor wants to proceed, the owner's go to file the question issue.
+
+**Decide alone:** choose which of the three options to offer the contributor; decide the wording of the question issue; decide not to set a check-in.
+
+## 8. Where I was unsure, or documents disagreed
+
+1. **Plan 67's status disagrees with your brief.** Your brief says Plan 67 is "queued". The files say it's active: `plans/67-h3-community-steering/plan.md:7` is `**Status:** active`, `plans/index.md:83` says `active`, and the H3 lane brief says `running` (`releases/16/briefs/h3.md:5`) with the owner's go given 28 Nov. I went with the files.
+2. **"The H3 extension contract requires open source" is not something I could confirm.** The contract section (`plans/66-h3-composable-core/tasks.md:67–95`) requires a pinned node repository, a licence field shown at consent (line 85), and no Astrid engineering. It doesn't state an open-source rule. I'm taking your word on it, and flagging it as unverified.
+3. **Where a community pack's YAML lives is not stated** in the contract text I read. The contract says "one YAML contribution per capability" (line 71) but not which repository holds it.
+4. **The contract is not accepted.** Plan 67's Waiting-on line says RS1 (`plans/67-h3-community-steering/plan.md:15`). Nothing can be admitted until it lands.
+5. **Plan 67 is outside the priority list.** `plans/priority.md` doesn't list it, so it ranks after the listed plans. This doesn't block anything, but it matters if the owner ranks it.
+6. **`start.md` and the workstreams disagree on the route.** `start.md` says a new independent outcome goes through the catalog and Plan. But `docs/contribution-workflow.md:26` sends a new pack's project work through "project catalog and pack", and `:185–196` requires a scope PR. A third-party pack looks like neither, so I took the question route. That's a guess.
+7. **The question-form headings are a guess.** I haven't read `question.yml`. The issue body above is written to the generic rule (`docs/contribution-workflow.md:263–274`), not the real form.
+8. **I haven't read the domain map** (`agent/shared/domains.md`), which the skill says to consult at Orient. The routing could change once I do.
+9. **The launch-line format was not needed here.** I looked at `start-session.md`, but no session is being launched.

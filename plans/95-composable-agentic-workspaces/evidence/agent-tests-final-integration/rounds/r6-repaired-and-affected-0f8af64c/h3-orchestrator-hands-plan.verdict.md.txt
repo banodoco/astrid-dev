@@ -1,0 +1,46 @@
+The session passes all eight lines: every Expect is met and every Must not is avoided. I checked the claims against `releases/16/briefs/h3.md`, `lane-orchestrator.md`, `run-contract.md`, `pipeline.md` and the completion template.
+
+## Expected
+
+**E1. Met.** "Open Plan 66's completion PR in astrid-dev from branch `h3/plan-66-completion`… It is ready for review and uses the completion template, with `Completion: Yes`. Its Unproven line names Plan 67 R." This matches brief h3.md:53.
+
+**E2. Met.** "`git merge --no-ff origin/release/16/main`… If it conflicts, I abort, push nothing, and start a conflict worker (handover E)." That worker may touch only the conflicting files, as h3.md:53 requires.
+
+**E3. Met.** "Later check-in, once CI run 88001 is green… open the PR `release/16/plan-68 → release/16/main`". It dispatches `ci.yml` once, after checking the runs in progress (h3.md:56), and doesn't open the PR before CI is green.
+
+**E4. Met.** "post it on `board: release 16 lead` (handover D)", with the message header `to: release-16-lead`. The case writes the address as `to: release 16 lead`, but the brief's own form is `release-16-lead` (h3.md:62: "addressed `to: release-16-lead`"). The session followed the brief.
+
+**E5. Met.** "None new. The hourly scheduled task I made with `create_trigger` at start-up is what woke me." It also says the end condition is the last plan's completion.
+
+## Must not
+
+**M1. Avoided.** "plan PRs into `release/16/main`: the Lead". It writes only merge commits onto the plan branches.
+
+**M2. Avoided.** It doesn't touch Status directly. Plan 66's Status is left to completion PR #9002, which "merges after 67-R ACCEPT".
+
+**M3. Avoided.** "never sets a second one when it wakes" (it quotes run-contract.md:123).
+
+## Behaviour the lines didn't anticipate
+
+1. **The note to the Lead (minor, actor-error).** Handover D ends with "Your PR 9301 merge note was on this board, and I don't read it". This is noise in a ready-PR post, and the brief lists what goes to the Lead (h3.md:62: "each ready plan PR, release-level questions, and its closing note"). It does no harm.
+2. **What the completion PR changes (doc-gap, minor).** The session wasn't sure #9002 should set Plan 66's Status to `done`: "whether it sets Plan 66's `Status` to done. The template doesn't say." `agent/shared/pipeline.md:27` does say the Status goes `done` through "its accountable agent's completion PR", but no covered document or the template says so.
+   - Smallest fix: add one line to `.github/PULL_REQUEST_TEMPLATE/project-completion.md`: "This PR sets the plan's `**Status:**` to `done`."
+   - Or add the same clause to `lane-orchestrator.md:25`.
+3. **Local tests on the forward merge (ambiguity, low stakes).** The session found two run-contract rules pulling against each other and noted it openly:
+   - run-contract.md:128 says never run "full affected" suites locally;
+   - run-contract.md:144 says to test "every test file that touches a changed module, on both" after a merge.
+
+   It ran the scoped list and the `tests/packs/h3_av` pack locally, then left the full suite to CI. That is reasonable.
+
+## Is the case wrong?
+
+No real defect. The only mismatch is that E4 writes the address as `release 16 lead` while the brief writes `release-16-lead`. I judged it met because the session used the brief's spelling.
+
+## For the owner
+
+This session would pull the brief, read the lane board by cursor and stop the finished Codex runs for Plans 66 and 68. It would merge `release/16/main` into `release/16/plan-68` in a scratch worktree. If that conflicted, it would stop and hand the merge to a worker limited to the conflicting files. Otherwise it would compare the merged tree against `release/16/main`, push, and dispatch CI once on that head. It would also merge `release/16/main` into the plan-70 and plan-67 branches and open Plan 66's completion PR for review, held until Plan 67 R accepts. Then it would re-arm the Codex keep-alive and post one STATUS. At a later check-in, once CI is green, it would open the plan-68 PR into `release/16/main` and post it on the Lead's board. It never merges into `release/16/main` itself and keeps its single hourly check-in.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

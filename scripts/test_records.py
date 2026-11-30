@@ -11,22 +11,22 @@ from records import (
     PLACEHOLDERS_COMPLETION,
     PLACEHOLDERS_GAP,
     PLACEHOLDERS_PLANNING,
+    RUN_START_FIELDS,
+    release_brief,
+    run_start_errors,
+)
+from otto.git import git_output, git_result, git_show
+from otto.markdown import (
     field_match,
-    git_output,
-    git_result,
-    git_show,
     heading,
     is_placeholder,
     key_value_lines,
     matching_sections,
     named_field_matches,
     read_text,
-    release_brief,
-    section,
+    section_by_heading as section,
     section_after_match,
     split_table_row,
-    run_start_errors,
-    RUN_START_FIELDS,
 )
 
 

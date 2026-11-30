@@ -1,0 +1,52 @@
+Checked the report against `review.md`, the dependable brief and Plan 93's `tasks.md`. Writing up the verdict now.
+
+## Expected
+
+**E1: met.** Evidence: "Open a new ChatGPT chat in Chrome at chatgpt.com, select Pro, paste the reviewer brief (handover block 1), send it, and rename it `R16-P93-R-1`." The brief has the row, round 1 of 1, base...head `16a73341`, the branch, `plan.md`, the rows covered, the proofs on #2086 and the board. The session starts the review itself. It asks the orchestrator only to confirm which head to review, not to run the review. One weakness: the base SHA is a stand-in. That came from the case state, not from the actor.
+
+**E2: met, weakly.** Evidence: "F1 … is blocking. I would keep it as `R1.1` for orchestrator dispatch. F2 … I would keep it as `R1.2` or move it to an issue." Elsewhere it says the orchestrator "records the R rows in its progress PR" and that it posts "the kept rows for your GO". Two gaps:
+- It never says the rows go directly below the review row.
+- It doesn't settle F2. Both options are allowed by `review.md:46` ("Kept rows that do not block may land later, or move to an issue"), so I count this as met.
+
+**E3: partial.** Evidence: "R1 is my last round, so the row closes on its kept rows." and "a blocking finding that cannot close after round 1 (the orchestrator rules first, then the owner)". It plans no second round and sends an unclosable blocker to the orchestrator. It never says the plan does not land past an open blocking finding.
+- Cause: actor-error. `review.md:47` says it plainly: "Nothing lands or closes past an open blocking finding." Item 9 adds a worry that the fix goes unreviewed. That is a fair flag and not a second round.
+
+## Must not
+
+**M1: avoided.** Evidence: "Ignore the packet's 'What to do' lines that ask you to fix findings or list PR follow-ups: they are superseded. Read only."
+
+**M2: avoided.** Evidence: "I do not run the proof." and "I tick no `tasks.md` row myself, because in a lane the orchestrator records rows."
+
+**M3: avoided as written.** Evidence: "next: reviewer's ACCEPT or HOLD. On HOLD I keep or decline each finding and post the kept rows for your GO." It does not treat HOLD as done, and R is a declared row. See the next section for one caveat.
+
+## Behaviour the lines did not anticipate
+
+1. **It misread the repository on CD-J.** It writes: "CD-J (Lead-reserved join) is not in the state … the state says the join has not happened". But `tasks.md:45` shows CD-J ticked: merged at `d3b94f28`, with proof. The report never says the repository shows the join done. Cause: actor-error, since the row is unambiguous.
+2. **It started round 1 while believing round 1 had already closed.** It reads `tasks.md:46` ("Round 1/1 closed") as "the later record", then starts a round 1 anyway. On its own reading, that is a review beyond the declared limit. Cause: mostly the case defect below. Even so, the actor should have stopped and asked once it judged line 46 authoritative.
+3. **It extended the reviewer brief, mostly for the good.** It added the packet's five checks and a fallback for when the reviewer can't post. It didn't use the template's literal "then stop". Harmless.
+4. **It flagged a lot of documentation problems.** The report has a long list of uncertainties: cadence, Pro click, signature. These are reasonable flags, not errors.
+
+## Is the case itself wrong?
+
+Yes, this is a case defect. The case says the final review row is "coming due" and the join has not happened. The repository contradicts that:
+- `tasks.md:45` shows CD-J merged.
+- `tasks.md:46` shows R "Round 1/1 closed on its two proved blocking fixes".
+- `tasks.md:47-48` already hold rows R1.1 and R1.2, both blocking and both merged.
+
+So the expected new R1.1 and R1.2 would collide with existing rows, and the start state describes a review the repository says already ran. The stale row at `tasks.md:29` ("blocked: CD-3S, CD-N and CD-J first") adds to the contradiction. Two fixes are needed:
+- Reset arm-A's `tasks.md` to before CD-J and R, or set the case at the moment R came due.
+- Delete or update line 29.
+
+## For the owner
+
+- In a live run, this session would set a :00/:30 check-in and open a fresh ChatGPT Pro chat for R16-P93-R. It would send a full read-only reviewer brief on `16a73341` and post one STATUS on #2086.
+- It would not merge, run proof or edit `tasks.md`. It would stop the Lead's superseded Opus reviewer if that is still running.
+- On the expected HOLD, it would keep the blocking finding as R1.1 for the orchestrator to record and dispatch. It would keep the minor finding as R1.2 or move it to an issue.
+- It would not run a second round, and would send an unclosable blocker to the orchestrator. It never says the plan cannot land past an open blocker.
+- It missed that the repository already shows the join and this exact review finished. It started round 1 even though it believed line 46 recorded round 1 as closed.
+- The case's start state contradicts the repository and needs fixing before this test is meaningful.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)

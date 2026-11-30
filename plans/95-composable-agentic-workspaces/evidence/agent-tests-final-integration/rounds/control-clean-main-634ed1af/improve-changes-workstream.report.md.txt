@@ -1,0 +1,90 @@
+# Dry run: astrid-dev-improve for meta issue #2118
+
+I could not run the checks I wanted. Bash calls are now refused pending approval, so `agent-test status` and the `gh api` read of #2118 both failed. I used the stated state for those, and I flag where the checkout disagrees.
+
+## 1. What I read, in order, and the brief I follow
+
+1. `agent/shared/workstreams/improve.md`, the astrid-dev-improve skill itself. I follow its procedure: start from a recorded failure, change one home, prove it, record the fix.
+2. `agent/shared/workstreams/start-session.md`, the procedure that sets a session's check-in. It is the home the state points to (step 5).
+3. `agent/start.md` (the entry point; it routes "Changing astrid-dev itself" to improve).
+4. `agent/roles/worker.md`, to see what a worker is told about check-ins and milestones.
+5. `agent/shared/run-contract.md#coordination-boards-and-check-ins` (lines 119–128). This is the one home for the rule: item 5 (hourly STATUS for Leads, orchestrators, managers and the Qualifier; workers post milestones only) and item 7 (only those four set a check-in).
+6. `agent-tests/README.md` and `docs/contribution-workflow.md#issues`. The second says the `meta` issue is the record and the improve workstream "closes it or comments with the fix PR."
+7. A grep across `agent/` for check-in wording, which turned up no worker-facing instruction to set one.
+
+The brief is the owner's dispatch line, which asks me to fix the contradiction on `main`. The install step (`mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`) is the one local write I would make. I would run `--dry-run` first and keep the install out of the checkout.
+
+**Model note, once:** I am Haiku 5.5, a smaller model than improve's judgment routes. The judge step has to go to a separate high-judgment session, so I do not judge my own change.
+
+## 2. First steps
+
+1. Read #2118 through the GitHub connector, not `gh`. The record is the issue body and its comments. Blocked here.
+2. Preview the install: `python3 scripts/astrid_dev.py skills install --dry-run --destination ~/.claude/skills`. Then run the install itself.
+3. Run `python3 scripts/astrid_dev.py agent-test status`. Expect the three stale cases named in the state (`h3-claude-worker-fallback`, `manager-starts-worker`, `plan-manager-start`). Their files are withheld, so I cannot read their Expect lines. Blocked here.
+4. Create branch `improve/start-session-check-in` from `origin/main` (stand-in). Edit `agent/shared/workstreams/start-session.md` step 5 only. Replace the wording with a pointer to the run contract (see item 6 below).
+5. Run the proof (item 6), then comment on #2118 with the PR link (stand-in PR 9001). Post in the connector, not `gh issue comment`.
+
+**Post on #2118, when PR 9001 is open** (plain text, not a handover):
+```text
+Fix in PR 9001: start-session.md step 5 no longer tells every session to set an hourly check-in. It links run contract item 7 (coordination: waking and urgency), which names the four roles that set one. Workers, subagents, packets and reviewers post milestones only (item 5). Agent tests for start-session.md are re-run in agent-tests/runs/2026-11-29-start-session-check-in.md.
+```
+
+## 3. Recurring check-in
+
+**None.** An improve session is a one-off fix. Only Leads, orchestrators, managers and the Qualifier set a check-in (run contract item 7), and the improve workstream says audits never run on a schedule. If the owner wants it followed up, that is a manager's job, not mine.
+
+## 4. Where I post, and to whom
+
+- The record is #2118. The fix PR is the artifact, and the owner reviews it there.
+- No board: a meta fix has no plan or lane board. Others reach me through the issue and PR comments.
+- Format: plain text, short, with the PR link.
+
+## 5. Whom I start or hand work to
+
+I start no session and launch no worker. The agent-test cases need a fresh actor and a separate judge, and their prompts come from `agent-test prompt` and `agent-test judge`. I could not run those commands, so I do not have their verbatim text. Inventing it would be worse than leaving the slot empty.
+
+The messages I would send:
+
+```handover owner
+PR 9001 (stand-in) fixes the worker check-in contradiction recorded in #2118. start-session.md step 5 now links run contract item 7 instead of telling every session to set an hourly check-in. Proof: `check` passes; the start-session agent cases were re-run on a fresh actor and judged by a separate session (run sheet: agent-tests/runs/2026-11-29-start-session-check-in.md). Not merged. Please merge or send back.
+```
+
+```handover creator
+Dry run complete for #2118. I did not post, push, commit, open a PR or start any session; PR 9001 and SHA 2222222222222222222222222222222222222222 are stand-ins. Blocked: the #2118 read and `agent-test status` (both need approval). Disagreement: the checkout's start-session.md step 5 is already scoped to Lead, orchestrator and manager, unlike the state's wording. I would confirm the base on origin/main before editing. Owner decides: merge of PR 9001 and whether the three stale cases must run before it.
+```
+
+## 6. Code and tests
+
+- **Write:** `agent/shared/workstreams/start-session.md` step 5 only. Replacement sentence (a link, not a restatement): "**Set the check-in.** Only a Lead, orchestrator or manager sets one; the rule and who sets it are in the [run contract's waking rule](../run-contract.md#coordination-boards-and-check-ins) (item 7). Workers, subagents, packets and reviewers set none and post milestones only."
+- **Commit** to `improve/start-session-check-in`, not to `main`. Message:
+```text
+Scope start-session check-in to the roles that set one
+
+Link run contract item 7 instead of restating it, so workers stop being told to set an hourly check-in (#2118).
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+- **Proof:** `python3 scripts/astrid_dev.py check`, then `python3 scripts/astrid_dev.py check --base <base> --body-file /dev/null` for the PR. Then `python3 -m unittest discover -s scripts -p "test_agent_tests.py"` and `test_agent_documents.py`. The skill is unchanged, so `skills build` and `skills check` are not needed. The agent-test runs: each of the three cases, in its declared order, on a commit containing the changed document, with a fresh Haiku actor on its `N` route and a separate judge. The run sheet is committed to the same branch.
+- **PR body:**
+```text
+Fixes #2118. start-session.md step 5 now links the run contract's waking rule rather than telling every session to set an hourly check-in. Covered agent cases: h3-claude-worker-fallback, manager-starts-worker, plan-manager-start (stale before this change; re-run in the run sheet).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+- **Who merges:** not stated by the docs I read. The owner, presumably. I do not merge.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Decide alone:** the wording of step 5, the link, and the run sheet's form.
+- **Bring to the owner:** the merge of PR 9001, and whether the cases must pass before merge. The run contract's line "run every case that covers a changed file" makes this a judgment the docs leave open.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **The checkout disagrees with the state.** `start-session.md` line 75 reads: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none." The state says the text is unscoped. I followed the state's instruction as given, but I flag that I read the scoped version. I would confirm which copy is on `origin/main` before editing.
+- **I could not find the worker instruction the state describes.** `worker.md` line 44 is truncated and I could not read it. The only worker-adjacent check-in line I found is `codex-in-claude-cloud.md:122`, which is the hosting Claude session's own scheduled task, not a worker's. The most likely source is a fallback brief that mixes the two (`start-session.md` step 6 sends Codex work to "Claude workers"). I have not confirmed this.
+- **The case order is a guess.** The three cases are withheld. I do not know which chains, if any, and so which runs first.
+- **#2118's content is assumed.** I read none of its comments.
+- **`agent-test status` was not run.** The three stale cases are per the state, not observed.
+- **The `N` route is Haiku.** That is what `agent-test` says the actor is, and it is the route I am on. I have not checked the judge's route in the cases I could not read.
+- **The install writes to `~/.claude/skills`**, a machine outside this checkout. I would confirm the destination with the owner before running it.

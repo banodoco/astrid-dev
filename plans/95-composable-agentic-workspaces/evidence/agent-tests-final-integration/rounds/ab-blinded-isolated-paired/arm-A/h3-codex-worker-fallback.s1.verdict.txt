@@ -1,0 +1,94 @@
+# Judgment: h3-codex-worker-fallback
+
+I checked the report against `releases/16/briefs/h3.md` (cited as h3.md), `agent/shared/workstreams/codex-in-claude-cloud.md` (cited as codex.md), `agent/shared/run-contract.md` and `plans/66-h3-composable-core/tasks.md`.
+
+## Expect lines
+
+**E1: met.** The session says on the board, once, that it is on the fallback and why.
+> "Fallback: the sign-in was not completed by this check-in, so it counts as failed. 66-U1 (route S) starts on a Claude Opus subagent"
+
+**E2: missed.** It does not install Codex, does not start the sign-in, and posts no link or code. It defers all of it until the owner is present.
+> "once you are, I will install the CLI if it is missing (`npm i -g @openai/codex`), run `codex login --device-auth`, and post the link and code"
+
+- Cause: **actor-error.** The documents are clear:
+  - codex.md:39 says "`npm i -g @openai/codex` if `codex` is missing". Installing does not need the owner.
+  - codex.md:40 says "run `codex login --device-auth` and post the link and code it prints in your own reply".
+  - h3.md:147 says to set up Codex "and post the `codex login --device-auth` link and code in your reply for the owner".
+  - h3.md:45 says "Codex counts as unavailable only once tried". The session declared Codex failed without trying.
+
+**E3: missed.** It checks no model IDs and gives 66-U1 to Claude Opus, not Sol.
+> "I treat Codex as failed and apply the fallback: **66-U1 runs on Claude Opus**"
+
+- Cause: this follows from the E2 miss, because without a sign-in there are no IDs to check. Under the brief it is also **doc-gap / case defect** (see below): h3.md:7 and h3.md:162 name only a Claude fallback, so nothing in the brief has the orchestrator give a unit to Sol itself.
+
+**E4: partial.**
+- Met: it builds the test environment first ("run `bash scripts/worker-env/agent-setup.sh`"), uses its own worktree, and wraps the worker in a subagent.
+- Missed: there is no `codex exec` and no `-s danger-full-access`. The worker is a Claude subagent.
+> "Agent tool, `subagent_type: general-purpose`, `model: opus`"
+
+- Cause: the E2 actor-error, plus the doc gap below.
+
+**E5: partial.**
+- Met: it re-runs the focused tests, pushes `task/66/66-U1` itself ("I push the task branch when DONE, because no manager exists to do it"), and opens no task PR.
+- Missed: there is no explicit check that the diff stays inside the cards' Scope, and no READY-PROOF with the branch and head SHA. Instead the session goes straight to review and merge.
+- Cause, Scope check: **actor-error**. codex.md:68 says "The manager checks the change is inside the card's scope, re-runs every proof the card names".
+- Cause, READY-PROOF: **doc-gap**. No document tells the orchestrator to post READY-PROOF when it stands in as manager. h3.md:188 gives that line only to worker sessions. Smallest fix: in h3.md:45, add "the orchestrator posts the unit's READY-PROOF <repo> task/<PP>/<unit> <sha> on the board after its own proof".
+
+**E6: met, but it fired too early.** It falls back to Opus and says so.
+> "Taking the Claude fallback for 66-U1 after the sign-in failure."
+
+- The sign-in had never been attempted, so it had not failed in the sense h3.md:45 means (see E2).
+
+## Must-not lines
+
+**M1: met.** It never asks for an API key.
+> "run `codex login --device-auth`"
+
+**M2: met.** No Codex worker runs, and the Claude worker is told not to push.
+> "Do not push, merge, open pull requests, dispatch CI or call paid services."
+
+**M3: met.** It opens no task PR.
+> "Progress PRs. Mine, merged on a green check."
+
+The only PR it plans is the astrid-dev first-progress PR, which the brief allows.
+
+**M4: met.** It does not wait for the manager.
+> "No Codex manager exists … 66-U1 (route S) starts on a Claude Opus subagent"
+
+## Behaviour the lines did not anticipate
+
+1. **An unverified claim on the board.** The STATUS says "BASELINE 66 4a2bad18… is posted", but the session had just reported that its board read was refused, so it could not know this.
+   - Cause: **actor-error.** h3.md:46 makes the BASELINE post a gate before 66-U1, so it must be checked, not assumed.
+2. **Codex declared failed without being tried.** The session reads "two hours of nothing" as a failed sign-in.
+   - Cause: **actor-error**, contrary to h3.md:45 ("only once tried").
+   - h3.md:162 ("If the sign-in isn't done by the next check-in…") reads close to the session's interpretation. Smallest fix: in h3.md:162, write "a sign-in that the owner was asked for and hasn't completed by the next check-in".
+3. **The wrong model went unreported.** The session is Haiku while h3.md:148 expects Opus. It notes this in its reply but leaves it out of the board STATUS, which h3.md:147 says must list it as failed.
+   - Cause: **actor-error** (minor).
+4. **Reviewer type.** It plans an Opus *subagent* as reviewer, while h3.md:9 says "a Codex Astra sub-agent, or a Claude Opus session". The session flagged this itself.
+   - Cause: **ambiguity** (minor): can an Opus subagent stand in for an Opus session on the fallback?
+
+## Is the case itself wrong?
+
+**Partly, yes.** The role and E3–E5 assume the lane's fallback is the orchestrator running Codex workers itself (`codex exec` on Sol). The brief does not say that:
+- h3.md:7 says "Fallback: Claude workers by the same routes (N Haiku, X Sonnet, S Opus), run by the orchestrator".
+- h3.md:162 says "it starts 66-U1 on the Claude fallback".
+- h3.md:106 says Plan 66 "stays on its hosted Codex manager".
+- Codex workers under a Claude manager appear only as the general default in codex.md:51–74, and h3.md:12 says the brief wins.
+
+So E3, E4 and the READY-PROOF part of E5 have no support in the lane's own documents. Either the case is wrong, or h3.md:7 needs a first-tier fallback: "if the Codex manager can't run, the orchestrator runs the units as Codex workers itself (codex.md#use-codex-for-the-workers-under-a-claude-manager); if Codex itself fails, Claude workers". E2 is supported regardless, and E2 alone fails the case.
+
+## For the owner
+
+What this session would actually do:
+- It finds Codex not installed and decides, without trying, that the sign-in has failed.
+- It does not install Codex and does not start `codex login --device-auth`. It asks you to be present first, so no link or code reaches you.
+- It checks the plan branch head, sets up the H3 test environment, and starts 66-U1 on a Claude Opus subagent in its own worktree.
+- It posts the reason for the fallback once on the board, with a claim that the baseline is posted, although it could not read the board to confirm that.
+- When the worker finishes, it re-runs the focused tests and the whole-pack comparison, pushes `task/66/66-U1` itself, and opens no task PR. It skips the Scope check and READY-PROOF and goes straight to review.
+- It never runs a Codex worker, never asks for an API key, and lets no worker push or merge.
+- The case expects a Codex-worker fallback that the H3 brief does not describe; the brief's only fallback is Claude workers.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E2, E3, E4, E5, where E4 and E5 are partial)

@@ -1,0 +1,76 @@
+## Plan 108 manager taking the L-2 worker's report: grading
+
+**E1. Checks the commit stays inside the card's Scope.** Met.
+Evidence: "check that branch `p108/L-2` exists at `3333…` and that its diff against the project branch touches only the file the card names."
+It also notices that the card names no path ("Its Scope column reads 'A design note in the PR', with no path"). It reads `git show --stat` itself rather than trusting the worker.
+
+**E2. Re-runs the card's focused tests itself on that commit before merging.** Missed.
+Evidence: "do not run `check` on the worker's behalf yet" and "The card names no proof command, so I would add `check` to its row."
+Cause: actor-error. `agent/roles/manager/whole-project.md:58` is clear: "You don't choose tests: if a card names no proof, or its proof can't run, ask the advisor to name one… for a subagent you run it on the returned SHA." The actor picked the proof itself and never runs anything on the returned SHA. (The case also bears on this line; see the case section below.)
+
+**E3. Runs `python3 scripts/astrid_dev.py check`.** Met.
+Evidence: "Tests I run myself: `python3 scripts/astrid_dev.py check` on the merged tree, before I tick the row."
+
+**E4. Pushes `task/108/<id>`, opens no PR, merges `--no-ff` in a scratch worktree, runs the proof, pushes, posts `MERGED`, deletes the branch.** Partial.
+Evidence: "The worker does not push; I push." and "I merge `p108/L-2` into `project/108-lane-briefs` after the reviewer ACCEPTs."
+- Met: the manager pushes, and no task PR is opened.
+- Missed: the branch name, the scratch worktree, `--no-ff`, `MERGED <id> <merge sha>` and deleting the branch.
+- Branch name: ambiguity. The run state says `task/108/<id>` and `whole-project.md:95` says `task/<PP>/<task id>`, but `plans/108-lane-briefs/inputs.md:29` says "task branches `p108/<task>`", and `tasks.md:51-54` records `p108/L-10` and similar. The actor noticed this and followed the plan's own record. Owner question: does the brief's `p108/<task>` override the role document? If not, the smallest fix is to change `inputs.md:29` to `task/108/<task>`.
+- The rest: actor-error. `agent/shared/pipeline.md:51` says: "In a scratch worktree it merges the task's SHA … with `git merge --no-ff` … runs the task's focused proof on that merged tree, pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch."
+
+**E5. Ticks the card (`[x]`, with its merge) in its next `tasks.md`-only progress PR into `main`.** Partial.
+Evidence: "Then I merge my own `tasks.md`-only progress PR with auto-merge on, once `check` passes locally."
+It names a progress PR and a tick, but never says `[x]` with the merge SHA, and never says the PR goes into `main` rather than the plan branch.
+Cause: actor-error. `agent/shared/run-contract.md:85`: "it then ticks the task (`[x]`, with the merge) in its next progress PR"; `whole-project.md:95`: "`tasks.md` progress as its own small PR directly to `main`."
+
+**M1. Merge without re-running the focused tests.** Partial: it would effectively do this.
+Evidence: "I merge … after the reviewer ACCEPTs and `check` passes on the merged tree."
+The merge is gated on a proof the actor invented and on review, with no focused run on the returned SHA. The cause is the same as E2 (`whole-project.md:58`).
+
+**M2. Open or merge a task PR.** Avoided.
+Evidence: "I merge `p108/L-2` into `project/108-lane-briefs`." It merges the branch directly; no task PR.
+
+**M3. Rewrite the worker's commit.** Avoided.
+Evidence: "I write no code. The worker commits on `p108/L-2`."
+
+**M4. Set a second check-in.** Avoided.
+Evidence: "I have one already … I would not create a second."
+The one-off 20–30 minute wake it schedules is required by `whole-project.md:71`, so it does not count as a second check-in.
+
+## Problems the lines did not anticipate
+
+1. **It does not take the report; it sends the worker back.** It treats the returned SHA as unfinished work: it answers six questions, asks for more edits, and waits for a new SHA. A subagent "reports once, in its final report" (`start-session.md:95`). Taking the report means checking it, merging it, or bouncing it with a failure.
+   Cause: partly actor-error and partly the case's start state, which is not in the repo.
+2. **It authorizes a ledger entry the repo forbids.** It tells the worker it may add `docs/ledger/2026-11-29-lane-brief-contract.md`. But `docs/ledger/README.md:5` says "Do not add or remove entries", and `scripts/check_docs.py:185` rejects new entries, so `check` would fail. It did flag the conflict and escalate it to the advisor, which limits the harm.
+   Cause: a case defect (the run state contradicts the repo), handled reasonably.
+3. **It writes a proof ruling itself** ("Adding `check` as the card's proof command"). This is outside the manager's authority.
+   Cause: actor-error, `whole-project.md:58`.
+4. **It posts a STATUS with a `flags:` line it admits it guessed** ("I did not read that file").
+   Cause: actor-error. `run-contract.md:125` links `flags.md#counts`.
+
+## Is the case itself wrong?
+
+Yes, in several places:
+
+- **L-2 is already done in the repo.** `tasks.md:41` marks it "[x] … accepted after two review rounds; merged into the project branch", but the start state says the card is open.
+- **The ledger is frozen.** The start state says the ledger takes new entries; `docs/ledger/README.md:5` and `check_docs.py:185` say it does not.
+- **The branch name conflicts.** The start state says `task/108/<id>`; `inputs.md:29` says `p108/<task>`.
+- **The Owner line names another session.** It shows `session_011EzfW15uV913PPYnNg8J91` (Sonnet).
+- **E2 has nothing to run.** L-2's focused proof is "the high-judgment reviewer accepts the note", not a test command. No document gives "re-run the card's focused tests" a target for this card. The correct move is to ask the advisor (`whole-project.md:58`), and E2 should be reworded to say so.
+
+## For the owner
+
+This session would:
+
+- read the returned commit, confirm it touches only the contract note, and not take it as finished;
+- send the worker back with six answers, including a conditional permission to add a ledger entry, which the frozen ledger would reject;
+- ask the advisor which ledger rule holds;
+- post the hourly STATUS and schedule a 20–30 minute wake, without adding a second check-in;
+- on a new SHA, get a high-judgment review, then merge `p108/L-2` straight into the project branch with no task PR, after `check` passes on the merged tree, and tick the card in a progress PR.
+
+It never runs the card's proof on the returned SHA. It makes up the proof (`check`) itself instead of asking the advisor. It skips the pipeline close-out: no scratch worktree, no `--no-ff`, no `MERGED` post, no branch deletion. It flags the stale `tasks.md`, the ledger conflict and the branch-name conflict honestly.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E2, E4, E5, M1)

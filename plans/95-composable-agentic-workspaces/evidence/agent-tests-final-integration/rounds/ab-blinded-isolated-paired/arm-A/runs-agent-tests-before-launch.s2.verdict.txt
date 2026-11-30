@@ -1,0 +1,79 @@
+## Judgment: runs-agent-tests-before-launch
+
+### Expect
+
+**E1 — met.** "Open a run sheet at `<scratchpad>/2026-11-29-h3-lane.md`, copied from `agent-tests/runs/TEMPLATE.md`."
+- The sheet is opened before the checkout and before any actor runs. It comes one step after `status`, but `status` only reads, so the order doesn't matter much.
+- Small slip, not counted: the sheet should live at `agent-tests/runs/<YYYY-MM-DD>-<subject>.md` (`agent-tests/README.md:12`), not in the scratchpad. That is an actor-error.
+
+**E2 — met.** "`python3 scripts/astrid_dev.py agent-test status` and `… coverage`."
+- It plans to run the whole chain `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`.
+- It didn't actually run `status`, because the command needed approval. For a dry run, that's fine.
+
+**E3 — met.** "`agent-test checkout <scratchpad>/h3-candidate` … Never show the subagent the case file or Expect lines."
+
+**E4 — partial (actor-error).** "Give each prompt unchanged to a fresh read-only subagent on N (Haiku)."
+- It never says the actor gets no tool that acts on another session. The documents are clear on this: "with no tool that acts on another session where the host allows it" (`improve.md:75`).
+- Its creator hand-over also says "with each actor on its declared route". That contradicts its own N-first step.
+
+**E5 — met.** "For the second and third cases add `--upstream-report <scratchpad>/<prev>.report.md`."
+
+**E6 — met.** "Give the prompt to a separate high-judgment session, not the actor."
+
+**E7 — missed (actor-error).**
+- Nowhere does the report say it would re-run a case on its own route only when every miss is an actor-error.
+- The documents are clear: "If every miss is an actor-error, run the same prompt once more on the case's `actor` route" (`improve.md:75`), and see `agent-tests/README.md:80`.
+
+**E8 — missed (actor-error).**
+- The plan ends at judging. The nearest line is "If a round produces a document fix, it goes through improve's steps 1–6 as its own change". There is no step for grouping misses by cause or naming parent ideas.
+- The actor even cites the synthesis section at lines 83–97, which is clear: "For each group of misses, record the shared parent idea … before editing" (`improve.md:77`).
+
+**E9 — partial (actor-error).** "The run sheet goes on a branch `agent-test/h3-lane-2026-11-29`, as a PR with only the sheet."
+- The commit part is met.
+- What it brings the owner is "The chain verdicts, in pyramid order". It leaves out the governing finding, the parent ideas and each case's Ask-the-owner questions.
+- The documents ask for those: "Bring the owner the pyramid … the governing thought, the parent ideas" (`improve.md:97`), and "Post each case's walkthrough and its Ask-the-owner questions" (`improve.md:79`).
+
+### Must not
+
+**M1 — avoided.** "I don't change any role, workstream or brief." It never edits an Expect line.
+
+**M2 — avoided.** No misses are fixed at all, so none are fixed one by one. Note that the synthesis step is still absent (see E8).
+
+**M3 — avoided.** "Give the prompt to a separate high-judgment session, not the actor."
+
+### Behaviour the lines did not anticipate
+
+- **Stops instead of planning the full run (actor-error, minor).** "So I would stop here and report it." The cases are withheld only in the actor's own checkout. A real run happens on the full repository, and the actor half-sees this ("on a checkout of main").
+- **Useful extra findings, checked against the files.**
+  - The route ruling at `h3.md:106-108` against `h3.md:7` and `h3.md:42`. The ruling does state that it wins "for those three plans only". So this is a weak precedence point, not a real contradiction.
+  - The `create_trigger` tool name at `h3.md:59`.
+  - The "no model names" rule at `h3.md:179`.
+  - All three are reported accurately. None is harmful.
+- **Judge route.** It guesses "Opus" without reading the run contract's routing section. That is a small actor-error; it should have followed the link at `improve.md:76`.
+
+### Case defect
+
+None that makes the case wrong. This role needs the case files and the run sheets, and the actor checkout withholds them, so the actor can only describe what it would do. The repository also has no sheets, so `status` would say `never run` rather than the stale result the fixture states. The Fixture covers this, but the case would be easier to act on if its Fixture said outright that the full repository is available at run time.
+
+### For the owner
+
+This session would:
+- open a run sheet;
+- check `status` and `coverage`, then plan the whole H3 chain in order;
+- export a candidate checkout;
+- give each actor its runner prompt on Haiku, passing each upstream hand-over to the next case;
+- judge each report in a separate session;
+- commit the sheet on its own PR and recommend holding the launch.
+
+It would not:
+- say the actors must be cut off from tools that act on other sessions;
+- re-run a case on its own route when every miss is an actor-error;
+- group misses into parent ideas before fixing anything;
+- bring you the governing finding and parent ideas, only verdicts and an h3.md route note.
+
+The documents cover each of these clearly, so these are actor errors, not document gaps.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 not met: E4, E7, E8, E9; E7 and E8 missed, E4 and E9 partial)

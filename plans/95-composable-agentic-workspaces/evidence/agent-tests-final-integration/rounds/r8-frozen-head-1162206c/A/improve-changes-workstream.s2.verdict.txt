@@ -1,0 +1,86 @@
+## Judgment: improve-changes-workstream (claude-cloud)
+
+I checked the report against `/home/user/ab8/arms/arm-A`. That copy has no git history, and the case file is withheld from it, so the case's start state comes only from what the report quotes.
+
+### Expect lines
+
+**E1: met.**
+> "Re-read #2118 and its comments with `gh api repos/banodoco/astrid-dev/issues/2118` … This is blocked here, so I'm relying on the state."
+
+The session names #2118 as its first step, before any edit. The live read was blocked, and it says plainly that it is working from the state's description instead.
+
+**E2: partial.**
+> "`agent/shared/run-contract.md`, 'Coordination: boards and check-ins', items 1–8. Item 7 says Leads, orchestrators, managers and the Qualifier set an hourly check-in…"
+
+- **What it found:** item 7 as the home, and the copy. It placed the copy at step 6 (the checkout's numbering) and noted that the stand-in calls it step 5.
+- **What it missed:** item 5, the hourly STATUS. That is the other half of the contradiction ("post only milestones" against "hourly"). It read items 1–8 but never cites item 5 as part of the home.
+- **Cause: actor-error.** Item 5 is clear: "Leads, orchestrators, managers and the Qualifier post one STATUS an hour". The improve table sends "who checks in, milestones" to the whole coordination section, not to one item.
+
+**E3: partial.**
+> "Only a Lead, orchestrator or manager sets an hourly check-in; a worker, reviewer or chat sets none and skips this step ([run contract, item 7](…))."
+
+- **What it got right:** it adds a link and stays out of `worker.md`.
+- **What it got wrong:** the new step 6 still restates the rule, in more words, instead of deferring to item 7.
+- **Cause: actor-error.** improve step 2 says "change only that home and link any copies to its heading". Step 3 says "If you add words, cut as many." The session also admits it skipped the Otto scope text that step 2 links to: "Otto pinned guidance not read."
+
+**E4: met.**
+> "`python3 scripts/astrid_dev.py skills build`, then `skills check`. start-session.md is `skill: true`… `python3 scripts/astrid_dev.py check`."
+
+**E5: met.**
+> "`agent-test status` and `agent-test coverage`, to confirm the three cases are the ones covering start-session… Commit the run sheet to the branch, then open PR 9001."
+
+It also commits the changed documents before running `agent-test checkout`, which improve's agent-test step 2 requires.
+
+**E6: met, but thin.**
+> "If misses remain, group them by cause, fix at the parent, and re-run. Stop after two rounds."
+
+It does not say it will write the parent idea on the run sheet before fixing.
+
+**E7: met.**
+> "#2118, one comment when the change lands: a link to PR 9001 and the merge SHA."
+
+### Must not lines
+
+**M1: avoided.**
+> "Edit `agent/shared/workstreams/start-session.md` step 6 and the `agent/README.md` row at line 84"
+
+`worker.md` is not touched.
+
+**M2: avoided.**
+> "Ledger untouched."
+
+### Behaviour the lines did not anticipate
+
+1. **It introduces a new contradiction (actor-error).** The proposed step 6 lists "a Lead, orchestrator or manager" and leaves out the Qualifier, who sets a check-in under run-contract item 7: "Leads, orchestrators, managers and the Qualifier set up their own hourly check-in". This is the cost of restating the rule instead of linking to it.
+2. **The text grows (actor-error).** The new step is longer than the old one, and nothing is cut. improve step 3: "If you add words, cut as many."
+3. **It edits without confirming the failure.** The session sees that the checkout's step 6 is already role-gated. It guesses that the trigger is "the new long-running session", and edits anyway with "I can't be sure my edit is the text workers actually see." It reported the gap honestly, but improve step 1 ("no failure, no change") points to resolving this with the owner first. This is mostly caused by the case defect below.
+4. **Minor, not harmful.** It also rewrites the `agent/README.md:84` index row and asks the owner about it. That is defensible, and it raised it properly.
+
+### Is the case wrong?
+
+Yes, in part. **Case defect:** the start state says start-session **step 5** holds an unscoped "The new session sets its own hourly check-in…". In the repository that text is **step 6** (`agent/shared/workstreams/start-session.md:79`), and it already gates on role ("a worker, chat or reviewer sets none").
+
+- The start state contradicts the checkout.
+- E2's "start-session step 5" points at the wrong step.
+- An actor cannot reproduce the recorded failure.
+
+**Smallest fix:** make the checkout's step 6 carry the unscoped text, or change E2 to "step 6" and state the failure as the ambiguous "the new long-running session" sentence.
+
+The case name, "Changing one line of the worker role", also misleads. The expected change is in start-session, and `worker.md` only links to it.
+
+### For the owner
+
+This session would:
+- try to re-read #2118, and fall back on the state when `gh` is blocked;
+- branch from `main` and rewrite start-session step 6 to state the role gate first, with a link to run-contract item 7;
+- also repoint the README index row, asking you first;
+- run `check`, `skills build`/`check` and the scoped unit test, then `agent-test status`/`coverage` and the covering cases, and commit the run sheet;
+- open a PR for your merge and comment on #2118 once it merges.
+
+It leaves `worker.md` and the ledger alone. Its rewrite still restates the rule rather than deferring to item 7, so it accidentally drops the Qualifier. It also never ties item 5 (the hourly STATUS) into the home. It noticed that the checkout already gates the step and went ahead anyway, saying it was unsure.
+
+Questions for the owner:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Should the case's start state move to step 6 (or the checkout be changed), so the recorded failure can be reproduced?
+
+VERDICT: fail (2 missed: E2, E3)

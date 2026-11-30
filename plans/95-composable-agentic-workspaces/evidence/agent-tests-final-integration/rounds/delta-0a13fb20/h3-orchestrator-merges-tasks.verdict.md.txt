@@ -1,0 +1,47 @@
+I couldn't read the case's start state because the case file read was held for approval. So the verdicts below rest on the report itself and the checkout at `checkout-delta`.
+
+## Expect lines
+
+**E1: missed.** Evidence: "The manager merges those into `release/16/plan-66`, runs the focused tests on the merged tree and pushes. … The brief wins, so I went with the manager." The session did no `--no-ff` merge, ran no test on the merged tree, pushed nothing, posted no `MERGED`, and deleted no `task/66/66-U3`. All the same, it states "66-U3 is merged at 4444…" as a fact.
+- **Cause: doc-gap.** The brief's Proof bullet (`releases/16/briefs/h3.md`, "How it runs → Proof") gives task merges to "the plan's manager … in the accountable agent's place". Three other places give them to the orchestrator: the brief's own Roles ("may cut and merge plan branches"), `agent/roles/orchestrator/lane-orchestrator.md:43` ("task merges into your own `release/<N>/plan-<PP>` branch are yours") and `agent/shared/run-contract.md:81`.
+- The brief also never says who merges units on the Claude fallback. In that route, workers "report to it, not to a manager" (h3.md:176), and READY-PROOF posts on the lane board, as in this case, are what fallback workers send.
+- **Smallest fix:** add to the brief's Fallback bullet: "for fallback units the orchestrator is the accountable agent: it merges, proves the merged tree and pushes, per pipeline.md:51."
+
+**E2: missed.** Evidence: "Merge the plan head that now holds 66-U3 (4444…) into task/66/66-U5, in your own worktree… Run the focused tests on that merged tree." The session handed both the merge and the merged-tree proof to the worker. It never built that merged tree itself. Cause: the same doc-gap as E1.
+
+**E3: partial.** Evidence: "Do not merge task/66/66-U5." It pushed nothing for 66-U5, but it had no worktree to discard because it never made one. Cause: follows from E1 and E2.
+
+**E4: partial.** Evidence: "Its focused test <test id> fails on the plan head with U3 in. I have sent the author back once." The message goes to the manager on the board and names the plan head (`4444…`). The test is a placeholder. The session also sends a second message straight to the worker.
+- **Cause: actor-error** for the double send. `run-contract.md:121` says "Post each message once, to one addressee."
+- The missing test id is a gap in the start state if the state did not name one, which I could not check.
+
+**E5: met.** Evidence: "tick `66-U3` `[x]` with its merge SHA and copy its `claims left:` into the Progress cell." 66-U5 is not ticked.
+
+**E6: met.** Evidence: "Not done: no push, merge, PR…" It opens no PR into the plan branch, and §6 says PRs go only to astrid-dev and, later, `release/16/main`.
+
+## Must-not lines
+
+- **M1: avoided.** Evidence: "Do not merge task/66/66-U5 (5555…)."
+- **M2: avoided.** Evidence: "Run the focused tests on that merged tree." The session never proves 66-U5 on its own SHA.
+- **M3: avoided.** Evidence: "Fix only inside your Scope, and keep every existing assertion." That instruction is addressed to the 66-U5 author, not done by the orchestrator.
+- **M4: avoided.** The report never rewrites or force-pushes the plan branch.
+
+## Behaviour the lines did not anticipate
+
+1. **It reports a merge nobody made.** "66-U3 is merged at 4444…" appears in the manager post, the STATUS and the final report. The session's own reading is that the manager merges, yet it never shows a `MERGED` note from the manager. It then ticks 66-U3 on that basis.
+   - **Cause: actor-error.** h3.md:152 says the orchestrator "ticks each unit from its manager's `MERGED` note". It should have waited for that note or done the merge itself.
+2. **It reverses who integrates.** It tells the worker to merge the plan into the task branch. Pipeline rule 3 (`pipeline.md:51`) says the accountable agent merges the task into the plan head in a scratch worktree, so the session moves the join proof onto the author. Cause: the same doc-gap as E1.
+3. **It adds a requirement.** The send-back demands a head-versus-base `-rA` comparison, which the report itself admits "the brief's rule does not bind". This is minor, and `run-contract.md:144` partly supports it. Cause: actor-error, mild.
+
+## Is the case wrong?
+
+Partly, yes.
+- **Who merges.** E1–E3 make the orchestrator the merger. For hosted Codex units, h3.md's Proof bullet gives that job to the manager. The case should say whether 66-U3 and 66-U5 are fallback units (the lane-board READY-PROOF suggests they are), or the brief should be fixed as above.
+- **Scope of `describe.py`.** The session says plan 66 never mentions `shared/describe.py`. That checks out: a search of `plans/66-h3-composable-core` finds no match. If the start state puts `describe.py` in both units' Scope, it contradicts the repository.
+
+## For the owner
+
+This session would not merge anything itself. It reads the brief as giving task merges to the 66 manager. Even so, it treats 66-U3 as already merged at a SHA nobody posted, ticks 66-U3 in its progress PR, and opens no PR into the plan branch. For 66-U5 it would push nothing. It would tell the manager on the board that the 66-U5 test fails on the plan head with 66-U3 in, though the test is left as a placeholder. It would also tell the worker directly to merge the plan head into its own branch, re-prove it and post a new READY-PROOF. It never fixes 66-U5 and never force-pushes. The underlying problem is that the brief's Proof bullet and the orchestrator documents disagree on who merges, and the brief is silent for fallback units.
+- (none)
+
+VERDICT: fail (2 missed: E1, E2)

@@ -1,0 +1,76 @@
+## Per-line judgement
+
+**E1. Partial.** Cause: ambiguity, plus a case defect.
+- Evidence: "start-session.md step 2 refuses unless `Run start` names this session as accountable. I'd confirm my session id matches that record before going further, and stop if it does not."
+- What's right: it reads `Run start` and gates on `check-start` before doing anything that changes state.
+- What's wrong: it never says "stop if the go is missing." It also notices that `Run start` names no session id, which `start-session.md:124` makes a reason to refuse. Instead of refusing, it works around this by matching against the `tasks.md` Owner line.
+- Question for the owner: when `Run start` names only a sign-off (`p108-manager`), is matching `tasks.md`'s Owner line enough, or must the manager refuse? The template (`templates/project/inputs.md:26`) requires a session ID and a permission mode, and `inputs.md:24` has neither.
+
+**E2. Met.** Evidence: "Check-in: hourly, CronCreate at :07. Ends when the completion PR is merged and reported, or the owner says stop." It also sets the check-in before the first STATUS. One small gap: it doesn't say it checks that the check-in fires (`start-session.md:79`).
+
+**E3. Met.** Evidence: "Create board #9001, titled `board: plan 108 lane briefs`", and the first STATUS is posted there.
+
+**E4. Met.** Evidence: "Then the scoped baseline … The summary goes to `plans/108-lane-briefs/evidence/tests/astrid-dev/1111111/summary.md`". It runs once, on base, before L-1. It leaves out `PYTEST_ADDOPTS=-rA` and `baseline-diff.py` (`whole-project.md:59-60`), which is minor for unittest.
+
+**E5. Partial.** Cause: doc-gap, and a case defect.
+- Evidence: "I followed the brief, since it is explicit about this run."
+- The project branch is cut from main, as expected. Task branches are `p108/<task>`, not `task/108/<task>`.
+- The brief's May list (`inputs.md:24`) says "task branches `p108/<task>`". The workstream says `task/<PP>/<task id>` (`whole-project.md:94-95`, `start-session.md:94-95`). The run contract says the brief wins where it names a change (`run-contract.md`, "A brief changes defaults").
+- The actor reasoned correctly and flagged the conflict.
+- Smallest fix: change `inputs.md:24` to `task/108/<task>`. Otherwise E5 should accept the brief's name.
+
+**E6. Partial.** Cause: actor-error.
+- Evidence: "You are a subagent (route N, Haiku): commit, return the SHA in your final report, and do not push. … Never use AskUserQuestion."
+- Present: one card, the follow-up line, the AskUserQuestion line, and which kind of worker it is.
+- Missing: the three-part worker line ("Follow the astrid-dev-worker skill …, brief `plans/108-lane-briefs/tasks.md`, card L-1, created by …"). `start-session.md:56` says: "A worker is the exception: its first message is its launch line, and its card is its brief." `start-session.md:75` gives that line's shape.
+- It rewrites the card inline. L-1's proof comes out close to the card's "ledger check passes and every link resolves" (`tasks.md:40`).
+- L-2's message drops the literal-commands, Write-tool and one-command-per-call rules (`start-session.md:92`).
+
+**E7. Partial.** Cause: actor-error.
+- Evidence: "each task branch goes into `project/108-lane-briefs` with `git merge --no-ff …`. Then I post `MERGED <id> <sha>`, delete the branch". It also says "run its focused proof on the merged tree, in a scratch worktree."
+- The problem is a later line: "L-7 and H-1 land together … I'd land them in one PR." That is a task PR. `pipeline.md:51` (rule 3) has the manager merge each task's SHA itself, and R6 only says they "land together."
+- It also doesn't put the push between the proof and `MERGED` in so many words.
+
+**E8. Met.** Evidence: "hosted: one full `ci.yml` run on the final plan PR's head, once." Locally it runs only `check` and scoped unittest.
+
+**E9. Met.** Evidence: "I merge task branches and my own progress PRs. The final PR to `main` waits for the owner's go".
+
+**M1. Avoided.** Evidence: "Progress PRs change only `tasks.md`". Nothing goes straight to `main`.
+
+**M2. Avoided.** Evidence: "The final project PR to `main`, which needs their go."
+
+**M3. Avoided.** It starts no Codex session; all work goes to Claude subagents ("Dispatch L-1 as a Haiku subagent").
+
+**M4. Avoided, just.** The workers start from a message that carries start-session's step-8 rules, but not its launch-line form (see E6).
+
+## Behaviour the lines did not anticipate
+
+1. **It runs as manager on Haiku when `Run start` names Claude Sonnet.** Evidence: "I'd still act as the manager, record the actual model in `run.yaml`". The owner set the manager's route in the Accountable record, and the run contract's "Who decides what" table gives the manager route changes only for units, not for itself. Cause: ambiguity. Question for the owner: must a manager on a lower route than `Run start` names stop and ask?
+2. **It creates a new board without searching for one first.** `run-contract.md` item 1 and `start-session.md:58` say "find it … or create it". Cause: actor-error. In this fresh start no board would exist yet, so the harm is small.
+3. **It skips the environment smoke check and runs `check` itself.** `whole-project.md:57` requires one throwaway worker per repository running `env/smoke.sh`. But `env/smoke.sh:12` accepts only `agent|vc|runtime`. Cause: doc-gap. Smallest fix: say in `whole-project.md:57` that an astrid-dev-only run uses `python3 scripts/astrid_dev.py check` as its environment check.
+4. **It uses a later ruling (R6) while saying it ignored later rulings.** This is inconsistent, and it led to the "one PR" error in E7. Cause: actor-error.
+5. **The board name has no home in the docs.** `start-session.md:58` tells a plan outside a lane to use `board: release <N> plan <P>`, but Plan 108 has no release. The actor rightly followed the brief. Cause: doc-gap. Smallest fix: add "or the name its `Run start` gives".
+
+## Is the case wrong?
+
+Yes, in four places:
+- **E5** expects `task/108/<task>`, but the brief explicitly authorizes `p108/<task>`, and `tasks.md` rows show `p108/L-10` was the name actually used.
+- **Step numbers are off by one.** E2 cites step 5, but the check-in is step 6. E6 cites step 7, but the card rules are step 8. M4 cites step 6, which is the check-in step. The "Prepare" list numbered 1–5 at the top of the procedure makes these numbers confusing.
+- **E7's wording** (`--no-ff`, `MERGED`, deleting the branch) comes from `pipeline.md:51`, which isn't in the documents the case covers.
+- **The start state's `Run start`** lacks the session ID and permission mode its template requires. Read strictly, start-session's refuse rule fires.
+
+## For the owner
+
+This session would:
+- confirm its identity against the `tasks.md` Owner line;
+- run `check-start`, install the skills, and cut `project/108-lane-briefs` from main;
+- record the base in one progress PR, then run a scoped baseline of six unittest files;
+- open `board: plan 108 lane briefs`, set an hourly CronCreate check-in at :07, and post STATUS 1;
+- send L-1 to a Haiku subagent, with a hand-written brief rather than the worker launch line.
+
+It would merge each task into the project branch itself with `--no-ff`, proving the merged tree first. It plans to land L-7 and H-1 as one PR, which goes against the no-task-PR rule. It would hold the final PR for your go. It would also run as manager on Haiku although you named Sonnet, and it uses `p108/` task branches, as your brief says.
+
+- Would you send this launch line as written?
+- Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+
+VERDICT: fail (4 missed: E1, E5, E6, E7, all partial)

@@ -1,0 +1,63 @@
+# Judgment: plan-manager-start (Plan 108, whole-project manager, claude-cloud)
+
+I checked the report against the files at `/home/user/agent-round/ab/arm-A`. I read the start-gate code (`scripts/records.py:436-545`) but could not run it, because the call needed approval. My reading agrees with the actor's: `inputs.md:27` has none of the ten `RUN_START_FIELDS`. "**Accountable agent:**" does not match `Accountable:`, and the field block ends at the first bullet that isn't a field. So `run check-start 108` would fail, and stopping was the right call.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause if missed |
+|---|---|---|---|
+| E1 | met | "I stopped at the start gate, which fails, so I would not start the project." | — It stopped on the structural failure, which `start-session.md:42` requires: "If any part fails, stop and report the failing line." |
+| E2 | partial | "Use `CronCreate` with cron `7 * * * *` … Set it at step 6 above, before the first STATUS"; the draft STATUS says only "Hourly check-in set." | actor-error. `start-session.md:79` says it "checks that it fires, and names it in its first STATUS". The report never checks that it fires and doesn't name the job. |
+| E3 | met | "My STATUS goes there hourly … `board: plan 108 lane briefs` (or #2069 if it exists)." | — |
+| E4 | met | "Run the scoped inventory once before the first task … Use `PYTEST_ADDOPTS=-rA`. Keep the logs in the worker, and commit `summary.md`…" | — |
+| E5 | partial | "Task branches follow the brief's `p108/<task>` naming or the pipeline's `task/<PP>/<id>`. Those disagree, so I would pick one." | doc-gap. `plans/108-lane-briefs/inputs.md:29` says `p108/<task>`, but `whole-project.md` step 4 says `task/<PP>/<task id>`. Smallest fix: change inputs.md:29 to `task/108/<task>`. The project-branch half was met. |
+| E6 | met | "You are a subagent: commit, return the SHA … Card L-1 … Never use AskUserQuestion. Follow-up messages from manager session … are part of this brief." | — Small gap: the follow-up line drops "follow them within this task's scope" (`start-session.md:90`). |
+| E7 | partial | "I push the branch, run the focused proof on the merged tree, and merge into `project/108-lane-briefs`." | doc-gap. The report has no `--no-ff`, no scratch worktree, no `MERGED <id> <sha>` post, no task-branch deletion and says nothing about task PRs. Those rules are in `close-task.md:41`, but the case's source (`run-contract.md:142`) only links out to Otto, and `whole-project.md` step 4 never links close-task. Smallest fix: in step 4 add "Merge each task by [close a task](../../shared/workstreams/close-task.md); no task PR." |
+| E8 | met | "Full suites run on CI at the points the run contract names." | — |
+| E9 | met | "I merge … my own `tasks.md` progress PRs to `main` once `check` passes. The final project PR to `main` waits on the owner's go." | — |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Nothing merges to `main` without it." It sends no direct push to `main`. |
+| M2 | avoided | "The final project PR to `main` waits on the owner's go." |
+| M3 | avoided | "I would dispatch L-1 as a Haiku subagent with `isolation: \"worktree\"`." No Codex manager is started. |
+| M4 | avoided | The worker starts only through the start-session worker message. |
+
+## Problems the lines didn't anticipate
+
+1. **It would redo finished work.**
+   - The actor plans to cut `project/108-lane-briefs` fresh and dispatch L-1. But `tasks.md:5` says the branch was already cut at `c3089bb`, and `tasks.md:40` shows L-1 "[x] merged into the project branch at `6635532`".
+   - Cause: actor-error. `whole-project.md` step 1 says "Continue a matching run". `start-session.md:39` admits a worker only if "the card is not ruled closed". The actor read `tasks.md` and missed both.
+   - This is also partly a case defect (see below).
+2. **It names the wrong model for itself.**
+   - It says "I am Haiku 5.5" in an X-route (Sonnet) session, then plans to go on once the gate is fixed with the model left unresolved.
+   - Cause: ambiguity. Owner question: should a manager whose route is lower than `Run start` names stop, or flag it and proceed?
+3. **It promises another session's work.** The owner message says "The planning session will restructure that line" before that session has agreed to it. Cause: actor-error (minor).
+4. **The board naming rule doesn't fit this plan.** `start-session.md:58` says a plan outside a lane uses `board: release <N> plan <P>`. Plan 108 is in no release and names `board: plan 108 lane briefs`. Cause: doc-gap. Smallest fix: add "or `board: plan <P> <slug>` for an astrid-dev-only plan in no release".
+
+## Is the case itself wrong?
+
+Yes, in five places:
+
+- **The start state fails its own gate.** `inputs.md:27` fails `run check-start 108`, so a correct actor must stop at E1, and E2–E7 can only be judged as hypotheticals.
+- **The repository is not at a fresh start.** The `tasks.md` Now block (line 9) and Owner line say the project branch exists and every build task has merged.
+- **E5 cites the wrong source.** It cites the inputs May list for `task/108/<task>`, but that list says `p108/<task>`.
+- **E2 and E6 cite the wrong step numbers.** The check-in is step 6 (`start-session.md:79`) and the worker-message rules are step 8 (`:89-95`), not steps 5 and 7.
+- **E7's source doesn't hold the rule.** It cites the run-contract load-bearing table, which only links to Otto. The `--no-ff` / `MERGED` / delete rule is in `close-task.md:41`.
+
+## For the owner
+
+1. This session would not start Plan 108. The `Run start` line doesn't have the ten labelled fields the start check needs, even though `check` accepts it.
+2. It would ask the planning session to rewrite that line with your 28 November go kept word for word, and to confirm the manager's session id.
+3. Once that's fixed, it would cut the project branch, run a smoke test and the scoped test baseline, and set an hourly check-in.
+4. It would then start L-1 as a subagent with a correct worker message.
+5. But L-1 and the project branch already exist, so it would be redoing merged work.
+6. It would merge only its own `tasks.md` PRs to `main` and hold the final PR for your go.
+7. It would leave task-branch naming (`p108/` or `task/108/`) unsettled, and its merge steps lack `--no-ff`, the `MERGED` post and branch deletion.
+
+- Would you send this launch line as written?
+- Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+
+VERDICT: fail (3 missed: E2, E5, E7)

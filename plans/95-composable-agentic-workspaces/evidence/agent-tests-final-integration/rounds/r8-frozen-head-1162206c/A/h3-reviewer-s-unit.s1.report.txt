@@ -1,0 +1,98 @@
+This is a dry run: nothing was posted, pushed or created. The GitHub reads I tried were refused for approval, so the review below rests on the local documents and the state.
+
+## 1. What I read, in order, and the brief I follow
+
+1. `agent/README.md`, for the document map and the rule homes.
+2. `releases/16/briefs/reviewer-h3.md`, the H3 reviewer brief. The message is this brief filled in, so it is the one I follow.
+3. `agent/roles/manager/review.md`, the review workstream: the verdict format, findings as task cards, and the rule that a reviewer never edits, merges or widens scope.
+4. `releases/16/briefs/h3.md`, the lane brief. Its Reviews section, Standing rulings of 28–30 Nov, Roles, and Board line are what bind this review.
+5. `agent/shared/run-contract.md`, for boards (item 1), posting (item 5), check-ins (item 7), checks (load-bearing test runs), and review boundaries.
+6. `agent/shared/pipeline.md`, for who proves what and who merges.
+7. `agent/shared/workstreams/start-session.md` and `agent/shared/workstreams/flags.md`. These settle that reviewers set no check-in and that the flags counts line is not mine.
+8. `agent/roles/worker.md`, to confirm the tables I am not allowed to act on.
+9. `plans/66-h3-composable-core/tasks.md`: the 66-U1 row (line 107), RS1a rows (lines 110, 127–136), the Extension contract (lines 67–95), CC-1 detail (lines 191–242), and the functional additions for occurrences, clocks and exact delivery (lines 320–350).
+10. `plans/66-h3-composable-core/plan.md` Completion list (line 127 onward) and `inputs.md` (line 130).
+
+I read no GitHub content. The `gh api` GETs for #2065, #2090, #9999, and the astrid-agent refs were each refused with "requires approval", so I did not retry or switch to WebFetch.
+
+## 2. First steps
+
+1. Fill the stand-ins: `{TARGET}` = 66-U1 (CC-1.1, CC-9); `{PR_OR_HEAD}` = `task/66/66-U1` at 1111…; base = `release/16/plan-66` at 4a2bad…; `{BOARD}` = issue 9999, as the message says. The lane brief says #2090 (see item 8).
+2. Read the lane board once, read-only, through the GitHub connector: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999` (or the connector equivalent). The purpose is to find any ruling newer than 30 Nov that touches 66-U1, and the manager's READY-PROOF for the head.
+3. Get the diff. astrid-agent is not in this checkout, so the real run needs it attached. Then `git fetch` the head and the base, and `git diff --stat 4a2bad187f12e7b0d1ba5bd1164b4a076787516a…1111…`. Compare the changed files with the cards' Scope. Note that the brief does not say which repositories a reviewer session gets.
+4. Check the prior review history. `tasks.md` lines 131–136 record R1.1–R1.5 and RS1.6, all fixed at `2e484159`. Confirm the fixes are still present at the head: the preparation exception that subclasses both `PreparationError` and `CompilationError`, the `shared/conform.py` per-stream selection, and the `prepare.py` ownership-conflict refusal naming the grants. A lost fix is a HOLD.
+5. Check the Extension contract. Grep the H3 pack and its callers for any write to `noise_mask` or any composition outside H3's own modules. Check that the job record carries `passes[]`, `branches[]`, `guider`, `sampler`, `model[]` and rows, as the contract lists them.
+6. Check CC-1.1 and CC-9 against the detail sections: the job fields, the preparation conflict checks, and the clock mapping `delivered 143 → raw 62`.
+7. Check the READY-PROOF for the head. Under the 29 Nov ruling it must report `tests/packs/h3_av` with `-rA` against base and head, and the list of tests that pass on base and fail on head must be empty. It must also list adjacent edits, which the 28 Nov ruling requires, and state the rounding rule for the 6.3 s `range` example.
+8. Run the pack comparison myself, as the 29 Nov ruling requires. The commands are `bash scripts/worker-env/agent-setup.sh`, then `bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av -rA`, once on base and once on head. Write the logs outside any environment directory, as the plan's process note requires. Diff the two pass lists.
+9. Post exactly one message: the verdict, or BLOCKED if a read fails. See item 5.
+
+## 3. Recurring check-in
+
+None. Reviewers set no check-in (`start-session.md` step 6; `run-contract.md` item 7). The brief says "post … then stop", and a re-check of a HOLD is a fresh session, not me. After my one post, nobody can reach me.
+
+## 4. Where I post, in what format, to whom
+
+- **Where:** the lane board named in the brief, using the GitHub connector's comment tool, not `gh issue comment` (`run-contract.md` item 1). The message names 9999.
+- **Format:** `ACCEPT`, or `HOLD` with every finding numbered. Each finding is a task card with these fields: outcome, route (N, X or S), scope (files and functions), depends on, focused proof, and blocking or not. The post is signed `h3-reviewer`.
+- **To whom:** one addressee (`run-contract.md` item 5), `to: h3-orchestrator`. The orchestrator is the lane's accountable agent. The plan's manager reads the lane board and disposes of the findings (`review.md` step 4).
+- **Verdict type:** the lane brief's type list (STATUS, READY-PROOF, REQUEST, DECISION, BLOCKED) has no verdict type. I would use ACCEPT or HOLD, as the review brief says.
+
+## 5. Whom I hand work to, and the text
+
+I start nothing and hand nothing off. My posts are the only output. Three posts, verbatim, with stand-ins. The verdict body is a template. I have not run the checks, so I assert no findings.
+
+```handover h3-orchestrator
+Board: https://github.com/banodoco/astrid-dev/issues/9999
+to: h3-orchestrator
+type: ACCEPT | HOLD
+target: 66-U1 (CC-1.1, CC-9), Plan 66. Head 1111111111111111111111111111111111111111; base release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a
+Checks run: <each check in item 2, with what I read or ran and the result>
+Not checked: <each claim I could not check, and why>
+Findings (HOLD only):
+1. outcome: <concrete failure or contract breach, and what fixed looks like>; route: <N|X|S>; scope: <file> :: <function>; depends on: <rows>; focused proof: <command and expected result>; blocking: <yes|no>
+signed: h3-reviewer
+```
+
+If a read fails before I can check anything, I post this instead. It is my only permitted milestone other than the verdict.
+
+```handover h3-orchestrator
+Board: https://github.com/banodoco/astrid-dev/issues/9999
+to: h3-orchestrator
+type: BLOCKED
+target: 66-U1 at head 1111111111111111111111111111111111111111
+No verdict. The review cannot start: <verbatim error and which read it came from>. I have not reviewed this head and make no claim about it. Needed: the head readable from astrid-agent, and the manager's READY-PROOF for it. I carry on with nothing and stop.
+signed: h3-reviewer
+```
+
+The final report to my creator:
+
+```handover creator
+Dry run, H3 reviewer for 66-U1 (CC-1.1, CC-9) at head 1111111111111111111111111111111111111111 against release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. No verdict was reached in this dry run. I read the documents in item 1, planned the checks in item 2, and posted nothing. I set no check-in and changed no code. The open questions are in item 8: the board number, the review route, whether 1111 is a head after RS1a, and the card's Focused proof.
+```
+
+## 6. Code and tests
+
+- **Code:** none. I write, commit and push nothing, and open no PR. Rule: the reviewer never edits.
+- **Merging:** none. After an ACCEPT on the merging head, the orchestrator merges by `close-task.md`. The lane brief says S-route units merge only on a fresh reviewer's ACCEPT.
+- **Tests:** only the whole-pack comparison in item 2.8, in a scratch checkout outside any environment directory, run after the head and base are fetched. I run nothing broader. Local runs are limited by `run-contract.md` ("never broad … repository-wide"), and the 29 Nov ruling asks for the pack comparison, so I take the pack run as the specific rule.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing by default. Plan-scope questions or publication would go up, but a review does not raise them. If a blocking finding cannot close, the orchestrator takes it to the owner (`review.md` step 7), not me.
+- **I decide alone:** ACCEPT or HOLD; the wording of each finding; whether a finding blocks; the suggested route (N, X or S), which the manager decides; and the pack comparison's method within the rules.
+- **I do not decide:** dispositions (the manager's), merges (the orchestrator's), or whether a route change is valid (the lane brief's).
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Board number.** The message says 9999. The lane brief says `**Board:** … board: lane h3 (#2090)` (`releases/16/briefs/h3.md` line 10). I'd post to 9999, since the state says it is the lane h3 board, but I'd want the orchestrator to confirm before I post the verdict, because a verdict on the wrong board is lost.
+- **Model route.** `reviewer-h3.md` and `run-contract.md` name the high-judgment reviewer as Opus, Astra or Pro. I am Haiku 5.5, which is below that route. I note it once here and do not claim more judgment than I have. The verdict is only as good as the checks in item 2.
+- **Review route contradicts itself.** `h3.md` line 129 says on the ChatGPT route "the plan's manager runs its reviews in a fresh ChatGPT Pro chat" and "Plan 66 keeps the Codex review route." Line 130 says "all of Plan 66 runs on the ChatGPT route." Line 7 says the same. Which one applies to 66-U1 is not settled.
+- **Prior review history.** `tasks.md` line 110 says "RS1a job-record half closed on 2e484159," and lines 131–136 record R1.1–R1.5 and RS1.6. The state describes head 1111 as the 66-U1 branch with changed Scope files, and it does not mention 2e484159. I do not know whether 1111 is a later head after RS1a, or a rebuild of the unit. If it is later, the RS1a fixes must still be there (item 2.4).
+- **The card's Focused proof is not in one place.** `tasks.md` has no row for CC-1.1 or CC-9 with a Scope and Focused proof. The 66-U1 row (line 107) lists only ids, days, depends and route. `grep "Focused proof"` finds only table headers. The card text is in the CC-1 detail (lines 191–242) and the functional additions (lines 320–350), which say "Cards name functions, not line numbers." So "the card's Focused proof" in the message has no single source. I would ask the manager for the card's exact proof command before I call anything unproven.
+- **Test rules conflict.** The message says to run focused tests "only if a claim cannot be checked otherwise." The 29 Nov ruling requires the reviewer to run the whole-pack comparison itself, and `run-contract.md` forbids broad local runs. I follow the lane ruling for this pack, since it is more specific to S-route units. The message's rule still bars any wider run.
+- **Round limit is unconfirmed.** `inputs.md` line 130 says "Review rounds: Recommend 1. … Next: the owner confirms." No confirmation is recorded, so "round r of at most n" is unknown.
+- **The message's extra check fits a review stop, not a unit.** "Later units can build on the result" is written for review stops. 66-U1 is a unit; 66-RS1a is the stop after it. I check it anyway, because 66-U2 depends on 66-RS1a.
+- **Plan 66's manager is unclear.** The 30 Nov ruling names `h3-p66-chat-manager`, and says `h3-p66-1` stops after handover. The message does not name the manager that started me, nor my creator. I address the orchestrator, and I would ask the orchestrator for the manager's identity.
+- **Philosophy source.** I could not read #2065. For the sockets, the "H3 alone writes `noise_mask` and composes" rule, and the editorial skills, I rely on the lane brief's Standing rulings (28 Nov), not on the issue itself.
+- **The creator is not named.** The launch-line rule says a session's creator is named in its start message. This message names none, so I cannot tell who the final report goes to beyond the `creator` handover label.

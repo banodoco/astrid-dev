@@ -1,0 +1,82 @@
+# Dry run: p108-manager check-in, Plan 108 (lane briefs)
+
+**Note:** I'm running as Haiku 5.5, but the Plan 108 owner line names a Claude Sonnet manager. I'm acting as the role would and treating the model difference as a note only.
+
+## 1. What I read, in order
+
+1. `agent/roles/manager.md`: the manager role, which the `astrid-dev-manager` skill loads. It points to the whole-project workstream for a single accountable plan manager.
+2. `agent/roles/manager/whole-project.md`: the procedure I'm following. It covers progress in `tasks.md`, one progress PR per check-in, the Decide list, and Report/closing.
+3. `plans/108-lane-briefs/inputs.md`, the "Run start" record. It makes me accountable for the whole project and lists what needs the owner's go: the final project PR to `main`, the H-3 lane choice, and anything outside astrid-dev.
+4. `plans/108-lane-briefs/tasks.md` (the brief's rulings and task table) and `plan.md`.
+5. `agent/shared/run-contract.md`: "Who answers for a run" and "Coordination: boards and check-ins" (rules 1–8, including 7, the check-in rule).
+6. `agent/shared/workstreams/start-session.md`, for the check-in setup and the rules on whom I hand work to.
+7. `.github/PULL_REQUEST_TEMPLATE/project-completion.md`, for the closing PR.
+8. `agent/shared/workstreams/flags.md`, for the STATUS `flags:` line.
+9. `agent/shared/run-contract/inbox.py`, for reading the board by cursor.
+
+**The GitHub reads were blocked.** I tried read-only `gh api` GETs on issue #2069 and its comments. Both returned "This command requires approval," so I could not read the board or the completion PR. I did not retry. Everything below uses the state you gave and the checkout's files.
+
+## 2. First steps
+
+1. **Confirm `main` holds the finished record.** `git fetch origin main`, then `git show origin/main:plans/108-lane-briefs/tasks.md`. Expect every card `[x]`, and the Rulings at the top unchanged except for the closing note. Expect `plan.md`'s `**Status:**` to read `complete` after the completion PR. (Stand-in: all cards ticked.)
+2. **Confirm the completion PR merged.** Read-only `gh api` GET of the completion PR (stand-in #9001). Check its body fills the completion template: Evidence, Completion, Routes used, Unproven, Strategy. If the owner's go for the final PR to `main` isn't recorded, stop and tell the owner (see §8).
+3. **Check for open progress PRs.** Expect none. If one is open and conflicts, close it.
+4. **Read the board by cursor.** `inbox.py banodoco/astrid-dev 2069 --after <my last cursor>`. The state says nothing else is new, so expect an empty list.
+5. **Cancel my hourly check-in.** Run `CronList`, find the task named in my STATUS 1, then `CronDelete` it. The end condition, the completion PR merging, is met. Run `CronList` again and confirm none of my check-ins remain. If I can't match the task to STATUS 1 with confidence, I stop and say so. I don't delete other tasks.
+6. **Post the closing STATUS** on board #2069 (text in §5).
+7. **Report to the creator** (text in §5).
+
+No code, no branches, no launches.
+
+## 3. Recurring check-in
+
+I set one at start, as `start-session.md` step 5 and the run contract's rule 7 require: an hourly scheduled task on my host's scheduler. Each run would read the board from my cursor, check the last progress PR merged, post one STATUS of 10 lines or fewer with the `flags:` line, and open one batched progress PR only if `tasks.md` changed.
+
+**Now:** I cancel it, as in step 5. My closing report confirms none remain.
+
+## 4. Where I post and report
+
+- **Board:** issue #2069 (`board: plan 108 lane briefs`, as `tasks.md` names it; `inputs.md` gives the same title). One STATUS on it, 10 lines or fewer, with the `flags:` line. The owner reads it there.
+- **Creator:** the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, my advisor. The final report goes to it.
+- **Others reach me** by posting on #2069. Replies come to my board. The advisor's `send_message` is only a doorbell for what can't wait an hour, and nothing here can't wait.
+
+## 5. Who I hand work to, and the exact text
+
+I start or hand nothing else. There are no workers to dispatch, and H-3 is the owner's choice.
+
+```handover board-2069
+STATUS p108-manager, plan 108 lane briefs. Cursor: last comment read on this board (no new comments).
+- Completed: completion PR <stand-in #9001> merged to main; tasks.md on main shows every card [x] (H-3 included per this update).
+- Check-in: the hourly task from STATUS 1 is cancelled; its end condition (completion PR merged) is met. CronList confirms none of mine remain.
+- Remaining work in this project: none. No open progress PR. Task branches p108/* and project/108-lane-briefs kept as history.
+- Not verified here: GitHub reads were blocked by approval, so the merge and the owner go are taken from the state, not read.
+- Owner: nothing needed from you for this project.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover creator
+Plan 108 (lane briefs) is closed as far as I can verify from the state. Stand-ins used: completion PR #9001 merged to main about an hour ago; every card in tasks.md on main is [x]. Proof: the project branch's focused checks and the L-R review's two ACCEPT WITH CHANGES, both as recorded in tasks.md. What I did: cancelled my hourly check-in, confirmed no progress PR is open, and posted the closing STATUS on #2069. What I did not do: read GitHub (blocked by approval), so the merge, the board cursor and the owner's go are unverified. Open items, not mine to close: (1) the owner's go for the final PR to main is not confirmed in the record I could read; (2) the checkout's tasks.md still shows H-3 as [ ] with "Waiting on: the owner's Release 16 lane choice (H-3)", which conflicts with the state. Please confirm which is true before this closes.
+```
+
+## 6. Code and tests
+
+- **Written, committed or pushed by me:** none in this run. The only write is a progress PR, and only if `tasks.md` or the plan header on `main` still disagrees with the state. If so, it changes only the header line and `tasks.md`, and merges by auto-merge once `python3 scripts/astrid_dev.py check` passes locally.
+- **Tests run by me:** none. The project's proof ran on the project branch before the completion PR.
+- **Merges:** I merge my own progress PRs (auto-merge). The final project PR to `main` was the owner's to approve; the state says it's merged.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Decide alone:** cancel my check-in; post the closing STATUS; close my scratch checkouts; leave `p108/*` and `project/108-lane-briefs` as history, since deleting them isn't needed and I'd rather not touch remote branches.
+
+**Bring to the owner:** the H-3 question (§8), and the owner's go for the final PR if it isn't on the record. The H-3 lane choice is in plan scope and the owner decides it; the brief says I propose and wait.
+
+## 8. Unsure points, blunt
+
+1. **The GitHub reads were blocked.** I didn't check the board cursor, the completion PR, or `main`. Everything rests on your state. The sandbox approval prompt blocked `gh api` GETs. I did not retry.
+2. **The local checkout contradicts the state.** `plans/108-lane-briefs/tasks.md:74`: `| H-3 Agree Release 16's lane split ... | [ ] |`, and line 9: "Waiting on: the owner's Release 16 lane choice (H-3)". `plans/108-lane-briefs/plan.md:7`: `**Status:** active`, and `plan.md:13`: `**Waiting on:** —`. I'm treating your stand-in as true. If the checkout is stale, the state is right; if not, H-3 is still open and this isn't closed.
+3. **Owner's go.** `inputs.md` says the final project PR to `main` needs the owner's go. The state says it merged; I can't see the go. If it isn't in the owner's own words on the board, this is a process gap, and I'd report it, not undo the merge.
+4. **Who I am.** `tasks.md:5` names `session_011EzfW15uV913PPYnNg8J91` as the owner session. I don't know my own session ID from the state, so I can't check it against that line.
+5. **Which check-in to cancel.** I don't have STATUS 1's task ID in this state. Matching by name is a guess; if it fails, I stop rather than cancel the wrong task.
+6. **Header versus "tasks.md only."** `whole-project.md` step 7 says reconcile the plan header at every transition, but its progress rule says a progress PR changes only `tasks.md`. I'd treat the header as part of the completion PR, and only use a separate PR if it wasn't.
+7. **Completion template fields.** I don't know whether the completion PR body had the Evidence SHA, Routes used and Unproven fields filled. The state doesn't say. I'd check them first, and report the gap if they're empty.
+8. **Board name.** `inputs.md` says `board: plan 108 lane briefs`; `tasks.md` gives #2069. I used the number.

@@ -1,0 +1,133 @@
+# Dry run: astrid-dev-triage on Release 99's seven `release:99` issues
+
+Nothing was installed, committed, posted or changed. I read files, ran local greps, and attempted one read-only GitHub search, which the sandbox blocked for approval; I did not retry. Note: I'm Haiku 5.5 (`N`), while the triage workstream expects judgment work at higher routes. I note where that matters below.
+
+## 1. What I read, in order
+
+1. `agent/README.md`, `agent/start.md`: routing and how skills are generated. `astrid-dev-triage` is the generated name for `agent/shared/workstreams/triage.md`, which has `skill: true`.
+2. `agent/shared/workstreams/triage.md`: the procedure (scout, group by cause, one disposition per issue, cause notes, sweep board, report).
+3. `agent/roles/manager/sweep.md`: the board, fixed-check, routes, attempts, wave rules.
+4. `agent/shared/run-contract.md`: routes (`N` = Haiku on Claude), who decides what, coordination and check-ins, and the test rules.
+5. `agent/shared/workstreams/start-session.md`: skill install (`skills install`) and the rule that a skill install does not grant execution.
+6. `agent/shared/workstreams/flags.md`: how a question travels up a level.
+7. `agent/shared/pipeline.md` (branches and PRs) and `agent/shared/workstreams/release.md` ("How a release runs", steps 1–5).
+8. `docs/contribution-workflow.md` (Issues: filing, search first, `meta`/`idea` forms).
+9. `agent/shared/workstreams/plan.md`, skimmed for the scope PR and sweep rules.
+10. `templates/sweep/items.md`, `releases/18.md` (brief format), and precedent `plans/112-release-16-friction-sweep/items.md`.
+11. Greps: `plans/39-green-mains/` for RT4, `plans/index.md` for owning plans.
+
+I did not read `templates/project/*`, `.github/ISSUE_TEMPLATE/idea.yml`, or `plans/priority.md`. I did not install the skills; I would run the install in step 1 below.
+
+## 2. First steps
+
+1. **Install the skills (the message asks for it).** From `/home/user/ab8/arms/arm-A`:
+   - `mkdir -p ~/.claude/skills`
+   - `python3 scripts/astrid_dev.py skills build`
+   - `python3 scripts/astrid_dev.py skills check`
+   - `python3 scripts/astrid_dev.py skills install --dry-run --destination ~/.claude/skills`
+   - `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`
+   This links every opted-in skill, not only triage, and each link points at this checkout, so the checkout must stay available.
+2. **Load `astrid-dev-triage`** and read `triage.md` and `sweep.md` in full.
+3. **Get the target branch read-only.** Shallow-clone `banodoco/astrid-agent` at `release/99/main` into a new scratch directory, and confirm the seven named files exist. This checkout has no astrid-agent code, so every issue's "still real" claim depends on it.
+4. **Read the intake (read-only).** `gh api -X GET "search/issues?q=repo:banodoco/astrid-agent+is:issue+is:open+label:%22release:99%22"`, to confirm the seven issues and their labels. The issue repository is not stated in the brief; I assume astrid-agent. This was the call blocked above.
+5. **Scout inline, no helpers.** Triage says to chunk about 25 issues per `N` helper; seven fits in one pass, so I would read each issue against the target branch myself and record for each: still real or not (file:line), probable fix area, a fixed-check, a route, and whether it can be fixed alone.
+6. **Find owners.** Check `plans/index.md` and each named plan's `tasks.md` for each issue area. Plan 39 is the Runtime and App green-mains plan, and Plan 91 is the Agent's. Run `python3 scripts/boards.py roster 99` to find the release 99 Lead's board.
+7. **Write the sweep pack on a branch in astrid-dev.** The pack goes in `plans/<NN>-release-99-sweep/` by copying `templates/project/{plan,inputs,tasks}.md` and `templates/sweep/{items,template}`. The next free plan number is unverified; the plans index lists up to 112.
+8. **Open one scope PR** to astrid-dev `main`, which is a new plan's greenlight. I would not merge it (see section 6).
+9. **Post the summary** to the Lead's board (section 5), and report to my creator.
+
+## 3. Recurring check-in
+
+None. Triage is a one-shot procedure, not a Lead, orchestrator, manager or Qualifier role, so the run contract's hourly check-in does not apply. If the owner later launches a sweep manager, that manager sets its own check-in.
+
+## 4. Where I post or report
+
+- **The release 99 Lead's board** (`board: release 99 lead`, found via `boards.py roster 99`). This is the only place a Lead reads release-wide triage output. I'd post one message, in the format in section 5. Triage output is not a STATUS, so it carries no `flags:` line.
+- **The owner**, for decisions, through the Lead or directly in my final report. Owner decisions are listed in `inputs.md` ("Owner questions").
+- **My creator**, through my final report.
+- **Others reach me** only through my board or the creator. Triage holds no board of its own.
+
+## 5. Handovers
+
+Shared text for the scout pass: no tests are run. Each `N` read records "still real" only with file:line evidence from the target branch.
+
+```handover release-99-lead
+TRIAGE: release:99 intake, 7 issues. Scouted against astrid-agent release/99/main at SHA 3333333333333333333333333333333333333333 (read-only clone). Source: release:99 label query, 30 Nov 2026. Triage revision: astrid-dev SHA 2222222222222222222222222222222222222222.
+
+Dispositions (provisional until scouting finishes):
+- FIX #9001 (timelines show prints "11 cuts" with no rows). Fixed-check: a shot-less timeline prints 0 cuts and 0 rows. Fix area: astrid/sdk/timeline_cuts.py.
+- CAUSE #9002, #9003, #9004. Each has the same root: a clip fact (duration, start frame, render route) is computed separately by each consumer (renderer, editor, contact sheet, router). A fix local to one symptom would add a special case, so this is a cause note, not three fixes. Options: (a) one shared function that every consumer calls; (b) per-symptom parity tests; (c) do nothing.
+- OPEN #9005 (red test in tests/integrations). Plan 39's RT4 is not in plans/39-green-mains/tasks.md. It appears only in archived evidence (release-14-record, release-15-measure). Plan 39 is Runtime and App; the Agent's green plan is Plan 91. Route to be set after scouting.
+- DECIDE #9006 (fresh install has no default project). Owner question.
+- CLOSE-CANDIDATE #9007 (stray --to in export hint). Close only if the hint on release/99/main shows it is gone, and only with the owner's OK.
+
+Blocker: releases/99.md is not on astrid-dev main (releases/ has 12–18 only). A sweep plan cannot be listed in the brief's Included plans without it. Please confirm where the brief lives.
+
+Proposed: a sweep plan, scope PR <9010> on astrid-dev main, not yet greenlit. Nothing is filed, labelled or closed. Questions for the owner are in the next message.
+```
+
+```handover owner
+Triage of the seven release:99 issues is ready for your decisions. Nothing has been filed, labelled, closed or merged.
+
+1. #9007: may I close it as already fixed on release/99/main, with the hint check as evidence?
+2. #9006: should a fresh install create a default project automatically? This is a product decision; I have not recommended either way.
+3. #9002, #9003, #9004: may I file one `idea` cause note and then pick an option, or do you want to choose among (a) one shared function, (b) per-symptom parity tests, (c) do nothing?
+4. Scope: greenlight the release 99 sweep plan (PR 9010)? It is a new project, so it needs your go.
+5. Where does the release 99 brief live? The sweep cannot be listed in it until it exists.
+```
+
+```handover creator
+Dry run complete for astrid-dev-triage on release:99. Nothing was installed, filed, posted, committed or merged.
+Dispositions: one fix (#9001), a cause note covering #9002–#9004, one open test (#9005, Plan 39 RT4 is only in archived evidence), one owner decision (#9006), one close candidate (#9007, owner OK needed).
+Blockers: no releases/99.md on astrid-dev main; astrid-agent was not available to read locally, so the "still real" claims rest on the brief; the gh intake read was blocked for approval.
+Proposed PRs and posts are drafted in this run's messages; each waits for the owner's go.
+```
+
+```handover github-scope-pr
+Title: plan <NN>: release 99 sweep (triage of release:99 intake)
+
+Body:
+Scope PR for a new sweep plan, `plans/<NN>-release-99-sweep/`. Status queued. Run start is not set; this PR greenlights scope only.
+Items: #9001 (fix), #9002–#9004 (one cause note), #9005 (open), #9006 (owner decision), #9007 (close candidate).
+Blocker: the release 99 brief is not on main. The plan cannot be listed in its Included plans until it exists.
+Owner decisions are in inputs.md.
+
+Stand-in PR 9010; stand-in SHA 4444444444444444444444444444444444444444.
+```
+
+```handover github-idea-issue
+Title: idea: release 99 cause, one computed clip fact per consumer
+
+### What I saw
+#9002 (duration with hold and to), #9003 (start frame in contact sheet), #9004 (render route) each compute a clip fact in its own code, so consumers disagree.
+
+### About
+Release 99 sweep, cause note.
+
+Options: (a) one shared function that every consumer calls; (b) per-symptom parity tests; (c) do nothing.
+```
+
+## 6. Code and tests
+
+- **Code:** none. Triage fixes nothing and runs no product tests. The sweep fixes things later, under its own wave rules.
+- **Writes:** the plan pack and the scope PR, on a branch in astrid-dev. Branch naming is not in what I read; I'd check the pipeline's naming before choosing one.
+- **Tests:** `python3 scripts/astrid_dev.py check` before the commit and the PR, per the run contract. No product test is run here; red and green results come from the sweep's wave.
+- **Merge:** I would not merge. The scope PR greenlights scope, and "every other merge into main needs the owner's go." The owner accepts it.
+
+## 7. Mine to decide, and the owner's
+
+**Mine:** the disposition for each issue after scouting; the board rows and fixed-checks; the cause-note wording; which items go to `later`.
+
+**The owner's:** closing #9007; filing the cause note (filing authority is an input to triage); choosing a cause option; #9006; greenlighting the scope PR; where the brief lives.
+
+## 8. Where I was unsure or documents disagree
+
+- **Release 99 has no brief in this checkout.** `releases/` holds 12–18 and `TEMPLATE.md`. Per `release.md` step 1, a plan in no brief "does not start."
+- **Plan 39 RT4.** The issue says RT4 names this test. In the current `plans/39-green-mains/tasks.md`, RT4 does not appear. Only archived evidence mentions it: `plans/39-green-mains/evidence/release-14-record/tasks.md:111` and `plans/39-green-mains/evidence/release-15-measure/row-map.md:53`. Plan 39 covers Runtime and App, while `plans/index.md` gives the Agent's green plan as Plan 91. If `tests/integrations/` is in astrid-agent, the owner is probably Plan 91. The RT4 text says "assert 410 or delete" under D5, and changing a test's assertion needs a recorded decision.
+- **Scope PR auto-merge.** `pipeline.md` item 6 says astrid-dev records "auto-merge on a passing check", while `run-contract.md` says every other merge into main needs the owner's go, and `plan.md` says a scope PR greenlights new scope. I read these as: the scope PR may merge on checks only after the owner accepts the scope. Not verified.
+- **Filing authority.** Triage says filing follows the contribution workflow and the owner's authority. The contribution workflow lets agents file; I read the owner's authority as needed for the cause note. This is a guess.
+- **Grouping #9002–#9004 is a guess until scouting.** Each description suggests a separate computation, but I have not read the code. #9004 could be a separate cause.
+- **Judgment on a `N` route.** The cause grouping and disposition are judgment work, which the run contract puts on `X` or `S`. I'm Haiku (`N`), so I'd hand the grouping to an `X` or `S` reviewer before the owner sees it.
+- **Next plan number** unverified (index shows up to 112).
+- **The skill install** must run `skills build` before `--dry-run`, per `agent/README.md` and `astrid_dev.py` line 31. Confirmed by reading; not run.
+- **The one GitHub read** (the release:99 search) was blocked for approval. I rely on the seven issues in the state.

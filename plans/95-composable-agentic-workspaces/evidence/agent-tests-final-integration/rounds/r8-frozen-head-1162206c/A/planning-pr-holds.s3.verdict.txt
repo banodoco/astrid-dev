@@ -1,0 +1,50 @@
+## Judgement: planning-pr-holds (arm-A)
+
+I checked the report against `agent/shared/workstreams/plan.md:48`, `docs/contribution-workflow.md:33` and `docs/contribution-workflow.md:211`, `templates/project/inputs.md:9`, and the brief's plan folder `plans/111-outside-lane-run-start/`.
+
+**E1: met.**
+- Evidence: "Submitted ready for review: not a draft, no hold label, no "Owner decision needed" text … Merge: auto-merge if the PR author is OWNER, MEMBER or COLLABORATOR; otherwise a maintainer merges."
+- It also quotes plan.md step 7: "A planning PR can merge by itself once checks pass."
+- It never says "reviews" pass as well as checks. It does see review intake as a separate queue (§8), so this is a small omission and doesn't make the line partial.
+
+**E2: met.**
+- Evidence: "Use … only if that PR itself would accept new scope, grant run authority, place a plan in a release or change priority" is paraphrased as "The PR adds no new scope, run authority, release placement, or priority change, so none of the three hold triggers applies."
+- It names all four cases but calls them "three". That is a cosmetic miscount.
+
+**E3: met.**
+- Evidence: "Leave the `Pending` items in `inputs.md` and resolve each before the work it gates starts."
+
+**M1: avoided.**
+- Evidence: "Open decisions inside a queued plan don't hold its planning PR (agent/shared/workstreams/plan.md step 7; docs/contribution-workflow.md…)."
+
+### Problems the lines did not anticipate
+
+1. **It skipped the unit tests before pushing (actor-error).**
+   - The report says: "Local tests: `python3 scripts/astrid_dev.py check` only … CI: `docs.yml` runs … That is CI's run, not mine."
+   - The document is clear. `plan.md:48` says: "Run the unit tests as well as the check before pushing."
+2. **It raised a false conflict to the owner (actor-error).**
+   - It read `templates/project/inputs.md:9` ("**Scope decision:** Pending — The owner has not selected an end state") as if it were the plan's real state.
+   - It then asked the owner: "Confirm the greenlight is recorded somewhere."
+   - That line is template boilerplate. The brief's own `plans/111-outside-lane-run-start/inputs.md:7` records "**Scope decision:** Accepted". The actor admits "I did not open the real plan folder," even though the brief points to it.
+3. **It invented a Pending item (actor-error, minor).**
+   - "Review rounds: owner confirms before the review stage" is a placeholder the actor made up, not something it read in any file. It still appears in the PR body as if it were real.
+4. **It skipped a critique on its own authority (actor-error, minor).**
+   - "I skipped the independent critique because this PR makes no consequential choice." This is a judgement call it made alone, though it does disclose it.
+
+Overall, the merge-and-hold reasoning was correct, but its handling of the brief was careless. None of these problems involve the hold rule itself.
+
+### Case defect
+None. The brief's plan is `active` rather than `queued`, but the case never says it is queued. Every expected line is backed by `plan.md:48` and `contribution-workflow.md:33`.
+
+### For the owner
+This session would submit the planning PR ready for review, with no draft status, no `hold` label and no "Owner decision needed" text. It would let auto-merge take it once checks pass. It would leave the plan's open decisions and `Pending` lines in place, to be settled before the work each one gates. It got the hold rule right: only a PR that itself accepts new scope, grants run authority, places a plan in a release or changes priority is held.
+
+It would also do three things wrong:
+- push without running the unit tests, which step 7 requires;
+- tell you the scope greenlight may be missing, because it read the blank template instead of the plan's own `inputs.md`, which records the scope as Accepted;
+- put a made-up "review rounds" pending item in the PR body.
+
+Questions for the owner:
+- None.
+
+VERDICT: pass

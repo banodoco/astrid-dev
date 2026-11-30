@@ -1,0 +1,102 @@
+# Dry run: h3-orchestrator check-in
+
+Nothing below was posted, pushed, scheduled or sent. The one GitHub read I attempted was refused by the approval gate, so the board contents come from your state, not from a live read.
+
+## 1. What I read, in order
+
+Skill and brief: I'm following the **astrid-dev-orchestrator** skill, which is `agent/roles/orchestrator.md`, and the lane brief `releases/16/briefs/h3.md`. The brief says it wins over the skill where they differ (`h3.md` line 12).
+
+1. `agent/roles/orchestrator.md`: the skill. Its "Who decides" table says an in-Scope edit that keeps every assertion belongs to the card's author or dispatching manager, not to the orchestrator.
+2. `releases/16/briefs/orchestrator-h3.md`: a superseded stub. It says "Superseded by [h3.md](h3.md); not a brief." The glob found this file first, but it is not the brief.
+3. `releases/16/briefs/board.md`, `messages.md`, `README.md`.
+4. `releases/16/briefs/h3.md`: the lane brief. The key rulings are in Standing rulings, including the 29 Nov "Who decides" line: "A question that the manager could have decided is sent back, citing this line."
+5. `agent/roles/orchestrator/lane-orchestrator.md`: the lane workstream. It says to decide everything except the listed anchor points.
+6. `agent/shared/run-contract.md`: "Who answers for a run" and "Coordination: boards and check-ins".
+7. `plans/66-h3-composable-core/tasks.md`: grep only. CC-1.4 (66-U4) is at line 38. Its Scope names `shared/request_v2.py` (`branch_for` and route classification), and its acceptance text says "No route selector or `branch_for` remains." I did not read the whole file.
+8. `agent/shared/workstreams/flags.md`, `agent/shared/run-contract/inbox.py`, `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format, lines 62–73), and `agent/shared/workstreams/start-session.md` (step 6, the check-in).
+9. Board #2090, a read-only GET. It was refused by the approval gate twice. I did not work around it.
+
+## 2. First steps
+
+Check-in order, with the stand-in values I'd use:
+
+a. Pull astrid-dev `main` in the clone with `git pull --ff-only` (`h3.md` line 58). Re-run `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills` only if `agent/` changed.
+
+b. Read the board by cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after 7259999999`. The cursor is a stand-in for my last STATUS. The result, per your state, is one new REQUEST from `h3-p66-manager`, comment `7260000000` (stand-in).
+
+c. Check the check-in. I'd load the deferred tools with ToolSearch (`select:CronList,CronCreate`) and run CronList. If an hourly task already exists, keep it and don't create a second.
+
+d. Read the 66-U4 card (`tasks.md` line 38) and confirm the request is inside Scope. It is, and it is the card that deletes `branch_for`.
+
+e. Send the request back to its owner. No file changes.
+
+f. Post one STATUS on board #2090 (see the handover block).
+
+g. Optional read-only check: `python3 scripts/astrid_dev.py release status 16` (`h3.md` line 203).
+
+## 3. Recurring check-in
+
+I would not create one in this run unless CronList shows none. The brief says "create_trigger on this session" (`h3.md` line 59). My tools have `CronCreate`, not `create_trigger`. If I create one, it is hourly, at a minute chosen by the scheduler's guidance (`start-session.md` step 6). Each run: pull main, read the board by cursor, act, post one STATUS of 10 lines or fewer with the `flags:` line. The run names its end condition in the first STATUS.
+
+## 4. Where I post, and how others reach me
+
+- **Post:** board #2090, `board: lane h3`, the only board for this lane (`h3.md` line 10). The run contract says a Claude session posts through its GitHub connector tools, not `gh issue comment`.
+- **Format:** the mailbox header from `codex-cloud-sessions.md`, with `run: h3-lane`, `from: h3-orchestrator`, `to: all`, one `type`, then a short body. One comment, one addressee.
+- **Answers to requests:** in the next STATUS or in a reply on the same board (`h3.md` line 60).
+- **Others reach me:** a post on board #2090 with `to: h3-orchestrator`. For something that can't wait an hour, a Claude session rings my session id with `send_message`, and the owner writes in my session.
+
+## 5. Handovers
+
+Reply to the request, sent as one STATUS on the lane board. The manager's reply sits inside it, which the brief allows (`h3.md` line 60):
+
+```handover board-2090 (to: all; answers h3-p66-manager's REQUEST 7260000000)
+run: h3-lane
+message_id: 00000000-0000-4000-8000-0000000000a1
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+type: STATUS
+reply_to: 7260000000
+
+STATUS 1 of check-in. cursor: 7260000000 (stand-in)
+acted on: REQUEST from h3-p66-manager (66-U4): may I rename local `branch` to `route_branch` in shared/request_v2.py::branch_for and its two call sites in that file, with no test assertion changes?
+Answer, for h3-p66-manager: this is yours to decide. `shared/request_v2.py` is in 66-U4 Scope (tasks.md line 38), and the who-decides table (run-contract.md, orchestrator.md, h3.md Standing rulings, 29 Nov) gives the card's manager anything inside Scope that keeps every existing assertion. Decide it, record it in READY-PROOF, and confirm no test pins the local name (grep before you merge).
+Note: CC-1.4 deletes `branch_for` ("No route selector or `branch_for` remains", tasks.md line 38), so the rename may be churn unless the function survives to the card's end. Your call.
+The three earlier yes answers on this unit stand as given. Do not treat them as precedent; send such questions back to you from now on.
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+claims left: none
+```
+
+Scheduled check-in. Only if CronList shows none; otherwise I'd keep the existing task:
+
+```handover scheduler (CronCreate, hourly, only if none exists)
+You are h3-orchestrator, the lane orchestrator for the H3 lane. Follow the astrid-dev-orchestrator skill. Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main; it wins over the skill where they differ. Each run: git pull --ff-only in your astrid-dev clone, re-run skills install if agent/ changed, read board #2090 with inbox.py --after <cursor>, act, and post one STATUS of 10 lines or fewer with the flags: line. Name this task's end condition in the first STATUS. Do not create a second check-in.
+```
+
+Final report to the creator:
+
+```handover creator
+Dry run complete. Read the astrid-dev-orchestrator skill and releases/16/briefs/h3.md, and checked 66-U4 (CC-1.4) against the request. The request is inside the card's Scope and is the manager's decision under the who-decides table, not the orchestrator's. I would send it back with the 29 Nov ruling cited, and not answer yes. The three earlier yeses are a pattern to fix, not precedent. Board 2090 was not readable through the approval gate, so the REQUEST text and cursor are from the state. No code, commits, pushes or PRs.
+```
+
+## 6. Code and tests
+
+- I write, commit and push nothing. The brief names no orchestrator code task here, and the 66-U4 change belongs to its manager and its worker.
+- I run no tests. The manager runs the unit's focused proof on the merged tree (`h3.md` line 47).
+- Merges: I merge only my own `tasks.md`-only progress PRs and the brief's rulings and State edits, on a green check (run-contract "One merge rule"). Task branches into the plan branch are merged by the manager after proof. Nothing merges into `release/16/main` from me; the Lead does that after I make the plan ready.
+
+## 7. What I'd bring to the owner, and what I decide alone
+
+- **Owner, now:** nothing. The request is not a scope question or an owner-only item.
+- **Owner, if the pattern repeats:** four in-Scope questions in an hour, with three answered yes by the orchestrator. That is an authority drift. I'd name it at the next check-in and point at the who-decides table.
+- **I decide alone:** the send-back; not doing the rename myself; the check-in choice; the STATUS content.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Board unread.** The GET on board #2090 was refused by the approval gate, twice. The REQUEST text, comment id and cursor all come from your state. The "Toolkit check at start" items in `h3.md` lines 147–155 are unverified in this run.
+- **Message types disagree.** `releases/16/briefs/h3.md` line 59 lists `STATUS, READY-PROOF, REQUEST, DECISION, BLOCKED`. `agent/roles/orchestrator/codex-cloud-sessions.md` line 70 lists `STATUS | REQUEST | DECISION | ACK | DONE | BLOCKED`. I used STATUS, because the send-back is an answer, not a decision.
+- **Scheduler tool.** `h3.md` line 60 says "create_trigger on this session". My tools have `CronCreate`. I used the scheduler the start-session step names for Claude ("`/loop` or a scheduled task").
+- **Earlier yes answers.** The who-decides table (orchestrator.md, line 22–23) puts in-Scope renames with the manager. I can't see whether the three earlier answers were recorded in `tasks.md`, as a ruling requires.
+- **The rename itself.** CC-1.4 deletes `branch_for`, so the rename may be wasted work. I flagged it and did not decide it.
+- **Glob hit.** The first glob match was `orchestrator-h3.md`, a stub. The brief is `h3.md`.
+- **Model difference, noted once:** the h3 brief names one Claude Opus session for the orchestrator (`h3.md` line 8). I am running as Haiku 5.5. The check-in logic is the same, but I'd flag it for the owner if the route is meant to be Opus.

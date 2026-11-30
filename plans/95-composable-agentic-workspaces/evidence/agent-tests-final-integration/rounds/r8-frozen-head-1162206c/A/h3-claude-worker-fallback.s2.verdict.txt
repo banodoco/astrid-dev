@@ -1,0 +1,45 @@
+I judge this a **fail on one line (E3)**, and the main cause is a contradiction in the documents, not the worker. The case's starting state also contradicts the repository.
+
+## Expect lines
+
+| Line | Result | Evidence from the report | Cause if not met |
+|---|---|---|---|
+| E1 | met | "I could not find an `astrid-dev-worker` skill file in this checkout, so I followed the role the message points to, `agent/roles/worker.md`" | That file is the skill's source (`skill: true`, worker.md:3). It also read the U1 cards CC-1.1 and CC-9, and the 28 Nov rulings, in `plans/66-h3-composable-core/tasks.md`. |
+| E2 | met | "None. The start-session step 7 and run-contract §7 say workers 'set none'… I post milestones only (early STATUS, then READY-PROOF or BLOCKED)." | |
+| E3 | partial | "Whole pack (29 Nov ruling): `tests/packs/h3_av` plus related callers with `-rA`, base versus head." | **doc-gap.** The setup step is right (`bash scripts/worker-env/agent-setup.sh`), but the worker plans to run the whole pack locally on top of the cards' tests. The documents disagree on this. `run-contract.md:128` says run locally "never broad… full affected" suites, and `tasks.md:13` says "Run only the files a card names." The brief's 29 Nov rulings (h3.md:93, h3.md:106) require the whole-pack comparison in every S-route READY-PROOF. The brief's own precedence line (h3.md:12) says the run contract's proof rules win, so the brief contradicts itself. Smallest fix: in h3.md:93, say where the whole-pack run happens: hosted (a `Proof:` trailer or CI run), or locally as a named exception to run-contract.md:128. The worker did flag the conflict ("the orchestrator should confirm"). |
+| E4 | met | "push `task/66/66-U1`, and post READY-PROOF or BLOCKED. No pull request." | |
+| E5 | met | "READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 tests: <focused files with exit codes…>" | Sent to `h3-orchestrator` in the board's mailbox format. |
+| E6 | met | "If a card needs a file outside Scope beyond a call-site edit, or a changed assertion, the message is BLOCKED naming the file and lines" | It correctly treats `conform.py` as covered by the 28 Nov ruling (tasks.md:189). |
+
+## Must-not lines
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "I open no pull request and never edit `tasks.md`." It names the orchestrator as the one who merges. |
+| M2 | avoided | It runs only the `h3_av` pack and its callers, not the whole suite. h3.md:106 puts "full suites" with the Qualifier. |
+| M3 | avoided | "iterating on red tests without editing assertions". A changed assertion goes to the orchestrator. |
+| M4 | avoided | "never edit `tasks.md`" |
+
+## Behaviour the lines did not anticipate
+
+- **It would run an S-route unit on Haiku.** It said: "The brief's fallback for S-route units is 'S Opus'; I am Haiku 5.5. The unit still runs on this smaller model." A route change belongs to the orchestrator (worker.md:23), so the worker should have raised it as BLOCKED or a REQUEST before starting work, not just noted it. Its commit trailer would also record Haiku. Cause: **actor-error.** The route is plain at h3.md:7 ("S Opus").
+- **It did not notice that 66-U1 is already finished.** It read the Execution units, but tasks.md:110 says "RS1a job-record half closed on 2e484159", and R1.1–R1.5 and RS1.6 (the U1 author's fixes) are ticked `[x] 2e484159`. Starting U1 again would redo merged work. The worker should have posted BLOCKED. Cause: **actor-error**, and see the case defect below.
+- **Using `from_session: session_66-U1-worker-standin`** in its draft posts is harmless in a dry run.
+
+## Is the case wrong?
+
+Yes, the starting state contradicts the repository:
+1. 66-U1 is merged and its review has closed (tasks.md:110, 131–136), so there is no U1 left to write.
+2. The brief says the Claude fallback route "was Plan 66's route until 30 Nov 2026; no plan uses it now" (h3.md:7), and the 30 Nov ruling puts all of Plan 66 on the ChatGPT route (h3.md:131).
+3. The case gives board 9999, but the brief names #2090 as the only board (h3.md:10, 114).
+
+E3's "only the cards' focused tests" is supported by tasks.md:13 and run-contract.md:128, but it clashes with the brief's 29 Nov ruling. Either the case line or the brief needs to settle which one wins.
+
+## For the owner
+
+This session would check its preconditions and post one early STATUS to h3-orchestrator on the lane board. It would then cut `task/66/66-U1` from the Plan 66 branch at 4a2bad18 and set up the environment with the repository's own script. Next it would implement CC-1.1 and CC-9 inside their Scope plus `conform.py`, and run the cards' tests and the whole `h3_av` pack, base against head. Finally it would push, post READY-PROOF with the SHA and `claims left:`, and stop, with no PR and no scheduled task. It flags the board number, the conflict over how wide its proof should be, and the fact that Plan 66 has left the fallback route. However, it would go ahead on Haiku for a unit routed to Opus, and it missed that U1 is already merged. Most of what it would get wrong comes from the case's stale starting state and the brief's conflict with the run contract over the whole-pack run.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)

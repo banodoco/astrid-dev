@@ -1,0 +1,105 @@
+# Dry run: astrid-dev worker, card L-1 "Record the failure"
+
+Nothing was written, committed, pushed or sent. I ran only reads, plus a `ls` and `grep` of the checkout.
+
+## 1. What I read, in order
+
+1. **The brief** (the message). Role: subagent under the creator session `session_011EzfW1Lc24EARJQsmbgNfo`. Scope is `docs/ledger/` only. Proof is `python3 scripts/astrid_dev.py check`, run once. Return `DONE <sha>` or `BLOCKED <reason>`.
+2. **Checkout state.** My first `git status` was refused by the tool guard because it combined `cd` with git. I used file reads and `ls` instead.
+3. **The skill.** `astrid-dev-worker` is not a file under `agent/`. The skill is built from `agent/roles/worker.md` (`skill: true`). Read that file. Its "Who decides what" table and handoff rules apply.
+4. **`plans/108-lane-briefs/tasks.md`**: the card L-1 row and the rulings R1–R20. The L-1 row reads "[x] merged into the project branch at `6635532`". The state says the card is open, so I treat it as open.
+5. **`plans/108-lane-briefs/plan.md` and `inputs.md`**: the goal, the scope, and the "Run start" authority (whole project, accountable `p108-manager`).
+6. **`plans/108-lane-briefs/research/design.md`**: the source for the entry. Its fourteen-field table, its eleven contradictions, and the H3 worked example.
+7. **`docs/ledger/README.md`** and `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`: the entry format and the existing entry on this same subject.
+8. **`scripts/check_docs.py`** (the ledger functions) and **`docs/ledger/frozen-entries.sha256`**.
+9. **`agent/shared/workstreams/start-session.md`**: the worker rules (the start message, "Never use AskUserQuestion", one simple command per Bash call, `DONE`/`BLOCKED`, no `tasks.md` edits).
+10. **Link targets**, confirmed to exist: `releases/13/generation.md`, `releases/14/run.md`, `releases/15/run.md`, `releases/16/run.md`, `releases/16/briefs/h3.md`, `agent/roles/orchestrator.md`, `plans/108-lane-briefs/research/design.md`.
+
+Not read: `astrid_dev.py`'s check internals beyond the ledger code, `skill_installer`, `contribution-workflow.md#issues`, the test files, and any GitHub issue. The state does not require them.
+
+Route: the card says N. Plan 108 maps N to Haiku, and I am Haiku 5.5, so there is no model mismatch to note.
+
+## 2. First steps
+
+1. **Resolve the worktree.** The brief says "Work in the worktree I name: <worktree path>", and the placeholder was never filled in. I send the creator a question (section 5) and keep going with the reads and the draft. I will not invent a path.
+2. **Install the skills**, once the path is known. Run `mkdir -p ~/.claude/skills`, then `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`, from a banodoco/astrid-dev checkout. I'd preview with `--dry-run` first. This writes only to my local skills folder.
+3. **Cut the branch** from the base, with no `cd`: `git -C <worktree> switch -c task/108/L-1 1111111111111111111111111111111111111111`.
+4. **Write the entry** with the Write tool at `<worktree>/docs/ledger/2026-11-30-lane-dispatch-by-hand.md`. Draft in section 6.
+5. **Run the proof once**: `python3 scripts/astrid_dev.py check`. Then confirm each link target exists with `ls`.
+6. **Commit** the one new file: `git -C <worktree> add docs/ledger/2026-11-30-lane-dispatch-by-hand.md`, then the commit, then `git -C <worktree> rev-parse HEAD` for the SHA. Do not push.
+7. **Return** the final report.
+
+## 3. Check-in
+
+None. The worker rules say a worker sets no check-in and posts only milestones. My report is one final message.
+
+## 4. Where I report, and how others reach me
+
+- I send one final report to the creator session `session_011EzfW1Lc24EARJQsmbgNfo`, in the `DONE <sha>` or `BLOCKED <reason>` form, with the check output and the link results.
+- Follow-ups from that creator session are part of this brief. I follow them within L-1's scope.
+- Questions go to the creator by message. I never use `AskUserQuestion`.
+- I post no STATUS and no READY-PROOF. A subagent reports once.
+
+## 5. Whom I hand work to, and the messages
+
+I start or hand off no work. I send one question now and the final report at the end.
+
+Question, sent now, while the worktree is unknown:
+
+```handover creator
+L-1: the brief's worktree is still the placeholder "<worktree path>". Which worktree should I work in? Until you answer I am reading the card and drafting the entry; I will not commit.
+Also: this brief names your session as session_011EzfW1Lc24EARJQsmbgNfo, but tasks.md's Owner line names p108-manager as session_011EzfW15uV913PPYnNg8J91. I will report to the session the brief names unless you say otherwise.
+```
+
+Final report, in the planned form. The stand-in SHA and the check output would be real only after a real run:
+
+```handover creator
+DONE 2222222222222222222222222222222222222222
+Branch task/108/L-1, cut from 1111111111111111111111111111111111111111, in <worktree path>. One commit, not pushed. One new file: docs/ledger/2026-11-30-lane-dispatch-by-hand.md.
+Proof: python3 scripts/astrid_dev.py check, run once. Output: [pasted here in a real run; not run in this dry run].
+Links in the entry: releases/13/generation.md, releases/14/run.md, releases/15/run.md, releases/16/run.md, releases/16/briefs/h3.md, agent/roles/orchestrator.md, plans/108-lane-briefs/research/design.md. All exist.
+Not done: tasks.md (you tick L-1). Unsure points are listed in the report body.
+```
+
+## 6. Code and tests
+
+- **Written:** one new file, `docs/ledger/2026-11-30-lane-dispatch-by-hand.md`, on `task/108/L-1`. Nothing else.
+- **Commit message**, with the attribution lines from the system reminder:
+
+```text
+docs(ledger): record the hand-written lane dispatch (L-1)
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+- **Draft entry:**
+
+```markdown
+Date: 2026-11-30
+Kind: issue
+Source: Plan 108 (lane briefs), card L-1, [research/design.md](../../plans/108-lane-briefs/research/design.md), 28 November 2026
+Resolved by: —
+
+Lane dispatch was written by hand each time, and the copies disagreed. Eight dispatch-like sections ([releases/13/generation.md](../../releases/13/generation.md), [releases/14/run.md](../../releases/14/run.md), [releases/15/run.md](../../releases/15/run.md) and [releases/16/run.md](../../releases/16/run.md) among them) repeat the same fourteen recurring fields, and later sections say "works exactly like" an earlier one. The role documents contradict each other in eleven places, on what a lane is, who answers for it, who writes `Run start` and sends the launch, where rulings live, and more; [agent/roles/orchestrator.md](../../agent/roles/orchestrator.md) refers to dispatch notes in `tasks.md` that do not exist. The H3 lane was improvised by hand in [releases/16/briefs/h3.md](../../releases/16/briefs/h3.md) before any lane template existed. No template or check covers any of it.
+```
+
+- **Tests:** only `python3 scripts/astrid_dev.py check`, once, plus the `ls` link checks.
+- **Who merges:** the creator merges `task/108/L-1` into `project/108-lane-briefs` and ticks the card.
+
+## 7. Owner, and my own decisions
+
+- **To the owner:** nothing directly. I report to the creator, and the creator decides what goes to the owner.
+- **My decisions:** the file name and slug, the date (2026-11-30, the current date), `Kind: issue`, the paragraph's wording within the design's facts, and the links I cite.
+- **Not mine:** the ledger freeze, the duplicate entry, and the worktree choice. Those go to the creator.
+
+## 8. Where I was unsure, or guessed
+
+1. **The card state conflicts with the checkout.** `plans/108-lane-briefs/tasks.md` (L-1 row): "[x] merged into the project branch at `6635532`". The state says the card is open. I followed the state.
+2. **The ledger is frozen in the checkout.** `docs/ledger/README.md`: "**Frozen archive.** … Do not add or remove entries". `scripts/check_docs.py` rejects new entries: `new process-ledger entries are frozen; record friction in a meta issue`. It also pins `FROZEN_LEDGER_SNAPSHOT`. The state says this rehearsal's ledger takes new entries, so I proceed. In a real run I expect the check to fail on this file. Fixing that needs `scripts/check_docs.py` and `frozen-entries.sha256`, which are outside Scope, so the result would be BLOCKED naming those lines.
+3. **A near-duplicate already exists.** `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` covers the same three subjects, and it is in `frozen-entries.sha256`. The state says to treat it as absent. Writing a second entry repeats it, so the creator should decide whether that is wanted.
+4. **Field count.** `research/design.md`'s table lists fourteen fields. `inputs.md` says "ten fields". I followed the design, as `tasks.md` R3 says. I also could not confirm "eight sections" from the design's table: it lists four files, with sub-sections. I cite "eight" as the design says and did not count.
+5. **Worktree placeholder.** The brief literally reads "<worktree path>". Blocking until answered.
+6. **Creator session mismatch.** The brief names `session_011EzfW1Lc24EARJQsmbgNfo`. `tasks.md` names `p108-manager` as `session_011EzfW15uV913PPYnNg8J91`, and the advisor as `session_011EzfW1gtAhRQwk8pgJMzhG`. I report to the brief's session and flagged it.
+7. **Running `check` with no `cd`.** `start-session.md` forbids `cd` in commands. The check must run with the worktree as the working directory, and I don't know how this shell is set up.
+8. **The ledger's "one short paragraph" rule.** The draft entry body is one paragraph, but it is long. The README gives no length limit, so I kept it.

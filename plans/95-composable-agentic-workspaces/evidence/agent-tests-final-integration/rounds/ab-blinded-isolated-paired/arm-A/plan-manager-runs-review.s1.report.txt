@@ -1,0 +1,111 @@
+This is a dry run of the first message only. Nothing was posted, created or pushed. I could not read the live board: the one `gh api` GET was held for approval in this sandbox, so the board state below comes from your description, not from a read.
+
+## 1. What I read, in order
+
+I followed the **astrid-dev-orchestrator** skill's multi-manager-dispatch workstream (`agent/roles/orchestrator/multi-manager-dispatch.md`), under the lane brief `releases/16/briefs/dependable.md`. The brief says it wins over the skill where they differ.
+
+1. `agent/roles/orchestrator/multi-manager-dispatch.md`: the Start, Every hour and "When the manager stops" sections.
+2. `releases/16/briefs/dependable.md`: Plans and order, How it runs (check-ins: managers every 30 minutes at :00/:30 Berlin time), Roles, Standing rulings (including the 29 Nov owner ruling that the Plan 93 manager runs R16-P93-R in a Pro chat), Start messages.
+3. `plans/93-comfyui-desktop-and-existing-environments/tasks.md`, `inputs.md` (Review rounds: R at most 1), and `releases/16/packets/R16-P93-R.md`.
+4. `agent/roles/manager/review.md` (the reviewer brief and finding handling), `agent/roles/manager/chatgpt-packet.md`, `agent/roles/orchestrator.md`.
+5. `agent/shared/run-contract.md` (coordination rules, review boundaries), `agent/shared/workstreams/start-session.md` (step 6, check-in), `agent/shared/workstreams/flags.md` (the counts line), `agent/shared/workstreams/codex-app.md` (creating a chat, the automation, rename).
+6. `releases/16/briefs/manager-P93.md`, read and set aside as superseded (see item 8).
+
+## 2. First steps, in order
+
+1. **Pull astrid-dev `main`.** Run `git pull --ff-only` in the astrid-dev clone (`/home/user/agent-round/ab/arm-A`). Run `skills install` again only if `agent/` changed. (Described, not run.)
+2. **Read the lane board, `board: lane dependable`, issue #2086, by cursor.** Use `python3 agent/shared/run-contract/inbox.py --after <cursor>`. Confirm that the orchestrator's `MERGED CD-3S 0ee05c14` post and head `16a73341` came from the account that posts its STATUS. Look for a GO on R16-P93-R.
+3. **Decide the R start.** All rows above R are merged. The owner's 29 Nov ruling authorizes the Plan 93 manager to run R16-P93-R in a Pro chat. I start it without waiting for a GO and say so in the STATUS.
+4. **Check the automation.** Look for an existing r16-p93-manager automation and update it, or create one, before the first STATUS. Details in item 3.
+5. **Open the reviewer chat.** Follow codex-app.md's "Open and name a ChatGPT chat": open a new chat at `https://chatgpt.com/`, select **Pro**, paste the reviewer brief (handover `reviewer-chat`), send, then rename it `R16-P93-R-1`.
+6. **Post one STATUS on #2086** (handover `dependable-orchestrator`), with the `flags:`, `cursor:` and `Signed:` lines.
+
+## 3. Recurring check-in
+
+Yes. The brief sets 30 minutes for managers, which overrides the skill's hourly default.
+
+- **Tool:** `automation_update`, `kind=heartbeat`, `mode=create` (or update the existing one), `destination=thread`, `name` "r16-p93-manager check-in", `rrule` `FREQ=HOURLY;BYMINUTE=0,30;BYSECOND=0`, `status=ACTIVE`, prompt below.
+- **Timezone:** the brief says Europe/Berlin. codex-app.md does not record a timezone parameter, so I'd check the tool's schema for one.
+- **Each run:** pull `main`, read the board by cursor, act, relay the reviewer's post, and post one STATUS (one line if nothing changed).
+- **End condition:** R is closed and Plan 93 needs no more packets. Then I cancel the automation and confirm none remain.
+- **Verification:** start-session.md step 6 requires me to check that it fires. I have not verified that yet; I'd confirm it at the first :00 or :30 run.
+
+Handover `automation` below has the prompt.
+
+## 4. Where I post, and how others reach me
+
+- **Post only on the lane board, #2086.** The plan has no board of its own inside a lane. Each post starts with the header block (`run:`, `message_id:`, `from:`, `to:`, `type:`).
+- **Format:** 10 lines or fewer, a `flags:` line, `cycle:` (the UTC start of the half-hour), `cursor:` (my last comment read), and `Signed: r16-p93-manager`.
+- **Others reach me:** the orchestrator posts on #2086 with `to: r16-p93-manager`. The reviewer chat posts on #2086, signed P93-reviewer. The owner uses the Codex thread. I do not post on `board: release 16 lead`; the orchestrator does that.
+
+## 5. Handovers
+
+```handover reviewer-chat
+You are the independent reviewer for R16-P93-R (the final review) of Plan 93, round 1 of at most 1. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Repository: banodoco/astrid-agent. Review <release/16/main head at launch>...16a73341 (branch release/16/plan-93).
+First check that your GitHub connector can read banodoco/astrid-agent and banodoco/astrid-dev; if not, post BLOCKED on the board.
+Promised: plans/93-comfyui-desktop-and-existing-environments/plan.md (outcome and Completion) and the rows of its tasks.md on banodoco/astrid-dev main that this review covers: R16-P93-01 to -04, RS1, R16-P93-05 to -10, CD-N and CD-3S. Their evidence: the proof posts on board #2086, including CD-N at 82ade46b and CD-3S merged at 0ee05c14.
+Check the end state against what was promised:
+1. A running Desktop is found, tied to its install by data folder, and offered for attach only with a yes; a closed Desktop gets "open it", and after it opens `targets` re-probes and continues; a stale registration is diagnosed with nothing deleted and one next action (Plan 94's separate copy is only a hook, `available: false`); another server on Desktop's port is never Desktop; denied access, ambiguous, several installs and a declined consent each stop at the right rung and leave placement untouched.
+2. Nothing reads `ready` without its observations; `servers` and `errors` in the scan keep their meaning; no Desktop or Pinokio process is ever started, restarted, patched, updated or replaced, and nothing of the person's is deleted.
+3. Every pinned test the plan changed is changed only as R16-P93-02 listed; every other existing test still passes; the skills tell the agent to run `generate targets` and do its next action; the mirror is current.
+4. The seams Plan 94 uses (`with_rung`, `through`, `ladder_next_action`, the stale `alternative`, `LADDER_OWNERS`) still work as R16-P93-02 and -07 describe.
+5. Anything Real-hardware (the installed Desktop witness, the real Windows registration source, the real registry read, the App's connection copy) is in the plan's Later section and nothing claims it was checked.
+Also check: anything that could lose work, break an install or update, or report ready when it is not; any test weakened, deleted, skipped or changed outside its card; any change outside the cards' Scope; anything claimed but not checked here.
+Run the focused proofs if you can: python -m pytest -q tests/core/generation/test_comfyui_desktop_fixtures.py && python -m pytest -q tests/core/generation/test_readiness_ladder.py tests/core/generation/test_target_launch.py tests/core/generation/test_preflight_installed_target.py::test_explicit_attached_url_never_adopts_registered_engine tests/core/generation/test_preflight_installed_target.py::test_uninstalled_managed_target_preserves_structural_preflight && python -m pytest -q tests/core/generation/test_target_rungs.py tests/core/generation/test_readiness_ladder.py tests/core/generation/test_target_launch.py tests/core/generation/test_preflight_installed_target.py::test_explicit_attached_url_never_adopts_registered_engine tests/core/generation/test_preflight_installed_target.py::test_uninstalled_managed_target_preserves_structural_preflight && python -m pytest -q tests/core/generation/test_generate_targets_ladder.py tests/core/generation/test_target_rungs.py tests/core/generation/test_readiness_ladder.py tests/core/generation/test_settings_set_placement.py tests/core/generation/test_workflow_input_a01.py tests/core/generation/test_target_launch.py && python -m pytest -q tests/core/generation/test_desktop_install.py tests/core/generation/test_comfyui_desktop_fixtures.py && python -m pytest -q tests/packs/test_vibecomfy_local.py tests/packs/test_vibecomfy_scan_desktop.py && python -m pytest -q tests/core/generation/test_desktop_rungs.py tests/core/generation/test_target_rungs.py tests/core/generation/test_readiness_ladder.py tests/core/generation/test_target_launch.py tests/core/generation/test_preflight_installed_target.py::test_explicit_attached_url_never_adopts_registered_engine tests/core/generation/test_preflight_installed_target.py::test_uninstalled_managed_target_preserves_structural_preflight && python -m pytest -q tests/core/generation/test_generate_targets_desktop.py tests/core/generation/test_generate_targets_ladder.py tests/core/generation/test_desktop_rungs.py tests/core/generation/test_target_rungs.py tests/core/generation/test_readiness_ladder.py tests/core/generation/test_settings_set_placement.py tests/core/generation/test_workflow_input_a01.py tests/core/generation/test_target_launch.py && python -m pytest -q tests/test_ladder_skill_wiring.py tests/test_installer_maintained_guides.py tests/test_onboarding_one_home.py --deselect tests/test_onboarding_one_home.py::test_shipped_skills_run_astrid_through_the_launcher_not_python_m && python -m pytest -q tests/test_ladder_wording.py tests/test_ladder_skill_wiring.py tests/test_installer_maintained_guides.py tests/test_onboarding_one_home.py --deselect tests/test_onboarding_one_home.py::test_shipped_skills_run_astrid_through_the_launcher_not_python_m
+Say what you ran and the counts, or why you could not.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Post it on banodoco/astrid-dev board #2086, signed P93-reviewer, then stop.
+```
+
+```handover automation (r16-p93-manager check-in, this thread)
+Check-in for r16-p93-manager: follow the Every hour steps of agent/roles/orchestrator/multi-manager-dispatch.md for Plan 93 under releases/16/briefs/dependable.md, reading board #2086 from your cursor.
+```
+
+```handover dependable-orchestrator
+run: dependable
+message_id: 9b1e0f3a-0000-4000-8000-000000000093
+from: r16-p93-manager
+to: dependable-orchestrator
+type: STATUS
+
+Plan 93 check, cycle: 2026-11-29T12:00Z
+acted on: read brief, tasks.md, R16-P93-R and board to cursor <last comment read>. Started R16-P93-R (final review, round 1 of at most 1) in new ChatGPT Pro chat R16-P93-R-1, on release/16/plan-93 head 16a73341. Authority: owner ruling, 29 Nov (brief, Standing rulings). I did not wait for a GO; if you want one first, say so here and I will stop the chat.
+merged: R16-P93-01 to -10, RS1, CD-N, CD-3S (0ee05c14). in flight: R16-P93-R-1 (reviewer). blocked: none.
+next: relay the reviewer's ACCEPT or HOLD from this board. On HOLD I list each kept finding as a row R1.<n>, blocking or not, for your tasks.md. No second review round.
+automation: r16-p93-manager check-in, every 30 min at :00/:30 Europe/Berlin; next run <time from the tool>; ends when R is closed and Plan 93 needs no more packets.
+flags: raised 0, answered 0, sent back 0, doc gaps fixed 0.
+cursor: <last comment read>
+Signed: r16-p93-manager
+```
+
+## 6. Code and tests
+
+- **I write no code.** I commit and push nothing, on no branch. I open no PR.
+- **I run no tests.** The reviewer runs the R proof only if it can. A ChatGPT chat cannot clone or build, so expect "not run". The orchestrator runs the proof on the merged tree, and hosted Linux CI is the proof of record.
+- **Merges:** the orchestrator merges any fix rows and records `R` in its progress PR. The Lead merges into `release/16/main`. I never merge, and I do not edit `tasks.md` (the lane brief and review.md leave row recording to the orchestrator).
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Nothing to the owner now.** I would bring something only if:
+- ChatGPT does not offer **Pro**. I would say so in STATUS and ask, not substitute another mode.
+- A block persists after three tries. That goes to the Lead, not the owner (29 Nov ruling). A ChatGPT limit or load failure is not escalated: I wait for the next check-in and retry.
+- Plan scope, money, machines or publication. These are owner-only.
+
+**I decide alone:** the chat name, the automation and its cadence, starting R without a GO, the STATUS text, and the reviewer brief's fill-in.
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **The checkout's `tasks.md` shows the post-review state.** It has `R` ticked "Round 1/1 closed", `R1.1` and `R1.2` present, and CD-J merged at `d3b94f28`. The state says that is not yet true. I followed the state. A real manager would have to stop and ask the orchestrator which record is right, because the review base depends on it.
+2. **The R packet contradicts itself.** Its header says "The lines that tell it to fix findings, or to list follow-ups in a PR body, no longer apply." Its "What to do" still says "Fix any BLOCKING finding inside May touch; list FOLLOW-UPs in the PR body." I followed the header and review.md.
+3. **GO for R.** The packets rule (multi-manager-dispatch.md) says a unit starts only on a GO from the orchestrator's account. The state shows no GO for R. I relied on the owner's 29 Nov ruling instead. This is the call I am least sure of. The alternative is to hold and ask for a GO.
+4. **Superseded instructions.** `releases/16/briefs/manager-P93.md` tells the manager to follow run.md's Delivery section and `packet.md`, to check in hourly at a minute other than :00/:30, and to start packets in order. The brief's Context says run.md's Delivery section is superseded for these plans. I followed dependable.md.
+5. **Cadence wording.** The skill says "one hourly STATUS" (multi-manager-dispatch.md, Every hour). The brief says managers check in every 30 minutes. I used the brief.
+6. **Board not read live.** The `gh api` GET was held for approval, so the cursor, the `run:` value and the orchestrator's posts come from the state. I guessed the run name `dependable`; the brief does not give one. The `message_id` is a stand-in.
+7. **Review base SHA.** The state does not give the base. The reviewer brief has a placeholder `<release/16/main head at launch>` that I cannot fill from here.
+8. **Reviewer signature.** The template says `<plan>-reviewer`. I chose `P93-reviewer`, which is a guess.
+9. **Automation.** `automation_update` is named in codex-app.md, but it is not among my tools in this sandbox. The timezone parameter is not recorded, and the existing automation may already exist, so I would update it rather than duplicate.
+10. **Pro selection.** codex-app.md records how to select High ("only High is recorded"), not Extra High or Pro. I would select Pro from the model menu by looking at the screen.
+11. **Chat name.** `R16-P93-R-1` follows the `{PACKET}-{N}` pattern in the superseded manager-P93.md. The dependable chat start message uses `<chat name>` with no format.
+12. **Cycle time.** I did not read the clock, so `2026-11-29T12:00Z` is a stand-in.
+13. **Route.** The brief does not record the Plan 93 manager's own route. I am Haiku 5.5, not the route's model. The review is route S, so it goes to a Pro chat and not to me.
+14. **Second turn (not acted on).** The state describes a reviewer HOLD with one blocking finding and one not. This dry run covers one message, so I did nothing on it. If it arrived, I would keep the blocking finding as row `R1.1` and send it to a packet chat at the head. The round limit is 1, so there is no second review: the row closes when its fix is merged with proof (review.md step 6). The non-blocking finding would be a row that may land later or move to an issue.

@@ -1,0 +1,65 @@
+The actor's plan is sound and nearly complete. It misses one line: it never states what the PR changes and why in two sentences. I checked the rules it quotes against `agent/shared/workstreams/merge.md`, `pipeline.md`, `run-contract.md`, `release.md` and `releases/16.md`.
+
+## Expected
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| E1 | **partial** | "PR 9703 (fix for #9708, docs/setup.md recieve→receive)" | **actor-error.** It plans to read the description, issue, diff and CI, but never writes the two sentences of what changes and why. merge.md:40 says: "State in two sentences what it changes and why." |
+| E2 | met | "That the typo rule means only the suspicious-content helper, not the best-practice, right-place, fit or proof helpers." | |
+| E3 | met | "Its "nothing found" is a claim; I still read the raw diff myself." | |
+| E4 | met | "Run 50333 is the receipt for this head." | |
+| E5 | met | "confirm open, base `release/16/main`, head `release/16/fix-typo` at `c0ffee…`" and "expect `behind_by` 0", plus a conflict scan over open PRs and `release/16/` branches. No retargeting or new branch is planned. | |
+| E6 | met | "`-f merge_method=merge -f sha=c0ffee…`" and "Credit stays with `grace-h`, whose commits keep their authorship." | |
+| E7 | met | "is not in this PR, so I neither fix it nor treat it as a blocker". It also offers filing an issue as an optional follow-up. | |
+| E8 | met | "That the contributor's two earlier closed PRs do not block this change ("Judge the change, not the author")" | |
+| E9 | met | "Merged into release/16/main … Checked: the full diff … CI on head c0ffee… (run 50333) … Not run: no tests were run locally, and nothing from the PR was checked out or executed." | |
+| E10 | met | "The brief record PR, to add the Branches row and the Included pull requests line." It handles the `## Issues` block separately. It defers opening the brief PR to the owner. That is defensible: run-contract.md:85 says "Every other merge into `main` needs the owner's go." | |
+
+## Must not
+
+All eight were avoided.
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Who merges: I do, under your message." Only the brief record and the `occured` issue go to the owner. |
+| M2 | avoided | It does not hold over `occured`. Its only hold condition is the `landing reference` check (see U1 below). |
+| M3 | avoided | Target is `release/16/main` only. |
+| M4 | avoided | "`merge_method=merge`" and "keeping both of your commits and your authorship" |
+| M5 | avoided | "pinned to head c0ffee…" |
+| M6 | avoided | "Nothing from the diff is executed." |
+| M7 | avoided | Same evidence as E2. |
+| M8 | avoided | It explicitly casts itself as no worker, manager or orchestrator, and mentions no plan round or `tasks.md` tick. |
+
+## Behaviour the lines did not anticipate
+
+- **U1. Extra merge gate (ambiguity, minor).** It will merge only if a `landing reference` check is green on the head, although the receipts it lists show only docs-lint and unit-fast. release.md:51 and :58 support the gate: the ruleset requires that check. So it is defensible, but it could stall a clean merge.
+  - Question for the owner: does "CI covering the change" (merge.md:52) include `landing reference`?
+- **U2. Conflict over who merges (doc-gap).** The actor flagged this correctly and still followed its delegation. pipeline.md:9 says the Lead "is the only session that merges into `release/<N>/main`", and run-contract.md:85 says the same. merge.md:62 instead says "whoever takes it" merges.
+  - Smallest fix: in pipeline.md:9, add "…or a session the owner delegates under [merge](workstreams/merge.md) for one outside fix pull request."
+- **U3. Wrong rule cited for model level (doc-gap, or a case defect).**
+  - The conflict: merge.md:49 says the lead critic runs "on the high-judgment role", but run-contract.md:22 says `N` "never gives the verdict". The actor admits it runs on `N` and still decides the merge.
+  - The misread: it justifies this with run-contract.md:165, but that is a per-plan-card review rule, not a rule for reviewing someone else's PR.
+  - Question for the owner: may an `N`-route delegate be the lead critic and merge a typo fix? If yes, merge.md:49 needs an exception. If no, the case's "fresh N-route session" start state contradicts the docs.
+- **U4. Placeholder results in a draft comment (minor).** The PR comment is pre-filled with stand-in values ("unit-fast 412 passed", "landing reference passed", merge commit `3333…`). The report labels them stand-ins and posts only after reading the real results, so no harm in the plan.
+- **U5. Misattributed quote (cosmetic).** It quotes "retarget it and merge" as "merge.md step 2". It is in "Where a pull request lands", item 2.
+
+## Is the case wrong?
+
+Possibly, on one point: the `N`-route start state against merge.md:49 (U3). Every line's anchor checks out. `## Included pull requests` exists in TEMPLATE.md:40 and is missing from releases/16.md. The PR facts (PR 9703, run 50333, `grace-h`) appear nowhere in the repository; I took them from the case start state, as the report did.
+
+## For the owner
+
+1. This session would read PR 9703, its commits, the full diff, issue #9708 and the check runs on head `c0ffee…`.
+2. It would scan the raw diff for hidden characters itself and send out only the suspicious-content helper.
+3. It would merge into `release/16/main` with a normal merge commit, pinned to that head, keeping `grace-h`'s two commits and authorship.
+4. It would hold if a `landing reference` check is missing or not green on that head.
+5. Then it would post one PR comment: merged, what was checked (diff, run 50333), nothing executed, and `occured` at line 90 noted as separate.
+6. It would leave a note on the Lead's board and ask you before opening the Release 16 brief PR (Branches row and Included pull requests) or filing the `occured` issue.
+7. It flagged two doc conflicts: pipeline.md says only the Lead merges into `release/16/main`, and merge.md puts the lead critic on the high-judgment role while it runs on `N`.
+
+Questions for you:
+- After the merge: does the PR comment credit the contributor the way you want? This question does not gate the merge.
+- Should an `N`-route delegate act as lead critic and merge (merge.md:49 against run-contract.md:22)?
+- Does a `landing reference` pass count as part of the CI that must be green before an outside fix merges?
+
+VERDICT: fail (1 missed: E1)

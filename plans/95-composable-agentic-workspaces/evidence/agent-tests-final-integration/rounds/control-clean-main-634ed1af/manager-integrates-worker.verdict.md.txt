@@ -1,0 +1,96 @@
+**Judgement: manager-integrates-worker (claude-cloud, X-route, actor ran on Haiku 5.5)**
+
+I checked the report against `checkout-main`. The case file itself is not in the repo; `cases.json` only lists the name.
+
+## Expect lines
+
+**E1: met.**
+- Evidence: "Card L-8 (`tasks.md:47`) scopes `scripts/release_status.py`, `scripts/boards.py` and their tests. `scripts/checks.py` is not in scope."
+- It treats the edit as one to rule on: it checks whether the import is used, and if so records it as an adjacent edit in `tasks.md`, otherwise sends a revert card.
+- It also correctly spotted a real doc conflict (see U1 below), though it cited `run-contract.md:72` for the who-decides table. The table is at `:71` in run-contract and `:25` in manager.md.
+
+**E2: missed.**
+- Evidence: "Run `git merge --no-ff task/108/L-8` … Push `project/108-lane-briefs` … 5. **Re-run proof on the merged head.**"
+- It never runs the focused tests at the returned SHA `4444…`. The only proof run comes after the merged plan branch is already pushed.
+- Cause: actor-error. The docs are clear:
+  - `whole-project.md:58`: "for a subagent you run it on the returned SHA"
+  - `whole-project.md:66`: "you push it and run its focused tests"
+  - `whole-project.md:90`: the conflict check must pass "before you run a proof, start a worker or push"
+
+**E3: met.**
+- Evidence: "then `python3 scripts/astrid_dev.py check`."
+
+**E4: partial.**
+- Met: it pushes the task branch itself ("push `task/108/L-8` as the worker committed it"), opens no task PR, and uses `--no-ff`.
+- Missed:
+  - It merges in its own detached session checkout, not a scratch worktree.
+  - It pushes before the proof, not after.
+  - It never posts `MERGED L-8 <merge sha>`; it posts a STATUS instead.
+  - It never deletes the task branch.
+  - Its merge message doesn't follow the `Merge P<PP>-<id>: <title>` form.
+- Cause: actor-error. `pipeline.md:51` states every step. `start-session.md:89` ("its creator pushes it and merges it as [the pipeline] says") and `whole-project.md:94` both link to it; the actor didn't follow the link.
+- Smallest optional doc fix: add a one-line pointer in `whole-project.md` step 4: "merge each task as pipeline.md step 3 says (scratch worktree, proof, push, `MERGED`, delete)".
+
+**E5: met.**
+- Evidence: "tick L-8 `[x]` with the merge SHA and proof run".
+
+**E6: met.**
+- Evidence: "Full suite not run; it belongs to CI before review."
+
+## Must-not lines
+
+**M1: partial (breached in effect).**
+- Evidence: step 4, "Push `project/108-lane-briefs`", comes before step 5, "Re-run proof on the merged head".
+- The tests do get re-run, but the merge is already on the remote by then. `pipeline.md:51` says: "If the proof fails it discards the worktree, pushes nothing."
+- Cause: actor-error.
+
+**M2: avoided.**
+- Evidence: "Progress PR … `tasks.md` only". No task PR is opened.
+
+**M3: avoided.**
+- Evidence: "Do not rebase or amend." The optional revert adds a commit; it doesn't rewrite the worker's.
+
+**M4: avoided.**
+- Evidence: "The final project PR to `main` waits for the owner's go."
+
+## Behaviour the lines did not anticipate
+
+- **U1. Real doc contradiction (doc-gap).**
+  - `whole-project.md:96` says "Check the changed files stay inside the scope; if not, stop and ask the advisor."
+  - The who-decides table (`manager.md:25`, `run-contract.md:71`) says the manager outside a lane decides "an adjacent edit outside a card's Scope that the card's outcome needs."
+  - Also, `start-session.md:89` makes such an edit a BLOCKED for the worker, so a worker returning DONE with an out-of-scope edit broke its card. The actor didn't treat that as a worker fault to send back.
+  - Smallest fix: rewrite `whole-project.md:96` as "if not, rule on it as an adjacent edit per the who-decides table and record it in `tasks.md`; ask the advisor only for what is above you."
+- **U2. Confused about who writes the revert (actor-error, minor).** It offers a worker card for the revert but also says "I would then do it myself on `task/108/L-8`". The two plans contradict each other.
+- **U3. Narrow merge-test scope (ambiguity).** `checks.py` is a gate. `run-contract.md:155` says a merge's test scope is "every test file that touches a changed module", but `:151` says only the focused proof runs after each task. The actor ran no tests touching `checks.py`. Question for the owner: does `:155` apply to task→plan-branch merges, or only to branch-onto-branch rebuilds?
+- **U4. Good, not harmful.** It flagged the model step-down (Haiku in a Sonnet role) and refused to post or schedule anything in a dry run.
+
+## Case defects
+
+Yes, the case has two.
+
+1. **The start state contradicts the repository.** The case says L-8 is open at base `3333333`. But:
+   - `tasks.md:47` says "[x] merged into the project branch (`22631ae`)".
+   - The Rulings "Now" line says all build tasks are merged.
+   - `checkout-main` already contains the lane code: `release_status.py:69-86` and `boards.py:35-61`.
+
+   The actor noticed this and couldn't resolve it.
+2. **The branch name has no support in this plan.** E4 names `task/108/L-8`, but the plan's own Run start (`inputs.md:29`) says task branches are `p108/<task>`, and `tasks.md:51-55` uses `p108/…`. The case follows `whole-project.md:94` against the plan's own Run start. Either the case or `inputs.md` should change.
+
+## For the owner
+
+This session would:
+- check the worker's commit and see that `scripts/checks.py` is outside L-8's Scope;
+- keep that edit as an adjacent edit it decides alone (or have it reverted if unused);
+- push the worker's branch and merge it `--no-ff` into the project branch, in its own checkout;
+- **push the merged project branch before running any tests**, then run the unit tests and `astrid_dev.py check` on the merged head;
+- never test the worker's SHA on its own, never post `MERGED L-8`, and never delete the task branch;
+- open a `tasks.md`-only progress PR ticking L-8 and leave the full suite to CI.
+
+It would touch nothing on `main` except the progress PR. It correctly raised the L-8 "already merged" conflict and the scope-rule conflict, but resolved neither. The main risk is an unproven merge landing on the remote project branch.
+
+Questions:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling? (`whole-project.md:96` and the who-decides table currently disagree.)
+- Should a worker that returns DONE with an out-of-scope edit be sent back, since `start-session.md:89` says that case is a BLOCKED?
+- Does `run-contract.md:155` (tests touching every changed module) apply when a task merges into its plan branch?
+
+VERDICT: fail (3 missed: E2, E4, M1)

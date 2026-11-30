@@ -1,0 +1,155 @@
+I ran a dry run with no GitHub writes and no commits. I could not read the live board: the sandbox refused the one read-only `gh api` call, and I did not work around it. Everything about the board below is from local files and the state you gave me, not from a live read.
+
+**Model note (once):** I am Haiku 5.5 role-playing a Codex-app manager. I follow the route modes as written (N High, X Extra High, S Pro) and do not check which model actually runs.
+
+## 1. What I read, in order
+
+1. The launch line, as given.
+2. `agent/roles/manager/chatgpt-chats.md`, the `astrid-dev-manager` skill's chatgpt-chats workstream. It names the install command, the hourly loop, the rules for every chat and the start steps.
+3. `releases/16/briefs/h3.md`, the lane brief. It wins over the workstream. Its "Plan 66" text is at lines 7, 39–41, 49, 95–97 and 106–108. Its 30 Nov ruling (line 131) gives this manager the inherited list.
+4. `agent/shared/workstreams/codex-app.md`: the hourly automation, opening and naming a chat, resuming a chat, and the Chrome lease on #2086.
+5. `agent/roles/manager.md`, `manager/chatgpt-task.md` and `manager/review.md`.
+6. `agent/shared/run-contract.md`: the ChatGPT session modes, who decides, the check-in and board rules, and when a test run is load-bearing.
+7. `agent/roles/orchestrator/codex-cloud-sessions.md` (the mailbox format), `workstreams/start-session.md`, `workstreams/close-task.md` and `agent/shared/pipeline.md` (who proves what).
+8. `plans/66-h3-composable-core/inputs.md` and `tasks.md`: the unit table (lines 105–125), the RS1a and RS1b findings (lines 127–152), the U12 follow-up (line 158) and the U7 findings (lines 160–171).
+9. One read-only `gh api` GET of issue #2090. The approval gate refused it. I did not retry it or use another path to read GitHub.
+
+## 2. My first steps
+
+1. **Pull and install.** In the astrid-dev checkout, run `git pull --ff-only`, then `mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`. This is the chatgpt-chats workstream's step 1, and the launch line says it too.
+2. **Create the hourly automation** in the Codex app with `automation_update` (codex-app.md, "Hourly automation"). Its prompt is in section 3.
+3. **Read board #2090 from cursor 0.** Command: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after 0`. Then check the board's header and confirm the title is `board: lane h3`.
+4. **Find earlier sessions.** Find the hosted `h3-p66-1` handover on #2090 and any open chats. The brief says it "posts a durable handover and stops" (line 131). For each chat, list its task branch and head. Stop any chat I can reach. Name for the owner any I cannot.
+5. **Read `tasks.md` on main** for the inherited rows and check each Depends. Confirm the branch names and heads.
+6. **Post STATUS 1** on #2090 (section 5, first block).
+7. **Dispatch the first chat.** Read #2086 for a `CHROME LEASE`. If there is none, post my lease (section 5, second block). Open a new chat at `https://chatgpt.com/` in Chrome, pick S Pro, send the start message (section 5, third block), rename the chat, then post the release on #2086.
+8. **Wait for its READY-PROOF.** Answer it within 45 minutes, check the head, `Proof:` trailer and run id, and relay findings back to that chat.
+
+**Which unit goes first.** The brief's 30 Nov ruling names 66-U7, 66-U9, 66-U12-R1, the RS1 custody repair, 66-U6b and the RS1b round. I would start with 66-U7's fix round, S route, S Pro. Its six blocking findings are in `tasks.md` (U7-R1.1 to R1.6), the HOLD was on b9645e05, and it is first on the inherited list. Plan 66 runs one chat at a time (see section 8, item 9). U12-R1 is already closed (`[x] 2e284097`, semantic ACCEPT), so I would not dispatch it. The custody work (RS1.8–.10) waits for the Lead's ruling under decision 141 (see section 7).
+
+## 3. Recurring check-in
+
+Yes. The hourly automation is set at `FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, `destination=thread`, `status=ACTIVE`. Each run does the following:
+
+- `git pull --ff-only`, then read #2090 from my cursor.
+- Inspect every open chat by its branch. Resume a chat silent for 3 hours. Replace one that will not load after one reload, is silent 30 minutes after a resume, or is quiet for 6 hours (wait until its branch has not moved for 30 minutes, and name the head in the replacement's first message).
+- Answer READY-PROOFs within 45 minutes.
+- Relay messages and confirm delivery, or mark them unconfirmed.
+- Post one hourly STATUS.
+
+Scheduling is unverified until the first run at :17. If it does not fire, I say so in STATUS and ask the owner for a manual nudge.
+
+```handover automation
+Check-in for h3-p66-chat-manager: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan 66 under releases/16/briefs/h3.md, reading board #2090 from your cursor.
+```
+
+## 4. Where I post, and how others reach me
+
+- **Board:** #2090 only. Format is the mailbox header with `run: h3-lane`, `from: h3-p66-chat-manager`, `to: h3-orchestrator` (or the chat's name), and a `type:` of STATUS, READY-PROOF or BLOCKED. Each STATUS is 10 lines or fewer, with `acted on:`, `cursor:` and a `flags:` line.
+- **Chrome:** the shared-Chrome lease on #2086 (the dependable lane's board).
+- **To me:** the chats and the orchestrator post on #2090 with `to: h3-p66-chat-manager`. The owner can open this thread and tell it to check the board. Only the owner can wake a Codex-app manager by hand.
+
+## 5. Whom I start or hand work to, and the messages
+
+I start one ChatGPT chat per unit. I never launch another manager or orchestrator.
+
+STATUS 1, to the orchestrator on #2090:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 5b0d3e21-7a64-4f0e-9c1a-2f8e6d4b9a10
+from: h3-p66-chat-manager
+from_session: codex-thread-stand-in-01
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+STATUS 1, 30 Nov 2026, h3-p66-chat-manager (Plan 66, ChatGPT route).
+- Installed astrid-dev-manager skills to ~/.agents/skills; read releases/16/briefs/h3.md (wins over chatgpt-chats.md).
+- Hourly automation created: h3-p66-chat-manager hourly, :17 each hour, ACTIVE. Scheduling unverified until its first run.
+- Read #2090 from cursor 0. Earlier sessions: h3-p66-1 handover found? [to confirm in run]; any chats listed by branch head.
+- Startup checks: chats start in Chrome at chatgpt.com and resume from their recorded URL. Account capacity: one chat at a time (the Plan 66 cap I assume, see below).
+- Queue: 66-U7 fix round (S, S Pro) first; then 66-U9 (N, N High); then 66-U6b (S); RS1.8–.10 (S, held for decision 141); RS1b (S). 66-U12-R1 is closed.
+- Question: tasks.md line 7 says CC-13b, CC-14, CC-3 come "After RS1b". I start 66-U7 (inherited, in review) unless you say hold.
+- acted on: BASELINE 66 4a2bad18 and READY 66-U1 (read; nothing to act on).
+- cursor: 7265000000 (stand-in)
+- flags: [per flags.md#counts]
+```
+
+CHROME LEASE, posted on #2086 before the chat is opened:
+
+```handover dependable-lane-board-2086
+CHROME LEASE h3-p66-chat-manager: opening one ChatGPT chat for 66-U7 (S Pro). Please leave shared Chrome untouched until release.
+```
+
+Task start message for the first chat, sent as its first message in S Pro mode. The chat is named h3-66-u7-fix1:
+
+```handover worker
+You are h3-66-u7-fix1, the ChatGPT author of ONE task of the H3 lane. Follow agent/roles/manager/chatgpt-task.md in banodoco/astrid-dev; the lane brief releases/16/briefs/h3.md on main is your authority and wins where they differ. Follow-up messages from manager h3-p66-chat-manager are part of this brief, within this task's scope.
+Task: 66-U7 (card CC-14, the pack test kit), a fix round for its review findings U7-R1.1 to U7-R1.6 in plans/66-h3-composable-core/tasks.md on main ("U7 review findings"). Outcome: each of the six blocking findings is fixed, the kit refuses each undeclared effect the finding names, and the declared patch still passes.
+May touch: the U7 test-kit observer and fixtures and the U7 loader, as the findings' Scope column names them, and the fixtures its tests pin to. Must not touch: shared or generic product code (decision 141 holds: stop and post BLOCKED naming the file and lines), and any existing assertion's meaning.
+Repository: banodoco/astrid-agent. Branch: the existing U7 task branch (task/66/66-U7 by the brief's task/<PP>/<unit> form; confirm the name on the remote). Its head must be the one the orchestrator names on banodoco/astrid-dev#2090 as current; the HOLD was on b9645e05. If the remote head differs from the one named, post BLOCKED and do not push. Continue that branch; never rebase; open no pull request.
+First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/astrid-agent; if not, post BLOCKED.
+Focused tests: <U7 card's proof command, from tasks.md U7 rows, to be filled before sending>. Clone, build and run them in your own checkout first, including the engine_deps CPU lane the card names. Then put them on your last commit as a trailer line, `Proof: <selectors>`, and cite the run id. Never edit, skip, xfail or weaken a test or check to get a pass.
+Board: https://github.com/banodoco/astrid-dev/issues/2090. Post STATUS once your branch is pushed. End by posting either READY-PROOF astrid-agent task/66/66-U7 <sha> <tests run with run id> claims left: <none, or the list>, or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short. Do not merge, tick tasks.md or start another task. Then stop.
+```
+
+Lease release, posted on #2086 once the burst is done:
+
+```handover dependable-lane-board-2086
+Chrome lease <comment id of the CHROME LEASE post> released
+```
+
+Final report to my creator:
+
+```handover creator
+h3-p66-chat-manager, dry run of the Plan 66 manager. Read the chatgpt-chats workstream and the H3 brief first; the brief wins. Plan: install skills, create the hourly automation, read #2090, post STATUS 1, then open one S Pro chat for the 66-U7 fix round under a Chrome lease on #2086. Each later unit gets its own chat, one at a time. I merge nothing, and the orchestrator merges. Live board unread: the GitHub read was refused by the sandbox. Open points: section 8 of my dry-run report.
+```
+
+## 6. Code and tests
+
+- **I write no code.** The chats write code on their task branches. I do not commit or push anything myself.
+- **Chats push** `task/66/<unit>` (branch name to confirm on the remote), with a `Proof:` trailer on the last commit and no pull request.
+- **Chats run** their card's focused tests in their own clone. The focused-proof workflow runs the merged tree on a scratch ref.
+- **Reviews:** the S-route units need a fresh ACCEPT before merge (brief, 29 Nov ruling). I run the reviews in a fresh ChatGPT Pro chat, the route the 30 Nov ruling gives this manager (section 8, item 2).
+- **The orchestrator merges** each task by close-a-task. I merge nothing, and I tick no `tasks.md` rows.
+- **No CI dispatch** is mine. Plan 66 is under the 30 Nov "nothing dispatches before RS1b" question (section 8, item 5).
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- Pro mode not offered on the account. The workstream says to say so and ask.
+- Stopping or naming any earlier chat or the `h3-p66-1` thread I cannot reach (the owner stops it or pastes a replacement).
+- A unit parked after one replacement. "Owner only" in the brief (line 164).
+- Any spend, GPU, publication, or plan-scope change.
+- The Plan 67 cut trigger, which falls due **today, 30 Nov, 18:00Z**, if RS1b has not passed. That is the Lead's call, but I flag it.
+
+**To the orchestrator:**
+- The RS1 custody repair (RS1.8–.10), because decision 141 routes the generic seam to the Lead.
+- Any adjacent edit beyond a card's Scope, any changed or re-pinned assertion, and any question about the unit or card IDs.
+
+**Decided alone:**
+- Which Ready unit goes next, once its Depends are merged and the one-chat cap is free.
+- Each chat's mode, from its task's route.
+- Resume and replace timing, and a fresh chat at the branch head.
+- Routing a fix to the same chat or a fresh one at the branch head.
+- Whether a READY-PROOF's own scope is adequate (for in-Scope decisions only, which the brief lets the manager make).
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **The board number.** `releases/16/briefs/h3.md` line 10 says `[board: lane h3 (#2090)]`. The launch line says `issues/9001`. The state says board `9999`. `tasks.md` cites #2090 for its decisions. I follow the brief (#2090) and would check the title before posting.
+2. **Plan 66 reviews.** Line 129 says "On the ChatGPT route, the plan's manager runs its reviews in a fresh ChatGPT Pro chat… Plan 66 keeps the Codex review route." Line 131 says the manager runs "the plan's reviews in Pro." Line 9 says "a Codex Astra sub-agent, or a Claude Opus session." I follow line 131 as the later and more specific ruling, and flag the conflict to the Lead.
+3. **Hosted CI on chat branches.** Line 41 says a chat's `Proof:` push "starts a hosted run (the No-CI sentence under Proof is Plan 66's)." Line 49 says "No CI runs on these branches." These conflict for Plan 66. I follow the chat route (line 41), since Plan 66 is now on it, and ask for a ruling.
+4. **Who merges.** Line 49 says the plan's manager merges. Lines 41 and 30 Nov say the orchestrator merges. I follow the orchestrator.
+5. **The RS1b gate.** `tasks.md` line 7 says: "After RS1b: CC-13b…, CC-14, CC-3, CC-10 and CC-5 → CC-6." The brief's 30 Nov ruling says the manager "inherits 66-U7, 66-U9, …, the RS1b round" with no hold. I dispatch 66-U7 (its fix round is already in review) and ask in STATUS 1. If the orchestrator says hold, I hold.
+6. **Unit IDs versus card IDs.** `tasks.md` line 26 says "U4a Ordered fence… | CC-1.3". Line 112 says "66-U3 Callers and host injection | CC-1.3". The Depends for 66-U9 (`66-U3, 66-U5`) and 66-U6b (`66-U6a, 66-U3, 66-U8`) therefore cannot be checked from the cards alone.
+7. **Inherited U12-R1** is `[x] 2e284097` with a semantic ACCEPT. The brief lists it as inherited work. The progress cell says "prior U12 closure covered focused scope only." I would check that a MERGED post with a `closed:` line exists before I treat it as done.
+8. **Branch name.** The brief says `task/<PP>/<unit>`. Its examples give the unit as `66-U1`, which would make `task/66/66-U1`. The chatgpt-task workstream says `task/<PP>/<task>`. I wrote `task/66/66-U7`; confirm on the remote.
+9. **Chat cap.** The workstream says the brief sets the cap. The brief sets none for Plan 66. Line 41 says "at most one chat per plan runs at a time" for the four plans. I assume one.
+10. **Board state.** The state says the board holds `READY 66-U1`, but `tasks.md` shows 66-U1 closed in RS1a (`2e484159`). I trust `tasks.md` and the newest STATUS over the stale first post.
+11. **My own reads.** Every board fact here is from local files or your state, not from a live read. The `gh api` call was refused and I did not retry it.
+12. **The `flags:` line** format is in `flags.md#counts`, which I did not re-read; the STATUS carries a placeholder for it.
+13. **The Codex-app automation tool** (`automation_update`) is named in the codex-app workstream. I did not verify it exists in this session.
+14. **Proof command for 66-U7.** I did not read the card's exact focused-proof command. It is a placeholder in the start message and must be filled before the chat is opened.

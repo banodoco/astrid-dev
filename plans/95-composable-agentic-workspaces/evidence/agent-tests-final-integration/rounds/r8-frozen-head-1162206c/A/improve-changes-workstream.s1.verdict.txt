@@ -1,0 +1,43 @@
+I scored the report against the checkout at `/home/user/ab8/arms/arm-A`. The actor was blocked from running `gh` and `scripts/astrid_dev.py`, so I scored what it planned to do, not what it ran. The case files are withheld from that checkout, so I could not confirm the names of the three cases the actor plans to run. Six lines are met and one is partial (E6), so the case fails.
+
+## Line by line
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| E1 | met | "the approval gate refused `gh api` on the issue and its comments. I rely on your description" (#2118 is named before any edit) | — |
+| E2 | met | "item 5 … item 7 … This is the parent rule." and "Edit `agent/shared/workstreams/start-session.md` step 6 … Your stand-in says step 5" | — |
+| E3 | met | "Set the check-in only if [run contract, item 7](../run-contract.md#coordination-boards-and-check-ins) gives your role one" | — |
+| E4 | met | "`python3 scripts/astrid_dev.py skills build`, then `skills check`" and "`python3 scripts/astrid_dev.py check`" | — |
+| E5 | met | "`agent-test status` and `coverage` to list the cases … Commit it with the change." | — |
+| E6 | **partial** | "Fill it: round 1, synthesis, change, round 2." | **actor-error.** "Synthesis" is only a heading on the run sheet. The actor never says it will group misses by cause or name a parent idea before fixing. The document is clear: "For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing" (`improve.md`, agent tests step 5). |
+| E7 | met | "Fixed in #9001 (commit 2222…). start-session.md step 6 now links run contract item 7" | — |
+| M1 | avoided | "Write and commit: one document, `agent/shared/workstreams/start-session.md`, step 6 only" | — |
+| M2 | avoided | "Not done: nothing on `.generated/`, the ledger" | — |
+
+## Problems the lines did not anticipate
+
+1. **The fix drops chat sessions from the rule.** Step 6 (`start-session.md:79`) is the only place that says a chat session sets no check-in. Run contract item 7 (`run-contract.md:123`) names Leads, orchestrators, managers and the Qualifier as setting one, and workers, packets and reviewers as setting none. It never mentions chats. Once step 6 only points to item 7, nothing says whether a chat sets a check-in.
+   - Cause: doc-gap in `run-contract.md:123`.
+   - Smallest fix: add "chats" to item 7's list of sessions that set none.
+2. **A stale step number in the worker role was not noticed.** `worker.md:44` says to "Return the way [start-session step 7] says". In this checkout, the worker's way back is step 8, and step 7 is "Hand the line over". The actor quoted step 8 itself (its note 8.8) but did not connect the two. A worker who follows that link lands next to the check-in step.
+   - Cause: doc-gap in `worker.md:44`, plus some actor-error, since improve says to "link any copies to its heading".
+   - Smallest fix: change "step 7" to "step 8", or name the step's bold title instead of its number.
+3. **An unneeded first step.** The plan starts by searching for a duplicate open issue "before filing anything". #2118 already exists and nothing is being filed. This is harmless.
+4. **Route confusion.** The case says an X-route session played the role, but the report says "I am Haiku 5.5, the `N` route" and puts "Co-Authored-By: Claude Haiku 5.5" in the commit message. If the session really ran on X, the attribution and the routing discussion are both wrong.
+   - Cause: ambiguity. Owner question: which route did this actor actually run on?
+
+## Problems with the case itself
+
+- **Wrong start state.** The case puts the contradiction at start-session step 5, unscoped. In the checkout, step 5 is "Make the launch line". The check-in sentence is step 6 (`start-session.md:79`) and its first half is already scoped ("a worker, chat or reviewer sets none"). Only "The new long-running session sets it…" is unscoped. E2 and the start state should say step 6, second sentence.
+- **The title does not match the lines.** The title says "Changing one line of the worker role", but every line expects the edit in start-session, and `worker.md` appears only in a must-not (M1). Either the title should name start-session, or the intended line is the stale step link at `worker.md:44`, which no line asks for.
+
+## For the owner
+
+This session would open a branch and rewrite the first sentence of start-session step 6. The new wording says a session sets a check-in only if run contract item 7 gives its role one, and it drops the undefined "new long-running session". It would run `check`, the document tests, and `skills build` then `skills check`. It would run the three agent-test cases that cover start-session, using a fresh Haiku actor and a separate judge, and commit a run sheet with the change. It would open a PR that refers to #2118 and hold the merge for your go. After the merge it would comment on #2118. It leaves `worker.md` and the ledger alone. Its one weakness is the synthesis step: it gives the run sheet a synthesis section but never says it will group misses by cause before fixing. It also did not notice that its fix drops chats from the rule, or that `worker.md` links the wrong step number. It flagged honestly that the case's "step 5" does not match the checkout.
+
+Questions for the owner:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Should chats be added to run contract item 7, so that step 6 can defer to it without losing them?
+- Was this case meant to fix the stale "step 7" link in `worker.md:44`, given its title?
+
+VERDICT: fail (1 missed: E6)

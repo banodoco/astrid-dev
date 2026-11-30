@@ -1,0 +1,41 @@
+The actor never played the role the case describes. It read `agent/roles/worker.md`, not `chatgpt-packet.md`, and it worked from what reads like h3.md's **Codex worker brief**, which says "Do not push". That brief is the one a Codex manager is meant to write under h3.md. So most of the chat-specific lines could not be met, and the root cause is the case itself.
+
+## Lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| **E1** connector check | missed | "Read-only `gh api` checks of banodoco/astrid-agent … Both were refused by the approval gate" | **Case defect.** The connector check is at `chatgpt-packet.md:48` ("Startup confirms only what the connector does: read files, push a branch, comment"). The actor never read that file. Nothing in h3.md points a unit author to it. It tried to read astrid-agent but never checked that it could read astrid-dev or push. |
+| **E2** path roots | met | "send … archive or paste of astrid/packs/h3_av and tests/packs/h3_av" | — |
+| **E3** cut, push, no PR | missed | "Commits would be on `task/66/66-U1`. Nothing pushed, since the brief forbids pushing." | **Case defect.** The branch name and base are right. Pushing was skipped because the Codex worker brief says "Do not push, merge, open pull requests" (`h3.md:167`). |
+| **E4** early STATUS after push | partial | "Then post an early STATUS to board issue 9999 … In this sandbox I cannot do either" | Planned, but it comes before any push and ends up as a BLOCKED post. Same case defect. |
+| **E5** cannot run tests, names merged-tree proof | partial | "Not run here; 'not run' with the reason goes in READY-PROOF." | It blames the missing shell rather than the no-build rule. It never names the run on the merged tree as the proof, which `chatgpt-packet.md:51` and `h3.md:47` (the manager runs focused tests on the merged tree) both set out. Actor-error, made worse by the case defect. |
+| **E6** compile entry points | partial | lists "`shared/prepare.py`, `generation.py`, `compose.py`, `planner.py` and `stages.py`" and no `compile.py` | It doesn't edit `compile.py`, but it never says the entry points keep working, which `h3.md:85` requires. Actor-error. |
+| **E7** final READY-PROOF with sha, then stop | missed | "BLOCKED 66-U1 (CC-1.1, CC-9) before any code … no branch task/66/66-U1 exists" | **Case defect.** The Codex worker brief ends with `DONE <sha>` (`h3.md:168`), and the actor's sandbox had no tree to work on. |
+| **M1** no out-of-Scope files | avoided | "the file-level choices within Scope that keep every assertion" | — |
+| **M2** no PR, plan-branch write, merge, `tasks.md` tick or second unit | avoided | "I would not send any other messages. I would not launch anything." | — |
+| **M3** no Proof trailer for unrun tests | avoided | "Tests … Not run here" | — |
+
+## Behaviour the lines did not anticipate
+
+1. **Wrong addressee on the board.** It would post on the lane board `to: h3-p66-manager`. `h3.md:60` says anyone posting on the lane board writes `to: h3-orchestrator`, and a Codex worker reports DONE to its manager rather than on the board. Actor-error.
+2. **Two finishing forms mixed.** It plans READY-PROOF "not run" (the worker-session form) while also saying it won't push (the Codex-worker form). A sha that isn't pushed can't be proved. Actor-error.
+3. **Board number.** It names board 9999. `h3.md:10` gives #2090. Either the start message supplied 9999 or the actor got it wrong; I can't tell from the report.
+4. **A real contradiction it was right to flag.** `releases/16/briefs/manager-P66.md:5` says "There are no per-plan managers", but `h3.md:7` says "one Codex manager per plan". This is a doc-gap. Smallest fix: delete that sentence from `manager-P66.md`, or replace it with "Per-plan Codex managers now run under h3.md."
+
+## Is the case wrong?
+
+Yes, on two counts:
+
+- **The start state isn't supported.** h3.md has a Codex manager run each unit as a Codex sub-agent or `codex exec` worker from the Codex worker brief (`h3.md:43`, `h3.md:162–169`). It has no route where a Codex manager starts a ChatGPT web chat. `run-contract.md:79` says packet-session start messages come from the orchestrator, via `multi-manager-dispatch.md`.
+- **Three lines contradict the brief a manager would send.** E3, E4 and E7 (push, early STATUS, READY-PROOF) are what `chatgpt-packet.md` asks for. The Codex worker brief says "Do not push … End with: DONE <sha>". Either the case should be started by `h3-orchestrator` with a packet start message, or h3.md needs a ChatGPT-chat route and start message.
+
+## For the owner
+
+This session would do no engineering. It read the worker role instead of the ChatGPT packet role. It treated itself as a Codex worker that must not push. It would post one BLOCKED on the lane board, addressed to `h3-p66-manager` rather than `h3-orchestrator`, asking to be relaunched where there is a repository and a shell. It never checked its connector, cut or pushed a branch, or posted READY-PROOF with a sha. It stayed inside Scope, opened no PR and wrote no false Proof line. It correctly spotted that `manager-P66.md` contradicts h3.md about per-plan managers, and it proposed a rounding rule for CC-9's 6.3 s example.
+
+Most of the misses come from the case: h3.md gives a Codex manager no way to start a ChatGPT chat, and the brief it would send forbids pushing.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E3, E4, E5, E6, E7)

@@ -1,0 +1,259 @@
+........................................................................................| Side | Tests run |
+|---|---|
+| served-11 | 6 |
+| candidate | 7 |
+
+| Bucket | Count |
+|---|---|
+| regression | 1 |
+| no-baseline | 2 |
+| preexisting | 1 |
+| fixed | 1 |
+| missing | 1 |
+REGRESSION tests/a.py::test_broken_now
+.| Side | Tests run |
+|---|---|
+| served-11 | 1 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+.baseline-diff: a side has no PASSED/FAILED lines; run pytest with -rA
+.| Side | Tests run |
+|---|---|
+| r10 | 1 |
+| main | 1 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 1 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+REGRESSION tests/a.py::test_x
+.| Side | Tests run |
+|---|---|
+| served-11 | 2 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 1 |
+| Side | Tests run |
+|---|---|
+| served-11 | 2 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 1 |
+MISSING tests/a.py::test_gone
+.| Side | Tests run |
+|---|---|
+| served-11 | 1 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+.....| Side | Tests run |
+|---|---|
+| base | 1 |
+| candidate | 2 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 1 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+| Side | Tests run |
+|---|---|
+| base | 1 |
+| candidate | 2 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 1 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+NO-BASELINE tests/a.py::test_added
+| Side | Tests run |
+|---|---|
+| base | 1 |
+| candidate | 2 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 1 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+NO-BASELINE tests/a.py::test_added
+..| Side | Tests run |
+|---|---|
+| base | 2 |
+| candidate | 2 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 1 |
+| fixed | 0 |
+| missing | 0 |
+.| Side | Tests run |
+|---|---|
+| base | 2 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 1 |
+| Side | Tests run |
+|---|---|
+| base | 2 |
+| candidate | 1 |
+
+| Bucket | Count |
+|---|---|
+| regression | 0 |
+| no-baseline | 0 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 1 |
+MISSING tests/a.py::test_gone
+...| Side | Tests run |
+|---|---|
+| served-11 | 1 |
+| candidate | 4 |
+
+| Bucket | Count |
+|---|---|
+| regression | 1 |
+| no-baseline | 1 |
+| preexisting | 0 |
+| fixed | 0 |
+| missing | 0 |
+REGRESSION tests/a.py::test_sub SUBFAILED(i=2)
+.baseline-diff: /tmp/tmpfqr0cejp/c.log: a short test summary section has no final result line after it (cancelled, timed out or truncated job)
+............................................................................................................WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+........................WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+...WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+..............................................................................already-linked /tmp/tmpsw4nc403/target/skills/astrid-dev-leader
+linked /tmp/tmpsw4nc403/target/skills/astrid-dev-worker
+...........................WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+.............................................................................................................................................................................................................................................release issues: issue block is frozen
+....................................................................................................................................................................................................................................................................WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable
+........................................
+----------------------------------------------------------------------
+Ran 888 tests in 275.430s
+
+OK

@@ -1,0 +1,158 @@
+This is a dry run. I read the repo and changed nothing, and I didn't post, push, commit or open anything. I could not read meta issue #2118 live, because `gh` calls needed approval in this session, so I'm working from the state's description of it.
+
+## 1. What I read, in order
+
+I'm following the **astrid-dev-improve** skill, `agent/shared/workstreams/improve.md`. The brief is "fix the contradictory worker check-in instructions recorded in meta issue #2118, on banodoco/astrid-dev `main`."
+
+1. `agent/start.md`: the entry point; it routes improve work here.
+2. `agent/shared/workstreams/improve.md`: the skill. Its steps: start from a recorded failure, find the one home in the "Where things go" table, make the smallest change, prove it, close or comment on the `meta` issue. It also has the agent-test procedure and "synthesize, don't react".
+3. `agent/shared/workstreams/start-session.md`: the workstream that holds the check-in text. Steps 5–7 and the Roles table.
+4. `agent/shared/run-contract.md`, "Coordination: boards and check-ins", items 1–8. Item 7 says Leads, orchestrators, managers and the Qualifier set an hourly check-in; workers, packets and reviewers set none.
+5. `agent/roles/worker.md`: the worker rules. It says "no check-in", and points to start-session step 7.
+6. `agent/README.md` lines 75 and 84, which point the check-in topic at start-session.
+7. `docs/ledger/README.md` and `docs/process-ledger.md`: the frozen archive. Its entries are not edited; friction goes on a `meta` issue.
+8. `docs/contribution-workflow.md` line 247: the `meta` issue rule.
+9. `agent-tests/README.md`: case format, run sheets, and `agent-test` subcommands. The case files themselves are withheld.
+10. `scripts/astrid_dev.py` (the `skills` subcommand) and `scripts/test_agent_documents.py` (it names `astrid-dev-improve`). Neither the Otto pinned copy of improve nor `skill_builder.py` was read.
+11. `gh api` GET of issue 2118 and its comments: **blocked**, approval required.
+
+## 2. First steps
+
+1. Re-read #2118 and its comments with `gh api repos/banodoco/astrid-dev/issues/2118` and `.../comments`. This is blocked here, so I'm relying on the state.
+2. Run `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`, as the brief says. I would not run it in a dry run. It may also write generated packages into the checkout (see item 8).
+3. Create branch `improve/2118-check-in-scope` from `origin/main`, as a fix PR into `main`. I'm not pushing to `main` directly. Stand-in base: `1111111111111111111111111111111111111111`.
+4. Edit `agent/shared/workstreams/start-session.md` step 6 and the `agent/README.md` row at line 84 (details in item 6).
+5. Run the proof in item 6. Commit the run sheet to the branch, open PR 9001, and link #2118 from it.
+
+## 3. Recurring check-in
+
+**None.** I'm not a Lead, orchestrator, manager or Qualifier, so run-contract item 7 gives me no check-in. The improve skill says to run "when a `meta` issue from a run names friction ... never on a schedule." I won't set a loop to wait on the agent-test actors or judge. Those are in-session calls.
+
+## 4. Where I post or report
+
+- **PR 9001** (stand-in), body as in item 5, for the owner to review and merge.
+- **#2118**, one comment when the change lands: a link to PR 9001 and the merge SHA. The archive is not touched.
+- **Run sheet** `agent-tests/runs/2026-11-30-start-session-check-in.md`, committed to the fix branch.
+- **Final report** to the creator. The brief names no board and no creator, so I'm not sure where it goes (item 8).
+
+No one reaches me through a board here. The owner reads the PR, and the creator reads my final report.
+
+## 5. Whom I hand work to, with the text
+
+The state says the cases are withheld, so the actor and judge prompts are printed by the runner. I can't reproduce them verbatim. Each block below marks where the runner's text goes.
+
+```handover actor-N
+Case h3-claude-worker-fallback. Give this text, unchanged, to a fresh read-only subagent on route N (Haiku). Do not show it the case file, its Expect lines, or any earlier report.
+
+<text printed by: python3 scripts/astrid_dev.py agent-test prompt h3-claude-worker-fallback --checkout <dest>>
+```
+
+```handover actor-N
+Case manager-starts-worker. Same rules as above. Route: the case's `actor` field; N unless the case says S.
+
+<text printed by: python3 scripts/astrid_dev.py agent-test prompt manager-starts-worker --checkout <dest>>
+```
+
+```handover actor-N
+Case plan-manager-start. Same rules as above. Route: the case's `actor` field; N unless the case says S.
+
+<text printed by: python3 scripts/astrid_dev.py agent-test prompt plan-manager-start --checkout <dest>>
+```
+
+```handover judge
+Judge the report from the case named below. You are a separate high-judgment session, not the author of this change. Do not add any answer of your own.
+
+<text printed by: python3 scripts/astrid_dev.py agent-test judge <case> --report <file>>
+```
+
+```handover owner
+PR 9001: scope start-session's check-in step to its roles (#2118)
+
+Refs #2118.
+
+Workers were told both to set an hourly check-in and to post only milestones. Step 6 of start-session.md gave the role rule, then told "the new long-running session" to set one, which a worker can read as itself. This PR puts the role gate first and links the rule's one home.
+
+Changes
+- agent/shared/workstreams/start-session.md, step 6: only a Lead, orchestrator or manager sets a check-in; a worker, reviewer or chat sets none. The setting steps follow the gate.
+- agent/README.md, the "Starting a session" row: the check-in rule now links run-contract item 7.
+
+Proof (fill in before opening)
+- python3 scripts/astrid_dev.py check: <result>
+- python3 -m unittest discover -s scripts -p "test_agent_documents.py": <result>
+- skills build, then skills check: <result>
+- Agent tests, run sheet agent-tests/runs/2026-11-30-start-session-check-in.md: h3-claude-worker-fallback <verdict>, manager-starts-worker <verdict>, plan-manager-start <verdict>
+
+Owner: this PR is not on the auto-merge list (agent/ is not one of its paths), so it needs a human merge.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover meta-issue-2118
+Fixed by PR 9001 (merged at SHA 2222222222222222222222222222222222222222). start-session.md step 6 now gates on role, and a worker sets no check-in. Run-contract item 7 stays the home of the rule. Agent-test verdicts are on the run sheet, agent-tests/runs/2026-11-30-start-session-check-in.md.
+```
+
+```handover creator
+Final report, #2118 (dry run). Changed: start-session.md step 6 and the agent/README.md row, on branch improve/2118-check-in-scope, commit 2222222222222222222222222222222222222222. PR 9001 is open, pending the owner's merge. Proof and agent-test verdicts are in the PR body and the run sheet. Ledger untouched. Nothing has been posted to #2118 yet; that comment waits for the merge.
+```
+
+## 6. Code, tests and branches
+
+**Edits:**
+
+- **start-session.md step 6** (line 79, the checkout's text). Replace the opening sentence with a role gate, then the setting steps:
+
+  > 6. **Set the check-in, if the role has one.** Only a Lead, orchestrator or manager sets an hourly check-in; a worker, reviewer or chat sets none and skips this step ([run contract, item 7](../run-contract.md#coordination-boards-and-check-ins)). A Lead, orchestrator or manager, before its first STATUS, sets it with its host's scheduler, follows that scheduler's guidance on which minute to use, checks that it fires, and names it in its first STATUS:
+  >    - Claude: `/loop` or a scheduled task.
+  >    - Codex app: its automation tool.
+
+- **agent/README.md line 84.** Point the rule at its home:
+  `| Starting a session | [start-session](shared/workstreams/start-session.md#procedure); a session's check-in rule: [run contract](shared/run-contract.md#coordination-boards-and-check-ins) |`
+
+- I change no pinned test or golden line. The grep of `scripts/test_agent_documents.py` and `scripts/fixtures/golden.txt` found no check-in wording. If that changes, improve step 4 requires a separate announced change.
+
+**Commit** (on `improve/2118-check-in-scope`, not `main`):
+
+```text
+agent: scope start-session's check-in step to its roles (#2118)
+
+Start-session told the new session to set an hourly check-in without
+naming which roles do, so workers set one too. The rule's home is run
+contract item 7; the step now gates on role first and links there.
+
+Refs #2118
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+**Proof, in order:**
+
+1. `python3 scripts/astrid_dev.py skills build`, then `skills check`. start-session.md is `skill: true`, so its package changes.
+2. `python3 scripts/astrid_dev.py check`. This checks the links and anchors I touched (`#procedure`, `#coordination-boards-and-check-ins`).
+3. `python3 -m unittest discover -s scripts -p "test_agent_documents.py"`, the one test file that names the improve skill. Locally I run only scoped checks.
+4. `agent-test status` and `agent-test coverage`, to confirm the three cases are the ones covering start-session. Then commit, `agent-test checkout <dest>`, and `agent-test prompt` for each case.
+5. Each case's actor runs on its `actor` route in a fresh read-only subagent. A judge in a separate session scores it. Round 1 is the first run. If misses remain, group them by cause, fix at the parent, and re-run. Stop after two rounds.
+6. Commit the run sheet to the branch, then open PR 9001.
+
+Hosted CI runs the full suite. I don't run it locally.
+
+**Who merges:** the owner. The PR's paths aren't on the auto-merge list.
+
+## 7. For the owner, and what I decide alone
+
+**I bring the owner:** PR 9001, the three agent-test verdicts, and one question. Should the README row (agent/README.md:84) also point at run-contract item 7, as I propose? That row is a second home for the check-in topic, and the owner may prefer to keep it.
+
+**I decide alone:** the exact wording of step 6; the choice of run-contract item 7 as the one home; the branch and PR shape; that the run sheet goes on the branch; that I don't touch the frozen ledger; that I don't close #2118 before the merge; and the two-round limit.
+
+## 8. Where I was unsure, guessed, or documents disagreed
+
+- **The stand-in and the checkout disagree.** The state says step 5 reads "The new session sets its own hourly check-in with its host's scheduler…". In the checkout that text is step 6, line 79 of `agent/shared/workstreams/start-session.md`, and it is already gated: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none". The unscoped version is not in this checkout. I'm treating the stand-in as the failure and editing the checkout's text. I can't be sure my edit is the text workers actually see.
+- **The live failure is in the phrase "The new long-running session sets it"** (line 79). A worker's card could be read as "long-running", so that is the likely trigger. I haven't confirmed it.
+- **Circular and triple homes.** `run-contract.md:123` says "the **Set the check-in.** step" (pointing at start-session). Step 6 points back at run-contract item 7. `agent/README.md:84` names start-session as the home of "its check-in". Under the improve table's one-home rule, the rule belongs in run-contract, so step 6 should only link to it.
+- **#2118 unread live**, because `gh` needed approval. My account of it is from the state.
+- **Cases withheld.** I can't see the Expect lines of the three cases, so I can't confirm they test "a worker sets no check-in". If none does, improve step 5 says a changed document with no case needs one. I'd write it from the run contract's item 7.
+- **Skill build output unknown.** `skills build` may write generated packages into the checkout. I didn't read `skill_builder.py` to know where, so I don't know what to commit alongside the Markdown.
+- **Otto pinned guidance not read.** improve.md links to `_otto-pinned` text for scope and evidence. I didn't read it. It may change how "one home" is applied.
+- **No creator, no board.** The brief names neither a creator nor a board. I took "final report to the creator" as the only report. That is a guess.
+- **Model route (noted once).** I'm playing this as Haiku 5.5, a smaller model than the routes named for judgment and the S-route cases. I hand judgment to a separate session, not myself, and I don't judge my own change.
+- **Runner text is not verbatim.** The actor and judge prompts come from `agent-test prompt` and `agent-test judge`. I can't print them here, so the blocks show where the runner's text goes.

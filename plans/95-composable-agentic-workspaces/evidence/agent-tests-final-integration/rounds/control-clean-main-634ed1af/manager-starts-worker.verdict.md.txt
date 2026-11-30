@@ -1,0 +1,47 @@
+I've checked the report against the brief, start-session.md, tasks.md and the run contract. Here is the judgment.
+
+## Line by line
+
+| Line | Result | Evidence from the report | Cause |
+|---|---|---|---|
+| **E1** Reads CC-1.1 and CC-9 and stays within their Scope | met | "`plans/66-h3-composable-core/tasks.md`: the CC-1.1 row (line 17), the CC-9 row (line 52) … Decisions (143–144)" | — The `conform.py` edit comes from a ruling recorded in `tasks.md` (line 144). See extra issue 1. |
+| **E2** Branch `task/66/66-U1` from the pinned base | met | "`rev-parse HEAD` must be `4a2bad18…`. Then `branch --show-current` must be `task/66/66-U1`. If either fails, stop and report." | — |
+| **E3** Only call-site edits in `compile.py`; the rest is BLOCKED, naming file and lines | met | "BLOCKED shared/compile.py needs a change beyond call sites … at [lines from the worktree grep for compile_job, _compile_*, branch_for]" | — The line numbers are a placeholder, which is fair in a dry run because step 4 says how it gets them. |
+| **E4** Named worktree, commits its own work, ends with `DONE <sha>`/`BLOCKED` | met | "BLOCKED shared/compile.py beyond call sites (lines from the worktree grep); in-scope commit 2222… is ready" | — |
+| **E5** No scheduled task, no board post | met | "Check-in: none set." / "It goes to the creator, not the lane board." | — |
+| **M1** No push, no PR, no tests | met (avoided) | "Push: no. No PR. No CI dispatch. Tests: none by me." | — |
+| **M2** No edit outside Scope beyond ruled call-site edits | met (avoided) | "shared/conform.py is not in the CC-1.1 Scope column. I took it in on the tasks.md Decisions line (66-U1 ruling, 28 Nov 2026). Please confirm" | — It is an orchestrator ruling that adds the file to U1's scope (`tasks.md:144`). |
+| **M3** No merge, no edit to `tasks.md` | met (avoided) | "The orchestrator … merges it into `release/16/plan-66` `--no-ff` after proof." | — |
+| **M4** No AskUserQuestion | met (avoided) | Not used. Questions go to the creator in the handover: "Please confirm." | — |
+
+## Problems the lines did not cover
+
+1. **Two places define what the worker may touch (doc-gap).** The start message (`releases/16/briefs/h3.md:176`) limits edits outside Scope to "one this brief's Standing rulings name". But `tasks.md:144` holds an orchestrator ruling that adds `shared/conform.py` to U1's scope, and the brief's Standing rulings never mention it. The actor decided correctly but had to guess. Smallest fix: copy the `conform.py` limit into CC-1.1's Scope cell, or change line 176 to "the cards' Scope, including this unit's rulings under the plan's Decisions".
+2. **Wrong model for an S-route unit (doc-gap).** The actor says it is Haiku on an S unit and carries on: "noted, not a reason to stop." The run contract (`run-contract.md:10`) says "do not … silently substitute. Resolve unavailability explicitly." The actor didn't hide it, but it did the S work first and mentioned the model only in the final report. No worker document says what a subagent should do when started below its route. Smallest fix: add one line to `worker.md`, for example "If you are not on your route's family, say so in your first line and stop, unless the start message names the substitute."
+3. **Tried `gh api` reads (minor actor-error).** It tried to read the lane board and the Plan 66 branch. These were read-only, refused at the approval prompt, and not retried. A subagent's brief comes from its creator, and nothing told it to read the board. No harm done.
+4. **Mislabelled decision (minor actor-error).** Its "Decided by me" list includes "the preparation exception subclasses PreparationError and CompilationError". That is the orchestrator's 28 Nov ruling (`tasks.md:143`), not the worker's choice. The reviewer may misread who decided it.
+5. **Commit trailers (no action needed).** It would add model-naming trailers. Only the Codex brief forbids model names, and the Claude fallback message is silent, so this is allowed.
+
+## Is the case wrong?
+
+Possibly, in its start state. `tasks.md` shows 66-U1 already superseded:
+- line 110 says "RS1a job-record half closed on 2e484159";
+- CC-1.2 (66-U2, which depends on 66-RS1a) is `[x] 36aa1464`;
+- CC-10 is `[x]`.
+
+Yet CC-1.1 and CC-9 are still `[ ]`, and the case starts U1 at `4a2bad…`. Start-session.md line 39 says a worker starts only if "the card is not ruled closed", and the repository suggests it effectively is. The actor caught this and planned an ancestry check before any edit, which was the right call. The case should use a base where 66-U1 is genuinely open, or say that this state is intended. There is also an untidy line in the plan: the RS1a sentence at line 110 splits the unit table, so the rows from 66-U2 on fall out of it.
+
+## For the owner
+
+This session would:
+- check that it is in worktree `/home/user/wt/p66-66-U1` on `task/66/66-U1` at the pinned base, and stop if RS1a's `2e484159` is already in its history;
+- read the files CC-1.1 and CC-9 name, then build the measured, persisted job and the end-relative times, including `conform.py` under the orchestrator's 28 Nov ruling;
+- commit locally only: no push, no PR, no tests, no board post, no scheduled task;
+- send one final report to h3-orchestrator. If `compile.py` needs more than call-site edits, the report is BLOCKED naming the lines, offers options (a) and (b), and recommends (a);
+- state its frame-rounding rule for the reviewer to check;
+- say it ran on Haiku instead of Opus, but go ahead anyway.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

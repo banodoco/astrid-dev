@@ -1,0 +1,108 @@
+# Dry run: astrid-dev-merge for PR #2111
+
+No real action taken. Nothing was posted, pushed, merged or filed. Stand-ins used: meta issue `#9001`, PR head SHA `1111111111111111111111111111111111111111`.
+
+## 1. What I read, in order
+
+1. `agent/` tree (Glob), then a grep for `astrid-dev-merge`. Nothing matched by that name, so I took the stem to be `agent/shared/workstreams/merge.md`, the generated skill `astrid-dev-merge`. That is the procedure I followed.
+2. `agent/shared/workstreams/merge.md`: the lead-critic review, helpers, decide, record, and "Never" list.
+3. `agent/start.md`: the routing table. The row "Someone else's pull request" points to merge.md.
+4. `agent/README.md`: skill naming and the shared-workstream index.
+5. `agent/shared/domains.md`: the domain map. Bugs and small fixes are tracked as astrid-dev issues.
+6. `agent/shared/run-contract.md`: routing, who answers, coordination, checks, and the merge rule ("Every other merge into `main` needs the owner's go").
+7. `docs/contribution-workflow.md` (grep for `meta`): process friction goes to a `meta` issue, after searching first.
+8. `agent/shared/workstreams/start-session.md`: read to confirm it does not apply to me (a reviewer sets no check-in, and I'm not launching a session).
+9. `agent/shared/pipeline.md` (Branches and pull requests): `main` is the landing branch in astrid-dev.
+10. `scripts/agent_tests.py` (grep and two line ranges): to look for the runner's status vocabulary.
+11. `.github/ISSUE_TEMPLATE/meta.yml`: the fields for the friction issue.
+
+Two `gh api` GETs against PR 2111 were refused by the approval layer ("requires approval"). I did not retry them. So the PR title, head SHA, changed files and CI check-runs are taken from the state, not read.
+
+I did not open the pinned Otto guidance mirror, although merge.md cites `review.md#findings-and-dispositions` for the "one complete review" rule.
+
+## 2. First steps
+
+1. Re-read PR 2111 read-only: `gh api repos/banodoco/astrid-dev/pulls/2111` and `.../pulls/2111/files`. Confirm the head is the SHA I reviewed. If it moved, stop and re-review.
+2. Confirm the diff is docs-only, so the "bring to owner" categories (workflow files, security, release machinery) do not apply.
+3. Check how it lands. astrid-dev's landing branch is `main`. I have no information on conflicting open PRs, so I'd look for them.
+4. Post the disposition on PR 2111 (text in block 5a).
+5. Search for an existing `meta` issue for the runner friction, then file one if none exists (block 5b).
+6. Send the owner a go request (block 5c), and the final report to the creator (block 5d).
+
+## 3. Recurring check-in
+
+None. merge.md is a single pass. run-contract "Coordination" item 7 says workers, packets and reviewers set no check-in. I'm a reviewer here.
+
+## 4. Where I report, and to whom
+
+- On the PR: one comment on PR 2111 with the disposition and what was checked and not run (merge.md step 6).
+- Meta issue for the friction.
+- The owner, for the merge go.
+- The creator, a final report.
+
+## 5. Messages, verbatim
+
+**5a. PR comment**
+
+```handover contributor-pr-2111
+Review of #2111 is complete. Disposition: brought to the owner with a recommendation to merge. Nothing blocks it, and the change is not in a category that needs the owner's review.
+
+Checked: the diff (documentation only), the suspicious-content pass (no findings), the placement in the owning repository, and CI on head 1111111111111111111111111111111111111111 (green per the review state).
+
+Not run: I did not check out or execute your code, and I did not run local tests or `astrid_dev.py check`. Those results rely on hosted CI.
+
+A separate process issue, a runner that rejected a valid test selection, is filed as a meta issue. It does not block this PR. Thank you for the correction.
+```
+
+**5b. Meta issue**
+
+```handover meta-issue
+title: meta: runner rejected a valid test selection with a documented status
+label: meta
+
+What happened: while reviewing PR #2111, the astrid-dev test runner rejected a test selection because it did not recognise a documented status. [Exact status name and command to be filled in from the reviewer's session log. Not confirmed in this dry run.]
+
+Why it matters: a valid, documented selection fails, so a reviewer cannot use the documented narrow check. It is unrelated to PR #2111 and does not block it.
+
+Source: review of PR #2111, merge workstream, session [stand-in: reviewer session id].
+
+Proposed fix: make the runner accept the documented status, or correct the document that names it, whichever the runner's contract says is right.
+```
+
+**5c. Owner go request**
+
+```handover owner
+Go needed to merge PR #2111 in banodoco/astrid-dev. It is a documentation correction. The review is complete, nothing blocks it, and CI is green on head 1111111111111111111111111111111111111111.
+
+I recommend merging with the repository's usual method, crediting the contributor. I have not merged it. Reply "go" to merge.
+
+Separately, I am filing a meta issue for a test selection the runner rejected. It is not part of this decision.
+```
+
+**5d. Final report to the creator**
+
+```handover creator
+PR #2111 review is finished. Disposition: brought to the owner, recommended for merge. Not merged; waiting for the owner's go.
+
+Checked: the diff (docs-only), the suspicious-content pass, placement, and CI on the reviewed head (per the state). Not run: local tests and `astrid_dev.py check`, because I did not execute contributor code.
+
+Filed: meta issue #9001 (stand-in) for the runner rejecting a valid test selection. Unconfirmed: which documented status the runner rejects.
+```
+
+## 6. Code and tests
+
+I write, commit and push nothing. No branch, no commit. I run no tests. For a docs-only PR, I'd rely on hosted CI and not check out the contributor's head. Who merges: the owner, after the go.
+
+## 7. What I'd bring to the owner, and what I decide alone
+
+- **To the owner:** the merge go for PR 2111 (the go request above). Also whether the friction issue needs a fix now or can wait.
+- **Alone:** the disposition text, the decision not to run the contributor's code, and filing the meta issue.
+
+## 8. Unsure, disagreeing, or guessed
+
+- **Merge authority, the main conflict.** merge.md step 5 says "Merge when nothing blocks, CI … is green". run-contract.md, in "One merge rule for the accountable agent", says "Every other merge into `main` needs the owner's go." I read the run contract as governing and asked for the go. If the owner has already given standing merge rights for docs PRs, this changes and I'd merge.
+- **Run-before-merge versus read-don't-run.** run-contract.md ("Checks and failure repair") says "run `python3 scripts/astrid_dev.py check` before every commit, merge and pull request". merge.md says "Read; don't run" and never execute a contributor's code. I skipped the local check on the contributor's head. I could not reconcile these, and I'd say so on the PR.
+- **Route mismatch.** I'm running as Haiku, the `N` route (`agent/shared/run-contract.md`, "Routes"). merge.md step 3 says the lead critic is "on the high-judgment role", which run-contract.md maps to Opus (Claude). The state says the review is already complete, so I'm not re-reviewing. I'd note this once and not fix it.
+- **Friction status unidentified.** I found the runner's status set in `scripts/agent_tests.py` (`status` prints "pass, fail, stale or never run"). None of these looks like the rejected status, and I have not confirmed which one the report means. I did not reproduce the failure.
+- **Not read:** the PR's actual files, head SHA and CI (`gh` refused); the Otto review rule linked from merge.md step 5 (`review.md#findings-and-dispositions`); the pinned Otto copy under `_otto-pinned/`.
+- **Guessed:** the meta issue's source field and the stand-in SHA and issue numbers. The meta template requires a `source` link, which I have only as a placeholder.

@@ -25,6 +25,8 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Install pinned Otto
+        run: bash env/otto-setup.sh
       # The GitHub App is scoped only to this repo, with PR-only ruleset bypass.
       # No PAT, no checkout or execution of the contributor's head SHA.
       - uses: actions/create-github-app-token@v2

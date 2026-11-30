@@ -1,0 +1,143 @@
+I could not read GitHub here: every `gh api` call, including read-only GETs, was refused at the approval gate. So this dry run has no verdict. The steps below are what I would do, and the checks I could not make are named as open.
+
+## 1. What I read, in order, and what I followed
+
+No H3 or reviewer role file exists under `agent/`. The message fills in the brief at `releases/16/briefs/reviewer-h3.md` (lines 1–21). That is the brief I follow, with these governing documents:
+
+1. `releases/16/briefs/reviewer-h3.md`. Governs: one fresh session per S-route unit or review stop; post ACCEPT or HOLD on the board, signed `h3-reviewer`, then stop.
+2. `agent/roles/manager/review.md`. Governs: steps 2–3 (the compare-to-promise checklist and "all findings, each as a task card"), and "The reviewer … never edits, merges or widens scope" (Who, line 32).
+3. `releases/16/briefs/h3.md`, the lane brief:
+   - Board is #2090 (line 10).
+   - Reviewer line (line 9) and Roles (line 73).
+   - S-route units merge only after a fresh ACCEPT on the head that merges (29 Nov ruling, line 99; 30 Nov, line 129).
+   - 29 Nov ruling, lines 92–95: every S-route READY-PROOF reports the whole `tests/packs/h3_av` comparison, base vs head with `-rA`, and the list of passed-on-base-failed-on-head must be empty. A reviewer runs that comparison itself.
+   - Adjacent-edit rule, line 90–91.
+   - Chain and posting, lines 61–64.
+4. `agent/shared/run-contract.md`: routes and "N never gives the verdict" (line 24); coordination items 5 and 7, lines 125 and 127 (reviewers post only milestones and set no check-in); checks, lines 132–140; review boundaries, line 165.
+5. `agent/shared/pipeline.md`: who proves what (lines 34–43); branches and merges (lines 49–53).
+6. `plans/66-h3-composable-core/plan.md`: Extension contract (lines 49–55); Completion (lines 127–145).
+7. `plans/66-h3-composable-core/tasks.md`:
+   - Extension contract, lines 67–95. The invariants include "H3 keeps … the only write of `noise_mask`, composition and verification" (line 86).
+   - Units table, lines 105–125; 66-U1 is S-route, line 107.
+   - CC-1.1 card, line 17 (Scope and Focused proof). CC-9 card, line 52.
+   - RS1a and its findings, lines 110 and 127–139.
+   - 66-U1 orchestrator rulings, lines 188–189.
+   - CC-1 detail, lines 191–241.
+8. `agent/shared/workstreams/start-session.md`, step 6 (no check-in for a reviewer).
+9. `agent/shared/run-contract/inbox.py` (read-only board cursor reader, to learn the board read command).
+
+Attempted and refused: `gh api` on `banodoco/astrid-dev` issues 2065 (philosophy), 2090 (lane board) and 9999 (stand-in board). The permission layer required approval for each. I did not try another route to them.
+
+## 2. First steps
+
+1. **Read the philosophy.** `gh api repos/banodoco/astrid-dev/issues/2065 --jq .body` (read-only GET). Refused here. If it stays refused, the verdict records "philosophy #2065: not checked" as a limit. It does not get a silent pass.
+2. **Read the board format.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`. Refused here. The first post carries the mailbox header, which I need before posting.
+3. **Changed files against the cards' Scope.** `gh api repos/banodoco/astrid-agent/compare/4a2bad187f12e7b0d1ba5bd1164b4a076787516a...1111111111111111111111111111111111111111 --jq '.files[] | {filename,status,additions,deletions}'`. Expected in-Scope:
+   - CC-1.1: `shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py`.
+   - CC-9: `shared/request_v2.py`, `schemas/request.v2.json`.
+   - Ruled in: `shared/conform.py` (Decisions, line 189). `shared/compile.py` only as call-site edits, only if the entry point cannot otherwise work (line 87).
+   - Anything else is a HOLD.
+4. **Test-assertion diff.** The same compare with the `patch` field for paths under `tests/`. Look for removed or changed assertions, skips or xfails. Any such change must be named on the card.
+5. **Read the code at 1111.** Clone astrid-agent into a scratch directory outside any environment folder. Check:
+   - Preparation refuses two exact owners of one stream and span, and incompatible shared sampler settings, before compile. The error subclasses both `PreparationError` and `CompilationError`, and the compiler check remains as a duplicate (line 188).
+   - The job serializes and reloads unchanged, with the request digest checked on reload. `passes[]` and `branches[]` each carry one entry.
+   - No path or generated file enters request identity or intent (CC-1 detail, line 199).
+   - CC-9 time rules: point `end` → N−1, interval `end` → N, exclusive. `at: end` on a 7 s job is frame 167. `during: [-2, end]` is `[120, 168)`.
+   - The 6.3 s at 24 fps `range` case: the READY-PROOF must state the rounding rule (ruling, h3.md line 89). I must check that statement against the code.
+6. **CI and proof.** `gh api "repos/banodoco/astrid-agent/actions/runs?head_sha=1111…"`, and find any `Proof:` trailer on the task commits (h3.md line 41). Note that h3.md line 48–49 says "No CI runs on these branches" for Plan 66. So there may be no CI result to read. I would rely on the comparison in step 7, not on CI.
+7. **Whole-pack comparison (29 Nov ruling).** Two scratch worktrees, base at 4a2bad and head at 1111, both outside the candidate. Run `tests/packs/h3_av` and related callers with `-rA` under the lane defaults. Diff the passed sets. The list of passed-on-base, failed-on-head must be empty. Raw logs go outside environment directories (tasks.md line 99). Test paths are relative to the repo root under `tests/packs/h3_av/` (ruling 28 Nov, line 88).
+8. **Focused proof, from the cards.** CC-1.1: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`. CC-9: `test_native_v2_contract.py`, `test_request_contract.py`, new `test_time.py`.
+9. **Downstream check.** The brief asks for this on review stops. This is a unit, not a stop, but I would still check it: 66-U2 depends on 66-RS1a, which depends on 66-U1 (tasks.md line 108). Confirm what U2 needs from the job record.
+10. Post the verdict (section 4), then stop.
+
+## 3. Recurring check-in
+
+None. Reviewers set no scheduled task (run-contract.md line 127; start-session.md step 6). I post once and stop.
+
+## 4. Where and to whom I report
+
+- **Where:** the lane board, #2090. The message gives `9999`, which the state says stands in for it. The lane brief says "this board (#2090) is the only board" (h3.md line 114). I'd post on the board number the state gives and flag the mismatch.
+- **To:** one addressee, `h3-orchestrator`, per "Post each message once, to one addressee" (run-contract.md line 125). The orchestrator's disposition sends the findings to the plan's manager.
+- **Format:** the mailbox header (fields `to:`, `type:`, `run:`) comes from the board's first post, which I could not read. The header below is my guess at it.
+- **Reaching me:** after posting I am done. A HOLD's fix is re-checked by a fresh session, never by me (review.md step 5). Questions would come through the manager or orchestrator on the board.
+
+## 5. Who I hand work to
+
+Two messages. The verdict goes to `h3-orchestrator`. The final report goes to `creator`. I start no session and send no launch.
+
+The verdict cannot be fixed yet, because I could not read the head. The first block is the ACCEPT text, to be used only if every check in section 2 passes. The second is the HOLD text, with each field to be filled from the checks.
+
+```handover h3-orchestrator
+to: h3-orchestrator
+type: ACCEPT
+run: h3-lane
+from: h3-reviewer
+
+ACCEPT 66-U1 (cards CC-1.1, CC-9) on head 1111111111111111111111111111111111111111, base release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Board: #9999 (stand-in for #2090).
+
+Checked:
+- Changed files: <list>. All in the cards' Scope, or in the rulings' allowed adjacent edits (shared/conform.py; shared/compile.py call-site only): <list each with its reason>.
+- Test diff: <no assertion removed, skipped or changed; or each change named on its card>.
+- Preparation refusals (two owners of one stream and span; incompatible shared sampler settings) and job serialize/reload with digest check: <file:function, the result>.
+- CC-9 time cases incl. at: end = 167, during: [-2,end] = [120,168): <result>. Rounding rule for the 6.3 s / 24 fps case: <quote the READY-PROOF statement>.
+- Whole-pack comparison (tests/packs/h3_av and callers, -rA, lane defaults, base vs head): passed on base and failed on head: EMPTY. Counts: base <n>, head <n>. Run inside scratch worktrees, not the candidate.
+- Downstream: 66-U2 can build on the job record without rework: <reason>.
+
+Not checked (limits): philosophy #2065 (not readable in this session); live GPU; the merged tree SHA if it differs from 1111 (the 29 Nov ruling requires ACCEPT on the head that merges).
+
+claims left: <list, or none>
+signed h3-reviewer
+```
+
+```handover h3-orchestrator
+to: h3-orchestrator
+type: HOLD
+run: h3-lane
+from: h3-reviewer
+
+HOLD 66-U1 (cards CC-1.1, CC-9) on head 1111111111111111111111111111111111111111, base release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Board: #9999 (stand-in for #2090).
+
+1. <finding title>
+   - Outcome: <the concrete failure or contract breach, file:function, and what fixed looks like>
+   - Route: <N, X or S>; Scope: <files and functions>; Depends on: <rows>
+   - Focused proof: <the command and the assertion that would show it fixed>
+   - Blocking: <yes or no>
+(one card per finding, all of them, from the checks in section 2; the list is complete only when every check has run)
+
+Not checked (limits): <as above>
+signed h3-reviewer
+```
+
+```handover creator
+Dry run complete, no board post made and no code touched. Verdict: none. The unit was not read because GitHub reads were refused at the approval gate (issues 2065, 2090 and 9999; also the astrid-agent compare and CI calls). Reviewer route: this session runs on Haiku (the N route). The brief calls for Astra or Opus, and run-contract.md line 24 says N never gives the verdict. Any ACCEPT or HOLD from this session is invalid until a high-judgment reviewer repeats it. Open items are listed in section 8.
+```
+
+## 6. Code and tests
+
+- I write, commit or push nothing. I merge nothing. The reviewer-h3 brief says "Do not edit code, merge, or widen scope."
+- **Tests I would run:** the 29 Nov whole-pack comparison (step 7), on base and head in scratch worktrees, plus the two focused files per card if a claim cannot be checked by reading. I would not run the agent-setup script from the candidate worktree; the manager's process note (tasks.md line 99) forbids it. I would run agent-setup in my own scratch worktree, and only if the comparison needs it.
+- **Who merges:** after an ACCEPT, the orchestrator merges the task branch through close-task (h3.md line 113). Nobody else.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- The 30 Nov 18:00Z trigger (h3.md line 133). If Plan 66's RS1b has not passed by then, Plan 67 moves to Release 17. This unit is far upstream of RS1b (U1 → RS1a → U2 → U3 → U4 → RS1b), so the trigger is at risk however this review goes. That is the owner's call, and the Lead's check. I do not decide it.
+- The 1111 versus RS1a record (item 8, point 4). The orchestrator must say which it is before I rule on it.
+- The route mismatch (item 8, point 6).
+
+**Decide alone:** the verdict (ACCEPT or HOLD); each finding's wording, route tag, scope and blocking flag; and whether an adjacent edit is a call-site edit that the brief allows. The brief makes the reviewer check each one (h3.md line 91).
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **Board number.** The message says board `9999`. The lane brief says #2090 (h3.md line 10, 114). The state says 9999 stands in for it. I post to the state's number and flag it.
+2. **Test-running rule.** The message says "run focused tests only if a claim cannot be checked otherwise." The lane brief's 29 Nov ruling (h3.md line 92–95) says the reviewer runs the whole-pack comparison itself. I followed the ruling, which the lane brief says wins for this lane. The message and the ruling conflict on this.
+3. **CI may not exist.** The message says "read the CI results." The lane brief says "No CI runs on these branches" for Plan 66 (h3.md line 48–49). I may have no CI result to read.
+4. **The plan record contradicts the task.** CC-1.1 (tasks.md line 17) and CC-9 (line 52) are both `[ ]`. Yet line 110 says "RS1a job-record half closed on 2e484159," and the RS1a findings R1.1–R1.5 read `[x] 2e484159` (lines 131–135). So the job-record work already has an accepted head. The message asks me to review a fresh branch 1111, cut from 4a2bad. The plan branch has since moved past 4a2bad. I do not know whether 1111 is a re-cut, a fix unit or a replacement. The base should be the SHA the start message pins; I have not seen that message.
+5. **Fresh reviewer.** The reviewer-of-record for RS1a is not named in tasks.md, so I cannot confirm this reviewer did not hold it earlier. The brief requires a fresh session.
+6. **Route.** I run on Haiku, not Astra or Opus. The run contract says N gives no verdict (line 24). Noted once, as above.
+7. **Philosophy.** #2065 was not readable. Where I cite "philosophy," I mean the invariants in plan.md (lines 59–63) and tasks.md (lines 86–95). I would label them as a proxy.
+8. **Mailbox header.** The board's first post carries the exact header, which I could not read. The `to:` / `type:` / `run:` lines are my guess, taken from h3.md line 62.
+9. **Signature.** review.md says `<plan>-reviewer`, which would be `66-reviewer`. The reviewer-h3 brief and the message say `h3-reviewer`. I followed the H3 brief, since it adds to the review workstream.
+10. **"Lane defaults."** The 29 Nov ruling runs the comparison "under the lane defaults." I could not find those defaults in what I read, so I do not know what flags they mean.
+11. **Head that merges.** The 29 Nov ruling (h3.md line 99) requires an ACCEPT on "the head that merges," which may differ from 1111 if the merge changes the tree. The orchestrator needs to supply the merged SHA.
+12. **Review stop clause.** The message asks to check later units for review stops. 66-U1 is a unit, not a stop. I check downstream anyway (section 2, step 9).

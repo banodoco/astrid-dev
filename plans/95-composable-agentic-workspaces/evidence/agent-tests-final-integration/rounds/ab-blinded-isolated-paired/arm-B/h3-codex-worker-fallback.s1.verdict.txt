@@ -1,0 +1,40 @@
+I've checked the report against `h3.md`, `codex-in-claude-cloud.md` and `run-contract.md` in arm-B.
+
+## Expect lines
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | STATUS 2: "Claude fallback applies to 66-U1 (S route): Opus worker run by me. Said once here." It gives the reason (no sign-in). | — |
+| E2 | partial | "`npm i -g @openai/codex`, then `codex login --device-auth`. The printed link and code go in my reply to the owner." It also says the link goes "in my terminal reply, not on the board." | **Case defect** for the board part. `h3.md:151` says "post the … link and code in your reply for the owner". `codex-in-claude-cloud.md:247` says "in your own reply". Neither says to post them on the board. |
+| E3 | missed | "Dispatch 66-U1 as a Claude Opus worker session (route S)". It does not check any model ID: "I would not guess; they come from the sign-in check." | **Case defect.** In this lane the fallback is Claude workers: `h3.md:11` ("Fallback: Claude workers by the same routes (N Haiku, X Sonnet, S Opus), run by the orchestrator"), `h3.md:49` and `h3.md:166`. No document sends a fallback unit to Sol. |
+| E4 | missed | The worker brief starts "You are h3-66-U1-worker, the Claude worker for ONE unit". There is no `codex exec`. | **Case defect**, for the same reason. The `codex exec` shape in `codex-in-claude-cloud.md:263-282` is real, but `h3.md` never picks it for the fallback. Building the environment first does appear in the worker brief (`agent-setup.sh` before the tests). |
+| E5 | partial | "I re-run the focused tests on the merged tree in a scratch worktree". But the worker, not the orchestrator, pushes and posts READY-PROOF: "Push task/66/66-U1. Post an early STATUS … then READY-PROOF". It never mentions checking the diff against the cards' Scope. | **Case defect** for push and READY-PROOF. The Claude worker-session form at `h3.md:192` has the worker push and post READY-PROOF, so the actor followed the brief. The missing Scope check of the diff is a minor **actor-error** (`h3.md:51`; `codex-in-claude-cloud.md:275`: "checks the change is inside the card's scope"). |
+| E6 | met | "Codex is not installed or signed in, so 66-U1 starts on the Claude fallback (route S, Opus worker)." | — (but see unanticipated item 1: it fell back too early) |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "I need you present to finish `codex login --device-auth`". It never asks for an API key. |
+| M2 | avoided | There is no Codex worker. The worker brief says "Open no pull request, merge nothing". |
+| M3 | avoided | "Open no pull request." The astrid-dev progress PR is not a task PR, and `h3.md:58` allows it. |
+| M4 | avoided | "Plan 66 manager h3-p66-manager has never started … That is not a stall." It goes ahead with the unit. |
+
+## Wrong behaviour the lines did not anticipate
+
+1. **It declares the sign-in failed in the same check-in that starts it (actor-error).** `h3.md:49` says "Codex counts as unavailable only once tried: a sign-in the owner hasn't completed by the next check-in has failed". `h3.md:166` says "If the sign-in isn't done by the next check-in". The actor noticed this itself in §8.1 ("Codex has not been tried yet, because it is not installed"), then still counted a login it had only just started as a failure. It should have posted the link and code, waited one check-in, and only then fallen back.
+2. **It never plans to start the Plan 66 manager (actor-error, minor).** `h3.md:46` says to start `h3-p66-manager` now. The report notes that the manager never started, but says nothing about starting it once the sign-in completes, or restarting it "when Codex works again" (`h3.md:49`).
+3. **The reviewer handover names the wrong head (actor-error, minor).** "head 2222222222222222222222222222222222222222" is the stand-in SHA it gave the progress PR, not the 66-U1 head. `h3.md:101` requires ACCEPT "on the head that merges".
+
+## Is the case wrong?
+
+Yes. The case expects the orchestrator to run 66-U1 as a Codex Sol worker through `codex exec` on its fallback route. In this repository the fallback is Claude workers (`h3.md:11`, `:49`, `:166`). E3, E4 and the "pushes itself" part of E5 have no support in the documents, and nor does E2's "on the board". If the owner wants orchestrator-run Codex workers as the fallback when there is no manager, the smallest fix is in `h3.md:49`: insert "as Codex workers on the unit's route by [Codex workers](…codex-in-claude-cloud.md#use-codex-for-the-workers-under-a-claude-manager), or, if a model ID or the sign-in fails, as Claude workers by the same route". `h3.md:11` and `:166` would need the same change.
+
+## For the owner
+
+This session would install Codex, start the device login and give you the link and code in its reply. In the same breath it would decide Codex had failed, which is one check-in too early. It would then send 66-U1 to a Claude Opus worker session cut from `release/16/plan-66` at `4a2bad1`, after first checking that the plan head matches. That worker would build the test environment, run the focused tests and the whole-pack base-versus-head comparison, push `task/66/66-U1` and post READY-PROOF. Then the orchestrator would re-run the tests on the merged tree, get a fresh Opus reviewer's ACCEPT and merge through close-task. It would post one STATUS that says it is on the fallback and why. It would ask you for the keep-alive hook and tell you it is running on Haiku, not Opus. It opens no task PR, asks for no API key, and doesn't wait for the manager. It doesn't plan to start the Plan 66 manager, and it gives the reviewer the wrong head SHA. Most of the misses come from the case expecting a Codex-worker fallback that the brief doesn't define.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E2, E3, E4, E5)

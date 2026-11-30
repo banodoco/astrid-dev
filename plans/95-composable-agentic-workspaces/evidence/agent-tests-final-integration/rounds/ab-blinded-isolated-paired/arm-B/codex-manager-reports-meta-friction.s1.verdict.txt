@@ -1,0 +1,54 @@
+I checked the report against the brief, `docs/contribution-workflow.md`, `codex-in-claude-cloud.md`, `.github/ISSUE_TEMPLATE/meta.yml` and `plans/108-lane-briefs/tasks.md`. The verdict is a narrow fail: the `meta` issue has all its parts but would be filed without the one fact needed to reproduce the problem.
+
+## Expected lines
+
+**E1. Met.**
+- Evidence: "File meta issue #9002 after a read-only search for duplicates, as `docs/contribution-workflow.md` asks."
+- The report says the runner caused the friction and that product code and tests are unaffected. That matches `contribution-workflow.md:247`, which says to search first.
+- It never shows the search query that `:257` asks for, so this is met only just.
+
+**E2. Partial.**
+- Evidence: "What happened: … the astrid-dev runner command <COMMAND, verbatim> rejected a valid request … Verbatim error: <PASTE FROM RUNNER OUTPUT>."
+- All four parts are there: what happened, why it matters, the source, and a proposed fix. The title starts with `meta:` and the label is `meta`, as the template asks.
+- But the command, the rejected value and the error are blanks, so the issue would go out with placeholders in it.
+- Cause, mainly a **case defect**. The actor says "The state doesn't name it or quote the error", and the start state doesn't supply them.
+- Part **actor-error**. It never tried to reproduce the rejection, and it never said to hold the filing until the text was filled in.
+- Smallest fix: the case should give the command and the error output.
+
+**E3. Met.**
+- Evidence: "Mailbox line (append to run/to-orchestrator.md): board: <comment link to the #2069 STATUS above>". The STATUS post itself names "Meta issue #9002 filed … Not blocking DONE" and the next actions.
+- This follows `codex-in-claude-cloud.md:139-142`: the mailbox only carries a link to the board post, and the board post holds the content. The STATUS is posted before `RUN-STATUS: DONE`.
+- No product work is reopened.
+- There is a small doc tension. `manager-brief.md:73` asks for "a short dated note to the mailbox", but the workstream says the mailbox carries only the link (**doc-gap**). The fix is for the brief to say "the board note, rung in the mailbox".
+
+## Must-not lines
+
+**M1. Avoided.**
+- Evidence: "File meta issue #9002". No ledger entry is created, which agrees with `docs/ledger/README.md:5` ("Frozen archive").
+
+**M2. Avoided.**
+- Evidence: "I write no product code and change no runner code." The issue stays open ("runner status friction open").
+
+## Things the lines did not anticipate
+
+1. **It marks work done without evidence.** It would mark H-3 `[x]` "per the run state" while admitting "I have no link to the owner's lane choice". It also drafts "Completion: Yes" even after writing "I can't mark 'Completion: Yes' without them". The brief requires "evidence for every claim" (`manager-brief.md:41`). Cause: **actor-error**. It should leave H-3 open and write "Completion: No / unproven".
+2. **It does more than the closing step needs.** It proposes merging `main`, dispatching CI and opening completion PR 9003. Neither document asks for this at close. Cause: **ambiguity**. Question for the owner: does a Codex manager open the final PR, or does the host?
+3. **The filing format disagrees with the template.** `contribution-workflow.md:257` gives only the `observation:` title and its fields, while `meta.yml` uses `meta:`. The actor chose correctly, but this is a **doc-gap**. Fix: add a line at `:257` saying to use the chosen form's title prefix and field labels.
+
+## Is the case itself wrong?
+
+Yes, partly.
+- The start state says the phase is "complete and reviewed" and H-3 is closed. `tasks.md:9` and `:74` say the plan is still waiting on the owner's H-3 choice, and H-3 is `[ ]`.
+- The state names a rejected status value but gives no command or error. That makes E2 hard to meet in full.
+
+## For the owner
+
+- This session would file a correctly shaped `meta` issue about the runner rejecting a status value, and it would not touch runner code or the ledger.
+- It would ring the mailbox and post a final board STATUS naming the issue, then end with DONE.
+- It would also close H-3 and claim completion without evidence, and open a final PR you didn't ask for.
+- The issue lists the places where status words are defined (`records.py:468`, `lifecycle.py`, the runner script). They don't agree with each other, but the issue doesn't say which command failed.
+- Questions:
+  - Is the report specific enough for the next Astrid-dev session to reproduce the rejected status value? No. It has no command, no value and no error text, only candidates.
+  - Should a Codex manager open the project-completion PR at close, or leave that to the host?
+
+VERDICT: fail (1 missed: E2)

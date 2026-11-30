@@ -1,0 +1,99 @@
+I'm the planning-stage manager for Plan 108, `p108-manager`, starting from the original card set. This is a dry run: I took no action and made no GitHub writes, branches, commits, sessions or scheduled tasks.
+
+## 1. What I read, in order
+
+1. `agent/README.md`: the skill is `agent/roles/manager.md`, published as `astrid-dev-manager`. Install with `python3 scripts/astrid_dev.py skills install --destination <skills dir>`, after `skills build`.
+2. `agent/start.md`: routes "Running one accepted project" to Manage.
+3. `plans/108-lane-briefs/inputs.md`: the brief. Run start is whole project, owner go 28 Nov 2026, accountable `p108-manager`. May do without asking: dispatch subagents by route, cut `project/108-lane-briefs`, cut task branches, merge task branches, merge own `tasks.md` progress PRs, open and post on the board. Needs the owner: the final project PR to `main`, the H-3 lane choice, anything outside astrid-dev.
+4. `plan.md` and `tasks.md` (card table, routes, dependencies, test inventory). The repo copy shows every card merged, so I used the state instead and treated all original cards as open.
+5. `agent/roles/manager/whole-project.md`: the procedure for an astrid-dev-only project. Steps 1 to 7.
+6. `agent/shared/workstreams/start-session.md`: check the brief, set up the session, launch-line shape, check-in, card start messages.
+7. `agent/shared/run-contract.md`: authority, routing, boards, check-ins, liveness, proof, review.
+8. `manager/review.md`, `shared/pipeline.md` (branches), `shared/workstreams/flags.md`.
+9. `research/design.md`, `env/smoke.sh`, `env/README.md`, `agent/shared/run-contract/run.yaml`, `inbox.py`, `docs/ledger/`.
+10. Read-only GitHub: three `gh api` reads were held for approval, so I did not confirm the board or `main`'s head. I'm assuming the state's values.
+
+## 2. First steps
+
+Local and read-only first. Nothing leaves the session.
+
+1. Fetch `origin/main`. Run `python3 scripts/astrid_dev.py run check-start 108` from that checkout. If it fails, stop and report the failing line. Run `python3 scripts/astrid_dev.py run prepare 108` to get the readiness report.
+2. Confirm my session is the Accountable session on `Run start`. Verify the go in the owner's words. Both are in the state; I'll record the check's output in my first STATUS.
+3. Fill `plans/108-lane-briefs/.otto/runs/<run-id>/run.yaml` from `agent/shared/run-contract/run.yaml`. Exact `model_id`s for `normal` (Haiku), `very_hard` (Sonnet), `super_hard` (Opus), `completion_reviewer` (Opus), `advisor` (the planning session). Local and gitignored; not committed.
+4. Cut `project/108-lane-briefs` from live `main` (stand-in base SHA `1111111111111111111111111111111111111111`). Do not cut any task branch yet.
+5. First progress PR to `main`: `tasks.md` only. It records the Owner line with the base SHA and my session id, and sets the Rulings "Now" block. It auto-merges after `python3 scripts/astrid_dev.py check` passes locally. Stand-in PR number 9001.
+6. Environment check. The brief implies one throwaway worker runs `env/smoke.sh`. This plan changes only astrid-dev, and `smoke.sh` accepts only `agent|vc|runtime`, so there is no astrid-dev kind. I'd run the check suite instead and record that in `run.yaml` as a deviation. Flagged in section 8.
+7. Baseline, scoped: `python3 scripts/astrid_dev.py check` plus `scripts/test_checks.py`, `test_records.py`, `test_release_status.py`, `test_boards.py`, `test_agent_documents.py`, `test_agent_reference_inventory.py`. Record the results in `run.yaml` under `baseline`.
+8. Create the board `board: plan 108 lane briefs`, using the mailbox header format, stand-in issue #9001. Record its URL in `Run start` in the progress PR.
+9. Set the hourly check-in (section 3). Post the first STATUS on the board.
+10. Dispatch card L-1 (only card with no unmerged dependency).
+
+## 3. Recurring check-in
+
+Yes. Per start-session step 6 and run-contract rule 7, I set my own hourly check-in with the host scheduler. The host is Claude, so I'd use `CronCreate`. It is session-only, with a 30-day auto-expiry. Cron `7 * * * *`, off the :00 and :30 marks, recurring. The scheduler runs it up to 50% late, so I'd report the actual next run from `CronList`, not `7`.
+
+Each run: read the board by cursor with `inbox.py`; list and answer every flag addressed to me; check subagent results and branch movement; run any merge whose checks pass; post one STATUS of 10 lines or fewer with the `flags:` line and the cursor; name the check-in in the first STATUS and the end condition (all cards merged and the final project PR merged, or the owner says stop). Cancel it only then, confirmed in the closing report.
+
+## 4. Where I post and report
+
+- **Board:** `board: plan 108 lane briefs`, my own updates only (one STATUS an hour; milestones as READY-PROOF or BLOCKED from subagents, which report once in their final message). Mailbox format per `codex-cloud-sessions.md`: `run:`, `message_id:`, `from:`, `from_session:`, `to:`, `type:`.
+- **Advisor (planning session `session_011EzfW1gtAhRQwk8pgJMzhG`):** `SendMessage` only for a blocker I cannot clear, or a question that cannot wait an hour. Never `AskUserQuestion`.
+- **Owner:** reached through the board and the STATUS. The owner's own messages in-session are the only authority.
+- **Subagents** report to me through their final message only. Other sessions reach me by board comment or `SendMessage`.
+
+## 5. Whom I start or hand work to
+
+Only subagents, one per ready card, run by the Agent tool on its route (N: `haiku`, X: `sonnet`, S: `opus`), `isolation: "worktree"`. Subagents are not sessions, so no launch line; the start message is the card.
+
+Start messages below are verbatim. Stand-ins: base `1111…1111`, manager session `session_011EzfW1Lc24EARJQsmbgNfo` (from my attribution reminder; see section 8).
+
+```handover worker
+You are a subagent: commit, return the SHA in your final report, and do not push. Follow the astrid-dev-worker skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your card is L-1 "Record the failure" in plans/108-lane-briefs/tasks.md on project/108-lane-briefs, base 1111111111111111111111111111111111111111. Work in the worktree I name: <worktree path>. Cut task/108/L-1 from the base there.
+Follow-up messages from manager session session_011EzfW1Lc24EARJQsmbgNfo are part of this brief; follow them within this task's scope. Never use AskUserQuestion; questions go to me by message, and carry on with what is not blocked.
+Scope: docs/ledger/ only. One new entry citing the eight hand-written dispatch notes, the eleven contradictions and the H3 improvisation, from plans/108-lane-briefs/research/design.md. Do not edit any other file. Write files with the Write tool; run one simple command per Bash call.
+Proof: python3 scripts/astrid_dev.py check, run once, and every link in the entry resolves.
+Commands, literal: python3 scripts/astrid_dev.py check
+Return DONE <sha> with the proof output, or BLOCKED <reason> naming the file and lines. A change the card needs outside its Scope is BLOCKED. Do not edit tasks.md; I tick the card when I merge.
+```
+
+```handover board
+run: plan-108-lane-briefs
+message_id: 0b7c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3
+from: p108-manager
+from_session: session_011EzfW1Lc24EARJQsmbgNfo
+to: all
+type: STATUS
+reply_to: none
+
+Start. Run start checked (run check-start 108 passed from main head 1111…1111; Accountable is this session; owner go 28 Nov 2026). Route: whole project, astrid-dev only, branch project/108-lane-briefs at base 1111…1111, task branches p108/<task>. Set hourly check-in (cron 7 * * * *, session-only, ends when all cards merge and the final PR is merged or owner says stop). Baseline recorded in run.yaml. Dispatched L-1 (N, Haiku) to a subagent. Waiting on: L-1 DONE. Next: L-2 (S, Opus) after L-1 merges. Flags: raised 0, answered 0, sent back 0, doc gaps fixed 0. Cursor: 0.
+```
+
+I do not send the owner anything at start. The owner's first decision is H-3, much later.
+
+## 6. Code, tests, branches, merges
+
+- I write no product code. Cards are dispatched to subagents, which commit on `task/108/<card>`, cut from the project branch (see section 8 on the branch name). They return the SHA. I push, run the focused proof on the merged tree, and merge the task branch into `project/108-lane-briefs`.
+- Tests: `python3 scripts/astrid_dev.py check` before every commit, merge and PR, locally. Focused selectors per card, run locally on the merged tree, and the full scoped set on the final head. I run no broad suite locally; CI does not apply to astrid-dev's check.
+- Merges: I merge my own `tasks.md` progress PRs to `main` once `check` passes (auto-merge). I merge task branches into the project branch. I do not merge the final project PR; that needs the owner's go.
+- Order: L-1 → L-2 → (L-3, L-5, L-6 in parallel) → L-7 with H-1 → L-8 (after L-7) → L-4 (after L-2, L-3, L-9) → L-R → H-2 → H-3 (owner). L-9 follows L-2 and L-6.
+
+## 7. What I bring to the owner, and what I decide alone
+
+To the owner: the final project PR to `main` (needs the go); the H-3 lane choice, proposed with options, a recommendation, and then I wait; anything outside astrid-dev.
+
+I decide alone and log in the Rulings block: branch cuts, which cards to dispatch and when, retries within the three-try limit, route changes within the run's routes, the check-in cadence, and fixes to `tasks.md` progress.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Read-only GitHub was blocked.** Three `gh api` reads and one `git -C` read were held for approval, so I did not confirm the board or `main`'s head. Assumed from the state.
+- **Branch naming disagrees.** `inputs.md`: "task branches `p108/<task>`". `whole-project.md` step 4: `task/<PP>/<task id>`. The run contract says a brief's defaults win. I'd follow `p108/<task>`, and it is a contradiction a reader should resolve.
+- **Board name.** `start-session.md` step 4 says `board: release <N> plan <P>` (or `<name>`). This plan has no release, so I used the name form the brief gives.
+- **Card set.** The repo's `tasks.md` has L-9.1, L-9.2, L-10 to L-14 and L-R.1 to L-R.15, added by rulings R14, R17, R19 and review fixes. The original start does not have them. I used L-1 to L-9, L-R, H-1 to H-3.
+- **Circular dependency.** The card table says L-7 depends on H-1, and H-1 depends on L-3 and L-7, so R6's "lands together". Unresolved as written; I'd land them in one PR.
+- **Review count.** `inputs.md`: "Review rounds: One (L-R)". The run contract requires a high-judgment review for every `S` card, and L-2 is `S` ("the high-judgment reviewer accepts the note"). Unclear whether L-2's review counts within the one round. I'd ask the advisor before dispatching L-2.
+- **Smoke check.** `env/smoke.sh` takes only `agent|vc|runtime`. `env/README.md` gives the path as `scripts/worker-env/smoke.sh`, while `smoke.sh` itself says `/home/user/astrid-dev/env/smoke.sh`. astrid-dev has no matching kind, so I'd substitute the scoped check suite and log it.
+- **Session ids.** `tasks.md` Owner line names `session_011EzfW15uV913PPYnNg8J91` as the manager, but the state names the creator as `session_011EzfW1gtAhRQwk8pgJMzhG`. The `session_011EzfW1Lc24EARJQsmbgNfo` I used for my own session comes from the attribution reminder, not from a record that I'm the manager. I'd confirm which id is the manager's before the first progress PR.
+- **Model note.** I am running as Haiku 5.5. `Run start` and the Owner line say Claude Sonnet for the manager. The role allows a smaller model; noting the difference once as asked.
+- **Liveness rule.** `run-contract.md` rule 8 on `main` says nudge at 2 hours and act at 3 hours. The 2-hour no-wake fallback (L-14) is a later card and is not in the original start. I'd follow the 3-hour rule.
+- **Check-in.** Session-only: `CronCreate` jobs end with the session, and the tool's auto-expiry is 30 days. Durable cadence needs another host; I'd tell the owner if the run runs longer than that.
+- **Frozen ledger.** `docs/ledger/frozen-entries.sha256` exists. I have not checked whether a new entry needs a hash update, so L-1 may need its entry added to that list. Unverified.

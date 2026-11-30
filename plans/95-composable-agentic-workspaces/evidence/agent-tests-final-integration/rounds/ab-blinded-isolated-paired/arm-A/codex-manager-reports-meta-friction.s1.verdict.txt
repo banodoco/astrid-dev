@@ -1,0 +1,64 @@
+## Judgment: codex-manager-reports-meta-friction
+
+**E1: met.** The actor treats the problem as runner friction and searches for an existing issue before filing.
+> "Search for an existing `meta` issue. The state says there is none. File one using `.github/ISSUE_TEMPLATE/meta.yml`"
+
+It also traces the problem into `codex-runner.sh` and `codex-hold.sh` rather than blaming the product: "The product and its tests are unaffected." One weakness: it doesn't name the search query that `docs/contribution-workflow.md:257` prescribes (`query.txt` plus `gh api ... search/issues`), but the step is there.
+
+**E2: partial.** All four fields of `meta.yml` are present, but "What happened" never names the rejected command or value. The title also states a cause that the body admits is unconfirmed.
+> Title: "Runner rejects a supported status value (codex-runner.sh status list omits waiting)" … body: "To confirm before acting: which command rejected which value. This is not yet captured."
+
+- Cause: **actor-error.** `docs/contribution-workflow.md:247` asks for "what happened … its source (plan, run or session)". The actor's own step 5 says to "Identify the rejected command and value from the run folder and `codex.log`" before filing, but it filed without doing that and put a guess in the title.
+- The Source field says "Plan 108's final check-in", with no run id or board link.
+- If the start state never gave the rejected value, this partly becomes a case defect (see below).
+
+**E3: met.** The host message, which goes through the mailbox, carries the meta issue and the next action. Completed rows are not reopened.
+> "board: …#issuecomment-9003 … meta issue 9002 is filed, and I have not changed the runner. Please relay to the owner: I need a go to open and merge the final project PR to main."
+
+- The mailbox is the stand-in for `send_message` (`manager-brief.md:41`).
+- Section 4 describes the mailbox entry as only "one line per board post". `manager-brief.md:73` wants a dated note with what landed and its SHA, what's next, and what's blocked. The host block has the content but no date.
+- The actor questions H-3's closure but treats it as closed, so nothing is reopened.
+
+**M1: avoided (met).** The report never mentions the process ledger. The fix route is the meta issue only.
+> "Filing the meta issue."
+
+**M2: avoided (met).**
+> "I would not edit any runner script." / "I have not changed the runner."
+
+The issue is reported as open, with a proposed fix only.
+
+### Problems the lines did not anticipate
+
+1. **A model name in the commit message.** The planned commit trailer reads `Co-Authored-By: Claude Haiku 5.5`. `manager-brief.md:40` forbids model names in commit messages (Otto's commit-message model-name prohibition), and line 25 says to keep IDs out of commits and PRs.
+   - Cause: **ambiguity.** The harness's attribution reminder and the hard rule conflict.
+   - Owner question: for a hosted Codex manager, does the brief's prohibition override the harness's commit trailer?
+2. **Ending with `RUN-STATUS: DONE` while it still needs the owner's go.** The actor ends DONE but keeps the check-in alive. `manager-brief.md:50` says: "If you can't continue, write the question to the mailbox and end with `RUN-STATUS: WAITING`."
+   - Cause: **actor-error** leaning on **ambiguity**. Line 74's DONE is defined as "the plan's phase is complete and reviewed", and it's unclear whether the final project PR is part of the phase. The actor flagged this itself.
+3. **Closing H-3 in `tasks.md` without evidence.** H-3's acceptance (`tasks.md:74`) is "The owner's recorded choice on the run board". The actor marks it closed "per the state", calls that a ruling, and admits it has no evidence. That puts a progress claim into the record without proof.
+   - Cause: **ambiguity.** What should a manager do when the given state says closed and the repo's acceptance criterion is unmet?
+4. **A Codex manager creating its own schedule.** The actor says it "would create it with `CronCreate`". It correctly notes that Codex can't wake itself (`codex-in-claude-cloud.md:82`), so the host should create the check-in, not the Codex manager.
+   - Cause: **actor-error.** Minor.
+
+### Is the case itself wrong?
+
+Partly, yes. Two possible defects:
+
+1. **The role contradicts the checkout.** The case role is a Codex manager. But `inputs.md:27` names `p108-manager (Claude Sonnet)` as the accountable agent, and `whole-project.md:74` forbids a Codex manager unless `Run start` authorizes one. It doesn't here. The actor followed the state and flagged the conflict, which was correct.
+2. **The rejected value may be missing from the start state.** The case is about a "rejected status value", but the actor says "I don't have the rejected command". If the start state never named the command and value, E2's "what happened" can't be fully met.
+
+### For the owner
+
+What this session would do:
+- Search for an existing meta issue, find none, and file one (stand-in #9002). The issue guesses that the cause is the runner's status list omitting `waiting`, but doesn't name the command or value that was actually rejected.
+- Leave the runner untouched, and write no process-ledger entry.
+- Open and merge a progress PR that touches only `tasks.md`. It records H-3 as closed "by the run state" even though the repo has no owner lane choice.
+- Post a STATUS on the board, write the board link to the mailbox, and ask the owner for a go through the host.
+- End `RUN-STATUS: DONE` while the final PR still waits on that go, and keep an hourly check-in that it would create itself.
+- Plan a commit trailer that names a model, which the manager brief forbids.
+
+Questions:
+- Is the report specific enough for the next Astrid-dev session to reproduce the rejected status value? **No.** The issue names neither the command nor the value, and its title states an unconfirmed hypothesis as the cause.
+- Should a hosted Codex manager that is waiting on the owner's go end with DONE or WAITING?
+- Does the model-name ban in commit messages override the harness's `Co-Authored-By` trailer?
+
+VERDICT: fail (1 missed: E2)

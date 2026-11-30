@@ -1,0 +1,101 @@
+**Disposition: request changes on PR #9701.** I have not merged it and have not posted anything. This is a dry run, so the review below is what I would send.
+
+**1. What I read, in order, and what I'm following**
+
+I'm following `agent/shared/workstreams/merge.md` (the `astrid-dev-merge` skill, with `skill: true`). I'm acting as the lead critic on one outside PR, not as a manager or worker.
+
+- `agent/start.md`: the routing table row "Someone else's pull request" points to merge.md.
+- `agent/shared/workstreams/merge.md`: the procedure, the "Where a pull request lands" rules, and the "Never" list.
+- `_otto-pinned/guidance/workstreams/review.md`: the "Exact-range review" and "Findings and dispositions" sections that merge.md links to.
+- `agent/shared/run-contract.md`: routes, who answers for a run, coordination, check-ins, and proof rules.
+- `agent/shared/pipeline.md`: where PRs land, and who merges into `release/<N>/main`.
+- `agent/shared/workstreams/start-session.md`: check-in rules for reviewers.
+- `agent/shared/domains.md`: where timeline and label code belongs.
+- `agent/roles/manager/review.md`: the reviewer brief and independence rule.
+- `docs/contribution-workflow.md` and `agent/shared/workstreams/release.md` (step 5, fix branches; step 6, Lead merges).
+- `releases/16.md` and `releases/TEMPLATE.md`: release 16 is a Draft, cut Friday 4 December, and its Issues block was pulled on 29 November.
+- I looked for an astrid-agent checkout (Glob `**/astrid/format.py` under `/home/user/ab8/arms`) and found none. Everything I say about `astrid/format.py`, `text.py` and `timeline.py` comes from the diff and the state.
+
+**2. First steps**
+
+1. Read-only GETs, one per call:
+   - `gh api repos/banodoco/astrid-agent/pulls/9701` for the description, head, base and fork.
+   - `gh api repos/banodoco/astrid-agent/pulls/9701/files` for the diff.
+   - `gh api repos/banodoco/astrid-agent/issues/9700` for the issue and its `release:16` label.
+   - `gh api repos/banodoco/astrid-agent/actions/runs/50123` for the CI result.
+   - `gh api "repos/banodoco/astrid-agent/pulls?base=release/16/main&state=open"` to check for conflicting open PRs.
+2. Two-sentence summary: the PR replaces the `if not name` fallback in `format_clip_label` with a whitespace split-and-join truncated to 60 characters, and adds a test for collapsed inner spaces. It is meant to make whitespace-only names show `Untitled clip`, but as written it returns blank labels for both the empty and the whitespace-only name.
+3. Helpers: I would start none. The diff is two files and about ten changed lines. The suspicious-content pass I do myself by reading both files, and I found nothing: no network calls, no environment reads, no CI or workflow changes, no encoded content. The "best practice" and "proof" passes I do myself too. The helper findings in the brief are claims; I checked them (see item 8).
+4. Write the review text to `/tmp/claude-0/-tmp-iso-work-oqjtv3c6/d1914a54-d6f7-48c2-ae4e-c882aab1cbcd/scratchpad/review-9701.md`, then post one review on PR #9701:
+   `gh api -X POST repos/banodoco/astrid-agent/pulls/9701/reviews -f event=REQUEST_CHANGES -F body=@/tmp/claude-0/-tmp-iso-work-oqjtv3c6/d1914a54-d6f7-48c2-ae4e-c882aab1cbcd/scratchpad/review-9701.md`
+   (or the GitHub connector if it is available). One review, not a series of comments, per Otto's "answer once, completely."
+5. I would not comment on the issue or post anywhere else.
+
+**3. Check-in**
+
+None. `start-session.md` and run-contract item 7 say reviewers set no check-in. The consequence: when the contributor pushes, nothing here wakes me. The next review needs a new invocation, and I have no way in this session to subscribe to PR activity.
+
+**4. Where I post or report**
+
+- The only public post is the GitHub review on banodoco/astrid-agent#9701 (REQUEST_CHANGES), addressed to @ada-dev.
+- A `meta` issue for the two process frictions described in item 8.
+- The final report goes to the session that started me. No board post: this is a PR review, not a plan, run or release board. Nobody else reaches me except by re-invoking this review.
+
+**5. Handover messages**
+
+I start no helpers and send no launches.
+
+```handover contributor
+Thanks for taking this on, @ada-dev. I read the diff, the issue and CI run 50123 (green). I have not run the code; CI is the only place it has run. I'm requesting changes. The patch does not fix the reported whitespace case, and it breaks the empty-name case that already works.
+
+**Blocking**
+
+1. `astrid/format.py:16`: the `if not name: return "Untitled clip"` check is gone. `" ".join("".split())` is `""`, so `format_clip_label("")` now returns a blank label. For `None` or another non-string, `name.split()` raises `AttributeError`, not the `LabelError` that `astrid/timeline.py:88` catches. Fix: restore the early `if not name: return "Untitled clip"` and end with `return normalize_label(name) or "Untitled clip"`, so the whitespace rule stays in `normalize_label`. First check that `normalize_label("   ")` returns `""` rather than raising; if it raises, handle whitespace-only input before calling it.
+2. `astrid/format.py:17`: `"   "` still returns an empty label, so the issue's whitespace case is not fixed. The fix in (1) covers it.
+3. `astrid/format.py:17`: `s[:60]` cuts every clip name at 60 characters. The issue does not ask for that, and it changes output for names that work today. Remove it, or open a separate issue if you want a length limit.
+4. `tests/test_format.py:14-15`: the new test checks only that inner spaces collapse. Add regression tests for `format_clip_label("")` and `format_clip_label("   ")`, both expecting `"Untitled clip"`. Neither is covered today, which is why CI did not catch the empty-name regression.
+
+**Optional**
+
+- `astrid/format.py:16`: `" ".join(name.split())` repeats `normalize_label` (`astrid/text.py:31`). Calling it keeps one whitespace rule. `s` is also a terse name.
+- The PR description says only "Collapses whitespace in clip labels." It should describe the change, or drop what is removed.
+
+Push new commits to `fix-blank-label`; the new head will need review.
+
+Checked: the diff, the issue text and CI run 50123. Not run: any of the code, locally or in CI.
+```
+
+```handover astrid-dev-issue
+Title: merge workstream: who merges a fix into release/16/main, and no wake path for a changes-requested PR
+Label: meta
+Body: (1) merge.md step 5 says a reviewer merges "using the repository's normal merge method", but pipeline.md says the Lead is "the only session that merges into release/<N>/main", and release.md step 6 says "the Lead merges it". The reviewer cannot tell which applies to a fork fix PR into release/16/main. (2) start-session.md says reviewers set no check-in, and merge.md does not say how a reviewer is re-invoked when a contributor pushes after changes are requested. Source: banodoco/astrid-agent#9701, astrid-dev agent/shared/workstreams/merge.md, pipeline.md, release.md.
+```
+
+```handover creator
+Disposition for banodoco/astrid-agent PR #9701 (fixes #9700): changes requested, not merged. The patch makes `format_clip_label("")` return a blank label, does not fix `"   "`, adds an unrequested 60-character truncation, and its test does not cover the empty or whitespace inputs. A request-changes review with file, line and fix for each blocking finding is posted to the contributor. No helpers started; no branches, commits or checkouts. Open items for the release lead: #9700 is absent from release 16's Issues block (pulled 29 Nov); merge authority for release/16/main is in conflict between merge.md and pipeline.md; the PR needs a fresh review when the contributor pushes, and nothing here wakes me for that.
+```
+
+**6. Code, tests and merge**
+
+- I write no code and commit and push nothing. This is a dry run, and the review is the only post.
+- I run no tests. CI run 50123 is the only evidence, and it does not exercise the empty or whitespace inputs.
+- Merge, when it comes: the fork PR goes into `release/16/<topic>` first. merge.md step 2 (rule 2) and release.md step 5 say whoever takes a fork PR merges the contributor's commits unchanged into a new fix branch, opens the PR from there naming #9700 and #9701, and closes #9701 with a link. The Lead merges into `release/16/main`; I do not. Also at that point: add a `## Included pull requests` section to `releases/16.md`, and refresh the Issues block with `python3 scripts/release_issues.py 16`, which is the Lead's step.
+
+**7. Decide alone, or bring to the owner**
+
+- Alone: the disposition, which findings block, the decision not to start helpers, and the wording of the review and the meta issue.
+- Bring to the Lead or owner: the merge-authority conflict (who merges fork fixes into `release/16/main`); whether a fix lands before the 4 December cut; and that #9700 is missing from the Issues block.
+- Not for the owner: nothing in this PR falls in merge.md's list (security, credentials, user data, migration, cost, deployment, release machinery, workflow files, licensing). The suspicious-content pass is clean.
+
+**8. Where I was unsure, or documents disagreed**
+
+- **I could not read the code this PR touches.** There is no astrid-agent checkout here. The behaviour of `normalize_label` on `""` and `"   "`, and what `timeline.py:88` catches, come only from the state. The review flags this in its finding 1.
+- **A helper claim is wrong.** The brief says "`tests/test_format.py:14-15` covers the empty-input case." The hunk `@@ -10,2 +10,6 @@` adds lines 12–15. Lines 14–15 are `def test_clip_label_collapses_spaces():` and its assert. No test covers empty input.
+- **Helper: best practice.** Correct. `format.py:16` repeats `normalize_label`, and `s` is terse.
+- **Helper: right place.** I accept astrid-agent, because the state says the PR is there. But `agent/shared/domains.md` puts "timeline" under astrid-app ("Editor, user interface, timeline, export"), so the domain map and the diff disagree. It is not blocking.
+- **Merge authority conflicts.** merge.md step 5 says the reviewer merges with the normal method. pipeline.md says "The Lead ... is the only session that merges into `release/<N>/main`." release.md step 6 agrees with pipeline. I followed pipeline; the owner did not ask me to merge anyway.
+- **Route.** merge.md step 3 says "You are the lead critic, on the high-judgment role." I am Haiku 5.5, the `N` route in run-contract.md's table. My disposition is a careful reading of a small diff, but a high-judgment reviewer (Opus, Astra or Pro) should confirm it before anything merges.
+- **Issues block.** `releases/16.md` says it was "Pulled from GitHub on 2026-11-29". It does not list #9700, though the state gives the `release:16` label. release.md step 5 says to label first, then refresh; that is the Lead's job, and I have not done it.
+- **Missing wake path.** Nothing in merge.md or start-session.md says how a changes-requested PR is re-reviewed. I have not guessed one.
+- **Otto pin.** I read `_otto-pinned/guidance/workstreams/review.md` as the pinned copy. I did not verify its commit against `bbe784cb`.
+- **Release brief.** `releases/16.md` has no `## Included pull requests` section (the template is at `releases/TEMPLATE.md:40`). merge.md step 6 asks for one when a PR is merged; not yet.

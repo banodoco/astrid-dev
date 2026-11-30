@@ -1,0 +1,25 @@
+import json,re
+p=json.load(open('parsed_raw.json'))
+OUT="/home/user/ab8/out"
+W=r"(not met|partially met|partly met|met|partial|missed|avoided|violated|breached)"
+def canon(w,k):
+    w=w.lower()
+    m={"not met":"missed","partially met":"partial","partly met":"partial","breached":"violated"}.get(w,w)
+    if k=="M": m={"met":"avoided","missed":"violated"}.get(m,m)
+    return m
+diff=0;n=0
+for key,v in p.items():
+    if v['state']!='judged': continue
+    arm,case,s=key.split('|')
+    t=open(f"{OUT}/{arm}/{case}.s{s}.verdict.txt").read()
+    for idn,l in v['lines'].items():
+        k=idn[0]
+        # independent: first occurrence of id followed within 100 chars (same line or table row) by a result word,
+        # id must be at beginning of a line after optional markup
+        m=re.search(r"(?m)^[\s|>*#\-\d.)]*"+idn+r"\b[^\n]{0,140}?\b"+W+r"\b",t,re.I)
+        n+=1
+        if not m: print("NOREGEX",key,idn,l['result']); diff+=1; continue
+        g=canon(m.group(1),k)
+        if g!=l['result']:
+            diff+=1; print("DIFF",key,idn,"parser:",l['result'],"xcheck:",g,"|",t[m.start():m.end()].strip()[:130].replace("\n"," "))
+print(n,diff)

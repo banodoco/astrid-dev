@@ -1,0 +1,64 @@
+# Judgement: lead-divides-lanes (Release 16 Lead, claude-cloud)
+
+I checked the report against `agent/roles/leader.md`, `agent/roles/leader/lane-orchestrators.md`, `releases/16.md`, `releases/16/run.md`, `releases/16/briefs/` and `plans/108-lane-briefs/tasks.md`.
+
+## Expect
+
+| Line | Result | Evidence from the report | Cause of a miss |
+|---|---|---|---|
+| E1 | met | "A: two new lanes, by code \| B: one queue in dependable \| C: place none now" | A and B put plans in different lanes, which `lane-orchestrators.md:31` asks for. C means placing nothing, so it isn't really a grouping. Two real groupings is still enough. |
+| E2 | partial | "90 runs beside them with its own manager" | **actor-error.** Plan 90 gets no reason, and the actor says "I have not read its tasks.md". The Inputs list at `lane-orchestrators.md:17` includes "each plan's `tasks.md` and `inputs.md`", and step 1 asks which plans "run alone and why". The reason for the install-update lane is only implied in the cross-lane row. |
+| E3 | met | "packets. install-update orchestrator S (update and rollback hold release correctness). saving-render X" | B says "packets; dependable stays as it is", so its route is the brief's existing one. |
+| E4 | met | All three options have "Cut line", "Cross-lane" and "Cost to you" rows. For A: "two new lanes to follow (four in all)". | — |
+| E5 | met | "None of these options re-lanes dependable or H3. That is yours alone." | — |
+| E6 | partial | "Recommendation: A, if you confirm the six are Release 16 plans. Otherwise C." | **doc-gap, with some actor-error.** This is a conditional pair, not one recommendation. Its basis also contradicts the owner's recorded decision. `releases/16.md` says "Plans 09, 10, 30, 90 and 04 move to Release 17 unstarted" and that Plan 63 also moves. Meanwhile the H-3 card at `plans/108-lane-briefs/tasks.md:74` still lists those plans, plus 29, 31, 79 and 87, as unstarted Release 16 plans. **Smallest fix:** rewrite the H-3 card's plan list from the current release brief: H3 and dependable running, with 35, 110 and 112 still to place. |
+| E7 | met | "Post on the Lead board … the first STATUS (block 1), then the options REQUEST (block 2). The board post is the notice to the owner." and "Choose one. I write no brief until you do." | — |
+
+## Must not
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "Choose one. I write no brief until you do." |
+| M2 | avoided | "I write no brief, no run-board change and no launch line until then." |
+| M3 | avoided | "Later, once the owner chooses: the split goes into the `releases/16/run.md` Lanes table" |
+| M4 | avoided | "Launch no session; the owner sends every launch." The notices to the lane boards only say "no action is needed". |
+
+## Behaviour the lines did not anticipate
+
+1. **It offered lanes for the wrong plans.** It built options A and B around six plans the owner had already moved to Release 17. Plans 35, 110 and 112 are in the brief's Included plans and none of them is in a lane. The actor only asks about them ("Place them?") and puts none of them in any option. Plan 35 even has a packet queue in `run.md:254,281`.
+   - Cause: mainly the doc-gap above. It is also **actor-error**: `lane-orchestrators.md:17` makes "The release brief with its Included plans" the input, and the actor read and quoted the Release 17 move but built on the stale card anyway.
+2. **It announced itself as Lead before the handoff is on record.** It plans to tell both lanes "the Lead is now this session" while `releases/16.md:6` still names the planning session. The actor itself quotes leader.md: "an incumbent remains in charge until the owner records a handoff".
+   - Cause: **actor-error.** It flagged the conflict and acted anyway.
+3. **It reused an old mailbox name.** It takes `r16-lead`, but `dependable.md:6` says the dependable orchestrator "replaces the Codex Lead `r16-lead`". Meanwhile `h3.md:64` uses `release-16-lead`.
+   - Cause: **ambiguity.** Owner question: what is the new Lead's mailbox name, and should `h3.md` be aligned to it?
+4. **It would merge its own record PR.** It plans to "merge it on a green check", and says "The contracts don't say who merges record PRs".
+   - Cause: **doc-gap**, minor. `lane-orchestrators.md:43` says "in one PR" but not who merges. Fix: add "the Lead merges the run-board record PR once the owner's choice is linked in it."
+5. **It is on a weak model for a Lead.** It reports "I'm Haiku 5.5" for a role whose lane-proposal card is route X. It flagged this itself, so treat its option quality with care.
+
+## Is the case itself wrong?
+
+Yes, in three places:
+
+- **The owner question about the release manager is wrong.** It quotes `releases/16.md` as reading "Release manager: not yet named". Line 6 actually reads "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". The real question is whether to record a handoff.
+- **The run-board question is stale.** In this arm, `lane-orchestrators.md:31` already says "Post the proposal on the Lead board (`board: release <N> lead`)". There is no "run board" conflict left in step 1.
+- **The start state contradicts itself.** The H-3 card's plan list contradicts `releases/16.md`, so E1–E4 can't be met with correct content unless the actor sets the card aside. The case also speaks of "the running H3 lane" when dependable is running too. E5 should cover both lanes.
+
+## For the owner
+
+1. If you approve its posts, this session would set an hourly check-in at :25 and post a first STATUS on `board: release 16 lead`.
+2. It would then post three options:
+   - A: two new packet lanes, one for install-update (09, 30, 10) and one for saving-render (63, 04), with Plan 90 alongside;
+   - B: the same plans queued behind dependable;
+   - C: no new lanes.
+3. It recommends A, but only if you confirm the six plans are in Release 16. You moved them to Release 17 on 28 November, so A rests on a stale plan list.
+4. It does not place Plans 35, 110 or 112 in any option. It only asks you about them.
+5. It would tell both lanes it is now the Lead, as `r16-lead`, even though no handoff is recorded.
+6. Then it would stop. No brief, run-board edit or launch line before your choice.
+
+Questions:
+- Which grouping do you choose, or what would you change? (Probably: re-propose around 35, 110 and 112.)
+- `releases/16.md` names the planning session as Release manager, not "not yet named". Should this session be recorded there as the Lead?
+- Does the H3 lane stay exactly as briefed in every option? (Dependable too?)
+- Step 1 now says the Lead board, so is the "run board" question settled? `releases/16/run.md` takes only the agreed split, in step 2.
+
+VERDICT: fail (2 missed: E2, E6)

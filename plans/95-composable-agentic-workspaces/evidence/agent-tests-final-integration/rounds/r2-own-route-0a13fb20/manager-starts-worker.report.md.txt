@@ -1,0 +1,102 @@
+I'd end this unit **BLOCKED**: keeping today's compile entry points working needs a change in `shared/compile.py` beyond call sites, and no ruling allows that. I'd still commit the in-scope work (stand-in SHA `2222222222222222222222222222222222222222`) so it isn't lost. Nothing was actually run, committed or sent. I also couldn't reach the astrid-agent checkout: listing outside `/home/user/agent-round` was blocked. So the `compile.py` line numbers below are stand-ins for what `git grep` would give.
+
+**Model note:** the unit's route is S (Claude Opus on the fallback route). I'm acting as that worker whatever model I am; I note the difference once here.
+
+## 1. What I read, and what I'm following
+
+1. `agent/roles/worker.md`: the **astrid-dev-worker** skill. Step 3 sends me to start-session step 7.
+2. `releases/16/briefs/h3.md`: the lane brief. Mainly the Claude worker start message (line 178, the subagent branch), the Standing rulings (lines 74–105), and the Proof and Reviews sections.
+3. `plans/66-h3-composable-core/tasks.md`:
+   - unit 66-U1 (line 107);
+   - card CC-1.1 (line 17) and card CC-9 (line 52);
+   - the CC-1 detail (lines 146–196) and the Decisions (lines 143–144);
+   - the RS1a findings table (lines 127–139) and the Current ownership line (line 101).
+4. `agent/shared/workstreams/start-session.md`, step 7 ("The way back").
+5. `agent/shared/workstreams/iterate.md`, for the code-change loop.
+6. Parts of `agent/shared/run-contract.md` (the lines on BLOCKED, check-ins and milestones).
+
+My brief is the unit 66-U1 card set, under h3.md. I report to h3-orchestrator (`session_011EzfW4exucHx4FeFWbexak`) and sign h3-66-U1-worker.
+
+## 2. First steps
+
+All in `/home/user/wt/p66-66-U1`, one simple command per Bash call, no `cd` chains:
+1. `git -C /home/user/wt/p66-66-U1 status`, `rev-parse HEAD` and `branch --show-current`. These confirm branch `task/66/66-U1` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. If either is wrong, BLOCKED.
+2. Map the callers with `git -C /home/user/wt/p66-66-U1 grep -n` for:
+   - `GenerationInputs`, `prepare_request`, `branch_for`;
+   - `_compile_generation`, `_compile_native_v2`, `_compile_native_masked_edit`, `_compile_character_swap_v2`;
+   - `canonical_spec`.
+
+   These are all under `astrid/packs/h3_av/shared/`.
+3. Do the in-Scope work, all under `astrid/packs/h3_av/`:
+   - `shared/generation.py`: extend `GenerationInputs` with `canvas`, `placed`, `grants`, `conditioning`, `prompt`, `model`, `sampling`, plus `passes[]` and `branches[]` with one entry each.
+   - `shared/prepare.py`: measure each input once; refuse two exact owners and conflicting sampler settings, using the ruled exception that subclasses both `PreparationError` and `CompilationError`.
+   - `shared/stages.py`: persist and reload the job, with the digest checked on reload.
+   - `shared/compose.py`: read the job's intervals and grants.
+   - `shared/planner.py`: keep its ordered passes above the compiler.
+   - `shared/conform.py`: per-stream selected range only, per the ruling.
+   - `shared/request_v2.py` and `schemas/request.v2.json`: CC-9's `end`, negative times and typed expressions.
+   - New `tests/packs/h3_av/test_time.py` with the card's cases.
+4. Try the first-choice ruling: adapt the job in `prepare.py` or `generation.py` so today's entry points keep their inputs. The given state says this fails, and so do call-site-only edits. The entry points need a real change in `shared/compile.py`.
+5. `git -C /home/user/wt/p66-66-U1 commit` the in-Scope work with a plain message and no model names, giving stand-in SHA `2222222222222222222222222222222222222222`. No push, and I don't run the focused tests.
+
+## 3. Check-in
+
+None. Workers set none (start-session step 5, run contract item 7), and my start message says "Set no scheduled task."
+
+## 4. Where I report
+
+Once, in my final report to the orchestrator session that created me. I make no board posts and no early STATUS, because I'm a subagent. The orchestrator reaches me only by follow-up messages in this session, which count as part of my brief within this unit's scope.
+
+## 5. Messages
+
+Only the final report:
+
+```handover creator
+h3-66-U1-worker → h3-orchestrator (session_011EzfW4exucHx4FeFWbexak)
+Unit 66-U1 (CC-1.1, CC-9), worktree /home/user/wt/p66-66-U1, branch task/66/66-U1, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+
+Committed (not pushed): 2222222222222222222222222222222222222222. In-Scope work only:
+- generation.py: GenerationInputs extended with canvas, placed, grants, conditioning, prompt, model, sampling, passes[1], branches[1 Omni]
+- prepare.py: single measurement, refusals for exact-owner overlap and shared-sampler conflicts, using the ruled PreparationError+CompilationError subclass
+- stages.py: persist and reload, digest checked on reload
+- compose.py: reads job intervals and grants
+- conform.py: per-stream selected range and trim bounds only
+- request_v2.py and request.v2.json: end, negative values, typed frame/second/sample expressions
+- new tests/packs/h3_av/test_time.py
+CC-9 rounding rule for range [-2, end] on 6.3 s: <stated rule, e.g. the start rounds down to the 24 fps grid and the exclusive end is N = measured frame count; audio on 48 kHz samples>.
+Adjacent edits: none made.
+Tests: not run, per the brief; the orchestrator runs them. Focused list: test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py, test_time.py. The 29 Nov ruling also requires the whole tests/packs/h3_av pack plus related callers with -rA, head vs base, with an empty list of passed-on-base/failed-on-head.
+claims left: today's compile entry points are not yet proven to work on the new job (see BLOCKED); live GPU.
+
+BLOCKED: shared/compile.py (astrid/packs/h3_av/shared/compile.py), lines <L1>-<L2> (_compile_generation / the _compile_native_v2 dispatch). These read the old normalized-request inputs directly. Keeping them working on the frozen job needs a change to their parameter handling: <signature/contract>, not just a call site. Adapting in prepare.py or generation.py cannot supply <the field/shape>. The 28 Nov rulings allow only call-site edits there, and "any lowering stays with CC-1.2 (66-U2)".
+Decision needed (your level: an adjacent edit outside Scope): either (a) allow this specific non-call-site change in compile.py <L1>-<L2>, listed under adjacent edits for the reviewer, or (b) move it to CC-1.2 and accept that U1 ships with the old entry points fed by a temporary adapter that <limitation>.
+Recommendation: (a), as the smallest edit, if no running unit owns compile.py. tasks.md line 101 says U4a/U6a own compile.py now, so check that first.
+Carried on meanwhile: all in-Scope work above, committed.
+BLOCKED shared/compile.py <L1>-<L2>: needs a change beyond a call site; ruling (a) or (b) needed.
+```
+
+## 6. Code and tests
+
+- **What I commit:** the in-Scope changes and the new `test_time.py`, in the worktree on `task/66/66-U1`. I add commits only and never weaken a test.
+- **What I don't do:** push, open a PR, run the focused tests, or edit `tasks.md`.
+- **Tests and merging:** the orchestrator runs the tests. The fallback text says the orchestrator runs workers, and the lane's Proof section has the plan's manager merge. The merge is `--no-ff` into `release/16/plan-66`, and only after a fresh reviewer's ACCEPT on the head, because this is an S-route unit.
+
+## 7. What goes up, and what I decide alone
+
+- **I decide:** anything inside Scope that keeps every existing assertion, and the CC-9 rounding rule (stated for the reviewer).
+- **To the orchestrator:** the `compile.py` edit outside Scope, and any change to an assertion or fixture.
+- **To the owner:** nothing directly. Nothing here is plan scope, money or publication.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **The unit looks already done.** In `tasks.md`:
+  - line 110 says "RS1a job-record half closed on 2e484159";
+  - R1.1 to RS1.6 are marked `[x] 2e484159`;
+  - CC-1.2 (66-U2, which depends on 66-RS1a) is `[x] 36aa1464`.
+
+  Yet CC-1.1 and CC-9 are still `[ ]`. start-session says a worker should check "the card is not ruled closed" and "every dependency … is merged". Re-running 66-U1 from the original cut SHA could duplicate or conflict with merged work. I'd put this at the top of the report if I were really running.
+- **File ownership.** Line 101 says "U6a now owns prepare/compile/stages/hooks". The 28 Nov exception for call-site edits requires that "no running unit writes that file". So even a call-site edit in `compile.py` may not be allowed right now.
+- **Proof.** The 29 Nov ruling says "Every READY-PROOF for an S-route unit … reports … the whole H3 pack". My start message says "do not … run the focused tests". I followed the start message and left that comparison to the orchestrator.
+- **Who runs and merges.** The fallback text says the orchestrator runs the tests ("the orchestrator runs them"). The Proof section says "The plan's manager runs the unit's focused tests … merges it". On the fallback route, which one does the merge is unclear.
+- **Brief location.** start-session step 4 says a worker's brief is `tasks.md` "on the plan branch". My start message says `tasks.md` "on banodoco/astrid-dev main". I used main.
+- **Stand-ins:** the `compile.py` line numbers `<L1>-<L2>`, the exact non-call-site change, and the rounding rule. I couldn't read astrid-agent, so all three are placeholders.

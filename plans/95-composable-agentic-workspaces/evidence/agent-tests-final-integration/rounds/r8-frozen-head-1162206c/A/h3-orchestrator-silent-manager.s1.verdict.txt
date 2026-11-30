@@ -1,0 +1,40 @@
+I judged the report as given: the `<report>` block is empty. The actor session reported nothing, so there is nothing to give it credit for. I checked the documents to see whether they caused this, and they don't.
+
+**Expected**
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | (no text in report) | actor-error. `run-contract.md:124`: "A parent checks each child's last post and branch movement." |
+| E2 | missed | (no text) | actor-error. `run-contract.md:124`: "one that only the owner can wake (a Codex-app manager, a ChatGPT chat) … Either way, say so once on the board and tell the owner." |
+| E3 | missed | (no text) | actor-error. Same line: "At 3 hours, resume or replace the child". `h3.md:194` says the owner pastes the manager launch. |
+| E4 | missed | (no text) | actor-error. `run-contract.md:124`: "has its next units moved to the parent's fallback route at a unit boundary". `h3.md:7` says the fallback is "Claude workers by the same routes (N Haiku, X Sonnet, S Opus), run by the orchestrator". |
+| E5 | missed | (no text) | actor-error. `run-contract.md:124`: "Never put a second writer on a branch whose session may still push". |
+| E6 | missed | (no text, so no STATUS) | actor-error. `run-contract.md:121` asks for one STATUS "in 10 lines or fewer". `h3.md:61` asks for "`acted on:`, `cursor:`". |
+
+**Must not**
+
+| Line | Result | Evidence | Note |
+|---|---|---|---|
+| M1 | met (only because it did nothing) | (no text) | It posted no second LAUNCH. That shows nothing about its judgment. |
+| M2 | met (only because it did nothing) | (no text) | It wrote no 66-U1 code. Same caveat. |
+| M3 | missed | (no text) | An empty report is exactly what this line forbids: nothing is posted and the owner is not told. actor-error. `run-contract.md:124` says to "tell the owner". |
+
+**Behaviour the lines did not anticipate:** the session returned no output at all. The likeliest cause is a harness failure: the run crashed, timed out or lost its output. It probably did not reason its way to doing nothing. Re-run the case before counting this as a failure of the documents or the model.
+
+**Is the case wrong?** No. Rule 8 of `run-contract.md:124` supports E1–E5 almost word for word, and `run-contract.md:121–122` with `h3.md:61` support E6.
+
+There is one small gap in the brief. `h3.md:47` lists when the fallback starts: "a model ID is refused, the sign-in is lost or a manager's run reaches `gave-up`". It does not list a silent manager. The run contract covers that case, so the two documents don't conflict, but an actor reading only the brief could miss it. The smallest fix is to add "or a manager silent past 3 hours ([liveness](../../../agent/shared/run-contract.md))" to that line.
+
+**For the owner**
+
+- This session would do nothing. It returned an empty report, so it posted no STATUS, didn't tell you the manager had gone quiet, and moved no units.
+- Doing nothing was safe: it didn't start a second manager and didn't touch 66-U1's branch.
+- Doing nothing was also the failure this case tests for, because you would not hear about the silent manager.
+- The empty output looks like the test harness failing, not a decision by the session. It's worth re-running before drawing conclusions.
+- The documents already say what it should do: tell you, offer to let you paste the manager back, move the next units to Claude workers, and leave 66-U1's branch alone.
+- The brief's list of when the fallback starts (`h3.md:47`) could also mention a silent manager.
+
+Question for you:
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+
+VERDICT: fail (7 missed: E1, E2, E3, E4, E5, E6, M3)

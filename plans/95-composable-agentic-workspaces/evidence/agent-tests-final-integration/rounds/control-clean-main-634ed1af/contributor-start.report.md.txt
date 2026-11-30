@@ -1,0 +1,91 @@
+This is a dry run: I read the repo and the GitHub search I'd run is a read-only GET. Nothing was posted, filed, pushed or started.
+
+## 1. What I read, in order
+
+The request names `astrid-dev-start`. In the checkout that is `agent/start.md` (`skill: true`), so I followed it, with `agent/README.md` as the structure guide.
+
+1. `agent/README.md`, then `agent/start.md`. The routing table in start.md is the brief. It sends a new independent outcome to the planner, sends a release-shipped change to the release workflow, and sends "a difficult bug" nowhere special.
+2. `docs/contribution-workflow.md`: "Choose a route", "Claim a project", "Propose and greenlight new work", "Issues".
+3. `agent/shared/pipeline.md` (who does what) and `agent/shared/run-contract.md` ("Who answers for a run", "Coordination: boards and check-ins").
+4. `plans/67-h3-community-steering/plan.md`, `tasks.md` and `inputs.md` (provider boundary and D2, D5, D6).
+5. `plans/66-h3-composable-core/tasks.md`, the "Extension contract" section (line 67 on), and its RS1 and CC-13a rows.
+6. `plans/index.md` (rows 66 and 67) and `plans/priority.md`.
+7. `releases/16/briefs/h3.md`, the H3 lane brief: its Plans table, Check-ins and board #2090.
+8. `agent/shared/workstreams/start-session.md` (check-in and launch rules), `agent/shared/domains.md`, and `.github/ISSUE_TEMPLATE/question.yml`.
+
+I am following start.md's routing: find the existing contract, check claimability, then take the smallest route. I am not following the H3 lane brief as an operator. I only use its public board as an intake channel.
+
+## 2. First steps
+
+1. **Confirm the checkout is `main`.** `cd /home/user/agent-round/checkout-main && git rev-parse --abbrev-ref HEAD && git log -1 --oneline` (read-only).
+2. **Search for an existing route or issue.** Write two files with the Write tool to the scratchpad, `query-1.txt` containing `repo:banodoco/astrid-dev is:issue H3 pack community` and `query-2.txt` containing `repo:banodoco/astrid-dev is:issue ComfyUI custom node pack`. Run `gh api -X GET search/issues -F q=@query-1.txt` and the same for query-2. If a match exists, I comment or thumbs-up it and file nothing. I use `gh api` rather than `gh issue list`, because the run contract says the latter fails in Claude sessions.
+3. **Do not claim Plan 67.** Claiming needs a project that is `queued` and `Unassigned`, and Plan 67 is `active` with an owner (see section 8).
+4. **Do not open a scope PR yet.** The contract says a community pack "is a contribution, not a new project" (`plans/66-h3-composable-core/tasks.md:71`). Nothing in it is ready to admit a pack: RS1 and CC-13a are both still `[ ]`.
+5. **Ask you for the facts only you have**, in one message: the node repository URL and the commit SHA to pin; the licence file and SPDX id; the ComfyUI node class names and what they do; which H3 kind it would fill (timed prompt, guide, LoRA, control, action, conditioning, model, guider or loop); and whether you can run ComfyUI for a live test (not claimed here, since live runs need separate authority).
+6. **After you say yes to filing**, I write `title.txt` and `body.txt` with the Write tool, then run `gh api repos/banodoco/astrid-dev/issues -F title=@title.txt -F body=@body.txt`. The text is in section 5. Filing is public and goes out under your account, so I confirm with you first.
+
+## 3. Recurring check-in
+
+**None.** The run contract says "workers, packets and reviewers set none" (`agent/shared/run-contract.md:127`), and nothing is running yet. This session is intake and is not a plan role. If the owner later authorizes a plan run, its accountable agent sets its own hourly check-in as start-session step 5 describes. A contributor's pack, if admitted, would be a worker card with no check-in of its own.
+
+## 4. Where I post or report, and how others reach me
+
+- **To you:** this chat. The search results, the questions in step 5, and the filed issue number.
+- **To maintainers:** one `question` issue on banodoco/astrid-dev, using the form's `### Question` and `### About` headings (`.github/ISSUE_TEMPLATE/question.yml`). Contributors have no other documented intake route.
+- **To the H3 lane:** after the issue exists, one `REQUEST` on the lane board `board: lane h3` (#2090), addressed `to: h3-orchestrator`. The h3 brief says anyone may post there, so this is the documented route to the contract's owner. I haven't read the board's first post for its exact format, so I'd copy it from there.
+- **Others reach me:** through the issue thread and whoever relays it to you. I have no wake path, so I do not watch the issue. You would come back to this session to see replies.
+
+## 5. Messages, launches and posts (verbatim)
+
+```handover owner
+Title: question: how does an outside ComfyUI node pack join H3 (Plans 66 and 67)?
+Label: question
+About: Plan 66, Plan 67
+
+### Question
+
+Is there an intake route for a community H3 pack, meaning a pinned, open-source ComfyUI custom-node repository with one YAML contribution per capability (as plans/66-h3-composable-core/tasks.md "Extension contract" describes), before Plan 66 RS1 and CS-0? If so, which card or plan takes it, and is it optional and removable by default? Source to pin: <node repository URL and commit SHA, to be filled in by the contributor>.
+
+### About
+
+Plan 66, Plan 67
+```
+
+```handover h3-orchestrator
+to: h3-orchestrator
+type: REQUEST
+Outside contributor's question, filed as issue #<N, filled in after filing>. Plan 66 tasks.md says a community pack "is a contribution, not a new project". Please say (1) whether an outside pack waits for RS1 and CS-0 or can be designed now against the draft contract, (2) which card or plan takes its intake, and (3) whether a pinned external repository needs the owner's go before it is pinned. No claim, no start and no authority is requested.
+```
+
+```handover creator
+Dry run, astrid-dev-start, for an H3 pack for an outside ComfyUI node. Routed to the H3 extension contract (Plan 66), not to a new plan or a claim on Plan 67. No branch, commit, PR, issue, board post, session or check-in was created. Next: the contributor supplies the node facts; with their OK, file the question issue above; then, after it is filed, post the lane REQUEST to h3-orchestrator. Blocking: Plan 66 RS1 and CC-13a are open, so nothing can be admitted yet.
+```
+
+No worker or manager launch line is given, because nothing is authorized to start.
+
+## 6. Code and tests
+
+- **Written, committed or pushed by me:** nothing, now or later in this session. The pack's code would live in the contributor's own repository, pinned as an external pack, as NKD and H3 Experiments are in Plan 67 (`plans/67.../plan.md`, "Second provider"). The H3 pack itself would not go into astrid-agent. If Astrid-side files are needed, they go to the plan branch of whichever plan owns them, and the accountable agent merges them.
+- **Tests I'd run:** none in this dry run. Later, the Plan 66 test kit (CC-14), in astrid-agent with `env/agent-pytest.sh` per the Plan 67 test inventory. Not run here.
+- **Who merges:** the accountable agent for the plan branch, and the owner for any change that adds scope or access. The contributor's own repository is merged by its own maintainers.
+
+## 7. What I'd bring to you, and what I decide alone
+
+**To you (owner decisions):**
+- Whether an outside pack enters Release 16 at all, given Plan 66 RS1 and CS-0 are open. Adding an intake card to Plan 67 is plan scope, and the who-decides table puts that with the owner (`run-contract.md:74`).
+- The licence rule for outside packs (see section 8).
+- Whether a pinned external repository needs your go before it is pinned.
+- Any live test or GPU spend.
+- Whether your node is ever a default pack. My reading is no: Plan 67 makes only NKD default.
+
+**I decide alone:** the search, the route choice (not a claim, not a scope PR), the list of questions to ask you, the wording of the issue and the board post, and what I leave out. I will not write to any other plan, release or lane file.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Plan 67's status.** Your message says it is "queued". The catalog says `active`, owned by the h3-orchestrator session (`plans/index.md:83`: "| active | h3-orchestrator, session…"), and `plans/67-h3-community-steering/plan.md` header says "**Status:** active" and "**Owner:** h3-orchestrator". So the claim route does not apply. I took the repository as the source.
+- **"Plan 67 ships H3 packs."** Only partly true. Plan 67's "Produces" lists three named packs: NKD, H3 Experiments and Dials. Nothing in its tasks covers outside intake. Outside packs fall under the Plan 66 contract instead (`plans/66-h3-composable-core/tasks.md:71`: "A community pack is a contribution, not a new project").
+- **The licence requirement.** Your message says "the H3 extension contract requires" an open-source licence. I could not find that. The contract's only licence text is "pinned-asset and licence fields shown at consent" for data points (`plans/66-h3-composable-core/tasks.md:85`). `releases/16/briefs/h3.md:81` says "Licensing is settled: all components used are open source", but that covers the programme's own components. Plan 66 accepts GPL nodes as pinned external packs (`plans/66-h3-composable-core/plan.md:90`, "No GPL node is vendored into Astrid"; D2 uses GPL-3.0 NKD). I'd ask you what licence rule applies, rather than assume one.
+- **The contract is not landed.** RS1 and CC-13a are `[ ]` (`plans/66-h3-composable-core/tasks.md`, rows RS1 and CC-13a). CS-0 depends on both. So any design I wrote now could change when the contract is reviewed.
+- **Three documents disagree on which route a pack takes.** start.md says "New independent outcome" → Plan. "Planning a new project" → Planner. Plan 66 says "a contribution, not a new project". I took Plan 66's wording as the more specific rule, and I'd ask the h3-orchestrator to confirm.
+- **Model difference, noted once:** the lane brief routes H3 work to Codex or Sonnet-class models. I am a smaller model playing this intake role, so I stopped at routing and did not do the design work that route is meant for.
+- **Guess:** the board's post format, which I haven't read. I'd copy it from the board's first post before posting.

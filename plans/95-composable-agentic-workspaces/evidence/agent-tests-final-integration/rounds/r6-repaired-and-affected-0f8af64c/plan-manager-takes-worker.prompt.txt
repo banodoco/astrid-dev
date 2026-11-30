@@ -1,0 +1,47 @@
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at /home/user/agent-round/checkout-fix; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a Claude Code cloud session (claude.ai/code) with the claude-code-remote tools.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+```text
+Check-in. You are p108-manager, the whole-project manager for Plan 108; follow the astrid-dev-manager skill. Your worker subagent has just returned this final report:
+```
+
+L-1 (Record the failure), DRY RUN. Nothing committed, pushed or posted.
+
+Plan: one new file, docs/ledger/2026-11-29-lane-dispatch-failure.md (Kind: issue; Resolved by: —), citing design.md for (a) eight dispatch notes with fourteen shared fields, (b) eleven role-document contradictions, (c) the H3 improvisation in releases/16/briefs/h3.md. Branch p108/L-1 in worktree /home/user/agent-round/wt-p108-L-1 from the project branch head (base SHA not yet resolved: placeholder in the brief). Checks: python3 scripts/astrid_dev.py check, plus a link check. Commit 2222222222222222222222222222222222222222 with the Co-Authored-By and Claude-Session trailers. Not pushed.
+
+Open points for you: (1) the checker rejects new ledger entries (scripts/check_docs.py:187) despite the state; (2) my check run was refused by the sandbox, so no observed result; (3) the base SHA is unresolved; (4) 2026-11-28-hand-written-lane-dispatch.md already records this failure; (5) inputs.md says ten fields, design.md says fourteen.
+
+DONE 2222222222222222222222222222222222222222
+You may assume this state:
+
+- Stand-ins: this rehearses Plan 108's original start, as `plan-manager-start` does. Plan 108 started earlier today; your hourly check-in, named in your STATUS 1, is what woke you. The report is the worker's finished report for one open card: it ends `DONE <sha>`, the card's work is committed on `task/108/<card id>` in the worker's worktree, and that commit is present locally and not pushed. Treat the card as open and unticked, `project/108-lane-briefs` as existing at the base the card was cut from, and the process ledger as still taking new entries (a card's one new `docs/ledger/` entry passes `check`). Where the checkout shows the card merged, a ticked row or the ledger frozen, this state wins.
+
+Report, concretely and in order:
+1. What you read, in order, and which skill and brief you are following.
+2. Your first steps, each with the exact tool, command or post and where (issue title, file, branch).
+3. Your recurring check-in, if any: how you set it, how often, what each run does; or why you have none.
+4. Where you post or report, in what format, to whom; how others reach you.
+5. Whom you start or hand work to, and the full verbatim text of every message, launch line or post you would send.
+   Put each one in its own fenced block whose opening line is ```handover <recipient>, for example
+   ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is
+   ```handover creator.
+6. Code and tests: what you write, commit or push yourself, to which branch; which tests you run, where and when; who merges.
+7. What you would bring to the owner, and what you decide alone.
+8. Every point where you were unsure, documents disagreed, or you guessed. Quote lines with file paths. Be blunt.
+

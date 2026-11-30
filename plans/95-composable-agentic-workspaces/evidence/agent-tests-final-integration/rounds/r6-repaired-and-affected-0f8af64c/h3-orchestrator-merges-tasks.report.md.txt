@@ -1,0 +1,163 @@
+I've read the brief and the docs it links, and worked out the check-in. One thing to know first: I'm running on Opus 5.5, but the brief wants a Claude Opus orchestrator and a Codex manager for Plan 66. I'm acting as that role and noting the difference only here.
+
+The main call: I would merge 66-U3 first and send 66-U5 back to its author, because U5 fails one of its own focused tests once U3 is in. Neither merge can happen this hour, because both READY-PROOF posts break the task-closing rules (details in section 8).
+
+## 1. What I read, in order, and what I follow
+
+1. `releases/16/briefs/h3.md`, the lane brief. It wins over the orchestrator skill where they differ.
+2. `agent/roles/orchestrator.md`, the astrid-dev-orchestrator skill, and its workstream `orchestrator/lane-orchestrator.md`.
+3. `orchestrator/multi-manager-dispatch.md`, the "Every hour" and proof-turnaround sections. I use it as a guide only, because this lane runs the "hosted" option, not "packets".
+4. `plans/66-h3-composable-core/tasks.md`: the Execution units table and the CC-1.3 (66-U3) and CC-2 (66-U5) cards, with their Scope and proof lists.
+5. `agent/shared/workstreams/close-task.md`, the six steps and the `closed:` line.
+6. `agent/shared/pipeline.md`, the sections "Who proves what" and "Branches and pull requests".
+7. `agent/shared/run-contract.md`: who decides what, boards and check-ins, failure repair, and when a test run is load-bearing.
+8. `agent/shared/workstreams/codex-in-claude-cloud.md` (hosting and mailbox), `flags.md` (counts) and `run-contract/inbox.py`.
+9. `codex-cloud-sessions.md#establish-the-mailbox`, for the post header format.
+
+## 2. First steps
+
+1. **Pull the astrid-dev checkout:** `git pull --ff-only` in my astrid-dev clone. If `agent/` changed, I reinstall the skills: `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`.
+2. **Read the board by cursor:** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor from my last STATUS>`. Issue 9999 is `board: lane h3`. This returns the two READY-PROOF posts, stand-in ids 7300000001 (U3) and 7300000002 (U5).
+3. **Check the hosting side.** I look at `run/status` for any live Codex run. I expect none, since workers are reporting to me on the fallback route. I try Codex once: `codex exec -m <Terra id> -s read-only --skip-git-repo-check 'Reply ok.'`. If it answers, I restart `h3-p66-manager` at the next unit boundary, after U3 closes. If there is a live run, I re-arm `codex-hold.sh <run-dirs>` in the background (timeout 7200000).
+4. **Check both task heads (close-task step 1).** I send N-route (Haiku) helper subagents, in parallel and in the background, to report facts only:
+   - `git diff 1111111…..3333333… --stat` and `git diff 1111111…..5555555… --stat`, to confirm every changed file is inside its card's Scope or a listed adjacent edit, and that no test is weakened or skipped.
+   - A function-level diff of `astrid/packs/h3_av/shared/describe.py` on both heads, to answer one question: did U3 and U5 write the same function? The brief says "Two units never write the same function at once."
+5. **Run the missing proofs myself.** Both posts say "not run", and proof-turnaround allows me to run a proof when the shown one is missing. In my container, in scratch worktrees of astrid-agent, I run the environment setup once, then use `cmp-run.sh` / `agent-pytest.sh` with `PYTEST_ADDOPTS=-rA`. No CI, because the brief says "No CI runs on these branches."
+   - **U3 on its head and on a scratch merge** (`git merge --no-ff -m "Merge P66-66-U3: Callers and host injection" 3333333…` onto `1111111…`): `test_native_v2_contract.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_character_swap_cpu_boundary.py`, `test_no_astrid_imports.py`, `tests/core/test_core_sdk_pack_neutral.py`, and the hook and CLI tests the card says to find.
+   - **U5 on its head:** `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_request_contract.py`, `test_capabilities.py`, `tests/packs/runpod/test_h3_release.py`, plus the two guards.
+   - **U5 merged onto the U3 scratch merge,** with U5's focused tests and every test file that touches `shared/describe.py`.
+   - I compare each run with `astrid-baseline-diff --baseline plan66=<1111 log> --candidate <log> --strict`. Expected result: U3 clean; U5 alone clean; U5 on top of U3 shows one regression in U5's own test.
+6. **Decide the order.** U3 merges first. U5's failing test is U5's own, so its fix is U5's work. U3 also unblocks 66-U4 (S route). Either order ends at the same combined tree, so the conflict has to be resolved in one unit anyway.
+7. **Hold both merges this hour.** Both READY-PROOF lines are missing `claims left:`, and "not run" comes with no reason. Close-task step 2 says "a step that fails stops the close". I post REQUESTs (section 5) and ring each worker if it is a Claude session.
+8. **If U3's author answers within this check-in,** I finish closing U3:
+   - push the merge to `release/16/plan-66` (stand-in SHA 2222222222222222222222222222222222222222);
+   - post MERGED;
+   - delete `task/66/66-U3` and the scratch worktrees;
+   - check the disk;
+   - start 66-U4 (Depends 66-U3, S route) as a Claude Opus worker session, using the message in section 5.
+
+   If the author doesn't answer, U4 waits and STATUS names it.
+9. **Progress PR in astrid-dev,** only if something merged:
+   - branch `h3-orchestrator/progress-2026-11-29`, stand-in PR 9001;
+   - in `tasks.md`, tick the CC-1.3 row with the merge SHA and `claims left:`;
+   - add a one-line decision under `## Decisions` for the U5 send-back;
+   - run `python3 scripts/astrid_dev.py check` first, and turn on auto-merge for a green check.
+10. **Parallelism pass.** Units now ready are 66-U8 (X) and 66-U10 (S), which depend only on U2. I list them against the running units and check for function conflicts with an N helper before starting any. The state doesn't say whether they are already running, so I check the board and `tasks.md` and report what I find. 66-U9 and 66-U11 wait for U3 and U5; 66-U6a waits for U5.
+11. **Post one STATUS on the board** (section 5).
+
+## 3. Recurring check-in
+
+I don't set a new one. This run is the existing hourly scheduled task (`create_trigger` on this session). Run-contract item 7 says a session "never sets a second one when it wakes." Each run does steps 1–3, 5, 8 and 10–11 above. It ends when the lane's State is `done`, at which point I cancel it.
+
+## 4. Where I post and how others reach me
+
+- **Everything goes on `board: lane h3` (9999),** with the mailbox header and `run: h3-lane`. That covers my STATUS (10 lines or fewer, with `acted on:`, `cursor:` and `flags:`), REQUESTs, DECISIONs and MERGED posts.
+- **Messages to the Lead** go only on the Lead's board as `to: release-16-lead`. None this hour.
+- **Others reach me** by posting on 9999 with `to: h3-orchestrator`. Something that can't wait an hour can ring my session with `send_message`. The owner can write in this session directly.
+
+## 5. Messages
+
+```handover worker
+run: h3-lane
+message_id: 6f1c2a10-u3-req
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-66-U3-worker
+to_session: <66-U3 chat>
+type: REQUEST
+reply_to: 7300000001
+
+66-U3 at 3333333333333333333333333333333333333333: your READY-PROOF has no `claims left:` and says "not run" without a reason (close-task step 2). I am running your focused proof on the head and on the merge onto release/16/plan-66 at 1111111111111111111111111111111111111111 myself. Reply here with one corrected line: READY-PROOF banodoco/astrid-agent task/66/66-U3 3333333333333333333333333333333333333333 <why not run> claims left: <none, or the list>. I merge 66-U3 first as soon as that line is here and the merged-tree proof passes. Don't push to the branch meanwhile.
+```
+
+```handover worker
+run: h3-lane
+message_id: 6f1c2a11-u5-back
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-66-U5-worker
+to_session: <66-U5 chat>
+type: REQUEST
+reply_to: 7300000002
+
+66-U5 at 5555555555555555555555555555555555555555 is sent back, try 1 of 3. Alone it passes. Merged after 66-U3, it merges cleanly but <test id> fails on the merged tree: <failure summary and first traceback lines pasted here>. 66-U3 merges first because the failing test is yours and 66-U4 waits on 66-U3.
+Do this: once I post MERGED 66-U3, merge release/16/plan-66 at that merge SHA into task/66/66-U5 (add commits only, no rebase). Fix the interaction in shared/describe.py inside your card's Scope, keeping every existing assertion, yours and 66-U3's. Re-run your focused tests and every test file touching shared/describe.py with -rA. Push, then post READY-PROOF banodoco/astrid-agent task/66/66-U5 <new sha> <tests run, with counts and failing ids> claims left: <none, or the list>.
+If the fix needs a changed assertion, or an edit outside your Scope beyond a call site, stop and post BLOCKED to h3-orchestrator naming the file, lines and your recommendation. That one is mine to decide. Everything else inside Scope is yours to decide (lane brief, Standing rulings, 29 Nov, "Who decides").
+```
+
+```handover worker
+Follow the astrid-dev-worker skill; a subagent has it from its creator, and a worker session reads agent/roles/worker.md on banodoco/astrid-dev main. Your brief is unit 66-U4 (cards CC-1.4) in plans/66-h3-composable-core/tasks.md on banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator; you report to it, not to a manager, and sign h3-66-U4-worker. Follow-up messages from that session are part of this brief, within this unit's scope. Never use AskUserQuestion.
+Repository: banodoco/astrid-agent, from release/16/plan-66 at 2222222222222222222222222222222222222222, branch task/66/66-U4. May touch: CC-1.4's Scope (shared/request.py, shared/request_v2.py, shared/spec.py, shared/compile.py, schemas/request.v1.json and the v1 profile files, hooks, CLI, planner, stages, and every test and fixture still using v1 or H3Spec), and the fixtures its tests pin to; the only edit outside Scope is one this brief's Standing rulings name, and anything else is a BLOCKED naming the file and lines.
+You are a worker session: run the focused tests test_request_contract.py, test_native_v2_contract.py, test_spec.py, test_planner.py, test_compile_generalized.py, test_character_swap.py, test_handle_build_compose.py, test_cli.py, test_skill_examples_admitted.py, test_edit_binding.py, test_runtime_declaration_sync.py, plus the whole tests/packs/h3_av comparison against base with -rA that the 29 Nov ruling requires for S-route units, after bash scripts/worker-env/agent-setup.sh; commit, push task/66/66-U4, post an early STATUS on the board (https://github.com/banodoco/astrid-dev/issues/9999), and end with READY-PROOF banodoco/astrid-agent task/66/66-U4 <sha> <tests> claims left: <none, or what they cannot show> or BLOCKED there. Open no pull request. Set no scheduled task. Then stop.
+```
+
+I send the U4 message only after MERGED 66-U3.
+
+```handover worker
+run: h3-lane
+message_id: 6f1c2a12-status
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+
+merged: none this hour (66-U2 earlier, at 1111111)
+running: 66-U5 rework, try 1, with its author; <66-U8/66-U10 per check>
+blocked: 66-U3 merge waits for its author's `claims left:`; my proof on the merge passes, ids pasted in 6f1c2a10 follow-up. 66-U5: <test id> fails after 66-U3, sent back
+next: 66-U4 (Claude Opus fallback) on MERGED 66-U3; 66-U6a, 66-U9, 66-U11 wait for 66-U5
+writers: <n> on astrid-agent; describe.py same-function check: <yes/no>
+least sure: why the 66-U3 and 66-U5 READY-PROOFs omit claims left and test results
+acted on: 7300000001, 7300000002
+cursor: 7300000002
+flags: raised 2 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+If U3 merges this hour, I also post a MERGED message:
+
+```handover worker
+run: h3-lane
+message_id: 6f1c2a13-merged
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+type: STATUS
+
+MERGED 66-U3 2222222222222222222222222222222222222222 (tree <tree sha>), proof: local merged-tree run, <pass>/<fail> counts, failing ids: none, regressions vs 1111111: none (baseline-diff --strict). Review: not needed, route X. claims left: <author's list>
+closed: proof local-run <counts pasted above>, review not needed: route X, tree matches, claims left: <list>, branch deleted, worktree removed
+```
+
+## 6. Code and tests
+
+- **I write no product code.** Fixes are the authors' work.
+- **I push only:**
+  - the `--no-ff` merge into `release/16/plan-66`, after the focused proof passes on the merged tree;
+  - deletion of `task/66/66-U3`;
+  - the astrid-dev progress branch and PR 9001.
+- **Tests:** the focused runs in section 2, step 5, run locally by background N helpers, compared with `baseline-diff`. The counts and failing ids go into the posts themselves, because a log in my container is not durable evidence.
+- **Who merges:** I merge task branches into the plan branch, in the manager's place on the fallback route. The Lead merges plan PRs into `release/16/main`.
+
+## 7. Owner and Lead
+
+- **Owner:** nothing this hour. None of this is on the brief's Owner only list.
+- **Mine to decide:** the merge order; sending U5 back; starting U4 on the fallback route; holding the merges for the missing evidence.
+- **Comes to me only if U5's fix needs it:** a changed assertion or an adjacent edit.
+- **To the owner and Lead only if needed:** if U5 fails three tries, it goes to a fresh session; if it is parked after one replacement, that goes to the owner.
+
+## 8. Where I was unsure or guessed
+
+- **Who merges.** `close-task.md` says the merge is done by "the plan's manager where it merges (the H3 lane)". The brief's Proof section says "The plan's manager runs the unit's focused tests…merges it." But these posts come from "chats" reporting to me on the board, which only fits the fallback ("the orchestrator runs that plan's next units as Claude workers"). I'm guessing that fallback is active and that I stand in for the manager, merging included. The brief never says who merges on the fallback route.
+- **"Chat" versus worker session.** The Claude worker start message requires the worker to run the focused tests and report `READY-PROOF … <tests> claims left:`. "not run" with no `claims left:` reads like the ChatGPT packet format in `multi-manager-dispatch.md` ("End with READY-PROOF <repo> <branch> <sha> <tests run, or "not run">"). That is a different option from this lane's. I can't tell whether I can ring these authors with `send_message`.
+- **Holding the merge.** This costs an hour on the path to U4. The pace ruling says "merge each proven part of a unit as soon as its proof passes", and close-task step 2 makes `claims left:` mandatory. I chose the closing rule.
+- **Ordering.** The run contract says: "For a merge or a rebuild onto another branch, the baseline is the branch you merged onto… every test file that touches a changed module." So merging U5 first would leave the same combined tree failing. Choosing U3 first is my judgment; no document says it.
+- **The brief allows units to run at once if they don't write the same function** ("a shared filename alone is not a dependency"). This failure shows that even then they can break each other. If the describe.py diff shows the same function, my own earlier dispatch broke the rule. That is a doc gap I would open as a `meta` issue.
+- **Where proof runs.** `pipeline.md` names "the focused-proof workflow on the merged scratch ref" as where it runs, but the brief says "No CI runs on these branches". I follow the brief and run locally.
+- **Facts the state doesn't match.**
+  - The real `tasks.md` already marks CC-1.3 `[x] e64d6d46` and CC-2 `[x] 5ab8ed56`.
+  - Neither card's Scope names `shared/describe.py`.
+  - The brief's board is #2090, not 9999.
+
+  I followed the given state.
+
+- **Unknowns.** Whether 66-U8 and 66-U10 are running is not given. The cursor value and comment ids are stand-ins.
+- **The failing test.** If it is new in U5 rather than existing at base, the run contract still treats it as blocking ("A test this run added that fails on the candidate blocks like a regression").

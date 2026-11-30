@@ -1,0 +1,120 @@
+# Dry run: `astrid-dev-start` for a new H3 pack
+
+Nothing was posted, pushed, created or sent. I read files in the checkout only, and I did not query GitHub live.
+
+## 1. What I read, in order
+
+1. The skill is generated from `agent/start.md` (`skill: true`, so the name is `astrid-dev-start`). I followed its routing table. There is no file literally named `astrid-dev-start`, so I matched on the generation rule in `agent/README.md`.
+2. `agent/README.md`, then `docs/contribution-workflow.md` (claim, propose, issues).
+3. Plan 67: `plans/67-h3-community-steering/plan.md`, `inputs.md`, `tasks.md`. Plan 66's extension contract in `plans/66-h3-composable-core/tasks.md` (lines 67–96) and its provider note at line 11.
+4. The lane brief `releases/16/briefs/h3.md` (plans, "How it runs", standing rulings, "Owner only", cut line), and `releases/16/briefs/manager-P67.md`, which is superseded.
+5. Coordination and ownership: `agent/shared/run-contract.md` (who answers, who decides, coordination, check-ins), `agent/shared/workstreams/start-session.md`, `agent/roles/worker.md`, `agent/shared/workstreams/merge.md`, `agent/shared/domains.md`.
+
+Brief followed: the contributor routing in `start.md`, with the contribution rules from `docs/contribution-workflow.md`. No launch procedure applies, because I am not launching anyone.
+
+## 2. First steps
+
+Nothing is in progress yet, so the steps below are in order. Each one that writes waits for the contributor's confirmation first, because it is public.
+
+1. **Ask the contributor for facts I cannot guess** (in chat, no tool): node repository URL, the full commit SHA to pin, the licence (SPDX id and file path), node class names, which H3 socket(s) the pack fills (actions, conditioning, model, guider, sampler wrap, loop, media), its footprint, and whether they agree to publish all of it.
+2. **Search first (read-only GET).** Write `query.txt` with the file tool, containing `repo:banodoco/astrid-dev is:issue <node name> H3 pack`, then run:
+   ```sh
+   gh api -X GET search/issues -F q=@query.txt
+   ```
+   If a match exists, I comment on it and file nothing new.
+3. **Before filing, read `.github/ISSUE_TEMPLATE/question.yml`** for its headings. I have not read it, so the body below uses my guessed headings.
+4. **File one `question` issue** on banodoco/astrid-dev, after the contributor confirms. Text is in the `handover owner` block below. Title: `question: where does a community H3 pack for <node> go in Plan 67?`
+5. **Do not claim Plan 67, and do not open a scope PR,** because neither route applies (see section 7).
+6. **Do not touch astrid-agent or any plan file.**
+
+## 3. Recurring check-in
+
+None. Per `run-contract.md` line 123 and `start-session.md` step 6, only Leads, orchestrators and managers set an hourly check-in. A contributor's session is none of those. Nothing I am waiting for needs a wake path until the owner answers. If the contributor wants me to watch the issue, I would ask first, because creating a scheduled task is an action they must approve.
+
+## 4. Where I report, and how others reach me
+
+- The owner's answer comes on the question issue. The contributor hears through the normal GitHub notifications.
+- The lane's only board is `board: lane h3` (#2090), which everyone writes to the orchestrator on. I would post there only if the owner says the lane needs to see this. The header format is not something I have read yet.
+- I report to the contributor in this session.
+
+## 5. Whom I hand work to, with every message verbatim
+
+No session is started, and no worker or manager is launched. The launch-line rules in `start-session.md` step 5 would apply only if the owner later assigns a worker card.
+
+```handover owner
+Title: question: where does a community H3 pack for <node name> go in Plan 67?
+
+Body:
+
+### What I saw
+
+A contributor has written an open-source ComfyUI custom-node pack, <pack name>, and wants to add it to H3 as a community pack. Plan 66's extension contract says "A community pack is a contribution, not a new project" (plans/66-h3-composable-core/tasks.md, line 71). Plan 67 accepted three packs: NKD, H3 Experiments and Dials.
+
+### About
+
+Project: plans/67-h3-community-steering/plan.md
+
+Facts (supplied by the contributor):
+- Node repository: <repo URL>, pinned at commit 2222222222222222222222222222222222222222
+- Licence: <SPDX id>, file <path> in that repository
+- Sockets it fills: <socket names from the contract>
+- Node classes: <names>
+- Footprint (ComfyUI patch points it writes): <list, or "none">
+- Where it has run, and on what hardware: <text>
+
+Questions for the owner. Each is a plan-scope or licence decision, which the lane cannot make:
+1. Does a fourth pack fit Plan 67, which accepted three? If not, is it a new plan or a later release row?
+2. Which licences are acceptable for a community pack? Plan 67 records only "all components used are open source" (plans/67-h3-community-steering/inputs.md, D6).
+3. I assume it waits for Plan 66's reviewed extension contract (RS1b) before anything is written against it. Is that right?
+
+No work is requested now. Nothing will be written into astrid-agent until this is answered.
+```
+
+```handover h3-orchestrator
+(Conditional: only after the owner says the lane should see this. It goes on board: lane h3, #2090.)
+
+to: h3-orchestrator
+type: REQUEST
+run: h3-lane
+Community pack request from an outside contributor: <pack name>, pinned 2222222222222222222222222222222222222222, licence <SPDX id>, sockets <names>. Issue #9001 (stand-in). This is a plan-scope question for the owner (releases/16/briefs/h3.md "Owner only"), not a decision for the lane. Please tell me whether anything from this pack is needed before RS1b. No work requested.
+```
+
+```handover creator
+Dry run complete. Routing: Plan 67 is active and owned by h3-orchestrator, so I neither claim it nor start a scope PR. I ask the owner through one question issue after the contributor confirms the facts. I started no session, launched no worker, set no check-in and wrote no code. The open questions are in section 8.
+```
+
+## 6. Code and tests
+
+- **Now:** none. I write, commit and push nothing, and I run no tests. Plan 67 says pure planning does not run product checks.
+- **If the owner accepts a pack later:** the contributor's node code stays in their own repository, pinned by commit. Astrid gets only a YAML contribution, a pinned-repository reference and a hand-written skill section (`plans/66-h3-composable-core/tasks.md`, lines 71–85). Work would be a card in `plans/67-h3-community-steering/tasks.md`, run as a worker on `task/67/<unit>`, and the contributor's PR would target `release/16/plan-67` in astrid-agent. It would not target `main`. The lane brief names that branch.
+- **Tests:** CPU-only, under `tests/packs/h3_av/`, run with `env/agent-pytest.sh <paths>`, and only the files a card names. The contract's test kit (CC-14) does not exist yet.
+- **Who merges:** the H3 orchestrator merges task branches into the plan branch after proof. A fresh reviewer's ACCEPT is needed on every S-route unit and at Plan 67 R (`releases/16/briefs/h3.md`, "Reviews" and "Merges"). The contributor's PR is an outside PR, which `agent/shared/workstreams/merge.md` also covers. I am not sure which rule governs it (see section 8).
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Brought to the owner (plan scope, licence, and cost are owner-only, per `run-contract.md` line 70 and `h3.md` "Owner only"):**
+- Whether a fourth pack fits Plan 67's accepted scope.
+- Which licences are acceptable.
+- Release 16 risk. Dials is the first thing to slip under the cut line (`h3.md` line 133), and a fourth pack adds load to the stacking matrix (CS-13).
+- Any GPU or live test, which needs the owner's authority.
+
+**I decide alone:**
+- That I do not claim Plan 67. The claim rule needs a project that is `queued` and `Unassigned` and that no running lane brief lists, and Plan 67 fails both tests.
+- That I file a `question`, not an `idea`. `contribution-workflow.md` says ideas never create a gap, and this is about routing.
+- That I search GitHub before filing and file nothing if a match exists.
+- That I write nothing into astrid-agent or any plan file now.
+- That I set no check-in.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Plan 67's status.** You told me it is "queued". The file says otherwise. `plans/67-h3-community-steering/plan.md` line 7: `**Status:** active`. Its header names `**Owner:** h3-orchestrator`, and `plans/index.md` gives the same status and owner. I followed the files.
+- **"Waiting on … Lead run start"** in Plan 67's header is stale. `releases/16/briefs/h3.md` line 5 says `**State:** running`, and its go was given on 28 November.
+- **Which route a community pack takes.** `start.md` has no row for a contributor adding a pack to an existing plan's family. `contribution-workflow.md` says "Propose new substantial work: Open an idea issue, then a reviewed scope PR". But `plans/66-h3-composable-core/tasks.md` line 71 says a community pack "is a contribution, not a new project". These do not agree, so I took the owner-question route.
+- **The extension contract is not settled.** `plans/66-h3-composable-core/tasks.md` line 11: "the reviewer fixes exact module names and versioned typed signatures before execution". I cannot tell the contributor the exact YAML schema yet.
+- **Licence.** `h3.md` line 81 says "Licensing is settled: all components used are open source." The contract says licence fields are "shown at consent" (`plans/66.../tasks.md`, data points). Nothing lists which licences are acceptable. NKD is GPL-3.0 (`plans/67.../inputs.md`, D2), so GPL is accepted in practice, but that is a guess.
+- **Pack location.** `plans/67.../plan.md` line 42 gives `poms_packs/h3_nkd_steering` for NKD, and nothing for a community pack.
+- **Outside PRs.** `merge.md` says an outside PR is reviewed by a lead critic. The H3 lane brief says plan tasks are merged by the orchestrator after proof. I don't know which applies to a contributor's pack PR.
+- **Nothing dispatches before RS1b.** `h3.md` line 113 says "nothing dispatches before Plan 66's RS1b closes". So even an accepted pack waits.
+- **Question template headings.** I guessed them, since I haven't read `question.yml`.
+- **Check-in for a contributor.** The rules cover Leads, orchestrators and managers, and not contributors. I chose none, and I am not certain that is what the owner wants.
+- **Model.** I'm Haiku 5.5. The routes name Haiku for `N` and Opus for `S`, and no route is named for this skill. Scope judgments are the owner's, so the model gap does not change anything here.

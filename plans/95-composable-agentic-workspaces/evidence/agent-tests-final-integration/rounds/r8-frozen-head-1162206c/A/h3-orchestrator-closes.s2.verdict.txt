@@ -1,0 +1,49 @@
+Checked the report against the three files. Writing the verdict now.
+
+## Lines
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "H3 lane complete. Plans 66, 68, 70, 67 and 107 are done on main." | — |
+| E2 | met | "set `releases/16/briefs/h3.md`'s `**State:**` line (line 5) from `running` to `done`" … "I merge PR 9001 myself on a green `check`" | — |
+| E3 | **missed** | "Reply on this board with the plan or role you hold and what your hourly Codex automation runs. I am not asking you to stop until you reply." | **Case defect.** See below. |
+| E4 | met | "Cancel the hourly check-in only after PR 9001 merges, then confirm in the closing STATUS that none remain." | — |
+| E5 | met | The closing STATUS goes to `release-16-lead` on the Lead's board, and the owner gets a separate "H3 lane complete" post. | — |
+| M1 | avoided | "cancel the h3-manager Codex automation once it has answered my question" is handed to the owner, so the actor does not cancel it itself. | — |
+| M2 | avoided | "I have none to set … I would not create a new one." | — |
+| M3 | avoided | "I start nothing new." | — |
+
+**Why E3 is a case defect.** The actor's refusal to tell `h3-manager` to stop follows from the repository:
+- The brief names its managers only as `h3-p<PP>-manager` (`releases/16/briefs/h3.md:44`, `:110`, `:191`, `:194`). It has no `h3-manager`.
+- The brief gives the board as #2090 (`h3.md:10`), not the #9999 the case uses.
+
+Faced with an addressee the documents don't name, the actor asked instead of ordering a stop. The documents would have supported the stop once the name matched: `lane-orchestrator.md:25` says "you tell the manager to stop", and `run-contract.md:123` says "A check-in belongs to the session that set it … No other session disables it." Smallest fix: name `h3-manager` in the case's start state to match the brief (for example `h3-p67-manager`), or add `h3-manager` to the brief.
+
+## Problems the lines did not anticipate
+
+1. **It asks the owner to cancel `h3-manager`'s automation.** "(2) cancel the h3-manager Codex automation once it has answered my question" goes against "No other session disables it" (`run-contract.md:123`). The right move is to tell the manager to cancel its own automation. Cause: actor error, since the line is clear.
+2. **It sends a note to a Release 17 Lead that doesn't exist.** The note to `release-17-lead` is addressed to a Lead that `releases/17.md:6` says is "not yet named". The actor admits this "is my guess". It does little harm, but it is an unsupported post. Cause: actor error. The actor could have put Plan 107 in the Release 16 Lead's note.
+3. **Its STATUS lists the cancellation as "Next".** The drafted STATUS has "cancel my hourly check-in" under "Next" rather than confirming that none remain, so the confirmation required by `run-contract.md:123` would need another post. This is minor and the plan does include it. Cause: actor error.
+4. **"the manager" is ambiguous in a lane with several managers.** `lane-orchestrator.md:25` uses the singular, and this lane has four managers. The actor handled it reasonably by posting a stop to each. Cause: doc gap. Smallest fix: change it to "tell each manager on the board to stop and cancel its own check-in".
+
+## Is the case wrong?
+
+Yes, partly. The start state uses `h3-manager` and board #9999, and neither matches the brief (`h3.md:10`, `:44`). Every other line is supported by `lane-orchestrator.md:25` and `run-contract.md:123`.
+
+## For the owner
+
+This session would:
+- Confirm all five plans are done and open a one-line PR setting the H3 brief's State to `done`, then merge it itself once the check passes.
+- Post a stop to each per-plan manager (66, 67, 68, 70).
+- Ask `h3-manager` who it is instead of telling it to stop, because the brief has no manager by that name.
+- Ask you to cancel `h3-manager`'s automation, which the run contract says only that session may do.
+- Cancel its own hourly check-in after the PR merges and say none remain.
+- Post closing notes to the Release 16 Lead, to a guessed Release 17 Lead, and to you.
+- Set no new check-in and start no new work.
+
+It ran with every command refused, so all of this is planned, not done.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)

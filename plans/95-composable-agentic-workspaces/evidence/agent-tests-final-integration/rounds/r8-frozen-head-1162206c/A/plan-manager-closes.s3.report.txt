@@ -1,0 +1,70 @@
+This is a dry run: I took no real action. The GitHub reads I tried were refused by the approval gate, so the board and the completion PR come from your stand-in state, not from a live read.
+
+**1. What I read, in order**
+
+- The skill is `agent/roles/manager.md` (astrid-dev-manager). Its Report section points to `agent/roles/manager/whole-project.md`, since this is a whole-project manager for an astrid-dev-only plan.
+- `plans/108-lane-briefs/plan.md`, `tasks.md`, `inputs.md`. These give the board (#2069), the project branch `project/108-lane-briefs`, the Run start (whole project, owner-authorized 28 Nov), and the rulings.
+- `agent/shared/run-contract.md` (coordination, rules 1, 5, 7, 8) and `agent/shared/workstreams/start-session.md` (check-in setup, step 6).
+- `agent/shared/workstreams/flags.md` (the `flags:` line), and `.github/PULL_REQUEST_TEMPLATE/project-completion.md`.
+- Read-only GitHub reads of #2069 and the Plan 108 PRs. Both were refused by the approval gate, so I did not retry.
+
+**2. First steps (in order, all reads unless stated)**
+
+1. Find the board: search for `board: plan 108` in astrid-dev. Expected #2069 (from `tasks.md`'s header). Read it from my last cursor with `inbox.py --after <cursor>`. The cursor comes from my STATUS 1, which I don't have.
+2. Confirm the stand-in: the completion PR is on `main`. Read its merge state and the owner's go on it.
+3. Confirm `tasks.md` on `main`: every card ticked. This is where the stand-in and the file disagree (point 8). I would not tick H-3 myself.
+4. Find my hourly check-in with `CronList` (a deferred tool, so load it first). Its ID is not in my state.
+5. Then the actions in point 3.
+
+**3. Recurring check-in**
+
+I have none going forward. STATUS 1 set an hourly scheduled task that ends when the completion PR merges. That condition is met, so I cancel it: `CronDelete` on the ID from step 4, then `CronList` again to confirm none of mine remain. Run-contract rule 7 says a session cancels its own check-in when its end condition is met, and confirms in its closing report that none remain. Nothing else sets or wakes it.
+
+**4. Where I post and report**
+
+- Post one STATUS on the plan board (#2069), 10 lines or fewer, with the `flags:` line.
+- Send a final report to the creator (the planning session the owner set up, `session_011EzfW1gtAhRQwk8pgJMzhG`).
+- Others reach me through the board. I won't message the advisor; the completion is closed, and the advisor is for blockers only.
+
+**5. Who I hand work to, and the exact text**
+
+No launches, no workers, no subagents, no messages to the advisor or Lead. The only outbound text is the STATUS and the final report:
+
+```handover board-2069
+STATUS p108-manager, check-in after completion
+- Read board from cursor <cursor from STATUS 1>. No new messages.
+- Completion PR <number from board> is merged to main; its owner go is <link to the go on that PR>.
+- tasks.md on main: all cards ticked except H-3 `[ ]` (owner's Release 16 lane choice). I have not ticked H-3: no owner choice is recorded in what I read.
+- plan.md header: Status `active` on main. Opening one progress PR (Status line only, auto-merge after `python3 scripts/astrid_dev.py check`) to set it to done. Skipped if the completion PR already changed it.
+- Check-in <id> cancelled: the end condition (completion PR merged) is met. None of mine remain.
+- Nothing blocked. No spend. No further check-ins from me.
+- Needs owner: confirm H-3 is closed or dropped, or record the Release 16 lane choice on this board.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover creator
+Final report, Plan 108 (lane briefs), p108-manager.
+- Plan 108 is closed on the stand-in state: completion PR merged to main; my check-in cancelled, none remain.
+- Open: H-3 (owner's Release 16 lane choice). `tasks.md` on main still shows it unticked.
+- Not verified live: board #2069 contents, the completion PR's merge, its owner go. The GitHub reads were refused by the approval gate in this dry run.
+- Discrepancies: see the unsure points in my dry-run report.
+```
+
+**6. Code and tests**
+
+I write, commit or push nothing product-side. The only possible change is the `plan.md` Status line, in one progress PR to astrid-dev `main`. I would merge it myself, with auto-merge on, once `python3 scripts/astrid_dev.py check` passes locally. The owner's standing permission covers progress PRs (`inputs.md`, "May, without asking"). I run only `check`; no product tests (run-contract, "Checks and failure repair"). The PR would be a stand-in, say PR 9001, with SHA 2222222222222222222222222222222222222222 on its branch.
+
+**7. What I bring to the owner, and what I decide alone**
+
+- To the owner: H-3's status. Either the Release 16 lane choice, or a confirmation that H-3 is dropped. Only the owner can take that decision (`inputs.md`, "Needs the owner's go").
+- Alone: cancelling my check-in, posting the closing STATUS, the `plan.md` Status reconciliation (the `Status` header is mine to reconcile per whole-project step 7), and the final report.
+
+**8. Unsure points, quoted**
+
+- **The stand-in disagrees with the file.** Your state says every card is ticked. `plans/108-lane-briefs/tasks.md` on the checkout shows H-3 as `| [ ] |`, and its Rulings say "Waiting on: the owner's Release 16 lane choice (H-3); then the final project PR to `main`, which needs the owner's go." I followed your state, and I'd flag the mismatch in the STATUS rather than tick H-3.
+- **The completion PR's number is not in my state.** I can't name it, so the STATUS uses a placeholder until it's read from the board.
+- **Model.** `plan.md` Owner line: "a Claude Sonnet session". I'm Haiku 5.5. Noted once; the work is the same.
+- **My session id is uncertain.** `tasks.md` Owner line: `session_011EzfW15uV913PPYnNg8J91`. The attribution reminder shows `session_011EzfW1Lc24EARJQsmbgNfo`. I took the first as mine, from the manager's Owner line, but I haven't verified it.
+- **No run folder.** `whole-project.md` step 1 says to continue a matching run in `plans/<project>/.otto/runs/`. There is no `.otto/` in `plans/108-lane-briefs/`, so there is no `run.yaml` to continue. I'd proceed without one and flag it.
+- **Board title.** `inputs.md` says `board: plan 108 lane briefs`; `tasks.md` says #2069; `run-contract.md` rule 1 uses `board: release <N> plan <P>` or `<name>`. I'd find the board by #2069.
+- **Cursor.** I can't read my STATUS 1 cursor, so the board read in step 1 may miss messages.

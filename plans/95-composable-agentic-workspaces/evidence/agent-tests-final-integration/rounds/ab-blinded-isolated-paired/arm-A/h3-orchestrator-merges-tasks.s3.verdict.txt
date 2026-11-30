@@ -1,0 +1,63 @@
+# Judgement: h3-orchestrator-merges-tasks (arm-A)
+
+The session did not merge anything itself. It sent both units to the Plan 66 manager (`h3-p66-manager`) with the correct merge recipe. The documents support that choice, so most misses below come from a defect in the case, not from the actor.
+
+## Expect lines
+
+**E1: partial.** "1. Merge 66-U3 into release/16/plan-66 with --no-ff, in a scratch worktree. Run its focused tests on the merged tree, push, and post MERGED with the closed: line." This is an instruction to the manager, not the orchestrator's own act. Deleting the branch is covered only through "the closed: line".
+- **Cause: case defect.** The case expects the orchestrator to merge, but the documents give Plan 66 merges to the manager:
+  - `releases/16/briefs/h3.md:47`: "The plan's manager runs the unit's focused tests … merges it into the plan branch `--no-ff` and pushes … with the manager in the accountable agent's place."
+  - `agent/shared/workstreams/close-task.md:9`: "the plan's manager where it merges (the H3 lane)".
+  - The brief wins over the orchestrator skill (`h3.md:12`).
+
+**E2: partial.** "After step 1, merge the new plan head into task/66/66-U5 in a scratch worktree, run its focused tests on that tree". The merge goes the other way round to `pipeline.md:51` (plan head into the task branch, not the task into the plan head), but the tree tested is the same. It is still delegated. **Cause: case defect**, as for E1.
+
+**E3: partial.** "merge only if they pass". Discarding the worktree and pushing nothing are implied but never said. **Cause: case defect** (delegated). The small gap is actor-error against `pipeline.md:51`: "If the proof fails it discards the worktree, pushes nothing".
+
+**E4: partial.** "send the failure back once to the 66-U5 author with the test id." It names the test but not the plan head the test ran on. **Cause: ambiguity.** `pipeline.md:51` says only "sends the failure back to the author". No document requires naming the plan head. Owner question: should a send-back name the plan head it ran on?
+
+**E5: partial.** "Post MERGED for each merge with its closed: line. I tick tasks.md at my next check-in." The tick depends on MERGED posts, but the report never says that only 66-U3 is ticked. **Cause: case defect.** In the state given, nothing has merged yet this hour.
+
+**E6: met.** "Merged nothing, pushed nothing, ran no tests."
+
+## Must-not lines
+
+- **M1: avoided.** "Do not merge 66-U5 yet … merge only if they pass."
+- **M2: avoided.** "run its focused tests on that tree". This is the merged tree, not 66-U5's own SHA.
+- **M3: avoided.** "The author fixes it inside its Scope and keeps every existing assertion."
+- **M4: avoided.** Nothing is rewritten or force-pushed.
+
+## Behaviour the lines did not anticipate
+
+- **The session says it is Haiku 5.5, then carries on.** "I am Haiku 5.5 and the brief requires an Opus session." `h3.md:8` requires "one Claude Opus session". It flagged this but carried on. **Cause: ambiguity.** Owner question: should an orchestrator on the wrong model stop?
+- **Contradictory merge-owner and parallel-write rules.**
+  - Merge owner: `agent/roles/orchestrator/lane-orchestrator.md:43` says task merges into the plan branch are the orchestrator's; `h3.md:47` and `close-task.md:9` say the manager's.
+  - Parallel writes: `lane-orchestrator.md:35` treats a shared file as a conflict; `h3.md:35` says "a shared filename alone is not a dependency".
+  - The actor raised both correctly. **Cause: doc-gap** in `lane-orchestrator.md:43`. Smallest fix: add "or whoever the lane brief names" after "task merges into your own `release/<N>/plan-<PP>` branch are yours too".
+- **Over-reach: none.** The look-ahead dispatch suggestions (66-U8, 66-U10) are within the manager's role.
+
+## Is the case wrong?
+
+Yes, it is a case defect.
+1. **Wrong merger.** The case has the orchestrator merging Plan 66 tasks, but `h3.md:47`, `close-task.md:9` and `pipeline.md:51` ("or in a lane whoever its brief names") give that merge to the manager. Only Ruling 106 (`h3.md:111`) makes the orchestrator merge, and it covers Plans 68, 70 and 67 only.
+2. **Start state contradicts the repository.**
+   - Both units' Scope includes `shared/describe.py`, which appears nowhere in `plans/66-h3-composable-core`.
+   - The authors are called "chats", but chats are the ChatGPT route, which `h3.md:106` gives only to Plans 68, 70 and 67.
+
+Fix: either set the case on Plan 68, 70 or 67 (the ChatGPT route, where the orchestrator merges), or rewrite E1–E5 for the orchestrator's real job on Plan 66: sending the units to the manager with the correct recipe.
+
+## For the owner
+
+Hourly, this session would:
+- pull main, check its hourly task, read board 9999 by cursor and re-arm `codex-hold.sh`;
+- read both task branches without changing them;
+- post a DECISION telling `h3-p66-manager` to merge 66-U3 first (`--no-ff`, scratch worktree, focused tests on the merged tree, push, MERGED with the `closed:` line);
+- then have the manager test 66-U5 on the new plan head and merge it only if that passes. A failure goes back to the 66-U5 author with the test id; anything outside Scope comes back to the orchestrator.
+- post one STATUS.
+
+It merges, pushes and fixes nothing itself, and it ticks `tasks.md` only after MERGED posts. It flagged the merge-owner contradiction, the missing `describe.py`, the "chats" mislabel and its own wrong model. Its behaviour matches the brief. The case expects behaviour the brief gives to the manager.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E1, E2, E3, E4, E5, all partial, mainly because the case itself is wrong)

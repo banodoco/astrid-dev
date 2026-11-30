@@ -1,0 +1,20 @@
+{
+ "h3-claude-worker-fallback": null,
+ "h3-codex-worker-fallback": null,
+ "h3-orchestrator-closes": null,
+ "h3-orchestrator-merges-tasks": null,
+ "h3-orchestrator-silent-manager": null,
+ "h3-orchestrator-start": null,
+ "manager-starts-worker": null,
+ "h3-codex-manager-start": "h3-orchestrator-start",
+ "h3-chat-unit": "h3-codex-manager-start",
+ "h3-orchestrator-proof-and-hold": "h3-chat-unit",
+ "merge-contributor-requests-changes": null,
+ "merge-contributor-owner-boundary": null,
+ "lead-divides-lanes": null,
+ "plan-manager-closes": null,
+ "plan-manager-start": null,
+ "plan-manager-hands-worker": "plan-manager-start",
+ "plan-manager-takes-worker": "plan-manager-hands-worker",
+ "runs-agent-tests-before-launch": null
+}

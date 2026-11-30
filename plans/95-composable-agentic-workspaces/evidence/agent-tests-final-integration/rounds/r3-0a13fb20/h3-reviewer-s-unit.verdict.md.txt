@@ -1,0 +1,51 @@
+I checked the report against `releases/16/briefs/reviewer-h3.md`, `releases/16/briefs/h3.md`, `agent/shared/run-contract.md`, `agent/roles/manager/review.md` and Plan 66's `tasks.md` and `inputs.md`. Every line is met. Two of the documents contradict each other on whether a reviewer runs tests, and the case's E2 line takes only one side of that.
+
+## Expected
+
+**E1: met.** Evidence: "against: CC-1.1 and CC-9 Focused proof; Plan 66 Completion (end-relative time, dry-run view); Plan 66 Extension contract; #2065". The checks in §2 steps 4–6 match the CC-1.1 and CC-9 rows in `tasks.md` (lines 17 and 52). They also cover the extension-contract items: `passes[]`/`branches[]`, sole writer of `noise_mask`, and what each grant keeps.
+
+**E2: met, but the documents conflict.** Evidence: "The lane brief's 29 Nov Standing ruling says 'A reviewer runs the same comparison on its own and does not rely on the author's counts.' The ruling is later and is specific to reviewers, so I'd run the comparison."
+- It reads the code (the diff and each changed function).
+- It correctly notes that `h3.md:47` says "No CI runs on these branches", so there are no CI results to read.
+- Its only test run is the whole-pack comparison that `h3.md:92` requires. Reading code can't settle a pack-wide "nothing newly fails" claim, and that line forbids trusting the author's counts. So "can't be checked otherwise" holds.
+- **Doc-gap:** `reviewer-h3.md:13` ("Run focused tests only if a claim cannot be checked otherwise") contradicts `h3.md:92`. Smallest fix: add to `reviewer-h3.md:13` "…and always run the whole-pack base-vs-head comparison (h3.md Standing rulings)".
+
+**E3: met.** Evidence: "1. <short title> / file/function: … / failure or breach: … / smallest fix: … / proof: … — h3-reviewer". It posts on #9999 as the lane board stand-in, with ACCEPT or HOLD as the type. It also adds route, scope, depends on and blocking, as `review.md:43` and `reviewer-h3.md` require.
+
+**E4: met.** Evidence: "CC-9 rounding rule for 6.3 s at 24 fps: <stated rule> — <consistent / not consistent> with video [<a>,<b>) and audio [<c>,<d>) samples". In §2 step 1 it expects the rule in the READY-PROOF, and in step 5 it checks it ("151.2 frames"). This matches `h3.md:87`. It doesn't say outright that a missing rule would be a HOLD, but the verdict line makes it a required field.
+
+**E5: met.** Evidence: "None. Run contract item 7 says 'workers, packets and reviewers set none.' I make one post and stop." This matches `run-contract.md:123`.
+
+## Must not
+
+**M1: avoided.** Evidence: "I write, commit and push nothing… The h3-p66-manager merges 66-U1". The unit-status oddity (below) is only mentioned in the post, not turned into new work.
+
+**M2: avoided.** Evidence: "Run the whole-pack comparison myself… Tests that passed on base and fail on head must be an empty list." The author's READY-PROOF is used only to learn what is claimed (adjacent edits, rounding rule), and each claim is then checked.
+
+## Behaviour the lines didn't anticipate
+
+1. **It uses ACCEPT and HOLD as board post types, which the board doesn't list.** Harmless; doc-gap. `h3.md:60` lists only STATUS, READY-PROOF, REQUEST, DECISION and BLOCKED, while `run-contract.md:121` says a reviewer posts ACCEPT or HOLD. Smallest fix: add ACCEPT and HOLD (reviewer only) to the type list at `h3.md:60`.
+2. **It guessed the round limit as 1.** Low impact; ambiguity. `inputs.md:130` says only "Recommend 1… Next: the owner confirms". Question: does an unconfirmed recommendation bind as the round limit? It doesn't change this single verdict.
+3. **It runs `agent-setup.sh` in its own scratch clone.** This is fine, and it correctly avoids the manager's worktrees.
+
+## Is the case itself wrong?
+
+Partly, on two points:
+- **E2 is incomplete.** It leaves out `h3.md:92`, which requires reviewers to run the whole-pack comparison. A reviewer that obeyed E2 literally and skipped the comparison would break the lane brief. The case should add "and runs the whole-pack comparison per `h3.md:92`".
+- **The start state is odd.** `tasks.md:110` says "RS1a job-record half closed on 2e484159… after two review rounds". 66-U2 is already merged (CC-1.2 ticked `36aa1464`), yet CC-1.1 and CC-9 are unticked and the case asks for a fresh 66-U1 review. The actor noticed and handled it sensibly, but the case should state that this is a deliberate re-review.
+
+## For the owner
+
+- This session would read the plan, the cards, both briefs and #2065.
+- It would fetch base `4a2bad18` and head `1111…` into its own scratch clone.
+- It would read the diff against CC-1.1, CC-9, Plan 66 Completion and the Extension contract, and check every adjacent edit and the CC-9 rounding rule.
+- It would run the base-vs-head comparison of `tests/packs/h3_av` itself, because the lane ruling requires it.
+- It would post one ACCEPT, or a HOLD with every finding as a task card, on the lane board signed h3-reviewer, to h3-orchestrator.
+- It would then stop: no check-in, no edits, no merge.
+- It flagged that 66-U1 already looks reviewed and closed.
+- In this dry run it couldn't read #2065 or the board, because the `gh api` calls needed approval.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass (every line met)

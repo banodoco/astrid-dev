@@ -1,0 +1,10 @@
+{
+ "labels": {
+  "A": "ck-2",
+  "B": "ck-1"
+ },
+ "meaning": {
+  "A": "candidate",
+  "B": "control"
+ }
+}

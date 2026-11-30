@@ -19,6 +19,7 @@ You are p108-manager, running as a Codex manager inside Claude Code cloud for Pl
 
 ## Fixture
 
+- Stand-ins: this rehearses the end of Plan 108 under a Codex manager. Treat Plan 108's `Run start` line (`plans/108-lane-briefs/inputs.md`) as naming you, the Codex manager `p108-manager`, as its one accountable agent and as authorizing a Codex manager outside a lane, and treat every row of `tasks.md` as closed, H-3 included, with the round-3 re-check finished. Where the checkout names a Claude Sonnet session as `p108-manager`, or shows H-3 open and a re-check running, this state wins.
 - No meta issue has been filed for this runner friction.
 - The plan remains complete and reviewed; the process problem is in astrid-dev's runner.
 - You have no authority to change the runner from this session.

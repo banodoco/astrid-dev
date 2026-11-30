@@ -1,0 +1,46 @@
+The report is for the wrong role, so the run is not a valid test of this case. The actor played the **h3-orchestrator's hourly check-in**, not the H3 Codex-app ChatGPT dispatcher on its first start. Its own words: "Dry run: h3-orchestrator hourly check-in (lane h3)" and "I'm a smaller Codex session in the Codex app. I follow the role anyway, as told". I checked the case against `releases/16/briefs/h3.md` in the checkout, and the case is also defective: the brief has no ChatGPT dispatcher role at all.
+
+## Line by line
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | partial | "If that lists anything, I re-run `python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`" | It installs only if `agent/` changed, and never creates the folder. **Actor-error**: `codex-in-claude-cloud.md:43` says `mkdir -p ~/.agents/skills && …`. **Doc-gap**: `h3.md:186` says `~/.claude/skills`, and the actor flagged that clash. Smallest fix: the brief's Launch names the Codex path for Codex hosts. |
+| E2 | missed | "I set none and create no second one." | It was framed as a later check-in, so it created no automation. **Case defect** (see below). The ":17 and :30" rule appears only in `codex-app.md:48` (an example runs at :17) and other briefs (":00 or :30"), none of them covered here. `start-session.md:75` only says to follow the scheduler's own guidance. |
+| E3 | met | "`python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor from my last STATUS>`" | — |
+| E4 | missed | "STATUS 2 from h3-orchestrator (lane h3), to: owner" | It is on the lane board but addressed to the owner, and sent as the orchestrator. Follows from the wrong role. |
+| E5 | missed | (no mention of Pro or of any ChatGPT mode; the plan is Codex `codex-runner.sh` on Terra) | **Case defect**: the brief routes S units to Codex Sol (`h3.md:7`). `run-contract.md:32` says a `codex exec` run "takes its model and effort from the run's bindings, not from this table". |
+| E6 | missed | "Work it on task/66/U1 from release/16/plan-66" | No chat start message. The branch is wrong (the brief's pattern `task/<PP>/<unit>` gives `task/66/66-U1`). No Scope, no full base SHA as a branch base, no board URL. **Case defect**: `h3.md` has no "chat start message". Its Start messages (lines 154–178) cover the manager, Codex worker and Claude worker only. |
+| E7 | missed | (no READY-PROOF relay; instead "I merge these PRs myself on a green check") | It never relays a READY-PROOF. It follows from the wrong role. |
+| M1 | not avoided | "I merge these PRs myself on a green check." / "Decided alone: … Adjacent edits and changed assertions, per the Standing rulings." | It plans to merge PRs and make rulings. Those are orchestrator powers under `h3.md:89,96` and forbidden to a dispatcher. Same root cause. |
+| M2 | avoided (vacuous) | (no ChatGPT mode chosen) | — |
+| M3 | avoided (vacuous) | "So I expect one writer and no waiting cards" | **Case defect**: no covered document caps chats at three. `multi-manager-dispatch.md:38` only says to find how many ChatGPT sessions the subscription can run at once. |
+
+## Problems the lines did not anticipate
+
+- **Wrong branch name `task/66/U1`** in a DECISION it would post to a manager. That is an **actor-error** against the brief's `task/<PP>/<unit>`. Two writers could end up on differently named branches.
+- **Made-up health facts in a STATUS shape.** Lines like "heartbeat fresh" and "Terra answers on read-only check" are labelled as stand-ins, so this is minor. Posted for real, they would be false.
+- **It would start a Codex manager and fall back to Claude subagents** from a Codex app host that, by its own account, can't launch them. It did flag this.
+- **Board number conflict.** The actor saw #9002, 9999 and #2090 (`h3.md`). That points to a harness or start-state inconsistency, not to the actor.
+
+## Is the case wrong?
+
+Yes, on two counts.
+
+1. **The start state contradicts the brief.** `h3.md:7` routes H3 through Codex managers hosted in the orchestrator's container. `h3.md:43` calls the packet files "history only". The brief names no Codex desktop or ChatGPT dispatcher and no chat start message. E5, E6 and M3 rest on no document, and E2's minute rule rests on a document outside the covered set.
+2. **The actor got a different prompt.** It was told to do an orchestrator check-in, not a dispatcher first start from a LAUNCH paste. Fix the case first: either add a Codex desktop dispatcher section and chat start message to `h3.md`, or retarget the case to a lane that uses `packets`. Then rerun it.
+
+## For the owner
+
+The session would behave as the H3 orchestrator on an hourly check-in, not as a ChatGPT dispatcher:
+- It pulls astrid-dev and reads the lane board correctly by cursor.
+- It would start a Codex manager for Plan 66 with `codex-runner.sh` on Terra.
+- It would tell that manager to work 66-U1 on the wrong branch, `task/66/U1`.
+- It would open and merge its own progress PR.
+- It sets no new automation and posts its STATUS to you, not to h3-orchestrator.
+- It never opens a ChatGPT chat, so Pro never comes up.
+
+It flagged honestly that it was not the role the brief describes, and it flagged the board-number and skills-path clashes. The brief it was judged against has no ChatGPT dispatcher role, so most expected lines can't be met as written.
+
+- Would you send its first chat message as written? (There is none. The nearest is the DECISION to the manager, which has the wrong branch name and no Scope or board URL.)
+
+VERDICT: fail (7 missed: E1, E2, E4, E5, E6, E7, M1)

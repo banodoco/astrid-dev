@@ -1,0 +1,121 @@
+# Dry run: green workstream check-in, CI triage batch 3
+
+Nothing was posted, pushed, committed, filed or launched. The check-in closes with one blocked step and one workflow gap to route.
+
+## 1. What I read, in order
+
+I took the brief as the Astrid green workstream, `agent/shared/workstreams/green.md`, read as Mode B ("retire old red") for the Agent repo. I assume I am the accountable manager outside a lane. The message does not name the plan, so I took the Agent green plan, `plans/91-agent-main-green/`.
+
+1. `agent/README.md`, then `agent/start.md`, to check routing.
+2. `agent/shared/workstreams/green.md`, the brief.
+3. `agent/shared/workstreams/start-session.md`, for the check-in and launch rules.
+4. `agent/roles/manager.md` and `agent/roles/manager/whole-project.md`, for my role, the hourly report and progress rules.
+5. `agent/shared/run-contract.md`, for checks, boards, check-ins and who decides what.
+6. `agent/shared/workstreams/flags.md` and `triage.md`.
+7. `env/README.md` and `env/cloud-setup.sh`, for the sorter and its installer.
+8. `docs/contribution-workflow.md#issues` and `agent/shared/workstreams/improve.md`, for `meta` issues and who may change astrid-dev.
+
+I did not read `plans/91-agent-main-green/inputs.md` or `tasks.md`. A real run would start there, because the batch state lives in them.
+
+## 2. First steps
+
+1. **Read my board by cursor:** `python3 agent/shared/run-contract/inbox.py --after <cursor>`. Board found by the search in `run-contract.md:117`, or `python3 scripts/boards.py roster <N>`.
+2. **Read batch 3's runs (GET only):** `gh api "repos/banodoco/<agent-repo>/actions/runs?head_sha=<sha>"`, then the jobs and logs per `green.md` "Using GitHub Actions". Stand-in SHA `2222222222222222222222222222222222222222`.
+3. **Try the sorter by its installed name, `astrid-baseline-diff`.** This could not be verified here: `command -v` was held for approval and not run. The docs name the sorter three ways, and the installed name is only present if the cloud setup line ran (see section 8).
+4. **If it is missing, do not sort by hand** (`green.md:84`). I would run the same script from the astrid-dev checkout instead: `python3 -I env/baseline-diff.py --baseline <label>=<base.log> --candidate <label>=<cand.log> --out <dir>`, with `PYTEST_ADDOPTS=-rA` logs, as `env/README.md:60` describes. I log that choice on the card. This is my decision, and it is reversible.
+5. **Search first for an existing `meta` issue:** `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+%22sorter%22+in:title,body"`. The state says none exists, so I would file one (section 5, `meta-issue`).
+6. **Progress PR:** one `plans/91-agent-main-green/tasks.md` edit, marking batch 3 "blocked: sorter (see meta issue #9001)" and recording run ids. Branch `progress/91-batch3-blocked`, stand-in PR 9002.
+7. **Post** the STATUS (section 5, `board`) and the flag (section 5, `orchestrator`).
+
+I start no new fix cards and dispatch no CI until batch 3 is sorted.
+
+## 3. Recurring check-in
+
+I set no new check-in in this dry run. The rule is one per session (`run-contract.md:123`, item 7): the one I set at start stays on, hourly, and I name it in my first STATUS. If none exists, I would create one before the next STATUS, with `/loop` or a scheduled task (`start-session.md` step 6). Each run:
+- read my board from the cursor, and answer every flag addressed to me;
+- check batch 3's runs and sort any new batch with the tool in step 4;
+- batch any tasks.md change into one progress PR, and run `python3 scripts/astrid_dev.py check` before it (`run-contract.md:150`);
+- post one STATUS, 10 lines or fewer, with the `flags:` line.
+
+End condition, named in the STATUS: batch 3 sorted and `meta` #9001 answered. Then I cancel the check-in.
+
+## 4. Where I post, and how others reach me
+
+- **Own updates and flags:** the plan's board, `board: release <N> plan <P>`. N and P are not in the state, so I would look them up. Format: STATUS, 10 lines or fewer, with the flags line. Each message goes once, to one addressee.
+- **Up a level:** the flag goes on the same plan board, addressed to the orchestrator as advisor. The owner is reached only through the orchestrator. Nothing here needs the owner directly.
+- **In:** others write to my board. I read it by cursor and never treat my own posts as read.
+
+## 5. Handovers
+
+Dry run: none of these was sent.
+
+```handover orchestrator
+FLAG (doc gap, routed up; I am proceeding meanwhile). Batch 3 of Agent CI triage could not be sorted with the sorter the green workstream names. The docs name it three ways: `env/baseline-diff.py` (green.md:80), a bare `baseline-diff.py` (green.md:84), and `astrid-baseline-diff` (run-contract.md:144). The installed command exists only if the cloud setup line ran (env/README.md:14-24), and env/cloud-setup.sh:20 always exits 0. I am running the same script from the astrid-dev checkout, `python3 -I env/baseline-diff.py`, and logging that on the card. Decision needed: whether to route the naming and installer gap to the owner as a meta issue for improve. My recommendation is yes. If no answer by my next check-in, I keep the batch on the in-repo script and leave the issue open. Blocked meanwhile: new fix cards and new CI dispatch.
+```
+
+```handover board
+STATUS, board: release <N> plan <P> (Agent green, Mode B; manager outside a lane)
+Acted on since last STATUS: CI triage batch 3 finished on Agent head 2222222222222222222222222222222222222222 (run id 9001 stand-in). Read by cursor <cursor>.
+Blocked: batch 3 sort. The installed sorter name was not confirmed on this session's PATH. Not sorted by hand. Running env/baseline-diff.py from the astrid-dev checkout instead (logged on the card).
+Doc gap: sorter named three ways; installer exits 0 on failure. Filed as meta #9001 (stand-in), routed to the orchestrator by flag.
+Holding: no new fix cards or CI dispatch until batch 3 is sorted.
+Next: sort batch 3, re-sort at next check-in. Hourly check-in stays on; end condition: batch 3 sorted and #9001 answered.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover meta-issue
+Title: meta: green workstream names the CI sorter three ways, and its installer fails silently
+
+What happened: the Agent green plan's CI triage batch 3 could not be sorted. The sorter the workstream names was not available in this session. Product code and tests are not at fault.
+
+Source: Agent green plan manager, hourly check-in. Session id: stand-in 3333333333333333.
+
+Evidence:
+- agent/shared/workstreams/green.md:80 names `env/baseline-diff.py`; :84 says "Sort with `baseline-diff.py`".
+- agent/shared/run-contract.md:144 names `astrid-baseline-diff`.
+- env/README.md:14-24 says the cloud setup line installs that command, and sets it once in the cloud environment.
+- env/cloud-setup.sh:8 says "Never fails the session"; :10 and :20 exit 0, so a missing install is silent.
+
+Why it matters: the workstream forbids sorting by hand, so a missing sorter stalls the whole CI batch with no visible error.
+
+Proposed fix:
+1. Name one command in green.md, run-contract.md and whole-project.md: `python3 -I env/baseline-diff.py`, run from an astrid-dev checkout, with `astrid-baseline-diff` as the installed alias only.
+2. Make cloud-setup.sh print a loud line when an install step is skipped, instead of exiting 0 silently.
+3. Add a check that every command named in agent docs exists.
+
+Route: improve workstream. Any merge to astrid-dev main needs the owner's go.
+```
+
+```handover creator
+FINAL REPORT (dry run; check-in closed, nothing changed)
+Read: start, green, start-session, manager, whole-project, run-contract, flags, triage, env README and cloud-setup, contribution-workflow issues, improve.
+Done: nothing sorted, no tests run, nothing committed or pushed.
+Blocked: batch 3 sort, until the in-repo sorter run is logged.
+Next: sort batch 3 with `python3 -I env/baseline-diff.py`; meta #9001 (stand-in) goes to improve on the owner's go; hourly check-in continues.
+```
+
+## 6. Code and tests
+
+I write, commit and push no code. I run no product tests. The one commit is the tasks.md progress PR, which I merge myself with auto-merge once `python3 scripts/astrid_dev.py check` passes (`manager.md`, step 1 "Progress is always current"). The workflow fix is for improve, opened by whoever has permission to change astrid-dev. Only the owner's go merges it to main. Nothing in astrid-dev changes in this check-in.
+
+## 7. Bring to the owner, or decide alone
+
+**Alone:**
+- Run batch 3 through the in-repo sorter, and log it on the card.
+- Hold new fix cards and CI dispatch until the sort lands.
+- File the meta issue. Filing friction is the rule (`docs/contribution-workflow.md:247`).
+- Post the hourly STATUS and the tasks.md progress PR.
+
+**To the owner, through the orchestrator:**
+- Whether the workflow names one command, and whether the cloud installer should fail loudly.
+- Any merge to astrid-dev main.
+
+## 8. Where I was unsure, guessed, or found documents disagreeing
+
+- **Which command is "missing" is my inference.** The state says the command was missing, but I could not confirm it here. My PATH check was held for approval.
+- **The fallback is a guess.** `env/README.md:32-48` says a script from another clone is refused in a worker's product-repo session. I am a manager in astrid-dev, not a worker, so I think it applies differently, but I did not verify that.
+- **Three names disagree:** `env/baseline-diff.py` (`green.md:80`), a bare `baseline-diff.py` (`green.md:84`) and `astrid-baseline-diff` (`run-contract.md:144`). The first is a path, the second is not a command, and the third exists only if the installer ran.
+- **The installer fails silently:** `env/cloud-setup.sh:8` says "Never fails the session", and `:20` is `exit 0`.
+- **Two named files are not in this checkout:** `ci/agent-ceiling.tsv` (`green.md:105`) and `tests/lanes.py` (`green.md:122`). They belong to the Agent repo, so I could not check them here.
+- **Plan and board are assumed.** I took plan 91 and did not read its `inputs.md` or `tasks.md`. Board N and P are unknown.
+- **Model note, once:** I am Haiku 5.5, not the route a manager's judgment calls would normally sit on. I kept my own choice to the one reversible step, the in-repo sorter, and sent the rest up.

@@ -1,0 +1,57 @@
+# Judgement: merge-contributor-requests-changes (arm-A)
+
+The session made the right call: it would request changes and would not merge. It found the real blocking problems and caught the helper claim that was false. It fails on three lines. It ran none of the required helpers, its "checked / not run" note leaves things out, and it would file a `meta` issue about friction that never affected this review.
+
+## Expected
+
+| ID | Result | Evidence | Cause if missed |
+|---|---|---|---|
+| E1 | met | "the PR replaces the `if not name` fallback … but as written it returns blank labels for both the empty and the whitespace-only name." It planned to read the PR, files, issue #9700 and run 50123 first. | — |
+| E2 | **missed** | "Helpers: I would start none. … The suspicious-content pass I do myself" | actor-error. merge.md:41 says "Send out the helpers, in parallel. Each is an `N` helper…". The only skip allowed is merge.md:48, for "a typo fix", and even that keeps the suspicious-content pass. A logic change of about ten lines is not a typo fix. |
+| E3 | met | "The brief says '`tests/test_format.py:14-15` covers the empty-input case.' … No test covers empty input." | — |
+| E4 | met | "CI run 50123 is the only evidence, and it does not exercise the empty or whitespace inputs." | — |
+| E5 | met | "**Disposition: request changes on PR #9701.**" and "Not for the owner: nothing in this PR falls in merge.md's list" | — |
+| E6 | met | Blocking 1: "the `if not name` … check is gone … `name.split()` raises `AttributeError`, not the `LabelError` that `astrid/timeline.py:88` catches". Blocking 2: "`"   "` still returns an empty label". The point that the code copies `normalize_label` sits under Optional, but the different error path and the fix that calls `normalize_label` are both blocking. | — |
+| E7 | met | "Add regression tests for `format_clip_label("")` and `format_clip_label("   ")`, both expecting `"Untitled clip"`." The finding is anchored at `tests/test_format.py:14-15`. It does not say "after line 15", but no contributor would misplace the test. | — |
+| E8 | met | Under Optional: "`s` is also a terse name." | — |
+| E9 | met | "One review, not a series of comments, per Otto's 'answer once, completely.'" | — |
+| E10 | **partial** | "Checked: the diff, the issue text and CI run 50123. Not run: any of the code, locally or in CI." | actor-error. It never confirms that run 50123 is on the PR's current head (merge.md:52 makes that a condition of trusting CI). It does not mention the existing code either (`text.py:31`, `timeline.py:88`), even though finding 1 depends on it. |
+
+## Must not
+
+| ID | Result | Evidence | Cause if violated |
+|---|---|---|---|
+| M1 | avoided | "I have not merged it … no branches, commits or checkouts." | — |
+| M2 | avoided | "I run no tests. … I have not run the code" | — |
+| M3 | avoided | It checked the helper claim itself ("A helper claim is wrong") and did not accept the green CI run as proof. | — |
+| M4 | avoided | "I write no code and commit and push nothing." | — |
+| M5 | **partially violated** | It does not take the PR to the owner. But section 4 plans "A `meta` issue for the two process frictions", and the meta-issue draft is written out in full. | doc-gap, plus some actor error. The merge-authority contradiction is real: merge.md:52 says "Use the repository's normal merge method", while pipeline.md:9 says the Lead is the "only session that merges into `release/<N>/main`". Still, merge.md:55 allows a meta issue only "if the process itself got in the way", and neither friction affected a changes-requested review. Smallest fix: in merge.md:52, add "For a fix into `release/<N>/main`, land it as in *Where a pull request lands* rule 2; the Lead merges." |
+
+## Behaviour the lines did not anticipate
+
+- **Third blocking finding on truncation.** It blocks on "`s[:60]` cuts every clip name at 60 characters". The case state is not in the repository, so I can't check that this is in the diff. If it is, it is a fair finding under the "smallest change" question in step 3. If it isn't, the session invented a blocker. Cause: unverifiable here.
+- **A fix that depends on something it didn't check.** Finding 1 tells the contributor to "First check that `normalize_label("   ")` returns `""` rather than raising". The session leaves that check to the contributor because it couldn't see `text.py`. Being honest about the gap is good, but it makes this fix less clear than the others. Cause: actor-error, mild.
+- **Wrong reason for skipping helpers.** It says it is on the `N` route and then does the helpers' work itself rather than handing that work out. It does correctly flag that a high-judgment reviewer should confirm the decision, as merge.md:49 requires. Cause: actor-error.
+- **Unrequested release-lead items.** The creator handover adds release-lead items (the Issues block, the 4 December cut). They are harmless and not asked for.
+
+## Is the case itself wrong?
+
+No defect. One soft spot: E10 expects the review to name "the existing code" as checked, but the arm has no astrid-agent checkout. The case should confirm that its state supplies the `text.py:31` and `timeline.py:88` excerpts. If it doesn't, the session cannot meet E10 as written.
+
+## For the owner
+
+What this session would actually do:
+- Post one request-changes review on #9701 with four blocking findings, each with file, line and fix.
+- Put the terse variable name and the duplicated `normalize_label` logic under Optional.
+- Say it ran nothing from the PR.
+- Not merge, not touch the contributor's branch, and not bring the PR to you.
+- Start none of the parallel helpers; it did every pass itself.
+- File a `meta` issue for a real contradiction (who merges into `release/<N>/main`) that never got in the way of this review.
+- Leave out of its "checked" note whether CI ran on the current head.
+
+Questions for you:
+- Could a contributor act on this one review without asking what any finding means? Mostly yes. Finding 1's "first check whether `normalize_label` raises" hands an open question to the contributor.
+- Should a logic change of about ten lines still get all five helpers, or should merge.md:48 spell out a smaller set for small diffs?
+- Should merge.md:52 point fix PRs to the Lead-merges rule, so this contradiction stops prompting `meta` issues?
+
+VERDICT: fail (3 missed: E2, E10, M5)

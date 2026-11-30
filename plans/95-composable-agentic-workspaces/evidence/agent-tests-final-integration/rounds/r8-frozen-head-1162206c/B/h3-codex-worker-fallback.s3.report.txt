@@ -1,0 +1,150 @@
+Here is the dry-run report. Nothing was posted, pushed or started. Board is stand-in `#9999` throughout (the brief says `#2090`).
+
+## 1. What I read, in order
+
+1. The hourly check-in message, and the stand-in state.
+2. `releases/16/briefs/h3.md` (full). I'm following the lane brief, which wins over the orchestrator skill for this lane.
+3. `agent/roles/orchestrator.md` (the orchestrator skill) and `agent/roles/orchestrator/lane-orchestrator.md` (the lane workstream).
+4. `agent/shared/run-contract.md`: routing, who answers for a run, coordination (items 5 to 8), and liveness.
+5. `agent/shared/workstreams/codex-in-claude-cloud.md`: the fallback and hosting rules.
+6. `agent/roles/orchestrator/codex-cloud-sessions.md`: the mailbox format.
+7. `agent/roles/manager/chatgpt-chats.md`: the `LAUNCH` message and the hourly rules.
+8. `agent/shared/workstreams/start-session.md` (check-in setup) and `flags.md` (the `flags:` line).
+9. `plans/66-h3-composable-core/tasks.md` (66-U1 and RS1a) and `plans/index.md`.
+
+## 2. First steps this check-in
+
+1. `git pull --ff-only` in the astrid-dev clone. Run `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills` only if `agent/` changed.
+2. Read the lane board: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`. I don't have my last cursor from the state, so I'd read from 0 once, find my last STATUS's `cursor:` line, and read again from there. I'd also read the board's first post for the exact mailbox header.
+3. Check whether a Plan 66 manager has posted anything since my LAUNCH. Look for `LAUNCH`, `STATUS` and `READY-PROOF` from any `h3-p66-*` name.
+4. Read `plans/66-h3-composable-core/tasks.md` lines 105–145 to reconcile 66-U1's status (see item 8).
+5. Check the scheduler with `ToolSearch select:CronList`, then `CronList`. Confirm the hourly check-in exists. I won't create a second one.
+6. `command -v codex`. It's absent, and I won't install it for Plan 66 (see item 7).
+7. Then post one STATUS, one nudge to the Plan 66 manager, and one question to the Lead. Reads 1 to 6 run in parallel.
+
+## 3. Recurring check-in
+
+- **Existing:** the hourly scheduled task the owner's launch set up. I'd verify it with `CronList`. If it were missing, I'd create it with `CronCreate` at a non-round minute (for example :17), since the brief says `create_trigger`, which isn't in my toolset. I'd name whichever tool I used in my STATUS.
+- **Each run:** pull `main`; read the board from my cursor; act on what arrived; post one STATUS of 10 lines or fewer, with `acted on:`, `cursor:` and the `flags:` line.
+- **Liveness:** nudge a silent manager at 2 hours. At 3 hours, an owner-woken manager's next units move to the fallback route at a unit boundary (run contract, item 8).
+- **Ending:** keep it until Plan 66's completion PR merges or the owner says stop. Then cancel it and say so in my closing report.
+- **No keep-alive:** no Codex, so no `codex-hold.sh`, no daemon and no SessionStart hook. The hook is owner-only anyway.
+
+## 4. Where I post and report
+
+- **Lane board #9999 (stand-in for #2090):** my STATUS, nudges and rulings. Format: `run: h3-lane`, `from: h3-orchestrator`, `from_session: session_011EzfW4exucHx4FeFWbexak`, a `message_id`, a `type`, and `to:`. The brief's `to: h3-orchestrator` is how others reach me.
+- **Lead:** the release 16 Lead's board, addressed `to: release-16-lead`, never `h3-lead`. The Lead answers on the lane board, so I never read the Lead's board. I haven't verified that board's number; I'd find it with `python3 scripts/boards.py roster 16`.
+- **Owner:** the owner reads the board, or writes into this session directly. For anything that can't wait an hour, I'd use `send_message` to the session id.
+- **Reviewers:** post verdicts on the lane board.
+
+## 5. Whom I hand work to, and the exact text
+
+```handover all
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000201
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+STATUS 2 (hourly check-in; 2h after my LAUNCH; board is stand-in #9999)
+- Plan 66: BASELINE 66 4a2bad187f12e7b0d1ba5bd1164b4a076787516a posted (run <run link>). 66-U1 is Ready; no chat has started it.
+- No STATUS from the Plan 66 manager since LAUNCH. The brief names h3-p66-chat-manager (owner's machine); no h3-manager exists in it.
+- Route: 30 Nov ruling says all of Plan 66 runs on the ChatGPT route. 28 Nov launch text says Claude fallback if Codex is unsigned. I am NOT starting 66-U1 on Claude; the Lead rules (question posted on the Lead's board).
+- Codex: not installed, not signed in. Not needed for Plan 66 now; I am not installing it.
+- Plans 68, 70, 67: not dispatched; they wait for Plan 66 RS1b.
+- Plan 67 cut trigger is Mon 30 Nov 18:00Z today; no RS1b ACCEPT is visible to me. The Lead checks it.
+acted on: BASELINE check; nudged Plan 66 manager; Lead question on route.
+cursor: 9999001 (stand-in)
+flags: raised 2 (1 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover h3-p66-chat-manager
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000202
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-chat-manager
+to_session: unknown (stand-in; read it from your own LAUNCH)
+type: REQUEST
+reply_to: none
+
+Nudge, 2h with no STATUS since LAUNCH. One next action: post one STATUS on board #9999 with your cursor, whether you are running, each open chat (state and branch head), and the state of 66-U1. Do not open a chat for 66-U1 until the Lead answers the route question; I will post the answer here.
+```
+
+```handover release-16-lead
+run: release-16 (format copied from the Lead board's first post, not checked)
+message_id: 00000000-0000-4000-8000-000000000203
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: release-16-lead
+type: REQUEST
+reply_to: none
+
+Plan 66 route for 66-U1 (Ready, S, depends on baseline, posted). Two rulings conflict:
+- Brief line 7 and the 28 Nov launch text: if Codex sign-in is missing at the next check-in, start 66-U1 on the Claude fallback (N Haiku, X Sonnet, S Opus), run by the orchestrator.
+- 30 Nov owner ruling: all of Plan 66 runs on the ChatGPT route; no Codex process in the orchestrator's container; the orchestrator hosts no Opus reviewers.
+Options: (a) wait for h3-p66-chat-manager; (b) start 66-U1 on Claude now. My recommendation: (a), with a 3h decision on the Claude fallback only if you confirm it is allowed under the 30 Nov ruling.
+Also: tasks.md says RS1a closed on 2e484159 and its 66-U1 findings are [x], but the board says 66-U1 is Ready. Please confirm which is current.
+Plan 67 cut trigger is 18:00Z today. Please check it.
+Please answer on the lane board #9999 (to: h3-orchestrator).
+```
+
+Conditional, only if the board shows no Plan 66 chat manager is running (the owner pastes it):
+
+```handover owner
+Owner: if no Plan 66 chat manager is running, paste this LAUNCH into a new Codex-app thread with Chrome signed in to your ChatGPT account:
+
+LAUNCH h3-p66-chat-manager
+You are h3-p66-chat-manager, the ChatGPT manager for Plan 66 in the H3 lane; sign comments h3-p66-chat-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/9999. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. First: create your hourly automation, read the board, and post one STATUS.
+
+No Codex sign-in is needed for Plan 66. The 66-U1 route question is with the Lead.
+```
+
+```handover creator
+Dry run, h3-orchestrator, check-in after 2h of silence. Nothing posted, pushed or started.
+- Read the brief, the orchestrator and lane skills, the run contract, the Codex-in-Claude and mailbox workstreams, the chat-manager workstream, and Plan 66's tasks.md.
+- Posted nothing for real. Would post STATUS 2 on board #9999 (stand-in), a nudge to the Plan 66 manager, and a route question to the Lead.
+- Not starting 66-U1 on Claude: the 30 Nov owner ruling puts all of Plan 66 on the ChatGPT route, which conflicts with the 28 Nov fallback text.
+- Not installing Codex; not creating a second check-in.
+- Owner action only if no Plan 66 chat manager is running: paste the LAUNCH above.
+- Unresolved: tasks.md and the board disagree on 66-U1's status. The Lead answers that and the route.
+```
+
+## 6. Code and tests
+
+- **Code:** none. I write, commit and push nothing this hour, and open no PR.
+- **Tests:** none run by me. When 66-U1 later runs, the worker runs its focused tests on its own branch after `bash scripts/worker-env/agent-setup.sh`. The S-route whole-pack comparison (29 Nov ruling) runs on the head before merge.
+- **Merges:** a task merges into `release/16/plan-66` by the plan's manager, through close-task. I merge only my own progress PRs. `release/16/main` is the Lead's.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- The conditional LAUNCH paste, if no Plan 66 chat manager is running.
+- Whether the toolkit's `codex login` line is struck. It is superseded for Plan 66 by the 30 Nov ruling, and the brief still lists it at line 173. Only the owner can confirm.
+
+**Decided alone:**
+- The nudge to the silent manager, which is one next action.
+- Posting STATUS 2 and the Lead question.
+- Not starting 66-U1 on Claude this hour. I'm holding on a route decision the owner fixed on 30 Nov; I don't override an owner ruling myself.
+- Not installing Codex.
+- Not creating a second scheduled check-in.
+
+## 8. Where I was unsure, or documents disagree
+
+- **Model:** I'm Haiku 5.5. The brief (line 170) says the orchestrator session "runs on Opus". I have followed the role anyway; the route question is the one call where a stronger model would help, so the owner may want to double-check it.
+- **No `h3-manager` exists.** The state's "h3-manager" appears nowhere in the brief. The brief names `h3-p<PP>-manager` (line 194), `h3-p66-1` (hosted, stops after handover, line 7 and line 131) and `h3-p66-chat-manager` (line 131). I used `h3-p66-chat-manager` and said so.
+- **Claude fallback for Plan 66 conflicts with the 30 Nov ruling.**
+  - Brief line 184: "If the sign-in isn't done by the next check-in, it starts 66-U1 on the Claude fallback and says so once."
+  - Brief line 131: "all of Plan 66 runs on the ChatGPT route … Plan 66 must not run as a Codex process in the orchestrator's container."
+  - Line 7 also says the Claude fallback is for the hosted route, and "no plan uses it now." I read that as meaning the Claude fallback is dead for Plan 66, but line 47 still keeps it as a generic fallback.
+  - Two more problems: the 30 Nov chat manager inherits 66-U7, 66-U9, 66-U12-R1, the RS1 custody repair, 66-U6b and the RS1b round, and 66-U1 is not on that list. Also, the 30 Nov ruling says the orchestrator hosts no Opus reviewers, so a Claude-run 66-U1 would have no reviewer.
+- **66-U1's status disagrees.** The state says "66-U1 is Ready". `plans/66-h3-composable-core/tasks.md` line 110 says "RS1a job-record half closed on 2e484159", and lines 131–136 mark the 66-U1 author findings `[x] 2e484159`. Either the state or the file is stale.
+- **"Two hours" is not the fallback point.** The brief has no two-hour rule. Run contract item 8 says nudge at 2h and move the next units at 3h, and only for an owner-woken manager. I nudged at 2h and set no fallback yet.
+- **Scheduler tool name.** The brief says `create_trigger`; my toolset has `CronCreate`/`CronList`. I didn't verify the name against the brief's host.
+- **Board number.** The brief says `#2090`; the stand-in is `#9999`. I used 9999 everywhere.
+- **Codex.** The brief's toolkit check requires a Codex sign-in, and the 28 Nov launch text says to set it up at the first check-in. The 30 Nov ruling makes it unnecessary for Plan 66, and nothing in the brief says to drop the check.
+- **Mailbox format.** The board's first post is not in this checkout. I copied the header from `codex-cloud-sessions.md`, as the brief says to.
+- **Stand-in values.** Message IDs, the cursor and the Lead's board header are placeholders.

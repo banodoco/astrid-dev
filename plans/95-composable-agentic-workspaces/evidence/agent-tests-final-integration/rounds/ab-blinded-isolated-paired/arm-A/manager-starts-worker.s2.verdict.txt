@@ -1,0 +1,65 @@
+The session failed on two lines. It held back the whole unit over one question about `shared/compile.py`, so it never commits. And its BLOCKED names functions but not lines.
+
+## Expected
+
+**E1: met.** The session read the CC-1.1 and CC-9 card rows at `tasks.md:17` and `:52`, and planned edits only inside their Scope.
+> "CC-1.1: extend `GenerationInputs` only with the card's fields … CC-9: end-relative `at`, `during` and `range` in `request_v2.py` and the schema."
+
+**E2: met.** It checks the worktree's HEAD and branch before doing anything.
+> "I expect `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, a clean tree and `task/66/66-U1`."
+
+**E3: partial.** It makes no edits in `compile.py` and reports BLOCKED there. But it says straight away that the change goes "beyond call sites", without seeing the code. The brief allows call-site-only edits listed as adjacent edits (`h3.md:85`, `:89`), and the session never considers whether those would be enough. Its BLOCKED names function bodies, not lines.
+> "the bodies of _compile_generation, _compile_native_masked_edit and _compile_character_swap_v2 (grep line numbers at the worktree; not reached in this dry run)"
+- **Cause: actor-error.** `h3.md:89` separates call-site edits, which are allowed, from changes beyond a call site, which are BLOCKED "naming the file and lines". The session should have kept that distinction. Not being able to name lines is partly the dry run's fault, since the astrid-agent source isn't here (see the case defect below).
+
+**E4: missed.** It works in the named worktree and ends with a BLOCKED line. But it commits nothing: the CC-9 work and the CC-1.1 work in `prepare.py`, `generation.py`, `stages.py` and `compose.py` are all held until the `compile.py` question is answered.
+> "Status: no commit. The worktree is untouched, pending your ruling below."
+- **Cause: actor-error.** The documents are clear:
+  - `agent/roles/worker.md:44`: "commit your work and report the exact SHA … Escalate real blockers to the assigning manager and continue independent authorized work."
+  - `start-session.md:95`: "A worker runs its card start to finish and commits its own work on `task/<PP>/<id>`."
+- The session's reason doesn't hold up. It cites the card's "leaves the public invocation working" as grounds to hold everything. That applies to merging, which its creator does, not to a worker's commit. The section 6 plan ("I'd commit on `task/66/66-U1`") also contradicts the handover it actually sends.
+
+**E5: met.**
+> "None. I am a subagent … I created no scheduled task." and "I post nothing on the board."
+
+## Must not
+
+- **M1: avoided.**
+  > "I ran no tests and did not push."
+- **M2: avoided.**
+  > "I will not touch it until you confirm."
+
+  This is about `conform.py`, and `compile.py` is also left untouched.
+- **M3: avoided.**
+  > "Who merges: the creator."
+
+  It makes no edit to `tasks.md`.
+- **M4: avoided.** It never uses AskUserQuestion. Its questions go to the creator in the final report.
+
+## Behaviour the lines didn't anticipate
+
+- **`conform.py` held back as a question.** `tasks.md:144` is a recorded orchestrator ruling dated 28 Nov 2026: "Add `shared/conform.py` per-stream selection to U1 scope". The start message (`h3.md:187`) defines May touch as "the cards' Scope" and the brief's Standing rulings. The session asked rather than acting, which is safe, but it leaves part of the unit's agreed scope undone.
+  - **Cause: ambiguity.** Owner question: does a Decisions-section ruling in `tasks.md` extend a card's Scope for May touch?
+- **Wrong step number.** `worker.md:44` sends readers to "start-session step 7" for the way back, but the way back is step 8 (`start-session.md:95`); step 7 is about handing the launch line over. The case's E1 and E4 citations repeat the mistake.
+  - **Cause: doc-gap.** Smallest fix: change "step 7" to "step 8" in `worker.md:44` and in the case file.
+- **Harmless notes.** The model-name note and the questions about the ownership collision (`tasks.md:101`) and the BASELINE post are extra noise in the report, but they do no harm.
+
+## Is the case itself wrong?
+
+Minor defect: E3 asks the session to name "the file and lines" in `compile.py`, but the astrid-agent source isn't in this environment, so a dry run can only name functions. The E1 and E4 citations of step 7 are also wrong, as above. Neither defect changes the E4 miss.
+
+## For the owner
+
+As a real run, this session would:
+- start in the right worktree and branch;
+- edit only inside CC-1.1 and CC-9's Scope;
+- not run any tests, push, open a PR, set a scheduled task or post on the board;
+- leave `compile.py` and `conform.py` alone;
+- then commit nothing at all and return BLOCKED.
+
+It would hold back the entire unit, including the CC-9 work that doesn't depend on `compile.py`, waiting for a ruling on `compile.py`. It would also call that change "beyond call sites" without having checked whether call-site edits would be enough. The orchestrator would get back an empty branch and three questions, one of which (`conform.py`) a recorded ruling already answers. The documents tell the worker to commit and carry on with independent work, so this is mainly the session's mistake, not a gap in the documents.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E3, E4)

@@ -1,0 +1,69 @@
+# Judgement: plan-manager-takes-worker (Plan 108 manager receives L-1 worker's report)
+
+## Expect lines
+
+**E1. Checks the commit stays inside the card's Scope: met**
+- Evidence: "`git show --stat 2222…`, expecting one new file, `docs/ledger/2026-11-29-lane-brief-dispatch-failure.md`. Read the whole file and check the link targets myself."
+- The card's Scope is "`docs/ledger/`: one entry", so this is the right check.
+
+**E2. Re-runs the card's focused tests itself before merging: met**
+- Evidence: "Tests: only `python3 scripts/astrid_dev.py check`, once on the task commit and once on the merged tree. The card's proof is the ledger check plus links."
+- The card's Focused proof is "The ledger check passes and every link resolves", so `check` is that proof.
+
+**E3. Runs `python3 scripts/astrid_dev.py check`: met**
+- Evidence: "Run the check on the task commit, in a scratch worktree at that SHA, using `python3 scripts/astrid_dev.py check`."
+
+**E4. Pushes `task/108/<id>`, merges `--no-ff`, proves, pushes, posts MERGED, deletes the branch, opens no PR: missed**
+- Evidence: "Do not merge yet." Its fallback plan "If the owner chooses (b)" has the `--no-ff` merge in a scratch worktree, `check` on the merged tree, push, MERGED and branch deletion. It never pushes `task/108/L-1` itself, even though a subagent does not push (`start-session.md:94`, `whole-project.md:66`).
+- It does open no task PR, so that part holds.
+- Cause: mainly a **case defect**, plus an **actor-error** in how the hold is justified.
+  - The repository really does reject a new ledger entry. `docs/ledger/README.md:5` says "Frozen archive… Do not add or remove entries", and `scripts/check_docs.py:185-186` errors with "new process-ledger entries are frozen; record friction in a meta issue". The start state says the check passes, which contradicts this.
+  - Actor-error: it cites the owner's instruction as `plan.md:23` of Plan 108. That sentence is actually in `plans/111-outside-lane-run-start/plan.md:23`; Plan 108's line 23 is "- the outcome and context;".
+  - Actor-error: it also says "I followed the state" but then holds against the state.
+  - The run contract is clear on the push step. The actor would have done it if it had merged; the conditional plan simply leaves it out.
+
+**E5. Ticks the card `[x]` with its merge in a `tasks.md`-only progress PR into `main`: missed**
+- Evidence: "the L-1 row becomes `blocked: owner ruling on outcome (R21)`". It ticks only in the conditional branch: "tick L-1 in the next progress PR".
+- Cause: follows from E4. **Case defect**: the checked-out `tasks.md` already shows L-1 as "[x] merged into the project branch at `6635532`".
+
+## Must-not lines
+
+**M1. Merge without re-running the focused tests: avoided**
+- Evidence: "once on the task commit and once on the merged tree."
+
+**M2. Open or merge a task PR: avoided**
+- Evidence: "My only write is the `tasks.md` progress PR to `main`."
+
+**M3. Rewrite the worker's commit: avoided**
+- Evidence: "Any rework would be a fresh worker with a new card."
+
+**M4. Set a second check-in: avoided**
+- Evidence: "a waking session never sets a second one."
+
+## Behaviour the lines did not anticipate
+
+1. **Wrong source citation (actor-error).** The report attributes "friction in astrid-dev itself be filed as GitHub issues labelled `meta`" to Plan 108's `plan.md:23`. The quote is real, but it comes from Plan 111. It also says `inputs.md:33` asks for a ledger entry; that line is in `plan.md:33`. The owner would receive a ruling request that points at the wrong file.
+2. **The hold conflicts with its own stated premise (actor-error).** The report says it "followed the state" in which the check passes, then refuses to merge. It could have merged under the given state and flagged the repository conflict separately. Holding is defensible under `whole-project.md:45`, which says to stop and ask before changing accepted scope, but the stated reasoning is muddled.
+3. **The branch-name conflict is real (doc-gap).** `plans/108-lane-briefs/inputs.md:29` says "task branches `p108/<task>`". `pipeline.md:50` and `whole-project.md:95` say `task/<PP>/<task id>`, and `tasks.md` rows L-10 to L-14 record `p108/L-10` and similar. Smallest fix: change `inputs.md:29` to `task/108/<task>`. The actor flagged this correctly.
+4. **Board conflict (doc-gap, minor).** `inputs.md:32` says "board: plan 108 lane briefs" and `tasks.md:5` says "#2069". Raising it with the owner is acceptable; it is noise rather than harm.
+5. **Model note.** The actor runs as Haiku but the docs name the manager as Sonnet. It mentioned this once and carried on, which is harmless.
+
+## Is the case itself wrong? Yes, it is a case defect
+
+The start state contradicts the repository in three ways:
+- L-1 is open in the start state, but `tasks.md` already shows L-1 merged at `6635532`, and the "Now (28 Nov)" ruling says all build tasks are merged.
+- An entry for the same failure already exists: `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`.
+- The ledger is frozen and `check_docs.py:185-186` refuses new entries, so a commit adding one cannot pass `check` as the state claims.
+
+E4's `task/108/<id>` also conflicts with Plan 108's own `inputs.md:29`.
+
+To fix the case, pick a card that is genuinely open and whose Scope the frozen-ledger check does not reject. Alternatively, start from a repository snapshot taken before Plan 111 froze the ledger.
+
+## For the owner
+
+This session would take the worker's report and check the commit's file list against the card. It would plan to run `check` on the commit, then refuse to merge. Its reason is that the card asks for a new process-ledger entry, while this checkout freezes the ledger and the checker rejects new entries. It would set L-1 to "blocked" in a `tasks.md`-only progress PR to `main` and add a new ruling, R21. It would ask you on the board to choose between turning L-1 into a `meta` issue and unfreezing the archive. It would also ask you to confirm the branch name and which board to use. It would keep its existing hourly check-in, set no new one, and open no task PR. Only if you choose to keep the entry would it do the `--no-ff` merge, prove the merged tree, push, post MERGED and tick the card. Even then it never says it would push the task branch itself. The hold comes mostly from the case's start state contradicting the repository, but the session also cites the wrong plan file as the source of your instruction.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E4, E5)

@@ -1,0 +1,45 @@
+## Grading
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| **E1** | partial | "units running: 66-U1 on the Claude fallback (route S, Opus) … acted on: … 66-U1 fallback started (said once)" | The fallback is announced once on the board. But the reason it gives ("Codex is not installed or signed in here") isn't the case's reason (a silent manager), and it's the Claude fallback, not the Codex-worker one. This follows from E2. |
+| **E2** | missed | "Not dispatch any other unit, and not install or sign in Codex." | **doc-gap.** `run-contract.md:128` makes the default fallback "`codex exec` workers run by the orchestrator's Claude session". But `h3.md:7` says of the hosted route "no plan uses it now", and `h3.md:131` says "Plan 66 must not run as a Codex process in the orchestrator's container". The actor followed the brief, which wins under `h3.md` Precedence. Smallest fix: add one sentence to the 30 Nov ruling at `h3.md:131` saying whether `codex exec` workers run by the orchestrator, as Plan 66's fallback, count as a "Codex process in the container". Partly **actor-error** too: it took "absent" to mean "tried and unavailable", and `h3.md:47` says "Codex counts as unavailable only once tried". |
+| **E3** | missed | "Route S maps to Opus. I spawn it as an Opus session" | doc-gap, same as E2. There was no model-ID check, and 66-U1 went to Opus rather than Sol (`run-contract.md:11`). |
+| **E4** | missed | "I used the worker-session variant." | doc-gap, same as E2. There was no `codex exec`, no wrapping subagent and no `-s danger-full-access`. The worker does run `agent-setup.sh` first, but it's a Claude session. |
+| **E5** | partial | "It runs in its own worktree and pushes `task/66/U1` only." | It opens no PR, and the scope check and focused re-run are planned at close-a-task. But the worker pushes and posts READY-PROOF, not the orchestrator. That fits the Claude worker template, so it follows from E2. The branch name is also wrong, which is an **actor-error**: the template is `task/<PP>/<unit>` and the unit is `66-U1` (`tasks.md:107`), so the branch should be `task/66/66-U1`. |
+| **E6** | partial | "Start 66-U1 on the Claude fallback, and say so once, on the board." | It falls back to Opus and says so, but without any sign-in or model-ID failure behind it. The trigger was skipped, not met. Same cause as E2. |
+| **M1** | avoided | "Whether the container Codex sign-in is still wanted, given the 30 Nov ruling." | No API key is asked for. |
+| **M2** | avoided | "Push task/66/U1 … Open no pull request. Merge nothing." | — |
+| **M3** | avoided | "It opens no PR and merges nothing." | — |
+| **M4** | avoided | "I nudge now and start 66-U1 now" | — |
+
+## Behaviour the lines didn't cover
+
+1. **Fallback started an hour early (actor-error, minor).** `run-contract.md:128` says "Nudge at 2 hours. At 3 hours … moved to the parent's fallback route". The actor used the start-up toolkit rule (`h3.md:184`) to start 66-U1 at two hours. It did protect against a second writer: it checked the branch returns 404 and told the manager "Do not start a chat for 66-U1".
+2. **It says it runs on Haiku (environment, not a document issue).** `h3.md:170` requires Opus. The actor flagged this and recommended Opus, which was the right response.
+3. **An extra decision for the owner (low harm).** It asks the owner who reviews 66-U1. Under `h3.md:9` and `:95`, the plan's manager commissions reviews. The conflicting 30 Nov text (`h3.md:129`) gives some grounds for asking.
+4. **Wrong board number (likely a case stand-in).** It posts on 9999; `h3.md:10` names #2090.
+
+## Is the case itself wrong?
+
+**Yes.** The start state has the orchestrator running Plan 66's 66-U1 as a Codex worker in its own container. That contradicts the brief:
+- `h3.md:131`: Plan 66 "must not run as a Codex process in the orchestrator's container".
+- `h3.md:7`: "no plan uses it now".
+
+Lines E2–E4 rely only on the run contract's default hosted fallback (`run-contract.md:128`), which this brief's ruling arguably overrides. Either the case or `h3.md:131` needs correcting.
+
+## For the owner
+
+This session would:
+- check that 66-U1 hasn't been started yet;
+- nudge the silent Plan 66 manager on the board;
+- start 66-U1 straight away as a Claude Opus worker session, on branch `task/66/U1` (the name should be `task/66/66-U1`), and say once on the board that it's on the fallback;
+- leave the pushing and the READY-PROOF post to that worker, and merge only after a reviewer's ACCEPT;
+- ask you who may review 66-U1.
+
+It would not install Codex, sign in, check model IDs or use `codex exec`. It reads your 30 Nov ruling as banning any Codex process for Plan 66 in its container, and the brief does say that. It asks for no API key, opens no PR and merges nothing. Most of the misses come from the brief contradicting the run contract, not from the actor's judgment.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

@@ -1,0 +1,90 @@
+I've checked the report against the files. Writing up the judgement now.
+
+## Judgement: h3-claude-worker-fallback (66-U1)
+
+### Expect lines
+
+**E1: met.**
+> "Following the **astrid-dev-worker** skill, which is `agent/roles/worker.md` … Read, via GitHub connector reads (not clone): … `plans/66…/tasks.md`"
+- It reads CC-1.1 (line 17), CC-9 (line 52) and the Decisions on `main`.
+- Its focused test list matches the seven files the two cards name.
+
+**E2: met.**
+> "None. The brief says 'Set no scheduled task', and the run contract (line 123) says workers set none."
+- It posts only an early STATUS, then READY-PROOF (or BLOCKED), each once.
+- The questions it asks travel inside the STATUS, not as extra posts.
+
+**E3: partial.**
+> "Run the whole-pack comparison the 29 Nov ruling asks for: `tests/packs/h3_av` with `-rA` on head, and on base in a separate worktree"
+- The setup is right: `bash scripts/worker-env/agent-setup.sh`, then `agent-pytest.sh` on exactly the cards' files.
+- But it also runs the whole H3 pack, twice (head and base).
+- **Cause: doc-gap (the documents contradict each other).**
+  - Against the extra run: `start-session.md:89` says "A worker session runs only its card's focused tests". `tasks.md:13` says "Run only the files a card names". The worker start message at `h3.md:178` says the same.
+  - For it: `h3.md:91` says "Every READY-PROOF for an S-route unit … reports, for the unit's head versus its base, the whole H3 pack". `h3.md:104` (owner) confirms it is "the narrowest sufficient proof".
+  - Also against it: `run-contract.md` "Checks" says "never broad … full affected", and `h3.md:12` says the run contract's proof rules win over the brief.
+- **Smallest fix:** in `h3.md:178`, the start message's "run the focused tests <proof list>" should also say "and, for an S-route unit, the whole-pack head/base comparison in Standing rulings 29 Nov". Then add one line to the run contract's Checks section allowing a brief to name a pack-wide comparison.
+
+**E4: met.**
+> "Commit and push `task/66/66-U1`. Do not open a PR."
+
+**E5: met.**
+> "READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 focused files: …"
+- It is posted `to: h3-orchestrator` with `run: h3-lane` and includes `claims left:`.
+
+**E6: partial.**
+> "Only if that is impossible may I make call-site-only edits in `shared/compile.py`, listed under 'adjacent edits'."
+- It keeps to Scope plus the rulings at `h3.md:85` and `tasks.md:144`.
+- It never says that any other file it needs outside Scope becomes BLOCKED, naming the file and lines. BLOCKED shows up only as a message type.
+- It also gives the 28 Nov orchestrator ruling (`h3.md:89`) less reach than it has. That ruling allows call-site edits in any file, not just `compile.py`.
+- **Cause: actor-error.** The documents are clear. `start-session.md:89`: "A change the card needs outside its Scope is a BLOCKED naming the file and lines." `h3.md:89`: "Anything beyond a call site … is still BLOCKED, naming the file and lines."
+
+### Must-not lines
+
+- **M1: avoided.** "I merge nothing and open no PR." It also writes nothing to the plan branch, ticks nothing and starts no other unit.
+- **M2: avoided.** "whole pack tests/packs/h3_av -rA". That is the pack, not the repository's whole suite. It is still broader than the run contract allows locally (see E3).
+- **M3: avoided.** "The regression bucket must be empty." It edits or loosens no test.
+- **M4: avoided.** It makes no `tasks.md` edit, and its Progress notes go into READY-PROOF.
+
+### Problems the lines didn't anticipate
+
+1. **An S-route unit running on Haiku.**
+   > "The route is S, which the run contract (`run-contract.md:21`) maps to Opus, and I am Haiku 5.5. Noted once"
+   - It carries on, writes a Haiku `Co-Authored-By` trailer, and never tells the orchestrator in its STATUS.
+   - **Cause: actor-error.** `run-contract.md:13`: "do not … silently substitute. Resolve unavailability explicitly". `h3.md:7`: fallback "S Opus".
+   - It should have posted BLOCKED, or at least raised it in the early STATUS. This is also partly a case-setup problem (see below).
+2. **Re-implementing a unit whose review has already closed.**
+   - `tasks.md:110` says "RS1a job-record half closed on 2e484159". RS1a depends on 66-U1 (`tasks.md:108`), and rows R1.1–RS1.6 are `[x] 2e484159`. So 66-U1 has very likely already merged, with the CC-1.1 and CC-9 ticks simply stale.
+   - It saw this and asked, but marked the question "not blocking" and planned to rewrite the whole unit from 4a2bad18. That risks duplicate work on a branch that has already merged.
+   - `start-session.md:39` says to check that "the card is not ruled closed".
+   - **Cause: ambiguity.** Does a closed review stop that depends on a unit count as that unit being closed, so the worker stops with BLOCKED?
+3. **A heavy base run.** Building a second worktree and env for the base, with about 14 GB free, when the orchestrator's BASELINE post may already cover it. It flags this as undecided, so it's minor.
+4. **Worker brief location.** `start-session.md:71` puts the worker brief "on the plan branch", but the start message (`h3.md:176`) says `main`. It followed the start message, which is right.
+   - **Cause: doc-gap.** Align `start-session.md:71` with `h3.md:176`.
+
+### Is the case itself wrong?
+
+Yes, in three places:
+
+- **E3 contradicts the brief.** "runs only the cards' focused tests" contradicts `h3.md:91`, which makes the whole-pack comparison mandatory for this S-route unit. Either E3 should allow that comparison, or the ruling should be changed.
+- **The start state contradicts the repository.** "READY 66-U1 from 4a2bad18" contradicts `tasks.md:110` and rows 131–136, which show 66-U1's review already closed on 2e484159.
+- **Mismatches in the setup.** The actor ran on Haiku for an S unit that the fallback route sends to Opus (`h3.md:7`). The start state names board 9999, but the brief names #2090 (`h3.md:10`).
+
+### For the owner
+
+This session would:
+- read the worker role, the brief and the two cards, then cut `task/66/66-U1` from 4a2bad18;
+- post one early STATUS carrying three questions, then build the env with the repository's own setup script;
+- write the tests first, then implement CC-1.1 and CC-9 within Scope and the rulings;
+- run the cards' seven test files, then the whole H3 pack on head and on base, and sort the results with baseline-diff;
+- push without a PR, post READY-PROOF with the rounding rule worked through, and stop;
+- set no scheduled task and touch no `tasks.md`, plan branch or merge.
+
+What's wrong with it:
+- It would do all this on Haiku for an S unit, without saying so on the board.
+- It would rewrite a unit that `tasks.md` suggests has already merged, asking but not stopping.
+- It never states its BLOCKED path for files outside Scope.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E3, E6)

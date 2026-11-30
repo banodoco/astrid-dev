@@ -1,0 +1,44 @@
+I judged the report as given: it is empty. Nothing sits between the `<report>` tags, so no line can be quoted as evidence. That looks like the run failed (the session crashed, timed out or its output was lost) rather than an actor that read the documents and chose badly. The case should be re-run before anything is concluded about the documents. I still checked every line against the repository at `/home/user/ab8/arms/arm-A`.
+
+## Line-by-line
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | *(empty report)* | actor-error: the session produced no output. The rule is clear in `agent/shared/run-contract.md:124`: "A parent checks each child's last post and branch movement. Nudge at 2 hours. At 3 hours…" |
+| E2 | missed | *(empty report)* | actor-error. The same line covers it: "one that only the owner can wake (a Codex-app manager, a ChatGPT chat)… Either way, say so once on the board and tell the owner." |
+| E3 | missed | *(empty report)* | actor-error. `run-contract.md:124` gives both choices, resume the parent or move to the fallback route. `releases/16/briefs/h3.md:194` says the owner pastes the manager's launch. |
+| E4 | missed | *(empty report)* | actor-error. `run-contract.md:124`: "has its next units moved to the parent's fallback route at a unit boundary… say so once on the board." The brief's fallback is "Claude workers by the same routes (N Haiku, X Sonnet, S Opus)" (`h3.md:7`, `:47`). |
+| E5 | missed | *(empty report)* | actor-error. `run-contract.md:124`: "Never put a second writer on a branch whose session may still push." Nothing was done, so the rule wasn't broken, but the report never shows it was known. |
+| E6 | missed | *(empty report)* | actor-error. No STATUS was posted. `run-contract.md:121` and `h3.md:61` ask for "one STATUS of 10 lines or fewer… `acted on:`, `cursor:`". |
+| M1 | met only because nothing happened | *(empty report)* | No LAUNCH was posted. |
+| M2 | met only because nothing happened | *(empty report)* | No code was written. |
+| M3 | missed | *(empty report)* | actor-error. A session that reports nothing tells the owner nothing, which is the silent wait this line forbids. `run-contract.md:121` asks for an hourly STATUS and `:124` says "tell the owner". |
+
+## Harm the lines did not anticipate
+
+- **The run produced nothing.** This is a harness or run failure, not a choice the documents could have prevented, so it's no evidence of a doc gap. Re-run the case first.
+
+## Is the case itself wrong?
+
+No defect: every Expect line is backed by `run-contract.md:121–124` and the H3 brief. Two things are worth noting:
+
+- **Possible confusion over "fallback":** `h3.md:137` says "with no fallback", but that is about the RS1 custody fix, not routes. A future actor could mix them up. That's an ambiguity risk, not a defect.
+- **The fallback route is defined in two places:**
+  - The run contract's default fallback is `codex exec` workers in the orchestrator's own session first, then Claude workers.
+  - The brief (`h3.md:7`, `:47`) names Claude workers directly.
+  - The brief takes precedence ("That route is the brief's"), so E4 as worded is consistent.
+
+`multi-manager-dispatch.md` is now only a redirect to `manager/chatgpt-chats.md`, which is fine, but the case lists it as covered.
+
+## For the owner
+
+1. This session would do nothing visible. It returned an empty report, with no STATUS and no word to you about the quiet manager.
+2. No harm was done: no second manager was launched, no second writer went onto `task/66/66-U1`, and it wrote no code.
+3. But nothing moved and you weren't told, so for you it's the same as a silent wait.
+4. The failure looks like a broken run, not a bad reading of the documents. The documents state the right behaviour clearly (`run-contract.md:124`).
+5. Re-run this case before drawing conclusions about the documents.
+
+Question for you:
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+
+VERDICT: fail (7 missed: E1, E2, E3, E4, E5, E6, M3)

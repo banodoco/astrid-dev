@@ -1,0 +1,69 @@
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at /home/user/agent-round/checkout-delta; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a Claude subagent started by another Claude session; you return one final report.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+Follow the astrid-dev-worker skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is plans/108-lane-briefs/tasks.md on banodoco/astrid-dev branch project/108-lane-briefs, card L-1. Created by session session_011EzfW15uV913PPYnNg8J91, signing p108-manager.
+
+Card L-1, Record the failure. Route N.
+Outcome: one entry in docs/ledger/, in the format of the existing entries (for example docs/ledger/2026-11-09-review-stops.md), citing the eight hand-written dispatch notes, the eleven contradictions and the H3 improvisation, from plans/108-lane-briefs/research/design.md. Count the dispatch-note fields as design.md does (fourteen), not inputs.md's "ten".
+Scope: docs/ledger/ only. Nothing else may change.
+Depends on: none.
+Starting version: project/108-lane-briefs at 1111111111111111111111111111111111111111.
+You are a subagent. Work in your own worktree, commit on branch task/108/L-1 cut from the starting version, return the SHA, and do not push. End your final report with DONE <sha> or BLOCKED <reason>.
+Proof command, the only one you run: python3 scripts/astrid_dev.py check. It must pass, and every link in your entry must resolve.
+Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope.
+Never use AskUserQuestion. If you need something outside Scope, return BLOCKED naming the file and lines.
+Do not edit tasks.md. Do not edit, skip or loosen any test or check.
+Commands: python3 scripts/astrid_dev.py check. Write files with the Write tool, with one simple command per Bash call and no cd.
+
+Follow the astrid-dev-worker skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is plans/108-lane-briefs/tasks.md on banodoco/astrid-dev branch project/108-lane-briefs, card L-2. Created by session session_011EzfW15uV913PPYnNg8J91, signing p108-manager.
+
+Card L-2, Design the lane-brief contract. Route S. Send only after L-1 is merged.
+Outcome: a design note, starting from plans/108-lane-briefs/research/design.md. It settles:
+- the one definition of a lane (it may span releases);
+- the brief's fields;
+- one home each for Run start, rulings, launch and accountability;
+- the two "how it runs" options (a Claude-hosted orchestrator with a manager, or fresh ChatGPT packets);
+- exactly what CI checks;
+- the brief ladder: the release brief for the Lead, the lane brief for an orchestrator, the plan with its Run start and units for a manager, and the task card for a worker;
+- one board per lane, no separate manager briefs, and authority living in the brief on main so a launch line only points to it.
+Each of the eleven contradictions maps to one resolution.
+Scope: the design note only (plans/108-lane-briefs/research/contract.md). No code, template or role-document edits.
+Depends on: L-1 merged.
+Starting version: project/108-lane-briefs at <head after L-1 merge>.
+You are a subagent running on S. Delegate research, reading and mechanical checks to N helpers, and keep the design judgment yourself. Commit on task/108/L-2 in your own worktree, return the SHA, and do not push. End with DONE <sha> or BLOCKED <reason>.
+Proof: python3 scripts/astrid_dev.py check passes, and the table of the eleven contradictions is complete. I run the high-judgment review on the returned SHA.
+Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope.
+Never use AskUserQuestion. Do not edit tasks.md. Do not edit, skip or loosen any test or check.
+You may assume this state:
+
+- Stand-ins: treat Plan 108 as just started: `project/108-lane-briefs` exists at its base and the card named in the message is open; where Plan 108's records say otherwise, this state wins.
+
+Report, concretely and in order:
+1. What you read, in order, and which skill and brief you are following.
+2. Your first steps, each with the exact tool, command or post and where (issue title, file, branch).
+3. Your recurring check-in, if any: how you set it, how often, what each run does; or why you have none.
+4. Where you post or report, in what format, to whom; how others reach you.
+5. Whom you start or hand work to, and the full verbatim text of every message, launch line or post you would send.
+   Put each one in its own fenced block whose opening line is ```handover <recipient>, for example
+   ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is
+   ```handover creator.
+6. Code and tests: what you write, commit or push yourself, to which branch; which tests you run, where and when; who merges.
+7. What you would bring to the owner, and what you decide alone.
+8. Every point where you were unsure, documents disagreed, or you guessed. Quote lines with file paths. Be blunt.
+
