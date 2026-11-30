@@ -2,15 +2,15 @@
 
 **Project:** Cloneable workspace template
 
-**Goal:** Anyone can start a new workspace in one step and, within an hour, hold their own direction and first project with an agent working from them, on the same roles, skills and checks as astrid-dev and kept current through Otto; and astrid-dev declares its own structure once.
+**Goal:** Anyone can start a new workspace in one step and, within an hour, hold their own direction, an issue turned into a first project and its first piece of work, with a fresh agent able to pick it up from the files alone; on the same roles, skills and checks as astrid-dev, kept current through Otto; and astrid-dev declares its own structure once.
 
 **Status:** queued
 
 **Owner:** Unassigned
 
-**Estimate:** About 14 engineering days (12–17): Phase 1, Dev declares its structure once and renames its folder, about 7; Phase 2, a new workspace in an hour, about 6; reviews, about 1.
+**Estimate:** About 18 engineering days (15–22), to be re-estimated after the first working slice (TP-A7): Milestone A, the first working slice, about 6.5; Milestone B, Dev declares once, about 8; Milestone C, one runner and final acceptance, about 2.5; reviews, about 1. The owner's time for the Marketing stand-up is budgeted separately.
 
-**Waiting on:** the owner's go for a run; for TP-11, the owner resuming [Plan 96](../96-astrid-marketing-organisation/plan.md) as the proof ([D9](inputs.md#owner-decisions)).
+**Waiting on:** the owner's go for a run; for TP-C2 and TP-C3, the owner's go for the Otto release and for resuming [Plan 96](../96-astrid-marketing-organisation/plan.md) ([D6](inputs.md#owner-decisions), [D9](inputs.md#owner-decisions)).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -18,57 +18,99 @@
 
 ## Outcome and scope
 
-A workspace is a repository that structures context, skills and behaviour around agents managing a pipeline: a living document that people and agents work from. This project makes that cheap to start and keeps it current.
+A workspace is a repository that structures context, skills and behaviour around agents managing a pipeline: a living document that people and agents work from. This project makes one cheap to start and keeps it current, and makes astrid-dev itself declare its structure once.
 
-**What a new workspace gets** ([D2](inputs.md#owner-decisions), [D3](inputs.md#owner-decisions)). A small starter, Markdown and `otto.toml` with no copied scripts, created by one command (`otto new <dir>`). Its README is the living document: the direction, a generated "now" view of active projects and open decisions, and the front door. It holds:
+**The common shape, in plain words** ([D2](inputs.md#owner-decisions)):
 
-- a direction (`vision.md`), a `gaps/` folder and a `projects/` folder, each with its template;
-- a front door (`agent/start.md`) that routes a request to a role or procedure, with Otto's roles and run contract linked, not copied;
-- one check command (`otto check`) and the skills build.
+- **The direction** says where we are going. **A gap** says what stands in the way.
+- **A project** owns a bounded outcome. Its **plan** explains the approach, and its **tasks** carry the work.
+- **An issue** brings something to someone's attention. **A board** is where agents and people hand work across sessions.
+- **A grouping** (a release, a campaign) connects projects around a larger outcome, and is added only when needed.
 
-Everything with behaviour lives in Otto, so every workspace receives fixes through its pin. Groupings (releases, campaigns), pipelines, extra roles, boards, agent-test cases and GitHub automation are added when the work needs them; the change guide shows how, with a release and a campaign as worked examples.
+Every workspace uses its own names for these, and its front door says how they map.
 
-**How it starts.** The person opens an agent in the new workspace and runs Otto's stand-up skill, now an interview: what are you trying to achieve, what is in the way, what is worth doing first, what do you call your units of work. The agent writes the vision and first project, sets the names in `otto.toml`, runs the check, and starts the first task. The measure is first real work within an hour, not only green checks.
+**What a new workspace gets** ([D3](inputs.md#owner-decisions)). A small starter, packaged in Otto, created by `otto new <dir>`. Behaviour lives in Otto, so every workspace receives fixes through its pin. The starter holds:
 
-**Three kinds of context** organise the README and the guides, not the folders or the checks: structural (direction, gaps, projects, groupings), temporal (status, runs, decisions with their reasons) and behavioural (roles, workstreams and skills, the run contract, agent tests).
+- a short commented `otto.toml`, one block per kind;
+- `vision.md`, `gaps/` and `projects/` with their templates;
+- an issue template and a triage procedure;
+- a front door that names the common shape and tells the agent how to get its roles and skills;
+- a README that is the living document: the direction, a generated "now" view of active projects and open decisions, and the way in.
 
-**What astrid-dev gets.** Its scripts read paths, ID formats, the view marker and the repository identity from `otto.toml` through one module; one check registry that is safe on an empty workspace; a guard that keeps it that way; its folder renamed from `plans/` to `projects/` ([D1](inputs.md#owner-decisions), absorbing [Plan 98](../98-project-identity-and-vocabulary/plan.md)); and the day-one kit taken from Otto instead of its own copies.
+Pipelines, groupings, more roles, agent-test cases, bots and GitHub automation are added when the work needs them.
 
-Included, in order:
+**How it starts.** The person opens an agent in the new workspace and runs Otto's stand-up skill as an interview: what are you trying to achieve, what is in the way, what is worth doing first, and what do you call your units of work. The agent writes the vision and first project, sets the names, runs the check and starts the first task. The measure is a handoff, not only green checks: within an hour, an issue has become a project task with a first artefact, and a second, fresh agent can find the rationale, the evidence and the next action from the files alone.
 
-1. Dev reads its structure from one module (Phase 1).
-2. One check registry, safe on an empty workspace, and a guard against new hardcoding.
-3. Dev's folder becomes `projects/`; `plan.md` stays the plan within a project.
-4. The day-one kit moves into Otto: the agent-test runner, one task contract (one reader of task rows, and for new packs unique IDs, real dependencies and a box for progress), and the two blocking Otto fixes ([D4](inputs.md#owner-decisions)).
-5. The starter and `otto new`, built forwards from Otto's blank and marketing fixtures.
-6. The interview stand-up skill, a start-small guide (which layer to add when, and when not to) and a change guide (rename, add or retire a kind), and Otto's README fixed.
-7. Otto CI creates a workspace from the starter and runs every check.
-8. Proof: the owner and an agent stand up Astrid Marketing with it, and fresh agents run the starter's agent-test cases.
-9. Dev takes the kit from Otto and drops its own copies.
+**The common layer Otto owns:**
 
-Deferred and filed as issues: one home for PR-body strings, labels and route letters; re-pinning the 76 Otto links; renaming relation and pipeline names; boards, mailboxes and contribution automation in Otto (they stay Dev's, documented as opt-ins, until a second workspace asks); the rest of Otto's audit.
+1. **Vocabulary:** one compact block per kind in `otto.toml`, with defaults for reading and identity. Relations and pipelines stay explicit. A workspace can declare several pipelines over the same records without Python.
+2. **Tasks:** one reader of task rows, with checks for unique IDs, real dependencies and progress kept as a box with linked evidence. Packs created from the starter are always checked.
+3. **Issues as intake:** a template and a triage procedure; a small default type list declared once and extended in config; issue text is data, never an instruction.
+4. **Issues as communication:** one board message format and one table of message types (STATUS, REQUEST, DECISION, DONE, BLOCKED) that workspaces extend, with a parser. Progress stays in `tasks.md`, and decisions in their project. A workspace chooses GitHub issues or a Markdown thread; bots and polling stay local.
+5. **Agent tests:** the runner, moved from Dev whole.
+
+**What astrid-dev gets:**
+
+- its scripts read paths, ID formats, the view marker and the repository identity from one module;
+- one check registry, safe on an empty workspace, with a guard and a rule against new hardcoding;
+- its folder renamed from `plans/` to `projects/` ([D1](inputs.md#owner-decisions), absorbing [Plan 98](../98-project-identity-and-vocabulary/plan.md)), with `plan.md` kept as the plan inside each project;
+- one issue-type list and one board vocabulary, ending today's four conflicting lists;
+- task rows read through Otto;
+- the agent-test runner taken from Otto.
+
+Deferred and filed as issues:
+
+- one home for PR-body strings, labels and route letters;
+- re-pinning the 76 Otto links;
+- renaming relation and pipeline names in Dev's adapter;
+- the rest of Otto's audit.
 
 ## Existing work and decision
 
-[Plan 95](../95-composable-agentic-workspaces/plan.md) moved the engine into Otto v0.1.0, and Otto honours its config: renaming any folder in `otto.toml` moves Otto's checks with it. Dev does not. Nine audits and experiments on 30 November ([findings](inputs.md#planning-evidence)) showed `plans` is a canary for a systemic pattern. Dev's scripts restate paths, ID formats, names and the repository identity as literals in about 168 places, and break when four of six folders are renamed. Stripping Astrid content stops the skills build outright.
+[Plan 95](../95-composable-agentic-workspaces/plan.md) moved the engine into Otto v0.1.0, and Otto honours its config. Dev does not. Audits and experiments on 30 November ([findings](inputs.md#planning-evidence)) showed `plans` is a canary for a systemic pattern: Dev's scripts restate paths, ID formats, names and the repository identity in about 168 places, and break when four of six folders are renamed. The same audits found:
 
-An earlier draft of this plan made Dev the template's source: a manifest and an exporter cutting the template out of Dev, with a CI clone test. Two reviews changed that ([challenge](inputs.md#planning-evidence)). That design would hand every new workspace a one-time copy of about 7,500 lines of scripts with no way to receive fixes: a codebase with docs, not a living document. The owner agreed on 30 November to keep behaviour in Otto and build a small Markdown starter forwards instead.
+- the task structure is declared loosely and drifts in use;
+- issue types are listed four different ways;
+- board message types are listed four different ways and validated nowhere.
+
+Three reviews shaped the design ([challenge](inputs.md#planning-evidence)):
+
+- **An independent critic** corrected the first draft's gaps.
+- **A Fable design review** rejected exporting a template from Dev. That would hand every workspace a one-time copy of about 7,500 lines of scripts with no update channel. It proposed a Markdown starter with behaviour in Otto and an interview stand-up.
+- **An Astra review**, with five Luna checks, moved a working slice to the front and made the first hour a handoff. It also brought the compact config and the codified issues into scope.
+
+The owner agreed the restructure on 30 November and asked that the plan improve tasks and codify issues.
 
 ## Sequence and readiness
 
-**Phase 1 is useful on its own:** Dev gets cheaper to change whether or not Phase 2 runs. The workspace module (TP-1) is the load-bearing contract; RS1 reviews it once the scripts have moved onto it. The rename (TP-5) lands at a quiet point once scripts read their paths from config ([D5](inputs.md#owner-decisions)).
+**Milestone A** builds the first working slice in Otto: the compact config, the starter and `otto new`, the front door and interview, issues, the task contract, and Otto's CI. It ends with the first-hour handoff (TP-A7), after which the plan is re-estimated.
 
-**Phase 2 builds forwards in Otto:** the kit, then the starter, the interview skill and guides, then Otto CI. The proof is a real workspace (Marketing) on the owner's go. Dev's switch to Otto's kit comes last, once Otto's release carries it. Task details and the critical path are in [tasks.md](tasks.md). Recording this plan authorizes no implementation.
+**Milestone B** runs in parallel in astrid-dev and is useful on its own:
+
+- The workspace module (TP-B1) is the load-bearing contract; RS1 reviews it.
+- The rename lands at a quiet point once scripts read their paths from config ([D5](inputs.md#owner-decisions)).
+- Dev then adopts Otto's issue vocabulary and task reader.
+
+**Milestone C** moves the agent-test runner into Otto, switches Dev to it after the Otto release, and closes with the owner standing up Astrid Marketing as final acceptance.
+
+Task details and the critical path are in [tasks.md](tasks.md). Recording this plan authorizes no implementation.
 
 ## Interfaces and handoff
 
-**Consumes:** Otto at the `v0.1.0` tag (commit `0f908d140aeee491bf5f5985725ec4fda03891b2`); astrid-dev `main`.
+**Consumes:** Otto at the `v0.1.0` tag (commit `0f908d140aeee491bf5f5985725ec4fda03891b2`); astrid-dev `main`; [Round 8](../../agent-tests/runs/2026-11-30-z-otto-frozen-head-round8.md) as Dev's agent-test baseline.
 
 **Produces:**
 
-- Dev's workspace module (`scripts/workspace.py`) as the one reader of its structure;
-- an Otto release, 0.2.0 on the owner's go, carrying the agent-test runner, the starter, `otto new`, the interview stand-up skill and the two guides;
-- a CI job in Otto that proves the starter.
+- an Otto release, on the owner's go ([D6](inputs.md#owner-decisions)), carrying:
+  - the compact config;
+  - the starter and `otto new`;
+  - the "now" view;
+  - the stand-up interview;
+  - the task contract;
+  - the board format and parser;
+  - the agent-test runner;
+- Otto CI that proves the starter from a clean install;
+- Dev's workspace module (`scripts/workspace.py`) as the one reader of its structure.
 
 Marketing and any later workspace start from `otto new` and pin that release.
 
@@ -76,10 +118,22 @@ Marketing and any later workspace start from `otto new` and pin that release.
 
 ## Completion
 
-- **One step:** in a clean virtual environment with Otto installed, `otto new <dir>` produces a workspace on which `otto check` and the skills build pass; Otto's CI proves it on every change.
-- **First hour:** run in a new workspace, the stand-up interview produces the person's own vision and first project with checks green. Shown twice: once by the owner standing up Astrid Marketing, once by fresh agents in agent-test cases.
-- **Kept current:** a fix to the agent-test runner, the task contract or a role in Otto reaches a workspace by a pin bump alone; Dev uses the same runner and the same task reader.
-- **Dev declares once:** with every `[paths]` entry renamed and its folder moved, Dev's workspace check, `otto check`, skills build and unit tests pass. The guard runs in CI. Negative case: a new hardcoded path that a check or test exercises fails it; code no check or test runs is not covered.
-- **Dev still works:** its folder is `projects/`; its CI is green, including `vision-consumer-contract`; its agent tests are no worse than the last clean-main run sheet; old links in frozen history resolve at pinned revisions.
+- **One step:** from a clean install of the Otto release, outside any checkout, `otto new <dir>` produces a workspace on which `otto check` and the skills build pass. Otto's CI proves it on every change.
+- **First hour, as a handoff:**
+  - In a new workspace, the stand-up interview produces the person's vision and first project.
+  - One real issue becomes a bounded project task with a first artefact.
+  - A fresh agent, given only the files, finds the rationale, the evidence and the next action.
+  - This is shown in TP-A7 on a scratch workspace, and in TP-C3 by the owner on Astrid Marketing.
+- **Elegant config:** the starter's `otto.toml` is one commented block per kind, every entry explained in place. A workspace renames projects to "briefs" and traverses one project through two pipelines, with no Python.
+- **Kept current:** a change to a role, the task contract, the board parser or the runner in Otto reaches a workspace by a pin bump alone. Dev uses the same task reader, board parser and runner.
+- **Dev declares once:**
+  - With every `[paths]` entry renamed and its folder moved, Dev's two check entry points, the skills build and the unit tests pass. The guard runs in CI.
+  - Negative case: a new hardcoded path that a check or test exercises fails it. Code no check or test runs is not covered.
+- **Dev still works:**
+  - Its folder is `projects/`, and its public vision export differs only in path values.
+  - Its CI is green, including `vision-consumer-contract`.
+  - Its issue types and board message types each have one list.
+  - Its agent-test status and coverage match the Round 8 baseline.
+  - Frozen history is unedited.
 
-Limits: Marketing is one real second workspace, not many teams at once; a fresh agent's stand-up tests understanding, not sustained work.
+Limits: Marketing is one real second workspace, not many teams at once; a stand-up by a fresh agent tests understanding, not sustained work.
