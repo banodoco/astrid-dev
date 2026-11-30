@@ -138,6 +138,14 @@ class IssuesSectionTests(unittest.TestCase):
         self.assertNotIn("triaged", " ".join(re.findall(r"label:\S+", section)))
 
 
+def prepare_declared_tree(root: Path) -> None:
+    """Supply the declaration's ancillary directories without adding records."""
+    from test_workspace import PATHS
+    for name, path in PATHS.items():
+        if name not in {"projects", "gaps"}:
+            (root / path).mkdir(parents=True, exist_ok=True)
+
+
 class AboutTests(unittest.TestCase):
     def test_configured_roots_find_only_real_named_records(self):
         from test_workspace import DECLARATION
@@ -145,6 +153,7 @@ class AboutTests(unittest.TestCase):
 
         holder, root = tree(plans=["99"], gaps=["F-099"])
         with holder:
+            prepare_declared_tree(root)
             (root / "otto.toml").write_text(
                 DECLARATION.replace('projects = "plans"', 'projects = "renamed/packs"')
                 .replace('gaps = "vision/gaps"', 'gaps = "renamed/gap-records"'),
@@ -174,6 +183,7 @@ class AboutTests(unittest.TestCase):
 
         holder, root = tree(plans=["32"], gaps=["F-008"])
         with holder:
+            prepare_declared_tree(root)
             declaration = DECLARATION.replace(
                 'project = { policy = "NN-slug", source = "adapter" }',
                 'project = { policy = "regex", source = "adapter", pattern = "P([0-9]{2})" }'
