@@ -12,8 +12,8 @@
 | AT-4 H3 chain cases | X | AT-2 | Five cases under `agent-tests/cases/h3-*` | `agent-test list`; `check` | [x] |
 | AT-5 General cases | N | AT-2 | Seven cases, plus three loop cases and the integration case | `check`; each Expect line grounded | [x] |
 | AT-6 Write the parent rules at their homes | X | AT-2 | `run-contract.md` (authority, clock, host), `start-session.md` (hand-off, the way back, worker kind), role pages linking their side | The cases that found them re-run clean | [x] eight parents, rounds 1–5 on the run sheet; owner answers pending |
-| AT-7 Run and record every case | N actors, high-judgment judge | AT-4, AT-5 | `agent-tests/runs/2026-11-28-*.md` | `agent-test status` shows every case run | [ ] 22 cases over three run sheets; one clean sweep on the launch commit remains |
-| AT-R Review | high-judgment | AT-1 to AT-7 | Read-only | Verdict; findings become rows `AT-R.<n>` | [ ] |
+| AT-7 Run and record every case | N actors, high-judgment judge | AT-4, AT-5 | `agent-tests/runs/2026-11-28-*.md` | `agent-test status` shows every case run | [x] every case run; [Round 8](../../agent-tests/runs/2026-11-30-z-otto-frozen-head-round8.md) swept all 33 on 30 November, its misses recorded as owner questions |
+| AT-R Review | high-judgment | AT-1 to AT-7 | Read-only | Verdict; findings become rows `AT-R.<n>` | [x] moved to [Plan 113](../113-cloneable-workspace-template/tasks.md)'s final review, 30 November |
 
 ## Load-bearing moments
 
