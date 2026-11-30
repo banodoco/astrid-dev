@@ -15,14 +15,20 @@ from pathlib import Path
 
 from contribution_api import request
 from records import is_lane_brief, lane_brief
+from workspace import ROOT, get_workspace, repository_identity
 
-REPO = "banodoco/astrid-dev"
-ROOT = Path(__file__).resolve().parents[1]
 QUIET_HOURS, STALE_HOURS = 2, 24
 ROW = re.compile(r"^\|[^|]*\|\s*`([^`<>]+)`\s*\|(.*)\|\s*$")
 SESSION = re.compile(r"session_[A-Za-z0-9]+")
 FROM = re.compile(r"^from_session:\s*(\S+)", re.M)
 ANNOUNCE = re.compile(r"^session:\s*(session_[A-Za-z0-9]+)", re.M)
+
+
+def planning_repository() -> str:
+    identity = repository_identity()
+    if identity is None:
+        raise ValueError("workspace repository identity unavailable; set ASTRID_DEV_REPOSITORY")
+    return identity
 
 
 def api(path: str):
@@ -34,12 +40,15 @@ def api(path: str):
 
 def lane_names(release: str, root: Path = ROOT) -> list[str]:
     """Lanes whose lane brief lists `release` in its Releases header (contract §1, §3)."""
+    settings = get_workspace()
+    if not re.fullmatch(settings.id_pattern("release"), release):
+        return []
     try:
         number = int(release)
     except ValueError:
         return []
     names = []
-    for path in sorted((root / "releases").glob("*/briefs/*.md")):
+    for path in sorted((root / settings.relative_path("releases")).glob("*/briefs/*.md")):
         text = path.read_text(encoding="utf-8")
         if is_lane_brief(text):
             brief = lane_brief(text, path.relative_to(root).as_posix())
@@ -49,7 +58,7 @@ def lane_names(release: str, root: Path = ROOT) -> list[str]:
 
 
 def search_boards(title: str, pattern: re.Pattern) -> list[dict]:
-    q = urllib.parse.quote(f'repo:{REPO} is:issue is:open in:title "{title}"', safe=":")
+    q = urllib.parse.quote(f'repo:{planning_repository()} is:issue is:open in:title "{title}"', safe=":")
     found = api(f"/search/issues?q={q}&per_page=100")["items"]
     return [i for i in found if pattern.match(i["title"])]
 
@@ -66,7 +75,7 @@ def find_boards(release: str, root: Path = ROOT) -> list[dict]:
 def comments(number: int) -> list[dict]:
     out, page = [], 1
     while True:
-        chunk = api(f"/repos/{REPO}/issues/{number}/comments?per_page=100&page={page}")
+        chunk = api(f"/repos/{planning_repository()}/issues/{number}/comments?per_page=100&page={page}")
         out += chunk
         if len(chunk) < 100:
             return out

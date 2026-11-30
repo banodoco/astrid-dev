@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import urllib.error
@@ -16,10 +17,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from contribution_api import request
+from workspace import get_workspace, repository_identity
 from records import BRANCH_FIRST_RELEASE, BRANCH_REPOSITORIES, release_branch_errors, release_brief
 from otto.markdown import section_by_heading as section, split_table_row
 
-OWNER = "banodoco"
 NOT_CUT = "not yet cut"
 
 
@@ -34,8 +35,20 @@ class Report:
     unverified: list[str] = field(default_factory=list)
 
 
+def planning_repository() -> str:
+    identity = repository_identity()
+    if identity is None:
+        raise ValueError("workspace repository identity unavailable; set ASTRID_DEV_REPOSITORY")
+    return identity
+
+
+def target_repository(repo: str) -> str:
+    identity = planning_repository()
+    return identity if repo == "astrid-dev" else f"{identity.split('/')[0]}/{repo}"
+
+
 def repo_url(repo: str) -> str:
-    return f"https://github.com/{OWNER}/{repo}"
+    return f"https://github.com/{target_repository(repo)}"
 
 
 def ls_remote(url: str, pattern: str) -> dict[str, str]:
@@ -92,7 +105,7 @@ def clone_ancestor(path: Path, ancestor: str, descendant: str) -> bool:
 def api_ancestor(api, repo: str, ancestor: str, descendant: str) -> bool:
     """GitHub's compare status: "ahead" or "identical" means the base is an ancestor of the head."""
     try:
-        data = api("GET", f"/repos/{OWNER}/{repo}/compare/{ancestor}...{descendant}")
+        data = api("GET", f"/repos/{target_repository(repo)}/compare/{ancestor}...{descendant}")
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             raise ValueError(f"{ancestor[:8]} or {descendant[:8]} is not a commit in {repo}") from exc
@@ -120,7 +133,7 @@ def api_issue_exists(api):
     """An issue-existence oracle over the GitHub API; 404 is False, anything else unanswerable."""
     def exists(number: int) -> bool:
         try:
-            api("GET", f"/repos/{OWNER}/astrid-dev/issues/{number}")
+            api("GET", f"/repos/{planning_repository()}/issues/{number}")
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 return False
@@ -157,7 +170,7 @@ def verify(text: str, number: int, remote=ls_remote, check=None, issue_exists=No
                 if issue_exists is None:
                     raise NotVerified("no GH_TOKEN")
                 if not issue_exists(issue):
-                    report.flagged.append(f"{label}: issue #{issue} does not exist in {OWNER}/astrid-dev")
+                    report.flagged.append(f"{label}: issue #{issue} does not exist in {planning_repository()}")
             except NotVerified as exc:
                 report.unverified.append(f"{label}: issue #{issue} not verified ({exc})")
     heads = {(row["repo"], row["branch"]): row["head"] for row in rows}
@@ -217,7 +230,10 @@ def main(argv=None) -> int:
     try:
         if args.number < BRANCH_FIRST_RELEASE:
             raise ValueError(f"Release {args.number} has no Branches table; branches start with Release {BRANCH_FIRST_RELEASE}")
-        path = Path(__file__).resolve().parent.parent / "releases" / f"{args.number}.md"
+        settings = get_workspace()
+        if not re.fullmatch(settings.id_pattern("release"), str(args.number)):
+            raise ValueError("invalid release number")
+        path = Path(__file__).resolve().parent.parent / settings.relative_path("releases") / f"{args.number}.md"
         text = path.read_text(encoding="utf-8")
         if args.command == "list":
             rows = release_rows(text, args.number)

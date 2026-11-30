@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
-ROOT = Path(__file__).resolve().parents[1]
+from workspace import ROOT, get_workspace
 
 TYPES = ("READY-PROOF", "STATUS", "REQUEST", "BLOCKED", "DECISION", "RESUME", "MERGED", "ACCEPT", "HOLD",
          "REVIEW", "PROOF", "ADHERENCE", "UNBLOCK")
@@ -202,8 +202,12 @@ from release_carry import MOVED, TASK_ID, plan_folders, plan_rows
 
 
 def included_plans(root: Path, release: str) -> list[Path]:
-    text = (root / "releases" / f"{release}.md").read_text(encoding="utf-8")
-    return [root / "plans" / n / "tasks.md" for n in plan_folders(text) if (root / "plans" / n / "tasks.md").exists()]
+    settings = get_workspace()
+    if not re.fullmatch(settings.id_pattern("release"), release):
+        raise ValueError("invalid release number")
+    text = (root / settings.relative_path("releases") / f"{release}.md").read_text(encoding="utf-8")
+    projects = root / settings.relative_path("projects")
+    return [projects / n / "tasks.md" for n in plan_folders(text) if (projects / n / "tasks.md").exists()]
 
 
 def moved_dependency(ctx: Context) -> list[Finding]:
@@ -266,13 +270,14 @@ def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
 
 def collect(release: str, root: Path = ROOT, days: float = 1.0) -> list[Post]:
     """Every post on the release's open boards in the last `days`, oldest first."""
-    from boards import api, find_boards, REPO
+    from boards import api, find_boards, planning_repository
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     posts = []
+    repository = planning_repository()
     for board in find_boards(release, root):
         page = 1
         while True:
-            chunk = api(f"/repos/{REPO}/issues/{board['number']}/comments?since={since}&per_page=100&page={page}")
+            chunk = api(f"/repos/{repository}/issues/{board['number']}/comments?since={since}&per_page=100&page={page}")
             posts += [parse(c, board["number"]) for c in chunk]
             if len(chunk) < 100:
                 break

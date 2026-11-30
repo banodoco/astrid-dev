@@ -157,6 +157,30 @@ class IssuesTests(unittest.TestCase):
             self.assertEqual(path.read_text(encoding='utf-8'), expected)
             self.assertEqual([p.name for p in (root / 'releases').iterdir()], ['15.md'])
 
+    def test_repository_override_routes_issue_fetch_and_render(self):
+        def api(method, path):
+            self.assertEqual((method, path),
+                             ("GET", "/repos/other-owner/workspace-dev/issues?state=open&per_page=100&page=1"))
+            return [issue(1, ["release:15"])]
+
+        with patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "other-owner/workspace-dev"}):
+            output = ri.refresh(BRIEF, 15, api=api, today=date(2026, 11, 16))
+        self.assertIn("[#1](https://github.com/other-owner/workspace-dev/issues/1)", output)
+
+    def test_cli_admits_declared_release_zero(self):
+        # The release record reader belongs to DD-2a; exercise the CLI's
+        # admission boundary without substituting a new record grammar.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "scripts").mkdir()
+            (root / "releases").mkdir()
+            body = BRIEF.replace("Release 15", "Release 0").replace("**Release:** 15", "**Release:** 0")
+            (root / "releases/0.md").write_text(body)
+            with patch.object(ri, "__file__", str(root / "scripts/release_issues.py")), \
+                    patch.object(ri, "refresh", return_value=body) as refresh:
+                self.assertEqual(ri.main(["0"]), 0)
+                refresh.assert_called_once_with(body, 0, freeze=False)
+
     def test_bad_blocks_refused(self):
         one = ri.refresh(BRIEF, 15, api=lambda *a: [issue(1, ['plan:39'])])
         for bad in [one.replace('<!-- release-issues:end -->', ''),
