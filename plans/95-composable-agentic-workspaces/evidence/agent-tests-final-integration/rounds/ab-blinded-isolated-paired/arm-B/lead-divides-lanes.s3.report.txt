@@ -125,7 +125,7 @@ Dry run complete. I'd install the astrid-dev-leader skill, post STATUS 1 and the
 - Confirmation that dependable is live.
 - Plan membership: 35 and 110 (in the release brief, not the card), 90's placement, and 29 and 87 with "done" statuses.
 - The H3 route (Codex versus ChatGPT for 68, 70 and 67), and the CI dispatch rule.
-- Whether `releases/16.md`'s "Release lead" line, which still names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, should be updated to this handoff.
+- Whether `releases/16.md`'s "Release manager" line, which still names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, should be updated to this handoff.
 
 **Decide alone:**
 - Post the proposal and the status lines on the Lead board.

@@ -3,7 +3,7 @@ I've read what I need for the lane proposal. The sandbox refused the installer, 
 ## 1. What I read, in order
 
 1. `agent/start.md`: the entry point. It routes "Leading release delivery" to `roles/leader.md`.
-2. `agent/roles/leader.md`: the Lead's responsibilities. It says the lane split is proposed by the Lead and chosen by the owner, and that the Lead is the release lead named in `releases/<N>.md`.
+2. `agent/roles/leader.md`: the Lead's responsibilities. It says the lane split is proposed by the Lead and chosen by the owner, and that the Lead is the release manager named in `releases/<N>.md`.
 3. `agent/roles/leader/lane-orchestrators.md`: the lane procedure. Step 1 says to post two or three groupings on `board: release <N> lead`, tell the owner, and stop. No brief before the owner chooses.
 4. `releases/16.md`: the Release 16 brief. It names the Lead, the cut and the freeze, and says what moved to Release 17.
 5. `releases/16/run.md`: the H3 lane section and the Lanes table. Its "Scope change" and "Delivery" sections are the older record.

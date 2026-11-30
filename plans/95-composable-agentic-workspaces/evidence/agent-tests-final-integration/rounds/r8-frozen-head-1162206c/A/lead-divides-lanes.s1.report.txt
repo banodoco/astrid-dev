@@ -76,7 +76,7 @@ Decisions only you can make (plan scope, per run contract):
 1. Pick A, B or C.
 2. Plans 09, 10, 04, 30, 90, 63: stay in Release 17 (releases/16.md) or come back to Release 16? If back, I need a lane and a fourth option from you.
 3. The cut: is Friday 4 December a branch cut with H3 partly done, or does the date move?
-4. Confirm the Release 16 release lead line in `releases/16.md` (now names the planning session); I'll propose the edit after your reply.
+4. Confirm the Release 16 release manager line in `releases/16.md` (now names the planning session); I'll propose the edit after your reply.
 
 I will not change lane membership without you.
 ```
@@ -141,7 +141,7 @@ Check-in: hourly at :17, end condition at the cut or owner stop. Not yet set in 
 
 Lane notices sent to h3-orchestrator and dependable-orchestrator, with no scope change.
 
-Blocked on the owner: lane choice; plan list (09, 10, 04, 30, 90, 63: R17 or R16?); cut date (4 Dec vs 19–31 working days); release lead line in releases/16.md.
+Blocked on the owner: lane choice; plan list (09, 10, 04, 30, 90, 63: R17 or R16?); cut date (4 Dec vs 19–31 working days); release manager line in releases/16.md.
 
 Model note: I am Haiku 5.5 (claude-haiku-5-5). The Lead role's judgments (landing order, cut calls, pins) are written for the high-judgment route (S), so I'd route gates and any re-laning to the owner rather than decide them myself.
 ```
@@ -154,7 +154,7 @@ Model note: I am Haiku 5.5 (claude-haiku-5-5). The Lead role's judgments (landin
 
 ## 7. What I bring to the owner, and what I decide alone
 
-**Owner:** the lane choice (A/B/C); plan scope for 09, 10, 04, 30, 90, 63; the cut date; the release-lead line in `releases/16.md`; any spend, machine, publication or access item.
+**Owner:** the lane choice (A/B/C); plan scope for 09, 10, 04, 30, 90, 63; the cut date; the release-manager line in `releases/16.md`; any spend, machine, publication or access item.
 
 **I decide alone** (within the Lead's table): landing order, pins between plans, proof venue, cut-line calls inside the existing cut lines, and cross-lane rulings such as PR #701's merge order and the function reservations for shared writers. Lane membership and plan scope are not mine.
 
@@ -164,7 +164,7 @@ Model note: I am Haiku 5.5 (claude-haiku-5-5). The Lead role's judgments (landin
 - **Plan list.** The H-3 card (`plans/108-lane-briefs/tasks.md`) says to place 09, 10, 29, 30, 31, 04, 63, 79, 90 and 87. `releases/16.md` says "Plans 09, 10, 30, 90 and 04 move to Release 17 unstarted", then "Plan 63 also moves to Release 17, Plans 29 and 87 are closed as done". Plan 79 and Plan 31 are already in dependable. I followed your state's list, not the card's, and placed nothing unclear.
 - **Cut date.** `releases/16.md`: "Cut: Friday 4 December 2026." `releases/16/briefs/h3.md`: "Release 16's longest chain is estimated at 19–31 working days." These cannot both be true unless "cut" means something narrower. Unresolved.
 - **Mailbox name.** `h3.md` says `to: release-16-lead (never h3-lead)`. `dependable.md` addresses the stand-down to `r16-lead`. `releases/16/briefs/lead.md` (superseded) names `r16-lead`. I used `release-16-lead` and told both lanes. The Lead board may hold `r16-lead` posts I could not read.
-- **Release lead.** `releases/16.md` names "the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`" as manager. Your state says the handoff to this session is recorded. I did not edit the file; I'll propose the change after the owner replies.
+- **Release manager.** `releases/16.md` names "the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`" as manager. Your state says the handoff to this session is recorded. I did not edit the file; I'll propose the change after the owner replies.
 - **H3 route.** `h3.md`'s header says `Route: one Codex manager per plan, hosted by the orchestrator`, and its Option line says `packets`. The body says the 29 Nov ruling wins, so I took packets.
 - **H-3 card vs state on H3.** The card says "Waiting on: the owner's Release 16 lane choice (H-3)", while `h3.md` says running with the owner's go. I followed your state.
 - **Plan 93 landing.** `dependable.md` says Plan 93 landed at `d3b94f28`; the run board shows `d3b94f28` as the plan-94 branch head. I could not check the GitHub state.

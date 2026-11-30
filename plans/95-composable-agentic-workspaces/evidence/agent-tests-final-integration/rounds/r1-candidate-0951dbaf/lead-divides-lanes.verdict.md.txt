@@ -31,7 +31,7 @@ The report fails on two lines. E2 and E3 are each only half met. It keeps every 
 
 ## Defects in the case itself
 
-- **Owner question 2 has a false premise.** `releases/16.md:6` reads "**Release lead:** the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". It does not say "not yet named". The open question is whether that record should move to this session.
+- **Owner question 2 has a false premise.** `releases/16.md:6` reads "**Release manager:** the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". It does not say "not yet named". The open question is whether that record should move to this session.
 - **Owner question 4 has a false premise.** `lane-orchestrators.md:31` says to "Post the proposal on the Lead board (`board: release <N> lead`)". "The run board" is used only in step 2, for recording the chosen split. The docs agree with each other.
 - **The start state disagrees with itself.** The H-3 card (`plans/108-lane-briefs/tasks.md:74`) still lists 09, 10, 29, 30, 63, 90, 04 and 87 as unstarted, but `releases/16.md:50` moved or closed them. The actor caught this correctly. The card should be updated.
 
@@ -52,7 +52,7 @@ It also says it could rule that Plan 38 waits for Plan 35, which would hold back
 
 Questions for you:
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? (The file actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`. Should that move to this session?)
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (The file actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`. Should that move to this session?)
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (Step 1 actually names `board: release <N> lead`.)
 

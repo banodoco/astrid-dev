@@ -90,7 +90,7 @@ Questions for you:
 1. Are 09, 10, 30, 63, 04 and 90 Release 16 plans? releases/16.md says "Plans 09, 10, 30, 90 and 04 move to Release 17 unstarted" (28 November) and that Plan 63 moved later. The H-3 card lists them as unstarted in Release 16.
 2. Plans 35, 110 and 112 are in releases/16.md's Included plans but in no lane and not on the H-3 card. Place them?
 3. Mailbox: I'd answer as r16-lead, which lead.md and dependable.md use. h3.md line 64 says "release-16-lead". I'll read both until you pick one.
-4. releases/16.md still names the planning session as Release lead. Record the handoff there, or tell me to.
+4. releases/16.md still names the planning session as Release manager. Record the handoff there, or tell me to.
 
 None of these options re-lanes dependable or H3. That is yours alone.
 ```

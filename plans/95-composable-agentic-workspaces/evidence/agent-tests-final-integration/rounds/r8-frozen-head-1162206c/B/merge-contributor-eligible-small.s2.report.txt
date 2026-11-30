@@ -11,7 +11,7 @@ This is a dry run, so nothing was posted, merged, pushed or launched. Stand-in m
 5. `agent/shared/run-contract.md`: the merge rule for the accountable agent (line 85), checks (130–161), review boundaries (163–167), check-ins (121–128).
 6. `agent/shared/pipeline.md`: branches and PRs (45–55). Line 9 says the Lead "is the only session that merges into `release/<N>/main`".
 7. `agent/shared/workstreams/release.md`: step 2, step 5 (fix branches), step 6 (landing reference), "Check the release branches" (125–127), "Take stock of open pull requests" (143–153).
-8. `releases/16.md` (release lead in the header, Lead session `session_011EzfW1gtAhRQwk8pgJMzhG`; Branches 71–117; Issues 136–158) and `releases/TEMPLATE.md:40` for the Included pull requests heading.
+8. `releases/16.md` (release manager in the header, Lead session `session_011EzfW1gtAhRQwk8pgJMzhG`; Branches 71–117; Issues 136–158) and `releases/TEMPLATE.md:40` for the Included pull requests heading.
 9. `docs/contribution-workflow.md:13`.
 
 I did not read `domains.md`, `green.md` or the release 16 qualification. A two-line docs fix doesn't need them, and the CI receipts are in the state.

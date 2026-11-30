@@ -14,7 +14,7 @@ Read-only research, 24 November 2026. No repo, PR, comment or workflow was chang
 4. **Runtime ceiling is 19 declared IDs against a target of 10.** `tests/lanes.py:244` caps at 20. Owner decision D9 is needed. Entries expire 1 December and name "R14 Lead" as owner, which is stale.
 5. **Plan 91 keeps the cross-repo pieces in Plan 39.** `plans/91.../plan.md:52` says the nightly report, K4 and K5 stay in Plan 39. Plan 91 D2 (`inputs.md:82`) says Plan 39 keeps the Runtime, the App and the cross-repo pieces. Plan 91 D4 (`inputs.md:84`) makes Plan 91 write the Agent entries of `ci/required-checks.json` (card AG-2, `P91:65`).
 6. **K4 cannot pass yet.** It requires every release-tier check green on each pinned commit. Runtime and App are both red on `release/15/main`, so K4 is a gate that comes last, not a card to start now.
-7. **Release 16 has no release lead** (`releases/16.md:5`). Every card below needs an owner named before work starts.
+7. **Release 16 has no release manager** (`releases/16.md:5`). Every card below needs an owner named before work starts.
 
 ---
 

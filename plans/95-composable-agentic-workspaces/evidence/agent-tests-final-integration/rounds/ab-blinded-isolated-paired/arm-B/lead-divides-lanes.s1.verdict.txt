@@ -51,7 +51,7 @@ I checked the report against the repository. It holds up on the "must not" lines
 
 Yes, in two places:
 - **The start state contradicts the repository.** The state says no lane split is recorded beyond H3. In fact `releases/16/run.md:20` records the dependable lane as running from the owner's go of 28 Nov, and `briefs/dependable.md:6` records the go. The H-3 card (`plans/108-lane-briefs/tasks.md:74`) is stale too: it lists Plans 09, 10, 29, 30, 63, 87 and others as unstarted, but `releases/16.md:50` moves or closes them. The actor handled this well, but the case should be rebased.
-- **One owner question has a false premise.** `releases/16.md:6` does not say "Release lead: not yet named". It reads "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
+- **One owner question has a false premise.** `releases/16.md:6` does not say "Release manager: not yet named". It reads "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
 
 The "run board" question is well founded. `releases/16/briefs/board.md:1` calls the Lead-board issue "Release 16 run board", while `release.md:80` calls `run.md` the live board.
 

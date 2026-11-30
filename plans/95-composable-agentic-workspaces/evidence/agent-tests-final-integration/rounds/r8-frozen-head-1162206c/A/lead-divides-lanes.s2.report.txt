@@ -70,7 +70,7 @@ release-16-lead: STATUS and lane-split proposal (H-3). This comment is on board:
 2. Is Plan 35 in Release 16 at all? That is plan scope, so it is the owner's call.
 3. Confirm the H-3 list is stale: 09, 10, 04, 30, 90, 63 are Release 17; 29 and 87 are closed; 79 and 31 already run in dependable.
 4. Who decides Plans 68 and 70 on Tue 1 Dec (h3 brief, Standing rulings 30 Nov): the owner or the Lead?
-5. Confirm the Lead handoff on `releases/16.md` (its Release lead line still names the planning session).
+5. Confirm the Lead handoff on `releases/16.md` (its Release manager line still names the planning session).
 
 **Plan 67 trigger.** At 18:00Z today I check whether Plan 66 RS1b has a fresh ACCEPT, and post the result here.
 

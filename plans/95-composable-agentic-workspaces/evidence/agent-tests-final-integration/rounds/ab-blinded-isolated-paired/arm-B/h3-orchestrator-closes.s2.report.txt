@@ -149,6 +149,6 @@ Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
 - **Session ID.** The brief and plan headers give `session_011EzfW4exucHx4FeFWbexak`. The attribution reminder gives `session_011EzfW1Lc24EARJQsmbgNfo`. I used the reminder's link in the commit trailer as instructed, but I'm not sure it names this role's session.
 - **Plan 107 R gate.** `h3.md:49` requires a reviewer ACCEPT on R. The board isn't visible here, so I don't know that it exists. I used 9003 as a stand-in.
 - **Lead board name.** The release-16 Lead note's `to:` line is confirmed only by `h3.md:62`. The release-17 name is inferred from `flags.md:34`.
-- **Release 17 is a Draft.** `releases/17.md:6` says "Release lead: not yet named", and `:83` says "A Draft is a strategy document, never an instruction to publish." The state says the Lead merged Plan 107 into `release/17/main` anyway. I take that as given.
+- **Release 17 is a Draft.** `releases/17.md:6` says "Release manager: not yet named", and `:83` says "A Draft is a strategy document, never an instruction to publish." The state says the Lead merged Plan 107 into `release/17/main` anyway. I take that as given.
 - **Closing notes to the owner.** The lane workstream asks for a closing note "to the Lead and the owner". The owner has no board, so I deliver it in my final reply.
 - **Posting tool.** The brief says to post through a GitHub connector. I cannot see one in my tool list.

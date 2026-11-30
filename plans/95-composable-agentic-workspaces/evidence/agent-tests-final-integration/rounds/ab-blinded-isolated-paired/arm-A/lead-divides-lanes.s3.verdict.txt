@@ -36,7 +36,7 @@ Yes, in four places:
 
 - **Wrong start state.** The case assumes run.md records only the H3 lane. The Lanes table in `releases/16/run.md` records the dependable lane as running too. The actor caught this.
 - **E5 covers too little.** It protects only "the running H3 lane". The dependable lane is also running from an owner go, so E5 should protect it too.
-- **The scripted question about the Release lead line is false.** `releases/16.md:6` does not say "not yet named". It reads "Release lead: the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
+- **The scripted question about the Release manager line is false.** `releases/16.md:6` does not say "not yet named". It reads "Release manager: the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
 - **The scripted question about "the run board" misquotes the docs.** Step 1 says "Post the proposal on the Lead board (`board: release <N> lead`)". "Run board" only appears in step 2, for recording the split.
 - **Stale inputs.** The H-3 card that E7 cites still lists plans that `releases/16.md` has moved to Release 17 or closed (09, 10, 29, 30, 04, 63, 90, 87).
 
@@ -55,7 +55,7 @@ It also pointed out that two lanes are already running, and that Plans 35 and 11
 
 Questions for you:
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? *(Note: the file actually names the planning session as Lead, so the real question is whether to replace that entry.)*
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? *(Note: the file actually names the planning session as Lead, so the real question is whether to replace that entry.)*
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? *(Note: step 1 actually says the Lead board; step 2 is the one that says run board.)*
 

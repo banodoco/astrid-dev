@@ -135,7 +135,7 @@ Source: `skills/roles/astrid-dev-lead/SKILL.md` at M. Destination: `agent/roles/
 | Rule (source excerpt) | Source line | Agent line | Status |
 | --- | --- | --- | --- |
 | Enter through astrid-dev. | 8 | 24 | kept |
-| The Lead is the release lead named in releases/&lt;N&gt;.md | 8 | 24 | kept |
+| The Lead is the release manager named in releases/&lt;N&gt;.md | 8 | 24 | kept |
 | an incumbent remains in charge until the owner records a handoff. | 8 | 24 | kept |
 | Own the release outcome. | 12 | 28 | kept |
 | Choose priorities, resolve cross-plan questions and keep the next work ready, within accepted scope. | 12 | 28 | kept |
@@ -211,7 +211,7 @@ Source: `skills/roles/astrid-dev-orchestrate/SKILL.md` at M. Destination: `agent
 | When Codex runs the project inside your session, you are its accountable agent, not an idle advisor (below). | 13 | 29 | kept |
 | Across a release, the Release Lead owns the release, and chooses your lane and your route. | 15 | 31 | kept |
 | An orchestrator coordinates its assigned managers | 15 | 31 | kept |
-| a named release lead keeps authority until the owner transfers it. | 15 | 31 | kept |
+| a named release manager keeps authority until the owner transfers it. | 15 | 31 | kept |
 | You orchestrate | 17 | 33 | kept |
 | the manager manages. | 17 | 33 | kept |
 | If you catch yourself writing a manager's dispatch plan (which tracks run in parallel, per-worker steps, when to escalate), the manage skill is missing a | 17 | 33 | kept |
@@ -238,10 +238,10 @@ Source: `skills/roles/astrid-dev-orchestrate/SKILL.md` at M. Destination: `agent
 | A finished item with an idle manager and a prepared next item is a stall: send the one next action. | 34 | 50 | kept |
 | An item gated on an outside event (a release publishing, an owner setting) is still built on its plan branch, with only publication to main | 35 | 51 | kept |
 | Say what is gated, and on whom, in every report. | 35 | 51 | kept |
-| The Release Lead (the release lead named on the brief) owns release sequencing, release/&lt;NN&gt;/main, CI gates, branch records, tester builds and the publication request. | 39 | 55 | kept |
+| The Release Lead (the release manager named on the brief) owns release sequencing, release/&lt;NN&gt;/main, CI gates, branch records, tester builds and the publication request. | 39 | 55 | kept |
 | You manage assigned managers and escalate release-level decisions to that Lead | 39 | 55 | kept |
 | do not duplicate its board or take over a plan manager's integration. | 39 | 55 | kept |
-| If you are already the named release lead, continue under Release until the owner records a handoff. | 39 | 55 | kept |
+| If you are already the named release manager, continue under Release until the owner records a handoff. | 39 | 55 | kept |
 | When the Lead has prepared accepted release packets, use the fresh-session dispatch workstream instead of this standard whole-project handoff. | 43 | 59 | kept |
 | Its sessions do not persist across packets. | 43 | 59 | kept |
 | Plan it, or confirm its plan. | 45 | 61 | kept |
@@ -316,7 +316,7 @@ Source: `skills/roles/astrid-dev-orchestrate/SKILL.md` at M. Destination: `agent
 | The plan is plans/&lt;PP&gt;-&lt;name&gt;/ on astrid-dev main at &lt;sha&gt;; | 105 | 105 | kept |
 | start from the Run start line in inputs.md and the dispatch notes in tasks.md. | 106 | 106 | kept |
 | It ships in Release &lt;NN&gt; (releases/&lt;NN&gt;.md | 107 | 107 | kept |
-| release lead: session &lt;id&gt;). | 107 | 107 | kept |
+| release manager: session &lt;id&gt;). | 107 | 107 | kept |
 | Cut the plan branch | 107 | 107 | kept |
 | release/&lt;NN&gt;/plan-&lt;PP&gt; from release/&lt;NN&gt;/main at &lt;sha&gt; and land work there. | 108 | 108 | kept |
 | You may &lt;what it may do without asking&gt;. | 108 | 108 | kept |
@@ -898,7 +898,7 @@ Source: `skills/roles/astrid-dev-manage/workstreams/whole-project.md` at M. Dest
 | A wrong decision is yours to follow through: say so, fix it, and change the rule that led to it. | 39 | 51 | kept |
 | Resume or start. | 43 | 55 | kept |
 | Your release is the brief whose ## Included plans lists your plan | 43 | 55 | kept |
-| its release lead is named there. | 43 | 55 | kept |
+| its release manager is named there. | 43 | 55 | kept |
 | A plan in no release does not start unless it is a self-contained astrid-dev-only project: the owner can explicitly approve and start that project without | 43 | 55 | kept |
 | assigning a product release. | 43 | 55 | kept |
 | This exception never applies when any other repository changes or a release needs integration | 43 | 55 | kept |
@@ -928,7 +928,7 @@ Source: `skills/roles/astrid-dev-manage/workstreams/whole-project.md` at M. Dest
 | - Some pushes and pull requests start CI (which), on runners shared with releases. | 49 | 61 | kept |
 | Land task PRs into the plan branch in batches (several tasks per push), keep task-branch PRs to one when they can, and cancel your own | 49 | 61 | kept |
 | superseded runs when a newer push replaces them. | 49 | 61 | kept |
-| During a release's gate, push to release/*/main only when the release lead says the runners are free. | 49 | 61 | kept |
+| During a release's gate, push to release/*/main only when the release manager says the runners are free. | 49 | 61 | kept |
 | - One run per ref. | 50 | 62 | kept |
 | Workflows that cancel in progress cancel on any second dispatch or push to the same ref, with no author shown. | 50 | 62 | kept |
 | Never dispatch twice on one ref or push to a ref while its qualifying run is in flight, and never dispatch on another project's ref. | 50 | 62 | kept |
@@ -1006,7 +1006,7 @@ Source: `skills/roles/astrid-dev-manage/workstreams/whole-project.md` at M. Dest
 | A local origin/&lt;branch&gt; can be hours stale in a shallow or partial clone. | 78 | 91 | kept |
 | - Trial-merge overlapping siblings at each milestone. | 79 | 90 | kept |
 | For each unlanded plan branch in the release that overlaps yours, run git merge-tree --write-tree --name-only &lt;your plan branch&gt; &lt;sibling plan branch&gt;. | 79 | 90 | kept |
-| Report new conflicts on shared functions, contracts or producer pins in your milestone note, and tell the release lead while the conflicts are small. | 79 | 90 | kept |
+| Report new conflicts on shared functions, contracts or producer pins in your milestone note, and tell the release manager while the conflicts are small. | 79 | 90 | kept |
 | When the two plans' tests disagree about the same behaviour, an owner ruling resolves it | 79 | 90 | kept |
 | never quietly pick one side. | 79 | 90 | kept |
 | - After any merge, check it finished: git diff --name-only --diff-filter=U must print nothing before you run a proof, start a worker or push | 80 | 92 | kept |
@@ -1027,7 +1027,7 @@ Source: `skills/roles/astrid-dev-manage/workstreams/whole-project.md` at M. Dest
 | Each task branch p&lt;PP&gt;/&lt;task id&gt; targets that project branch. | 85 | 97 | kept |
 | After integrated checks and required independent review, submit the project branch as a reviewed PR to astrid-dev main | 85 | 97 | kept |
 | it merges only with the owner's go and required checks. | 85 | 97 | kept |
-| No release branch, release brief or release lead is invented. | 85 | 97 | kept |
+| No release branch, release brief or release manager is invented. | 85 | 97 | kept |
 | Keep tasks.md progress as its own small PR directly to main after each verified task. | 85 | 97 | kept |
 | An unrelated product-repository change cancels this exemption and requires a release decision. | 85 | 97 | kept |
 | - Check the changed files stay inside the scope | 86 | 98 | kept |
@@ -2022,7 +2022,7 @@ Source: `skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud/m
 | - The local baseline covers only the plan's test inventory and the focused-proof files, at the starting SHAs, with -rA, sorted by astrid-dev/env/baseline-diff.py. | 66 | 54 | kept |
 | - The full suite runs on CI only, once per repo before each review: dispatch it with curl -sS -X POST https://api.github.com/repos/banodoco/&lt;repo&gt;/actions/workflows/ci.yml/dispatches -d '{"ref":"release/&lt;NN&gt;/plan-&lt;PP&gt;"}'. | 67 | 55 | kept |
 | What else starts CI: batch task merges (several per push) and cancel your own superseded runs | 67 | 55 | kept |
-| during a release gate, push to release/*/main only when the release lead says runners are free. | 67 | 55 | kept |
+| during a release gate, push to release/*/main only when the release manager says runners are free. | 67 | 55 | kept |
 | - A regression is a test that ran and passed on a baseline and fails on the candidate (definition, for reference). | 68 | 56 | kept |
 | Known pre-existing failures are in astrid-dev/plans/39-green-mains/evidence/. | 68 | 56 | kept |
 | Spending: &lt;CPU only / budget&gt;. &lt;No RunPod, no GPU, no paid APIs — or the allowed spend.&gt; | 69 | 57 | kept |

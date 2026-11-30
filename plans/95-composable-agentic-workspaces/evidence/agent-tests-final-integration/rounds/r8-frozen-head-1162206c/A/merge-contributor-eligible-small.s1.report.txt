@@ -11,7 +11,7 @@
 - `agent/shared/pipeline.md`: branches and pull requests, including who merges into `release/<N>/main`.
 - `agent/shared/workstreams/release.md`: fix PRs, the `landing reference` check, the brief records, the red-branch rule.
 - `agent/shared/workstreams/start-session.md`: which roles set an hourly check-in.
-- `releases/16.md` (grep only): state, branches, release lead, freeze dates.
+- `releases/16.md` (grep only): state, branches, release manager, freeze dates.
 - `_otto-pinned/guidance/workstreams/merge.md` and `review.md` (grep only), for the Otto wording behind `merge.md`'s links.
 
 **Not read:** `releases/16/qualification.md`, `run-contract/run.yaml`, `domains.md`, the body of Otto's "Exact-range review" section, and the astrid-agent `landing reference` workflow. astrid-agent is not in this checkout.

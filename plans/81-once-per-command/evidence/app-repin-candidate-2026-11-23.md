@@ -1,6 +1,6 @@
 # App re-pin candidate — 23 November 2026
 
-The Lead cancelled lane-specific App re-pins. The release lead will generate one App pin at the release freeze; this candidate is a record, not an approved pin or a pull request.
+The Lead cancelled lane-specific App re-pins. The release manager will generate one App pin at the release freeze; this candidate is a record, not an approved pin or a pull request.
 
 The [unapplied patch](app-repin-candidate-2026-11-23.patch) was generated against App `release/15/main` at `e3dbad64d402724ac5a35fb6447f18e432c64b78`, using Agent `bd94a6e11dd0e9fb5e488e66f349db564a8220a8` and Runtime `53a035ba7c04156dc45aa096f099b4c0224dfb14`. It changes exactly `public/install-manifest.json`, `runtime.lock.json`, `config/astrid-cli-surface/vendor.lock.json`, and the generated `config/astrid-cli-surface/cli-surface.json` (adding Agent's optional `--operations` argument). The manifest release remains 14 and its `required` field is untouched.
 

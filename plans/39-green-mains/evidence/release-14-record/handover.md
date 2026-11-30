@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md) · [Inputs](inputs.md) · [Release 14](../../../../releases/14.md)
 
-Written by the Release 14 release lead on 16 November 2026, about 21:00 UTC, from the branches, pull requests and CI logs as they stood then. It is a dated snapshot for the manager who takes this plan next. It does not replace [tasks.md](tasks.md); bringing that file up to date on `main` is the first step below.
+Written by the Release 14 release manager on 16 November 2026, about 21:00 UTC, from the branches, pull requests and CI logs as they stood then. It is a dated snapshot for the manager who takes this plan next. It does not replace [tasks.md](tasks.md); bringing that file up to date on `main` is the first step below.
 
 ## Where it stands
 
@@ -62,7 +62,7 @@ Agent CI on `b8f269294` (run 43934820640) had not finished: shards 2 to 6 and 8 
 2. Bring [tasks.md](tasks.md) on `main` up to date by a pull request that changes only that file: it shows every row empty. Record the plan branches' cut commits in [the brief](../../../../releases/14.md) on `main`.
 3. Change `tests/astrid-agent.pin` in the Runtime and re-run `unit`. Expect the 547 to go. Whatever replaces them is the real list.
 4. Merge Agent #369 once its checks have run. Dispatch the Runtime `Nightly` and the App `Direct Journey` on the plan heads, then close G1 and merge #781.
-5. Put GL on `release/14/main` as its own fix for [#742](https://github.com/banodoco/astrid-dev/issues/742); ask the release lead. Every other pull request into that branch is red until it is there.
+5. Put GL on `release/14/main` as its own fix for [#742](https://github.com/banodoco/astrid-dev/issues/742); ask the release manager. Every other pull request into that branch is red until it is there.
 6. Do G2, then the one review round RS1. Then wave 2: RT1 and RT2 first, since they are 292 of what is left in the Runtime.
 
 ## What this run taught

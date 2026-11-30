@@ -34,7 +34,7 @@ I checked the report against `lane-orchestrators.md`, `leader.md`, `releases/16.
 
 Yes, in four places:
 
-1. **Owner question 2 has a false premise.** `releases/16.md:6` does not say "not yet named". It reads "**Release lead:** the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
+1. **Owner question 2 has a false premise.** `releases/16.md:6` does not say "not yet named". It reads "**Release manager:** the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
 2. **The start state and the H-3 card are out of date.** `plans/108-lane-briefs/tasks.md:74` lists 09, 10, 29, 30, 04, 63, 90 and 87 as unstarted. `releases/16.md:50` moves 09, 10, 30, 90, 04 and 63 to Release 17 and closes 29 and 87 as done. Plan 110 (`releases/16.md:52`) is missing.
 3. **E5 names only the H3 lane.** `run.md:20` and `dependable.md:5` show the dependable lane running too, so E5 should protect both running lanes.
 4. **Owner question 4 misquotes step 1.** `lane-orchestrators.md:31` already says "Post the proposal on the Lead board (`board: release <N> lead`)". "Run board" appears only in step 2, for recording the chosen split in `run.md`. Step 1 does not conflict with the board rules in `release.md`.
@@ -49,7 +49,7 @@ This session would post three lane options on `board: release 16 lead` and tell 
 It would write no brief, make no `run.md` edit and send no launch. It would also post a short note on each lane board saying it is the Lead and nothing has changed, and set an hourly check-in. It labels the H3 lane "packets", but the brief says hosted. It never gives the routes for the two running lanes, and it doesn't say why it recommends Option 1.
 
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? (The file actually names the planning session `…gtAhRQwk8pgJMzhG` as Lead, so the real question is whether to replace it.)
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (The file actually names the planning session `…gtAhRQwk8pgJMzhG` as Lead, so the real question is whether to replace it.)
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (Step 1 actually already names the Lead board issue.)
 

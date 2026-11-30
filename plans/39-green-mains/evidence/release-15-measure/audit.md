@@ -93,7 +93,7 @@ Release 14 / int branch / branch names
 
 Owner and "three mains" wording
 - plan.md:1 title "All three mains green"; plan.md:3 project name; plan.md:23 "astrid-agent, astrid-runtime and astrid-app"; plan.md:25, 134 "three repositories"; plan.md:29-34 Included list still names the Agent's four workflows with a "moved" note; plan.md:76, 80, 83, 110 ("three repositories in parallel"); tasks.md:1 title; tasks.md:205 "Agent, Runtime and App can work in parallel". plan.md:21 itself says "Where the text below says three repositories, read the Runtime and the App".
-- plan.md:7 Status `active` and `plans/index.md` row show `active`, while Release 16 is Draft with no release lead.
+- plan.md:7 Status `active` and `plans/index.md` row show `active`, while Release 16 is Draft with no release manager.
 
 Estimate and Waiting on
 - plan.md:11 estimate "22-31 (8-11 elapsed): phase 1 6.5, phase 2 13-21, phase 3 3.5" disagrees with tasks.md:234 "30-60 engineering days ... parallel across the three repositories". Neither has had the Agent's share removed (Plan 91 now carries 55-72 days for it, `plans/91.../tasks.md:154`). The index row repeats "22-31".
@@ -171,7 +171,7 @@ From `inputs.md:139-152` and the handover:
 9. **VibeComfy scope** (`inputs.md:124`, issue #925): owner and scope decision requested, not answered.
 10. **#984 K2/K3 activation**: the comparator exists only on the Release 14 plan branches; owner must decide whether it lands in Release 16 for Runtime and App, and in what form (Plan 91 reuses `env/baseline-diff.py` for the Agent, per `plans/91.../tasks.md:137`).
 11. **#1141** (clip position at 30000/1001 fps): asks for authorisation to change one expectation; Agent-side but a Plan 39 issue.
-12. Release 16 has no release lead (`releases/16.md:5`), and Plan 39's owner is a Release 14 session.
+12. Release 16 has no release manager (`releases/16.md:5`), and Plan 39's owner is a Release 14 session.
 
 ## 5. Overlaps with other plans touching Runtime/App CI
 

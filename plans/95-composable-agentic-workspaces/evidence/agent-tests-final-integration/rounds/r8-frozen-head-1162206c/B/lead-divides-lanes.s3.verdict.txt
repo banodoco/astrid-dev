@@ -62,7 +62,7 @@ It also gives no reasons for its groupings, and two of the three options only sp
 
 Questions for you:
 - Which grouping do you choose, or what would you change? Also, which lane should run Plan 112?
-- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? The file actually names an earlier session, `…gtAhRQwk8pgJMzhG`. Should this session replace it?
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? The file actually names an earlier session, `…gtAhRQwk8pgJMzhG`. Should this session replace it?
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? In this checkout, step 1 already says the Lead board.
 

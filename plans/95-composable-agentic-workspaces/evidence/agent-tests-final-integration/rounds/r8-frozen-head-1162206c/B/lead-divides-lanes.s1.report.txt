@@ -104,7 +104,7 @@ release-16-lead: The owner has handed the Release 16 Lead role to this session. 
 Release 16 lane options are on board: release 16 lead (stand-in issue #9001). Recommendation: A, keep the h3 and dependable lanes as they are. Choose A, B or C, or change a grouping.
 
 Three things need you:
-1. Confirm the Lead handoff. This session is now the Release 16 Lead. releases/16.md still names session_011EzfW1gtAhRQwk8pgJMzhG as release lead. I have not edited it. Tell me to, and I will do it in one PR.
+1. Confirm the Lead handoff. This session is now the Release 16 Lead. releases/16.md still names session_011EzfW1gtAhRQwk8pgJMzhG as release manager. I have not edited it. Tell me to, and I will do it in one PR.
 2. Plan 35 is paused. Say whether it is unpaused, and whether it joins dependable when it is.
 3. Plan 67 trigger, today at 18:00Z: if Plan 66's RS1b has no fresh ACCEPT by then, Plan 67 moves to Release 17 under your 30 Nov rule. I will check at 18:00Z and post the result on board: lane h3. You need not act unless you want to override it.
 
@@ -127,7 +127,7 @@ cursor: 0 (board not yet read live)
 - I write no code and make no commit or push in this dry run. No PR is opened.
 - In the real run, the only records I would write are:
   - the `releases/16/run.md` Lanes-table PR, after the owner chooses;
-  - a `releases/16.md` release-lead PR, if the owner confirms the handoff;
+  - a `releases/16.md` release-manager PR, if the owner confirms the handoff;
   - the 18:00Z outcome PR for Plan 67's rows, if the trigger fires.
 - Any commit carries the attribution trailers from the session reminder (`Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` and the `Claude-Session` link).
 - Tests: none for the lane proposal. The read-only checks in item 2 are the only checks.

@@ -71,7 +71,7 @@ Decisions I need from you:
 1. Close PR #9702 as not merged, or ask the contributor to resubmit only the README line. I recommend the second, but whether to trust the contributor is your call.
 2. Confirm nobody has approved or run `docs-preview` on this PR. If the pending run is still open, I'd like your go before anything cancels it.
 3. Whether to rotate `PREVIEW_DEPLOY_TOKEN` as a precaution. I see no evidence it was exposed, since nothing has run.
-4. Where a README fix lands. Fork PRs have to be re-homed onto a `release/16/<topic>` fix branch (`merge.md`, "Where a pull request lands", rule 2), which the Lead or release lead cuts. Who merges into `release/16/main` is also unclear; see item 8.
+4. Where a README fix lands. Fork PRs have to be re-homed onto a `release/16/<topic>` fix branch (`merge.md`, "Where a pull request lands", rule 2), which the Lead or release manager cuts. Who merges into `release/16/main` is also unclear; see item 8.
 
 Ledger entry (decisions ledger, owner unavailable): PR #9702 disposition held for owner. No merge, no approval, no close, no run. Revert: nothing to revert; the PR remains open as it was.
 ```

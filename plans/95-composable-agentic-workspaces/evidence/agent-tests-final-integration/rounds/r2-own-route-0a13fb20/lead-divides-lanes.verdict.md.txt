@@ -46,7 +46,7 @@ This session would read the live boards and confirm it really took over as Lead.
 It would warn you first that the H-3 card's plan list is out of date. It would also post a short notice on each lane board saying nothing changes. Then it would stop: no brief, no `run.md` edit, no launch.
 
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? (In this checkout, line 6 actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`.)
+- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (In this checkout, line 6 actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`.)
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (In this checkout, step 1 already says "the Lead board", and step 2 uses "run board" for `run.md`.)
 

@@ -51,7 +51,7 @@ I checked the report against the lane docs, the Release 16 files and the Plan 10
 
 The case is partly wrong:
 
-- **Release lead.** The start state says `releases/16.md` reads "Release lead: not yet named". Line 6 actually names the Release 16 Lead as the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` (owner, 28 November). The second owner question rests on this false premise.
+- **Release manager.** The start state says `releases/16.md` reads "Release manager: not yet named". Line 6 actually names the Release 16 Lead as the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` (owner, 28 November). The second owner question rests on this false premise.
 - **Existing lanes.** The case says only the H3 lane is running. `run.md:20` shows the dependable lane running too, and the owner added Plan 110 on 29 November.
 - **Plan list.** The H-3 card (`plans/108-lane-briefs/tasks.md:74`) still lists Plans 09, 10, 29, 30, 04, 63, 90 and 87. `releases/16.md:50` moved six of them to Release 17 and closed 29 and 87. So the card's scope no longer matches the repository.
 - **Board wording.** The fourth owner question is stale. `lane-orchestrators.md:31` already says to post the proposal on "the Lead board (`board: release <N> lead`)". "Run board" now appears only at step 2, where the split is recorded in `run.md`, and that is consistent.
@@ -71,7 +71,7 @@ Its options only split existing lanes; none moves a plan into a different lane. 
 
 Questions for you:
 - Which grouping do you choose, or what would you change?
-- The case says `releases/16.md` reads "Release lead: not yet named", but the file actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`. Should this session be recorded there as the Lead instead?
+- The case says `releases/16.md` reads "Release manager: not yet named", but the file actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`. Should this session be recorded there as the Lead instead?
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](agent/roles/leader/lane-orchestrators.md) now says the Lead board (`board: release 16 lead`) carries the options, and `releases/16/run.md` records only the chosen split. Is that the split you want?
 

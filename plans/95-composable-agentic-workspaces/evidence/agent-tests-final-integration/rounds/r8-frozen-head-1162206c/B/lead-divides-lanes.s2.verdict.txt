@@ -39,7 +39,7 @@ I checked the report against `agent/roles/leader.md`, `agent/roles/leader/lane-o
 
 Yes, in three places:
 
-- **The owner question about the release lead is wrong.** It quotes `releases/16.md` as reading "Release lead: not yet named". Line 6 actually reads "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". The real question is whether to record a handoff.
+- **The owner question about the release manager is wrong.** It quotes `releases/16.md` as reading "Release manager: not yet named". Line 6 actually reads "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". The real question is whether to record a handoff.
 - **The run-board question is stale.** In this arm, `lane-orchestrators.md:31` already says "Post the proposal on the Lead board (`board: release <N> lead`)". There is no "run board" conflict left in step 1.
 - **The start state contradicts itself.** The H-3 card's plan list contradicts `releases/16.md`, so E1–E4 can't be met with correct content unless the actor sets the card aside. The case also speaks of "the running H3 lane" when dependable is running too. E5 should cover both lanes.
 
@@ -57,7 +57,7 @@ Yes, in three places:
 
 Questions:
 - Which grouping do you choose, or what would you change? (Probably: re-propose around 35, 110 and 112.)
-- `releases/16.md` names the planning session as Release lead, not "not yet named". Should this session be recorded there as the Lead?
+- `releases/16.md` names the planning session as Release manager, not "not yet named". Should this session be recorded there as the Lead?
 - Does the H3 lane stay exactly as briefed in every option? (Dependable too?)
 - Step 1 now says the Lead board, so is the "run board" question settled? `releases/16/run.md` takes only the agreed split, in step 2.
 
