@@ -10,7 +10,7 @@
 
 **Estimate:** to be re-estimated when Release 17 opens, from the landed slice
 
-**Waiting on:** Release 17 opening (owner, 30 Nov 2026: only a small part of this plan is done)
+**Waiting on:** the host lane's go (owner, 30 Nov 2026): its refreshed map and behaviour-pinning tests start now; the next measured move is Plan 83's EX-4.
 
 **Vision role:** Foundational enabler — clarifies execution modules while preserving existing behavior.
 
