@@ -35,7 +35,7 @@ Short bullets: what never slips, and what moves first if the release is late.
 | --- | --- | --- | --- | --- |
 | <lane> | <plan numbers, in order> | `releases/NN/briefs/<lane>.md` | <board issue link> | <session id> |
 | Lead | | | <Lead board link> | <session id> |
-| Qualifier | | `releases/NN/qualification.md` | <board link> | <session id> |
+| Qualifier | manages the release's qualification plan (its Plan number) | `plans/<NNN>-release-NN-qualification/plan.md` | <board link> | <session id> |
 
 Write "Not set yet" until the owner has chosen the lanes ([Lanes, divided with the owner](../agent/roles/leader/lane-orchestrators.md)).
 
@@ -79,7 +79,7 @@ The optional Issues section is computed, not written: `python3 scripts/release_i
 
 ## Qualification
 
-The bar, reference runs and support matrix: `releases/NN/qualification.md` ([workstream](../agent/shared/workstreams/release-qualification.md)).
+The bar, reference runs and support matrix are in the release's qualification plan: `plans/<NNN>-release-NN-qualification/` (`checks.md`; [workstream](../agent/shared/workstreams/release-qualification.md)). List it under Included plans.
 
 ## Publication
 

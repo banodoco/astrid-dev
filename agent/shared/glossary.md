@@ -48,6 +48,8 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **speed plan:** a loop plan for something too slow: one timed action (the meter) against a budget, traced each round until every second has a named home, with each cost fixed here, routed to its owner or recorded as necessary, from one `costs.md` board run by the [speed workstream](../roles/manager/speed.md).
 
+**qualification plan:** a plan of the `qualification` template, opened by the Lead with each release: its `checks.md` board holds the release's bar, its previous-release reference, one checklist row per check (re-run, new or N/A, with a state), the claims and the verdict, and its manager is the release's Qualifier, running the [release qualification workstream](workstreams/release-qualification.md).
+
 **follow-up:** a finding a running plan does not fix itself; the [follow-up workstream](workstreams/follow-up.md) routes it to an existing project, an issue, a new project, or work done now with the owner's agreement.
 
 **cause note:** an `idea` issue naming one deeper cause behind several issues ([Triage](workstreams/triage.md) step 4).

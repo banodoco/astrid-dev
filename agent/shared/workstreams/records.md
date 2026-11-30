@@ -38,7 +38,7 @@ A release page with no release manager yet is kept by the Lead of the newest ope
 Around them:
 - `plan.md` is the plan's contract. It changes only with the owner, through [plan](plan.md).
 - `inputs.md` holds the plan's evidence and owner decisions.
-- `qualification.md` holds the release's bar.
+- The release's qualification plan holds its bar: `checks.md` ([release qualification](release-qualification.md)).
 - **The boards** carry the conversation: every REQUEST, DECISION and hourly STATUS. That conversation is the history, not the record. A ruling or state that lives only on a board is lost to the next session.
 
 Each master document links upward and never copies from above. The release page links the lane briefs. A brief links its plans. A `tasks.md` links its plan and the brief's Run start.

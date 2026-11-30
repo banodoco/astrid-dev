@@ -67,7 +67,7 @@ The owner sends launches personally. A placeholder session is idle and has no au
    | Creator → created | Host | Launch |
    | --- | --- | --- |
    | Lead (or owner) → orchestrator | Claude session, or a Codex-app thread | The three parts below, with `astrid-dev-orchestrator` and the lane brief |
-   | Lead → Qualifier | The host named in the release's `qualification.md` | The three parts, with `astrid-dev-release` and the brief `releases/<N>/qualification.md`; the skill's [release qualification](release-qualification.md) workstream is its procedure. Its board is `board: release <N> qualification` |
+   | Lead → Qualifier (the manager of the release's qualification plan) | The host named in the plan's `inputs.md` Run start | The three parts, with `astrid-dev-manager` and `plans/<PP>-<slug>/inputs.md`; the [release qualification](release-qualification.md) workstream is its procedure. Its board is the plan's board |
    | Orchestrator → manager | Claude session, or a Codex manager hosted in the orchestrator's container | The three parts, with `astrid-dev-manager` and the lane brief or `plans/<PP>-<slug>/inputs.md`; a hosted Codex manager also gets [its runner prompt](codex-in-claude-cloud.md) |
    | Orchestrator → manager that runs ChatGPT chats | A Codex-app thread on the owner's computer | [Its launch message](../../roles/manager/chatgpt-chats.md#manager-launch-message): the three parts plus its name, its board and its first steps |
    | Manager → worker | Claude session or subagent, or `codex exec` | The three parts, with `astrid-dev-worker` and `plans/<PP>-<slug>/tasks.md` on the plan branch, naming card `<id>`; the card carries the rules in step 8 |
