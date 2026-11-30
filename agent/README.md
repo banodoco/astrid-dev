@@ -33,6 +33,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [Get to green](shared/workstreams/green.md)
 - [Improve astrid-dev](shared/workstreams/improve.md)
 - [Iterate on one Astrid change](shared/workstreams/iterate.md)
+- [Land a change in astrid-dev](shared/workstreams/land.md)
 - [run a timing in a separate session](shared/workstreams/measurement.md)
 - [Review and merge a pull request](shared/workstreams/merge.md)
 - [Plan a new Astrid project](shared/workstreams/plan.md)
