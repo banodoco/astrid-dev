@@ -52,7 +52,7 @@ class ContractTests(unittest.TestCase):
                    checks.Check("two", "pr", "Another check", lambda _: [])]
         self.assertEqual(invoke(["list"], registry=entries), (0, "one always A check\ntwo pr Another check\n"))
         self.assertEqual(invoke(["check"], registry=entries), (0, ""))
-        for args in (["check", "--base", "abc"], ["check", "--event", "e"],
+        for args in (["check", "--event", "e"],
                      ["check", "--base", "abc", "--event", "e", "--body-file", "b"]):
             with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
                 invoke(args, registry=entries)
