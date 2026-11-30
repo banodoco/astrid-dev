@@ -12,6 +12,7 @@ SECRET = 'offline-secret-91f2'
 HOST_KEY = 'rpa_' + 'H' * 32
 HELPER_KEY = 'rpa_' + 'K' * 32
 LEASE_ID = 'b' * 32
+TASK_ID = '05ce5f2f02b2402e88896985077c9cc6'
 
 FAKE_AGENT_HOST = '''\
 from contextlib import nullcontext
@@ -38,7 +39,9 @@ def machines(argv):
     row = {"id": "pod-1", "lease": lease_id, "kind": "runpod", "live": True,
            "state": "idle", "hourly_usd": 0.75, "release_at": 1800000600.0,
            "release_capability_id": capability}
-    machines_cli._leases = lambda: [row]
+    ended = {"id": "old-pod", "lease": lease_id, "live": False, "state": "ended",
+             "release_reason": host_key + " " + helper_key}
+    machines_cli._leases = lambda: [ended, row] if os.environ.get("FAKE_LIVE") or argv[0:1] in (["release"], ["claim"]) else [ended]
     machines_cli._assert_release_storage_reserve = lambda: None
 
     def describe(**kwargs):
@@ -71,7 +74,7 @@ def machines(argv):
     return machines_cli.main(argv, describe=describe, claim=claim, release=lambda: refused)
 
 def generation(argv):
-    from astrid.core.generation import cli, delivery, entries, placement
+    from astrid.core.generation import cli, defaults, entries, placement, listing, settings
     from astrid.core.generation.backends.base import GenerationResult
     from astrid.sdk import generation as generation_sdk
 
@@ -91,7 +94,7 @@ def generation(argv):
                 "target": {"placement": "runpod", "engine": "comfyui",
                            "state": "pending_host_readiness", "private": diagnostic},
             }
-        return GenerationResult(task_id="task-1", image_paths=[Path.cwd() / "image.png"],
+        return GenerationResult(task_id="05ce5f2f02b2402e88896985077c9cc6", image_paths=[Path.cwd() / "image.png"],
                                 logs=[{"message": diagnostic}])
 
     entries._EntryDiscovery = lambda: SimpleNamespace(
@@ -101,8 +104,14 @@ def generation(argv):
     generation_sdk.offline_request_preflight = lambda *args, **kwargs: None
     generation_sdk._require_claimed_machine = lambda *args: None
     cli._open_client = nullcontext
-    cli._generate_facade = lambda: SimpleNamespace(image=image)
-    delivery.deliver_generation = lambda result, **kwargs: result
+    settings.read_snapshot = lambda client: SimpleNamespace(content={}, label="fixture", source="fixture", version=1)
+    defaults.pack_candidates = lambda registry: [defaults.Candidate("pack", "z-image", "image", "t2i", 1)]
+    defaults.known_entries = lambda registry: [{"pack": "pack", "entry": "z-image", "kind": "image", "modes": {"t2i"}}]
+    listing.generation_rows = lambda: [{"id": "z-image", "kind": "image", "mode": "t2i", "ready": True, "reason": "ready"}]
+    def fail_target(client):
+        raise ValueError(host_key + " " + helper_key)
+    listing.target_selection = fail_target
+    cli._generate_facade = lambda: SimpleNamespace(image=image, defaults=defaults.listing)
     return cli.main(argv)
 
 group, *args = sys.argv[1:]
@@ -185,7 +194,7 @@ class RunpodCheckTest(unittest.TestCase):
         self.assertEqual(payload['image_paths'], ['image.png'])
         self.assertNotIn('ok', payload)
 
-    def invoke_runbook_pipeline(self, command, *, failure=False):
+    def invoke_runbook_pipeline(self, command, *, failure=False, live=False):
         agent = SCRIPT.resolve().parents[3] / 'astrid-agent'
         if not agent.is_dir():
             self.skipTest('Agent CLI check skipped: sibling astrid-agent checkout unavailable')
@@ -212,6 +221,8 @@ class RunpodCheckTest(unittest.TestCase):
         }
         if failure:
             env['FAKE_GENERATION_FAILURE'] = '1'
+        if live:
+            env['FAKE_LIVE'] = '1'
         result = subprocess.run(
             ['bash', '-c', command + '\nprintf "PIPESTATUS %s %s\\n" "${PIPESTATUS[@]}"'],
             cwd=self.root, env=env, capture_output=True, text=True, check=True, timeout=30,
@@ -236,7 +247,7 @@ class RunpodCheckTest(unittest.TestCase):
     def test_runbook_pipelines_keep_real_agent_claim_and_release_json(self):
         for kind, expected_state in (('claim', 'idle'), ('release', 'ended')):
             with self.subTest(kind=kind):
-                command = self.runbook_command(f'machines {kind} ')
+                command = self.runbook_command(f'/{kind}.json"')
                 output, statuses = self.invoke_runbook_pipeline(command)
                 self.assertEqual((0, 0), statuses)
                 payload = self.read_first_capture(f'{kind}.json', output)
@@ -273,9 +284,77 @@ class RunpodCheckTest(unittest.TestCase):
                         self.assertEqual(payload['checks'], receipt['generation_preflight']['checks'])
                     else:
                         self.assertIsNone(payload['error'])
-                        self.assertEqual('task-1', payload['task_id'])
-                        self.assertEqual([str(self.root / 'image.png')], payload['image_paths'])
+                        self.assertEqual(TASK_ID, payload['task_id'])
+                        self.assertEqual([str(self.root / 'outputs' / TASK_ID / 'image.png')], payload['image_paths'])
+                        self.assertEqual(b'fake image bytes', Path(payload['image_paths'][0]).read_bytes())
                     (self.root / name).unlink()
+
+    def test_help_projections_use_real_agent_parsers(self):
+        for kind in ('claim', 'release', 'generation'):
+            output, statuses = self.invoke_runbook_pipeline(self.runbook_command('help-' + kind + '.json'))
+            self.assertEqual((0, 0), statuses)
+            self.assertTrue(self.read_first_capture('help-' + kind + '.json', output)['flags_present'])
+
+    def test_generation_rejects_unbound_paths_and_invalid_task(self):
+        image = self.root / 'image.png'
+        image.write_bytes(b'image')
+        for task, path in ((TASK_ID, str(image)), ('task-1', str(image))):
+            output = self.root / 'bad.json'
+            result = subprocess.run([sys.executable, str(SCRIPT), 'capture', 'generation', '--output', str(output)],
+                                    input=json.dumps({'task_id': task, 'image_paths': [path], 'error': None}),
+                                    cwd=self.root, env=self.env, capture_output=True, text=True)
+            self.assertEqual(0, result.returncode)
+            payload = json.loads(result.stdout)
+            self.assertNotIn('image_paths', payload)
+            if task == 'task-1':
+                self.assertNotIn('task_id', payload)
+            output.unlink()
+
+    def test_real_inventory_and_defaults_first_output_is_projected(self):
+        for filename, fragment, live in (("machines-before.json", "machines-before.json", False),
+                                          ("machines-after.json", "machines-after.json", True),
+                                          ("defaults.json", "defaults.json", False)):
+            with self.subTest(filename=filename):
+                command = self.runbook_command(fragment)
+                output, statuses = self.invoke_runbook_pipeline(command, live=live)
+                self.assertEqual((0, 0), statuses)
+                payload = self.read_first_capture(filename, output)
+                if filename.startswith("machines"):
+                    self.assertEqual(int(live), payload['live_count'])
+                    if live:
+                        self.assertEqual('pod-1', payload['live'][0]['id'])
+                        self.assertEqual(LEASE_ID, payload['live'][0]['lease'])
+                else:
+                    self.assertTrue(payload['image_t2i'][0]['z_image_offered'])
+                    self.assertTrue(payload['image_t2i'][0]['ready'])
+                    self.assertFalse(payload['placement_resolved'])
+
+    def test_frozen_requirements_match_real_offline_agent_dry_run(self):
+        agent = SCRIPT.resolve().parents[3] / 'astrid-agent'
+        env = {'PATH': os.defpath, 'HOME': str(self.root), 'XDG_CONFIG_HOME': str(self.root),
+               'XDG_DATA_HOME': str(self.root), 'XDG_CACHE_HOME': str(self.root), 'TMPDIR': '/tmp',
+               'PYTHONDONTWRITEBYTECODE': '1',
+               'PYTHONPATH': str(agent) + os.pathsep + os.environ.get('PYTHONPATH', '')}
+        probe = subprocess.run([sys.executable, '-c', 'import vibecomfy'], env=env, capture_output=True)
+        if probe.returncode:
+            self.skipTest('Frozen requirements check skipped: pinned VibeComfy unavailable')
+        expected = self.root / 'frozen-requirements.json'
+        result = subprocess.run([sys.executable, str(SCRIPT), 'frozen-requirements', '--output', str(expected)],
+                                cwd=self.root, env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, result.returncode, result.stderr)
+        code = """import socket
+socket.socket.connect = lambda *a, **k: (_ for _ in ()).throw(OSError('offline'))
+socket.socket.connect_ex = socket.socket.connect
+from astrid.core.generation.cli import main
+raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunrise.', '--entry', 'z-image', '--mode', 't2i', '--placement', 'runpod', '--dry-run', '--json']))
+"""
+        dry = subprocess.run([sys.executable, '-c', code], cwd=self.root, env=env,
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, dry.returncode, dry.stderr)
+        actual = json.loads(dry.stdout)
+        self.assertEqual('ready', actual['status'])
+        self.assertEqual(json.loads(expected.read_text()), actual['entry']['requirements'])
+        self.assertTrue(actual['entry']['requirements'])
 
     def test_default_commands_are_dry_run(self):
         for args in (('census',), ('absent', 'pod-1'), ('terminate', 'pod-1', '--yes')):

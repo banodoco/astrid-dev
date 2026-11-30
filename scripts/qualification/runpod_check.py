@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 
 ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 POD_FIELDS = ("id", "name", "state", "status", "desiredStatus", "cost", "cost_usd", "hourly_usd", "costPerHr", "cost_per_hour")
@@ -41,12 +42,17 @@ def identity(value, *, operation=False):
     return not TOKEN.search(value)
 
 
-def local_image(value):
-    key = os.environ.get("RUNPOD_API_KEY", "")
-    return (isinstance(value, str) and len(value) <= 4096
-            and not TOKEN.search(value) and not (key and key in value)
-            and bool(re.fullmatch(r"[A-Za-z0-9_./ -]+", value))
-            and Path(value).is_file())
+def local_image(value, task):
+    if not isinstance(value, str) or not identity(task, operation=True):
+        return False
+    # The documented command supplies no --out: delivery writes here. Resolve
+    # symlinks too, so an apparently local path cannot escape the output tree.
+    root = Path.cwd() / "outputs" / task
+    path = Path(value)
+    name = path.name
+    return (path.parent == root and bool(re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", name))
+            and not TOKEN.search(name) and not (os.environ.get("RUNPOD_API_KEY") and os.environ["RUNPOD_API_KEY"] in name)
+            and path.resolve() == root / name and path.is_file())
 
 
 def handoff(obj):
@@ -68,11 +74,62 @@ def handoff(obj):
 def capture(kind, stream, destination, root=None, realm=None, requirements=None):
     # Only stdout is JSON; stderr is discarded by the caller, never echoed.
     try:
+        if kind.startswith("help-"):
+            flags = {"help-claim": ("--gpu", "--max-usd", "--max-hourly-usd", "--deadline", "--for", "--no-wait-for-capacity", "--consent", "--json"),
+                     "help-release": ("--json",),
+                     "help-generation": ("--entry", "--mode", "--placement", "--dry-run", "--json")}[kind]
+            raw = stream.read()
+            row = {"diagnostic": DIAGNOSTIC, "flags_present": all(flag in raw for flag in flags)}
+            data = json.dumps(row, sort_keys=True) + "\n"
+            with destination.open("x", encoding="utf-8") as f:
+                f.write(data)
+            print(data, end="")
+            return 0
         obj = json.loads(stream.read(), parse_float=finite_number, parse_constant=finite_number)
-        if not isinstance(obj, dict):
+        if not isinstance(obj, list if kind == "machines" else dict):
             raise ValueError
         row = {"diagnostic": DIAGNOSTIC}
-        if kind == "setup":
+        if kind == "machines":
+            if any(not isinstance(item, dict) or type(item.get("live")) is not bool for item in obj):
+                raise ValueError
+            live = [item for item in obj if item["live"]]
+            row["live_count"] = len(live)
+            row["live"] = []
+            for item in live:
+                machine = {}
+                for field in ("id", "lease"):
+                    if identity(item.get(field), operation=field == "lease"):
+                        machine[field] = item[field]
+                if item.get("state") in ("idle", "active", "ended", "releasing", "preparing", "unresolved"):
+                    machine["state"] = item["state"]
+                for field in ("hourly_usd", "cost_usd", "release_at"):
+                    value = item.get(field)
+                    if type(value) in (int, float) and math.isfinite(value):
+                        machine[field] = value
+                row["live"].append(machine)
+        elif kind == "defaults":
+            slots = obj.get("slots")
+            if not isinstance(slots, list) or any(not isinstance(s, dict) for s in slots):
+                raise ValueError
+            matching = [s for s in slots if s.get("kind") == "image" and s.get("mode") == "t2i"]
+            row["image_t2i"] = [{"selected_z_image": s.get("entry") == "z-image",
+                                  "ready": s.get("ready") if type(s.get("ready")) is bool else None,
+                                  "z_image_offered": s.get("entry") == "z-image" or any(
+                                      isinstance(o, dict) and o.get("entry") == "z-image"
+                                      for o in (s.get("others") if isinstance(s.get("others"), list) else []))}
+                                 for s in matching]
+            placement = obj.get("placement")
+            row["placement_resolved"] = isinstance(placement, dict) and isinstance(placement.get("resolved"), dict)
+        elif kind == "doctor":
+            diagnostic = obj.get("diagnostic") or {}
+            facts = diagnostic.get("facts") or {} if isinstance(diagnostic, dict) else {}
+            runtime = facts.get("runtime") or {} if isinstance(facts, dict) else {}
+            row.update(ok=obj.get("ok") is True, runtime_ready=isinstance(runtime, dict) and runtime.get("value") == "ready")
+        elif kind == "project":
+            data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
+            project = data.get("project") if isinstance(data.get("project"), dict) else {}
+            row.update(ok=obj.get("ok") is True, project_matches=bool(root) and project.get("id") == root)
+        elif kind == "setup":
             store = obj.get("runtime_user_app_state")
             if not isinstance(store, dict):
                 raise ValueError
@@ -94,10 +151,10 @@ def capture(kind, stream, destination, root=None, realm=None, requirements=None)
         elif kind == "generation":
             row["error"] = None if "error" in obj and obj["error"] is None else "ERROR_OR_MISSING"
             task = obj.get("task_id")
-            if identity(task):
+            if identity(task, operation=True):
                 row["task_id"] = task
             paths = obj.get("image_paths")
-            if isinstance(paths, list) and paths and all(local_image(p) for p in paths):
+            if isinstance(paths, list) and paths and all(local_image(p, task) for p in paths):
                 row["image_paths"] = paths
         else:
             for field in ("ok", "unknown"):
@@ -212,6 +269,43 @@ def finite_number(value):
     return number
 
 
+def frozen_requirements(destination):
+    """Derive the proposed invocation's declarations in an isolated offline Agent."""
+    import socket
+    def blocked(*args, **kwargs):
+        raise OSError("offline")
+    socket.socket.connect = blocked
+    socket.socket.connect_ex = blocked
+    # Do not consult launcher settings or credentials on the freeze source host.
+    os.environ.clear()
+    with tempfile.TemporaryDirectory(prefix="astrid-freeze-") as home:
+        os.environ.update(HOME=home, XDG_CONFIG_HOME=home, XDG_DATA_HOME=home,
+                          XDG_CACHE_HOME=home, PATH=os.defpath)
+        with quiet_dependency(), tempfile.TemporaryDirectory(dir=home) as scratch:
+            from astrid.sdk.generation import _load_model_registry, _prepare_catalog_target_workflow
+            from astrid.core.generation.backends.vibecomfy import VibeComfyBackend
+            from astrid.core.generation import entries
+            from astrid.core.generation.managed_preparation import judge_declarations
+            from astrid.packs.vibecomfy.production_engine import _canonical_bundle_value, load_workflow_path
+            from vibecomfy.workflow_bundle import emit_bundle
+            registry = _load_model_registry()
+            workflow, _, _, _ = _prepare_catalog_target_workflow(
+                registry=registry, candidate=registry.get("z-image"), mode="t2i", modality="image",
+                inputs={"prompt": PROMPT}, target_client=None, backend=VibeComfyBackend(target_client=None),
+                defer_target=True, reuse_default_registry=True)
+            root = Path(scratch)
+            capsule = root / "workflow.py"
+            emit_bundle(workflow, capsule, {"operation": "authored"})
+            canonical = _canonical_bundle_value(load_workflow_path(capsule, root / "load").resolved).workflow
+            requirements, _ = judge_declarations(canonical, root / "engine", entries.engine_table()["comfyui"])
+        if not isinstance(requirements, dict) or not requirements:
+            raise ValueError
+        with destination.open("x", encoding="utf-8") as f:
+            json.dump(requirements, f, sort_keys=True)
+            f.write("\n")
+    print("REQUIREMENTS_WRITTEN")
+
+
 @contextlib.contextmanager
 def quiet_dependency():
     previous = logging.root.manager.disable
@@ -292,15 +386,24 @@ def main():
     p.add_argument("--owner-attests-same-credential", action="store_true",
                    help="owner attests helper and Agent host used the same original credential")
     p = sub.add_parser("capture", allow_abbrev=False)
-    p.add_argument("kind", choices=("setup", "claim", "release", "generation", "generation-preflight"))
+    p.add_argument("kind", choices=("setup", "machines", "defaults", "doctor", "project", "claim", "release", "generation", "generation-preflight", "help-claim", "help-release", "help-generation"))
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--expect-data-root")
     p.add_argument("--expect-realm")
     p.add_argument("--expect-requirements", type=Path)
+    p = sub.add_parser("frozen-requirements", allow_abbrev=False)
+    p.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.command == "frozen-requirements":
+        try:
+            frozen_requirements(args.output)
+            return 0
+        except Exception:
+            print("REQUIREMENTS_ERROR", file=sys.stderr)
+            return 2
     if args.command == "capture":
         try:
-            if args.kind == "setup" and (not args.expect_data_root or not args.expect_realm):
+            if (args.kind == "setup" and (not args.expect_data_root or not args.expect_realm)) or (args.kind == "project" and not args.expect_data_root):
                 raise ValueError
             return capture(args.kind, sys.stdin, args.output, args.expect_data_root, args.expect_realm, args.expect_requirements)
         except Exception:
