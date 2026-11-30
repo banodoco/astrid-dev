@@ -47,6 +47,7 @@ Not copied, linked only:
 
 - [#897](https://github.com/banodoco/astrid-dev/pull/897) Plan 39 G2 measurement data (5.7 MB gzip): [`final-report-data.json.gz` at `7290367c170e`](https://github.com/banodoco/astrid-dev/blob/7290367c170eb751ae14fd41d7f433f92b0e0e1e/plans/39-green-mains/evidence/release-14-phase1-measurement-20261116/remeasure-g2/final-report-data.json.gz).
 - [#1898](https://github.com/banodoco/astrid-dev/pull/1898) packet R15-Q-02 (save-loop sweep), never added to the Release 15 dispatch queue: [`R15-Q-02.md` at `275b392c23c1`](https://github.com/banodoco/astrid-dev/blob/275b392c23c13a7142e9a79450bf4235dbf0f440/releases/15/packets/R15-Q-02.md). Not copied into `releases/15/packets/` so it is not mistaken for a dispatchable packet.
+- [#963](https://github.com/banodoco/astrid-dev/pull/963) Plan 65 process-ledger entry (19 Nov). It cannot merge, because new process-ledger entries are frozen. Its finding: the focused test inventory missed pinned schema, identity, planner and preparation contracts that Plan 65 changed. Before integrating a task, the runner should put existing pinned tests that cover changed shared contracts into the baseline and the focused proof, and should flag missing dependency files before dispatch.
 
 ## Findings to fold into plans
 
