@@ -95,7 +95,7 @@ Task: <task> in plans/<PP>-<slug>/tasks.md on main. Outcome: <one line>. May tou
 Adjacent edits: <the brief's rule, where it is stricter than chatgpt-task.md's Scope bullet; otherwise omit this line>.
 Repository: banodoco/<repo>. Base: <plan branch> at <sha>. Commit on task/<PP>/<task>, cut from that SHA, and push it. Open no pull request.
 First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/<repo>; if not, post BLOCKED.
-Focused tests: <the card's proof command>. Run them in your own checkout, and put them on your last commit as a trailer line, `Proof: <the command>`, so the focused-proof workflow runs them on your push.
+Focused tests: <the card's proof command>. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <selectors>` (space-separated pytest node ids or Vitest files), so hosted CI records them on your push, and cite that run id. The unit's prover runs them on the merged tree.
 Board: <board URL>. Post STATUS once your branch is pushed. End by posting either:
 - READY-PROOF <repo> task/<PP>/<task> <sha> <tests run, with the run id> claims left: <none, or what these tests cannot show>; or
 - BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
