@@ -288,7 +288,7 @@ class StrategyTests(unittest.TestCase):
         self.assertTrue(any('Included plans' in e for e in release_errors('13.md', final)))
 
     def test_kind_errors_are_reported_alongside_existing_errors(self):
-        bad = self.RELEASE.replace('**State:** Draft', '**State:** Draft\n**Kind:**\n**Kind:** minor').replace('## Approach', '## Notes')
+        bad = self.RELEASE.replace('**State:** Draft', '**State:** Draft\n**Kind:**\n**Kind:** minor').replace('## Intent', '## Notes')
         errors = release_errors('13.md', bad)
         self.assertTrue(any('Kind duplicated' in e for e in errors))
         self.assertTrue(any('Kind empty' in e for e in errors))
