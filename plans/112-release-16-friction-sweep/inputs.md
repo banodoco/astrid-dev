@@ -56,6 +56,7 @@ All five were accepted and fixed: the rules moved into the sweep workstream, tri
 - **Needs the owner:** opening the plan PRs into `release/16/main`, which the Release 16 Lead merges; filing the cause notes; waves after wave 1.
 - **Advisor:** none.
 - **Check-ins:** board [banodoco/astrid-dev#2314](https://github.com/banodoco/astrid-dev/issues/2314) (`board: release 16 plan 112`), with an hourly STATUS; the hourly scheduled task `trig_011G5q83P31u7DVySg2FZXEq` runs in this session at :07. It ends when wave 1 closes or the owner says stop, and the manager cancels it then.
+- **Remaining small fixes (run start 2):** the owner's go, 30 November 2026, in `session_011EzfVz1fxxQPePJoDyr17s` ("Take over astrid-dev Plan 112 from handoff.md"), after deciding to do every remaining small fix in Release 16. Accountable is the same session, as the sweep's manager, on route S, with Codex workers in four rolling slots (Luna first). Check-ins: every 30 minutes, a `send_later` reminder in this session that follows the sweep workstream's check-in steps, plus a STATUS on [#2314](https://github.com/banodoco/astrid-dev/issues/2314) after each one. Nothing lands on `release/16/main`.
 
 ## Owner decisions
 
