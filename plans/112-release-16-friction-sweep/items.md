@@ -96,3 +96,4 @@ The Runtime comparison was done by Codex Luna on 29 November 2026: no failure oc
 | --- | --- | --- | --- |
 | ~~Restart deadlock~~ moved to I18: it blocks I17b's check | [I17 attempt 0](attempts/I17.md#attempt-0): a task left `cancel_requested` after its pack host died survives a Runtime boot and blocks `restart` | It is a structural Runtime cause, and it belongs with the stuck-recovery cluster (#1472–#1476, #1501, #1502, #1514) | pending |
 | Storage estimate names the wrong renderer | `astrid/core/rendering/storage.py:632` always records `rendering.remotion` | It misleads diagnosis but blocks no check | pending |
+| Vendored-client parity: `ingest_project_object_stream` has no `OPERATIONS` entry | `tests/stage1/test_vendored_workspace_client_parity_luna.py`: 1 failed, 15 passed, both at base `4e805b23` and after I18b | It is drift from Plan 79 LM-1's streaming change, not caused by this plan; it belongs with Plan 79 | pending |
