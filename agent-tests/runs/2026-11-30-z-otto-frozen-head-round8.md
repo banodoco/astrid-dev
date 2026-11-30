@@ -102,6 +102,7 @@ No re-run: nothing changed after the head was frozen.
 
 ## Run notes
 
+- **Staleness after the last merge of `main` (30 Nov).** The sheet's head is `1162206c`. The final merge of `main` before the completion PR (`ea671e07`) changed one covered file: `releases/16.md`, the brief of `lead-divides-lanes`, whose only change is a refresh of its pulled issue-status table (a date, one issue marked done, two issues added). It is data both arms share and says nothing about lane division, so the case was not re-run, and `agent-test status` reads it as stale. The other 32 cases read as recorded.
 - **Evidence:** the raw outputs, runners and the analysis are in [plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/rounds/r8-frozen-head-1162206c/](../../plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/rounds/r8-frozen-head-1162206c/); the blinded analysis is [analysis.md.txt](../../plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/rounds/r8-frozen-head-1162206c/analysis.md.txt).
 - **Arms:** A = candidate `1162206c` (astrid-dev project head after the single merge of `main`), B = control `main` `263a805b`; both exported without `.git`.
 - **Counts:** Round 1 33 rows (6 pass, 27 fail); Round 2 has no rows.
