@@ -19,10 +19,10 @@ from otto.markdown import (heading_present, is_placeholder, key_value_lines, rea
                            section_by_heading as record_section)
 from vision_subject import parse_subject
 from workspace import get_workspace
-from records import PROJECTS, RELEASES, GAPS, PROJECT_ID, PROJECT_COMPONENT, RELEASE_ID
+from records import (PROJECTS, RELEASES, GAPS, PROJECT_ID, PROJECT_COMPONENT, RELEASE_ID,
+                     TEMPLATE_LIBRARY)
 
 ROOT = get_workspace().root
-TEMPLATES = get_workspace().relative_path('templates').as_posix()
 CATALOG = Path(f'{PROJECTS}/index.md')
 README = Path('README.md')
 LINK = re.compile(r'(?<!!)\[[^\]\n]+\]\(([^)\n]+)\)')
@@ -65,7 +65,7 @@ def obsolete_template_paths(root: Path) -> list[str]:
     for path in root.rglob("*.md"):
         if ".git" not in path.relative_to(root).parts and "strategy/projects/" in read(root, path.relative_to(root)):
             issues.append(f"{path.relative_to(root)}: obsolete strategy/projects path; use {PROJECTS}/")
-    for obsolete in (f"{TEMPLATES}/bug-issue.md", f"{TEMPLATES}/bug-pr.md", f"{TEMPLATES}/review-submission.md"):
+    for obsolete in (f"{TEMPLATE_LIBRARY}/bug-issue.md", f"{TEMPLATE_LIBRARY}/bug-pr.md", f"{TEMPLATE_LIBRARY}/review-submission.md"):
         if (root / obsolete).exists():
             issues.append(f"{obsolete}: obsolete duplicate or ungrouped template")
     return issues

@@ -14,7 +14,7 @@ A one-page result on the Lead board. It names what each session did that its gui
 
 ## Inputs
 
-The rule-homes index in [agent/README.md](../../README.md), each role's page and the workstream it runs, each lane's brief and the release's `qualification.md`, the boards (Lead, lanes, Qualifier) for the window checked, and the repositories' branches, pull requests and CI runs.
+The rule-homes index in [agent/README.md](../../README.md), each role's page and the workstream it runs, each lane's brief and the release's qualification plan, the boards (Lead, lanes, Qualifier) for the window checked, and the repositories' branches, pull requests and CI runs.
 
 ## Procedure
 
@@ -44,9 +44,9 @@ The hourly check-in keeps work moving; these two step back from it.
 
 The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for every claim. The judgment and the routing are the Lead's, or one high-judgment session's ([routes](../../shared/run-contract.md#routing-and-bindings)).
 
-1. **The yardstick (one helper, then the Lead edits it).** From the rule-homes index, each role's page, its workstream, the lane briefs and `qualification.md`, write one short checklist per role in the run: the duties it must do, the things it must never do, and the time limits. For example:
-   - **Manager:** a STATUS on its cadence with `acted on:` and a cursor; runs its plan's reviews ([review workstream](../manager/review.md)); keeps or declines each finding; never merges or proves.
-   - **Orchestrator:** proves each unit on the merged tree; answers READY-PROOF within the brief's limit; records kept review rows; hands each ready plan to the Lead; never runs a review.
+1. **The yardstick (one helper, then the Lead edits it).** From the rule-homes index, each role's page, its workstream, the lane briefs and the qualification plan's `checks.md`, write one short checklist per role in the run: the duties it must do, the things it must never do, and the time limits. For example:
+   - **Manager:** a STATUS on its cadence with `acted on:` and a cursor; runs its plan's reviews ([review workstream](../manager/review.md)); keeps or declines each finding; merges each task into the plan branch; reports the plan ready; never merges a plan.
+   - **Orchestrator:** runs each ready plan's full proof; answers PLAN READY within the brief's limit; records kept review rows; hands each ready plan to the Lead; never runs a review.
    - **Qualifier:** works only through its named host; posts one line per landing; never fixes plan code.
    - **Lead:** answers every request addressed to it within the hour; merges plan PRs only after a by-id comparison; keeps its cursor on the last comment it read.
 

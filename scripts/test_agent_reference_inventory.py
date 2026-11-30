@@ -37,10 +37,9 @@ class ReferenceInventoryTests(unittest.TestCase):
                        ("lead", "orchestrate", "manage", "worker"))
         sources.extend(f"skills/roles/astrid-dev-{role}/workstreams/{name}.md" for role, name in (
             ("lead", "multi-manager-release"),
-            ("manage", "whole-project"), ("manage", "chatgpt-packet"),
+            ("manage", "whole-project"), ("manage", "chatgpt-chats"), ("manage", "chatgpt-task"),
             ("orchestrate", "codex-cloud-sessions"),
-            ("orchestrate", "codex-in-claude-cloud"),
-            ("orchestrate", "multi-manager-dispatch")))
+            ("orchestrate", "codex-in-claude-cloud")))
         sources.extend(f"skills/shared/workstreams/astrid-dev-{name}/SKILL.md" for name in
                        ("bugfix", "gap", "gpu-validate", "green", "improve", "iterate", "merge", "plan", "release"))
         self.assertEqual(len(sources), 20)

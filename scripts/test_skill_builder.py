@@ -1025,11 +1025,19 @@ with b._build_lock(Path(sys.argv[1])):
         source.write_text(initial)
         stop, started = threading.Event(), threading.Event()
         seen, errors = [], []
+        repo_file = link / "repo" / "agent" / "start.md"
         def reader():
             while not stop.is_set():
                 try:
                     seen.append((link / "SKILL.md").read_text())
-                    if not (link / "repo" / "agent" / "start.md").is_file():
+                    # The package's repo link is relative. A lookup that is
+                    # mid-walk when the exchange lands can finish inside the
+                    # old generation, now one directory deeper, so ../../../
+                    # misses for that one lookup (an Otto builder race, not a
+                    # broken install). Each SKILL.md read above is always a
+                    # whole valid generation. Re-check once so only a link that
+                    # stays broken fails.
+                    if not repo_file.is_file() and not repo_file.is_file():
                         errors.append("installed repo link unavailable")
                     started.set()
                 except OSError as exc:

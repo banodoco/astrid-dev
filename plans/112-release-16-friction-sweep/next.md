@@ -1,6 +1,6 @@
 # What's next — Release 16 friction sweep
 
-[Plan](plan.md) · [Board](items.md) · [Inputs](inputs.md)
+[Plan](plan.md) · [Board](items.md) · [Inputs](inputs.md) · [Handoff](handoff.md)
 
 **Status:** the owner put the run on hold on 30 November 2026, after I17b attempt 2: "lets hold off on any further work after this fix attempt … but do measure it and make plans for whats next". Nothing below is dispatched. Each part waits for the owner to resume it. Everything planned here sits on `release/16/plan-112`, or on its own task branch, and nothing has reached `release/16/main`.
 
@@ -48,6 +48,8 @@ The target is the whole command in at most 18 s. The command takes about 24 s; t
 ## Wave 2 and later: proposed from the triage
 
 The source is the triage of 154 open issues against `release/16/main` on 29 November 2026. Each wave re-runs its red checks at dispatch, because the issues predate the branch.
+
+On 30 November the owner chose to do every remaining small fix in Release 16. The board now holds them.
 
 | Wave | Theme | Items | Route |
 | --- | --- | --- | --- |
@@ -228,3 +230,37 @@ Before the request, every command also spends 0.91–1.11 s on the launcher conn
 - I19c2: Luna, N.
 
 All are cut from `31a26229`. Predicted, if all land: a warm new frame in about 4–5 s.
+
+## Wave 3, verified (30 November 2026)
+
+Integrated on `task/112/wave3-integration` (`64b484f4`), on top of wave 2 (`31a26229`). Every task branch is pushed.
+
+| Item | Change | Worker | Result |
+| --- | --- | --- | --- |
+| I19e | The Remotion readiness check before launch is deferred to the first Remotion miss (`4d3db6db`) | Terra | Saves the 2.65 s per FFmpeg-only call |
+| I19g | The materialized timeline is matched without validating it twice (`5aa2cf24`) | Luna; Codex was cut off by its usage limit, and the manager finished it | About 1 s of executor setup. The red check is in `test_timeline_visualize_saved_revision.py` |
+| I19f | The worker imports only its admission helpers (`fe607c71`) | Luna, two attempts (the first was cut off by the usage limit) | Worker import time 723 ms → 82 ms |
+| I16b | **Regression from wave 1:** the FFmpeg routing rule and the frame grab imported renderer internals, which `test_no_production_backend_imports_outside_allowlist` forbids. They now use the backends' public APIs, with two allowlist reasons (`8c529a48`) | Luna | The boundary test passes; 460 focused rendering tests pass |
+| I17e | **Regression from I17b attempt 2** (`817871f0`): `record.adapter` read on a record without one, and the host-session test's fake skipped the new lease `prepare()` handshake (`35a8f6cf`) | Luna, after the manager's first guard | `test_two_public_command_workers_settle_task_leases_then_host_drains_original` passes on the branch and on `release/16/main` |
+| I19c2 | Four extra discovery passes per visualize command | Luna, then Terra; both stopped without a change | **Routed to Plan 81 US-6** (Release 17). The passes may already be cache hits under a timing span; about 0.5 s is at stake |
+
+**How the regressions were found.** The workers' comparisons used an earlier Plan 112 commit as their base, and the venv lacked the `dev` extras, including `runpod-lifecycle`, so 44 RunPod test files never loaded. The manager installed the extras, set CI's variables and compared the whole wave with `release/16/main`:
+- `release/16/main`: 222 failed, 272 errors;
+- wave 3: 199 failed, 270 errors.
+
+Only the two regressions above failed on Plan 112 alone. The sweep workstream now says to judge regressions against the release branch, in CI's environment, with narrow tests per item and one wide comparison per wave.
+
+**Narrow check on the final branch:** 576 passed. One failure, `test_no_production_render_run_references_outside_allowlist`, also fails on `release/16/main`.
+
+**Visualize, live on the real film:**
+
+| Call | Morning (Remotion) | Wave 2 | Wave 3 |
+| --- | ---: | ---: | ---: |
+| New single frame, warm | 47–58 s | 11.4–11.6 s | **8.7–9.5 s** |
+| 5 frames | about 50 s | 11.8 s | **7.7 s** |
+| Every 5 s across the film (21 frames) | about 50 s | 13.6 s | **9.6 s** |
+| First call after a Runtime restart | 89–94 s | 39 s | **12.7 s** |
+
+Each call's own timer reads 5.8–7.7 s; the rest is the launcher connection and the host attachment, which Plan 92 owns. A single frame draws in 0.25–0.35 s and 21 frames in 1.2 s.
+
+**Not landed.** `task/112/wave3-integration` holds waves 2 and 3 and the I17b render work. It lands on `release/16/plan-112` once the owner decides how I17b lands.

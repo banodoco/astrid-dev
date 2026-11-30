@@ -53,7 +53,7 @@ Enter through [astrid-dev](../../start.md). Use [Plan](plan.md) for a single pro
    - Put no statuses, owners, estimates or tasks in it.
 4. **Make the link two-way.** Follow the [canonical gap rule](../../../docs/contribution-workflow.md#define-or-reassess-a-vision-gap) for the plan back-links and review boundary.
 5. **Reassess as plans land.** Reassess the gap's current state, assessment and closure under the [canonical gap rule](../../../docs/contribution-workflow.md#define-or-reassess-a-vision-gap), and adjust the route.
-6. **Keep releases in step.** When a gap’s route or assessment materially changes a planned release, update its [brief](../../../releases/TEMPLATE.md). Do not silently assign other work to a release.
+6. **Keep releases in step.** When a gap’s route or assessment materially changes a planned release, update its [brief](../../../templates/release/release.md). Do not silently assign other work to a release.
 
 ## Revisit the strategy
 

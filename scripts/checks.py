@@ -9,12 +9,13 @@ from otto.checks import Check, Context, _body
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from workspace import get_workspace
-from records import PROJECTS, RELEASES, VISION, GAPS, PROJECT_COMPONENT, PROJECT_ID, RELEASE_ID, LANE_BRIEF_PATH
+from records import (PROJECTS, RELEASES, VISION, GAPS, PROJECT_COMPONENT, PROJECT_ID,
+                     RELEASE_ID, LANE_BRIEF_PATH, TEMPLATE_LIBRARY, PACK_TEMPLATES,
+                     TEMPLATE_ROOTS)
 
 _SETTINGS = get_workspace()
 AGENT = _SETTINGS.relative_path("agent").as_posix()
-TEMPLATES = _SETTINGS.relative_path("templates").as_posix()
-PACK_TEMPLATES = _SETTINGS.relative_path("pack_templates").as_posix()
+RELEASE_TEMPLATE = Path(TEMPLATE_LIBRARY) / "release" / "release.md"
 SKILLS_OUTPUT = _SETTINGS.relative_path("skills_output")
 
 
@@ -93,8 +94,8 @@ def _release_documents(context):
         return []
     errors = []
     release_folder = root / RELEASES
-    if not (release_folder / 'TEMPLATE.md').is_file():
-        errors.append(f'{RELEASES}/TEMPLATE.md: missing canonical release template')
+    if not (root / RELEASE_TEMPLATE).is_file():
+        errors.append(f'{RELEASE_TEMPLATE.as_posix()}: missing canonical release template')
     release_docs = {p.name: read(root, p.relative_to(root))
                     for p in release_folder.glob('*.md') if re.fullmatch(RELEASE_ID, p.stem)}
     for filename, body in release_docs.items():
@@ -108,7 +109,7 @@ def _release_documents(context):
 
 
 def _release_carry(context):
-    """Move records follow the grammar, and every open release page's Carried section is current."""
+    """Move records follow the grammar, and every open release page's Moved in and out section is current."""
     import release_carry
     import views
     errors = release_carry.errors(context.root)
@@ -518,7 +519,7 @@ def _markdown_links(context):
                  Path(f'{PACK_TEMPLATES}/plan.md'), Path('docs/project-format.md'),
                  Path('docs/contribution-design-principles.md'),
                  Path('docs/contribution-workflow.md'), Path('docs/contribution-automation-setup.md'),
-                 Path(f'{TEMPLATES}/product-pr/review.md')]
+                 Path(TEMPLATE_LIBRARY) / 'product-pr/review.md']
     # Every Markdown file must be current. No grandfathered dead references.
     # Product evidence and old task cards must either have valid local links
     # or be removed/replaced by their authoritative project source.
@@ -538,6 +539,9 @@ def _link_anchors(context):
 
     from otto.markdown import markdown_heading_anchors
 
+    target_roots = "|".join(re.escape(path) for path in (AGENT, *TEMPLATE_ROOTS))
+    anchor_targets = rf"(?:{target_roots})/.+\.md|docs/[^/]+\.md"
+
     def anchors(relative):
         return {anchor for _, _, anchor in markdown_heading_anchors(read(root, relative))}
 
@@ -548,7 +552,7 @@ def _link_anchors(context):
             if not fragment or re.match(r"^([a-z][\w+.-]*:|/)", address, re.I):
                 continue
             target = posixpath.normpath((path.parent / (address or path.name)).as_posix())
-            if (re.fullmatch(rf"(?:{re.escape(AGENT)}|{re.escape(TEMPLATES)})/.+\.md|docs/[^/]+\.md", target) and (root / target).is_file()
+            if (re.fullmatch(anchor_targets, target) and (root / target).is_file()
                     and fragment not in anchors(Path(target))):
                 errors.append(f"{path.as_posix()}: link to {target}#{fragment} matches no heading in that file; point the link at a heading that exists")
     return errors
@@ -712,7 +716,7 @@ REGISTRY: tuple[Check, ...] = (
     Check('run-start-structure', 'always', 'Validate new or edited outside-lane Run start declarations', _run_start_structure),
     Check('unique-project-numbers', 'always', 'Require unique project numbers', _unique_project_numbers),
     Check('release-documents', 'always', 'Validate release documents', _release_documents),
-    Check('release-carry', 'always', 'Validate release move records and the generated Carried sections', _release_carry),
+    Check('release-carry', 'always', 'Validate release move records and the generated Moved in and out sections', _release_carry),
     Check('active-plans-in-releases', 'always', 'Require every active plan in an unpublished release brief', _active_plans_in_releases),
     Check('lane-briefs', 'always', 'Validate lane briefs: shape, plans, releases, active lanes and Run start pointers', _lane_briefs),
     Check('strategy-consistency', 'always', 'Validate strategy structure and release kinds', _strategy_consistency),

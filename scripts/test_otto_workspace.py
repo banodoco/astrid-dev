@@ -63,7 +63,7 @@ with patch('otto.config.read_declaration', wraps=otto.config.read_declaration) a
                 "agent": ("agent", "docs-new/agents"),
                 "skills_output": (".generated/skills", "derived/packages"),
                 "pipelines": ("pipelines", "config/pipelines"),
-                "templates": ("templates", "author/templates"),
+                "templates": ("templates/project", "author/templates"),
                 "pack_templates": ("templates/project", "author/packs"),
                 "projects": ("plans", "work/projects"),
                 "vision": ("vision", "design/vision"),
@@ -85,11 +85,12 @@ sys.path.insert(0, 'scripts')
 from records import projects, release_brief
 from project_contract import plan_gap_ids
 from otto_dev import _collect_delivery
-from checks import _catalog, Context
-from check_docs import release_errors
+from checks import _catalog, _release_documents, _link_anchors, _markdown_links, Context
+from check_docs import release_errors, obsolete_template_paths
+from unittest.mock import patch
 from check_project_planning import changed_projects
 from pack_shape import new_packs
-from views import VIEWS
+from views import VIEWS, block_views
 from relationships import RecordRef
 from workspace import get_workspace
 
@@ -124,6 +125,27 @@ assert not (root / 'otto.toml').exists()
 assert projects(root)[0][6] == '[Plan 114](114-demo/plan.md)'
 assert len(projects(root)) == 1
 assert _catalog(Context(root)) == []
+# The moved release template belongs beside the configured project-template
+# directory. Neither the old release root nor the default library may satisfy it.
+write(release.parent / 'TEMPLATE.md', '# Retired template\\n')
+write('templates/release/release.md', '# Unconfigured library\\n')
+assert _release_documents(Context(root)) == [
+    'author/release/release.md: missing canonical release template']
+write('author/release/release.md', '# Release template\\n')
+assert _release_documents(Context(root)) == []
+# Template-wide checks still cover sibling release/product-PR templates.
+write('author/release/anchors.md', '## Present\\n\\n[bad](#absent)\\n')
+assert _link_anchors(Context(root)) == [
+    'author/release/anchors.md: link to author/release/anchors.md#absent matches no heading in that file; point the link at a heading that exists']
+write('author/release/anchors.md', '## Present\\n\\n[good](#present)\\n')
+assert _link_anchors(Context(root)) == []
+write('author/bug-pr.md', '# Obsolete duplicate\\n')
+assert obsolete_template_paths(root) == ['author/bug-pr.md: obsolete duplicate or ungrouped template']
+with patch('check_docs.local_links', return_value=[]) as links:
+    assert _markdown_links(Context(root)) == []
+    mandatory = {call.args[1] for call in links.call_args_list}
+    assert Path('author/product-pr/review.md') in mandatory
+    assert Path('author/templates/product-pr/review.md') not in mandatory
 assert release_errors('0.md', brief, root=root) == []
 assert release_brief(brief, root=root)['title_number'] == '0'
 assert plan_gap_ids('**Vision gaps:** [CA-001](../../../design/gaps/CA-001-demo.md) (primary)') == ['CA-001']
@@ -139,7 +161,12 @@ def git(*args):
 git('init', '-q')
 git('config', 'user.name', 'Test')
 git('config', 'user.email', 'test@example.invalid')
+write('docs/owner.md', '## Rule\\n\\n<!-- block-source:probe:start -->\\nText.\\n<!-- block-source:probe:end -->\\n')
+write('author/release/copy.md', '<!-- block:probe:start -->\\n<!-- block:probe:end -->\\n')
 git('add', '.')
+declared, errors = block_views(root)
+assert not errors, errors
+assert [view.target for view in declared] == ['author/release/copy.md']
 git('commit', '-qm', 'base')
 base = git('rev-parse', 'HEAD')
 assert projects(root, base) == projects(root)

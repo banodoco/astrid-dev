@@ -28,6 +28,10 @@ These settings cannot be created merely by merging workflow files. GitHub reposi
 
 Enable squash merging and auto-merge in repository settings, keeping required checks and reviews on `main`. Install a dedicated App on this repository with **Contents: write** and **Pull requests: write**, without protection bypass; set secret `AUTO_MERGE_PRIVATE_KEY`, then variable `AUTO_MERGE_APP_ID`. An empty App ID skips the job. Reserve this App for this workflow: the API's `auto_merge.enabled_by` Bot login identifies its requests, but cannot distinguish workflows sharing an App. Requests enabled by people or other identities are preserved. The App token lets merges trigger the `main` push workflows for generated views and vision publication; the default `GITHUB_TOKEN` would suppress them. Verify eligibility, holds, required-check gating and both push workflows before relying on it.
 
+The planning workflow requires the author to have repository write or admin access. It checks the current repository permission because the App may not see private organization membership; a public repository's read permission is not sufficient. If authorization cannot be checked, the workflow refuses to enable auto-merge and attempts to cancel its own existing request. Permission changes do not themselves trigger this workflow, so review existing requests when access is revoked.
+
+Existing pull requests need a new pull request event, such as an edit, before the planning workflow evaluates them. Drafts remain ineligible until marked ready.
+
 ## Adversarial smoke test before enabling claim merges
 
 From a second GitHub account, submit one owner-only claim PR from a fork against a queued unassigned project. Confirm that the merged `**Owner:**` line in the project's `plan.md` names the PR author, the source revision is correct, and the bot's reply links to the real plan. Then verify that *none* of the following can auto-merge:

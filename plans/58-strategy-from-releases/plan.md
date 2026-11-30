@@ -34,7 +34,7 @@ When this is done, each level owns one sentence that the level above pulls, and 
 3. **One strategy document per major version.** `strategy.md` is the path to 1.0. It opens with the aim in one line and a few paragraphs: where we are, what will be true at 1.0, and how we get there. When 1.0 ships the page is kept as `strategy-1.0.md` beside it and a new `strategy.md` starts.
 4. **An issue reaches a release in two ways:** through a plan the release includes (the `plan:NN` label, as now), or directly, as an assorted ticket (a new `release:NN` label). The label means candidate, not commitment.
 5. **The release brief lists its issues, pulled by a command.** A person or agent runs it, from the day the release is first planned; it writes a marked block at the bottom of the release brief with each issue's linked number, its type, its state and how it came in. No issue text is copied, and no check calls GitHub.
-6. **What ships is decided at shipping.** The freeze stamps each row with its state on that date; the release manager then edits the list in the pull request that makes the release brief Final, and the owner approves that pull request. The final release brief is the record of what the release contained.
+6. **What ships is decided at shipping.** The freeze stamps each row with its state on that date; the release lead then edits the list in the pull request that makes the release brief Final, and the owner approves that pull request. The final release brief is the record of what the release contained.
 7. **Decisions stay the owner's.** A pull request that changes a release brief's kind or state is not merged automatically.
 8. **The documents and templates agree.** The hierarchy in the table above is described once, in the contribution guide. The release template carries the new line and section. Every skill, guide and template that describes the old page or tells an agent to copy into it is corrected, and `version`, `kind` and `standing lane` are each defined once.
 
@@ -69,7 +69,7 @@ The owner decided D1 to D12 in planning and D13 to D15 during this run on 15 Nov
 
 ## Interfaces and handoff
 
-**Consumes:** `releases/TEMPLATE.md` and `releases/12.md` to `17.md`; the six header fields of each `plan.md`; `scripts/views.py`, `scripts/records.py`, `scripts/check_docs.py`, `scripts/checks.py`, `scripts/check_completion.py` and `scripts/auto_merge.py` at astrid-dev `main` when the run starts; astrid-dev's GitHub issues and their labels, read through the REST API.
+**Consumes:** `templates/release/release.md` and `releases/12.md` to `17.md`; the six header fields of each `plan.md`; `scripts/views.py`, `scripts/records.py`, `scripts/check_docs.py`, `scripts/checks.py`, `scripts/check_completion.py` and `scripts/auto_merge.py` at astrid-dev `main` when the run starts; astrid-dev's GitHub issues and their labels, read through the REST API.
 
 **Produces:**
 - a release brief contract: the `Kind` line, `None yet` for a draft without plans, and the `Issues` block, each checked;
@@ -80,7 +80,7 @@ The owner decided D1 to D12 in planning and D13 to D15 during this run on 15 Nov
 **Limits:**
 - After a release brief changes, the strategy page on `main` is stale until the refresh job commits it (one CI run); a pull request compares a generated part only if it touched it.
 - The issue list is as current as its last run; the date it shows is when a row last changed.
-- A frozen list records each issue's state on the freeze date. It does not prove a fix is inside the pinned commits, and a fix merged only to an integration branch still reads as open; the release manager corrects the list by hand before Final.
+- A frozen list records each issue's state on the freeze date. It does not prove a fix is inside the pinned commits, and a fix merged only to an integration branch still reads as open; the release lead corrects the list by hand before Final.
 - The auto-merge rule keeps a change from merging by itself; it does not stop a person with merge rights.
 
 ## Completion

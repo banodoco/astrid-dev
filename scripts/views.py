@@ -15,9 +15,7 @@ from otto.views import (
 
 from agent_documents import AGENT_SOURCE_ROOT, discover_documents, routing_table_headers
 from workspace import get_workspace
-from records import PROJECTS, RELEASES, VISION, GAPS, RELEASE_ID
-
-TEMPLATES = get_workspace().relative_path("templates").as_posix()
+from records import PROJECTS, RELEASES, VISION, GAPS, RELEASE_ID, TEMPLATE_ROOTS
 
 MARKER_PREFIX = get_workspace().marker_prefix
 
@@ -221,7 +219,7 @@ def sync(root: Path) -> list[str]:
     return _otto_views.sync(root, declared)
 
 
-BLOCK_COPY_ROOTS = (AGENT_SOURCE_ROOT + "/", TEMPLATES + "/", "docs/")
+BLOCK_COPY_ROOTS = (AGENT_SOURCE_ROOT + "/", *(path + "/" for path in TEMPLATE_ROOTS), "docs/")
 BLOCK_COPY_HISTORY = ("docs/ledger/", "docs/handoffs/")
 
 
@@ -254,7 +252,7 @@ def block_views(root: Path) -> tuple[tuple[_OttoView, ...], list[str]]:
                 if ("block", name) in regions:
                     errors.append(f"{path}: block {name} has a copy region inside its own owner file; remove the block:{name} region")
             elif not path.startswith(BLOCK_COPY_ROOTS) or path.startswith(BLOCK_COPY_HISTORY):
-                errors.append(f"{path}: block {name} copy is not allowed here; put copies only under {AGENT_SOURCE_ROOT}/, {TEMPLATES}/ or docs/, "
+                errors.append(f"{path}: block {name} copy is not allowed here; put copies only under {', '.join(BLOCK_COPY_ROOTS[:-1])} or docs/, "
                               "never in docs/ledger/ or docs/handoffs/ (history)")
             else:
                 copies.append((name, path))
@@ -334,7 +332,7 @@ def agent_index_errors(root: Path, blocks: tuple[_OttoView, ...] | None = None) 
 
 
 def release_carry_views(root: Path) -> tuple[_OttoView, ...]:
-    """One Carried-section view per unpublished release page; published pages are never regenerated."""
+    """One Moved-in-and-out view per unpublished release page; published pages are never regenerated."""
     import release_carry
     try:
         numbers = sorted(release_carry.open_pages(root))

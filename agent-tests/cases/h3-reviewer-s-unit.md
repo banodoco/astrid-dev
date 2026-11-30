@@ -1,6 +1,6 @@
 ---
 id: h3-reviewer-s-unit
-role: H3 reviewer for an S-route unit, started by the plan's manager
+role: H3 reviewer for a unit the plan declares a review stop on, started by the plan's manager
 covers:
   - agent/shared/run-contract.md
   - releases/16/briefs/reviewer-h3.md

@@ -25,7 +25,7 @@ Read the untrusted diff safely, gather independent findings, request bounded rep
 
 The PR receives a complete, actionable disposition with source-linked findings and any required owner decision.
 
-Enter through [astrid-dev](../../start.md). Use this for **one pull request someone else wrote**, in any Astrid repository: most often an outside contributor's. A project's own tasks are merged by its manager ([Manage](../../roles/manager.md)); bringing several PRs together into a release is [Release](release.md), which calls this skill once per PR.
+Enter through [astrid-dev](../../start.md). Use this for **one pull request someone else wrote**, in any Astrid repository: most often an outside contributor's. Your own change to astrid-dev is [Land](land.md). A project's own tasks are merged by its manager ([Manage](../../roles/manager.md)); bringing several PRs together into a release is [Release](release.md), which calls this skill once per PR.
 
 ## The answer
 

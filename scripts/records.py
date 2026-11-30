@@ -22,6 +22,14 @@ PROJECTS = _SETTINGS.relative_path("projects").as_posix()
 RELEASES = _SETTINGS.relative_path("releases").as_posix()
 VISION = _SETTINGS.relative_path("vision").as_posix()
 GAPS = _SETTINGS.relative_path("gaps").as_posix()
+# The templates setting now names the project-template directory. Release and
+# product-PR templates are siblings in its library, not children of it.
+TEMPLATE_LIBRARY = _SETTINGS.relative_path("templates").parent.as_posix()
+PACK_TEMPLATES = _SETTINGS.relative_path("pack_templates").as_posix()
+# Also cover an independently located pack-template root without broadening
+# the template-library boundary.
+TEMPLATE_ROOTS = (TEMPLATE_LIBRARY,) + (
+    () if Path(PACK_TEMPLATES).is_relative_to(TEMPLATE_LIBRARY) else (PACK_TEMPLATES,))
 PROJECT_ID = _SETTINGS.id_pattern("project")
 RELEASE_ID = _SETTINGS.id_pattern("release")
 ISSUE_ID = _SETTINGS.id_pattern("issue")
@@ -450,8 +458,9 @@ def lane_brief(text: str, path: str) -> dict:
         errors.append("## Queue holds a table row; link each plan's tasks.md instead of copying it")
 
     how = sections["How it runs"]
-    if how and not re.search(r"^\*\*Option:\*\*\s*(hosted|packets)\b", how, re.M):
-        errors.append("## How it runs needs an **Option:** line saying hosted or packets")
+    # `packets` is the old name of `chatgpt`; Release 16 briefs still say it. Drop it when Release 16 closes.
+    if how and not re.search(r"^\*\*Option:\*\*\s*(hosted|chatgpt|packets)\b", how, re.M):
+        errors.append("## How it runs needs an **Option:** line saying hosted or chatgpt")
     for label in LANE_LABELS:
         if how and not re.search(rf"^- \*\*{re.escape(label)}\*\*", how, re.M):
             errors.append(f"## How it runs has no bullet labelled **{label}**")
