@@ -40,7 +40,7 @@ Out of scope:
 
 This plan reuses the issue pipeline, [Iterate](../../agent/shared/workstreams/iterate.md), the release plan-branch route, and the project template seam that [Plan 95](../95-composable-agentic-workspaces/plan.md) carries over from Plan 97.
 
-It adds the third template that seam was designed for: `sweep`, made of `templates/sweep/` (its manifest and the `items.md` board). It comes with two workstreams:
+It adds the third template that seam was designed for: `sweep`, made of `templates/project/sweep/` (its manifest and the `items.md` board). It comes with two workstreams:
 - [Triage](../../agent/shared/workstreams/triage.md) builds the board;
 - the [sweep workstream](../../agent/roles/manager/sweep.md) runs it as a manager child, beside the live-loop workstream.
 

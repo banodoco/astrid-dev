@@ -34,7 +34,7 @@ Out of scope:
 
 ## Existing work and decision
 
-This plan reuses the [release qualification workstream](../../agent/shared/workstreams/release-qualification.md), the `qualification` template (`templates/qualification/`, with its `checks.md` board), the existing install and update harness (astrid-agent `4d9d06e9`), and the project template seam that Plans 95 and 112 built for `sweep` and `speed`. Release 16's qualification ran as one page, `releases/16/qualification.md`, until the owner made qualification a normal project type on 30 November 2026 and converted it here; nothing was lost, and the page is retired.
+This plan reuses the [release qualification workstream](../../agent/shared/workstreams/release-qualification.md), the `qualification` template (`templates/project/qualification/`, with its `checks.md` board), the existing install and update harness (astrid-agent `4d9d06e9`), and the project template seam that Plans 95 and 112 built for `sweep` and `speed`. Release 16's qualification ran as one page, `releases/16/qualification.md`, until the owner made qualification a normal project type on 30 November 2026 and converted it here; nothing was lost, and the page is retired.
 
 The evidence and the owner's decisions are in [inputs](inputs.md).
 

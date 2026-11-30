@@ -84,8 +84,8 @@ def _release_documents(context):
         return []
     errors = []
     release_folder = root / 'releases'
-    if not (release_folder / 'TEMPLATE.md').is_file():
-        errors.append('releases/TEMPLATE.md: missing canonical release template')
+    if not (root / 'templates/release/release.md').is_file():
+        errors.append('templates/release/release.md: missing canonical release template')
     release_docs = {p.name: read(root, p.relative_to(root))
                     for p in release_folder.glob('[0-9]*.md') if p.stem.isdigit()}
     for filename, body in release_docs.items():

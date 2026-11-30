@@ -2,13 +2,13 @@
 
 **Standing task:** QP-1
 
-Replace the example ID with the exact ID of the standing checklist task in `tasks.md`. This board is the qualification plan's one record of each check. The [release qualification workstream](../../agent/shared/workstreams/release-qualification.md) defines the bar, the coverage map, the phases and the harness. Authority lives in `plan.md` and `inputs.md`; the Qualifier's owner decisions go in `inputs.md` under Run start.
+Replace the example ID with the exact ID of the standing checklist task in `tasks.md`. This board is the qualification plan's one record of each check. The [release qualification workstream](../../../agent/shared/workstreams/release-qualification.md) defines the bar, the coverage map, the phases and the harness. Authority lives in `plan.md` and `inputs.md`; the Qualifier's owner decisions go in `inputs.md` under Run start.
 
 ## The bar
 
 The release's tiers, written when its scope is agreed and edited only with the owner.
 
-- **Tier 1, blocks shipping:** one numbered item each, as the workstream's [bar](../../agent/shared/workstreams/release-qualification.md#the-bar) lists them, with this release's promises named.
+- **Tier 1, blocks shipping:** one numbered item each, as the workstream's [bar](../../../agent/shared/workstreams/release-qualification.md#the-bar) lists them, with this release's promises named.
 - **Tier 2, should pass or ship as a known issue with the owner's OK:** the items.
 - **Tier 3, not this release:** the items.
 

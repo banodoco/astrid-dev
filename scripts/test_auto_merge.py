@@ -175,7 +175,7 @@ class EligibilityTests(unittest.TestCase):
                 }]))
 
     def test_state_in_non_brief_release_files_is_eligible(self):
-        for path in ("releases/TEMPLATE.md", "releases/12/decisions.md"):
+        for path in ("templates/release/release.md", "releases/12/decisions.md"):
             with self.subTest(path=path):
                 self.assertIsNone(self.reason(changed_paths=[path], file_entries=[{
                     "filename": path, "patch": "@@ -1 +1 @@\n-**State:** Draft\n+**State:** Final",
