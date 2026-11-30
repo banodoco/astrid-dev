@@ -37,7 +37,7 @@ Enter through [astrid-dev](../../start.md). Words follow the [glossary](../gloss
 | Reading CI results, getting them complete, using GitHub Actions for tests | [green skill](green.md) | judgment |
 | Installing skills for Codex | the guide for that environment: [Claude cloud](codex-in-claude-cloud.md) or [Codex cloud](../../roles/orchestrator/codex-cloud-sessions.md) | judgment |
 | Vision wording: an element, an aspiration, its lists | [contribution workflow](../../../docs/contribution-workflow.md#write-or-improve-documentation) | `subjects`, owner review |
-| Release rationale, scope and contributions | the [release brief](../../../releases/TEMPLATE.md) | `release-documents` |
+| Release rationale, scope and contributions | the [release brief](../../../templates/release/release.md) | `release-documents` |
 | Version and major-version decisions, with generated release material | [strategy](../../../strategy.md); [hierarchy](../../../docs/contribution-workflow.md#review-the-strategy) | `strategy-consistency`, `generated-views` |
 | A term | [glossary](../glossary.md) | judgment |
 | A record of decisions | the glossary names three: a manager's [decision log](../../roles/manager.md#decide), the [decisions ledger](../run-contract.md#decisions-ledger-when-the-owner-is-unavailable), `inputs.md` Owner decisions | judgment |

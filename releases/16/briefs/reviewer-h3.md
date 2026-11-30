@@ -20,5 +20,5 @@ Reply ACCEPT, or HOLD with numbered findings, each written as a task card:
 
 For review stops, also check that later units can build on the result without rework. Do not edit code, merge, or widen scope.
 
-Post your verdict on the board, signed h3-reviewer, with `route: <codex-astra xhigh | opus | pro>`, your start and verdict times (or the refusal you met), then stop. This review covers only its target; a later review stop is a separate review.
+Post your verdict on the board, signed h3-reviewer, with `route: <pro | codex-astra | codex-sol>`, your start and verdict times (or the refusal you met), then stop. This review covers only its target; a later review stop is a separate review.
 ```

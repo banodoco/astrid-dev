@@ -2,7 +2,7 @@
 
 **Standing task:** SP-1
 
-Replace the example ID with the exact ID of the standing round task in `tasks.md`. This board is the speed plan's one record of where the time goes. The [speed workstream](../../agent/roles/manager/speed.md#the-board) defines the meter, the trace, the verdicts and the stop. Authority lives in `plan.md` and `inputs.md`.
+Replace the example ID with the exact ID of the standing round task in `tasks.md`. This board is the speed plan's one record of where the time goes. The [speed workstream](../../../agent/roles/manager/speed.md#the-board) defines the meter, the trace, the verdicts and the stop. Authority lives in `plan.md` and `inputs.md`.
 
 ## Budget
 
@@ -42,7 +42,7 @@ No rounds recorded. Record each real round as the workstream says. Do not record
 
 ## Follow-ups
 
-Costs this plan routes elsewhere, by the [follow-up workstream](../../agent/shared/workstreams/follow-up.md).
+Costs this plan routes elsewhere, by the [follow-up workstream](../../../agent/shared/workstreams/follow-up.md).
 
 | Cost | Evidence | Route | Where | Disposition at close |
 | --- | --- | --- | --- | --- |

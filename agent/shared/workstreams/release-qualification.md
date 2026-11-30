@@ -14,7 +14,7 @@ By the freeze, a one-page verdict on whether the candidate meets the release's b
 
 ## Inputs
 
-The release page and its lane briefs, the served release's runs and heads, each plan's proof, and the qualification plan: its `plan.md`, `inputs.md`, `tasks.md` and `checks.md` board ([template](../../../templates/qualification/template.toml)).
+The release page and its lane briefs, the served release's runs and heads, each plan's proof, and the qualification plan: its `plan.md`, `inputs.md`, `tasks.md` and `checks.md` board ([template](../../../templates/project/qualification/template.toml)).
 
 ## Procedure
 

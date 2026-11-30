@@ -69,7 +69,7 @@ The owner decided D1 to D12 in planning and D13 to D15 during this run on 15 Nov
 
 ## Interfaces and handoff
 
-**Consumes:** `releases/TEMPLATE.md` and `releases/12.md` to `17.md`; the six header fields of each `plan.md`; `scripts/views.py`, `scripts/records.py`, `scripts/check_docs.py`, `scripts/checks.py`, `scripts/check_completion.py` and `scripts/auto_merge.py` at astrid-dev `main` when the run starts; astrid-dev's GitHub issues and their labels, read through the REST API.
+**Consumes:** `templates/release/release.md` and `releases/12.md` to `17.md`; the six header fields of each `plan.md`; `scripts/views.py`, `scripts/records.py`, `scripts/check_docs.py`, `scripts/checks.py`, `scripts/check_completion.py` and `scripts/auto_merge.py` at astrid-dev `main` when the run starts; astrid-dev's GitHub issues and their labels, read through the REST API.
 
 **Produces:**
 - a release brief contract: the `Kind` line, `None yet` for a draft without plans, and the `Issues` block, each checked;
