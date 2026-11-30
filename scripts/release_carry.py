@@ -15,11 +15,11 @@ from pathlib import Path
 import re
 
 from otto.markdown import section_by_heading as section, split_table_row
-from release_status import SNAPSHOT_FIRST_RELEASE
 
 START = "<!-- release-carry:start -->"
 END = "<!-- release-carry:end -->"
 HEADING = "## Carried"
+FIRST_OPEN_RELEASE = 16  # Release 15 is closed to carry records: its page is never regenerated or checked here
 
 TASK_ID = re.compile(r"^\|\s*([A-Za-z0-9][A-Za-z0-9.]*(?:-[A-Za-z0-9.]+)*)\b")
 MONTH = ("Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|"
@@ -80,10 +80,10 @@ def pages(root: Path) -> dict[int, str]:
 def open_pages(root: Path) -> dict[int, str]:
     """Unpublished release pages: State is not Final, and the page is a live one.
 
-    Releases before SNAPSHOT_FIRST_RELEASE are historical backfill that stays Draft; release_status
-    treats them the same way, so they are never regenerated or checked here."""
+    Releases before FIRST_OPEN_RELEASE are closed or historical and stay Draft, so they are never
+    regenerated or checked here."""
     return {n: t for n, t in pages(root).items()
-            if release_state(t) != "Final" and n >= SNAPSHOT_FIRST_RELEASE}
+            if release_state(t) != "Final" and n >= FIRST_OPEN_RELEASE}
 
 
 def plan_lines(text: str) -> list[tuple[str, str, str]]:
@@ -125,8 +125,8 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
             if not lead:
                 continue
             target = int(lead.group(1))
-            if not own and target not in open_numbers:
-                continue  # closed plan, published release: out of scope
+            if not own or target not in open_numbers:
+                continue  # a plan in no open release page is closed history; a cell naming a closed release is no move
             where = f"plans/{folder}/tasks.md: row {row}"
             if target in own:
                 problems.append(f"{where}: Progress starts \"Release {target}\", the plan's own release; drop the prefix")
