@@ -1,0 +1,43 @@
+import re, html, json, subprocess, sys, os, collections
+DEV="/home/user/final-fix"; OTTO_REV="0f908d1"; OTTO="/home/user/otto-w"
+MAP=f"{DEV}/plans/95-composable-agentic-workspaces/evidence/guidance-split-map.md"
+def norm(t):
+    t=html.unescape(t)
+    t=re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t)          # links -> text
+    t=re.sub(r"[`*_>#|]|\\", " ", t)
+    return re.findall(r"[a-z0-9']+", t.lower())
+def grams(w,n=4): return {tuple(w[i:i+n]) for i in range(max(0,len(w)-n+1))}
+# corpora
+def dev_files():
+    out=subprocess.run(["git","-C",DEV,"ls-files"],capture_output=True,text=True).stdout.split()
+    ok=("agent/","docs/",".github/","scripts/","pipelines/")
+    return [f for f in out if (f.startswith(ok) or f in("README.md","CONTRIBUTING.md","otto.toml")) and not f.startswith("scripts/test_")]
+dev_g=set(); dev_text={}
+for f in dev_files():
+    try: t=open(f"{DEV}/{f}",errors="ignore").read()
+    except: continue
+    dev_text[f]=t; dev_g|=grams(norm(t))
+otto_g=set(); otto_files=subprocess.run(["git","-C",OTTO,"ls-tree","-r","--name-only",OTTO_REV],capture_output=True,text=True).stdout.split()
+for f in otto_files:
+    if f.startswith(("guidance/","otto/templates","templates/","docs/","skills/")) or f.endswith((".md",".yaml",".toml")):
+        t=subprocess.run(["git","-C",OTTO,"show",f"{OTTO_REV}:{f}"],capture_output=True,text=True,errors="ignore").stdout
+        otto_g|=grams(norm(t))
+rows=[]
+for line in open(MAP):
+    if not line.startswith("| `D"): continue
+    cells=[c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+    if len(cells)<8: continue
+    rows.append(dict(id=cells[0].strip("`"), doc=cells[1], span=cells[2], clause=cells[3], prov=cells[4], disp=cells[5], dest=cells[6], reason=cells[7]))
+res=[]
+for r in rows:
+    w=norm(r["clause"]); g=grams(w)
+    if len(w)<4: r["status"]="tiny"; r["dev"]=r["otto"]=None
+    else:
+        r["dev"]=len(g&dev_g)/len(g) if g else 1.0; r["otto"]=len(g&otto_g)/len(g) if g else 1.0
+        best=max(r["dev"],r["otto"])
+        r["status"]="present-dev" if r["dev"]>=0.85 else "present-otto" if r["otto"]>=0.85 else "residual"
+    res.append(r)
+json.dump(res,open("/home/user/xw/pass1.json","w"),indent=1)
+c=collections.Counter((r["disp"][:12],r["status"]) for r in res); print(len(res)); 
+for k,v in sorted(c.items()): print(k,v)
+print(collections.Counter(r["status"] for r in res))

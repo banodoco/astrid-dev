@@ -1,0 +1,998 @@
+{
+ "D35-L101-04": {
+  "id": "D35-L101-04",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:151",
+  "note": "The sentence 'Answer quickly if paid resources may still be running.' appears verbatim."
+ },
+ "D35-L105-01": {
+  "id": "D35-L105-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:155",
+  "note": "The line lists all five status values."
+ },
+ "D35-L106-01": {
+  "id": "D35-L106-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:156",
+  "note": "The line is identical to the original."
+ },
+ "D35-L108-01": {
+  "id": "D35-L108-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:158",
+  "note": "The line is identical to the original."
+ },
+ "D35-L112-01": {
+  "id": "D35-L112-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:82",
+  "note": "The hosting session answers for the run, with a link to an anchor that exists at run-contract.md:48. The check-in actions are listed inline at lines 83-86."
+ },
+ "D35-L112-02": {
+  "id": "D35-L112-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:81-82",
+  "note": "A Codex manager's authority now comes from its lane brief, not manager-brief.md. Line 81 keeps the rule that a mailbox note can't grant it merge rights or change its role. Line 82 keeps the reviewer sub-agent and the manager integrating its own work."
+ },
+ "D35-L117-01": {
+  "id": "D35-L117-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:163",
+  "note": "The line says `codex exec resume` takes no -C or -s."
+ },
+ "D35-L117-02": {
+  "id": "D35-L117-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:163",
+  "note": "The line says the runner passes the sandbox via `-c sandbox_mode=...` and runs from the workdir."
+ },
+ "D35-L118-01": {
+  "id": "D35-L118-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:164",
+  "note": "The line says the run lives in the container, sign-in included."
+ },
+ "D35-L119-01": {
+  "id": "D35-L119-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:165",
+  "note": "The line says sub-agents and nested Codex both work under full access."
+ },
+ "D35-L120-01": {
+  "id": "D35-L120-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:166",
+  "note": "The line says sub-agents share one filesystem and keeps the worktree, `<worktree>.env` and base-clone rules. It also adds an evidence rule."
+ },
+ "D35-L122-01": {
+  "id": "D35-L122-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:168",
+  "note": "The line says never push to a branch that is already merged."
+ },
+ "D35-L122-02": {
+  "id": "D35-L122-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:168",
+  "note": "The line says to cut a fresh branch for each task or PR."
+ },
+ "D35-L123-01": {
+  "id": "D35-L123-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:81",
+  "note": "The line links to manager-brief.md#hard-rules and describes which manage-skill rules don't apply and what replaces them. The heading exists at manager-brief.md:37."
+ },
+ "D35-L124-01": {
+  "id": "D35-L124-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:169",
+  "note": "The line has the bubblewrap warning and the bundled-copy fallback."
+ },
+ "D35-L124-02": {
+  "id": "D35-L124-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:169",
+  "note": "The line ends with 'That works.'"
+ },
+ "D35-L125-01": {
+  "id": "D35-L125-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:170",
+  "note": "The line says to run Codex in a terminal on a local machine."
+ },
+ "D35-L125-02": {
+  "id": "D35-L125-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:170",
+  "note": "The line says the runner and keep-alive exist for cloud sessions."
+ },
+ "D29-L053-01": {
+  "id": "D29-L053-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/improve.md:53",
+  "note": "The home for friction moved from the process ledger to a `meta` issue with search-first filing. contribution-workflow.md:247 and docs/ledger/README.md describe the ledger as a frozen archive."
+ },
+ "D29-L062-01": {
+  "id": "D29-L062-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/improve.md:63",
+  "note": "Step 6 now closes or comments on the `meta` issue with the fix PR instead of adding a ledger `fix` entry with `Follows:`. The ledger is frozen, so the old step no longer applies."
+ },
+ "D19-L021-04": {
+  "id": "D19-L021-04",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/glossary.md:17",
+  "note": "The fresh-packet Lead-oversight sentence is dropped on purpose; the orchestrator entry now says whoever the brief names merges into plan branches."
+ },
+ "D34-L002-01": {
+  "id": "D34-L002-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/orchestrator/codex-cloud-sessions.md:2",
+  "note": "The page moved and its description was reworded to cover the shared GitHub mailbox and session handoffs."
+ },
+ "D06-L178-02": {
+  "id": "D06-L178-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/roles/orchestrator.md:175; final/agent/shared/run-contract.md:123",
+  "note": "Cancelling the check-in when the project is done is kept. The run contract says a session cancels its check-in when its end condition is met and confirms none remain."
+ },
+ "D02-L046-03": {
+  "id": "D02-L046-03",
+  "verdict": "CONFIRMED",
+  "where": "otto/guidance/stand-up.md:152",
+  "note": "Otto says a document's folder determines who owns it, not its generated skill name. Dev links to this from final/agent/README.md:55."
+ },
+ "D14-L002-01": {
+  "id": "D14-L002-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-task.md:2",
+  "note": "The description now covers one task in a ChatGPT chat that ends in READY-PROOF to the plan's manager."
+ },
+ "D14-L009-01": {
+  "id": "D14-L009-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-task.md:9",
+  "note": "The trigger is now a fresh chat receiving one task from its plan's manager, not an accepted packet from the release dispatch."
+ },
+ "D14-L034-02": {
+  "id": "D14-L034-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-task.md:54",
+  "note": "The chat now pushes task/<PP>/<task> and opens no PR. Whoever the brief names merges it into the plan branch."
+ },
+ "D14-L034-03": {
+  "id": "D14-L034-03",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-task.md:54",
+  "note": "The branch is now cut from the base the start message pins, not from the PR destination's head."
+ },
+ "D14-L035-03": {
+  "id": "D14-L035-03",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-task.md:55",
+  "note": "The chat now clones, builds and runs the card's focused tests and cites a run id. It still never runs broad suites or anything needing a GPU, a real ComfyUI or paid services."
+ },
+ "D09-L025-01": {
+  "id": "D09-L025-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/orchestrator/lane-orchestrator.md:25",
+  "note": "Completion is now: each plan landed, a completion PR, State set to done, the manager told to stop, the check-in cancelled and a closing note to the Lead and the owner."
+ },
+ "D03-L002-01": {
+  "id": "D03-L002-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader.md:2",
+  "note": "The description was rewritten around dividing releases into lanes with the owner, and Orchestrator dispatch to ChatGPT sessions is no longer mentioned."
+ },
+ "D03-L045-02": {
+  "id": "D03-L045-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader.md:61",
+  "note": "The Lead now proposes the lanes and the owner chooses them. The agreed split goes on the run board, and the orchestrator's route is judged at line 77."
+ },
+ "D11-L057-02": {
+  "id": "D11-L057-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager.md:79",
+  "note": "The pointer now goes to chatgpt-task.md#receive--implement--submit, which holds the chat's boundaries."
+ },
+ "D06-L108-02": {
+  "id": "D06-L108-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "otto/guidance/run-contract.md:70",
+  "note": "What the manager may do without asking is now recorded in the plan's Run start line, so the start message no longer restates it."
+ },
+ "D06-L148-04": {
+  "id": "D06-L148-04",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/orchestrator.md:145",
+  "note": "If the cause can't be fixed now, the instruction is to file a meta issue instead of adding a process-ledger entry."
+ },
+ "D13-L039-01": {
+  "id": "D13-L039-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/astra-reflection.md:39",
+  "note": "The verdict is now ACCEPT or HOLD with numbered findings, each a task card, per review.md. The BLOCKING/FOLLOW-UP/NOTE sort is gone from this file. The only other BLOCKING/FOLLOW-UP/NOTE text was in multi-manager-release.md, which I didn't re-check."
+ },
+ "D16-L032-02": {
+  "id": "D16-L032-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/whole-project.md:32",
+  "note": "tasks.md changes only when state changes, and the changes since the last check-in go into one PR at that check-in."
+ },
+ "D35-L099-01": {
+  "id": "D35-L099-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:139-149",
+  "note": "The to-codex.md row is kept but is now a doorbell with one line per board post. The steering content goes on the lane board."
+ },
+ "D35-L101-01": {
+  "id": "D35-L101-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:151",
+  "note": "Codex now posts its question on the board and adds the doorbell line before ending with RUN-STATUS: WAITING."
+ },
+ "D35-L101-03": {
+  "id": "D35-L101-03",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:151",
+  "note": "The reply-triggered resume still doesn't count against the resume limit."
+ },
+ "D10-L013-01": {
+  "id": "D10-L013-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-chats.md:13",
+  "note": "The Outcome is now one fresh ChatGPT chat per task in its route's mode, with every chat's session, branch and state on the board."
+ },
+ "D10-L027-01": {
+  "id": "D10-L027-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-chats.md:9",
+  "note": "The manager is launched from the manager launch message when a lane brief names the packets option, so 'Lead prepared queue and owner authorized the Orchestrator' is replaced."
+ },
+ "D10-L044-01": {
+  "id": "D10-L044-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-chats.md:93",
+  "note": "The start message now opens 'You are <chat name>, the ChatGPT author of ONE task of the <lane> lane'."
+ },
+ "D10-L046-01": {
+  "id": "D10-L046-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-chats.md:94",
+  "note": "The packet file at a SHA is now a task in plans/<PP>-<slug>/tasks.md, with a base SHA and task/<PP>/<task> branch, and no PR is opened."
+ },
+ "D10-L047-01": {
+  "id": "D10-L047-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-chats.md:93",
+  "note": "Authority now comes from the lane brief on main, which wins where it differs. The run.md Authority section at a SHA is gone."
+ },
+ "D10-L063-01": {
+  "id": "D10-L063-01",
+  "verdict": "CONFIRMED_ELSEWHERE",
+  "where": "otto/guidance/workstreams/packet-dispatch.md:113,117",
+  "note": "Otto states the 20-minute cadence while a packet is Running or in Review, and the pass that relays, resumes and starts Ready packets, with STATUS kept hourly. Dev's chatgpt-chats.md:109 is hourly unless the brief sets another cadence, so the two documents conflict."
+ },
+ "D05-L041-03": {
+  "id": "D05-L041-03",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-chats.md:65-70",
+  "note": "Ready now also needs Starts-when met, no running task on the same function and a free slot; the separate Blocked label is gone, and a task that is not Ready is simply held."
+ },
+ "D05-L042-04": {
+  "id": "D05-L042-04",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/review.md:31",
+  "note": "The plan's manager runs its reviews with a fresh reviewer session, and the Lead and the orchestrator do not review a plan (the RS rows remain at review.md step 4)."
+ },
+ "D01-L038-02": {
+  "id": "D01-L038-02",
+  "verdict": "CONFIRMED",
+  "where": "otto/guidance/stand-up.md:111-112",
+  "note": "It says to reuse the accepted scope and to question important design choices without a second planning process, and final/agent/start.md:39 links to it."
+ },
+ "D08-L013-01": {
+  "id": "D08-L013-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:13",
+  "note": "The Outcome line is word for word the same."
+ },
+ "D08-L027-02": {
+  "id": "D08-L027-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:27",
+  "note": "The environment guide was folded into this workstream, so the commands now live here and the scripts in the sibling folder it links."
+ },
+ "D08-L027-03": {
+  "id": "D08-L027-03",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:27",
+  "note": "It still says to follow the Orchestrate role and the run contract, with links."
+ },
+ "D08-L031-01": {
+  "id": "D08-L031-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:31",
+  "note": "The sentence is word for word the same."
+ },
+ "D08-L033-01": {
+  "id": "D08-L033-01",
+  "verdict": "CONFIRMED_ELSEWHERE",
+  "where": "final/agent/roles/manager/whole-project.md:72-73",
+  "note": "The link target manager.md#steps now just points to the whole-project steps, where worker session and permission setup is stated, and the allow-rule-by-PR condition is in codex-in-claude-cloud.md:33."
+ },
+ "D08-L034-01": {
+  "id": "D08-L034-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract.md:79",
+  "note": "Only the owner's own message in a session or a committed allow rule lifts a permission refusal, and the refused command goes to the owner."
+ },
+ "D08-L039-01": {
+  "id": "D08-L039-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:27",
+  "note": "A Claude Cloud session running Codex in its container is stated there, and the guide is now this workstream."
+ },
+ "D08-L039-02": {
+  "id": "D08-L039-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:47",
+  "note": "It says there are two shapes and the first is the default."
+ },
+ "D08-L046-02": {
+  "id": "D08-L046-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:27",
+  "note": "It links the run contract's routing-and-bindings table as each route's model."
+ },
+ "D08-L048-01": {
+  "id": "D08-L048-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:79",
+  "note": "The sentence saying the section applies only when a Codex manager is chosen is kept."
+ },
+ "D08-L049-01": {
+  "id": "D08-L049-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:116",
+  "note": "A restart kills every process in the container, the keep-alive included."
+ },
+ "D08-L049-02": {
+  "id": "D08-L049-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:122",
+  "note": "The check-in is now an hourly scheduled task instead of a send_later at most 20 minutes away, with a shorter hosting cadence named in the brief when needed; re-arming codex-hold.sh with all live run folders is at line 86."
+ },
+ "D08-L049-03": {
+  "id": "D08-L049-03",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:124-135",
+  "note": "The daemon and SessionStart hook setup is inline, and the owner adds the hook because auto mode refuses Claude's edits to its own settings."
+ },
+ "D08-L050-01": {
+  "id": "D08-L050-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:43",
+  "note": "Installing the astrid-dev skills for Codex is setup step 5, and line 81 says the brief gives the plan, branches, route lines and the rules that differ under Codex."
+ },
+ "D08-L051-02": {
+  "id": "D08-L051-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:81",
+  "note": "A one-line start message now has the manager read manager-brief.md from the checkout, replacing the host's instruction to re-read it before each new run."
+ },
+ "D08-L052-01": {
+  "id": "D08-L052-01",
+  "verdict": "NOT_A_RULE",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:82",
+  "note": "It is only the bold lead-in of the bullet, and the bullet's content is kept."
+ },
+ "D08-L052-03": {
+  "id": "D08-L052-03",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:82",
+  "note": "It still says to say \"my run\" and \"my Codex manager\"."
+ },
+ "D04-L002-01": {
+  "id": "D04-L002-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:2",
+  "note": "The description now covers dividing a release into lanes with the owner and running each lane hosted or through ChatGPT chats. The Lead is still strategist and gatekeeper."
+ },
+ "D04-L009-01": {
+  "id": "D04-L009-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:9",
+  "note": "The trigger now also covers dividing and re-laning. Replacing a drifted session is kept at start-session.md:100 (replace only when drifted and landed, never mid-card) and leader.md:77, and lane-orchestrators.md:66 says it is not re-laning."
+ },
+ "D04-L017-01": {
+  "id": "D04-L017-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:17",
+  "note": "Inputs are now the release brief and each plan's tasks.md and inputs.md on main, the base SHAs, the owner's go and CI load. The lane brief replaces the Run start line, and the Codex login check moved to lane-orchestrator.md:31."
+ },
+ "D04-L025-01": {
+  "id": "D04-L025-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:25",
+  "note": "Completion now means the Lead merges plans into release/<N>/main, completion PRs are opened and State is done. The session is retired or given its next plan, and lane-orchestrator.md:25 has the orchestrator cancel its own check-in."
+ },
+ "D04-L048-04": {
+  "id": "D04-L048-04",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/start-session.md:68",
+  "note": "The launch line names the lane brief at releases/<N>/briefs/<lane>.md, and each plan's tasks.md holds the cards with route, scope and proof. Run start is now only a pointer (run-contract.md:75)."
+ },
+ "D04-L050-01": {
+  "id": "D04-L050-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:61",
+  "note": "The default is a Codex worker per card with Claude as fallback. A hosted Codex manager is used only when the brief says so, with its reason (:61, :64)."
+ },
+ "D04-L050-02": {
+  "id": "D04-L050-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:61",
+  "note": "Cards run on their named routes (Luna, Terra, Sol, Astra). Workers run only their card's focused tests (start-session.md:95), the creator ticks the card on merge, and checkpoints now go in the brief."
+ },
+ "D03-L059-02": {
+  "id": "D03-L059-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/roles/leader.md:75",
+  "note": "The sentence is kept, with 'she' changed to 'they'."
+ },
+ "D03-L074-02": {
+  "id": "D03-L074-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader.md:92",
+  "note": "The two lane and fresh-session workstreams were merged into one, so the sentence now points to the single lane workstream."
+ },
+ "D03-L079-01": {
+  "id": "D03-L079-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader.md:98",
+  "note": "The index entry was replaced by 'Lanes, divided with the owner'. Strategist-and-gatekeeper wording is kept."
+ },
+ "D03-L080-01": {
+  "id": "D03-L080-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader.md:98",
+  "note": "Packet dispatch was folded into the lanes workstream (packets option, lane-orchestrators.md:62). The Lead keeps release-level merges and review (:27), and ChatGPT chats merge nothing (run-contract.md:81)."
+ },
+ "D04-L054-01": {
+  "id": "D04-L054-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/orchestrator/lane-orchestrator.md:32",
+  "note": "The launch wording was dropped. Changing an existing test assertion is now an anchor point (:32), and proof before hosted CI is at :41."
+ },
+ "D04-L056-01": {
+  "id": "D04-L056-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/orchestrator/lane-orchestrator.md:31",
+  "note": "The per-launch permission list became brief-defined authority: Claude fallback (:31), free CI slot (:36), and own records and plan-branch merges (:43). The lane template that holds the rest is not in the final tree, so that part is unchecked."
+ },
+ "D04-L063-02": {
+  "id": "D04-L063-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:78",
+  "note": "Rulings go to every lane (:70). The missing rule is written once at the home that matches its reach (:78)."
+ },
+ "D04-L071-03": {
+  "id": "D04-L071-03",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:74",
+  "note": "The Lead rules on what workers return (:74). A high-judgment second opinion on bottlenecks, order and scope is now general (:96), and the plan 56 example was dropped."
+ },
+ "D07-L027-02": {
+  "id": "D07-L027-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/orchestrator/codex-cloud-sessions.md:50",
+  "note": "The guide content was folded in: skills, auth limits, wake-up limits, mailbox setup, session IDs, acknowledgments, polling and cursor recovery."
+ },
+ "D05-L044-01": {
+  "id": "D05-L044-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/start-session.md:67",
+  "note": "The handoff is now the owner sending the launch line. If the host cannot create the session, the line is posted as LAUNCH on the board and the owner is told in STATUS. A brief with no go means no launch, which replaces the missing-authorization list."
+ },
+ "D05-L044-02": {
+  "id": "D05-L044-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "otto/guidance/workstreams/packet-dispatch.md:53",
+  "note": "The startup checks were rewritten: mailbox, start and resume, session cap, and clone and test. Access and 'the hour' are not named, and 'describe manual steps' survives only as a manual-nudge note and the LAUNCH handoff."
+ },
+ "D18-L068-02": {
+  "id": "D18-L068-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/run-contract.md:81",
+  "note": "In a lane, whoever the brief names does the merges, and ChatGPT chats merge nothing."
+ },
+ "D33-L072-02": {
+  "id": "D33-L072-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/release.md:72",
+  "note": "Lanes are listed in run.md's Lanes table and packet handoff state lives on the lane board, so run.md is not a second state store."
+ },
+ "D31-L063-01": {
+  "id": "D31-L063-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:63",
+  "note": "Case heading is verbatim."
+ },
+ "D31-L063-02": {
+  "id": "D31-L063-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:63",
+  "note": "'There is no branch to merge into' is verbatim, with the inputs.md recording steps intact."
+ },
+ "D31-L064-01": {
+  "id": "D31-L064-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:64",
+  "note": "Case heading is verbatim."
+ },
+ "D31-L064-03": {
+  "id": "D31-L064-03",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:64",
+  "note": "The sentence is verbatim."
+ },
+ "D31-L065-01": {
+  "id": "D31-L065-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:65",
+  "note": "Case heading is verbatim."
+ },
+ "D31-L065-02": {
+  "id": "D31-L065-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:65",
+  "note": "'Close it, saying so.' is verbatim."
+ },
+ "D31-L067-01": {
+  "id": "D31-L067-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:67",
+  "note": "Verbatim. The new pipeline.md:47 rule lets repos without release branches land to main, which this sentence's unconditional wording now contradicts. The original had no such rule, so no clause was lost."
+ },
+ "D31-L071-01": {
+  "id": "D31-L071-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:71",
+  "note": "Bullet is verbatim."
+ },
+ "D31-L072-01": {
+  "id": "D31-L072-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:72",
+  "note": "Bullet is verbatim."
+ },
+ "D31-L073-01": {
+  "id": "D31-L073-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:73",
+  "note": "Bullet is verbatim."
+ },
+ "D31-L074-01": {
+  "id": "D31-L074-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:74",
+  "note": "Bullet and its run-contract link are intact."
+ },
+ "D31-L075-01": {
+  "id": "D31-L075-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:75",
+  "note": "Bullet and its commits-only link are intact."
+ },
+ "D06-L040-01": {
+  "id": "D06-L040-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/orchestrator.md:56",
+  "note": "The row is now 'Run these plans through ChatGPT chats'. It hands over each plan's Codex-app manager launch, replacing the Release Lead multi-manager dispatch. The old page remains as a moved stub at orchestrator.md:128."
+ },
+ "D06-L059-02": {
+  "id": "D06-L059-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/orchestrator.md:75",
+  "note": "The manager now opens one fresh chat per task and the orchestrator opens no chats. This replaces the 'sessions do not persist across packets' statement."
+ },
+ "D10-L066-01": {
+  "id": "D10-L066-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-chats.md:112",
+  "note": "The step is now 'Inspect every open chat'. The 3h resume, 30min/6h replace and one-writer rules are kept at lines 113-115. Only the release-queue and Ready/Running/Review/Blocked wording went with the packet queue."
+ },
+ "D05-L029-02": {
+  "id": "D05-L029-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:27",
+  "note": "The orchestrator owns tasks, plan-branch merges and proofs. Plan reviews now belong to the plan manager (manager/review.md:31), and the 'writes and reviews packets' part is gone."
+ },
+ "D05-L029-03": {
+  "id": "D05-L029-03",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:27",
+  "note": "The Lead keeps merging each lane's ready plan PR into release/<N>/main. Lanes use their own managers and a lane board, so the 'own dispatch manager and mailbox' wording is gone."
+ },
+ "D05-L033-04": {
+  "id": "D05-L033-04",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/leader/lane-orchestrators.md:104",
+  "note": "Fixes target release/<N>/<topic> then release/<N>/main. Issue packets are now cut by the finder in the rolling queue, not grouped from the brief's list."
+ },
+ "D05-L033-06": {
+  "id": "D05-L033-06",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/glossary.md:59",
+  "note": "The releases/<N>/packets/<id>.md path survives only as a legacy glossary entry. Lanes give a chat one task, and the packet template is linked only for rolling-queue issue packets (lane-orchestrators.md:104)."
+ },
+ "D05-L038-01": {
+  "id": "D05-L038-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-task.md:55",
+  "note": "The chat now clones, builds and runs its card's focused tests itself, and the merged tree is proved by the prover (pipeline.md 'who proves what'). The chat still never runs GPU, real-ComfyUI or paid-service tests."
+ },
+ "D24-L048-01": {
+  "id": "D24-L048-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:48",
+  "note": "The file is byte-identical to the original template, and line 48 maps plan_judgment to plan_judgment."
+ },
+ "D24-L049-01": {
+  "id": "D24-L049-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:49",
+  "note": "Identical to the original template; line 49 maps advisor to advisor."
+ },
+ "D24-L050-01": {
+  "id": "D24-L050-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:50",
+  "note": "Identical to the original template; line 50 maps completion_reviewer to completion_reviewer."
+ },
+ "D24-L053-01": {
+  "id": "D24-L053-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:53",
+  "note": "Identical to the original template; line 53 is cloud_environment_id: \"\"."
+ },
+ "D24-L054-01": {
+  "id": "D24-L054-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:54",
+  "note": "Identical to the original template; the smoke line and its example comment are present."
+ },
+ "D24-L055-01": {
+  "id": "D24-L055-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:55",
+  "note": "Identical to the original template; the comment says failing test ids are recorded before the first task."
+ },
+ "D24-L061-01": {
+  "id": "D24-L061-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:61",
+  "note": "Identical to the original template; check-ins apply only when the owner asks, and are otherwise left empty."
+ },
+ "D24-L062-01": {
+  "id": "D24-L062-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:62",
+  "note": "Identical to the original template; the every line and its 60m example are present."
+ },
+ "D24-L063-01": {
+  "id": "D24-L063-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:63",
+  "note": "Identical to the original template; the until line and its example are present."
+ },
+ "D24-L068-01": {
+  "id": "D24-L068-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:68",
+  "note": "Identical to the original template; line 68 is dirty_state: \"\"."
+ },
+ "D24-L070-01": {
+  "id": "D24-L070-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:70",
+  "note": "Identical to the original template; the destination line and its release/<NN>/plan-<PP> comment are present."
+ },
+ "D24-L072-01": {
+  "id": "D24-L072-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:72",
+  "note": "Identical to the original template; the comment says to copy the accepted policy and counters and never reset them."
+ },
+ "D24-L073-01": {
+  "id": "D24-L073-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:73",
+  "note": "Identical to the original template; the comment says the template is planning-only and activates no review or execution."
+ },
+ "D24-L074-01": {
+  "id": "D24-L074-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:74",
+  "note": "Identical to the original template; the ordinary-delivery default and its exception for another policy chosen by the owner or accepted plan are present."
+ },
+ "D24-L076-01": {
+  "id": "D24-L076-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:76",
+  "note": "Identical to the original template; the stop-at-uncontested-PASS and preserve-existing-policy text is present."
+ },
+ "D24-L078-01": {
+  "id": "D24-L078-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:78",
+  "note": "Identical to the original template; the example stop-contract id is present."
+ },
+ "D24-L079-01": {
+  "id": "D24-L079-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:79",
+  "note": "Identical to the original template; the completion_reviewer role in the example stage is present."
+ },
+ "D24-L080-01": {
+  "id": "D24-L080-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:80",
+  "note": "Identical to the original template; the after: [T2, T3] example and its load-bearing-tasks comment are present."
+ },
+ "D10-L002-01": {
+  "id": "D10-L002-01",
+  "verdict": "NOT_A_RULE",
+  "where": "final/agent/roles/manager/chatgpt-chats.md:2",
+  "note": "This is a front-matter description line with no requirement of its own. The old page is now a moved stub, and the new description covers the replacement ChatGPT-chat workflow."
+ },
+ "D10-L009-01": {
+  "id": "D10-L009-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager/chatgpt-chats.md:9",
+  "note": "The trigger changed from a Lead-prepared queue with owner-authorized Orchestrator dispatch to a lane brief naming the `packets` option for the Codex-app manager. The old page remains as a stub at final/agent/roles/orchestrator/multi-manager-dispatch.md that redirects to the new one."
+ },
+ "D33-L043-04": {
+  "id": "D33-L043-04",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/release.md:43",
+  "note": "Fresh-packet dispatch is replaced by lanes: the lane orchestrator is accountable for its plans' runs, the Lead holds the release level, and an ordinary plan manager still runs one plan."
+ },
+ "D33-L144-01": {
+  "id": "D33-L144-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/release.md:157",
+  "note": "The Qualifier's Phase 0 now runs from the day the scope is agreed instead of the freeze date. Phase 1 is the frozen run, and the Lead drafts the records."
+ },
+ "D36-L009-01": {
+  "id": "D36-L009-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md:9",
+  "note": "The brief is no longer copied to run/prompt.md or filled in. The start message names the lane brief and the plan's tasks.md."
+ },
+ "D36-L056-01": {
+  "id": "D36-L056-01",
+  "verdict": "CONFIRMED_ELSEWHERE",
+  "where": "otto/guidance/run-contract.md:208",
+  "note": "The Otto text defines a regression as a test that ran and passed on a baseline and fails on the candidate, and adds that a test with no baseline is not one. Dev's manager-brief.md:48 links to that section. The first judge cited line 222, but the text is at line 208."
+ },
+ "D36-L057-01": {
+  "id": "D36-L057-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md:49",
+  "note": "The per-run spending placeholder is replaced by a rule: spend only what the lane brief allows, and a paid call, GPU or budget needs the owner's go recorded in the brief."
+ },
+ "D36-L066-02": {
+  "id": "D36-L066-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md:74",
+  "note": "The process-ledger entry is replaced by filing a `meta` issue for friction in astrid-dev's skills or runner, following the improve workstream."
+ },
+ "D31-L052-02": {
+  "id": "D31-L052-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:52",
+  "note": "The sentence is verbatim in the Merge bullet, and Otto's merge.md carries it too."
+ },
+ "D31-L055-01": {
+  "id": "D31-L055-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:55",
+  "note": "Step 6 is still headed 'Record it.'"
+ },
+ "D31-L055-02": {
+  "id": "D31-L055-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:55",
+  "note": "'Say on the PR what was checked and what wasn't run' is verbatim in step 6."
+ },
+ "D31-L055-04": {
+  "id": "D31-L055-04",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/merge.md:55",
+  "note": "The old rule was to add a ledger entry when the process got in the way. It is now to file a `meta` issue for runner, skill or workflow friction."
+ },
+ "D31-L059-01": {
+  "id": "D31-L059-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:59",
+  "note": "The sentence is verbatim."
+ },
+ "D31-L059-02": {
+  "id": "D31-L059-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:59",
+  "note": "'First find what it belongs to, then:' still introduces the case list."
+ },
+ "D31-L061-01": {
+  "id": "D31-L061-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:61",
+  "note": "The case 1 heading is unchanged."
+ },
+ "D31-L061-02": {
+  "id": "D31-L061-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/merge.md:61",
+  "note": "The PR is no longer retargeted to the plan branch. The plan's manager or lane orchestrator merges its commits into release/<N>/plan-<PP>, as the pipeline says."
+ },
+ "D31-L061-03": {
+  "id": "D31-L061-03",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/merge.md:61",
+  "note": "The manager or lane orchestrator still reviews and merges, but now merges the commits and closes the PR with a link, instead of the PR closing on merge."
+ },
+ "D31-L061-04": {
+  "id": "D31-L061-04",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/pipeline.md:49",
+  "note": "PRs go only into designated landing branches, which exclude plan branches, so the fork-PR-to-plan-branch allowance is deliberately dropped."
+ },
+ "D31-L062-01": {
+  "id": "D31-L062-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:62",
+  "note": "The case 2 heading is unchanged."
+ },
+ "D31-L062-02": {
+  "id": "D31-L062-02",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:62",
+  "note": "The sentence is verbatim."
+ },
+ "D31-L062-03": {
+  "id": "D31-L062-03",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:62",
+  "note": "The sentence is verbatim, and the fork or older-branch case is also covered."
+ },
+ "D31-L062-05": {
+  "id": "D31-L062-05",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/merge.md:62",
+  "note": "'Authorship is kept; nothing is rewritten.' is verbatim."
+ },
+ "D08-L052-04": {
+  "id": "D08-L052-04",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:82",
+  "note": "The line states 'At every check-in, without waiting for the mailbox:' and the four bullets follow it."
+ },
+ "D08-L053-01": {
+  "id": "D08-L053-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:83",
+  "note": "The bullet says to compare tasks.md and the plan branch, and if nothing moved, to read codex.log and send one next action through to-codex.md."
+ },
+ "D08-L056-01": {
+  "id": "D08-L056-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:86",
+  "note": "The bullet re-arms codex-hold.sh with all live run folders, then opens the final PR and brings the owner their decisions."
+ },
+ "D08-L057-01": {
+  "id": "D08-L057-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/workstreams/codex-in-claude-cloud.md:87",
+  "note": "The 'Codex still manages the tasks' bullet is present with its don'ts: no redoing fixes, no re-reviewing, no relaying branches."
+ },
+ "D11-L061-02": {
+  "id": "D11-L061-02",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/manager.md:83",
+  "note": "The link now goes to manager/chatgpt-task.md#receive--implement--submit, and that heading exists at chatgpt-task.md:45; 'packet' was renamed 'ChatGPT chat'."
+ },
+ "D06-L066-01": {
+  "id": "D06-L066-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/start-session.md:60-63",
+  "note": "The explicit list of release, brief, branches and starting versions was dropped on purpose: the launch line is now exactly three parts and the plan and Run start record carry the rest."
+ },
+ "D06-L101-01": {
+  "id": "D06-L101-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/roles/orchestrator.md:109",
+  "note": "The orchestrator no longer drafts a message for the owner to paste; it hands over the three-part launch line, the owner always sends the launch personally, and a message the orchestrator sends is peer data."
+ },
+ "D06-L104-01": {
+  "id": "D06-L104-01",
+  "verdict": "SUPERSEDED_OK",
+  "where": "final/agent/shared/workstreams/start-session.md:29",
+  "note": "The 'You are accountable for Plan PP' message is replaced by the Accountable field of the Run start record, which is the authority."
+ },
+ "D24-L035-01": {
+  "id": "D24-L035-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:35",
+  "note": "The file is byte-identical to the original under templates/, and line 35 reads 'availability: unverified'."
+ },
+ "D24-L036-01": {
+  "id": "D24-L036-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:36",
+  "note": "The advisor session line and its comment are unchanged."
+ },
+ "D24-L037-01": {
+  "id": "D24-L037-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:37",
+  "note": "The completion_reviewer key is unchanged."
+ },
+ "D24-L038-01": {
+  "id": "D24-L038-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:38",
+  "note": "The 'class: Astra/Opus/Fable-class' line is unchanged."
+ },
+ "D24-L039-01": {
+  "id": "D24-L039-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:39",
+  "note": "The model_id line is unchanged."
+ },
+ "D24-L040-01": {
+  "id": "D24-L040-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:40",
+  "note": "The reasoning_effort line is unchanged."
+ },
+ "D24-L041-01": {
+  "id": "D24-L041-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:41",
+  "note": "The availability line is unchanged."
+ },
+ "D24-L043-01": {
+  "id": "D24-L043-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:43",
+  "note": "The 'manager: normal' mapping is unchanged."
+ },
+ "D24-L044-01": {
+  "id": "D24-L044-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:44",
+  "note": "The worker_normal mapping is unchanged."
+ },
+ "D24-L045-01": {
+  "id": "D24-L045-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:45",
+  "note": "The worker_very_hard mapping is unchanged."
+ },
+ "D24-L046-01": {
+  "id": "D24-L046-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:46",
+  "note": "The worker_super_hard mapping is unchanged."
+ },
+ "D24-L047-01": {
+  "id": "D24-L047-01",
+  "verdict": "CONFIRMED",
+  "where": "final/agent/shared/run-contract/run.yaml:47",
+  "note": "The worker_taste mapping is unchanged."
+ }
+}
