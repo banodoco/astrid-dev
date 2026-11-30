@@ -91,6 +91,15 @@ Dated and append-only; this is the one home for this lane's rulings.
   - **Breadth belongs to the Qualifier:** full suites, journeys, install and update, and cross-plan rows. A plan runs `ci.yml` once, on its plan PR, and the Qualifier compares it by id.
 - 29 Nov 2026 (Release 16 Lead, answering 7259327660): **Release 16 has no managed install.** 94-C (Windows Portable) and 94-D (Linux managed offer) are Release 17 (owner, 28 November). So for the no-target Linux CPU case, 94-F's install offer reports managed install as not available in Release 16, names the manual setup route, and promises nothing it cannot qualify. 94-E stays a compute check for a selected environment, never an install signal. This follows from the owner's move, so it is no new scope; the release notes say "managed install arrives in Release 17". 94-F's Depends drops 94-C and 94-D in the orchestrator's next progress PR, and 94-F, 94-H and 94-K proceed on that basis.
 - 29 Nov 2026 (owner): **every merge of a task runs [close a task](../../../agent/shared/workstreams/close-task.md)**: check it is done, validate and make its evidence durable, merge and record, clean up its branch and folders, then hand on. Every MERGED post ends with the `closed:` line.
+- 30 Nov 2026 (owner, in the Release 16 Lead's session): **reviews run on Codex Astra at extra-high effort, not ChatGPT Pro.** This replaces the Pro route for every S-route review and review stop that starts from now on. It applies in both lanes.
+  - **The first route:** one fresh Codex Astra session per review, at reasoning effort `xhigh`, using the [review workstream](../../../agent/roles/manager/review.md)'s brief unchanged. The plan's manager starts it on the Codex route it already uses, never in the orchestrator's container. A Pro review already running may finish if it returns a verdict.
+  - **The fallback**, used in order, one attempt per route for each review. A route counts as failed when it refuses or ends without a verdict.
+    1. Codex Astra, `xhigh`.
+    2. A fresh Claude Opus session at the highest effort. The lane's orchestrator starts it, and this is the one case where it hosts a reviewer.
+    3. ChatGPT Pro, if Pro hasn't already been tried for this review.
+    4. BLOCKED to the Release 16 Lead, listing each refusal. The Lead takes it to the owner.
+  - **Never reword or split a brief to get past a refusal.** Every gate stays in force: the reviewer's own ACCEPT on the exact head, the reviewed tree equal to the merged tree, and the `closed:` line.
+  - **The trial:** each verdict post adds `route: <codex-astra xhigh | opus | pro>, started <time>, verdict <time>`, or the refusal it met. The Lead reads these at each zoom-out and reports to the owner whether Codex works.
 
 ## Context
 
