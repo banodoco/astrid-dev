@@ -16,7 +16,7 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Proof and limits:** Pending — Acceptance evidence and supported contexts are not yet known. Next: specify observable results, meaningful failure cases and unresolved assumptions.
 
-**Review rounds:** Pending — None for a simple, bounded project; otherwise recommend a number and say why ([guide](../../agent/shared/run-contract.md#review-and-promotion-boundaries)); the plan's manager runs them by the [review workstream](../../agent/roles/manager/review.md). Next: the owner confirms.
+**Review rounds:** Pending — None for a simple, bounded project; otherwise recommend a number and say why ([guide](../../agent/shared/run-contract.md#review-and-promotion-boundaries)); name each review stop and what it protects, because a route label adds no review; the plan's manager runs them by the [review workstream](../../agent/roles/manager/review.md). Next: the owner confirms.
 
 **Run start:** Pending — No run is authorized. Next: when the owner starts a run outside a lane, record these fields once in this line:
 
