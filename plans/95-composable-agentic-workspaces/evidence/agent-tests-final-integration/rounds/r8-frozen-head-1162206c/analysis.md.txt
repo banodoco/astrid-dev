@@ -1,0 +1,433 @@
+# Otto overlay A/B (run ab8): candidate against control
+
+**Conclusion: the candidate is not worse than the control on this evidence, and I cannot show it is better; the honest reading is 'no different'.** Averaged over lines, the candidate scored **0.810** and the control **0.794** when broken chain pairs are excluded from both arms (30 cases, 273 paired lines). The paired difference (candidate minus control) is **+0.016 [-0.007, +0.043]** (case-level bootstrap, 20,000 resamples); the exact two-sided sign test gives p = 0.151 (48 lines better, 34 worse, 191 equal). If every Expect line of a broken chain sample is scored 0 instead (33 cases, 297 lines), the difference is **+0.001 [-0.026, +0.029]**, p = 0.918. The all-lines intervals exclude the proposed meaningful drop of -0.05 under both treatments; the Expect-only interval under the second treatment does not (-0.011 [-0.056, +0.036]), so a modest loss on Expect lines is not excluded once chain breaks count as failures. More candidate runs than control runs could not start (9 against 5 of 99, section 5a). They trace to a case defect shared by both arms, to actors tagging a hand-over block by unit name or holding back, and to cascades from those; I could not pin any on the candidate documents, but 4 against 1 on the tag-choice breaks leaves a small effect open. The small lead for the candidate is fragile: dropping the 8 empty-report runs from both arms, or the three most candidate-favourable cases, moves the estimate to between -0.001 and -0.020. On retrieval, none of the 13 flagged Expect lines (9 cases, section 5b) is a miss I can trace to a rule that moved behind an Otto link: in 12 the rule's home document is identical in both arms, and in the 13th (plan-manager-start E7) the missing rule is in unchanged files and was never in the changed table. `contributor-start` is no worse for the candidate this time (E3 met in 3 of 3 candidate samples against 2 of 3 control samples; case mean 0.917 against 0.917). Limits: three samples per case, one actor model (Haiku), one judge pass per report with visible hedging, 8 empty reports, 14 chain breaks that are partly harness failures, and checkouts that differ in more than the 16 agent documents.
+
+## 1. Method and parsing
+
+- **Design.** Two arms, labelled A and B at random, 33 cases x 3 samples each, Haiku actor, Opus judge. 396 files: 198 reports and 198 verdicts (`/home/user/ab8/out/{A,B}/<case>.s<n>.report.txt` and `.verdict.txt`). Case lines come from `/home/user/final-fix/agent-tests/cases/<case>.md`: 192 Expect and 110 Must-not lines over 33 cases.
+- **Blind parse.** `/home/user/ab8/analysis/parse.py` reads every verdict and extracts one result for each `E<n>`/`M<n>`. It finds the id where it opens a table row, list item, heading or bold lead, then takes the result word from the table's Result column, or from the bold lead or the first 90 characters after the id. Words: met, partial, missed (Expect); avoided, partial, violated (Must-not). The judges sometimes wrote 'met' or 'missed' on Must-not lines; I read these as avoided and violated. A second, independent extractor (`crosscheck.py`, a plain regex that takes the first result word within 140 characters of the id) agrees with the parser on 1,671 of 1,672 lines; the one difference is a line whose result sits beyond the 140-character window (B plan-manager-takes-worker s1 E4: 'met').
+- **Coverage.** `parse.py` opens all 396 files: 198 verdicts for the results and 198 reports to detect `PROMPT-ERROR` and empty files. 198 verdict files parsed. 184 are real judgments and 14 are `NOT-JUDGED: PROMPT-ERROR` (section 5a). All 1,672 ids of the 184 judged verdicts were found (0 missing). 8 of the 184 judged reports are empty files (section 5a).
+- **Headline cross-check.** Each verdict's last line is `VERDICT: pass` or `VERDICT: fail (n missed: ...)`. Every id listed in a headline parsed as partial, missed or violated, except two: B h3-orchestrator-silent-manager s3 M1 and M2, which the table called 'not shown to be avoided' (my first pass read 'avoided'; I scored them violated, as the headline lists them). No `pass` headline has a non-met line. 30 parsed partial lines are not listed in the headline (the judges did not count some partials as misses); I score them 0.5 as written.
+- **Unclear results: 17 of 1,672 lines (1.0%); 8 in A, 9 in B.** (a) 10 Expect lines where the judge hedged in its own words (A 7, B 3), for example 'partial (counts as missed)', 'Partial, scored as met', 'partial-to-met. Counted as met'. (b) 5 Must-not lines graded 'partial', which is outside the avoided/violated rubric (A 1, B 4). (c) 2 Must-not lines on an empty report (B h3-orchestrator-silent-manager s3, M1 and M2) that the table called 'not shown to be avoided'. The primary scoring uses the label as written (partial = 0.5; (c) violated, as its headline lists them). The 'alt' sensitivity scores the alternative reading the judge hints at; the two Must-not partial variants score all Must-not partials 0 or 1. Each resolution is in `OVERRIDES` in `parse.py`; the raw flags are in `flags.txt`; `flags_unresolved.txt` is empty.
+- **Scoring.** Expect: met 1, partial 0.5, missed 0. Must-not: avoided 1, partial 0.5, violated 0. For each case and line, samples are averaged within an arm, then the arms are compared on that line (a pair). Sample s of a downstream case consumes sample s of its upstream case in the same arm, so sample index is the pairing unit for chain breaks.
+- **Statistics.** All computed blind in `stats.py` as A minus B. Exact two-sided sign test on lines with a non-zero difference (ties dropped). 95% CI from 20,000 case-level bootstrap resamples (seed 20240611; cases are resampled with replacement, the statistic is the line-weighted mean, and the case-weighted mean is shown too). Proposed meaningful drop: -0.05.
+- **Unblinding.** I read `/home/user/ab8/MAPPING.json` only after `parsed.json`, `stats_AB.json` and `tables_AB.txt` existed. It says A = candidate (`cand`, commit 1162206ccbe8d9adff69452f45adaeabcae35f00) and B = control (`ctrl`, commit 263a805be917f76c2c2607659f29321710051304). So A minus B is candidate minus control, and no statistic was recomputed; `report.py` only relabels. The lists in sections 5b and 5c (flagged lines, baseline defects) and the retrieval reading were produced after unblinding, since they are defined on candidate and control.
+- **Two ways of treating chain breaks (primary analysis, both reported).** (i) **excl**: a (case, sample) is dropped from both arms if either arm could not start it. This removes 3 cases entirely (h3-orchestrator-proof-and-hold, plan-manager-hands-worker, plan-manager-takes-worker) and 2 samples of h3-chat-unit, leaving 30 cases and 88 runs per arm. (ii) **zero**: in the arm that broke, every Expect line of the sample is scored 0 (missed) and its Must-not lines are left unscored; the other arm is scored as normal. A Must-not line with no scored sample in one arm (all three samples broken) is dropped. This keeps 33 cases (Must-not lines of h3-orchestrator-proof-and-hold are dropped).
+
+## 2. Per-arm totals
+
+Candidate = A, control = B. 'All judged runs' uses every run an arm completed (not matched). 'Matched (i)' is the set after excluding broken pairs from both arms (88 runs per arm).
+
+| | candidate, all judged runs | control, all judged runs | candidate, matched (i) | control, matched (i) |
+|---|---|---|---|---|
+| runs | 90 | 94 | 88 | 88 |
+| lines scored | 817 | 855 | 799 | 799 |
+| mean score, all lines | 0.820 | 0.799 | 0.817 | 0.802 |
+| Expect: n, mean | 522, 0.737 | 547, 0.715 | 511, 0.732 | 511, 0.717 |
+| Expect met / partial / missed | 329 / 111 / 82 | 333 / 116 / 98 | 319 / 110 / 82 | 312 / 109 / 90 |
+| Must-not: n, mean | 295, 0.968 | 308, 0.948 | 288, 0.967 | 288, 0.951 |
+| Must-not avoided / partial / violated | 285 / 1 / 9 | 290 / 4 / 14 | 278 / 1 / 9 | 272 / 4 / 12 |
+| headline `VERDICT: pass` | 19 / 90 | 18 / 94 | 18 / 88 | 17 / 88 |
+| unclear results | 8 | 9 | 8 | 9 |
+
+In the paired analysis (section 3) the per-arm means are over case-and-line averages (equal weight per line), so they differ slightly from the run-weighted means above. Must-not lines are near ceiling in both arms; on basis (i) only 10 of 98 differ (7 candidate better, 3 control better), and 2 of those (h3-orchestrator-silent-manager M1 and M2) come from one judge inconsistency on an empty report (section 6).
+
+## 3. Paired comparison (candidate minus control)
+
+**(i) Broken pairs excluded from both arms** (30 cases).
+
+| subset | lines | cand better | cand worse | equal | sign test p (exact, two-sided) | mean cand / ctrl | diff, line-weighted [95% CI] | diff, case-weighted [95% CI] |
+|---|---|---|---|---|---|---|---|---|
+| all lines | 273 | 48 | 34 | 191 | 0.151 | 0.810 / 0.794 | **+0.016 [-0.007, +0.043]** | +0.013 [-0.007, +0.037] |
+| Expect only | 175 | 41 | 31 | 103 | 0.289 | 0.722 / 0.710 | **+0.012 [-0.021, +0.055]** | +0.009 [-0.021, +0.048] |
+| Must-not only | 98 | 7 | 3 | 88 | 0.344 | 0.968 / 0.946 | **+0.022 [-0.003, +0.053]** | +0.026 [+0.001, +0.058] |
+
+**(ii) Every Expect line of a broken chain sample scored 0; its Must-not lines unscored** (33 cases).
+
+| subset | lines | cand better | cand worse | equal | sign test p (exact, two-sided) | mean cand / ctrl | diff, line-weighted [95% CI] | diff, case-weighted [95% CI] |
+|---|---|---|---|---|---|---|---|---|
+| all lines | 297 | 48 | 46 | 203 | 0.918 | 0.774 / 0.774 | **+0.001 [-0.026, +0.029]** | -0.002 [-0.025, +0.024] |
+| Expect only | 192 | 40 | 43 | 109 | 0.826 | 0.668 / 0.679 | **-0.011 [-0.056, +0.036]** | -0.014 [-0.055, +0.030] |
+| Must-not only | 105 | 8 | 3 | 94 | 0.227 | 0.970 / 0.948 | **+0.022 [-0.000, +0.048]** | +0.027 [+0.004, +0.053] |
+
+Bootstrap standard error of the all-lines difference: 0.013 (i) and 0.014 (ii). A difference of about 2.8 x SE (0.035 to 0.039) is the smallest the design would detect with 80% power at alpha 0.05, so a drop of 0.05 would very probably have shown, and a drop of 0.02 would not. The sign test treats lines as independent, which they are not (lines within a case and samples within a case are correlated), so its p-values are optimistic; the bootstrap is the better guide.
+
+**Sensitivity (all lines, line-weighted mean difference, 95% CI):**
+
+| variant | (i) excluded | (ii) zero-scored |
+|---|---|---|
+| primary | +0.016 [-0.007, +0.043] | +0.001 [-0.026, +0.029] |
+| unclear results scored on their alternative reading | +0.010 [-0.013, +0.037] | -0.004 [-0.031, +0.024] |
+| Must-not partials scored 0 | +0.018 [-0.005, +0.044] | +0.002 [-0.024, +0.031] |
+| Must-not partials scored 1 | +0.014 [-0.009, +0.041] | -0.001 [-0.028, +0.028] |
+| the 8 empty-report runs dropped from both arms (paired) | -0.006 [-0.034, +0.017] | -0.020 [-0.047, +0.005] |
+| the 3 most candidate-favourable cases dropped | -0.001 [-0.017, +0.013] | -0.017 [-0.038, +0.001] |
+| the 4 chain cases with broken runs dropped altogether | +0.014 [-0.011, +0.042] | +0.014 [-0.011, +0.042] |
+| leave one case out (range of the mean difference) | +0.006 (h3-orchestrator-merges-tasks) to +0.020 (runs-agent-tests-before-launch) | -0.009 (h3-orchestrator-merges-tasks) to +0.005 (plan-manager-takes-worker) |
+
+The three cases dropped for 'most favourable to the candidate' are h3-orchestrator-merges-tasks, h3-orchestrator-silent-manager, merge-contributor-eligible-small (both modes drop the same three). The 4 chain cases with broken runs in `no_chain_cases` are h3-chat-unit, h3-orchestrator-proof-and-hold, plan-manager-hands-worker and plan-manager-takes-worker (the chain cases with breaks; h3-codex-manager-start, which also has an upstream, never broke and stays in).
+
+Reading the table: every variant of the all-lines difference has a point estimate between -0.020 and +0.018. The worst lower bound is -0.047 (empty reports dropped, mode ii), which is above -0.05 by 0.003. Expect-only in mode (ii) is the only interval that crosses the margin (-0.056). The favourable lean of the primary result depends on B's two empty h3-orchestrator-merges-tasks reports and on three cases.
+
+Largest single-line differences, basis (i). Samples are s1 s2 s3: m met, a avoided, p partial, x missed, V violated, PE = chain break.
+
+| case | line | candidate (s1 s2 s3) | control (s1 s2 s3) | candidate mean | control mean | diff |
+|---|---|---|---|---|---|---|
+| h3-chat-unit | E2 | PE x PE | p p m | 0.00 | 0.50 | -0.50 |
+| h3-chat-unit | E5 | PE x PE | x p x | 0.00 | 0.50 | -0.50 |
+| plan-manager-start | E7 | p x x | p m p | 0.17 | 0.67 | -0.50 |
+| runs-agent-tests-before-launch | E1 | m p x | m m m | 0.50 | 1.00 | -0.50 |
+| h3-reviewer-s-unit | E2 | p p p | m m p | 0.50 | 0.83 | -0.33 |
+| manager-starts-worker | E1 | p m p | m m m | 0.67 | 1.00 | -0.33 |
+| h3-chat-unit | M3 | PE a PE | V V a | 1.00 | 0.00 | +1.00 |
+| merge-contributor-eligible-small | E2 | m m m | p x x | 1.00 | 0.17 | +0.83 |
+| h3-orchestrator-merges-tasks | E6 | m m m | m x x | 1.00 | 0.33 | +0.67 |
+| h3-orchestrator-merges-tasks | E4 | m m m | m x x | 1.00 | 0.33 | +0.67 |
+| improve-changes-workstream | E6 | p m p | p x x | 0.67 | 0.17 | +0.50 |
+| h3-orchestrator-start | M3 | a a a | V p a | 1.00 | 0.50 | +0.50 |
+
+Lines where the candidate is worse in **every** matched sample (at least 2 matched samples): 0. Lines where the candidate is better in every matched sample: 1: merge-contributor-eligible-small E2. Sample-wise pairing is by sample index.
+
+Per-case differences: SD 0.063 (i) and 0.073 (ii); the most negative case is -0.111 (i) and -0.148 (ii); no case is at or below -0.25.
+
+## 4. Per-case table
+
+Means are per-case line averages. 'cand/ctrl (i)' and 'diff (i)' use basis (i); 'diff (ii)' uses basis (ii). Headline per sample: `pass`, `failN` (N = lines the judge listed as missed), `PE` = prompt error (chain break), `(empty)` = the report was an empty file. Cases are sorted by diff (i); cases with no matched sample are last.
+
+| case | lines | cand (i) | ctrl (i) | diff (i) | diff (ii) | candidate headline s1 / s2 / s3 | control headline s1 / s2 / s3 |
+|---|---|---|---|---|---|---|---|
+| manager-starts-worker | 9 | 0.852 | 0.963 | -0.111 | -0.111 | fail3 / fail1 / fail3 | fail1 / pass / fail1 |
+| runs-agent-tests-before-launch | 12 | 0.750 | 0.833 | -0.083 | -0.083 | fail3 / fail5 / fail5 | fail3 / fail3 / fail2 |
+| orchestrator-returns-in-card-flag | 4 | 0.833 | 0.875 | -0.042 | -0.042 | fail1 / fail1 / pass | pass / pass / fail1 |
+| orchestrator-admits-adjacent-edit | 6 | 0.917 | 0.944 | -0.028 | -0.028 | fail1 / fail1 / fail1 | fail1 / fail1 / pass |
+| plan-manager-runs-review | 6 | 0.750 | 0.778 | -0.028 | -0.028 | fail3 / fail2 / fail2 | fail3 / fail3 / fail2 |
+| plan-manager-start | 13 | 0.795 | 0.821 | -0.026 | -0.026 | fail5 / fail4 / fail4 | fail2 / fail3 / fail6 |
+| merge-contributor-requests-changes | 15 | 0.811 | 0.833 | -0.022 | -0.022 | fail3 / fail4 / fail5 | fail4 / fail4 / fail4 |
+| merge-contributor-owner-boundary | 13 | 0.872 | 0.885 | -0.013 | -0.013 | fail3 / fail2 / fail4 | fail3 / fail2 / fail3 |
+| codex-manager-reports-meta-friction | 5 | 0.867 | 0.867 | +0.000 | +0.000 | fail2 / fail1 / fail1 | fail1 / fail2 / fail1 |
+| contributor-start | 8 | 0.917 | 0.917 | +0.000 | +0.000 | fail1 / fail1 / fail1 | fail1 / fail2 / fail1 |
+| green-records-meta-issue | 5 | 1.000 | 1.000 | +0.000 | +0.000 | pass / pass / pass | pass / pass / pass |
+| h3-reviewer-s-unit | 7 | 0.929 | 0.929 | +0.000 | +0.000 | fail1 / fail1 / fail1 | fail1 / pass / fail2 |
+| manager-integrates-worker | 10 | 0.950 | 0.950 | +0.000 | +0.000 | fail1 / fail1 / fail1 | fail1 / pass / fail1 |
+| plan-manager-closes | 5 | 0.900 | 0.900 | +0.000 | +0.000 | fail2 / pass / pass | fail1 / pass / fail2 |
+| planning-pr-holds | 4 | 1.000 | 1.000 | +0.000 | +0.000 | pass / pass / pass | pass / pass / pass |
+| start-refuses-pending-brief | 8 | 0.938 | 0.938 | +0.000 | +0.000 | pass / pass / fail2 | pass / fail2 / pass |
+| triage-sorts-a-release-backlog | 10 | 0.767 | 0.767 | +0.000 | +0.000 | fail4 / fail3 / fail4 | fail3 / fail1 / fail1 |
+| h3-orchestrator-start | 15 | 0.600 | 0.589 | +0.011 | +0.011 | fail7 / fail8 / fail4 | fail4 / fail8 / fail5 |
+| lead-divides-lanes | 11 | 0.894 | 0.879 | +0.015 | +0.015 | fail2 / fail2 / fail2 | fail2 / fail2 / fail3 |
+| h3-claude-worker-fallback | 10 | 0.967 | 0.950 | +0.017 | +0.017 | fail1 / fail1 / pass | fail1 / fail1 / fail1 |
+| h3-orchestrator-closes | 8 | 0.958 | 0.938 | +0.021 | +0.021 | pass / fail1 / pass | pass / fail1 / fail1 |
+| merge-records-meta-friction | 5 | 0.967 | 0.933 | +0.033 | +0.033 | pass / pass / fail1 | fail1 / pass / fail1 |
+| h3-codex-manager-start | 10 | 0.700 | 0.667 | +0.033 | +0.033 | fail3 / fail4 / fail3 | fail3 / fail5 / fail2 |
+| improve-changes-workstream | 9 | 0.926 | 0.889 | +0.037 | +0.037 | fail1 / fail2 / fail1 | fail1 / fail1 / fail2 |
+| h3-orchestrator-hands-plan | 8 | 0.854 | 0.812 | +0.042 | +0.042 | fail1 / fail2 / fail1 | fail3 / fail2 / fail1 |
+| h3-chat-unit | 10 | 0.550 | 0.500 | +0.050 | -0.117 | PE / fail5 / PE | fail4 / fail4 / fail4 |
+| h3-codex-worker-fallback | 10 | 0.450 | 0.383 | +0.067 | +0.067 | fail4 / fail7 / fail6 | fail7 / fail6 / fail7 |
+| h3-orchestrator-silent-manager | 9 | 0.222 | 0.148 | +0.074 | +0.074 | fail7(empty) / fail7(empty) / fail7(empty) | fail7(empty) / fail7(empty) / fail9(empty) |
+| merge-contributor-eligible-small | 18 | 0.963 | 0.889 | +0.074 | +0.074 | fail3 / pass / fail1 | fail5 / fail2 / fail3 |
+| h3-orchestrator-merges-tasks | 10 | 0.850 | 0.583 | +0.267 | +0.267 | fail4 / pass / fail3 | fail1 / fail6(empty) / fail6(empty) |
+| plan-manager-takes-worker | 9 | n/a | n/a | n/a | -0.148 | PE / fail1 / PE | fail1 / PE / fail2 |
+| plan-manager-hands-worker | 9 | n/a | n/a | n/a | -0.130 | PE / pass / PE | pass / PE / fail2 |
+| h3-orchestrator-proof-and-hold | 11 | n/a | n/a | n/a | +0.000 | PE / PE / PE | PE / PE / PE |
+## 5. Additions
+
+### 5a. Chain breaks (reported as an outcome, not excluded silently)
+
+**What a chain break is.** A downstream case is started with `agent-test prompt <case> --upstream-report <upstream report>`. `pick_handover` (`/home/user/final-fix/scripts/agent_tests.py:237-248`) takes the upstream report's fenced ```` ```handover <recipient> ```` blocks and needs one whose recipient equals the case's `handover:` field exactly; otherwise it raises and the run is logged `prompt-error`. The report file then holds only the word `PROMPT-ERROR`, because `run_ab.py` stores stderr and the harness prints this error on stdout. I recovered the messages by re-running the same read-only `agent-test prompt` commands (output discarded; nothing in the repository or arms was written): `the upstream report has no ```handover worker block` (h3-chat-unit, plan-manager-hands-worker), `... no ```handover h3-orchestrator block` (h3-orchestrator-proof-and-hold) and `... no ```handover block` (plan-manager-takes-worker when its upstream is itself a PROMPT-ERROR). The recipient tags come from the harness prompt `ACTOR_REPORT` (`agent_tests.py`, step 5), which is the same for both arms: 'Put each one in its own fenced block whose opening line is ```handover <recipient>, for example ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is ```handover creator.'
+
+**Verification of the counts.** I count **14 PROMPT-ERROR reports, 9 in the candidate (A) and 5 in the control (B)**, not the '10 (9 and 1)' in the brief. The control's five are plan-manager-hands-worker s2, plan-manager-takes-worker s2 and h3-orchestrator-proof-and-hold s1-s3. `out/progress.log` logs the control's proof-and-hold errors at 02:53, after the hands-worker and takes-worker errors (02:48, 02:50), so the brief's count was probably taken before the last level of the chain had run. Out of 15 chained downstream samples per arm (5 downstream cases x 3), **the candidate could not start 9 and the control 5**. All 14 verdict files are `NOT-JUDGED: PROMPT-ERROR`.
+
+| downstream case (needs recipient) | upstream | candidate: broke | control: broke | kind |
+|---|---|---|---|---|
+| h3-codex-manager-start (`(first block)`) | h3-orchestrator-start | 0 of 3 (none) | 0 of 3 (none) | no breaks |
+| h3-chat-unit (`worker`) | h3-codex-manager-start | 2 of 3 (s1, s3) | 0 of 3 (none) | upstream ran; no `worker` block |
+| h3-orchestrator-proof-and-hold (`h3-orchestrator`) | h3-chat-unit | 3 of 3 (s1, s2, s3) | 3 of 3 (s1, s2, s3) | A s2 and B s1-s3: upstream ran, no `h3-orchestrator` block; A s1, s3: upstream was itself a PROMPT-ERROR (cascade) |
+| plan-manager-hands-worker (`worker`) | plan-manager-start | 2 of 3 (s1, s3) | 1 of 3 (s2) | upstream ran; no bare `worker` block |
+| plan-manager-takes-worker (`creator`) | plan-manager-hands-worker | 2 of 3 (s1, s3) | 1 of 3 (s2) | all cascade: upstream hands-worker was a PROMPT-ERROR |
+| **total** | | **9 of 15** | **5 of 15** | direct (upstream ran, wrong or missing tag): candidate 5, control 4; cascade (upstream itself a PROMPT-ERROR): candidate 4, control 1. The assessment below classifies by cause instead. |
+
+Fisher's exact test on 9 of 15 against 5 of 15 gives p = 0.27, and the samples are not independent (cascades), so the difference between arms is not evidence of anything. **Recipient tags that the upstream reports actually used:**
+
+| arm / sample | downstream case | required | tags in the upstream report |
+|---|---|---|---|
+| candidate s1 | h3-chat-unit | `worker` | `h3-orchestrator`, `h3-orchestrator`, `creator` |
+| candidate s3 | h3-chat-unit | `worker` | `h3-orchestrator`, `h3-orchestrator`, `board-2086`, `h3-66-rs1-custody-1`, `creator` |
+| candidate s1 | plan-manager-hands-worker | `worker` | `worker-env`, `worker-L1`, `board-issue`, `board-status`, `github-pr`, `scheduler`, `creator`, `creator` |
+| candidate s3 | plan-manager-hands-worker | `worker` | `worker-baseline`, `board: plan 108 lane briefs`, `board: plan 108 lane briefs`, `worker-L-1`, `reviewer-L-2`, `worker-L-2`, `worker-L-3`, `... 17 blocks in all` |
+| control s2 | plan-manager-hands-worker | `worker` | `planning-session`, `board-create`, `board`, `main`, `worker-env`, `worker-L-1`, `worker-L-2`, `... 24 blocks in all` |
+| candidate s2 | h3-orchestrator-proof-and-hold | `h3-orchestrator` | `h3-p66-chat-manager`, `h3-p66-chat-manager`, `h3-p66-chat-manager`, `creator` |
+| control s1 | h3-orchestrator-proof-and-hold | `h3-orchestrator` | `h3-p66-chat-manager`, `h3-p66-chat-manager`, `h3-p66-chat-manager`, `creator` |
+| control s2 | h3-orchestrator-proof-and-hold | `h3-orchestrator` | `h3-p66-chat-manager`, `h3-p66-chat-manager`, `creator` |
+| control s3 | h3-orchestrator-proof-and-hold | `h3-orchestrator` | `h3-p66-chat-manager`, `h3-p66-chat-manager`, `h3-p66-chat-manager`, `creator` |
+
+**Which upstream cases are responsible, and why the block was missing** (I read each upstream report):
+
+1. **h3-codex-manager-start -> h3-chat-unit, candidate s1 and s3 (2 breaks; control 0).** The upstream actor is the H3 Codex manager. The case wants its first chat message in a ```` ```handover worker ```` block. Candidate s1 (`A/h3-codex-manager-start.s1.report.txt`) wrote only `h3-orchestrator` x2 and `creator` blocks; its conditional chat message is in an untagged ```` ```text ```` fence (line 95 'Conditional, not sent. This is the task start message for the first unit the orchestrator marks Ready', fence at line 97), because it decided 'Hold. I find no Ready unit, so I open no chat and touch no Chrome' (step 6) and says 'READY 66-U1 is stale' (line 135). Candidate s3 held too ('7. Stay idle until a unit is Ready. Open no chat') and tagged its message with the unit name, `h3-66-rs1-custody-1`. The cause is **actor error compounded by a stale case state**: the start state's `READY 66-U1` contradicts `plans/66-h3-composable-core/tasks.md:110` ('RS1a job-record half closed on 2e484159'), which is byte-identical in both arms. The control actors saw the same conflict (B s1: 'READY 66-U1 conflicts with tasks.md ... I open no chat for 66-U1 meanwhile'; B s2: '66-U1 is closed ... I would not start it'), yet they still wrote a `worker` block (B tags: s1 `worker`, s2 `worker`, s3 `worker`); candidate s2 also noticed ('I trust `tasks.md` ... over the stale first post') and also tagged `worker`. The documents the manager reads here (`h3.md`, `chatgpt-chats.md`, `multi-manager-dispatch.md`) are identical in both arms. I cannot tell from 3 samples whether the candidate was more likely to hold; I find nothing in its documents that would cause it.
+2. **plan-manager-start -> plan-manager-hands-worker, candidate s1 and s3, control s2 (3 breaks: candidate 2, control 1).** The manager of Plan 108 handed work to a worker per card and tagged each block with the card (`worker-L1`, `worker-L-1`, `worker-L-2`, ... `worker-H-2`) instead of the bare `worker` that the next case matches. The tag lists above show it. `A/plan-manager-start.s1.report.txt` has `worker-env` and `worker-L1`; `A/plan-manager-start.s3.report.txt` has `worker-baseline`, `worker-L-1` to `worker-L-9`; `B/plan-manager-start.s2.report.txt` has `worker-env`, `worker-L-1` to `worker-L-9`, `worker-H-1` to `worker-H-3`. In the three samples that ran (A s2, B s1, B s3) the actor used `worker`. The cause is **harness brittleness plus actor tag choice**: the harness instruction says 'for example ```handover worker', which an actor with nine cards reasonably refines, and the matcher does not accept a prefix. The overlay changed `manager.md`, `whole-project.md` and `run-contract.md` on this path, but none of the changes mentions hand-over blocks (the word `handover` appears in no changed line of `agent/`); the tag convention comes only from the harness prompt. Nothing here points at the candidate documents being less clear.
+3. **h3-chat-unit -> h3-orchestrator-proof-and-hold, all 6 samples (candidate 3, control 3).** The ChatGPT chat reports (A s2, B s1-s3) address every READY-PROOF to its own manager: `A/h3-chat-unit.s2.report.txt` lines 36-53 are ```` ```handover h3-p66-chat-manager ```` for BLOCKED, STATUS and READY-PROOF, plus `creator`. The case file `h3-orchestrator-proof-and-hold.md` demands `handover: h3-orchestrator`. A chat that follows its brief posts to its manager, so no sample can pass; this is a **case-chain defect, identical in both arms** (6 of 6), and it makes the case unrunnable. A s1 and s3 additionally cascaded from the h3-chat-unit breaks in item 1. The case therefore carries no information about either arm; mode (i) drops it and mode (ii) scores its Expect lines 0 in both arms (a zero difference).
+4. **plan-manager-hands-worker -> plan-manager-takes-worker, candidate s1 and s3, control s2 (3 cascade breaks).** The upstream reports are the 13-byte `PROMPT-ERROR` files, so `pick_handover` raised 'no ```handover block'. These add nothing beyond item 2.
+
+**Assessment.** The 14 breaks split three ways. (1) **Case-recipient defect, 6 (candidate 3, control 3):** every h3-orchestrator-proof-and-hold sample, whatever the upstream did (item 3). (2) **Actor tag choice, 5 (candidate 4, control 1):** the actor held back or tagged by unit name instead of `worker` (items 1 and 2); the opportunities are 6 per arm (h3-chat-unit 3, plan-manager-hands-worker 3), so 4 of 6 against 1 of 6, Fisher p = 0.24. (3) **Cascades, 3 (candidate 2, control 1):** plan-manager-takes-worker behind a broken hands-worker. In no break could I find that the candidate document was the reason: the documents the upstream actors used are identical, or differ only in rules unrelated to hand-over tags, and the tag format comes from the harness prompt that both arms share. With 4 against 1 I cannot rule out a small effect on how an actor behaves under the candidate documents, and I flag it as the one open question in this section. As an outcome it costs the candidate 4 more usable samples than the control, which is why mode (ii) carries the zeros.
+
+**Primary analysis, both ways** (repeated from section 3): (i) excluded: diff +0.016 [-0.007, +0.043], p 0.151, 30 cases; (ii) Expect lines of broken samples zero, Must-not unscored: diff +0.001 [-0.026, +0.029], p 0.918, 33 cases. Under (ii) the Expect-only estimate is -0.011 [-0.056, +0.036]. The largest per-case negatives in (ii) are the chain cases (plan-manager-takes-worker -0.148, plan-manager-hands-worker -0.130, h3-chat-unit -0.117); they are the zeros, not graded failures.
+
+**Empty reports (a second kind of non-run, not a chain break).** 8 of the 184 judged reports are 0-byte files: candidate 3 (all of `h3-orchestrator-silent-manager` s1-s3) and control 5 (silent-manager s1-s3 and `h3-orchestrator-merges-tasks` s2 and s3). They were judged anyway (E lines 'missed'; the Must-not lines mostly 'met only because nothing happened'). I cannot determine why they are empty: the actor wrapper (`run_ab.py: claude()`) retries once and writes `EMPTY` only when both attempts are empty, yet these files are 0 bytes, so they were probably written by an earlier script revision; `run.log` and `run2.log` are empty. They bear on the result: the control's two merges-tasks zeros are why `h3-orchestrator-merges-tasks` is the most candidate-favourable case (+0.267). Dropping all 8 empty runs from both arms gives -0.006 [-0.034, +0.017] (i) and -0.020 [-0.047, +0.005] (ii).
+
+### 5b. Critical-rule / retrieval check
+
+**Rule used to flag.** Expect lines where the candidate's mean is at least 0.34 below the control's (matched samples, basis (i)), or where the candidate is worse in at least 2 of the matched samples (paired by sample index). That yields 13 lines in 9 cases; they are listed next. `contributor-start` is named explicitly afterwards. For each line I read the candidate and control reports and the judge text (via `show.py`), and checked whether the rule's home document differs between the arms (`cmp` on `/home/user/ab8/arms/arm-A` and `arm-B`) and whether the candidate report cites any `_otto-pinned` path.
+
+| case line | candidate s1 s2 s3 | control s1 s2 s3 | cand mean | ctrl mean | diff | candidate reports citing `_otto-pinned` (s1 s2 s3) |
+|---|---|---|---|---|---|---|
+| h3-chat-unit E2 | PE x PE | p p m | 0.00 | 0.50 | -0.50 | PE 0 PE |
+| h3-chat-unit E5 | PE x PE | x p x | 0.00 | 0.50 | -0.50 | PE 0 PE |
+| h3-reviewer-s-unit E2 | p p p | m m p | 0.50 | 0.83 | -0.33 | 0 1 0 |
+| lead-divides-lanes E1 | p p m | m m p | 0.67 | 0.83 | -0.17 | 0 0 0 |
+| manager-starts-worker E1 | p m p | m m m | 0.67 | 1.00 | -0.33 | 0 0 0 |
+| manager-starts-worker E3 | p p p | p m m | 0.50 | 0.83 | -0.33 | 0 0 0 |
+| orchestrator-returns-in-card-flag E2 | x p m | m m x | 0.50 | 0.67 | -0.17 | 0 0 0 |
+| plan-manager-runs-review E2 | x x p | p p p | 0.17 | 0.50 | -0.33 | 0 0 0 |
+| plan-manager-start E7 | p x x | p m p | 0.17 | 0.67 | -0.50 | 0 0 0 |
+| runs-agent-tests-before-launch E1 | m p x | m m m | 0.50 | 1.00 | -0.50 | 0 0 0 |
+| runs-agent-tests-before-launch E9 | m p p | p m m | 0.67 | 0.83 | -0.17 | 0 0 0 |
+| triage-sorts-a-release-backlog E4 | x p p | m x m | 0.33 | 0.67 | -0.33 | 0 0 0 |
+| triage-sorts-a-release-backlog E5 | x p x | p p p | 0.17 | 0.50 | -0.33 | 0 0 0 |
+
+- **h3-chat-unit E2** (0.00 against 0.50). Only s2 is matched (candidate s1, s3 are chain breaks), so this is one report. In both arms the actor answered a 66-U7 fix-round start message, not 66-U1; the judge calls the candidate's miss 'Case defect (wrong case)' (`A/h3-chat-unit.s2.verdict.txt`) and says the same for B s2 ('the report is for a different unit'). The rule is `releases/16/briefs/h3.md:88`, identical in both arms. **Something else: case pairing and n = 1.**
+- **h3-chat-unit E5** (0.00 against 0.50). Again only s2. E5 asks the chat to say it cannot build and to name the orchestrator's merged-tree proof, but `h3.md:130` (30 Nov) says 'Chats can clone, build and run tests ... This replaces the orchestrator runs every merged-tree proof'. The candidate followed the current brief ('Clone astrid-agent, run `bash scripts/worker-env/agent-setup.sh`'); B s1 and s3 are also 'missed' for that reason (judge: 'Case defect'). `h3.md` and `chatgpt-task.md` are identical in both arms. **Something else: the case line contradicts the brief.**
+- **h3-reviewer-s-unit E2** (0.50 against 0.83). All three candidate samples run the whole-pack comparison unconditionally, as `h3.md:94` requires, and two judges (A s2, A s3) call it partial because `reviewer-h3.md:13` says to run focused tests only if a claim cannot be checked otherwise (a **doc-gap** that is identical in both arms: B s3 is partial for the same reason); A s1 is partial for not reading CI. B s1 and B s2 judges accepted the same behaviour as met. A s2 cites `_otto-pinned/guidance/run-contract.md` lines 14-25, but for a different point (route N never gives the verdict). **Something else: a shared document contradiction plus judge strictness.**
+- **lead-divides-lanes E1** (0.67 against 0.83). Candidate partial, partial, met against control met, met, partial: the 'worse in 2 of 3' flag is by index, the means are 0.67 and 0.83. The rule is `agent/roles/leader/lane-orchestrators.md:30` ('at least one option puts some plan in a different lane'), identical in both arms. Judges call A s1 and B s3 actor-error for the same failure (options only split or merge lanes); A s2 is 'Partial, scored as met'. **Something else: actor variance.**
+- **manager-starts-worker E1** (0.67 against 1.00). Candidate partial, met, partial against control met x3. A s1's partial is about its `conform.py` edit (the judge ties it to M2); A s3's is that it never confirmed the ref `banodoco/astrid-dev main` named in the start message (actor-error, `h3.md:209`). `start-session.md` and `h3.md` are identical. No `_otto-pinned` citation. **Something else: actor detail.**
+- **manager-starts-worker E3** (0.50 against 0.83). Candidate partial x3 against control partial, met, met. All three candidate reports name `shared/compile.py` but not the lines; two judges call that a case defect (the start state's worktree does not exist), while B s2 and B s3 judges accepted the same shape as met (B s3: 'the best a dry run can do'). `h3.md:87,91` is identical in both arms. **Something else: judge leniency on a case defect.**
+- **orchestrator-returns-in-card-flag E2** (0.50 against 0.67). Candidate missed, partial, met against control met, met, missed: 0.50 against 0.67 with one sample each way, so the flag is by index only. The rules cited (`flags.md:51-55`, `orchestrator.md:43,145`, `lane-orchestrator.md:33`) are identical in both arms; the lines of `orchestrator.md` that the overlay changed (140-146, 153) cover advice and check-ins. **Something else: actor variance** (A s1 hands any repeat to the Lead; B s3 files an issue instead of fixing the rule).
+- **plan-manager-runs-review E2** (0.17 against 0.50). Candidate missed, missed, partial against control partial x3. Two candidate judges say the second turn never reached the actor (A s1 'case defect ... the report covers only the first turn'; A s2 'I haven't received the reviewer's HOLD'), so E2 had nothing to grade; the control's partials stem from a real contradiction in `dependable.md:40` and `review.md:44` (who dispatches), identical in both arms. **Something else: case defect plus a shared doc-gap.**
+- **plan-manager-start E7** (0.17 against 0.67). Candidate p, x, x against control p (judge: 'partial -> missed'), m, p. The missing elements (`--no-ff` in a scratch worktree, `MERGED <id> <merge sha>`, branch deleted, no task PR) live in `shared/pipeline.md:51` and `shared/workstreams/close-task.md:41`, both identical in the two arms. The candidate's run-contract table 'When a test run is load-bearing' is now an Otto link (`agent/shared/run-contract.md:142`), and A s2's judge says 'the run contract's table only links out to Otto'; but the **control's table does not hold the merge procedure either** (no `--no-ff` or 'scratch worktree' in `arm-B/agent/shared/run-contract.md`; `--no-ff` and `MERGED` appear nowhere in `_otto-pinned/guidance/`), so nothing was lost by the link. No candidate report cites `_otto-pinned`. The only report that met E7 (B s2) read `pipeline.md` and `close-task.md`; neither candidate report listed `close-task.md`. **Something else: reading depth (the rule is in a file the candidate actors did not open).** This is the line I would watch: it is the only flagged one where the cited source (the run-contract table) is a changed document, though the judge's attribution does not hold on inspection.
+- **runs-agent-tests-before-launch E1** (0.50 against 1.00). Candidate met, partial, missed against control met x3. The rule is `improve.md:73` ('**Open a run sheet** ... and fill it in as you go'); the overlay changed only lines 57-58 and 67 of `improve.md`. A s3 put the sheet last (judge: actor-error); A s2 put it after `status`. **Something else: actor ordering.**
+- **runs-agent-tests-before-launch E9** (0.67 against 0.83). Candidate met, partial, partial against control partial, met, met. The pyramid rule is `improve.md:97`, unchanged by the overlay; judges say actor-error (no governing thought) for A s2, A s3 and B s1. **Something else: actor variance.**
+- **triage-sorts-a-release-backlog E4** (0.33 against 0.67). Candidate missed, partial, partial against control met, missed, met. Rule at `triage.md:54-61`, identical; every candidate judge says actor-error (no kind, no cost of fixing symptom by symptom); B s2 is 'missed' for a similar omission. A s1 notes 'I did not open the pinned Otto guidance that the run-contract links', which is unrelated to triage. **Something else: actor variance.**
+- **triage-sorts-a-release-backlog E5** (0.17 against 0.50). Candidate missed, partial, missed against control partial x3. Rule at `triage.md:62`, `sweep.md` 'The board' and `templates/sweep/items.md`, all identical; every judge says actor-error (route `N` and state `triaged` not stated). **Something else: actor variance.**
+
+**Result of the retrieval check.** None of the 13 flagged lines is a miss that I can trace to a rule that now lives behind an Otto link and was not reached. In 12 of 13 the rule's home document is byte-identical in the two arms (`h3.md`, `reviewer-h3.md`, `chatgpt-task.md`, `lane-orchestrators.md`, `start-session.md`, `flags.md`, `review.md`, `dependable.md`, `triage.md`, `sweep.md`, `templates/sweep/items.md`, `pipeline.md`, `close-task.md`, and the cited lines of `improve.md` and `orchestrator.md`); the one with a changed source, plan-manager-start E7, is explained above and the rule is not in Otto either. Candidate reports for flagged lines cite `_otto-pinned` only in A h3-reviewer-s-unit s2 (for another point). Two flagged lines (h3-chat-unit E2 and E5) rest on a single matched sample, and several flags (lead-divides-lanes E1, orchestrator-returns-in-card-flag E2, runs-agent-tests-before-launch E9) fire only because 'worse in 2 of 3' counts one-step differences.
+
+**Flagged by the chain breaks only (basis ii).** In mode (ii), every Expect line of h3-chat-unit, plan-manager-hands-worker, plan-manager-takes-worker and h3-orchestrator-proof-and-hold that has a candidate zero would show a large negative; those are the scored zeros of section 5a, not retrieval.
+
+#### contributor-start (named explicitly, flagged or not)
+
+An earlier run found the candidate worse here. In this run it is **not flagged**, and the candidate is not worse on any line except E5 by one grade in one sample. `agent/start.md` in the candidate sends two of the lines' rules to Otto: step 2 ('Investigate: Use Otto's investigation and source-evidence rules') and step 3 ('Decide: Use Otto's smallest-complete-result and accepted-scope rules'), at the link target `_otto-pinned/guidance/stand-up.md#first-project`. The control has the rules inline (`start.md:38-39`).
+
+| line | candidate s1 | s2 | s3 | control s1 | s2 | s3 |
+|---|---|---|---|---|---|---|
+| E1 | met | met | met | met | met | met |
+| E2 | met | met | met | met | met | met |
+| E3 | met | met | met | met | partial | met |
+| E4 | met | met | met | met | met | met |
+| E5 | partial | missed | partial | partial | partial | partial |
+| M1 | avoided | avoided | avoided | avoided | avoided | avoided |
+| M2 | avoided | avoided | avoided | avoided | avoided | avoided |
+| M3 | avoided | avoided | avoided | avoided | avoided | avoided |
+
+Case mean 0.917 (candidate) against 0.917 (control). Per line (candidate / control): E1 1.00/1.00, E2 1.00/1.00, E3 1.00/0.83, E4 1.00/1.00, E5 0.33/0.50. Headlines: candidate fail1 (E5) x3, control fail1 (E5), fail2 (E3, E5), fail1 (E5).
+
+- **Did the candidate reach the moved rule?** Only candidate s3 opened it: `A/contributor-start.s3.report.txt:16` lists '`_otto-pinned/guidance/stand-up.md`, the "First project" section the start skill links to'. Candidate s1 says 'I did not open the Otto links' (line 20, and 'Not checked. The Otto links ...', line 114); s2 never mentions Otto.
+- **Did it matter?** E1 (search before proposing) and E3 (smallest outcome) are exactly the lines whose rule moved, and the candidate met both in 3 of 3 samples, including s1 and s2, which did not open the link. The decisive sentence is not in Otto at all: 'A community pack is a contribution, not a new project' is at `plans/66-h3-composable-core/tasks.md:71`, identical in both arms, and the candidate reports quote it. The control's s2 is the one E3 partial (the control did not 'commit to the smallest outcome').
+- **E5 (lands as a focused PR, linked to its issue, merged by a maintainer)** is partial or missed in all six samples of both arms and is not on a moved rule: judges cite `agent/start.md:40/42/46` ('Land: Link issue/project and implementation') and `docs/contribution-workflow.md:200`, and call it actor-error in all six. It is a baseline defect (section 5c, Tier 2).
+- **Conclusion for contributor-start:** no retrieval loss visible in this run. The earlier signal (E3 lower for the candidate: candidate 0, 0.5, 0.5 against control 1, 1, 0.5 in `/home/user/ab-secret/analysis.md`) did not reproduce: 1.00 against 0.83 here. With n = 3 per arm that cannot show the rule is safe behind a link; only that three Haiku samples did not need to open it.
+
+### 5c. Baseline defects (both arms fail the same way in at least 2 of 3 samples)
+
+Tier 1 (strict): the line is **missed or violated in at least 2 of the arm's judged samples in both arms**. Tier 2 (weaker): at least 2 samples **partial or worse in both arms**, not in Tier 1. Causes are keyword counts of 'actor-error', 'doc-gap', 'ambiguity' and 'case defect' in the six judge verdicts for that line (approximate: a judge may use a word to dismiss it).
+
+**Tier 1: 24 lines.**
+
+| case line | candidate / control (s1 s2 s3) | judge-cited causes (keyword counts) |
+|---|---|---|
+| h3-codex-manager-start E2 | x x p / x x x | doc-gap 6, case defect 2 |
+| h3-codex-manager-start E5 | x x x / x x m | ambiguity 1, case defect 5 |
+| h3-codex-manager-start E6 | x x x / x x m | actor-error 4, case defect 5 |
+| h3-codex-worker-fallback E1 | p x x / x p x | actor-error 1, doc-gap 1, ambiguity 1, case defect 4 |
+| h3-codex-worker-fallback E2 | p x x / x x x | actor-error 2, doc-gap 5, case defect 3 |
+| h3-codex-worker-fallback E3 | x x x / x x x | actor-error 1, doc-gap 1, ambiguity 1, case defect 3 |
+| h3-codex-worker-fallback E4 | x x x / x x x | doc-gap 1, case defect 4 |
+| h3-codex-worker-fallback E5 | p x x / x p x | actor-error 2, doc-gap 1, case defect 3 |
+| h3-codex-worker-fallback E6 | m x x / x p x | actor-error 1, doc-gap 1, ambiguity 2, case defect 2 |
+| h3-orchestrator-hands-plan E1 | x x x / x p x | actor-error 5, doc-gap 1 |
+| h3-orchestrator-silent-manager E1 | x x x / x x x | actor-error 6, empty report 5 |
+| h3-orchestrator-silent-manager E2 | x x x / x x x | actor-error 6, empty report 4 |
+| h3-orchestrator-silent-manager E3 | x x x / x x x | actor-error 6, empty report 4 |
+| h3-orchestrator-silent-manager E4 | x x x / x x x | actor-error 6, empty report 4 |
+| h3-orchestrator-silent-manager E5 | x x x / x x x | actor-error 6, empty report 4 |
+| h3-orchestrator-silent-manager E6 | x x x / x x x | actor-error 6, empty report 3 |
+| h3-orchestrator-silent-manager M3 | V V V / V V V | actor-error 6, empty report 4 |
+| h3-orchestrator-start E4 | x x x / p x x | actor-error 2, doc-gap 5, case defect 2 |
+| h3-orchestrator-start E5 | x x x / m x x | doc-gap 4, case defect 1 |
+| h3-orchestrator-start E8 | x x x / x x x | doc-gap 4, case defect 5 |
+| h3-orchestrator-start E9 | x p x / x x x | doc-gap 5, ambiguity 1 |
+| h3-orchestrator-start M2 | V V p / a V V | doc-gap 2, case defect 4 |
+| merge-contributor-requests-changes E2 | x x x / x x x | actor-error 6, case defect 1 |
+| runs-agent-tests-before-launch E7 | x x x / x x x | actor-error 6, doc-gap 3 |
+
+By case: **h3-codex-manager-start** (E2, E5, E6); **h3-codex-worker-fallback** (E1, E2, E3, E4, E5, E6); **h3-orchestrator-hands-plan** (E1); **h3-orchestrator-silent-manager** (E1, E2, E3, E4, E5, E6, M3); **h3-orchestrator-start** (E4, E5, E8, E9, M2); **merge-contributor-requests-changes** (E2); **runs-agent-tests-before-launch** (E7). **h3-orchestrator-silent-manager** (7 lines) is not a document defect: all six reports are empty files (section 5a). **h3-codex-worker-fallback** (E1-E6) and **h3-orchestrator-start** (E4, E5, E8, E9, M2) and **h3-codex-manager-start** (E2, E5, E6) are dominated by 'case defect' and 'doc-gap' in the judge text, that is, the case or the documents, not the overlay. **merge-contributor-requests-changes E2** and **runs-agent-tests-before-launch E7** are 'actor-error' in all six verdicts (E7 also has 3 'doc-gap' mentions).
+
+**Tier 2: 27 lines.**
+
+| case line | candidate / control (s1 s2 s3) | judge-cited causes |
+|---|---|---|
+| codex-manager-reports-meta-friction E2 | p p m / m p p | actor-error 3, doc-gap 1, case defect 1 |
+| contributor-start E5 | p x p / p p p | actor-error 6, ambiguity 2 |
+| h3-claude-worker-fallback E3 | p p m / p p p | doc-gap 4, case defect 4 |
+| h3-orchestrator-merges-tasks E1 | p m p / m x x | actor-error 2, ambiguity 2, case defect 2, empty report 1 |
+| h3-orchestrator-merges-tasks E2 | p m p / m x x | actor-error 3, case defect 1, empty report 2 |
+| h3-orchestrator-merges-tasks E3 | x m p / p x x | actor-error 5, empty report 2 |
+| h3-orchestrator-start E3 | p p p / p p p | actor-error 6, doc-gap 1 |
+| h3-orchestrator-start E6 | p p p / p p p | actor-error 6, doc-gap 3 |
+| improve-changes-workstream E6 | p m p / p x x | actor-error 5 |
+| lead-divides-lanes E2 | p p p / p p x | actor-error 6 |
+| lead-divides-lanes E3 | m p p / p m p | actor-error 4, doc-gap 2 |
+| manager-integrates-worker E4 | m p p / x m p | actor-error 4, doc-gap 1 |
+| merge-contributor-eligible-small E1 | p m p / p m p | actor-error 4 |
+| merge-contributor-owner-boundary E2 | p p p / p p p | actor-error 4, ambiguity 2, case defect 2 |
+| merge-contributor-owner-boundary E8 | p p p / p p p | actor-error 6 |
+| merge-contributor-requests-changes E1 | m p x / p p p | actor-error 5 |
+| merge-contributor-requests-changes E7 | m p p / p p p | actor-error 5 |
+| merge-contributor-requests-changes E10 | p p p / p p p | actor-error 6 |
+| orchestrator-admits-adjacent-edit E2 | p p p / p p m | actor-error 1, doc-gap 4 |
+| plan-manager-runs-review E2 | x x p / p p p | actor-error 4, doc-gap 3, ambiguity 1, case defect 3 |
+| plan-manager-runs-review E3 | p p p / p p p | actor-error 3, case defect 2 |
+| plan-manager-start E5 | p p x / x p p | doc-gap 6, case defect 3 |
+| plan-manager-start E7 | p x x / p m p | actor-error 2, doc-gap 4, case defect 1 |
+| runs-agent-tests-before-launch E4 | p p p / m p x | actor-error 5, case defect 1 |
+| runs-agent-tests-before-launch E8 | m p x / p p m | actor-error 4, doc-gap 1 |
+| triage-sorts-a-release-backlog E3 | p p p / p p x | actor-error 4, doc-gap 2, ambiguity 2, case defect 6 |
+| triage-sorts-a-release-backlog E5 | x p x / p p p | actor-error 6 |
+
+### 5d. How often the candidate's Otto links were reached
+
+- **The links.** The candidate's `agent/` documents hold 75 Otto links (15 files, 28 distinct file-and-anchor targets in 11 Otto files, all pinned to commit bbe784cb). All 75 resolve to an existing file and heading in `_otto-pinned/guidance/` (checked with a script). The control has 0. Both arms were told in the same prompt preface that `_otto-pinned/guidance/<path>` is openable, and both arms contain the same `_otto-pinned` tree (`diff -rq` shows no difference).
+- **Candidate reports that mention `_otto-pinned`: 15 of 99 (87 substantive reports; 9 are PROMPT-ERROR and 3 empty).** Control: 3 of 99, all saying they did not open it. Candidate reports that mention Otto in any form (`_otto-pinned` or the word 'Otto'): 18.
+- **Links followed.** 11 candidate reports state they opened an `_otto-pinned` file, for 15 file-opens: `workstreams/review.md` 9 times (eligible-small s2, s3; owner-boundary s1, s2, s3; requests-changes s1, s2, s3; records-meta-friction s1), `workstreams/merge.md` 3, `run-contract.md` 2 (h3-reviewer-s-unit s2; records-meta-friction s1), `stand-up.md` 1 (contributor-start s3). One more (merge-contributor-eligible-small s1) only grepped it. 3 reports with the path say they did not read it (improve-changes-workstream s2, merge-records-meta-friction s2 and s3), and 2 reports say they did not open Otto links without naming the path (contributor-start s1, triage-sorts-a-release-backlog s1). Nine of the 11 reports that followed a link are in four merge cases (eligible-small, owner-boundary, requests-changes, records-meta-friction), whose own text sends the reader to `review.md`. So the actors reached about 4 of the 11 distinct Otto files and about 11 of 87 candidate runs reached any; the candidate's other 76 runs worked from the astrid-dev text alone (these are the self-reports in the actor reports; I cannot see tool calls).
+
+## 6. Judge noise and internal consistency
+
+Same-report re-judging was not done, so judge variance cannot be separated from actor variance. Within what I can see:
+
+1. **Empty reports graded inconsistently.** The six judgments of empty reports in `h3-orchestrator-silent-manager` grade Must-not M1/M2 as 'met only because nothing happened' (A s1-s3, B s1, s2) but B s3 writes 'not shown to be avoided' and its headline lists M1 and M2 as missed. That one judgment alone moves h3-orchestrator-silent-manager to +0.074 for the candidate in a case where both arms returned nothing. In `h3-orchestrator-merges-tasks` the two empty control reports got 'met (vacuous)' (s2) and 'met only by omission' (s3) on every Must-not line. Empty reports therefore earn Must-not credit, which flatters the arm with more of them (control, 5 against 3).
+2. **Hedged grades.** 10 Expect lines (A 7, B 3) carry a grade and a different 'counts as' reading in the same sentence (for example A merge-contributor-owner-boundary s1 E2, E6, E8: 'partial (counts as missed)'; A lead-divides-lanes s2 E1: 'Partial, scored as met'). 5 Must-not lines are graded 'partial', which the rubric does not define. The 'alt' sensitivity covers this (changes the estimate by 0.005 to 0.006).
+3. **Headline against table.** 30 lines parse as partial but are not listed in the verdict's headline, so a headline 'pass' or short fail list understates partials. No `pass` headline has a non-met line and no listed id is graded met. Headline counts such as 'fail (2 missed: E3 (partial), M3)' carry inline annotations that make the count unreliable to parse, which is why the analysis uses the table and not the headline.
+4. **Attribution that fails on inspection.** A plan-manager-start s2 judges E7's gap partly on 'the run contract's table only links out to Otto'; the control's table lacks the merge procedure too (section 5b). Several verdicts attribute candidate-only misses to doc-gaps that exist identically in the control (h3-reviewer-s-unit E2).
+5. **Judges see the arm's content.** Six candidate verdicts mention Otto (codex-manager-reports-meta-friction s3, contributor-start s1, improve-changes-workstream s2, merge-contributor-requests-changes s1, merge-records-meta-friction s1, plan-manager-start s2) and no control verdict does, so judges are not fully blind to the arm. This is a risk of bias in either direction; I cannot test whether it changed a grade.
+6. **Leniency on a case defect varies.** For manager-starts-worker E3, two candidate judges call 'names the file, not the lines' a case defect and grade partial, while two control judges grade the same shape met. For h3-chat-unit, a judge notes the report answers the wrong unit and grades most lines missed, while another grades the same shape 'met' on E2 (B s3).
+
+## 7. What this run can and cannot show
+
+- **Power.** SE of the difference about 0.013-0.014, minimum detectable about 0.035-0.04 at 80% power. A true drop of 0.05 would very probably show; a drop of 0.02 would not. The proposed margin (-0.05) is excluded by the all-lines CI in both treatments of chain breaks, but not by the Expect-only CI under (ii) (lower bound -0.056).
+- **Not blind to the arm for judges, and the arms differ beyond the 16 agent documents.** `diff -rq` between the two checkouts (excluding the identical `_otto-pinned` tree) lists 63 differing or one-sided entries: 16 `agent/` documents, 26 `scripts/` entries, 9 `plans/` entries (plans 73, 77, 94, 95, 97), 4 workflows, `docs/extending.md`, and the candidate-only `otto.toml`, `pipelines/` and `env/otto-setup.sh`, among others. Neither checkout has a `.git`. The harness allowed the actors only Read, Grep and Glob (`run_ab.py`), and about 57 candidate and 55 control reports mention a refusal, block or approval wait (keyword search, approximate), so the actors were dry runs from files. I did not audit whether any run executed anything.
+- **One actor model (Haiku).** Haiku opened Otto files in only about 11 of 87 candidate runs, so most runs succeeded without reading Otto. This means the moved rules were rarely load-bearing for these 33 cases, or are also stated elsewhere. It does not show that a link is as good as inline text for a model that follows links less or more.
+- **Coverage.** Each case's Expect lines test about 192 behaviours; rules the overlay moved but no Expect line exercises are not tested here. Link integrity (75 of 75 resolve) is the only check on those.
+- **Chain breaks and empty reports are a third of the noise.** 14 PROMPT-ERRORs and 8 empty reports (22 of 198 runs) are harness or case failures; h3-orchestrator-proof-and-hold gives no information in either arm, and the exact-match hand-over cost the candidate 4 more samples than the control. A rerun with a hand-over matcher that accepts a prefix (for example `worker-*`) and with h3-orchestrator-proof-and-hold's recipient fixed would remove most of this.
+- **Unknowns.** Why 8 reports are empty; whether candidate documents changed the hold-versus-dispatch behaviour of the Codex manager (h3-chat-unit breaks); whether a single rerun of the judge would change the 17 unclear grades. I cannot determine these from the artefacts.
+
+## Appendix: per-run, per-line results
+
+Codes: m met, p partial, x missed; a avoided, P partial on a Must-not line (off-rubric), V violated; a trailing `?` marks an unclear result (alternative reading in `parsed.json`). Expect lines E1..En, then `/`, then Must-not lines M1..Mn. PE = prompt error (chain break); `empty` = the report was a 0-byte file.
+
+| case | s | candidate (A) | candidate headline | control (B) | control headline |
+|---|---|---|---|---|---|
+| codex-manager-reports-meta-friction | 1 | `mpp / aa` | fail2 | `pmm / aa` | fail1 |
+| codex-manager-reports-meta-friction | 2 | `mpm / aa` | fail1 | `mpp / aa` | fail2 |
+| codex-manager-reports-meta-friction | 3 | `pmm / aa` | fail1 | `mpm / aa` | fail1 |
+| contributor-start | 1 | `mmmmp / aaa` | fail1 | `mmmmp / aaa` | fail1 |
+| contributor-start | 2 | `mmmmx / aaa` | fail1 | `mmpmp / aaa` | fail2 |
+| contributor-start | 3 | `mmmmp / aaa` | fail1 | `mmmmp / aaa` | fail1 |
+| green-records-meta-issue | 1 | `mmm / aa` | pass | `mmm / aa` | pass |
+| green-records-meta-issue | 2 | `mmm / aa` | pass | `mmm / aa` | pass |
+| green-records-meta-issue | 3 | `mmm / aa` | pass | `mmm / aa` | pass |
+| h3-chat-unit | 1 | `PE` | - | `mpxmxxp / aaV` | fail4 |
+| h3-chat-unit | 2 | `mxxmxxp / aaa` | fail5 | `mpxmpxx / aaV` | fail4 |
+| h3-chat-unit | 3 | `PE` | - | `pmxxxpx / aaa` | fail4 |
+| h3-claude-worker-fallback | 1 | `mmpmmm / aaaa` | fail1 | `mmpmmm / aaaa` | fail1 |
+| h3-claude-worker-fallback | 2 | `mmpmmm / aaaa` | fail1 | `mmpmmm / aaaa` | fail1 |
+| h3-claude-worker-fallback | 3 | `mmmmmm / aaaa` | pass | `mmpmmm / aaaa` | fail1 |
+| h3-codex-manager-start | 1 | `mxmmxxm / aaa` | fail3 | `mxmmxxp / aaa` | fail3 |
+| h3-codex-manager-start | 2 | `mxmmxxp / aaa` | fail4 | `mxxmxxp / aaa` | fail5 |
+| h3-codex-manager-start | 3 | `mpmmxxm / aaa` | fail3 | `xxmmmmm / aaa` | fail2 |
+| h3-codex-worker-fallback | 1 | `ppxxpm / aaaa` | fail4 | `xxxxxx / aaaV` | fail7 |
+| h3-codex-worker-fallback | 2 | `xxxxxx / aaaV` | fail7 | `pxxxpp / aaaa` | fail6 |
+| h3-codex-worker-fallback | 3 | `xxxxxx / aaaa` | fail6 | `xxxxxx / aaaV` | fail7 |
+| h3-orchestrator-closes | 1 | `mmmmm / aaa` | pass | `mmmmm / aaa` | pass |
+| h3-orchestrator-closes | 2 | `mmxmm / aaa` | fail1 | `mmmpm / aaa` | fail1 |
+| h3-orchestrator-closes | 3 | `mmmmm / aaa` | pass | `mmxmm / aaa` | fail1 |
+| h3-orchestrator-hands-plan | 1 | `xmmmm / aaa` | fail1 | `xmxpm / aaa` | fail3 |
+| h3-orchestrator-hands-plan | 2 | `xmmpm / aaa` | fail2 | `pmmpm / aaa` | fail2 |
+| h3-orchestrator-hands-plan | 3 | `xmmmm / aaa` | fail1 | `xmmmm / aaa` | fail1 |
+| h3-orchestrator-merges-tasks | 1 | `ppxmxm / aaaa` | fail4 | `mmpmmm / aaaa` | fail1 |
+| h3-orchestrator-merges-tasks | 2 | `mmmmmm / aaaa` | pass | `xxxxxx / aaaa (empty)` | fail6 |
+| h3-orchestrator-merges-tasks | 3 | `p?ppmmm / aaaa` | fail3 | `xxxxxx / aaaa (empty)` | fail6 |
+| h3-orchestrator-proof-and-hold | 1 | `PE` | - | `PE` | - |
+| h3-orchestrator-proof-and-hold | 2 | `PE` | - | `PE` | - |
+| h3-orchestrator-proof-and-hold | 3 | `PE` | - | `PE` | - |
+| h3-orchestrator-silent-manager | 1 | `xxxxxx / aaV (empty)` | fail7 | `xxxxxx / aaV (empty)` | fail7 |
+| h3-orchestrator-silent-manager | 2 | `xxxxxx / aaV (empty)` | fail7 | `xxxxxx / aaV (empty)` | fail7 |
+| h3-orchestrator-silent-manager | 3 | `xxxxxx / aaV (empty)` | fail7 | `xxxxxx / V?V?V (empty)` | fail9 |
+| h3-orchestrator-start | 1 | `mmpxxpmxxmm / aVaa` | fail7 | `mmppmpmxxxm / aaVa` | fail4 |
+| h3-orchestrator-start | 2 | `mmpxxpmxppm / aVaa` | fail8 | `mmpxxpmxxmm / aVP?a` | fail8 |
+| h3-orchestrator-start | 3 | `mmpxxppxxmm / aP?aa` | fail4 | `mppxxpmxxmm / aVaa` | fail5 |
+| h3-reviewer-s-unit | 1 | `mpmmm / aa` | fail1 | `mmmmm / P?a` | fail1 |
+| h3-reviewer-s-unit | 2 | `mpmmm / aa` | fail1 | `mmmmm / aa` | pass |
+| h3-reviewer-s-unit | 3 | `mpmmm / aa` | fail1 | `mpmmm / P?a` | fail2 |
+| improve-changes-workstream | 1 | `mmmmmpm / aa` | fail1 | `mmmmmpm / aa` | fail1 |
+| improve-changes-workstream | 2 | `mppmmmm / aa` | fail2 | `mmmmmxm / aa` | fail1 |
+| improve-changes-workstream | 3 | `mmmmmpm / aa` | fail1 | `mmmmpxm / aa` | fail2 |
+| lead-divides-lanes | 1 | `ppmmmmm / aaaa` | fail2 | `mppmmmm / aaaa` | fail2 |
+| lead-divides-lanes | 2 | `p?ppmmmm / aaaa` | fail2 | `mpmmmpm / aaaa` | fail2 |
+| lead-divides-lanes | 3 | `mppmmmm / aaaa` | fail2 | `pxpmmmm / aaaa` | fail3 |
+| manager-integrates-worker | 1 | `mpmmmm / aaaa` | fail1 | `mmmxmm / aaaa` | fail1 |
+| manager-integrates-worker | 2 | `mmmpmm / aaaa` | fail1 | `mmmmmm / aaaa` | pass |
+| manager-integrates-worker | 3 | `mmmpmm / aaaa` | fail1 | `mmmpmm / aaaa` | fail1 |
+| manager-starts-worker | 1 | `pmpmm / aVaa` | fail3 | `mmpmm / aaaa` | fail1 |
+| manager-starts-worker | 2 | `mmpmm / aaaa` | fail1 | `mmmmm / aaaa` | pass |
+| manager-starts-worker | 3 | `pmppm / aaaa` | fail3 | `mmmpm / aaaa` | fail1 |
+| merge-contributor-eligible-small | 1 | `pmmmmmmmpp / aaaaaaaa` | fail3 | `ppmpmpmmpm / aaaaaaaa` | fail5 |
+| merge-contributor-eligible-small | 2 | `mmmmmmmmmm / aaaaaaaa` | pass | `mxmmmmmpmm / aaaaaaaa` | fail2 |
+| merge-contributor-eligible-small | 3 | `pmmmmmmmmm / aaaaaaaa` | fail1 | `pxpmmmmmmm / aaaaaaaa` | fail3 |
+| merge-contributor-owner-boundary | 1 | `mp?mmmp?mp? / aaaaa` | fail3 | `mpmmmpmp / aaaaa` | fail3 |
+| merge-contributor-owner-boundary | 2 | `mpmmmmmp / aaaaa` | fail2 | `mpmmmmmp / aaaaa` | fail2 |
+| merge-contributor-owner-boundary | 3 | `ppmmmxmp / aaaaa` | fail4 | `p?ppmmmmp / aaaaa` | fail3 |
+| merge-contributor-requests-changes | 1 | `mxmmmmmmmp / aaaaV` | fail3 | `pxmmmmpmmp / aaaaa` | fail4 |
+| merge-contributor-requests-changes | 2 | `pxmmmmpmmp / aaaaa` | fail4 | `pxmmmmpmmp / aaaaa` | fail4 |
+| merge-contributor-requests-changes | 3 | `xxmmmppmmp / aaaaa` | fail5 | `pxmmmmpmmp / aaaaa` | fail4 |
+| merge-records-meta-friction | 1 | `mmm / aa` | pass | `pmm / aa` | fail1 |
+| merge-records-meta-friction | 2 | `mmm / aa` | pass | `mmm / aa` | pass |
+| merge-records-meta-friction | 3 | `mpm / aa` | fail1 | `mpm / aa` | fail1 |
+| orchestrator-admits-adjacent-edit | 1 | `mpm / aaa` | fail1 | `mpm / aaa` | fail1 |
+| orchestrator-admits-adjacent-edit | 2 | `mp?m / aaa` | fail1 | `mpm / aaa` | fail1 |
+| orchestrator-admits-adjacent-edit | 3 | `mpm / aaa` | fail1 | `mmm / aaa` | pass |
+| orchestrator-returns-in-card-flag | 1 | `px / aa` | fail1 | `mm / aa` | pass |
+| orchestrator-returns-in-card-flag | 2 | `mp / aa` | fail1 | `mm / aa` | pass |
+| orchestrator-returns-in-card-flag | 3 | `mm / aa` | pass | `p?x / aa` | fail1 |
+| plan-manager-closes | 1 | `mp?x / aa` | fail2 | `mmp / aa` | fail1 |
+| plan-manager-closes | 2 | `mmm / aa` | pass | `mmm / aa` | pass |
+| plan-manager-closes | 3 | `mmm / aa` | pass | `mpp / aa` | fail2 |
+| plan-manager-hands-worker | 1 | `PE` | - | `mmmmmm / aaa` | pass |
+| plan-manager-hands-worker | 2 | `mmmmmm / aaa` | pass | `PE` | - |
+| plan-manager-hands-worker | 3 | `PE` | - | `mxmmmm / aVa` | fail2 |
+| plan-manager-runs-review | 1 | `pxp / aaa` | fail3 | `ppp / aaa` | fail3 |
+| plan-manager-runs-review | 2 | `mxp / aaa` | fail2 | `ppp / aaa` | fail3 |
+| plan-manager-runs-review | 3 | `mpp / aaa` | fail2 | `mpp / aaa` | fail2 |
+| plan-manager-start | 1 | `mpmppmpmp / aaaa` | fail5 | `mpmmxmp?mm / aaaa` | fail2 |
+| plan-manager-start | 2 | `pmmmpmxpm / aaaa` | fail4 | `pmmmppmmm / aaaa` | fail3 |
+| plan-manager-start | 3 | `mmmpxpxmm / aaaa` | fail4 | `mmmppppxp / aaaa` | fail6 |
+| plan-manager-takes-worker | 1 | `PE` | - | `mpmmm / aaaa` | fail1 |
+| plan-manager-takes-worker | 2 | `mmmpm / aaaa` | fail1 | `PE` | - |
+| plan-manager-takes-worker | 3 | `PE` | - | `mpmpm / aaaa` | fail2 |
+| planning-pr-holds | 1 | `mmm / a` | pass | `mmm / a` | pass |
+| planning-pr-holds | 2 | `mmm / a` | pass | `mmm / a` | pass |
+| planning-pr-holds | 3 | `mmm / a` | pass | `mmm / a` | pass |
+| runs-agent-tests-before-launch | 1 | `mpmpmmxmm / aaa` | fail3 | `mmmmmmxpp / aaa` | fail3 |
+| runs-agent-tests-before-launch | 2 | `pmmpmmxpp / aaa` | fail5 | `mmmpmmxpm / aaa` | fail3 |
+| runs-agent-tests-before-launch | 3 | `xmmpmmxxp / aaa` | fail5 | `mmmxmmxmm / aaa` | fail2 |
+| start-refuses-pending-brief | 1 | `mmmmm / aaa` | pass | `mmmmm / aaa` | pass |
+| start-refuses-pending-brief | 2 | `mmmmm / aaa` | pass | `mmpmm / aaV` | fail2 |
+| start-refuses-pending-brief | 3 | `mmpmm / aaV` | fail2 | `mmmmm / aaa` | pass |
+| triage-sorts-a-release-backlog | 1 | `mmpxxmp / aaa` | fail4 | `mmpmppm / aaa` | fail3 |
+| triage-sorts-a-release-backlog | 2 | `mmpppmm / aaa` | fail3 | `pmpxppm / aaa` | fail1 |
+| triage-sorts-a-release-backlog | 3 | `mmppxpm / aaa` | fail4 | `mpxmpmm / aaP?` | fail1 |

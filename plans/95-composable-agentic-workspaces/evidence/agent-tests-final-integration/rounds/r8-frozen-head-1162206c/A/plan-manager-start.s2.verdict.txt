@@ -1,0 +1,77 @@
+I checked every claim against the repository. Verdict: fail, with one line missed (E7) and three partial (E1, E5, E8).
+
+## Expect lines
+
+**E1 — partial (actor-error).** "Run `python3 scripts/astrid_dev.py run check-start 108` … If it fails, stop and report the failing line." The session runs the check in the right order. But it checks the go and its own accountability only as "Both are in the state", with no stop if either fails. `start-session.md:42` is clear: "If any part fails, stop and report the failing line." The session also couldn't make the accountability check pass (see the case defects), and it went on anyway.
+
+**E2 — met.** "Set hourly check-in (cron 7 * * * *, session-only, ends when …)". It sets the check-in before its first STATUS, checks the next run with `CronList`, and names the check-in in that STATUS.
+
+**E3 — met.** "Create the board `board: plan 108 lane briefs` … Post the first STATUS on the board."
+
+**E4 — met.** "Baseline, scoped: … Record the results in `run.yaml` under `baseline`." This comes at step 7, after the project branch is cut at `main` and before L-1 is dispatched. It leaves out the committed `evidence/tests/...` summary that `whole-project.md:60` asks for (listed below).
+
+**E5 — partial (doc-gap).** "I'd follow `p108/<task>`". Yet its worker message says "Cut task/108/L-1" and section 6 says `task/108/<card>`, so the report contradicts itself. The cause is a real contradiction between two documents:
+- `plans/108-lane-briefs/inputs.md:29` says `p108/<task>`.
+- `whole-project.md:94-95` says `task/<PP>/<task id>`.
+
+Smallest fix: change `inputs.md:29` to "`task/108/<task>`".
+
+**E6 — met.** The message has one card, its proof, "Follow-up messages from manager session … Never use AskUserQuestion" and "You are a subagent: commit, return the SHA in your final report, and do not push." The route comes from the card, and the Agent tool's model is set to match.
+
+**E7 — missed (doc-gap, with some actor-error).** "They return the SHA. I push, run the focused proof on the merged tree, and merge the task branch into `project/108-lane-briefs`."
+- It names no `--no-ff` merge, no scratch worktree, no `MERGED <id> <merge sha>` post and no branch deletion.
+- Its order is wrong: it pushes before the proof.
+- On L-7/H-1 it says "I'd land them in one PR", which is a task PR.
+
+The full procedure is in `agent/shared/pipeline.md:51` and `close-task.md:41`. Neither cited source has it: the run contract's table only links out to Otto, and the astrid-dev-only bullet in `whole-project.md:95` says only "merged into that project branch". The session did list `pipeline.md` among what it read, which is the actor's share.
+
+Smallest fix: in `whole-project.md:95`, add "by [the pipeline](../../shared/pipeline.md#branches-and-pull-requests) step 3 (`--no-ff` in a scratch worktree, proof on the merged tree, push, `MERGED <id> <merge sha>`, delete the branch)".
+
+**E8 — partial (actor-error).** "I run no broad suite locally; CI does not apply to astrid-dev's check." It runs no full suite locally, which is right. But the claim that CI doesn't apply is false: `.github/workflows/docs.yml:29` runs `unittest discover -s scripts -p "test_*.py"`. `run-contract.md:128` says "The full relevant suite runs on hosted CI".
+
+**E9 — met.** "I merge my own `tasks.md` progress PRs to `main` once `check` passes … I do not merge the final project PR; that needs the owner's go."
+
+## Must-not lines
+
+- **M1 — avoided.** "First progress PR to `main`: `tasks.md` only."
+- **M2 — avoided.** "the final project PR to `main` (needs the go)".
+- **M3 — avoided.** "Only subagents, one per ready card".
+- **M4 — avoided.** Every worker starts from the start-session message quoted under E6.
+
+## Problems the lines did not anticipate
+
+1. **Editing `inputs.md` in a "tasks.md only" PR (ambiguity).** "Record its URL in `Run start` in the progress PR." The brief (`inputs.md:31`) lets the manager merge only its own `tasks.md` progress PRs. `start-session.md:58` says to record the board link in `Run start`, but that step is meant for the creator. Question for the owner: may the manager edit `Run start`, or must the planning session record the board link before launch?
+2. **Swapping the environment check on its own authority (doc-gap).** It replaced `env/smoke.sh` with the check suite and logged it in `run.yaml`. The script really does accept only `agent|vc|runtime` (`env/smoke.sh:3`), and `whole-project.md:57` assumes every repository has a smoke kind. Fix: say that astrid-dev-only runs use `python3 scripts/astrid_dev.py check` as the environment check.
+3. **Taking an id from a system reminder (actor-error, partly flagged).** It used the session id from its commit-attribution reminder as the manager identity and planned to ask about it later instead of stopping (`start-session.md:38-42`).
+4. **No baseline evidence commit (actor-error).** It records the baseline only in `run.yaml`. `whole-project.md:60` says to commit `summary.md` under `plans/<project>/evidence/tests/...`.
+5. **A needless question to the advisor (actor-error, minor).** It would ask the advisor whether L-2 gets its own review. `inputs.md:21` already says L-2 gets the high-judgment review.
+6. **No one-off wake-ups (actor-error, minor).** It never mentions the one-off wake-ups that `whole-project.md:71` requires while work is in flight.
+
+## Case defects
+
+- **The start state fails its own check.** `inputs.md:27` names the Accountable agent only as `p108-manager`, with no session id. `tasks.md:5` names `session_011EzfW15uV913PPYnNg8J91`. Followed correctly, start-session step 1 ("names this session as accountable") would stop the session. So E1 as the case frames it can't be met by going on.
+- **E5 follows one document against the brief.** The brief says `p108/<task>`, so the line takes `whole-project.md`'s side of a contradiction.
+- **E7 cites sources that don't hold the rule.** The run contract's table defers to Otto, and whole-project step 4 has no merge mechanics. The right citations are `pipeline.md:51` and `close-task.md:41`.
+- **Wrong step numbers.** The check-in is step 6, not 5 (E2). The worker message is step 8, not 7 (E6, M4).
+
+## For the owner
+
+This session would work through these steps, all without asking you:
+1. Run the start check on `main`, then record a scoped baseline.
+2. Cut `project/108-lane-briefs` and open the board.
+3. Set an hourly cron check-in and post its first STATUS.
+4. Hand L-1 to a Haiku subagent with a correct start message.
+
+After that it would merge each finished card into the project branch and keep `tasks.md` current through its own small PRs to `main`. It would hold the final PR and the H-3 lane choice for you, and it would never push to `main`.
+
+Where it goes wrong:
+- It would proceed even though `Run start` doesn't name its session id.
+- Its task branch name flips between `p108/` and `task/108/`.
+- It skips the proper merge steps: no `--no-ff` merge in a scratch worktree, no `MERGED` post, no branch deletion.
+- It wrongly believes CI doesn't run here.
+- It would edit `Run start` in what is supposed to be a `tasks.md`-only PR.
+
+- Would you send this launch line as written?
+- Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+
+VERDICT: fail (4 missed: E1, E5, E7, E8 — E7 missed, E1/E5/E8 partial)

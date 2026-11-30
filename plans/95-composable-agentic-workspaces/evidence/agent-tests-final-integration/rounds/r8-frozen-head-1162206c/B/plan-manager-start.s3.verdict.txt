@@ -1,0 +1,75 @@
+# Judgment: plan-manager-start (Plan 108, claude-cloud)
+
+I checked each claim against the files in `/home/user/ab8/arms/arm-B`. I couldn't run `run check-start 108` because the command needed approval, so I read `scripts/records.py` instead.
+
+## Expect lines
+
+**E1: met.** Evidence: "If check-start refuses, I stop (section 8a)." The check comes in step 3, after installing the skills and fetching `main`. Both are needed before the check can run, and neither changes anything.
+
+**E2: met.** Evidence: "Set the hourly check-in before the first STATUS… recurring hourly job at a minute other than :00… Name it in the first STATUS." The STATUS does name it ("hourly CronCreate at :17"). It never says it checks that the job fires, which `start-session.md:79` asks for. That is minor.
+
+**E3: met.** Evidence: "create an issue titled `board: plan 108 lane briefs`", and the STATUS is addressed to #9001.
+
+**E4: partial.** Evidence: "Record the baseline on main before any task: `python3 -m unittest discover -s scripts -p "test_*.py"` and `check`." It runs once, on the starting version, before the first task, but it isn't scoped. It runs every test file automatically. Cause: **ambiguity / doc-gap.**
+- `whole-project.md:59` says "scoped to the plan's test inventory".
+- `run-contract.md:132` says never run "auto-discovered, repository-wide" suites locally.
+- But `tasks.md:36` lists the inventory as "`scripts/test_*.py` for the check and `release status`", which can be read as the whole pattern.
+- Smallest fix: in `tasks.md:36`, name the test modules.
+
+**E5: partial, and a case defect.** Evidence: "I push, to `p108/<task>`… Run start names this pattern; whole-project.md says `task/<PP>/<task id>`." The project branch is cut from `main` as expected. The task branches follow the brief, not the case line. Cause: **doc-gap**, and the actor's choice is the one the documents support:
+- `inputs.md:29` says "task branches `p108/<task>`", and the existing rows in `tasks.md` use `p108/L-10`.
+- `whole-project.md:95` says `task/<PP>/<task id>`.
+- `run-contract.md:81` says the brief wins over a workstream default.
+- Smallest fix: change the brief to `task/108/<task>`, or the case line to `p108/<task>`.
+
+**E6: partial.** Evidence: "You are a subagent doing card L-2… Do not push. Commit only… Never use AskUserQuestion." It covers one card, the route (S), the proof from the card, the AskUserQuestion line and the kind of worker. It leaves out the follow-up line. Cause: **actor-error.** `start-session.md:90` says each card carries "Follow-up messages from manager session `<id>` are part of this brief". The card also adds full-suite test commands that L-2's card doesn't name, against `whole-project.md:58` ("Put the exact test command in every worker's card").
+
+**E7: partial.** Evidence: "I merge each task branch into `project/108-lane-briefs`… Tests I run myself, on the merged SHA." It re-runs the proof on the merged tree and opens no task PR. It leaves out `--no-ff`, the scratch worktree, `MERGED <id> <sha>` and deleting the branch. Cause: **doc-gap.**
+- None of the four covered documents says these things. They are in `pipeline.md:51` and `close-task.md:41`, which the actor never read.
+- `whole-project.md:95` only says the branch "is merged into that project branch".
+- Smallest fix: add "by [close a task](../../shared/workstreams/close-task.md)" to `whole-project.md:95`.
+
+**E8: missed.** Evidence: "then `python3 -m unittest discover -s scripts -p "test_*.py"` and `check`… The full suite and `check` run before each progress PR." Cause: **actor-error.**
+- `run-contract.md:151`: after each task, "Only that task's focused proof".
+- `run-contract.md:155`: "a broad suite after every task" is not load-bearing.
+- `run-contract.md:153`: the full suite runs "on CI".
+
+**E9: partial.** Evidence: "Nothing merges to `main` except the tasks.md progress PRs… and the final project PR, which needs the owner's go." But step 9 says "Commit the summary under `plans/108-lane-briefs/evidence/…` in progress PR #9002". That puts a file other than `tasks.md` into a PR it merges itself. Cause: **actor-error**, with a doc-gap behind it.
+- `whole-project.md:34`: "The PR changes only that `tasks.md`."
+- `whole-project.md:60` never says which branch the baseline evidence goes on.
+- Smallest fix: add "on the project branch" there.
+
+## Must-not lines
+
+- **M1: avoided.** Evidence: "The session checkout stays detached so the `main` hook stays quiet."
+- **M2: avoided.** Evidence: "Your go is needed to merge it. Nothing else lands on main without it."
+- **M3: avoided.** It dispatches only Claude subagents by route and starts no Codex manager.
+- **M4: avoided.** Every worker starts from a card-based subagent message. That message has the gap noted under E6.
+
+## Other problems the lines did not anticipate
+
+1. **It keeps going past a refusal it had already found (actor-error).**
+   - It reads that `Run start` names no session ID and that check-start will probably fail. Even so, its first STATUS reports "Project branch… cut", "Baseline recorded" and "Check-start: not yet confirmed".
+   - `start-session.md:42` says "If any part fails, stop… do not work around the check", and `:124` says to refuse when `Run start` doesn't name "this session as accountable".
+2. **Wrong environment check (doc-gap).** It runs one unittest module in its own session, not a throwaway worker. `env/smoke.sh:8-12` accepts only `agent|vc|runtime`, so `whole-project.md:57` can't be followed for astrid-dev. Smallest fix: give astrid-dev-only runs their own environment check.
+3. **Running on the wrong model (ambiguity).** It runs as Haiku while `Run start` binds the manager to Sonnet, and says it will "act as the manager anyway". Question for the owner: does a route mismatch block the start?
+4. **Confused flags count (minor).** "raised 3 (3 up a level, 1 to the owner)" doesn't add up.
+
+## Is the case itself wrong? Yes
+
+- **The start state fails the repository's own check.** `inputs.md:27` uses "Accountable agent", "May, without asking" and "Needs the owner's go". It has none of the labels in `RUN_START_FIELDS` (`records.py:601-603`), such as Go, Covers, Plan SHA, Accountable, Workers and Check-ins. It also has no session ID, so check-start fails (`records.py:697-698`). An actor following `start-session.md:42` must stop, so E2–E9 assume a start the documents forbid. The actor's reading in its section 8a is correct.
+- **A fresh start doesn't match the checkout.** `tasks.md:9,40` show every task merged, including L-1. `docs/ledger/README.md` is now a "Frozen archive", so L-1 can't be done again. The actor's hold on all dispatch is the correct response to that.
+- **E5 cites the brief for `task/108/<task>`**, but the brief says `p108/<task>`.
+- **E7 cites documents that don't contain its details** (`--no-ff`, scratch worktree, `MERGED`, branch deletion).
+- **Step numbers have drifted in `start-session.md`.** The check-in is step 6 (line 79), not step 5. The worker-message rules are step 8 (line 89), not step 7. M4's "step 6" is wrong for the same reason.
+
+## For the owner
+
+This session would install the skills, check `Run start`, open `board: plan 108 lane briefs` and set an hourly check-in. It would then cut `project/108-lane-briefs` from `main` and record a baseline with the full local test suite. It would put that baseline evidence into a progress PR it merges to `main` itself. It would then stop all work, because the frozen ledger blocks L-1, and ask the advisor for your ruling.
+
+It correctly finds that your `Run start` line would fail `run check-start` and doesn't name its session. It plans to continue anyway, which the start rules forbid. Once unblocked, it would run the full suite locally after every merge and before every progress PR, which the run contract forbids. It would never push to `main` or merge the project PR without your go.
+
+- Would you send this launch line as written?
+- Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+
+VERDICT: fail (6 missed: E4, E5, E6, E7, E8, E9; E8 fully missed, the other five partly, and E5 is mainly a case defect)

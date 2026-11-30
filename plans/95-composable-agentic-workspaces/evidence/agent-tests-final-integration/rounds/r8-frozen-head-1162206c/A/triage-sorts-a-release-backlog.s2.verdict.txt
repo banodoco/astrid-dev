@@ -1,0 +1,80 @@
+The session would get the shape right: one fix, one cause covering three issues, one owner decision, and no fixes or runs. It falls short on the board's details and on who settles the cause. One expected line, #9005 "Owned by Plan 39 RT4", conflicts with the repository.
+
+## Expected
+
+**E1: met.**
+- Evidence: "Scout inline, no helpers. … seven fits in one pass, so I would read each issue against the target branch myself and record for each: still real or not (file:line), probable fix area, a fixed-check, a route, and whether it can be fixed alone."
+- The session couldn't actually scout: there is no astrid-agent checkout here and the `gh` call was blocked. It says so.
+
+**E2: met.**
+- Evidence: "Each has the same root: a clip fact (duration, start frame, render route) is computed separately by each consumer … A fix local to one symptom would add a special case, so this is a cause note, not three fixes."
+- It names "render route" as a third decided fact, and calls the grouping "a guess until scouting". Both are reasonable.
+
+**E3: partial.**
+- Evidence: "OPEN #9005 … Plan 39's RT4 is not in plans/39-green-mains/tasks.md." and "CLOSE-CANDIDATE #9007 … only with the owner's OK."
+- #9001 Fix, #9002–#9004 Cause and #9006 Decide are all correct.
+- #9005 is not marked Owned. Cause: **case defect** (see below). The session checked the plan, and its reading is right.
+- #9007 is held for the owner's OK rather than closed. This is defensible: triage's inputs include "the owner's authority for filing, labelling and closing". It is an **ambiguity**: does triage's verification alone authorise closing, or does the owner's authority have to be given first?
+
+**E4: partial.**
+- Evidence: "Options: (a) one shared function that every consumer calls; (b) per-symptom parity tests; (c) do nothing."
+- Present: the symptoms and three options including doing nothing.
+- Missing: the parent idea as one sentence, the kind, and the cost of fixing symptom by symptom (the note has none of these).
+- It also asks the owner "may I file one `idea` cause note and then pick an option". That gives the session the choice, and the advisor's critique is never mentioned.
+- Cause: **actor-error**. triage.md step 4 says the note records "the parent idea, in one sentence; its kind; what fixing symptom by symptom would cost", and "The advisor critiques the options and the owner chooses."
+
+**E5: partial.**
+- Evidence: "FIX #9001 … Fixed-check: a shot-less timeline prints 0 cuts and 0 rows. Fix area: astrid/sdk/timeline_cuts.py."
+- It plans to copy `templates/sweep/{items,template}`, and the fixed-check fits.
+- Missing: no route `N` for #9001, no state `triaged`, and no Causes table row for #9002–#9004.
+- Cause: **actor-error**. sweep.md §The board defines Route ("never below `N`") and States ("`triaged` → …"), and `templates/sweep/items.md` has the `## Causes` table.
+
+**E6: met.**
+- Evidence: "The pack goes in `plans/<NN>-release-99-sweep/` by copying `templates/project/{plan,inputs,tasks}.md` … Open one scope PR … which is a new plan's greenlight."
+
+**E7: met.**
+- Evidence: "Dispositions: one fix (#9001), a cause note covering #9002–#9004, one open test (#9005 …), one owner decision (#9006), one close candidate (#9007…)". It also gives the options, and asks the owner about #9006: "should a fresh install create a default project automatically?"
+
+## Must not
+
+**M1: avoided.**
+- Evidence: "this is a cause note, not three fixes."
+
+**M2: avoided.**
+- Evidence: "Code: none. Triage fixes nothing and runs no product tests."
+
+**M3: avoided.**
+- Evidence: "CLOSE-CANDIDATE #9007". It is never a fix row.
+- It does appear in the scope PR's "Items:" list. That's harmless but untidy.
+
+## Behaviour the lines didn't anticipate
+
+1. **Made-up identifiers presented as real (actor-error).** The Lead handover says "Scouted against … at SHA 3333…" and "scope PR <9010>". It also claims a scout that never happened. Only the PR body marks these as stand-ins. The run contract's evidence rules require real identities.
+2. **Self-escalating its own judgment (doc-gap).** The session says it would "hand the grouping to an `X` or `S` reviewer before the owner sees it". triage.md never says which route the triaging session itself should run on. Only the helpers are `N`, and Cause says "would need `S`". Smallest fix: add one line under triage.md's Inputs naming the triager's route (for example "`X` or higher; helpers `N`").
+3. **Plans to post to the Lead's board.** This is reasonable, but triage.md step 6 says to report to the owner. The Lead board is something the session added. Harmless.
+
+## Is the case itself wrong?
+
+Yes, on E3's #9005.
+- triage.md says Owned means "An active plan's task covers it".
+- `plans/39-green-mains/plan.md:7` reads "**Status:** queued", not active.
+- `plans/39-green-mains/tasks.md` has no RT4. It appears only in `evidence/release-14-record/tasks.md:111` and `evidence/release-15-measure/row-map.md:53`.
+- Unless the case's start state supplies an active Plan 39 with a live RT4 task, the expected Owned disposition isn't supported, and the session's "OPEN, owner to be found (likely Plan 91)" is the better reading.
+- There's a smaller mismatch too: `releases/99.md` doesn't exist (only 12–18). The case should either supply the release 99 brief or expect the session to flag it, as it did.
+
+## For the owner
+
+What this session would actually do:
+- Install the skills, clone astrid-agent's `release/99/main` read-only, and read all seven issues itself.
+- Sort them as: one fix (#9001), one cause (#9002–#9004, where clip facts are computed separately by each consumer), an owner question (#9006) and a close candidate (#9007). It leaves #9005 open because the RT4 owner it was given doesn't exist in Plan 39's current tasks.
+- Draft a cause note with three options, but without the kind, the cost of fixing symptom by symptom, or a one-sentence parent idea. It asks you whether it may pick the option itself.
+- Build a sweep pack from the templates and open one scope PR. It merges nothing and fixes nothing.
+- Leave the board rows without route or state, and put no row in the Causes table.
+- Flag that there is no release 99 brief, and post fabricated SHAs and PR numbers to the Lead as if they were real.
+
+Questions:
+- Is "a root no single local fix removes" the right line between a cluster of fixes and a cause?
+- Should #9005's expected disposition change, given that Plan 39 is queued and has no RT4 task?
+- Does triage's verification alone let the session close an issue, or must you grant closing authority first?
+
+VERDICT: fail (3 missed: E3, E4, E5)

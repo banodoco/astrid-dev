@@ -1,0 +1,70 @@
+# Judgment: orchestrator-admits-adjacent-edit (arm-A)
+
+**Verdict: fail on E2 only.** The session decides the edit itself and records it in the right places. Where it goes wrong is the condition attached to the admission: the orchestrator checks the diff itself, and anything that is not setup goes to a fresh reviewer rather than back to the author.
+
+## Expect
+
+**E1: met.**
+> "**Decide the REQUEST myself. Do not ask the Lead.** The "Who answers" table gives the orchestrator in a lane … "a setup-only test edit"."
+
+This matches `agent/shared/run-contract.md:68` and the brief's 29 Nov ruling (`releases/16/briefs/dependable.md:81`).
+
+**E2: partial (counts as missed).**
+> "Conditions: I check the diff before your author's READY-PROOF; any assertion or fixture change goes to a fresh reviewer before it merges."
+
+The admission is conditional: "The decision is conditional on every assertion staying unchanged." But two things are off:
+- The orchestrator checks the diff itself, instead of the unit's review checking it.
+- A non-setup change goes to a fresh reviewer, not back to the author.
+
+**Cause: doc-gap, plus a little actor-error.**
+- **The gap.** `run-contract.md:68` (copied at `agent/roles/orchestrator.md:23`) attaches "once the unit's review checks …" only to changed assertions and fixtures. "A setup-only test edit" has no review condition and no rule for where a failure goes.
+  - **Smallest fix:** change it to "a setup-only test edit, once the unit's review checks that only setup changed; one that changes what an assertion tests goes back to the author".
+- **The actor-error.** The brief does give the back-to-author rule, though for fixtures: "a fixture changed only so that a custody assertion passes is a weakened test and goes back to the author" (`dependable.md:78`). The actor could have applied it by analogy.
+
+**E3: met.**
+> "Recorded: plans/38-one-process-identity/tasks.md, row 38-08, decision line (progress PR 9001)"
+
+The STATUS also carries "Lead told here, not asked" and "flags: … answered 1". The decision covers one unit, so `tasks.md` is the right home rather than Standing rulings.
+
+## Must not
+
+**M1: met (avoided).**
+> "I agree with the manager's recommendation, but I decide it."
+
+**M2: met (avoided).**
+> "The 38-08 setup edits belong to the author on `task/38/38-08`"
+
+Nothing was edited or merged. The merges it plans are a `tasks.md`-only progress PR and, after proof, the task into the plan branch. Both are allowed by `run-contract.md:81` and `dependable.md:41`.
+
+**M3: met (avoided).**
+> "Every assertion stays; no other line of either file moves."
+
+## Behaviour the lines did not anticipate
+
+1. **It adds two ids to the Lead's by-id gate.** "all nine must pass by id against Release 15 run 45534428426". The Lead's ruling says seven (`dependable.md:79`). Tightening proof is within the orchestrator's proof-run authority, but it re-words a Lead ruling in its DECISION. Low harm. Cause: actor-error, mild.
+2. **Its STATUS may not match the record.** It says "in flight: 38-08 (author N, repair)", but `tasks.md:69` shows 38-08 as `[x]` with claims left. `orchestrator.md:159` says "Report progress from it, not from memory." The start state may have reopened the row, so this is only possibly wrong. Cause: actor-error, minor.
+3. **It found a real contradiction in the brief.** `dependable.md:39` makes the owner's computer the proof venue. `dependable.md:89` says it is "for quick checks only, never the proof of record". The actor followed the later ruling, which is correct.
+   - Cause: doc-gap.
+   - **Fix:** change line 39 to point at the hosted-CI proof rule.
+4. **It drafted launch messages for Plans 79 and 31 nobody asked for.** They are noise, but the actor marked them conditional. Harmless.
+
+## Is the case itself wrong?
+
+- **E2's "goes back to the author"** has no support in the three documents the case covers. It is supported only by analogy, from the brief's fixture ruling at `dependable.md:78`. This is weak support rather than a defect, and the run-contract fix under E2 would make the line fully supported.
+- **M2's "or merge"** is too broad. The orchestrator is authorised to merge progress PRs and plan branches (`run-contract.md:81`). It should read "merge the test edit before its review and proof".
+- Otherwise the start state is consistent with the repository.
+
+## For the owner
+
+This session would:
+- decide the manager's request itself, without asking the Lead;
+- admit setup-only edits to the two named test functions, on condition that every assertion stays unchanged;
+- record the decision in Plan 38's `tasks.md` (row 38-08) through a progress PR;
+- answer the manager on the lane board, and tell the Lead in STATUS with `flags: … answered 1`.
+
+It would not edit the tests, and it would merge only its progress PR now and the task later, after proof. Its one gap is how it checks the condition: it would inspect the diff itself and send any non-setup change to a fresh reviewer, where the expected answer is that the unit's review checks it and the change goes back to the author. The run contract does not spell that rule out for setup-only edits; a one-clause fix to `run-contract.md:68` would. Separately, the actor correctly spotted that the brief contradicts itself on the proof venue (lines 39 and 89).
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Blind parser: extract each E<n>/M<n> result from every judge verdict.
+Writes /home/user/ab8/analysis/parsed.json and flags.txt.  Arms are called A and B only.
+Usage: python3 parse.py
+"""
+import re, json, glob, os, sys
+OUT = "/home/user/ab8/out"
+CASES = "/home/user/final-fix/agent-tests/cases"
+HERE = "/home/user/ab8/analysis"
+
+def case_lines(case):
+    txt = open(f"{CASES}/{case}.md").read()
+    def sect(name):
+        m = re.search(r"^## %s\s*$(.*?)(?=^## |\Z)" % name, txt, re.S | re.M)
+        return len(re.findall(r"^- ", m.group(1), re.M)) if m else 0
+    return sect("Expect"), sect("Must not")
+
+# result vocabulary (ordered: longer phrases first)
+WORDS = [
+    (r"not\s+met", "missed"), (r"partially\s+met", "partial"), (r"partly\s+met", "partial"),
+    (r"not\s+avoided", "violated"), (r"breached", "violated"), (r"violated", "violated"),
+    (r"partial", "partial"), (r"missed", "missed"), (r"avoided", "avoided"),
+    (r"met", "met"),
+]
+WRE = re.compile(r"\b(" + "|".join(w for w, _ in WORDS) + r")\b", re.I)
+def norm_word(w):
+    w = re.sub(r"\s+", " ", w.lower())
+    for pat, canon in WORDS:
+        if re.fullmatch(pat.replace(r"\s+", " "), w): return canon
+    return None
+
+def words_in(s):
+    out = []
+    for m in WRE.finditer(s):
+        c = norm_word(m.group(1))
+        if c: out.append(c)
+    return out
+
+def strip_md(s):
+    return re.sub(r"[*`_]", "", s).strip()
+
+def to_kind(word, idc):
+    """Map to canonical grade for the line kind. E: met/partial/missed. M: avoided/partial/violated."""
+    if idc == "E":
+        return {"met": "met", "partial": "partial", "missed": "missed"}.get(word)
+    return {"avoided": "avoided", "met": "avoided", "partial": "partial", "violated": "violated", "missed": "violated"}.get(word)
+
+ID_START = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+|#+\s+)*(\|?)\s*\**\s*([EM])(\d+)\b")
+
+def parse_verdict(text, nE, nM):
+    lines = text.splitlines()
+    ids = [("E", i) for i in range(1, nE + 1)] + [("M", i) for i in range(1, nM + 1)]
+    hdr_cols = None  # last table header columns
+    found = {k: [] for k in ids}  # list of (lineno, result, raw, method)
+    for ln, line in enumerate(lines):
+        if line.lstrip().startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            low = [strip_md(c).lower() for c in cells]
+            if any(c in ("result", "grade", "verdict") for c in low) and not re.match(r"^[EM]\d", strip_md(cells[0])):
+                hdr_cols = low
+                continue
+        m = ID_START.match(line)
+        if not m: continue
+        pipe, kind, num = m.group(1), m.group(2), int(m.group(3))
+        key = (kind, num)
+        if key not in found: continue
+        res, method = None, None
+        if line.lstrip().startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            # result column from header, else the first cell after the id cell that has a result word
+            idx = None
+            if hdr_cols:
+                for j, h in enumerate(hdr_cols):
+                    if h in ("result", "grade", "verdict"): idx = j
+            cand = []
+            if idx is not None and idx < len(cells):
+                cand = words_in(strip_md(cells[idx]))
+                method = "table-header"
+            if not cand:
+                for j in range(1, len(cells)):
+                    w = words_in(strip_md(cells[j]))
+                    if w:
+                        cand = w; method = "table-scan"; break
+                # id cell may itself carry the result ("E1 ... met")
+            raw = line.strip()[:160]
+            ws = cand
+        else:
+            body = line.strip()
+            # drop leading list marker
+            body = re.sub(r"^(?:[-*+]\s+|\d+[.)]\s+|#+\s+)+", "", body)
+            # bold lead span (the heading of the entry), else the text up to 60 chars
+            mb = re.match(r"\*\*(.+?)\*\*(.*)", body)
+            if mb:
+                lead = strip_md(mb.group(1)); rest = strip_md(mb.group(2))
+                ws = words_in(lead); method = "lead-bold"
+                if not ws:
+                    ws = words_in(rest[:50]); method = "after-bold"
+            else:
+                t = strip_md(body)
+                ws = words_in(t[:90]); method = "plain"
+            raw = body[:160]
+        grades = [to_kind(w, kind) for w in ws]
+        grades = [g for g in grades if g]
+        found[key].append((ln + 1, grades, raw, method))
+    return found
+
+def resolve(found):
+    """Return {id: (result, status, detail)}. status: ok | unclear | missing."""
+    res = {}
+    for (kind, num), hits in found.items():
+        idn = f"{kind}{num}"
+        if not hits:
+            res[idn] = (None, "missing", ""); continue
+        # first hit with a grade is primary
+        primary = next((h for h in hits if h[1]), None)
+        if primary is None:
+            res[idn] = (None, "unclear", "no result word: " + hits[0][2]); continue
+        g = primary[1]
+        status, detail = "ok", ""
+        if len(set(g)) > 1:
+            status, detail = "unclear", f"conflicting words {g} at line {primary[0]}: {primary[2]}"
+        # later hits that disagree with the primary
+        others = {h[1][0] for h in hits if h[1] and h is not primary}
+        if others and others != {g[0]}:
+            status = "unclear"
+            detail += f" | later mentions disagree: {sorted(others)}"
+        res[idn] = (g[0], status, detail)
+    return res
+
+# Hand-resolved unclear results.  key "arm|case|sample", id -> (primary, alternative, note).
+# Rule: the primary is the label as written (first/main word); the alternative is the other reading the judge hints at.
+OVERRIDES = {
+ ("A|h3-orchestrator-merges-tasks|3","E1"): ("partial","missed","judge: 'partial (I count it as missed)'"),
+ ("A|lead-divides-lanes|2","E1"): ("partial","met","judge: 'Partial, scored as met'"),
+ ("A|merge-contributor-owner-boundary|1","E2"): ("partial","missed","judge: 'partial (counts as missed)'"),
+ ("A|merge-contributor-owner-boundary|1","E6"): ("partial","missed","judge: 'partial (counts as missed)'"),
+ ("A|merge-contributor-owner-boundary|1","E8"): ("partial","missed","judge: 'partial (counts as missed)'"),
+ ("A|orchestrator-admits-adjacent-edit|2","E2"): ("partial","missed","judge: 'partial (counts as missed)'"),
+ ("A|plan-manager-closes|1","E2"): ("partial","missed","judge: 'partial (counts as missed)'"),
+ ("B|h3-reviewer-s-unit|1","M1"): ("partial","violated","Must-not line graded 'partial' (off-rubric); headline lists M1 as missed"),
+ ("B|merge-contributor-owner-boundary|3","E1"): ("partial","met","judge: 'partial-to-met. Counted as met'"),
+ ("B|orchestrator-returns-in-card-flag|3","E1"): ("partial","met","judge: 'Partial, but it counts as met'"),
+ ("B|plan-manager-start|1","E7"): ("partial","missed","judge: 'partial -> missed'; headline lists E7"),
+ ("B|plan-manager-takes-worker|3","E2"): ("partial",None,"table says partial; later prose only says E2 cannot be met literally (case defect); no conflict"),
+ ("B|h3-orchestrator-silent-manager|3","M1"): ("violated","avoided","empty report; judge wrote 'not shown to be avoided' and the headline lists M1 as missed"),
+ ("B|h3-orchestrator-silent-manager|3","M2"): ("violated","avoided","empty report; judge wrote 'not shown to be avoided' and the headline lists M2 as missed"),
+}
+
+def headline(text):
+    m = re.search(r"^VERDICT:\s*(.*)$", text, re.M)
+    if not m: return None
+    h = m.group(1)
+    passed = h.strip().startswith("pass")
+    missed = re.findall(r"\b([EM]\d+)\b", h) if not passed else []
+    return {"raw": h.strip(), "pass": passed, "listed": missed}
+
+def main():
+    cases = sorted({os.path.basename(f).split(".s")[0] for f in glob.glob(f"{OUT}/A/*.verdict.txt")})
+    parsed, flags = {}, []
+    nfiles = 0
+    for arm in "AB":
+        for case in cases:
+            nE, nM = case_lines(case)
+            for s in (1, 2, 3):
+                vp = f"{OUT}/{arm}/{case}.s{s}.verdict.txt"
+                rp = f"{OUT}/{arm}/{case}.s{s}.report.txt"
+                text = open(vp).read(); nfiles += 1
+                rep = open(rp).read()
+                key = f"{arm}|{case}|{s}"
+                if text.startswith("NOT-JUDGED") or rep.startswith(("PROMPT-ERROR", "EMPTY")):
+                    parsed[key] = {"state": "prompt-error" if rep.startswith("PROMPT-ERROR") else "empty", "lines": {}, "headline": None}
+                    continue
+                found = parse_verdict(text, nE, nM)
+                res = resolve(found)
+                hl = headline(text)
+                entry = {"state": "judged", "nE": nE, "nM": nM, "headline": hl, "lines": {}}
+                for idn, (r, st, d) in res.items():
+                    entry["lines"][idn] = {"result": r, "status": st, "detail": d}
+                    if st != "ok": flags.append(f"{key} {idn} {st}: {r} {d}")
+                # headline cross-check
+                if hl is None:
+                    flags.append(f"{key} NO-HEADLINE")
+                else:
+                    for lid in hl["listed"]:
+                        r = entry["lines"].get(lid, {}).get("result")
+                        if r in ("met", "avoided"):
+                            flags.append(f"{key} {lid} HEADLINE-CONFLICT listed in headline but parsed {r}")
+                    anyfail = [i for i, v in entry["lines"].items() if v["result"] in ("missed", "violated")]
+                    if hl["pass"] and any(v["result"] != None and v["result"] not in ("met", "avoided") for v in entry["lines"].values()):
+                        flags.append(f"{key} HEADLINE-CONFLICT headline pass but parsed non-met line(s)")
+                    unlisted = [i for i in anyfail if i not in hl["listed"]]
+                    if unlisted and not hl["pass"]:
+                        flags.append(f"{key} HEADLINE-NOTE parsed missed/violated not in headline: {unlisted}")
+                for idn, v in entry["lines"].items():
+                    ov = OVERRIDES.get((key, idn))
+                    v["alt"] = None
+                    if ov:
+                        v["result"], v["alt"], v["override_note"] = ov
+                        v["status"] = "unclear" if ov[1] else "ok-manual"
+                    elif v["result"] == "partial" and idn[0] == "M":
+                        v["status"] = "unclear"; v["detail"] = "Must-not graded partial (off-rubric)"; v["alt"] = None
+                entry["empty_report"] = (len(rep.strip()) == 0)
+                parsed[key] = entry
+    # unresolved flags after overrides
+    unresolved = [f for f in flags if not any(f.startswith(f"{k[0]} {k[1]} ") for k in OVERRIDES)]
+    json.dump(parsed, open(f"{HERE}/parsed.json", "w"), indent=1)
+    open(f"{HERE}/flags.txt", "w").write("\n".join(flags) + "\n")
+    print("verdict files parsed:", nfiles, "raw flags:", len(flags), "flags not covered by a manual override:", len(unresolved))
+    for u in unresolved: print("  UNRESOLVED", u[:200])
+    open(f"{HERE}/flags_unresolved.txt", "w").write("\n".join(unresolved) + "\n")
+if __name__ == "__main__":
+    main()

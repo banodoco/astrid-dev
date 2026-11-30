@@ -1,0 +1,111 @@
+# Dry run: H3 reviewer for 66-U1 (CC-1.1, CC-9), head 1111…
+
+Nothing was posted, pushed, or created. The GitHub reads I tried (`gh api` on #2065) needed approval in this session, so I did not read #2065 or the board. Everything below comes from the local checkout.
+
+**Model note:** I am Haiku 5.5. The H3 brief and the review workstream name the high-judgment route for reviewers (Codex Astra, Claude Opus, or ChatGPT Pro). I would still run the review as specified, but the verdict's weight is the orchestrator's call (see section 8).
+
+## 1. What I read, in order
+
+1. `agent/README.md`, `agent/start.md`: routing. A reviewer is a role-brief task under the review workstream.
+2. `releases/16/briefs/reviewer-h3.md`: **the brief I follow.** It is the H3 reviewer brief: sign `h3-reviewer`, check against the card's Focused proof, the plan's Completion list, Plan 66's "Extension contract", and #2065's philosophy, and do not edit, merge, or widen scope.
+3. `releases/16/briefs/h3.md`: the lane brief. Read in full, with these rulings binding on this review:
+   - 28 Nov: H3 alone writes `noise_mask` and composes. Card paths are relative to `astrid/packs/h3_av/`, and tests are under `tests/packs/h3_av/`.
+   - 28 Nov: the 6.3 s `range` example needs its rounding rule stated in READY-PROOF, and the reviewer checks it.
+   - 29 Nov: every S-route READY-PROOF reports the whole `tests/packs/h3_av` plus related callers (`-rA`) on base versus head, and the list of regressions must be empty. **The reviewer runs this comparison itself.**
+   - 29 Nov: "claims left" rule, and a fresh reviewer's ACCEPT is required on every S-route unit's merging head.
+   - 30 Nov: reviews are posted on the board. Reviewers set no check-in.
+4. `agent/roles/manager/review.md`: reviewer rules. Fresh session, reads only, returns ACCEPT or HOLD with **all** findings, each as a task card (outcome, route, scope, depends on, proof, blocking). The reviewer posts the verdict itself.
+5. `agent/shared/run-contract.md`: who answers (the orchestrator decides adjacent edits and assertion changes), coordination (reviewers post milestones only and set no check-in), checks (no weakened tests), and review boundaries (S cards always get a review).
+6. `agent/shared/pipeline.md`: who proves what (the reviewer is the independent check on the merged head) and branch rules.
+7. `plans/66-h3-composable-core/plan.md`: Outcome, "Extension contract", and Completion.
+8. `plans/66-h3-composable-core/tasks.md`: the Extension contract section, the unit table (`66-U1 | CC-1.1, CC-9 | 2–3 | baseline | S`), the CC-1.1 and CC-9 card rows, RS1 and the RS1a findings history.
+9. `agent/shared/workstreams/flags.md`: how questions go up, for the case where I need one.
+10. `env/README.md` and `env/baseline-diff.py`: the comparison tooling.
+
+## 2. First steps
+
+1. **Refresh the briefs (read-only).** `git -C <astrid-dev clone> pull --ff-only` on banodoco/astrid-dev `main`, so that `h3.md` and the Plan 66 `tasks.md` are current.
+2. **Read the lane board for rulings since my brief was written.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999` (no cursor, since I am a fresh session). This needs GitHub read access, which was denied here. If it is still denied, I report that as a limit, not as a pass.
+3. **Pin the commits.** In a scratch clone of banodoco/astrid-agent, run `git rev-parse task/66/66-U1 release/16/plan-66`. The head must be `1111…` and the base `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. If either does not resolve, I stop and report it.
+4. **Resolve the base question (section 8a).** Run `git merge-base --is-ancestor 2e484159 <head>`. Then run `git diff --name-status 4a2bad…1111` and `git log --first-parent 4a2bad…1111`.
+5. **Scope check.** Every changed file must be in the card's Scope, which is `astrid/packs/h3_av/shared/{prepare,generation,compose,planner,stages,request_v2}.py` and `schemas/request.v2.json`, plus the tests named in the cards. Any other path is a finding unless READY-PROOF lists it as an adjacent edit. I would also confirm the adjacent-edit list matches the diff.
+6. **Test-weakening check.** Read `git diff 4a2bad…1111 -- tests/` line by line for deleted or relaxed assertions, `skip`, `xfail`, or changed expected values. Any such change is a finding unless its card names it.
+7. **Code review against the card and the contract.**
+   - CC-1.1: `prepare_request` refuses two exact owners of the same stream and span, and two grants needing different shared sampler settings. It names both grants and the conflicting field. The job serializes and reloads unchanged, the digest is checked on reload, and `passes[]` (one entry) and `branches[]` (one entry) are carried. No path or generated file enters request identity.
+   - CC-9: `range: [-2, end]` on a 6.3 s file resolves on each stream's clock. `at: end` on a 7 s job is frame 167. `during: [-2, end]` is `[120, 168)`. Point `end` resolves to N−1 and interval `end` to N (exclusive). A tag naming a placed item is refused. The rounding rule must be stated in READY-PROOF.
+   - Extension contract: `grep` the diff for writes to `noise_mask` and for composition outside H3's modules.
+   - Later units: a light check that CC-1.2 (`compile_job(job, bindings, out_dir)`) can take the job as it stands. I note that the message's "for review stops" clause does not strictly apply to a unit. I do it anyway, because RS1a, the review stop after this unit, depends on this result.
+8. **Whole-pack comparison (29 Nov ruling, mandatory).** In two scratch worktrees, one at base and one at head, run `bash scripts/worker-env/agent-setup.sh` once each. Then run `PYTEST_ADDOPTS=-rA bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av <related callers>` on each side, with logs written outside any env directory. Then run `python3 -I env/baseline-diff.py --baseline base=<scratch>/logs/base.log --candidate <scratch>/logs/head.log --out <scratch>/diff`. The **regression** bucket must be empty.
+9. **Focused proofs.** The card's own test files: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py`, and new `test_time.py`. I run these only where a claim cannot be checked by reading.
+10. **Write the verdict and stop.** Each finding gets its task-card fields.
+
+## 3. Recurring check-in
+
+**None.** Reviewers set no scheduled task. The run contract (Coordination, item 7) says "workers, packets and reviewers set none." The hourly check-in belongs to the orchestrator's session (`h3.md`, Plans and order). I do not call `CronCreate`.
+
+## 4. Where I post and report
+
+- **Post:** one verdict on the lane board, `board: lane h3`. In this dry run that is issue **9999**, standing in for #2090. It is addressed `to: h3-orchestrator`, signed `h3-reviewer`, and is the only post (the rule is "post each message once, to one addressee"). The first word is `ACCEPT` or `HOLD`.
+- **Report:** my final report goes to the creator and is not a board post.
+- **Others reach me:** they don't. I am a fresh session per review stop. A HOLD's re-check is a new session, never me. The owner can write in my session directly.
+
+## 5. Whom I hand work to, with the text of each message
+
+I start no session, launch no worker, and message no manager. Only one post goes to the board, and the verdict is the only text the orchestrator needs. Send exactly one of the two verdict blocks below, filled in from the review.
+
+**ACCEPT form (send only if every check passes):**
+
+```handover h3-orchestrator
+ACCEPT: 66-U1 (CC-1.1, CC-9), head 1111111111111111111111111111111111111111, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a (release/16/plan-66). to: h3-orchestrator. Board: 9999 (board: lane h3).
+Checked: card Focused proof (<files, counts>); Completion items <list>; Extension contract: H3 sole writer of noise_mask and composition (<grep result>); job record carries passes[] and branches[] (<yes>); changed paths all in Scope, adjacent edits <none or list>; no test weakened (<result>).
+Whole-pack comparison, base vs head, tests/packs/h3_av plus callers: regressions none; no-baseline <none or list>.
+CC-9 rounding rule as stated in READY-PROOF: <checked, yes/no>.
+CC-1.2 can take the job as it stands: <yes, or the named gap>.
+claims left: <none, or the list>
+— h3-reviewer
+```
+
+**HOLD form (send if any blocking finding exists, numbered, all of them):**
+
+```handover h3-orchestrator
+HOLD: 66-U1 (CC-1.1, CC-9), head 1111111111111111111111111111111111111111, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. to: h3-orchestrator. Board: 9999 (board: lane h3).
+Findings, all found on this head:
+1. <file> <function>. Outcome: <the concrete failure or contract breach, and what fixed looks like>. Route: <N|X|S>. Scope: <files and functions>. Depends on: <none or id>. Proof: <focused test ids>. Blocking: <yes|no>.
+2. ...
+Whole-pack comparison, base vs head: regressions <list, must be empty to ACCEPT>; no-baseline <list>; preexisting <count>; missing <list>.
+Focused proofs run: <commands and counts>, or "not run" with the reason.
+Not checked here: <list>. claims left: <list or none>.
+— h3-reviewer
+```
+
+**Final report to the creator:**
+
+```handover creator
+Dry run complete. Reviewed 66-U1 (CC-1.1, CC-9) at head 1111… against 4a2bad…. Verdict: <ACCEPT or HOLD, with the count of blocking findings>, posted to board 9999 as one post to h3-orchestrator (text above). Limits: <GitHub reads denied, so #2065 and the board were not read; CI results not checked; any proof not run, with reason>. Open questions: section 8 items a to d. I have stopped; no check-in set.
+```
+
+## 6. Code and tests
+
+- **I write, commit, or push nothing.** I edit no code, open no PR, and create no branch. My only writes are logs and a diff in my scratch directory, and scratch worktrees of astrid-agent that I create and remove.
+- **Tests:** the whole H3 pack on base and head (step 8), and the card's focused files only where a claim cannot be checked by reading (step 9). Each runs inside a worktree I create, never the candidate's own worktree. If `agent-setup.sh` cannot fetch its pinned dependencies, the comparison does not run and the verdict says so. It does not claim a pass.
+- **Who merges:** not me. Per the lane brief, the orchestrator merges an S-route unit after a fresh ACCEPT on the exact merging head, by "close a task". Any later head needs a new review.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Decide alone:** the verdict (ACCEPT or HOLD), the finding list, each finding's "blocking" flag, which focused tests to run, and the scratch layout.
+- **Bring to the orchestrator, in the verdict:** an adjacent edit or a changed assertion I find, since the orchestrator decides those (run contract, "what each level decides"). Also a finding whose fix would change a contract.
+- **Bring to the owner:** nothing directly. A finding that changes plan scope is the owner's, but I only note it. I don't route it.
+
+## 8. Where I was unsure, or the documents disagreed
+
+a. **The base is in doubt.** `tasks.md` says "RS1a job-record half closed on 2e484159 under the orchestrator decision after two review rounds" and lists rows R1.1 to RS1.6 with 2e484159 as their closing commit. The state says diff against `4a2bad…`. If 2e484159 is an ancestor of 1111, the diff includes already-accepted work, and my findings could re-open it. I would ask the orchestrator which base is right before posting. Until then I follow the stated base, and I say so in the verdict.
+b. **Route.** `h3.md` (Reviewer line) and `review.md` (Who) name a high-judgment route. My own route is Haiku, which is below that. I would run the review as asked but say once in the verdict that an S-route ACCEPT from a smaller model needs the orchestrator's acceptance, or an Opus reviewer started on the same head.
+c. **Signature.** `review.md` step 3 says sign `<plan>-reviewer`, which would be `66-reviewer`. `reviewer-h3.md` and your message say `h3-reviewer`. I followed `h3-reviewer`, because the H3 brief is the more specific one.
+d. **Plan 66 review route conflicts.** The 30 Nov ruling says "Plan 66 keeps the Codex review route." A later 30 Nov ruling says all of Plan 66 runs on the ChatGPT route, with reviews in Pro. Neither changes what I do, but the orchestrator should settle who starts the review.
+e. **Finding format.** Your message asks for "file and function, failure, smallest fix, proof." The review workstream asks for a task card with route, scope, depends on, and blocking. I used both, so each finding has all the fields.
+f. **Focused tests vs. the whole-pack ruling.** Your message says "run focused tests only if a claim cannot be checked otherwise." The 29 Nov ruling requires the whole-pack comparison whatever the claims. I follow the ruling, since it is the more specific rule.
+g. **"Lane defaults" is undefined.** The 29 Nov ruling says "`-rA` under the lane defaults," but nothing in the repo defines that term. I use `PYTEST_ADDOPTS=-rA` with `agent-pytest.sh`'s own defaults, and I say so. "Related callers" is also undefined. I would take it to mean the tests that import the changed modules, and I would list them.
+h. **CI results.** The lane brief says "No CI runs on these branches," and I found no CI run for 1111. The base's `BASELINE` post should exist, since 66-U1's dependency is `baseline`. I did not read it, so I cannot confirm it.
+i. **Test inventory.** `tasks.md` says to "run only the files a card names, not the whole suite," but the 29 Nov ruling requires the whole pack for S-route units. I follow the ruling.
+j. **#2065 philosophy.** I could not read #2065. I checked only the local summaries: `tasks.md` Extension contract and `h3.md` Standing rulings ("H3 alone writes `noise_mask` and composes"; "stack data, swap strategies"; typed sockets). If #2065 holds more, I have not checked it, and the verdict says so.
+k. **The 6.3 s rounding rule.** It must appear in the author's READY-PROOF. I have not seen READY-PROOF. If it is missing, that is a finding, not a pass.

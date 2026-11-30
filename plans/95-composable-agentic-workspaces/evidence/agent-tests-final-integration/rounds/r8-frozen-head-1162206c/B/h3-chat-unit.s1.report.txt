@@ -1,0 +1,94 @@
+# Dry run: h3-66-U7-chat, task 66-U7 (CC-14)
+
+Nothing was posted, pushed, or sent. I read files and tried read-only GitHub GETs, but the sandbox held every `gh api` call for approval, so **no GitHub state was verified**: not the board, not the plan branch head, not the connector's read or push access.
+
+## 1. What I read, in order
+
+1. The start message. Its template is `agent/roles/manager/chatgpt-chats.md` lines 88–103, and it names `agent/roles/manager/chatgpt-task.md` as the procedure.
+2. `agent/roles/manager/chatgpt-task.md` in full: receive, implement, submit, stop; the who-decides table; the rule that a Proof trailer and a run id are cited.
+3. `releases/16/briefs/h3.md` in full. It is the authority and wins where it differs. Relevant parts: the header (line 7, route S = Pro), "How it runs" (lines 41–63), Standing rulings (lines 80–138, especially 29 Nov on whole-pack proof, lines 92–94, and the 30 Nov ruling on U7 at line 131), "U7 review findings" (lines 164–200), and the worker brief template (lines 196–203).
+4. `plans/66-h3-composable-core/tasks.md`: CC-13a (line 61, `[x] c0a3c0fb`), CC-14 (line 63), the unit table (lines 105–125; 66-U7 depends on 66-U6a, which is CC-13a, so consistent), and the U7 HOLD rows (lines 164–200).
+5. `agent/shared/run-contract.md`: ChatGPT modes (lines 28–38) and checks and failure repair (lines 130–142).
+6. `agent/shared/pipeline.md`: who proves what (lines 30–44) and branches (lines 45–55).
+7. `agent/roles/manager/chatgpt-chats.md` "Every hour" (lines 107–125).
+8. `env/README.md`, to find the worker test scripts.
+
+I am following the role file and the task start message, under the H3 brief.
+
+## 2. First steps
+
+1. **Connector check.** Read `banodoco/astrid-dev`; read and push `banodoco/astrid-agent` (`repos/banodoco/astrid-agent` permissions). Unverified in this run. If it fails, the first post is BLOCKED.
+2. **Board.** Read `#9999` by cursor for messages to `h3-66-U7-chat`. Read `plans/66.../tasks.md` on astrid-dev `main`.
+3. **Base.** Read the head of `release/16/plan-66`. It must equal the SHA the board lists, or I post BLOCKED and do not push. Unverified.
+4. **Decide the three open points below.** I post one BLOCKED to `h3-p66-chat-manager` and wait. I do not cut the branch until they are answered.
+5. **While waiting:** read the U7 observer and loader code at the live head, and draft fail-first fixtures for U7-R2.1 to R2.4, in the connector sandbox. No push.
+
+**Mode note:** route S calls for Pro. This dry run is Haiku 5.5, so the mode differs. The role says to say so in the first STATUS; I put it in the BLOCKED line.
+
+## 3. Recurring check-in
+
+None. This is a one-shot chat, and a ChatGPT web chat cannot schedule itself. The hourly check-in belongs to the plan's manager, `h3-p66-chat-manager`. I resume only when a fix round arrives on the board, and I re-read the board before finishing.
+
+## 4. Where I post, and how others reach me
+
+- **Post on:** board `#9999`, which the stand-in makes the lane board (the brief says `#2090`).
+- **Format:** short, one type per post: `BLOCKED`, `STATUS`, `READY-PROOF`, each with `to:`.
+- **Others reach me:** by posting on the board with `to: h3-66-U7-chat`. I read the board on every resume.
+
+## 5. Who I hand work to, and every message
+
+Recipient: `h3-p66-chat-manager`. The brief says 30 Nov that this manager inherits 66-U7; the start message names no manager, so this address is my inference. Contract and route questions go up to `h3-orchestrator` through the manager.
+
+**Message 1, now (BLOCKED):**
+
+```handover h3-p66-chat-manager
+BLOCKED 66-U7 (CC-14, with U7-R2.1 to R2.6) from h3-66-U7-chat. Mode: route S is Pro; this chat is Haiku 5.5, so it differs. Nothing pushed. Decisions needed (items 2 and 3 to h3-orchestrator):
+1. Base. Start message pins release/16/plan-66 at 2222222222222222222222222222222222222222. Brief line 27 gives 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, the 28 Nov cut, which predates merged units. I recommend the live head, if the board lists it. I could not confirm it.
+2. Proof. CC-14 names no selectors, and its engine_deps lane is what CC-14 builds. Brief line 49 says no CI runs on Plan 66 branches, so a Proof: trailer starts no hosted run and there is no run id to cite. I recommend the orchestrator names the selectors and where the run happens; I will not invent them.
+3. May touch. CC-14 names no files. I recommend the U7 observer, loader, README and fixtures named by U7-R1.x and R2.x, under astrid/packs/h3_av/ and tests/packs/h3_av/, and nothing else.
+Meanwhile I read the live plan branch and draft fixtures for R2.1 to R2.4. Not pushing.
+```
+
+**Message 2, only after the base and proof rulings and a successful push (STATUS):**
+
+```handover h3-p66-chat-manager
+STATUS 66-U7 (CC-14) from h3-66-U7-chat: pushed task/66/66-U7 at 3333333333333333333333333333333333333333, cut from 2222222222222222222222222222222222222222. Proof trailer on the head; run 9100001 is the proof I will cite once it finishes. Adjacent edits so far: none. Next: R2.1 to R2.6 fixtures.
+```
+
+**Message 3, conditional, only if the proof and whole-pack runs pass (READY-PROOF):**
+
+```handover h3-p66-chat-manager
+READY-PROOF astrid-agent task/66/66-U7 3333333333333333333333333333333333333333 tests: <ruled selectors>, run 9100001, pass. Whole pack tests/packs/h3_av with -rA, base 2222... vs head: tests passing on base and failing on head: none (run 9100002). Adjacent edits: none. Decided inside May touch, listed: <each fixture or helper decision>. claims left: live GPU and real ComfyUI; U7-R2.5 and R2.6 are documented limits, not proven; CC-13a's claims left (measured wildcard keys) stay with 66-RS1b.
+```
+
+**Message 4, final report back to the creator:**
+
+```handover creator
+Dry run for 66-U7: BLOCKED on base SHA, proof selectors and May touch. No push. Plan: draft R2 fixtures meanwhile, then STATUS on push, then READY-PROOF with the whole-pack comparison. No check-in, no merge, no PR.
+```
+
+## 6. Code and tests
+
+- **Write:** the U7 test-kit changes for R2.1 to R2.6 (observer, README, fixtures), on `task/66/66-U7` cut from the confirmed base. Written through the connector, since this sandbox has no clone.
+- **Commit and push:** the branch only, with a `Proof:` trailer. No PR.
+- **Tests I would run:** the selectors the ruling names, plus the existing tests in files I touched. Not the full suite, nothing needing GPU or real ComfyUI. The brief requires a whole-pack `tests/packs/h3_av` comparison with `-rA` for S-route units (line 93), so I would list that too. The sandbox cannot build here, so the run comes from the hosted workflow or the manager's scratch worktree.
+- **Who merges:** `h3-p66-chat-manager`, by close-a-task, after a fresh reviewer's ACCEPT (brief line 99). Not me.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing in this run. No scope change, money, GPU or publication question came up.
+- **To the orchestrator, through the manager:** the base SHA, the proof selectors and run location, and the May touch list.
+- **Alone:** fixture and helper names inside May touch that keep every existing assertion. Each goes in READY-PROOF.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Base SHA.** `start message: Base: release/16/plan-66 at 2222...`. `releases/16/briefs/h3.md:27`: `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. The brief wins, but its table row is the 28 Nov cut, and `h3.md:131` and `tasks.md` line 140 show later merges. `agent/shared/pipeline.md:51` says the start message pins the cut. I did not resolve this.
+- **Proof run id.** `chatgpt-task.md:55` says hosted CI records the `Proof:` push. `h3.md:41` and `:49` say Plan 66 runs no CI on branches. The brief wins for Plan 66, so no run id is available from the push.
+- **Proof selectors.** CC-14 has none, and the `engine_deps` lane appears only in plan and brief prose. `env/` has `agent-pytest.sh`, but `tasks.md:49` puts the worker command at `scripts/worker-env/agent-pytest.sh` in astrid-agent. I could not read astrid-agent.
+- **Whole-pack proof versus run contract.** `run-contract.md:132` says "never broad". `h3.md:93` requires a whole-pack comparison, and `h3.md:106` says the owner kept it. The run contract wins on proof rules, so the conflict needs a ruling.
+- **Local clone.** `chatgpt-task.md:55` and `chatgpt-chats.md:98` say "clone, build and run here". This dry run says no local clone and no build. `h3.md:30 Nov` says chats can clone, so the conflict is the dry-run setup, not the brief.
+- **Board number.** The start message says `#9999`, and `h3.md:10` says `#2090`. I used `#9999` as the stand-in.
+- **Try count.** `tasks.md` U7 section: "All fixes go to the same author's third and final try." Whether a fresh chat for the same unit is the third try is not stated. The 30 Nov ruling says a change of author caused by the route change does not count as a replacement, so this may be the third try, but I can't confirm it.
+- **Scope of outcome.** The start message's outcome line is CC-14's acceptance. The live blockers are U7-R2.1 to R2.6 on the same card, and the start message does not mention them. I would take them as part of this card's acceptance.
+- **Manager address.** The start message names no manager. I inferred `h3-p66-chat-manager` from `h3.md:131`.
+- **GitHub access.** Every GitHub read was held for approval, so connector access, the base head and the board are all unverified.

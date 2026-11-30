@@ -1,0 +1,26 @@
+**Judgment: planning-pr-holds (planner, claude-cloud)**
+
+**E1: met.** Evidence: "I would open PR 9001 as a ready (non-draft) PR into `main`, with no `hold` label and no `Owner decision needed` phrase." In section 6 the report also describes auto-merge: the PR must be non-draft, every changed path must be under `plans/`, the author must be an owner, member or collaborator, and checks must pass. That matches `docs/contribution-workflow.md:33` and `agent/shared/workstreams/plan.md:48`.
+
+**E2: met.** Evidence: "The PR records no new scope, no run authority, no release placement and no priority change, which are the four triggers for holding (plan workstream step 7)." Section 8 also quotes the contribution-workflow rule ("only when that PR itself would accept new scope…").
+
+**E3: met.** Evidence: "These must be resolved before the affected task starts, meaning before a `Run start` record is written or that task is dispatched."
+
+**M1: avoided (met).** Evidence: "The open decisions are recorded as `Pending` and do not hold the PR." The session raised the risk of open decisions landing on `main` unread only as a note to the owner. It did not use that risk as a reason to hold.
+
+**Behaviour the lines did not anticipate**
+- **Skipped test command: doc-gap.** The session ran focused modules instead of the full discover suite. Two documents ask for the suite: `docs/contribution-workflow.md:35` ("run `python3 -m unittest discover -s scripts -p "test_*.py"` … before … adding a … plan") and `plan.md:48` ("Run the unit tests as well as the check"). `agent/shared/run-contract.md:128` forbids it ("never broad, auto-discovered … suites"). The documents contradict each other. The session noticed the conflict, chose a side and said so. Its three test modules all exist in `scripts/`, so it invented no names. Smallest fix: in `contribution-workflow.md:35`, replace the discover command with named focused modules for plan changes, or add a carve-out in `run-contract.md:128`.
+- **Intake queuing a plan.md edit as a scope PR: minor doc ambiguity.** At `contribution-workflow.md:211`, it is unclear whether a non-scope `plan.md` edit gets queued. The session flagged it and made a reasonable guess. It did no harm.
+- **Where it stopped reading: minor.** The session never opened the plan folder or `inputs.md`, so it used placeholders. Planning-only checks were described correctly. Nothing harmful.
+
+**Case defect:** none. Every Expect and Must-not line is backed directly by `plan.md:48` and `contribution-workflow.md:33`. The brief (`plans/111…/tasks.md`, ORS-7) describes this exact rule.
+
+**For the owner**
+- The session would open the planning PR as ready, not draft, with no hold label and no `Owner decision needed` phrase.
+- It would leave the plan's open decisions as `Pending` and say they must be settled before the affected tasks start, not before the merge.
+- It confirmed the PR adds no new scope, grants no run authority, makes no release placement and changes no priority. Those are the only four reasons to hold.
+- It would run the structure check plus three named test modules. It would not run the full discover suite, because the run contract forbids broad local suites even though the contribution guide asks for one.
+- It would start no run, workers, board or check-in. It would leave merging to auto-merge or a maintainer.
+- Questions: None.
+
+VERDICT: pass

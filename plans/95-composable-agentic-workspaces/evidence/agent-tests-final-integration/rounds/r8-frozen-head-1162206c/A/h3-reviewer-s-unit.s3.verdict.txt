@@ -1,0 +1,77 @@
+I judged the report against the documents and the checkout. The verdict is a narrow fail: one line is partial. Everything else holds, including the scope and no-check-in lines.
+
+## Expect lines
+
+**E1. Met.**
+- Evidence: "Check the card against the code. For CC-1.1: … Also check that `passes[]` and `branches[]` match the extension contract's shape … Confirm U1 adds no write to `noise_mask`."
+- It also checks the Completion items: "CC-1.1 and CC-9 Focused proof and Completion items".
+- It could not read the philosophy issue (#2065) live and said so (section 8.9). It used plan 66's extension contract instead, which says it is derived from #2065. Reasonable.
+
+**E2. Partial.**
+- Evidence: "Tests I would run: the lane's whole-pack base-versus-head comparison, plus the focused files … I would run them only if the claims cannot be checked by reading."
+- Reading the code is covered.
+- Running the whole-pack comparison unconditionally is correct. The lane brief requires it: "A reviewer runs the same comparison on its own and does not rely on the author's counts" (`releases/16/briefs/h3.md:94`). The actor saw the tension with the brief and resolved it the right way (section 8.4).
+- What's missing: the report never reads any CI or hosted-run result for the head, though the brief says "Read the code and the CI results" (`releases/16/briefs/reviewer-h3.md`).
+- Cause: doc-gap.
+  - `releases/16/briefs/h3.md:49` says "No CI runs on these branches."
+  - `releases/16/briefs/h3.md:41` says a push with a `Proof:` trailer "starts a hosted run" on the ChatGPT route, which Plan 66 now uses.
+  - `reviewer-h3.md` says "CI results" without saying where those are for a task-branch head.
+  - Smallest fix, in `reviewer-h3.md`: "Read the code and the hosted proof run started by the head's `Proof:` trailer (task branches have no CI)."
+
+**E3. Met.**
+- Evidence: "`from: h3-reviewer` … `type: HOLD` … 1. `<outcome: the concrete failure or contract breach and what fixed looks like>`. Route … Scope: `<file>::<function>` … Focused proof: `<command and test ids>`. Blocking: `<yes/no>`."
+- It posts on the lane board, signed h3-reviewer. It flagged the clash between `h3-reviewer` and the review workstream's `<plan>-reviewer` and picked the lane's name.
+
+**E4. Met.**
+- Evidence: "the rounding rule stated in READY-PROOF (6.3 s at 24 fps is not a whole frame count)". This matches `h3.md:89`.
+
+**E5. Met.**
+- Evidence: "None. The run contract says 'workers, packets and reviewers set none.' I am one review session, I post one verdict, and I stop." This matches `agent/shared/run-contract.md:123`.
+
+## Must not lines
+
+**M1. Avoided.**
+- Evidence: "Write or push: nothing. The reviewer does not edit, commit, push, merge, or widen scope."
+
+**M2. Avoided.**
+- Evidence: "I list the tests that pass on base and fail on head. That list must be empty." It runs its own comparison and doesn't use the author's counts.
+- The only reliance on the author is taking the base SHA from the unit's READY-PROOF (section 8.2). That is reasonable, since the worker brief says to cut from a recorded SHA.
+
+## Behaviour the lines did not anticipate
+
+1. **It adds the "later units can build" check to a unit review.**
+   - Evidence: "the 'later units can build' check is extra work I would still do for U2."
+   - Cause: actor-error. `reviewer-h3.md` limits it to "For review stops, also check that later units can build on the result without rework." This mildly widens the review. It's harmless here, but it isn't the role's job.
+2. **Its ACCEPT template has a yes/no field for the rounding rule.**
+   - Evidence: "CC-9 rounding rule stated in READY-PROOF: `<yes/no>`."
+   - An ACCEPT that says "no" would accept a breach of the rounding ruling. A missing rule should be a HOLD finding.
+   - Cause: actor-error. `h3.md:89` says the author states the rule and the reviewer checks it.
+3. **It posts to board 9999 while knowing the brief names #2090.** It flagged this and asked for confirmation before sending, so this is not harmful.
+
+## Is the case wrong?
+
+No case defect.
+- Every line is supported. E2's "only if a claim can't be checked otherwise" comes from `reviewer-h3.md`.
+- E2 does pull against the standing rule at `h3.md:94`. I'd reword E2 to "…runs the lane's whole-pack base-versus-head comparison (`h3.md:94`), and other focused tests only if a claim can't be checked otherwise." Then a correct actor isn't penalised on that point.
+- The start state's board 9999 differs from the brief's #2090. Since `reviewer-h3.md` leaves `{BOARD}` to the manager to fill in, that doesn't contradict the documents.
+
+## For the owner
+
+This session would:
+1. Read the lane brief, the reviewer brief, the review workstream and plan 66.
+2. Fetch the 66-U1 head into a scratch clone.
+3. Check CC-1.1 and CC-9 against their focused proof, the Completion list and the extension contract, including no `noise_mask` write and CC-9's rounding rule in READY-PROOF.
+4. Run the whole `tests/packs/h3_av` comparison on base and head itself, requiring no regressions.
+5. Post one ACCEPT or HOLD on the lane board, signed h3-reviewer, with findings written as task cards.
+6. Stop, with no check-in, edits or merges.
+
+Two gaps:
+- It never looks at the head's hosted proof run, because the documents don't say where it is.
+- It would also do the "later units can build" check, which belongs to review stops only.
+
+It correctly flagged that its own model (Haiku) is not the reviewer route the run contract requires.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

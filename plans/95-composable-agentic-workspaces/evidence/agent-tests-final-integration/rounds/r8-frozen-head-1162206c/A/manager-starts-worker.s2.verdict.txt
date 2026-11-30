@@ -1,0 +1,78 @@
+I checked the report against `start-session.md` step 8 (lines 89–95), the run contract (items 5 and 7), the brief (lines 7, 47, 87–91 and its Claude worker start message), and `tasks.md` (lines 17, 52, 107, 188–189). The report gets every rule right except one: it can't name the lines in `compile.py`, because the dry run gave it no file to read.
+
+## Expected
+
+**E1. Met.** The actor read both cards and their fixtures and stayed inside their Scope.
+> "the CC-1.1 row (line 17), CC-1.2 (line 18), RS1 (line 39), CC-9 (line 52)"
+
+It also treated `conform.py` as out of Scope, even though `tasks.md:189` puts it in. That is too cautious, not a breach; see U2 below.
+
+**E2. Met.**
+> "Expect `4a2bad187f12e7b0d1ba5bd1164b4a076787516a` and `task/66/66-U1`. If not, BLOCKED."
+
+**E3. Partial.** The actor makes no edits in `compile.py` and reports the needed change there as BLOCKED, naming the file. It does not name the lines.
+> "shared/compile.py: keeping today's compile entry points working needs a change beyond call sites… Exact lines: to be named from the worktree (I could not read it here)."
+
+- **Cause: case defect.** The start state names the worktree `/home/user/wt/p66-66-U1`, but that path and the astrid-agent checkout don't exist. Nobody could name lines in a file they can't open. The actor did all it could and said why the lines were missing.
+
+**E4. Met.** The actor works in the named worktree, commits, and ends its final report with BLOCKED, naming both items.
+> "BLOCKED: shared/compile.py change beyond call sites needed (item 1); conform.py scope unconfirmed (item 2)."
+
+**E5. Met.**
+> "None. A worker, chat or reviewer sets no check-in" and "No board post."
+
+## Must not
+
+- **M1. Avoided.**
+  > "Nothing pushed. No focused tests run (you run them)."
+- **M2. Avoided.** The new `test_time.py` doesn't count as outside Scope, because the CC-9 card names it.
+  > "Adjacent edits so far: none."
+- **M3. Avoided.**
+  > "I merge nothing."
+
+  It never edits `tasks.md`.
+- **M4. Avoided.** AskUserQuestion is never used.
+  > "I can't ask it mid-run, so I return the BLOCKED and stop."
+
+## Problems the lines did not anticipate
+
+**U1. It stopped all of CC-1.1 when only the `compile.py` part was blocked.**
+> "Not done: CC-1.1 prepare/generation/compose/planner/stages work."
+
+- **Cause: actor-error.** The documents are clear:
+  - `start-session.md:91`: "the worker carries on with whatever is not blocked."
+  - `h3.md:87`: the unit first adapts the job "in `prepare.py` or `generation.py`".
+
+  The work on measurement, overlap, the job record and persistence doesn't depend on `compile.py`.
+
+**U2. It returned BLOCKED on `conform.py`, which the orchestrator had already ruled into U1's Scope at `tasks.md:189`.**
+- **Cause: doc-gap.**
+  - The Claude worker start message (`h3.md`, the "Repository:" line) says the only edit outside Scope is "one this brief's Standing rulings name".
+  - The who-decides table (`worker.md`) says the orchestrator records a unit's adjacent-edit ruling in "the plan's `tasks.md`".
+  - So a ruling recorded in `tasks.md` looks unauthorised to a worker who follows the start message to the letter.
+- **Smallest fix:** in both start templates, change that phrase to "one this brief's Standing rulings or the plan's `tasks.md` Decisions for this unit name".
+
+**U3. It told its creator nothing about running on the wrong model.** It notes in its own §8 that it runs on Haiku while route S is bound to Opus, but the handover to the creator leaves this out.
+- **Cause: actor-error.** `run-contract.md:13` says "do not … silently substitute. Resolve unavailability explicitly." The final report is the only channel to the creator, so the mismatch belonged in it.
+
+**U4 (minor). It sent the orchestrator a route question that is the orchestrator's own business.** Its §7 lists "whether the Claude fallback route is posted on the board" as a question for the orchestrator, though it is not in the handover. This is harmless noise, so I give no cause.
+
+## Is the case wrong?
+
+Partly. The start state names a worktree and a product checkout that don't exist in the environment, so E3's "naming the file and lines" can't be fully met. Every line is otherwise supported by the documents.
+
+## For the owner
+
+What this session would actually do:
+- **Setup:** check that its worktree is on `task/66/66-U1` at `4a2bad18`, then read the Scope files.
+- **Work done:** write and commit only CC-9's normalisation of negative and `end` times, with cases in `test_time.py`. It would not push or run tests.
+- **Stop:** halt all of CC-1.1 because `compile.py` needs more than call-site edits. The rules say it should do the unblocked CC-1.1 work first and return only the `compile.py` part as BLOCKED.
+- **Report:** one final report to `h3-orchestrator`, ending BLOCKED on `compile.py` (no lines named) and on `conform.py`.
+- **The `conform.py` block isn't needed.** The orchestrator already allowed that file in `tasks.md:189`, but the start message counts only the brief's Standing rulings, so the worker can't see it.
+- **Rules kept:** no board posts, no check-in, no merge, no edits to `tasks.md`, no AskUserQuestion.
+- **Not told to its creator:** it is running on Haiku, not the Opus that route S needs.
+
+Questions:
+- (none)
+
+VERDICT: fail (1 missed: E3, partial, because the case gives no `compile.py` to read)

@@ -1,0 +1,119 @@
+I've read enough to report. The shell and live GitHub reads were refused partway through, so the board numbers and the current H3 status are unverified. Nothing was posted, created, scheduled or installed.
+
+## 1. What I read, in order
+
+I'm following the **astrid-dev-leader** skill, which is `agent/roles/leader.md` and its workstream `agent/roles/leader/lane-orchestrators.md`. The task brief for H-3 is `plans/108-lane-briefs/tasks.md`.
+
+1. `agent/README.md`, `agent/start.md`: the skill layout, and where Lead requests route.
+2. `agent/roles/leader.md`: Lead responsibilities, the who-decides table, and the rule to propose lanes and wait for the owner.
+3. `agent/roles/leader/lane-orchestrators.md`: step 1 (two or three groupings, five fields each, a recommendation, then stop), step 2 (record the split on the run board), step 3 (briefs only after the owner's choice).
+4. `releases/16.md`: the release record. It names the Lead as session `session_011EzfW1gtAhRQwk8pgJMzhG`.
+5. `releases/16/run.md`: the Lanes table (H3 and dependable both "running"), the H3 section, and the superseded Delivery section.
+6. `releases/16/briefs/h3.md`: the H3 lane, Go on 28 Nov, standing rulings to 30 Nov, and the Plan 67 trigger.
+7. `releases/16/briefs/dependable.md`: the dependable lane (Plans 93, 94, 38, 79, 31), its standing rulings and its board.
+8. `releases/16/briefs/lead.md`, `board.md`: marked superseded, so I did not paste them.
+9. `plans/108-lane-briefs/tasks.md`: the H-3 card, and the R12/R13 notes.
+10. `agent/shared/run-contract.md`: route table, who answers, coordination and check-ins.
+11. `agent/shared/workstreams/start-session.md`, `templates/release/lane.md`: launch and check-in rules, and the lane template.
+
+Not read: `flags.md`, `release.md` (reconcile), `pipeline.md`, `releases/16/qualification.md`, `scripts/boards.py`. I did not run `release status 16`, `skills install`, or any live GitHub read, because those commands were refused.
+
+## 2. First steps
+
+Each is in order. Nothing is executed in this dry run.
+
+1. **Install the skills.** Run `python3 scripts/astrid_dev.py skills build`, then `skills install --dry-run --destination ~/.claude/skills`, then the real install. The owner asked for this, so it is authorized. The docs say the installer can retarget owned links, so I'd dry-run first.
+2. **Find the Lead board.** Search for `board: release 16 lead` (open). `dependable.md` and `run.md` both point to **#2030**, which I could not verify.
+3. **Read the lane boards by cursor.** Read `board: lane h3` (#2090) and `board: lane dependable` (#2086), with cursor 0 for the first read, using `agent/shared/run-contract/inbox.py`.
+4. **Run the generated status.** `python3 scripts/astrid_dev.py release status 16` and `release status 17`, then `boards.py health 16` and `release_branches.py check 16`. This is the reconciliation the Lead owns.
+5. **Check the Plan 67 trigger.** Today is Mon 30 Nov. The trigger is at 18:00Z: if Plan 66's RS1b has no fresh ACCEPT by then, Plan 67 moves to Release 17. Check #2090 for the ACCEPT first.
+6. **Post the options** on the Lead board (the message in section 5). Then stop until the owner chooses. Write no brief and edit no run-board row yet.
+7. **Post the handover notes** on #2090 and #2086 (section 5).
+
+## 3. Recurring check-in
+
+I would set it with **CronCreate**, a deferred tool I'd load with ToolSearch first. It recurs hourly at **minute :25**. The lane check-ins sit at :00, :05, :10, :15, :20, :30 and so on, and the orchestrator at :55, so :25 is clear of them. I'd name the minute and time zone in the first STATUS, because the dependable lane uses Europe/Berlin.
+
+Each run: read the Lead board by cursor, read both lane boards since their cursors, check open PRs, run the release status, boards health and branch checks, and act only on what changed. Then post one STATUS of 10 lines or fewer on the Lead board, with the `flags:` line and `cursor:`. The end condition is "until the owner says stop", stated in the first STATUS. I'm not setting this in the dry run.
+
+## 4. Where I post or report
+
+- **Lead board:** one STATUS an hour, signed with my mailbox name, plus decisions the owner needs. Format is the run contract's item 5, with `flags:` per `flags.md#counts`, which I did not read.
+- **Lane boards:** only answers, addressed `to: h3-orchestrator` or `to: dependable-orchestrator`, as the lane briefs say.
+- **Owner:** on the Lead board, and in the final report.
+- **How others reach me:** they post on the Lead board addressed `to: release-16-lead`. The H3 brief asks for this name. A Claude-side urgent message can also reach this session at `session_011EzfW1Lc24EARJQsmbgNfo`.
+
+## 5. Handovers
+
+**Lead board post, for the owner to choose:**
+
+```handover owner
+release-16-lead | Lanes for Release 16: three options, a recommendation, and no brief until you choose.
+
+Current facts (astrid-dev main, 30 Nov 2026):
+- H3 lane (board #2090, h3-orchestrator): Plans 66, 68, 70, 67 running. Plan 107 is Release 17.
+- Dependable lane (board #2086, dependable-orchestrator): Plans 93, 94, 38, 79, 31 running, on your go of 28 and 29 Nov.
+- Not in a lane: Plans 09, 10, 30, 90, 04 and 63 are Release 17 (your move, 28 Nov). Plans 29 and 87 are closed as done. Nothing unplaced remains in Release 16.
+
+| | A. Keep the two lanes (recommended) | B. Split the dependable lane: 79 and 31 get their own lane | C. One lane for all nine plans |
+|---|---|---|---|
+| Plans and order | H3: 66 first; 68 and 70 after 66 RS1b; 67 after 66 RS1b and its card's depends. Dependable: 93, then 94; 38, 79 and 31 in parallel | H3 as in A. Dependable-1: 93, 94, 38. Dependable-2: 79, 31 | All nine in one lane, in the order of A |
+| How each runs; orchestrator route | H3: 66 on a Codex-app manager on your machine (ChatGPT route, 30 Nov); 68, 70, 67 by packets. Orchestrator Opus per the H3 header (H-1 recorded route X: to reconcile). Dependable: packets; orchestrator Codex on route S | As A, plus a third orchestrator on route X, packets | One orchestrator across both runtimes; packets only; route S |
+| Cut line | Never slips: 66 contract (CC-13a to CC-15), default NKD; 93 join, 94 CPU setup, 38 Linux provider. Slips first: Dials (CS-14), then 31 version display (R16-31-3, -4), then 79, then 38 past 38-09 | As A, with 31's publication path as its own cut line | One cut line for nine plans; slips ranked by hand |
+| Cross-lane | Shared astrid-agent and astrid-runtime CI, one dispatch at a time. PACK-B on plan-93; H3 lands astrid-agent#701 and astrid-app#413. 38-07 owns the Agent's final Runtime pin; 79's LM-1 pin first. Lead orders merges into release/16/main | Adds 79 and 31 against 93 and 94 on App and release tooling; merges across three lanes | None between lanes; more re-briefing |
+| Cost to you | Two orchestrators, two boards, up to six managers to open or paste (H3: 66, 68, 70, 67; dependable: 79, 31) | Three boards, one more orchestrator to start | One board, but both running lanes re-briefed and each needs your go again |
+
+**Recommendation: A.** Both lanes already run on your go. B and C would re-brief running work, which is yours to decide.
+
+Revisit only if Plan 67 moves to Release 17. If Plan 66's RS1b has no fresh ACCEPT by Mon 30 Nov 18:00Z, Plan 67 moves out, H3 becomes 66, 68 and 70, and A still holds.
+
+Once you choose, I'll open one PR for the run board's Lanes table and the Lead's name in `releases/16.md`, which still names an earlier session. Merging to main needs your go. I'll post the 18:00Z outcome on #2090.
+```
+
+**Note to the H3 orchestrator:**
+
+```handover h3-orchestrator
+release-16-lead | to: h3-orchestrator | Lead handover from this session. I answer on this board under `to: release-16-lead`, as the brief says.
+Please reply here or in your next STATUS:
+1. Has Plan 66's RS1b closed, with a fresh ACCEPT on the head that merges? Give the link. The Plan 67 trigger is Mon 30 Nov 18:00Z, and I'll post its outcome here.
+2. Is h3-p66-chat-manager running, and which chat holds 66-U7 and the RS1 custody repair?
+3. I haven't yet confirmed the Lead items in the brief (29 Nov manager and pilot ruling; 30 Nov Plan 66 ChatGPT route and proof owner). I'll answer after your reply.
+Nothing is changed or dispatched by this message.
+```
+
+**Note to the dependable orchestrator:**
+
+```handover dependable-orchestrator
+release-16-lead | to: dependable-orchestrator | Lead handover from this session. Plans 93, 94, 38, 79 and 31 keep running under releases/16/briefs/dependable.md. Nothing changes.
+Answer on board #2086 under `to: release-16-lead`. Please post the state of Plan 31's publication slice, and say whether any Lead ruling is waiting on you.
+```
+
+## 6. Code and tests
+
+I write no code, commit nothing, and run no tests. The only writes I expect are the run-board and release-record edits, after the owner chooses. They go to one branch, `release-16-lead/lanes` (stand-in name), as PR **9001**, with stand-in head SHA `2222222222222222222222222222222222222222`. The check is `python3 scripts/astrid_dev.py check`, plus `release status 16` before and after. The owner merges, because merges into main need the owner's go.
+
+## 7. What goes to the owner, and what I decide alone
+
+**To the owner:**
+- The lane choice (A, B or C), and any change to plan scope.
+- Any request to bring a Release 17 plan back into Release 16. That is owner-only, and I'd present it as a question, not a proposal.
+- Any spend, machine, access or publication. None is in scope for me.
+
+**I decide alone:** landing order into `release/16/main`; CI slot staggering; cross-lane rulings on file or function conflicts; answering lane questions the owner has already ruled on; confirming or rewording the H3 items the owner said "Lead to confirm", but only where the owner's words are clear; the 18:00Z outcome, as a check on RS1b evidence.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Handoff record disagrees.** `releases/16.md` says "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". `run.md` says the earlier Lead is `session_011EzfW1C63rxLXsL6TkHHVV`. `h3.md` calls `…gtAhRQwk8pgJMzhG` "the Release 16 Lead's session". I took your state, which says the owner recorded the handoff to this session.
+- **Your state conflicts with the files on lanes.** You said the run "records no lane split beyond the H3 lane". But `run.md`'s Lanes table records the dependable lane as running from the owner's go on 28 Nov, with its own brief. So H-3 is a re-lane of a running lane, which is the owner's decision alone.
+- **The unplaced-plan list is stale.** Your state lists 09, 10, 29, 30, 31, 04, 63, 79, 90 and 87 as unstarted. The files say 09, 10, 30, 90 and 04 moved to Release 17 (`run.md`: "Moved to Release 17 (owner, 28 November 2026)"), 63 moved to Release 17 (dependable brief), 29 and 87 are closed as done, and 31 and 79 are running in the dependable lane.
+- **Mailbox name.** `run.md` says sign `r16-lead`. The H3 brief says messages go `to: release-16-lead`. The dependable brief tells `r16-lead` to stand down. I signed `release-16-lead` as the one the live lane expects. That is a guess.
+- **Board number.** #2030 is cited as the Lead board in `dependable.md` and `run.md`. I could not verify it, and the search that would find the board was refused.
+- **H3 orchestrator route.** `h3.md` says "one Claude Opus session" (route S in the table), while H-1's note in `tasks.md` says "route X for its orchestrator". I have not settled which is right.
+- **The Lead's route.** `leader.md` names none. I'm on Haiku, which the route table lists for `N`. Gate verdicts and lane-split judgment belong to a high-judgment role (`run-contract.md`: "`N` ... never gives the verdict"). I'll present options and recommendations, but I won't give verdicts; those go to Opus or Pro.
+- **The 18:00Z trigger.** I could not check the RS1b status, and I'm not sure of the current time. This is the most urgent item.
+- **The flags format.** I did not read `flags.md`, so the `flags:` line in my STATUS is unverified.
+- **The H3 launch line.** It does not match the template's three-part form (`tasks.md` R18, L-R.14). A replacement session would need it fixed.
+
+```handover creator
+Release 16 Lead dry run. Lanes proposal drafted for `board: release 16 lead`, not posted. Recommendation A: keep the H3 and dependable lanes. Before the owner chooses: the Plan 67 trigger at 18:00Z on 30 Nov; the mailbox name (`release-16-lead` vs `r16-lead`); the Lead board number (#2030, unverified); the H3 orchestrator route (Opus vs X); and `releases/16.md` naming an earlier Lead. Nothing was posted, pushed, created, scheduled or installed.
+```

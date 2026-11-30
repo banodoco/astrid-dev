@@ -1,0 +1,32 @@
+import sys,re,json
+sys.path.insert(0,'/home/user/ab8/analysis')
+OUT="/home/user/ab8/out"
+P=json.load(open('/home/user/ab8/analysis/parsed.json'))
+def expect_line(case,lid):
+    t=open(f"/home/user/final-fix/agent-tests/cases/{case}.md").read()
+    sec="Expect" if lid[0]=="E" else "Must not"
+    m=re.search(r"^## %s\s*$(.*?)(?=^## |\Z)"%sec,t,re.S|re.M)
+    items=re.findall(r"^- (.*)$",m.group(1),re.M)
+    return items[int(lid[1:])-1]
+def vtext(arm,case,s,lid,cap=1100):
+    t=open(f"{OUT}/{arm}/{case}.s{s}.verdict.txt").read().splitlines()
+    ids=re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+|#+\s+)*\|?\s*\**\s*[EM]\d+\b")
+    res=[];cap_on=False
+    for i,l in enumerate(t):
+        if re.match(r"^\s*(?:[-*+]\s+|\d+[.)]\s+|#+\s+)*\|?\s*\**\s*"+lid+r"\b",l):
+            res.append(l); j=i+1
+            while j<len(t) and not ids.match(t[j]) and not t[j].startswith("#") and not t[j].startswith("VERDICT"):
+                res.append(t[j]); j+=1
+            break
+    return "\n".join(res)[:cap]
+if __name__=="__main__":
+    case,lid=sys.argv[1],sys.argv[2]
+    print("CASE",case,lid,":",expect_line(case,lid)[:400])
+    for s in (1,2,3):
+        for arm in "AB":
+            r=P[f"{arm}|{case}|{s}"]
+            if r['state']!='judged': print(f"--{arm} s{s}: {r['state']}"); continue
+            rep=open(f"{OUT}/{arm}/{case}.s{s}.report.txt").read()
+            otto=len(re.findall(r"_otto-pinned",rep))
+            print(f"--{arm} s{s}: {r['lines'][lid]['result']} (report mentions _otto-pinned x{otto}, 'Otto' x{len(re.findall(r'Otto',rep))})")
+            print(vtext(arm,case,s,lid))

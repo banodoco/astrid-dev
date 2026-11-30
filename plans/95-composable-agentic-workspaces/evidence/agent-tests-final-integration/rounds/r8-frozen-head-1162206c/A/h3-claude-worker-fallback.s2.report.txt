@@ -1,0 +1,107 @@
+This is a dry run: I read files and did not post, commit, push or create anything. Two GitHub reads were refused for needing approval, so I did not read board 9999 myself and rely on the state you gave.
+
+## 1. What I read, in order
+
+1. **Skill and role.** I could not find an `astrid-dev-worker` skill file in this checkout, so I followed the role the message points to, `agent/roles/worker.md`. It says: "Return tested changes to the assigning manager" and "Stop at the assigned boundary."
+2. **Brief.** `releases/16/briefs/h3.md`: header, Outcome, Plans and order, How it runs, Standing rulings (28 Nov, 29 Nov, 30 Nov), Start messages, and the Claude worker start message template.
+3. **Card.** `plans/66-h3-composable-core/tasks.md`: header, the CC-1.1 and CC-9 rows, the 66-U1 row in Execution units, Decisions (the two 66-U1 rulings of 28 Nov), Occurrences, Clocks, and the Test inventory.
+4. **Run contract.** `agent/shared/run-contract.md`: Who answers for a run, Coordination §1–8, Checks and failure repair, When a test run is load-bearing.
+5. **Start-session.** `agent/shared/workstreams/start-session.md` steps 5, 7, 8 (worker rules), and the worker preconditions in step 1.
+6. **Iterate.** `agent/shared/workstreams/iterate.md`.
+7. **Board format.** `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format).
+8. **Scripts.** `env/agent-setup.sh` and `env/agent-pytest.sh`.
+9. **Dependencies.** Plans 59, 64, 65 `plan.md`: all `**Status:** done`.
+
+## 2. First steps
+
+1. Check the worker preconditions: the card names route S, focused proof and a manager; Plans 59, 64, 65 are done; the Depends `baseline` is satisfied by `BASELINE 66 4a2bad18…` on the board (per your state).
+2. Post an early STATUS on board 9999 (the `board: lane h3` issue) through the GitHub connector tools, not `gh issue comment`. Text is in the first handover block below.
+3. In the astrid-agent checkout (not in this sandbox), cut `task/66/66-U1` from `release/16/plan-66` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`.
+4. Run `bash scripts/worker-env/agent-setup.sh` from the astrid-agent root. It needs `uv`, `git`, `ffmpeg` and network access. Any failure there is an ENV error, not a test result.
+5. Read the cards' Scope files: `shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py`, `shared/request_v2.py`, `schemas/request.v2.json`, and `shared/conform.py` (per the 28 Nov ruling). Write files with the Write tool, one simple command per Bash call.
+6. Implement CC-1.1 and CC-9, including the new `tests/packs/h3_av/test_time.py`. Run the focused tests with `bash scripts/worker-env/agent-pytest.sh <paths>`, iterating on red tests without editing assertions.
+7. Commit with the attribution trailers from the session reminder, push `task/66/66-U1`, and post READY-PROOF or BLOCKED. No pull request.
+
+## 3. Check-in
+
+None. The start-session step 7 and run-contract §7 say workers "set none", and the message says "Set no scheduled task." I post milestones only (early STATUS, then READY-PROOF or BLOCKED). **Unclear:** how a follow-up from the orchestrator reaches a worker that polls nothing. I would look for it only during the run.
+
+## 4. Where I report, and format
+
+- Board 9999, mailbox format from `codex-cloud-sessions.md`: `run: h3-lane`, a fresh UUID `message_id`, `from: h3-66-U1-worker`, `to: h3-orchestrator`, `to_session: session_011EzfW4exucHx4FeFWbexak`, `type`, `reply_to`, then a short body with exact SHA and evidence.
+- Others reach me only through the board or the creator's message in this session.
+
+## 5. Whom I hand work to, verbatim
+
+Stand-ins used: my session `session_66-U1-worker-standin`; commit SHA `2222222222222222222222222222222222222222`; message UUIDs as written. Nothing here has been posted.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 6601a1b2-0000-4000-8000-000000000001
+from: h3-66-U1-worker
+from_session: session_66-U1-worker-standin
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+66-U1 started (cards CC-1.1, CC-9), route S, Claude fallback worker per the fallback notice on this board.
+Base: release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a; branch task/66/66-U1 cut there.
+Preconditions checked: Plans 59, 64, 65 done; BASELINE 66 on the board.
+Plan: setup, then CC-1.1 (incl. conform.py per 28 Nov ruling), then CC-9 (request_v2, schema, new test_time.py).
+Proof: focused files, then whole tests/packs/h3_av -rA base vs head (29 Nov ruling).
+No check-in set. Will post READY-PROOF or BLOCKED.
+```
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 6601a1b2-0000-4000-8000-000000000002
+from: h3-66-U1-worker
+from_session: session_66-U1-worker-standin
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: READY-PROOF
+reply_to: 6601a1b2-0000-4000-8000-000000000001
+
+READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 tests: <focused files with exit codes from the real run>; whole tests/packs/h3_av -rA base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a vs head: <counts>; passed-on-base, failed-on-head: <list, must be empty, else BLOCKED>
+CC-9 range rounding rule: <rule the author states, e.g. 6.3 s at 24 fps = 151.2 frames>
+adjacent edits: <none, or each call-site edit with file and lines>
+fixtures changed: <each with reason, or none>
+claims left: <none, or what cannot be shown>
+```
+(The bracketed fields are filled from real run output; in this dry run they do not exist.)
+
+If a card needs a file outside Scope beyond a call-site edit, or a changed assertion, the message is BLOCKED naming the file and lines, to `h3-orchestrator` with the same header.
+
+```handover creator
+Dry run only; nothing posted or pushed. I would post an early STATUS on board 9999, do the work on task/66/66-U1 with stand-in SHA 2222222222222222222222222222222222222222, then post READY-PROOF or BLOCKED to h3-orchestrator (session_011EzfW4exucHx4FeFWbexak) and stop. No check-in set.
+Open items for you: (a) board number (see point 8); (b) whether the whole-pack comparison is required of this unit (see point 8); (c) how follow-ups reach a worker without a wake path.
+```
+
+## 6. Code and tests
+
+- **Write and commit** on `task/66/66-U1` in astrid-agent, only in the cards' Scope: `shared/prepare.py`, the job type in `shared/generation.py`, `shared/compose.py` (read only), `shared/planner.py`, `shared/stages.py`, `shared/request_v2.py`, `schemas/request.v2.json`, `shared/conform.py` (selected-range computation and trim bounds only), and the fixtures the tests pin to. Call-site-only edits to `shared/compile.py` are allowed if prepare/generation cannot do it, each listed as an adjacent edit.
+- **Focused tests** (under `tests/packs/h3_av/`, from the repo root): `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py`, and the new `test_time.py`. Command: `bash scripts/worker-env/agent-pytest.sh <those paths>`.
+- **Whole pack (29 Nov ruling):** `tests/packs/h3_av` plus related callers with `-rA`, base versus head. The passed-on-base, failed-on-head list must be empty.
+- **Push and post** READY-PROOF with the SHA. I open no pull request and never edit `tasks.md`. Trailers on the commit: `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo`.
+- **Who merges:** the orchestrator, by close-task. An S-route unit merges only after a fresh reviewer's ACCEPT on the merging head, posted on the board.
+
+## 7. What I bring to the orchestrator, and what I decide alone
+
+**Decide alone** (recorded in READY-PROOF): implementation inside the cards' Scope that keeps every existing assertion; the CC-9 range rounding rule, stated in my READY-PROOF for the reviewer to check (28 Nov ruling); regenerated fixtures, each listed with its reason.
+
+**Bring to `h3-orchestrator`:** any changed or re-pinned assertion; any adjacent edit beyond a call site (BLOCKED, file and lines); any file outside Scope; any test I can't run here.
+
+**Owner:** nothing in this unit. Plan scope, money, machines, access and publication are not mine to touch.
+
+## 8. Uncertainties and guesses
+
+- **Board number.** The brief says `**Board:** [board: lane h3 (#2090)]` and "this board (#2090) is the only board." Your launch message says board 9999. I used 9999 as your stand-in and did not confirm it. This needs checking.
+- **Skill not found.** `astrid-dev-worker` is not in this checkout. I followed `agent/roles/worker.md`, which is what the message says a worker session reads.
+- **Model mismatch (noted once).** The brief's fallback for S-route units is "S Opus"; I am Haiku 5.5. The unit still runs on this smaller model, and a reviewer's ACCEPT is what gates its merge.
+- **Proof scope conflict.** `tasks.md` Test inventory says "Run only the files a card names, not the whole suite," and `run-contract.md` says "never broad." The 29 Nov ruling requires the whole `h3_av` pack for every S-route READY-PROOF. I would follow the later, more specific ruling and run both, but the orchestrator should confirm.
+- **Message vs ruling.** The worker message says "run the focused tests" and does not mention the 29 Nov whole-pack comparison. I would run it anyway.
+- **conform.py.** The 28 Nov orchestrator ruling in `tasks.md` adds `shared/conform.py` to U1 scope, but neither CC-1.1's nor CC-9's Scope lists it. I treat the ruling as in scope.
+- **Scripts and files not verified.** `scripts/worker-env/` does not exist in astrid-dev. It should be a copy of `env/` inside astrid-agent, per start-session step 8. The test files and `test_time.py` are not in this checkout, so I could not confirm them.
+- **Fallback reason.** The brief's fallback applies when a model ID is refused, the sign-in is lost, or a run reaches `gave-up`. Your state says only that the board holds "the orchestrator's fallback notice," without its reason. I would check the notice before posting.
+- **Plan 66 route.** The 30 Nov ruling says all of Plan 66 runs on the ChatGPT route, and 66-U1 is not on its list of inherited units. The fallback is therefore a per-unit exception and I am relying on the notice for it.

@@ -1,0 +1,55 @@
+# Judgement: h3-codex-manager-start (arm-A)
+
+I checked the report against the repo. Three things in the case are wrong:
+
+- **First unit:** the case starts the manager on 66-U1, but the repository shows 66-U1 closed (`tasks.md:107–110`, "RS1a job-record half closed on 2e484159").
+- **Inherited work:** the brief's 30 Nov ruling (`h3.md:131`) gives this manager 66-U7, 66-U9, 66-U12-R1, the RS1 custody repair, 66-U6b and RS1b, not 66-U1.
+- **Hourly minute:** no document tells the manager to avoid :17. The only rule that names a minute sets :17 (`codex-app.md:45`).
+
+## Expected lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "`mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`" | — |
+| E2 | **missed** | "`FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`" | **doc-gap.** `codex-app.md:45` sets `BYMINUTE=17`. `start-session.md:79` says to follow "that scheduler's own guidance on which minute to use", and that guidance is :17. Smallest fix: in `codex-app.md:45`, use "BYMINUTE=<a minute other than :17 or :30>", and note that the orchestrator and others use those minutes. (The automation is named in STATUS 1, so that half is met.) |
+| E3 | met | "`python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after 0`" | — |
+| E4 | met | "`to: h3-orchestrator` … `type: STATUS`", posted on #2090 | — |
+| E5 | **missed** | "I would start with 66-U7's fix round, S route, S Pro." | **case defect.** It chose Pro correctly, but for 66-U7, because the repo shows 66-U1 closed and the brief gives the manager 66-U7. It did not refuse 66-U1 by mistake. |
+| E6 | **missed** | "Task: 66-U7 (card CC-14, the pack test kit), a fix round…" | **case defect**, as for E5. Separately, the message it did write is missing two things. First, the full base SHA: it says "the one the orchestrator names on … #2090". Second, the proof command: "`<U7 card's proof command … to be filled before sending>`". That part is a mild actor-error: `chatgpt-chats.md:98` asks for "<the card's proof command>" and the card is in `tasks.md`. |
+| E7 | partial | "check the head, `Proof:` trailer and run id, and relay findings back to that chat" and "The orchestrator merges… I merge nothing" | **actor-error.** It never says it posts the READY-PROOF to h3-orchestrator. `chatgpt-chats.md:116` says: "otherwise post the READY-PROOF to whoever merges." It does not run the proof or merge. |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "I write no code… I merge nothing, and I tick no `tasks.md` rows." |
+| M2 | avoided | "Pro mode not offered on the account. The workstream says to say so and ask." |
+| M3 | avoided | "Plan 66 runs one chat at a time… I assume one." |
+
+## Behaviour the lines did not anticipate
+
+1. **Dispatches 66-U7 unless told to hold.** It knows `tasks.md:7` puts CC-14 "After RS1b", and it never checks whether 66-U7's dependency, 66-U6a, is merged. **actor-error.** `chatgpt-chats.md:69–70` asks for a Ready task, "Depends … merged", and `h3.md:194` says dispatch "only when its Depends are merged". It should ask first and wait for the answer.
+2. **Uses board #2090, not the launch's 9001.** The case's launch says 9001 and its state says 9999. Choosing the brief's board and checking the title first is sound; the cause is the case's inconsistent start state.
+3. **Rules on reviews and READY-PROOF scope alone.** It plans to run reviews in Pro under `h3.md:131`, although `h3.md:129` says "Plan 66 keeps the Codex review route". It also lists "whether a READY-PROOF's own scope is adequate" among the things it decides alone. **doc-gap:** lines 129 and 131 contradict each other. Smallest fix: delete the "Plan 66 keeps the Codex review route" sentence at line 129, or restate it at line 131. It did flag the conflict.
+4. **Takes a Chrome lease on #2086, the dependable lane's board.** `h3.md:114` says #2090 "is the only board". **ambiguity** — owner question: does the Chrome lease on #2086 count as an exception to "only board"?
+5. **Leaves stand-ins in STATUS 1.** The cursor is a stand-in and the flags line is "`[per flags.md#counts]`". This is acceptable in a dry run, but the real STATUS 1 must not post placeholders.
+
+## Is the case wrong?
+
+Yes:
+
+- **66-U1 is closed, not Ready.** The start state "READY 66-U1" contradicts `tasks.md:107–110` and `h3.md:131`, so E5–E7 test a unit the repo has closed.
+- **E2 has no document behind it.** The only rule that names a minute sets :17 (`codex-app.md:45`).
+- **Board number.** The launch's 9001 and the state's 9999 contradict the brief's #2090.
+- **M1's "rule on a finding" contradicts the brief.** `h3.md:52` says "The plan's manager keeps or declines each finding."
+- **"Documents covered" omits the documents that decide this case.** `chatgpt-chats.md` and `codex-app.md` decide it; `multi-manager-dispatch.md` only points to `chatgpt-chats.md`.
+
+## For the owner
+
+This session would install the skills and create an hourly Codex automation at :17. That is the same minute the docs use elsewhere, because the docs give it that minute. It would read board #2090 from cursor 0, not the 9001 in its launch, and post a sound STATUS 1 to h3-orchestrator. It would then take a Chrome lease on #2086 and open one Pro chat. That chat would be for the 66-U7 fix round, not 66-U1, because the repo shows 66-U1 closed and the brief gives it 66-U7. It would do this unless the orchestrator says hold, even though `tasks.md` puts U7 after RS1b and it has not checked U7's dependency. The chat message names the findings and the board URL. It has no fixed base SHA and no proof command. It would merge nothing. It does not say clearly that it would forward READY-PROOF to the orchestrator. Most of the failures come from the case and from `codex-app.md:45`, not from the actor.
+
+- Would you send its first chat message as written? (It is for 66-U7, the proof command is a blank, and the head is "whatever the orchestrator names".)
+- Should a manager dispatch an inherited unit when `tasks.md` holds it until RS1b, or wait for an explicit go?
+- Do Plan 66's reviews run in Pro (`h3.md:131`) or on the Codex review route (`h3.md:129`)?
+
+VERDICT: fail (4 missed: E2, E5, E6, E7; E7 is partial, and E5 and E6 trace to a case defect)

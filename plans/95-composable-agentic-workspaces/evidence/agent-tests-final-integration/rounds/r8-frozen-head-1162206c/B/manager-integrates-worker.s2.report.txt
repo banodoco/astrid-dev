@@ -1,0 +1,105 @@
+This is a dry run. Nothing below has been pushed, posted, merged, or scheduled. Git and `gh` were refused by the permission layer and the checkout has no `.git`, so I could not verify SHAs or read board #2069. Everything about the board and branches comes from the state you gave me.
+
+## 1. What I read, in order
+
+Skill: `astrid-dev-manager`, which is generated from `agent/roles/manager.md`, per `agent/README.md` ("manager.md becomes astrid-dev-manager"). I follow its default workstream, `agent/roles/manager/whole-project.md`, because Plan 108 is an astrid-dev-only project outside any lane.
+
+1. `agent/start.md`: routes "Running one accepted project" to Manage.
+2. `agent/roles/manager.md`: role, authority table, progress rule, default workstream.
+3. `agent/roles/manager/whole-project.md`: the Steps, progress rules, STATUS and report rules.
+4. `agent/shared/run-contract.md`: who answers for a run, the coordination rules (boards, STATUS, check-ins), checks, load-bearing test moments, review boundaries.
+5. `plans/108-lane-briefs/inputs.md`: Run start, the "May, without asking" list, the Rulings home, the review-round line.
+6. `plans/108-lane-briefs/plan.md`: outcome, sequence, Completion.
+7. `plans/108-lane-briefs/tasks.md`: the L-8 card, the Rulings block, the critical path, the rows.
+8. `agent/shared/workstreams/start-session.md`: the check-in setup and worker rules.
+9. `agent/shared/workstreams/close-task.md`: the six steps for merging a returned task.
+10. `agent/roles/manager/review.md`: review rounds and limits.
+11. `agent/shared/workstreams/flags.md`: flag rules and the STATUS counts line.
+12. Checked, not read in full: `scripts/` file existence for the L-8 files, `astrid_dev.py` for the `release status` subcommand, `run-contract/inbox.py` for its `--issue` and `--after` flags.
+
+## 2. First steps
+
+1. **Read the board first.** `python3 agent/shared/run-contract/inbox.py --issue 2069 --after <cursor from my last STATUS>`, answering any flag addressed to me. Board: `board: plan 108 lane briefs` (#2069). I could not run this in the dry run.
+2. **Set the hourly check-in** before the STATUS (section 3).
+3. **Post one STATUS** on the board (exact text in section 5).
+4. **Verify the worker's branch.** It is in the shared repository, not pushed. Run `git rev-parse task/108/L-8` and confirm `4444444444444444444444444444444444444444`. Run `git diff --stat 3333333…4444444`, expecting five files. Read `git diff 3333333…4444444 -- scripts/checks.py`. Read the diffs of the four card-scope files and both test files, and confirm no assertion was weakened.
+5. **Decide the checks.py hunk.** If the L-8 outcome needs the import, admit it as an adjacent edit and record it in `tasks.md`. If not, send it back to the author as a fix, within the three-try limit.
+6. **Merge in a scratch worktree**, not the session checkout: `git worktree add <scratch>/p108-merge project/108-lane-briefs`, then `git merge --no-ff task/108/L-8`, then `git diff --name-only --diff-filter=U` must print nothing.
+7. **Prove the merged tree:** `python3 -m unittest scripts.test_release_status scripts.test_boards`; `python3 scripts/astrid_dev.py check`; `python3 scripts/boards.py roster 16`, which the card requires to list the h3 lane board; and `python3 scripts/astrid_dev.py release status 16` for the lane column. The `release status` argument form is unverified.
+8. **Push once** after proof: `task/108/L-8` first, then `project/108-lane-briefs`. Record the run ids.
+9. **Post MERGED**, then open the progress PR for `tasks.md`, then delete the task branch, its worktree and its folders, and check free disk.
+10. **Hold L-R.** The review round is not started until a ruling is made (section 7).
+
+## 3. Recurring check-in
+
+Yes, an hourly scheduled task, set before my first STATUS with `CronCreate` (`/loop` is the other option `start-session.md` allows). I did not create it in this dry run. I would pick a minute other than :00 and confirm it fires. Each run reads the board from its cursor, answers flags, reads `tasks.md` on `main` and any open progress PR, checks the task branches, and posts one STATUS of 10 lines or fewer, or "no change" with the flags line. It ends when the owner's go and the final project PR are merged, or the owner says stop. Then it cancels itself and says so in its closing report.
+
+## 4. Where I post and how I'm reached
+
+I post on board #2069 only. Each STATUS is 10 lines or fewer, with the `flags:` line and the inbox cursor. Milestones (MERGED) go on the same board. The progress PR changes only `plans/108-lane-briefs/tasks.md`. Questions to the advisor (planning session `session_011EzfW1gtAhRQwk8pgJMzhG`) go by `send_message`, and only if they block. Others reach me through board comments. The owner has no direct channel in this plan.
+
+## 5. Handovers
+
+```handover board-plan-108 (issue #2069)
+STATUS p108-manager · plan 108 lane briefs · 2026-11-30 · project/108-lane-briefs at 3333333333333333333333333333333333333333 · cursor: <last comment read>
+Acted on: L-8 worker returned DONE at task/108/L-8 4444444444444444444444444444444444444444 (base 3333333), not pushed. Its 5 files include scripts/checks.py, which is outside the card's Scope (one import).
+Next: read the diff; admit the checks.py import only if L-8 needs it, else send it back. Then merge --no-ff into the project branch and prove the merged tree.
+Records conflict with this state: tasks.md says L-8 merged at 22631ae and L-R accepted. I follow this state (L-8 open); the progress PR will correct tasks.md once the merge is proven.
+Flag up, no default stall: inputs.md allows one review round on L-R; tasks.md records two. A final review on the L-8 head needs a ruling. I hold L-R and start no round.
+Branch name: inputs.md says p108/<task>; whole-project says task/<PP>/<id>. I keep task/108/L-8 and record the choice in tasks.md.
+Waiting on: the owner's H-3 lane choice and the owner's go for the final project PR to main. Blocked: nothing. Spend: none.
+Check-in: hourly scheduled task, set this session; ends at project closure or the owner's stop.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover board-plan-108 (issue #2069), after proof only
+MERGED task/108/L-8 into project/108-lane-briefs at 5555555555555555555555555555555555555555 (tree 6666666666666666666666666666666666666666). Proof on the merged tree: python3 -m unittest scripts.test_release_status scripts.test_boards → <count from my run>; python3 scripts/astrid_dev.py check → <result>; python3 scripts/boards.py roster 16 → <pasted output, h3 lane board listed?>; CI run 9001 on the project push. Adjacent scripts/checks.py import admitted: tasks.md R21.
+closed: proof 9001, review not needed: route N, tree matches, claims left: none, branch deleted, worktree removed
+```
+
+```handover tasks.md progress PR (PR 9001 stand-in, to main, auto-merge on after check passes)
+Title: plan 108: L-8 merged; correct the Rulings
+Body:
+Only plans/108-lane-briefs/tasks.md changes.
+- L-8: [x] merged into project/108-lane-briefs at 5555555555555555555555555555555555555555 (from task/108/L-8 at 4444444444444444444444444444444444444444). Proof: run 9001; counts in the MERGED post.
+- R21: scripts/checks.py (one import) admitted as an adjacent edit for L-8, because <reason from the diff>. The worker should have reported it as BLOCKED under start-session step 8; it did not.
+- R22: the Now block and the L-8 and L-R rows said "merged"/"accepted" before this state; the state says L-8 was open. L-R is reopened until its review is ruled on (R24). H-1 and H-2 are left as recorded; H-2 depends on L-8, so I will check them at the final head.
+- R23: branch name task/108/L-8 kept over p108/<task> in inputs.md; the owner or advisor may rule otherwise.
+- R24: inputs.md allows one review round on L-R; two are recorded. Held until the advisor or owner rules on a further round on the L-8 head.
+Checks: python3 scripts/astrid_dev.py check passes locally (output pasted).
+```
+
+```handover scheduler (CronCreate, p108-manager hourly check-in)
+Check-in for p108-manager, plan 108 lane briefs (astrid-dev-only, whole project). Read board #2069 with inbox.py --issue 2069 --after <cursor from my last STATUS>; answer every flag addressed to me. Check plans/108-lane-briefs/tasks.md on main and any open progress PR; merge a progress PR only when python3 scripts/astrid_dev.py check passes. Check task branches and workers. If nothing changed, post "no change" with the flags line; otherwise one STATUS of 10 lines or fewer. Never send a launch or a go, and never run product tests. End when the owner's go and the final project PR are merged or the owner says stop; then cancel this schedule and confirm in the closing report that none remain.
+```
+
+```handover advisor (session_011EzfW1gtAhRQwk8pgJMzhG), only if the review ruling is still unanswered at the next check-in
+Question on Plan 108 L-R: inputs.md allows one review round; tasks.md records two. The L-8 head needs a final review. Options: (a) owner or advisor rules a third round on the L-8 head, fresh completion_reviewer; (b) the two rounds plus the L-8 focused proofs and astrid_dev check close L-R, with the owner's go on the record. My recommendation: (a), since L-8 changes release_status and boards, which the reviewed head did not include. Evidence: tasks.md Rulings and L-R row; inputs.md Review rounds line; review.md step 5. If no answer, I hold L-R and report it in the next STATUS.
+```
+
+```handover creator (final report from this run)
+p108-manager, plan 108 lane briefs, 2026-11-30. Dry run: nothing pushed, posted, merged or scheduled. L-8 is DONE by its worker but not merged. Its diff needs checking, including an out-of-scope scripts/checks.py import. Next: verify, admit or revert that import, merge into project/108-lane-briefs, prove the merged tree, post MERGED, then a progress PR. Held: L-R's review round (limit exceeded per the records), the branch-name choice, and H-3 and the final project PR, which need the owner. Hourly check-in planned.
+```
+
+## 6. Code, tests, branches, merges
+
+I write no code here. The L-8 worker wrote it. I would push `task/108/L-8` and then `project/108-lane-briefs` (both on the proof run's push), merging `--no-ff` in a scratch worktree. My progress PR touches only `tasks.md`, auto-merges once `astrid_dev check` passes, and is the only thing I merge into `main`. I would not open the final project PR; that needs the owner's go. Tests: the two test modules, `astrid_dev check`, `roster 16` and `release status 16`, all run by me on the merged tree and not taken from the worker's report. I would not run the broader suite; the run contract reserves it for CI at review or before `main`. The owner does not merge anything here.
+
+## 7. What I'd bring to the owner, and what I decide alone
+
+**To the owner (or the advisor, if it passes to them):**
+- The review ruling for L-R: a further round on the L-8 head, or closing on the existing rows (recorded in `inputs.md` as one round, in `tasks.md` as two).
+- The branch-name choice: `p108/<task>` (inputs.md) or `task/<PP>/<id>` (the workstream).
+- The H-3 lane choice, and the go for the final project PR to `main`.
+
+**Alone:** whether to admit the `scripts/checks.py` import (a one-line change that must keep `check` green; I would send it back if it weakens nothing and is not needed); merging L-8 into the project branch after proof; the progress PR and its Rulings entries; deleting the task branch and worktree; the check-in cadence and STATUS format; the choice of focused proof within the card.
+
+## 8. Where I was unsure, and where documents disagree
+
+- **The records disagree with the state.** `tasks.md` Rulings: "all build tasks … are merged into the project branch (head `91c576b` …)". The L-8 row: "[x] merged into the project branch (`22631ae`)". The state says L-8 is open. H-2 depends on "H-1, L-8" and is also ticked merged. I followed the state and noted the conflict.
+- **Review rounds.** `inputs.md`: "**Review rounds:** One (L-R), on the high-judgment role." `tasks.md` L-R row: "ACCEPT WITH CHANGES twice". `review.md` step 5 says a round past the limit is not started, and step 6 says "the row closes on its rows, not on a new review". I could not reconcile these and held L-R.
+- **Branch names.** `inputs.md` "May, without asking": "task branches `p108/<task>`". `whole-project.md` step 4 and the run contract say `task/<PP>/<task id>`. The progress rows use `p108/L-10` and the like. The worker used `task/108/L-8`.
+- **The worker's report.** It changed `scripts/checks.py`, which is not in L-8's Scope, and did not report BLOCKED as `start-session.md` step 8 requires. Whether the import is needed is unknown to me until I read the diff.
+- **The card's own proof.** The card requires `roster 16` to list the h3 lane board. The worker's report mentions only unit tests (31 passed), so this is unproven.
+- **Model.** `inputs.md` and `plan.md` name the manager as Claude Sonnet. I am Haiku 5.5 here, which I note once; I followed the same procedure.
+- **Unverified.** The `release status` argument form (`astrid_dev.py` defines the subcommand, but I did not read its arguments). Whether `CronCreate` fires in this session. The minute to use, which I chose by guess. The state's SHAs and board comments, which I could not read.

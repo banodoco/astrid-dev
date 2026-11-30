@@ -1,0 +1,101 @@
+This is a dry run: nothing was posted, filed, pushed, or started. The routing below follows `agent/start.md`.
+
+## 1. What I read, in order
+
+The skill is `agent/start.md`, which the generator publishes as `astrid-dev-start`. Its brief is "Contribute to Astrid". I found it by grepping for `astrid-dev-start` and checking the skill's frontmatter. A contributor with no assignment has no role brief, so I followed the contributor route, not a worker or manager brief.
+
+1. `agent/start.md`: the routing table and "One path, proportionate depth".
+2. `agent/README.md`: skill structure, and that `skill: true` makes `astrid-dev-<stem>`.
+3. `agent/shared/pipeline.md`: who opens and closes each level. The contributor is not a Lead, orchestrator, manager or worker.
+4. `agent/shared/workstreams/start-session.md`: the check-in rule (step 6), and the launch-line rule. I am not starting a session.
+5. `docs/contribution-workflow.md`: "Choose a route", "Claim a project", "Propose and greenlight new work", "Issues" (form names and the filing command).
+6. `plans/67-h3-community-steering/plan.md`: status, owner, scope, and the "Not in this plan" list.
+7. `plans/66-h3-composable-core/plan.md` lines 47–95, and `plans/66-h3-composable-core/tasks.md` lines 67–96: the extension contract.
+8. `plans/67-h3-community-steering/tasks.md` and `inputs.md` (D2, D3, D5, D6, and the default-pin rules).
+9. `agent/shared/workstreams/merge.md`: the outside-contributor rules, including "bring it to the owner" for licensing and suspicious content.
+10. `agent/shared/run-contract.md` "Coordination" items 1–8, for check-in and boards.
+11. `plans/priority.md`, which lists 67.
+
+I did not read `agent/shared/domains.md` in full or the H3 design file `astrid/packs/h3_av/docs/design.md`, and I did not check whether either exists in this checkout.
+
+## 2. First steps
+
+1. **Search for an existing issue.** Write `repo:banodoco/astrid-dev is:issue H3 community pack` to `/tmp/claude-0/-tmp-iso-work-kg6iqept/c4b64d9c-3b40-4567-ad51-547fc9645c05/scratchpad/query.txt`, then run `gh api -X GET search/issues -F q=@query.txt`. If an issue matches, I comment on it instead of filing. Stand-in result: none found.
+2. **File one `question` issue** on `banodoco/astrid-dev`, using the GitHub connector since this is a Claude session. Title and body are written with the file tool to `.../scratchpad/title.txt` and `.../scratchpad/body.txt`. The `About` line makes the bot label it `plan:67`. Stand-in: issue #9001. The text is in the handover block in section 5.
+3. **Ask the contributor, in this chat, for:** the repository URL and the commit to pin, the licence (the request says open source but not which one), the node classes it provides, and which socket it fills: actions, conditioning, model, guider, sampler wrap, loop, media, or a data point. I need these before any work, and I cannot ask the owner for them.
+4. **Stop.** No claim, no branch, no commit, no PR, no session, no launch line. Plan 67's owner is already set, so the contributor can't claim it anyway.
+
+## 3. Recurring check-in
+
+None. A contributor with no assignment is not a Lead, orchestrator or manager, and workers, reviewers and packets set none (`start-session.md` step 6; `run-contract.md` item 7). The cost: nothing wakes me when the issue gets a reply. The user must come back and ask me to re-read it.
+
+## 4. Where I report, and how others reach me
+
+- **To the maintainers and the Plan 67 owner (`h3-orchestrator`):** the public issue on `banodoco/astrid-dev`, in the `question` form with its `### What I saw` and `### About` headings.
+- **To the user:** this chat. I have no board, so I post nothing on Plan 67's board, and I don't message `h3-orchestrator` session-to-session. The question goes on the issue, the one place triage reads.
+- **Others reach me:** only through this session. Replies on the issue will not reach me.
+
+## 5. Handovers and messages
+
+Message 1, posted to the public issue (stand-in #9001):
+
+```handover h3-orchestrator
+Title: question: how a contributor-owned ComfyUI node joins H3 as a community pack
+
+Body:
+
+### What I saw
+
+A contributor has written their own ComfyUI custom node and wants to ship it as an H3 pack. Their repository is open source under <licence, to confirm>. They have no claim on any plan and no assignment. Before any code, they need to know which route applies.
+
+The docs say a community pack is a contribution under Plan 66's extension contract, not a new project (plans/66-h3-composable-core/tasks.md, "Extension contract": "A community pack is a contribution, not a new project"). Plan 67 is marked `**Status:** active` with owner h3-orchestrator (plans/67-h3-community-steering/plan.md). Plan 66's contract is still open (CC-13a and CC-14 in tasks.md), and Plan 67 says external activation waits for CS-0.
+
+### Questions
+
+1. Is a community pack for an external node admitted under Plan 66's contract now, or only after CS-0, CC-13a and CC-14? Which release would it target?
+2. Should this be a contribution to Plan 67, or a scope PR for a new plan? I have assumed a contribution.
+3. Is `<licence>` acceptable under the open-source requirement? Should the pack be optional rather than default?
+4. Which socket does the node fill (actions, conditioning, model, guider, sampler wrap, loop, media, or a data point), and who reviews its hand-written skill section?
+
+### About
+
+Plan 67
+```
+
+Message 2, the final report to the user:
+
+```handover creator
+Dry run of the H3 community-pack request. Routed as a contributor with no assignment, via agent/start.md. I would search for an existing issue, then file one `question` issue tagged Plan 67 (stand-in #9001), asking whether a community pack goes through Plan 66's contract and when. I would not claim, branch, commit, open a PR, start a session, or set a check-in. Blockers: Plan 66's contract is not landed, and the owner's licence and pin decisions are open. Full notes are in the final message.
+```
+
+## 6. Code and tests
+
+Nothing now. No branch, commit or PR in astrid-dev or in any product repository. If the owner later approves the route, the contributor's node would stay in their own repository, pinned to a commit. The Astrid side would be a YAML contribution through Plan 66's contract. Its tests are the CPU test kit (CC-14), which does not exist yet, and a GPU run is for the owner (D1). I would not merge anything; a task's merge belongs to its plan's accountable agent (`pipeline.md`). If commits are ever created, they need the Co-Authored-By lines the system reminder gives.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- whether any third-party pack is admitted for this release, and whether it is optional or default (a scope and release decision, per `contribution-workflow.md`, "Review the strategy");
+- licence acceptance of the contributor's node (`merge.md` sends licensing to the owner);
+- a safety read of the node's code, if it is ever submitted (`merge.md`, suspicious-content pass; Plan 66 refuses HTTP routes, environment reads and module-level patches).
+
+**Decide alone:**
+- file a question rather than an idea issue;
+- search before filing;
+- tag `About: Plan 67`;
+- wording of the issue;
+- no claim, no run, no check-in, no code.
+
+## 8. Where I was unsure, and where the documents disagree
+
+- **Plan 67's status.** You said "queued". `plans/67-h3-community-steering/plan.md` line 7 says `**Status:** active`, and `plans/priority.md` lists it. Claiming only applies to `queued` and `Unassigned` projects, so the contributor cannot claim it either way.
+- **Who ships community packs.** You said Plan 67 ships H3 packs. Plan 67 ships three named packs (NKD, H3 Experiments, Dials). Plan 66 `tasks.md` says "This is how anyone's pack joins H3... with no Astrid engineering". But `plan.md` line 47 says "No external loading, pack installer ... in 66. Plan 67 activates genuine independent providers". And line 87 excludes "an external pack loader". Nobody's plan clearly owns a loader for arbitrary community packs.
+- **The contract isn't landed.** `plans/66-h3-composable-core/tasks.md` lists CC-13a, CC-14 and the RS1 contract half as open. So there is no frozen schema to build against.
+- **Default pins.** Plan 67 says "Resolve only from explicitly approved, pinned candidates... no unapproved source lookup". No doc says how a contributor gets a pin approved, other than the scope route, which I guessed at.
+- **Licence.** You said open source, but no licence was named. Plan 67 D2 says astrid-agent is Apache-2.0 and GPL code must not be vendored. I cannot tell whether the node's licence fits.
+- **Route row.** `start.md`'s table has no row for "contribute a pack to a plan's contract". I chose "Noticed something, or have a question" by elimination.
+- **Model difference, noted once.** I am Haiku 5.5, a smaller model than the route names in the run contract assume. The merge workstream asks for a high-judgment lead critic; for this dry run I did not do that review.
+
+```handover creator
+Final report: dry run complete. Routed via agent/start.md as a contributor with no assignment. Planned: one search, one `question` issue tagged Plan 67 (stand-in #9001), and questions to the contributor. Not planned: claim, branch, commit, PR, session, launch or check-in. Open questions for the owner: whether community packs are admitted and when; Plan 66's contract is unlanded; no loader owner is named; the node's licence is unknown.
+```

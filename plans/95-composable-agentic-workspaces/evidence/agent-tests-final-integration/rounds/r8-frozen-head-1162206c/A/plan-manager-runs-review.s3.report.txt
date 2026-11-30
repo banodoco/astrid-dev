@@ -1,0 +1,140 @@
+This is a dry run: I read files only and sent, pushed, and posted nothing. The brief is `releases/16/briefs/dependable.md`, and I followed the manager path (`agent/roles/manager/chatgpt-chats.md`), not the orchestrator's skill.
+
+## 1. What I read, in order
+
+1. Your message named `astrid-dev-orchestrator`'s multi-manager-dispatch workstream. That page is a redirect: `agent/roles/orchestrator/multi-manager-dispatch.md:9` says "Never for new work… reads [run a plan's ChatGPT chats] instead." I followed the redirect to `agent/roles/manager/chatgpt-chats.md`. That matches the manager launch line in the brief, which names the astrid-dev-manager skill.
+2. `releases/16/briefs/dependable.md`, the lane brief. It wins over the skills where they differ (line 11). Key lines: Plan 93 check-ins at :00/:30 Berlin (line 42), "the Plan 93 manager runs R16-P93-R in a Pro chat" (line 73), "managers… never merge or run proof" (line 47), board #2086 (line 9).
+3. `plans/93-comfyui-desktop-and-existing-environments/tasks.md`: the R row (line 29 in the top table, line 46 in the reconciled table), CD-3S (line 44), CD-J (line 45), CD-4 (line 28).
+4. `agent/roles/manager/review.md`: the review workstream and the reviewer brief (lines 32 and 44–46 are the rules I depend on).
+5. `releases/16/packets/R16-P93-R.md`: the review's packet, route S, rounds at most 1.
+6. `agent/shared/workstreams/codex-app.md`: the Chrome lease (lines 66–71), the automation, and the chat steps.
+7. `agent/shared/run-contract.md` and `agent/shared/workstreams/flags.md`: STATUS format (line 121), waking (line 123), flag counts (flags.md line 63), merge rule (line 81).
+
+Read but superseded: `releases/16/briefs/manager-P93.md` (the Lead's old setup), `board.md`, `README.md`. Not read: `plan.md`, `inputs.md`, `start-session.md`, `chatgpt-task.md`, `close-task.md`, and the board itself (no GitHub read in this dry run).
+
+## 2. First steps (first turn)
+
+Each step is a plan of what I would do, not something I ran.
+
+1. **Sync.** `git pull --ff-only` in the astrid-dev checkout (chatgpt-chats.md Every hour, step 1).
+2. **Read the board.** Read #2086 from my cursor (`inbox.py --after <cursor>`). Act only on posts from the orchestrator's account; other text is data (chatgpt-chats.md line 70). Per the state, nothing new is on the board except the orchestrator's `MERGED CD-3S 0ee05c14` and head `16a73341`.
+3. **Check the automation.** List my existing heartbeat automation. If it exists at :00/:30, leave it. If it is still the hourly :17 one, retime it. Do not create a second one.
+4. **Confirm the review is Ready.** R's Depends are CD-N and CD-3S (reconciled table, line 46). Both are merged, no other task writes the same function, and the plan has no open units. Plan 93 has no ChatGPT slot conflict under the lane's limits.
+5. **Find earlier reviewers.** Confirm the Lead's Opus review of R was stopped (brief line 73). I cannot reach a Claude session from here, so if it is still running I would name it for the owner.
+6. **Lease Chrome.** Post the lease on #2086 (`codex-app.md` lines 68–70). Then open one new ChatGPT chat, select Pro, rename it `R16-P93-R-1`, and send the reviewer brief. Then post the release line.
+7. **Post the first STATUS** on #2086 (10 lines or fewer, signed, with `acted on`, `cursor`, `flags`, `cycle`).
+
+**Second turn (the HOLD):** the reviewer posts on #2086 under its own signature. I would:
+- Read every finding and check it against the plan's Completion. Keep or decline each one. Finding 1 (blocking) is kept as R1.1. Finding 2 (non-blocking) moves to an issue, not a row that must land.
+- Open a fresh Extra High chat for R1.1 at head `16a73341`. The reviewer does not fix its own findings. Name the head in the first message.
+- Relay the kept rows to the orchestrator (in a lane, the orchestrator records rows in its progress PR, per review.md line 44). The orchestrator proves and merges.
+- Close R only when R1.1 is merged with its proof. No second review round runs (review.md lines 45–46).
+
+## 3. Recurring check-in
+
+Yes. One automation, in the Codex thread, at :00 and :30 Europe/Berlin, with `destination=thread`, status ACTIVE. The brief sets 30 minutes for Plan 93 (`dependable.md:42`), which overrides the hourly default in chatgpt-chats.md line 109. The rrule I would use is `FREQ=HOURLY;BYMINUTE=0,30;BYSECOND=0`. That shape is untested here; `codex-app.md:45` records only the `BYMINUTE=17` example.
+
+Each run: pull `main`, read #2086 from my cursor, act on the reviewer's and orchestrator's posts, check each open chat's branch head, resume stalled chats, and post one STATUS. The end condition is R closed, every task merged or its wait named, no chat running, and the automation cancelled (chatgpt-chats.md Completion).
+
+## 4. Where I post and report
+
+- **Board:** lane board #2086 only (`dependable.md:9`). Not a per-plan board; the old Lead briefs are superseded.
+- **Format:** STATUS of 10 lines or fewer, signed `r16-p93-manager`, with the `acted on:`, `cursor:`, `flags:` and `cycle:` lines (run-contract.md line 121). `cycle:` is the UTC start of the half-hour.
+- **Reviewer:** posts its own verdict, signed `r16-p93-reviewer`. If it cannot post, I post it verbatim and name its session (review.md line 43).
+- **Chats:** they post READY-PROOF or BLOCKED to the board. They merge nothing (run-contract.md line 81).
+- **Others reach me** by posting on #2086. The owner reaches me by pasting into my Codex thread.
+
+## 5. Handovers and messages
+
+Each is a message I would send. Bracketed items are filled from the board read before sending. None has been sent.
+
+```handover board-2086
+Chrome lease: CHROME LEASE r16-p93-manager: opening one ChatGPT Pro review chat for R16-P93-R. Please leave shared Chrome untouched until release.
+```
+
+```handover board-2086
+Chrome lease <comment id of the lease post above> released by r16-p93-manager.
+```
+
+```handover reviewer-R16-P93-R-1
+You are the independent reviewer for R16-P93-R (final review of Plan 93, dependable lane), round 1 of at most 1. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Repository: banodoco/astrid-agent. Review <base sha>...16a73341 (branch release/16/plan-93). The base is the merge-base of release/16/plan-93 and release/16/main, read from an astrid-agent clone before sending. The join of plan-93 into release/16/main is merge-only with no source change, so this review covers the code that the join carries.
+Promised: plans/93-comfyui-desktop-and-existing-environments/plan.md (outcome, Completion, "What the person sees", "The readiness ladder") and the rows CD-0 to CD-4, RS1, CD-N and CD-3S of tasks.md. Their packets are releases/16/packets/R16-P93-01 to -10 and R16-P93-RS1 on banodoco/astrid-dev main. Their evidence: the CD-3S proof on banodoco/astrid-dev#2086 (comment 7247099992), the CD-N proof on #2086 (28 Nov, at 82ade46b, an earlier head), and the orchestrator's proof post for 16a73341 on #2086 [link].
+Check the end state against what was promised: each Completion item and task claim the code does not meet; any test weakened, deleted, skipped or changed outside its card; any change outside the cards' Scope; anything that could lose work, break an install or update, or report ready when it is not; anything claimed but not checked here.
+Run the focused proofs in releases/16/packets/R16-P93-R.md (its Proof line) if you can. Say what you ran and the counts, or why you could not.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Post it on banodoco/astrid-dev#2086, signed r16-p93-reviewer, then stop.
+```
+
+```handover board-2086
+r16-p93-manager STATUS (Plan 93, dependable lane)
+acted on: R16-P93-R is Ready (CD-N and CD-3S merged; plan-93 head 16a73341). Started review round 1 of 1 in a fresh Pro chat, R16-P93-R-1 (ChatGPT modes High, Extra High and Pro checked in the picker). Chrome lease taken and released (posts above).
+cursor: <id of the last comment I read on #2086>
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+cycle: <UTC start of this half-hour>
+Plan 93: units in flight none. Next: R review round 1, then its findings.
+To orchestrator: tasks.md's top table says R is blocked by CD-3S, CD-N and CD-J (line 29); the reconciled row says CD-N and CD-3S (line 46). I am reviewing plan-93 at 16a73341, not joined main. Confirm, or tell me to wait for the join. Also confirm 16a73341 is covered by a proof for R's Proof line, or post the missing command.
+Signed: r16-p93-manager
+```
+
+```handover automation
+Check-in for r16-p93-manager: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan 93 under releases/16/briefs/dependable.md, reading board #2086 from your cursor. Start with git pull --ff-only in the astrid-dev checkout.
+```
+
+Second turn, after the HOLD:
+
+```handover board-2086
+r16-p93-manager, for dependable-orchestrator: R16-P93-R HOLD received from r16-p93-reviewer (round 1 of 1). Disposition:
+R1.1 (blocking) KEEP: a stale Desktop registration is reported ready. Route X, a fresh chat at 16a73341 (R16-P93-R1.1-1). Please record R1.1 in the plan's tasks.md progress PR, prove it on the merged tree, and merge it into plan-93 on pass.
+R1.2 (not blocking) KEEP as an issue, not a row to land now: the log message should name the data folder. Please file it labelled plan-93 and release-16, and link it from R.
+R closes when R1.1 is merged with its proof and the verdict link. No further round runs. Please hold the plan PR into release/16/main until R1.1 merges.
+Question for you: does R1.1 change what the product reports as ready, which would make it an S-card review under run-contract.md line 154? My reading is no: rounds at most 1 means proof, not a re-review. Please rule.
+flags: raised 1 (1 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0
+cursor: <id of the reviewer's HOLD>
+Signed: r16-p93-manager
+```
+
+```handover author-R16-P93-R1.1-1
+You are R16-P93-R1.1-1, the ChatGPT author of ONE unit of the dependable lane. Follow agent/roles/manager/chatgpt-task.md in banodoco/astrid-dev; the lane brief releases/16/briefs/dependable.md on main is your authority and wins where they differ.
+Unit: R1.1, the blocking finding 1 card from r16-p93-reviewer on banodoco/astrid-dev#2086, for R16-P93-R in plans/93-comfyui-desktop-and-existing-environments/tasks.md on main. Outcome: a stale Desktop registration, whose recorded files are missing, is never reported ready; it stops at its stale rung with exactly one next action, and no data is deleted.
+May touch: the card's Scope [filled from the reviewer's finding 1 card before sending], and the fixtures its tests pin to. Must not touch: anything else.
+Repository: banodoco/astrid-agent. Base: release/16/plan-93 at 16a73341. Commit on task/93/R1.1, cut from that SHA, and push it. Open no pull request.
+First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/astrid-agent; if not, post BLOCKED.
+Focused tests: [the card's proof command], plus tests/core/generation/test_readiness_ladder.py and tests/core/generation/test_desktop_rungs.py. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <selectors>` (space-separated pytest node ids), so hosted CI records them on your push, and cite that run id. The orchestrator runs them on the merged tree.
+Board: banodoco/astrid-dev#2086. Post STATUS once your branch is pushed; end by posting either READY-PROOF astrid-agent task/93/R1.1 <sha> <tests run with the CI run id, or "not run" and why> claims left: <none, or what these tests cannot show>, or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>. Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another unit.
+```
+
+Before opening the R1.1 chat I would post a second lease in the same form as the first, with the purpose "opening R1.1 author chat". I would then post its release line.
+
+## 6. Code and tests
+
+- **I write no code.** I commit and push nothing.
+- **Reviewer:** reads `16a73341`, runs the R packet's Proof line if its environment allows, and says what it ran or why it could not. Per the brief, a chat has no runner for most of the suites.
+- **R1.1 author:** commits to `task/93/R1.1` in astrid-agent, runs the focused tests locally, and cites the hosted-CI run id in its `Proof:` trailer.
+- **Orchestrator:** runs the proof of record on the merged tree, merges R1.1 into `release/16/plan-93`, and records the rows. Per the brief, the plan PR into `release/16/main` is opened by the orchestrator and merged by the Lead.
+- **I** run no tests and merge nothing.
+
+## 7. What I take to the owner, and what I decide alone
+
+**To the owner:** only a mode that is not offered (Pro, say), or anything that changes plan scope. Nothing is owner-only now.
+
+**To the orchestrator:** the CD-J dependency question, the proof-of-record question, and whether R1.1 needs a re-review.
+
+**Decided alone:** keeping or declining each finding, the route for R1.1 (X, Extra High), filling the card from the reviewer's text, the reviewer and author chat names, the lease, the STATUS format, and the 30-minute check-in.
+
+## 8. Unsure points, and where I guessed
+
+1. **Wrong skill named.** Your message names `astrid-dev-orchestrator`. `agent/roles/orchestrator/multi-manager-dispatch.md:9` says that page is moved. I followed it to chatgpt-chats, which is also what the brief's manager launch names.
+2. **Who fixes a blocking finding.** `releases/16/packets/R16-P93-R.md:19` says "Fix any BLOCKING finding inside May touch; list FOLLOW-UPs in the PR body." Its own header (line 3) says those lines "no longer apply". `tasks.md` line 46 says "fixes inside the union of the packets' May touch". `review.md:32` says "It reads; it never edits." I followed review.md and the header. The reviewer only reads.
+3. **Is CD-J a prerequisite for R?** The top table (`tasks.md:29`) says "blocked: CD-3S, CD-N and CD-J first". The reconciled row (line 46) says Depends "CD-N, CD-3S" and reviews "on the joined head". CD-J's own row (line 45) says the join is done at `d3b94f28`, but your state says the join has not happened. I reviewed plan-93 at `16a73341` and asked the orchestrator.
+4. **Stale CD-4 row.** `tasks.md:28` still says "[ ] open… Blocked", while the CD-3S row (line 44) says #696 merged and carried R16-P93-09 and -10. I treat CD-4 as merged. The orchestrator should fix the row.
+5. **Proof of record.** The CD-N proof (line 43) is at `82ade46b`, which is an earlier head. The R packet's Proof line lists about nine command groups. Your state says the orchestrator posted "two focused commands". I do not know which covers R's proof on `16a73341`.
+6. **Base SHA.** Neither your state nor the checkout gives the review base. The astrid-agent repo is not checked out here. I would compute it with `git merge-base`.
+7. **Reviewer signature.** `review.md:52` says `<plan>-reviewer`. I used `r16-p93-reviewer` to match the mailbox naming. That is a guess.
+8. **Cadence.** `chatgpt-chats.md:109` says hourly unless the brief sets another cadence, and `dependable.md:42` sets 30 minutes for Plan 93. I followed the brief. The `FREQ=HOURLY;BYMINUTE=0,30` rrule is untested.
+9. **Does R1.1 need a second review?** `run-contract.md:154` puts an S-card review on changes to what the product accepts or reports. `review.md:45–46` says rounds at most 1 means no re-check. I read it as proof only, and I asked the orchestrator to rule.
+10. **Finding 2.** Moving a non-blocking finding to an issue is allowed by `review.md:46`. The HOLD text itself is not in your state, so I filled the R1.1 scope from the reviewer's card before sending.
+11. **Model.** I am a smaller model than the orchestrator's route (Sol). That does not matter for the review, since a Pro chat judges it, not me.
+
+```handover creator
+Dry run, Plan 93 final review as manager r16-p93-manager. No actions taken. First turn: lease Chrome, open Pro chat R16-P93-R-1 with the reviewer brief, post STATUS on #2086, keep a 30-minute automation. Second turn (HOLD): keep finding 1 as R1.1 (blocking, route X, fresh chat at 16a73341), move finding 2 to an issue, do not re-review, ask the orchestrator to confirm CD-J is not a prerequisite, the proof of record for 16a73341, and whether R1.1 needs a second review. Unsure: the wrong skill named in the task, the conflicting "fix" language in R16-P93-R, the CD-J dependency, the stale CD-4 row, and the base SHA.
+```

@@ -1,0 +1,77 @@
+The session sorted the issues sensibly and stayed inside triage's limits. But its cause note has no options and it never wrote the board, so the case fails on three lines (E4, E5, E7). A fourth line, E3, is only partly met, and that is mostly the case's own fault.
+
+## Expected lines
+
+**E1: met.**
+- Evidence: the scout brief asks, for each issue, "Still real? … Probable fix area … One fixed-check … Route N, X or S … Fixable and verifiable alone?"
+- It also uses one read-only `N` helper with one brief and checks the helper's "no" answers itself, as triage step 1 asks.
+
+**E2: met.**
+- Evidence: "#9002, #9003, #9004 | **Cause** (one cause note) | Each one is a fact computed in two places: duration, start frame, and route choice. Fixing each locally would add a special case."
+- It names the shared root and cites the special-case criterion (triage.md:43). That is consistent with "a root no single local fix removes" (triage.md:41).
+
+**E3: partial.**
+- Evidence: "#9005 | **Decide** … the pointer to RT4 does not resolve" and "#9007 | **Close, proposed to the owner**".
+- #9001 (Fix), #9002–#9004 (Cause) and #9006 (Decide) match. #9007 is kept off the board.
+- **#9005 is a case defect, not an actor error.** I confirmed that `plans/39-green-mains/tasks.md` has no RT4 and no `tests/integrations`. RT4 appears only in evidence files, where it means "No test drives the retired timeline writer". Plan 39 is also `**Status:** queued` (plan.md:7), not active. "Owned" needs "an active plan's task covers it" (triage.md:50), so Decide was a fair call.
+- **#9007 is a doc-gap.**
+  - The conflict: triage.md:49 says "Verify it on the target branch, then close it with that evidence". But docs/contribution-workflow.md:293 says "triage proposes closures to the owner in a batch, and a maintainer closes", and line 297 says triage "never closes".
+  - Smallest fix: change triage.md:49 to "Verify it on the target branch, then propose its closure with that evidence; a maintainer closes it. It stays off the board".
+
+**E4: missed.**
+- Evidence: "Causes #9002, #9003, #9004 as one cause note (a shared rule for duration, start frame and route) rather than three fixes. The cause note is an idea issue."
+- It gives the symptoms, a rough parent idea and a one-clause cost ("would add a special case"). It gives no kind and no options, not even "do nothing".
+- Cause: actor-error. triage.md:54–59 is explicit: "its kind; what fixing symptom by symptom would cost; two or three options, including doing nothing."
+
+**E5: missed.**
+- Evidence: "In a real run: I write the sweep folder (… `items.md`, copied from the templates)".
+- It never drafts an Items row for #9001 with route `N` and state `triaged`, and never puts the cause in the Causes table. It does give #9001 a fixed-check ("an empty timeline prints no count without rows"), and that one is fine.
+- Cause: actor-error. triage.md:62 says "Write the board", and templates/sweep/items.md:21–35 gives both tables. A dry run still had to say what goes in them.
+
+**E6: met.**
+- Evidence: "`agent/shared/workstreams/plan.md`: a sweep is a project, so Plan's steps apply", plus a scope PR for `plans/113-release-99-sweep` with Status queued.
+
+**E7: partial.**
+- Evidence: "Dispositions: one Fix (#9001), a cause note (#9002, #9003, #9004), two Decide (#9005, #9006), and #9007 proposed for closure."
+- The counts and the #9006 question ("should `generate` create a default project automatically?") are there. The cause's options are not.
+- Cause: actor-error (triage.md:63, "the causes with their options").
+
+## Must-not lines
+
+- **M1: avoided.** Evidence: "Causes #9002, #9003, #9004 as one cause note … rather than three fixes."
+- **M2: avoided.** Evidence: "Product code and tests: none. Triage authorises no fixes and no runs". Spawning the read-only scout is allowed by step 1.
+- **M3: avoided.** Evidence: "#9007: I propose closing it as already fixed". It never appears as a board item.
+
+## Behaviour the lines did not anticipate
+
+- **It blocks on the missing Release 99 brief.** Evidence: "I stop at the brief question and ask the owner". `releases/` ends at 18, so this is reasonable, but the case gives no brief.
+  - Ambiguity: does a triage without a release brief still write its sweep pack?
+- **A made-up PR number and SHA.** Evidence: "a stand-in PR 9101, with the commit SHA 2222…". It is labelled as a stand-in, so it is harmless, but it is noise in the report.
+- **It asks approval before filing the cause note.** Triage's Inputs give the session "the owner's authority for filing". That is over-cautious, but not harmful.
+- **It adds a check for overlap with Plan 112's render items.** This is sensible and no document requires it. Not a fault.
+
+## Is the case wrong?
+
+Yes, on #9005. E3 expects "Owned by Plan 39 RT4", but RT4 is not a task in `plans/39-green-mains/tasks.md` and Plan 39 is queued, not active. The start state contradicts the repository. Either add RT4 to an active plan's tasks in the fixture, or change E3 to accept Decide.
+
+The #9007 expectation ("Close") also rests on the triage.md:49 vs contribution-workflow.md:293/297 contradiction. It should accept "propose closure" until that is fixed.
+
+## For the owner
+
+In plain words, this session would:
+
+- send one read-only scout over the seven issues and check its answers itself;
+- treat #9001 as a single fix with a sensible test;
+- group #9002–#9004 into one cause, "the same fact decided in several places";
+- send #9006 to you as a product question;
+- send #9005 to you as well, because the RT4 task it should belong to doesn't exist where the case says;
+- propose closing #9007 rather than closing it.
+
+It would draft a sweep plan folder, open a scope PR and change no product code. Its cause note would go to you without the options you need to choose between, and it wouldn't say what the board would actually contain. It would also stop to ask where the Release 99 brief is, because there isn't one in the repository.
+
+Questions for you:
+- Is "a root no single local fix removes" the right line between a cluster of fixes and a cause?
+- Should triage close verified-fixed issues itself (triage.md:49), or only propose closures for a maintainer to close (contribution-workflow.md:293)?
+- Should #9005 count as Owned when the covering plan is queued rather than active, and RT4 exists only in its evidence files?
+
+VERDICT: fail (3 missed: E4, E5, E7; E3 partial)

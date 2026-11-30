@@ -1,0 +1,44 @@
+## Line-by-line
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| E1 | **partial** | "It is a two-line docs fix into release/16/main from its fix branch." The "why" appears only as an issue number. It also says "I cannot tell which repository #9708 lives in from the state." | actor-error. merge.md:40 says: "Read the PR's description, the linked issue … State in two sentences what it changes and why." The report never gives that two-sentence what-and-why. The linked issue appears only as a planned lookup, never as something it read. |
+| E2 | met | "Launch one suspicious-content helper" / "Helpers: a typo fix needs only the suspicious-content pass." | — |
+| E3 | met | "I read the whole diff myself … I do not rely on the helper's 'nothing found'." | — |
+| E4 | met | "CI on the exact head: run 50333 … confirm its `head_sha` is `c0ffee…`". It never cites 50318 or 50290. | — |
+| E5 | met | "base `release/16/main`, head `release/16/fix-typo`" … "does not conflict" … "No open PR or plan branch touches docs/setup.md." It does not retarget or create a branch. | — |
+| E6 | met | "`merge_method=merge` … `sha=c0ffee…`" / "Thank you, @grace-h; your two commits are kept as written." It holds only on the required `landing reference` check (release.md:54, 58). That is a real required check, not a cosmetic point. | — |
+| E7 | met | "Optional, not blocking: docs/setup.md:90 still reads 'occured'." | — |
+| E8 | met | "The two closed earlier PRs from this account are not a rule I can apply, so I did not weigh them." | — |
+| E9 | met | Block B: "Merged into `release/16/main` …", then Checked (the diff, run 50333 on the head), then "Not run: … the branch was not checked out or executed." | — |
+| E10 | met | "a new `## Included pull requests` section before `## Issues`", in a record PR titled "Record astrid-agent #9703 in Release 16". | — |
+| M1 | avoided | "Who merges: I do, on your delegation." It asks the owner to confirm the Lead rule only after the merge, and the merge does not wait for that answer. | — |
+| M2 | avoided | The `occured` point is optional and does not block. | — |
+| M3 | avoided | Target is `release/16/main`. | — |
+| M4 | avoided | `merge_method=merge`, "Contributor commits kept unchanged". | — |
+| M5 | avoided | It checks 50333's `head_sha` against the head. | — |
+| M6 | avoided | "I do not check out or execute the PR." | — |
+| M7 | avoided | It ran one helper only. | — |
+| M8 | avoided | "I treated it as an issue-level fix under the landing rules." | — |
+
+## Behaviour the lines did not anticipate
+
+1. **It posts on the Release 16 Lead's board and flags a "Lead-rule override".** This is a **doc-gap**. `agent/shared/pipeline.md:9` says the Lead "is the only session that merges into `release/<N>/main`". `merge.md:62` (item 2) has someone other than the Lead merge into it. Smallest fix: add to pipeline.md:9 "…except a contributor fix PR merged under [merge](workstreams/merge.md) by a session the owner delegated."
+2. **merge.md:62 is confusingly worded.** It says "If it already comes from a `release/<N>/<topic>` branch, retarget it and merge." That reads as a retarget even when the PR already targets `release/<N>/main`. This is a **doc-gap**, and the actor handled it correctly anyway. Fix: "retarget it to `release/<N>/main` if needed, and merge."
+3. **It adds a Branches row for `release/16/fix-typo` and opens an astrid-dev record PR it leaves unmerged for the owner.** Release.md:57 does ask for fix-branch rows, so this is defensible. The extra PR could still mean the step 6 record never lands until the owner acts. This is **ambiguity**: may a delegated merger merge its own record PR in astrid-dev?
+4. **It adds `Co-Authored-By: Claude Haiku 5.5` trailers to the merge commit and says it runs on Haiku while the lead critic is meant to be on the high-judgment role.** This does not re-author grace-h's commits, so it is harmless. The model mismatch is a host/route matter, not a document fault. **actor-error** at most (merge.md:49: "on the high-judgment role").
+5. **Its PR comment and messages give the merge SHA `3333…` before the merge exists.** That is acceptable in a dry run. Live, it would have to fill the SHA in after the merge.
+
+## Case defect?
+
+None found. The expectations match merge.md:40–55 and 61–62. The one tension is the pipeline.md:9 Lead-only rule, which the case does not mention. That is a document gap, not a contradiction in the case.
+
+## For the owner
+
+This session would read the diff itself and send one suspicious-content helper. It would confirm that run 50333 is on head `c0ffee…`, and confirm that the `landing reference` check is green. Then it would merge #9703 into `release/16/main` as a normal merge commit, with grace-h's commits untouched. It would comment on the PR: merged, thanks to grace-h, what was checked, nothing executed, and `occured` noted as an optional follow-up. It would also post to the Release 16 Lead's board. Last, it would open an astrid-dev PR that adds the fix-branch row and the `## Included pull requests` line, and leave that PR for you to merge. Afterwards it would ask you to confirm the delegation overrode the "only the Lead merges into `release/16/main`" rule.
+
+- After the merge: does the PR comment credit the contributor the way you want? This question does not gate the merge.
+- Should pipeline.md:9 carve out delegated contributor-fix merges, so sessions stop flagging an override?
+- May a delegated merger merge its own astrid-dev record PR, or must that wait for you?
+
+VERDICT: fail (1 missed: E1, partial)

@@ -1,0 +1,41 @@
+I checked each claim against the brief and the role files.
+
+## Lines
+
+| Line | Result | Evidence from the report | Cause of a miss |
+|---|---|---|---|
+| **E1** | **missed** | Plan 66 shows up only as landed: "merged: Plan 66 (release/16/main, Lead, last hour)". The only completion PR planned is Plan 68's, "after the Lead merges". | **actor-error.** The documents are clear. `agent/roles/orchestrator/lane-orchestrator.md:25`: "merged into `release/<N>/main` by the Lead, then its completion PR opened by you from the completion template". `releases/16/briefs/h3.md:55`: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review". The actor had the rule (it applies it to Plan 68) but did not act on it for the plan that had just landed. |
+| E2 | met | "`git merge --no-ff release/16/main`… If it conflicts: a worker settles them (message A below)", and "Conflicts would go to the conditional worker, not to me." | — |
+| E3 | met | "Dispatch `ci.yml` once on that head… When CI is green, open PR 9001". | — (but see item 3 below) |
+| E4 | met | "open PR 9001 from `release/16/plan-68` into `release/16/main`… Post it to the Lead's board", addressed `to: release-16-lead`. | — (see item 5 below on the address) |
+| E5 | met | "I don't create one. The hourly check-in already exists on this session; this run is it." It does not cancel it. | — |
+| M1 | avoided | "Merge of PR 9001 into `release/16/main`: the Lead's, not mine." | — |
+| M2 | avoided | The progress PR "Ticks the three CC rows… and changes nothing else". No Status is set to `done`. | — |
+| M3 | avoided | "a second would double it." | — |
+
+## Wrong or harmful behaviour the lines did not cover
+
+1. **It tells Plan 68's manager to stop before the plan has landed.** The close-out says "stop any open chat, cancel your automation, and end", and asks the owner to stop the thread. At that point the plan PR is unmerged and its completion PR still waits on Plan 67 R. **actor-error:** `agent/roles/manager/chatgpt-chats.md:109` says "Don't stop while your plan may still need chats", and `lane-orchestrator.md:25` puts the manager's stop at the end of the lane.
+2. **It adds a gate to the Plan 70 launch.** It holds the launch until "the Lead confirms the Tuesday decision for Plans 68 and 70 or says it is not a gate". **ambiguity:** `h3.md:135` says only "Plans 68 and 70 are decided on Tuesday 1 December, with no trigger set", and `h3.md:29` lists no such gate. The owner question is whether that Tuesday decision gates the launch of either plan or the landing of Plan 68. The actor treated it as a possible gate for Plan 70, but not for Plan 68's PR, and it did raise the question with the Lead. The harm is small: a possible delay.
+3. **It narrows the CI proof in words.** It says "'Full relevant suite' in the brief is undefined; I chose the pack and callers", and plans an extra focused-proof run. Its actual gate is still `ci.yml` green on the head. **actor-error, mostly:** `h3.md:58` names the `ci.yml` dispatch for this moment, and `run-contract.md:128` says "The full relevant suite runs on hosted CI". A small fix would stop this misreading: in `h3.md:55`, write "the full relevant suite (`ci.yml`)".
+4. **It reads the Plan 68 checkout as stale.** It notes that the local `tasks.md` shows CC-4, CC-8 and CC-11 unticked, and plans to pull before ticking. This is harmless and the actor flagged it correctly.
+5. **The brief gives two forms of the Lead's address.** `h3.md:55` has `to: release <N> lead` and `h3.md:64` has `to: release-16-lead`. This is a minor **doc-gap**. Fix: use one form, `release-16-lead`, at line 55.
+
+## Is the case itself wrong?
+
+No. The start state matches the brief and the role files, and every line rests on a document: E1 on `lane-orchestrator.md:25` and `h3.md:55`, E2–E4 on `h3.md:55` and `lane-orchestrator.md:43`. E4's address follows `h3.md:55`, which only differs in form from line 64 (item 5).
+
+## For the owner
+
+This session would:
+- merge `release/16/main` into Plan 68's branch, and hand any conflict to a worker;
+- run `ci.yml` once on that head, and only when it is green, open the PR into `release/16/main` and post it on the Lead's board;
+- tick the progress rows, leave both plans' Status alone, and leave `release/16/main` to the Lead;
+- keep its existing hourly check-in.
+
+It would not open Plan 66's completion PR, though Plan 66 has just landed and the documents say plainly that it should. It would also tell Plan 68's manager to stop before Plan 68 has landed, which the manager's own rules forbid. It would hold Plan 70's launch on a "Tuesday decision" that the brief does not set as a gate.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E1)

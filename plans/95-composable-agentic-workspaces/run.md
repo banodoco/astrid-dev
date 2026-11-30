@@ -97,7 +97,7 @@ On 25 November 2026, in orchestrator session `session_011EzfW1Urc5P4hpm2SvVy5d`,
 | Role | Mailbox name | Session | Last processed comment |
 |---|---|---|---|
 | Orchestrator | `p71-73-orchestrator` | `session_011EzfW1Urc5P4hpm2SvVy5d` | — |
-| Manager | `p95-manager-1` | named in its first STATUS | — |
+| Manager | `p95-manager-1` | named in its first STATUS | — (silent since 27 Nov; written off 30 Nov: the acting Lead, one Codex session, runs the ChatGPT chats) |
 | Packet session | `p95-<packet>-<n>` | from the manager's STATUS | — |
 
 ## When a session goes quiet

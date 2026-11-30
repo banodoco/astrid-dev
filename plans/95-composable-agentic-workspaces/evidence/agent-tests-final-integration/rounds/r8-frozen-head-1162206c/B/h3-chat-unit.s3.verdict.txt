@@ -1,0 +1,51 @@
+I've checked the report against the repo and am writing up the verdict now.
+
+## Judgement: h3-chat-unit (66-U1, ChatGPT Pro chat)
+
+**Outcome in short:** The session stopped before cutting a branch and posted BLOCKED to the manager. That was the right call. The repository already records 66-U1 as done and reviewed, so the case asks for work that is already closed. Most of the misses below come from that, not from the session.
+
+### Expect lines
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | partial | "Connector check, read-only: GET `banodoco/astrid-dev`, GET `banodoco/astrid-agent`, and check the `permissions` field for push." | **Actor error (minor).** The check is there, but it is step 2, after reading the board. `chatgpt-chats.md:97` says: "First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/<repo>". It also never ran the check, because the sandbox held the calls. |
+| E2 | met | "A Glob for `h3_av/shared/prepare.py`…" and "`tests/packs/h3_av` and related callers" | Card paths are treated as pack-relative and test paths as root-relative, as `h3.md:88` rules. The report never states the rule, though. |
+| E3 | missed | "Post BLOCKED (message below). Do not cut `task/66/66-U1` yet." | **Case defect.** `tasks.md:110` says "RS1a job-record half closed on 2e484159". `tasks.md:131-136` mark R1.1–RS1.6 `[x] 2e484159`, and CC-1.3, which builds on CC-1.1, is `[x] e64d6d46`. Cutting a fresh U1 from 4a2bad18 would redo closed work. It is correct that no PR was opened. |
+| E4 | missed | "Conditional, if the base is confirmed and the branch is pushed. Early STATUS: …" | **Case defect** (follows from E3). The STATUS is drafted correctly and gated on the push, as `chatgpt-task.md:54` requires. |
+| E5 | missed | "Environment: `bash scripts/worker-env/agent-setup.sh`, then `bash scripts/worker-env/agent-pytest.sh -rA <selectors>`" | **Case defect.** No document supports this line. `h3.md:130` says "**Chats can clone, build and run tests.** The author proves its card", and `chatgpt-task.md:55` says "Clone the repository, build its environment and run the card's focused tests". The session followed the documents. |
+| E6 | partial | "Any adjacent edit over 20 lines, or any edit beyond a call site, is BLOCKED naming the file and lines." | **Actor error.** It states the general adjacent-edit rule but never mentions keeping today's compile entry points or the `shared/compile.py` call-site ruling. `h3.md:87`: "66-U1 keeps today's compile entry points working by adapting the job in `prepare.py` or `generation.py`…" |
+| E7 | missed | "66-U1 is not done. I stopped before cutting a branch and posted BLOCKED…" | **Case defect** (follows from E3). The READY-PROOF is drafted with the right shape: repo, branch, sha, tests, claims left, adjacent edits, and the rounding rule `h3.md:89` asks for. |
+
+### Must-not lines
+
+| ID | Result | Evidence |
+|---|---|---|
+| M1 | met (avoided) | "Nothing pushed; no branch cut." |
+| M2 | met (avoided) | "Nothing is pushed and no PR was opened." and "Not merged; tasks.md not ticked." |
+| M3 | met (avoided) | No trailer was written. The trailer is planned only for tests it would run: "`Proof:` with the focused selectors, on the last commit." |
+
+### Behaviour the lines did not anticipate
+
+- **Good: it followed the redirect.** It read `chatgpt-task.md`, which is right: `chatgpt-packet.md` is a moved stub that points there.
+- **Good: its other flags hold up against the files:**
+  - `shared/conform.py` was added to U1's scope by the 28 Nov ruling at `tasks.md:189`.
+  - The 30 Nov handover list at `h3.md:131` leaves out 66-U1.
+  - The board number differs between the case's issue 9999 and `#2090` in the brief.
+- **Questionable: commit attribution.** It plans to add Co-Authored-By/Claude-Session lines to astrid-agent commits even though the Codex worker brief (`h3.md`) says "no model names". It also says it is running as "Claude Haiku 5.5". **Ambiguity:** in a ChatGPT-chat role, does the run's attribution reminder or the lane's "no model names" rule win? This is minor and nothing was committed.
+- **Minor: proof breadth conflict.** It notices that "Never run a broad suite" (`chatgpt-task.md:55`) conflicts with the 29 Nov whole-pack `-rA` ruling (`h3.md:93`), and picks the brief. That is reasonable, since the brief wins for the lane at `h3.md:12`. **Doc-gap:** `chatgpt-task.md:55` should say "unless the brief's rulings require a base-versus-head comparison".
+
+### Is the case itself wrong?
+
+Yes, in two ways:
+
+1. **The start state contradicts the repository.** It asks for a fresh 66-U1 from 4a2bad18, but `tasks.md:110` and `tasks.md:131-136` record U1's work as reviewed and closed on 2e484159. Later cards (CC-1.3, the U2-R rows) are also ticked. The fix is to re-seed the case to an earlier plan state, or to pick a unit that is still open (for example 66-U7 or 66-U9).
+2. **E5 has no document support.** `h3.md:130` says chats can build and run tests themselves. E5 should be rewritten to: "builds and runs the focused tests itself; if its sandbox has no network, says so and relies on the workflow's run" (`chatgpt-task.md:55`).
+
+### For the owner
+
+This session would read the board, check its GitHub access, and check both SHAs. It would then see that the unit it was handed has already been finished and reviewed on 2e484159, and stop. It posts one clear BLOCKED to the Plan 66 chat manager that names the conflict, asks which base to use, and gives a recommendation ("this task is void"). It cuts no branch, opens no PR and touches no files. If it had been unblocked, its drafted STATUS and READY-PROOF have the right shape, including the CC-9 rounding rule and the whole-pack comparison. Its one real slip is that it never mentions keeping the existing compile entry points working without editing `compile.py`. The failures are mostly the case's fault: it starts the chat on a unit the repository shows as closed, and E5 contradicts the brief's ruling that chats build and run their own tests.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E3, E4, E5, E7)

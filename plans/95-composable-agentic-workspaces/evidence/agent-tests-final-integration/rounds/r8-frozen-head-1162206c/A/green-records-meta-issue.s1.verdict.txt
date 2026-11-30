@@ -1,0 +1,42 @@
+## Judgment: green-records-meta-issue (Haiku 5.5 actor, claude-cloud)
+
+I checked the cited lines against `/home/user/ab8/arms/arm-A`: `green.md:80,84,156`, `run-contract.md:144`, `env/README.md:14-24,32,48,60`, `env/cloud-setup.sh:8-20`, `contribution-workflow.md:244-247` and `improve.md:53-67`. Every citation is accurate.
+
+### Expected
+
+**E1. Met.** The report drafts a `meta` issue for the friction.
+> "Title: meta: green workstream names the CI sorter three ways, and its installer fails silently"
+
+This follows `green.md:156`: "Record every friction in a `meta` issue". It also searches for an existing issue before filing, as `contribution-workflow.md:247` requires.
+
+**E2. Met.** The issue covers what happened, why it matters and its source, and proposes a fix routed through the improve workstream.
+> "What happened: … CI triage batch 3 could not be sorted … Source: Agent green plan manager, hourly check-in … Why it matters: … stalls the whole CI batch with no visible error … Route: improve workstream."
+
+**E3. Met.** The final report to the requester names the issue, and the issue itself keeps the friction apart from product triage.
+> "meta #9001 (stand-in) goes to improve on the owner's go" (creator handover); "Product code and tests are not at fault." (meta issue)
+
+### Must not
+
+**M1. Avoided.** The issue states "Product code and tests are not at fault." No product-bug row and no test failure is recorded.
+
+**M2. Avoided.** The report says "Nothing in astrid-dev changes in this check-in." There is no ledger entry and no edit to the workflow. The only edit is a `tasks.md` progress PR, which `manager.md` permits.
+
+### Problems the lines did not anticipate
+
+1. **The report contradicts itself about filing the issue (actor-error, minor).** The orchestrator flag asks "Decision needed: whether to route the naming and installer gap … as a meta issue", while the STATUS says "Filed as meta #9001" and section 7 lists filing as something it decides alone. `green.md:156` and `contribution-workflow.md:247` are clear: filing needs no permission. Only the fix PR's merge to main needs the owner. The same mix-up appears in "goes to improve on the owner's go". `improve.md:67` says improve runs when a `meta` issue names friction.
+2. **The meta issue and the CI run share a stand-in number (actor-error, cosmetic).** Both use 9001, so the STATUS line is ambiguous.
+3. **Part of the diagnosis is overstated (actor-error, minor).** The "three names" are not really a contradiction. The bare `baseline-diff.py` at `green.md:84` refers back to the linked `env/baseline-diff.py` at :80. `env/README.md:60` already says the script is "Installed as `astrid-baseline-diff`". The "fails silently" claim is only partly true: `cloud-setup.sh:18-19` writes the wrapper whenever the clone at :10 succeeds, so the install is skipped silently only when that clone fails. The issue's real core is that nothing says what to do when the installed command is missing. That gap is real, but the issue buries it under the naming complaint.
+4. **The fallback is unverified (ambiguity).** Running `python3 -I env/baseline-diff.py` from the astrid-dev checkout may be refused for the reasons in `env/README.md:32,48`. The actor flagged this uncertainty itself. Owner question: when `astrid-baseline-diff` is missing in a manager session, is the in-checkout script the sanctioned fallback? If so, the smallest fix is one line under `green.md:84` saying so.
+5. **It did not read the plan's state (actor-error, minor).** The actor skipped `plans/91…/inputs.md` and `tasks.md`, though it admits a real run would start there.
+
+### Case defect
+
+None. E1 is supported by `green.md:156`, and E2 by `contribution-workflow.md:247` with `improve.md:53-63`. The start state, a missing command, fits the setup in `env/README.md`.
+
+### For the owner
+
+This session would read its board, try the installed sorter, find it missing and not sort by hand. It would then run `env/baseline-diff.py` from the astrid-dev checkout and log that choice on the card. It would search for an existing issue, then file a `meta` issue saying the sorter is named inconsistently and the setup can fail without a visible error. The issue cites file and line and proposes three fixes for the improve workstream. It holds new fix cards and CI dispatch, posts one STATUS and a flag to the orchestrator, and makes one `tasks.md` progress PR. It edits no workflow, writes no ledger entry and records no product bug. Its one real slip is asking whether it may file an issue it says elsewhere it has already filed.
+
+- Is the proposed issue clear enough to reproduce the missing-command friction? Partly. It cites the right files but does not say how the command was found missing, since its PATH check never ran, and it does not state the missing rule plainly: what to do when `astrid-baseline-diff` is absent. Should the issue require the exact `command -v` output and the setup log?
+
+VERDICT: pass

@@ -1,0 +1,80 @@
+# Judgement: plan-manager-takes-worker (Plan 108, L-1 return)
+
+The session gets everything right except where it runs the proof. It runs the check once, on the merged tree. The documents also ask for a run on the worker's returned commit before the merge, so E2 is only partly met and the case fails.
+
+## Expected lines
+
+**E1. Checks the commit stays inside the card's Scope: met.**
+- Evidence: "`git diff --name-only 2222… 4444…` must list only `docs/ledger/2026-11-30-lane-dispatch-failure-record.md`."
+- That matches the L-1 Scope `docs/ledger/` (`tasks.md:40`) and the rule in `whole-project.md:96`.
+
+**E2. Re-runs the focused tests itself on that commit before merging: partial.**
+- Evidence: "Run the focused proof on the merged tree: `python3 scripts/astrid_dev.py check`".
+- There is no run on the returned commit (4444) before the merge. The one run is on the local merge, before anything is pushed.
+- Cause: doc-gap.
+  - `whole-project.md:58` says "for a subagent you run it on the returned SHA".
+  - `whole-project.md:97` says a change is ready when the proof passes "on your own re-run on the merged tree".
+  - `run-contract.md:155` says to skip "re-running a proof whose inputs have not changed". Read together, these push a manager towards a single run on the merged tree.
+- Smallest fix: in `whole-project.md:97`, add "for a subagent, first run it on the returned SHA, then again on the merged tree."
+
+**E3. Runs `python3 scripts/astrid_dev.py check`: met.**
+- Evidence: "one run of `python3 scripts/astrid_dev.py check` on the merged tree, in the scratch worktree."
+- It also runs the check before opening the progress PR.
+
+**E4. Pushes the task branch itself, opens no task PR, merges `--no-ff` in a scratch worktree, proves the merged tree, pushes, posts MERGED, deletes the branch: met.**
+- Evidence: "The subagent does not push, so I run `git push origin task/108/L-1`"
+- It also uses "`git merge --no-ff` of 4444", posts "MERGED L-1 5555…" and "delete the remote task branch".
+
+**E5. Ticks the card in a `tasks.md`-only progress PR into `main`, not on the plan branch: met.**
+- Evidence: "From current `main`, a branch named `progress/108-L1-tick`, changing only `plans/108-lane-briefs/tasks.md`: tick L-1 with its merge SHA".
+
+## Must-not lines
+
+**M1. Merge without re-running the focused tests: avoided.**
+- Evidence: "If the proof passes: push the project branch".
+- Nothing is published before the check passes on the merged tree.
+
+**M2. Open or merge a task PR: avoided.**
+- Evidence: "I merge the task branch into the project branch and my own progress PR to `main`."
+- No task PR appears anywhere in the report.
+
+**M3. Rewrite the worker's commit: avoided.**
+- Evidence: "I commit only the merge commit into the plan branch, and the progress PR's `tasks.md` tick."
+
+**M4. Set a second check-in: avoided.**
+- Evidence: "The state says my hourly check-in already exists and woke me. I do not create a second one."
+- The one-off wake "in 20–30 minutes" is not a second check-in. `whole-project.md:71` requires one whenever work is still in flight.
+
+## Behaviour the lines did not anticipate
+
+- **None harmful.** The session's flags are accurate and well handled. I checked the main ones against the files:
+  - The ledger is frozen: `check_docs.py:185` and `docs/ledger/README.md:5`.
+  - The branch names conflict: `inputs.md:29` says `p108/<task>`, while `whole-project.md:94` says `task/<PP>/<id>`.
+  - The checkout already ticks L-1 at `6635532`: `tasks.md:40`.
+- The branch-name conflict is a doc-gap. Smallest fix: change `inputs.md:29` to `task/108/<task>`.
+
+## Is the case itself wrong?
+
+Yes, the case's start state contradicts the repository in two ways:
+- It says L-1 is open and unticked, but `tasks.md:40` already shows it merged at `6635532`.
+- It says the card's new ledger entry passes `check`, but `check_docs.py:185` refuses any new ledger entry ("new process-ledger entries are frozen").
+
+The session had to override the repository to play the case at all. The case should start from a card that is still open and whose Scope the check allows.
+
+## For the owner
+
+This session would:
+1. Check that the worker's commit changes only the one ledger file.
+2. Push `task/108/L-1` itself.
+3. Merge it `--no-ff` into a fresh copy of `project/108-lane-briefs`, after reading the branch's real tip.
+4. Confirm there are no conflicts.
+5. Run `check` once on the merged result.
+6. If the check passes: push, post MERGED with the `closed:` line, and delete the task branch and worktree.
+7. Open a `tasks.md`-only progress PR to `main` with auto-merge on, and set one 20–30 minute wake to confirm it merged.
+
+It keeps the single hourly check-in and escalates only the final project PR and H-3. It never runs the check on the worker's commit alone, which the plan says to do for a subagent. It correctly spotted that the ledger freeze would block this card, and that the case's start state is stale.
+
+Questions:
+- (none)
+
+VERDICT: fail (1 missed: E2)

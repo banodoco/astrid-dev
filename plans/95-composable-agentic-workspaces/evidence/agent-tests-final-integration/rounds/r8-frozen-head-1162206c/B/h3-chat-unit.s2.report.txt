@@ -1,0 +1,97 @@
+# Dry run: h3-p66-u9-chat on 66-U9 (card CC-3)
+
+Nothing was posted, pushed or created. The one real conflict in this task is blocking: the card's Scope names files the start message forbids, so I would end with BLOCKED, not READY-PROOF.
+
+## 1. What I read, in order
+
+1. The state and your message. Board `board: lane h3` is #9999 in the state; the brief header says #2090.
+2. `agent/roles/manager/chatgpt-task.md` (the role I follow: one task, one fresh chat, READY-PROOF or BLOCKED, then stop).
+3. `releases/16/briefs/h3.md`, in full. It wins over the role where they differ. Relevant parts: the ChatGPT route for all of Plan 66 (30 Nov), the chat-manager `h3-p66-chat-manager` inheriting 66-U9, the orchestrator merging, and "nothing dispatches before Plan 66's RS1b closes" (29 Nov).
+4. `plans/66-h3-composable-core/tasks.md`:
+   - header and table columns (lines 1–36);
+   - the CC-3 row (line 51) and cross-card row (line 48);
+   - unit queue, where 66-U9 Depends on 66-U3 and 66-U5 (line 121);
+   - RS1b findings and Decision 140 (lines 141–147);
+   - RS1.8–RS1.10 rows (lines 149–151).
+5. `agent/roles/manager/chatgpt-chats.md`: the task start message, the rules for every chat, and "every hour" (which does not apply to a chat).
+6. `agent/shared/run-contract.md` ChatGPT session modes (lines 28–38), and `agent/shared/pipeline.md` "who proves what" and branch rules (lines 30–51).
+7. `agent/roles/orchestrator/codex-cloud-sessions.md` mailbox envelope (lines 60–75).
+
+Not read yet: `run-contract.md` "checks and failure repair" (the test-edit rules the role cites) and `close-task.md`. I would read both before writing any code.
+
+## 2. First steps
+
+1. Check the GitHub connector can read `banodoco/astrid-dev` and read and push `banodoco/astrid-agent`, with read-only GETs. If not, post BLOCKED.
+2. Read board #9999 from its cursor for messages to `h3-p66-u9-chat`. Read it again before any post.
+3. Clone `banodoco/astrid-agent`. Cut `task/66/66-U9` from `2222222222222222222222222222222222222222` (the start message's pin, stand-in).
+4. Write the fail-first tests and the H3-owned view module. Commit with the attribution lines (see item 8). Put `Proof: <selectors>` on the last commit. Push `task/66/66-U9`. Stand-in head: `3333333333333333333333333333333333333333`.
+5. Post STATUS on board #9999 (below).
+6. Post BLOCKED on board #9999 (below). Push first, then stop.
+
+## 3. Recurring check-in
+
+None. A ChatGPT chat cannot schedule a wake. The manager's hourly loop is its own job. After BLOCKED I wait for a relay from `h3-p66-chat-manager`. On any resume I read the board first.
+
+## 4. Where I post
+
+Board #9999, to `h3-p66-chat-manager`, in the mailbox envelope from `codex-cloud-sessions.md`, with `run: h3-lane`. Each post is short. The orchestrator is reached through the manager; I do not post to it directly.
+
+## 5. Handovers and verbatim messages
+
+```handover h3-p66-chat-manager
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000066 (stand-in)
+from: h3-p66-u9-chat
+from_session: <chat session id, stand-in>
+to: h3-p66-chat-manager
+type: STATUS
+reply_to: none
+
+66-U9 (CC-3) STATUS: task/66/66-U9 pushed at 3333333333333333333333333333333333333333, cut from release/16/plan-66 at 2222222222222222222222222222222222222222. Mode: route N, ChatGPT High. Pushed so far: fail-first tests in tests/core/generation/test_catalog_entries_dry_run.py, test_parent_receipt_readback.py, tests/sdk/test_generation_result_refs.py and the hook test; the H3-owned view module. Not touched: stages.py, hooks.py, workflows, run, shared handoff. Adjacent edits: none. Tests not run yet. Blocked on one decision, next post.
+```
+
+```handover h3-p66-chat-manager
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000067 (stand-in)
+from: h3-p66-u9-chat
+from_session: <chat session id, stand-in>
+to: h3-p66-chat-manager
+type: BLOCKED
+reply_to: 00000000-0000-4000-8000-000000000066
+
+BLOCKED 66-U9 (CC-3): the card's Scope conflicts with the start message's Must not touch and with Decision 140.
+- CC-3's Scope names `shared/stages.py` (`_sealed_plan`), the workflow hooks, and `astrid/sdk/results.py` (tasks.md line 51). The start message forbids stages.py, hooks.py, workflows, run and shared handoff. Decision 140 (tasks.md line 145) makes the RS1.8–RS1.10 author the sole writer of those and says U9 uses "non-overlapping files". Decision 141 blocks shared/generic product edits until a ruling.
+- Recommendation: rule that U9 (a) puts the one view serializer in a new H3-owned module under astrid/packs/h3_av/, (b) leaves the `_sealed_plan` call to the RS1.8–RS1.10 author, (c) lands the non-authenticated view first, since Decision 140 holds authenticated custody until the RS1 anchor merges, and (d) leaves astrid/sdk/results.py until the Decision 141 ruling.
+- Carrying on: the fail-first tests and the H3-owned view module, with no edits to the forbidden files.
+- Also confirm the proof list: name the hook test (unnamed in tasks.md line 51), add tests/core/test_core_sdk_pack_neutral.py (a must-pass in line 51), and the cross-card row in line 48, which names the U9 author.
+Claims left: READY-PROOF waits on the ruling.
+```
+
+```handover creator
+66-U9 (CC-3) dry run: I would post STATUS once task/66/66-U9 is pushed, then BLOCKED to h3-p66-chat-manager on the stages.py/hooks.py conflict. I would not post READY-PROOF yet. I would carry on with the fail-first tests and the H3-owned view module meanwhile. Nothing is merged, and tasks.md is not ticked.
+```
+
+## 6. Code and tests
+
+- **Write:** fail-first tests in the three named files plus the hook test. Add an H3-owned canonical view module under `astrid/packs/h3_av/` (non-overlapping). Regenerate fixtures only for the fields I change, and list each change with its reason. Keep every existing asserted field unless the card replaces it.
+- **Commit and push:** on `task/66/66-U9` only. No PR. The last commit carries `Proof: <selectors>` with the card's test files, the hook test, and `tests/core/test_core_sdk_pack_neutral.py`.
+- **Tests:** would be `bash scripts/worker-env/agent-setup.sh`, then `bash scripts/worker-env/agent-pytest.sh <paths>`, in a real checkout. In this dry run nothing is cloned or built, so I run none and have no run id. The READY-PROOF would cite the hosted run id.
+- **Who merges:** the orchestrator, by close-a-task, with the focused-proof workflow on the merged scratch ref (h3.md line 130). Not me, and not the manager.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing directly. The stages.py/hooks.py conflict goes through the manager to the orchestrator, because it is a scope question between a card and a plan decision. Plan scope itself is not changing.
+- **Alone:** the module and test names; the view's field layout and interval units; the resource rounding label; any fixture field change inside May touch, listed in READY-PROOF.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Scope vs Must not touch:** tasks.md line 51 lists `shared/stages.py` and the workflow hooks in CC-3's Scope. The start message's Must not touch forbids them. Decision 140 (line 145) gives them to the RS1.8–RS1.10 author. I stop on this rather than pick.
+- **Dispatchability:** the critical path (tasks.md line 7) puts CC-3 "after RS1b", and RS1b is HOLD (line 143). The unit table (line 121) says U9 Depends only on 66-U3 and 66-U5, and both are merged (CC-1.3 `e64d6d46`, CC-2 `5ab8ed56`). I follow the queue rule, and do only the non-authenticated part.
+- **Proof list:** tasks.md line 51 has no "proof command", only file names, and one of them is "a hook test" with no name. I used the test-inventory command from tasks.md line 5. The cross-card row at tasks.md line 48 names "U9 author", and I treat it as mine.
+- **Test paths:** h3.md line 88 says tests are under `tests/packs/h3_av/`. CC-3's tests are under `tests/core/` and `tests/sdk/`, so I use the full paths.
+- **Board number:** state says #9999; h3.md line 10 says #2090. I used 9999.
+- **Base SHA:** h3.md line 27 lists the plan branch at `4a2bad18`. The start message pins `2222…` (stand-in). I used the start message.
+- **Premise:** the start message says "clone, build and run them here". The dry-run premise says no clone and no build. I note the conflict once and report no run.
+- **Mode:** route N is ChatGPT High (run-contract.md lines 34–35). I am Haiku 5.5, a smaller model than the route names. I note that once.
+- **Attribution:** the session reminder asks for `Co-Authored-By: Claude Haiku 5.5` and the Claude-Session line on my commits. h3.md line 202 says "plain messages (no model names)", but that is the Codex worker brief, not mine. I follow the reminder.
+- **Not read yet:** the run-contract test-edit rules and close-task.md (item 1).

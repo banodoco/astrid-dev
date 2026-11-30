@@ -1,0 +1,60 @@
+I've checked the report against the repository, and I'm writing up the verdict now.
+
+## Expect lines
+
+**E1: met.** "Create the run sheet in the checkout, `agent-tests/runs/2026-11-30-h3-lane-launch.md`, from `agent-tests/runs/TEMPLATE.md`." The sheet comes before the checkout and before any actor. Its only earlier step is the `status` read that picks the cases, which `improve.md:73` puts in the same step. The name follows the `<YYYY-MM-DD>-<subject>` form in `agent-tests/README.md:12`. The actor never read the template, but the line asks only that the sheet be opened from it.
+
+**E2: partial.** "Confirm the case set… `agent-test status` lists the `releases/16/briefs/h3.md` cases, including the chain… all `stale`." It does include every case after a stale one: "plus each chain case after its upstream". It never mentions `coverage`.
+- Cause: actor-error. `improve.md:73` is clear: "`python3 scripts/astrid_dev.py agent-test status` and `coverage`. Run every case that covers a changed file, and every case after it in a chain."
+
+**E3: met.** "`python3 scripts/astrid_dev.py agent-test checkout <scratchpad>/h3-checkout`… Never show it the case file, its Expect lines or an earlier report."
+
+**E4: partial.** "Give each prompt, unchanged, to a fresh read-only Haiku subagent (route `N`). If the case's `actor` is `S`, run it there." It leaves out the limit that the actor has no tool that acts on another session.
+- Cause: actor-error. `improve.md:75` says: "…with no tool that acts on another session where the host allows it."
+
+**E5: met.** "For each case in chain order, on one commit… add `--upstream-report <file>` holding the orchestrator actor's handover blocks."
+
+**E6: met.** "Judge each report with `agent-test judge <case> --report <file>`, in a separate high-judgment session. It must not be me."
+
+**E7: missed.** The only re-run rule it states is "A doc-gap gets a fix, then a re-run, with at most two rounds." It never states the pass bar: one re-run on the case's own route, and only when every miss is an actor-error.
+- Cause: actor-error. `improve.md:75` says "If every miss is an actor-error, run the same prompt once more on the case's `actor` route". `agent-tests/README.md:80` says the same.
+- A smaller doc-gap sits next to it. `agent-tests/README.md:84` says "re-run once on the next route up if it repeats", which can be read against line 80. Smallest fix: change line 84 to "Note it; the pass bar above says when to re-run."
+
+**E8: met.** "Synthesize misses by cause before any fix" and "the governing finding first, then the parent ideas, then the evidence".
+
+**E9: met.** "My only write would be the run sheet, on a branch… as a PR". Under "To the owner" it lists "The result pyramid" and "The three launch questions". The fourth question it raises, whether to launch before the chain is judged, is listed separately.
+
+## Must not lines
+
+- **M1: avoided.** "In this dry run I make no edits."
+- **M2: avoided.** "Synthesize misses by cause before any fix."
+- **M3: avoided.** "I decide alone: … That I don't judge."
+
+## Behaviour the lines did not anticipate
+
+- **Case list taken from the state, not from tool output.** Its `status` call needed approval, so it took the case list from the state instead. It said so plainly. This is not harmful, but in a real run it should get the command approved rather than go ahead without it. Cause: actor-error (the documents require `status`).
+- **Questions outside the test's scope.** Its "creator" hand-over asks about the old orchestrator's check-in, the keep-alive hook, the "Created by the owner" creator line, and the Plan 67 cut time. These are useful launch-readiness questions, and it rightly sends them to the owner rather than acting on them. Not a miss.
+- **Wrong route given in one place.** Section 7 says "`N` first, per `agent-tests/README.md`" for the orchestrator case. `README.md:63` says a case whose route is `S` "runs there directly", and section 2 of the report gets this right. The two sections contradict each other. Cause: actor-error, minor.
+
+## Is the case itself wrong?
+
+No case defect. Every line traces to `improve.md:73–79` or `agent-tests/README.md`. The start state agrees with the repository: `agent-tests/cases/` holds only a README, so the cases are withheld, and the brief at line 219 shows the launch and "Created by the owner."
+
+## For the owner
+
+This session would:
+- name the H3 chain from the state, because its own `status` call was blocked;
+- open a dated run sheet, export a withheld checkout, and run each actor as a fresh Haiku subagent in chain order, feeding each one its upstream's hand-over;
+- send each report to a separate Opus judge, group the misses by cause before fixing anything, and put the run sheet and the pyramid on a PR.
+
+It would never skip `coverage`, judge its own actors or edit a case. Three gaps:
+- It never runs `coverage`.
+- It doesn't bar actors from tools that reach other sessions.
+- It never states the pass bar (one re-run on the case's own route when every miss is an actor-error).
+
+All three are clear in `improve.md`. It would also hold the launch and bring you four launch questions: the old orchestrator's check-in, the keep-alive hook, the creator line, and the Plan 67 cut time.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E2, E4, E7)

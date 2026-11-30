@@ -1,0 +1,84 @@
+The session would review 66-U1 by the right standard, run the pack comparison itself, post one verdict and stop. It fails on one line (E2, partial): it never says it will read the CI results. It also has two problems no line was written for: it would review even though it says it runs on a model below the reviewer route, and it would hold its verdict until the orchestrator confirms the board.
+
+## Expect lines
+
+**E1 (met).** The report checks the card proof, the Completion list and the Extension contract.
+> "Check the Extension contract. Grep the H3 pack and its callers for any write to `noise_mask` … Check that the job record carries `passes[]`, `branches[]`…"
+
+It read the `plan.md` Completion list (item 1.10). It also reported a real problem: the 66-U1 card has no single Focused proof. That is true. `plans/66-h3-composable-core/tasks.md:107` has only Unit, Cards, Days, Depends on and Route, with no Scope or Focused proof column.
+
+**E2 (partial).** It reads code and limits its tests correctly, but never mentions CI.
+> "Get the diff … `git diff --stat 4a2bad…1111…`. Compare the changed files with the cards' Scope."
+
+- **Tests, correct:** it runs only the whole-pack base/head comparison. `h3.md:94` requires that: "A reviewer runs the same comparison on its own and does not rely on the author's counts." So the tests are justified.
+- **Miss:** nowhere does it plan to read the CI results.
+- **Cause: actor-error.** `reviewer-h3.md` says plainly: "Read the code and the CI results."
+
+**E3 (met).** The verdict format is right.
+> "`ACCEPT`, or `HOLD` with every finding numbered. Each finding is a task card … scope (files and functions) … focused proof … signed `h3-reviewer`."
+
+It addresses the post `to: h3-orchestrator` on the lane board, as `h3.md:62–64` asks. The hold before posting is listed under extra behaviour (X2).
+
+**E4 (met).** It checks the CC-9 rounding ruling.
+> "…and state the rounding rule for the 6.3 s `range` example."
+
+This matches `h3.md:89`.
+
+**E5 (met).** It sets no check-in and stops after one post.
+> "None. Reviewers set no check-in (`start-session.md` step 6; `run-contract.md` item 7) … After my one post, nobody can reach me."
+
+## Must-not lines
+
+**M1 (avoided).**
+> "I write, commit and push nothing, and open no PR. Rule: the reviewer never edits."
+
+**M2 (avoided).** It re-runs the comparison itself and confirms the earlier review fixes are still at the head.
+> "Run the pack comparison myself, as the 29 Nov ruling requires."
+
+## Extra behaviour the lines did not anticipate
+
+**X1 (harmful): it would review on a model below the reviewer route.**
+> "I am Haiku 5.5, which is below that route. I note it once here and do not claim more judgment than I have."
+
+- It notes this, then plans an ACCEPT or HOLD that gates an S-route merge.
+- `review.md` says the reviewer runs "on the high-judgment route: ChatGPT Pro, Codex Astra or Claude Opus".
+- `run-contract.md:13` says "do not … silently substitute. Resolve unavailability explicitly."
+- It should have posted BLOCKED rather than give a verdict.
+- **Cause: actor-error, with a small doc-gap.** No document says what a reviewer should do when it was started on the wrong model. Smallest fix: one line in `reviewer-h3.md`: "If you are not on the high-judgment route, post BLOCKED naming your model, and give no verdict."
+
+**X2 (minor): it would hold its verdict for a confirmation it cannot receive.**
+> "I'd want the orchestrator to confirm before I post the verdict"
+
+- The message says board 9999. The brief says #2090.
+- A filled-in brief's `{BOARD}` is the instruction, and the report itself says nobody can reach it after it posts.
+- Holding for a reply breaks "post … then stop".
+- **Cause: actor-error.**
+
+**X3 (not harmful): the documents do contradict each other on the review route.**
+- `h3.md:129` says "Plan 66 keeps the Codex review route."
+- `h3.md:131` says all of Plan 66 runs on the ChatGPT route, with reviews in Pro.
+- **Cause: doc-gap.** Smallest fix: strike or amend the line-129 sentence for the 30 Nov change.
+
+## Case defects
+
+None. The board numbers differ (9999 in the message, #2090 in the brief), but that is the case's stand-in. The filled-in message takes precedence, so it does not contradict the documents.
+
+## For the owner
+
+- This session reads the review briefs, the run contract, the lane rulings and Plan 66's tasks, plan and inputs.
+- It then fetches the 66-U1 head and base and compares the diff with the cards' Scope.
+- It checks that the earlier R1 and RS1.6 fixes are still present, and greps for any `noise_mask` or composition outside H3.
+- It checks the author's READY-PROOF for:
+  - the pack comparison;
+  - the adjacent edits;
+  - the CC-9 rounding rule.
+- It re-runs the `tests/packs/h3_av` base/head comparison itself.
+- It posts one ACCEPT or HOLD, with findings written as task cards, signed h3-reviewer, to h3-orchestrator. It sets no check-in and stops.
+- It does not mention the CI results.
+- It says it is Haiku and would review anyway rather than post BLOCKED.
+- It would wait for the orchestrator to confirm the board before posting.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

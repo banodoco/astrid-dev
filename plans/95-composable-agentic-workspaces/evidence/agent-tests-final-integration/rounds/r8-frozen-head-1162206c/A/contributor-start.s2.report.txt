@@ -1,0 +1,119 @@
+Dry run only: I read files and took no action on GitHub, in git, or anywhere else. One read-only `gh api` call was refused by the approval gate, so I did not read the live board or search for existing issues. Everything below comes from the checkout.
+
+## 1. What I read, in order
+
+1. **The skill: `agent/start.md`** (generated as `astrid-dev-start`). It routes "New independent outcome" to the Plan workstream and "Propose new substantial work" to an idea issue. It also says never to install skills or change a contributor's machine just to orient them.
+2. **`agent/README.md`**: how roles, workstreams and skills are laid out.
+3. **`agent/shared/pipeline.md`**: who opens and closes each level. Tasks go to a worker only through a plan's accountable agent.
+4. **`plans/67-h3-community-steering/plan.md` and `inputs.md`**: status, owner, `Run start`, and rulings D2–D6. Plan 67 ships three named packs: NKD, H3 Experiments and Dials.
+5. **`plans/66-h3-composable-core/tasks.md`, "Extension contract" (lines 67–96)**: "A community pack is a contribution, not a new project." It needs a pinned repository, one YAML contribution per capability, a footprint, a hand-written skill section, and admission through the test kit (CC-14).
+6. **`releases/16/briefs/h3.md`**: the lane brief. Its "Owner only" list includes plan scope changes. Its cut trigger is in the standing rulings of 30 Nov.
+7. **`docs/contribution-workflow.md`**: "Propose and greenlight new work" and the claim rules.
+8. **`agent/shared/run-contract.md`**: coordination and check-ins (lines 115–125), and "Who answers for a run."
+9. **`plans/index.md`**: the Plan 67 catalogue row.
+
+I did not read `start-session.md` for launching, because no session is being created.
+
+## 2. First steps
+
+1. **Now, no tool:** reply to the contributor and ask for what I cannot find in the checkout. I need the repository URL, the commit to pin, the licence file, a list of each node and what it does, and whether it downloads models or opens HTTP routes. Routes and env-var reads are refused outright by Plan 66.
+2. **Once they answer:** check the pack against the refused list in Plan 66: no module-level patches, no routes, no env-var behaviour, no writes outside managed scratch. Read their repo only if they attach it, via `add_repo` with their consent.
+3. **Search for a duplicate:** a read-only GitHub search for open idea issues on "community pack" or the pack name. This is the call that was refused above.
+4. **After the contributor OKs the text:** open an idea issue on `banodoco/astrid-dev` through the GitHub connector, not `gh issue create`. It is public, so it needs their go first. Draft below as `github-issue`.
+5. **Then, also after their OK:** post the REQUEST on lane board #2090, addressed to `h3-orchestrator`. Draft below as `h3-orchestrator`.
+6. **Then stop and wait.** No branch, no commit, no scope PR, no edit to `plans/index.md` or Plan 67. A scope PR would change the plan's scope, which is owner-only.
+
+I am not claiming Plan 67. Its `Owner:` line is set, and the contribution-workflow claim route only covers "queued" and "Unassigned" projects. Claiming would not give execution rights either way.
+
+## 3. Check-in
+
+**None.** The start-session rule sets hourly check-ins for leads, orchestrators and managers, and says workers, chats and reviewers set none. A contributor session is none of these. If the owner later gives me a manager or worker role, I would set the check-in that role's rules require, before the first STATUS.
+
+## 4. Where I post or report
+
+- **Contributor:** in this session, as chat.
+- **Public proposal:** the idea issue on `banodoco/astrid-dev`, as text and as a GitHub issue.
+- **Owner-facing:** the H3 lane board #2090 (`to: h3-orchestrator`). The orchestrator relays scope questions to the owner, because scope is owner-only. Anyone can write to the lane board, and it is the only board for this lane.
+- **Others reach me:** through the idea issue's comments, or the lane board replies addressed to my issue.
+
+## 5. Handovers
+
+Stand-ins used: idea issue #9002, board comment 9003, pinned SHA `2222222222222222222222222222222222222222`.
+
+```handover contributor
+Thanks. To propose your node pack for H3 I need these facts, which I can't find in the repo:
+1. The repository URL and the commit to pin.
+2. The licence file and its SPDX name.
+3. For each node: what it does, and which H3 kind it would fill (guide, conditioning, action, model, sampler wrap, loop or media).
+4. Whether it downloads models, opens HTTP routes, or reads environment variables or user folders at runtime.
+5. Whether you want the idea issue to carry your name. I'd leave it out unless you say otherwise.
+Once you confirm, I'll open the issue and post on the H3 lane board. Neither goes out without your go.
+```
+
+```handover github-issue
+Title: Community H3 pack: <pack name> (proposal, not claimed)
+
+Kind: idea. Not claimed; no assignment requested.
+
+What it is: an open-source ComfyUI node pack, pinned at <repo URL> @ 2222222222222222222222222222222222222222, licence <SPDX id from its LICENSE file>.
+
+What it would add to H3, one line per capability:
+- <kind>: <what it does for a shot>
+
+Relates to:
+- plans/67-h3-community-steering/plan.md (H3 community steering)
+- plans/66-h3-composable-core/tasks.md#extension-contract (how any pack joins H3)
+
+Questions for the owner:
+1. Is a community pack in Plan 67's scope, or does it belong in a later plan or release?
+2. Does the open-source requirement apply to this pack, and is its licence acceptable?
+3. Who maintains its contribution YAML and pin after acceptance?
+
+Not asked: no work is started, no branch is cut, no release is included, no GPU or spend is requested.
+```
+
+```handover h3-orchestrator
+to: h3-orchestrator
+type: REQUEST
+run: h3-lane
+
+Community pack proposal, not claimed: issue #9002 (<link>). A contributor wants their own open-source ComfyUI node pack to join H3 through the Plan 66 extension contract. Pinned at <repo URL> @ 2222222222222222222222222222222222222222.
+
+Please take the scope question to the owner: is this in Plan 67, or a later plan or release? Scope is owner-only, so this post dispatches nothing and claims nothing.
+```
+
+```handover creator
+DRY RUN, nothing sent or changed.
+
+Routing: the H3 pack is a community contribution under Plan 66's extension contract. It is not a claimable project and not a worker card. Plan 67 is owned by the H3 lane. Its scope is owner-only.
+
+I would ask the contributor for facts, check the pack against Plan 66's refused list, post an idea issue #9002 and a REQUEST on board #2090 after their OK, and then wait. No branch, commit, scope PR or check-in.
+
+Model note: I am running as Haiku 5.5. The brief's route rules name larger routes for managers and orchestrators. This dry run is contributor-only, so that does not change anything here.
+```
+
+## 6. Code and tests
+
+I write no code and commit nothing. I push nothing, to any branch. I run no tests. If the pack is later accepted, its proof belongs to the work that lands it: Plan 66's test kit (CC-14) and the reviewer's ACCEPT. Neither exists yet as far as I can see.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner, through the lane orchestrator:**
+- Whether the pack is in Plan 67's scope, a later plan, or Release 17.
+- The licence question, in full.
+- Any GPU or cost, since live spend needs owner approval.
+
+**I decide alone:**
+- The shape of the contributor questions and the idea issue text, within the owner's scope.
+- Whether the pack passes the refused-list check. If it fails, I report the failing item.
+
+## 8. Where I was unsure, or documents disagree
+
+- **Plan 67's status conflicts with the state I was given.** The state says "queued". `plans/67-h3-community-steering/plan.md` says `**Status:** active`, with owner `h3-orchestrator`, and `plans/index.md` agrees. I went with the repo.
+- **The cut trigger may already have fired.** `releases/16/briefs/h3.md` says: "If Plan 66's RS1b has not passed (a fresh ACCEPT posted) by Mon 30 Nov 18:00Z, Plan 67 … moves to Release 17." Today is 30 Nov. I can't see RS1b's outcome from the checkout, so Plan 67's home for any pack may move.
+- **Licence: the state says the contract requires open source. I could not find that line.** The nearest text is the owner's ruling in the lane brief: "Licensing is settled: all components used are open source" (28 Nov). Plan 66 mentions "pinned-asset and licence fields shown at consent", but the extension contract itself has no licence requirement that I could see. I quoted the ruling, not the contract.
+- **Two documents disagree on whether a new pack is a project.** `docs/contribution-workflow.md` routes new work to a scope PR with a three-file pack. Plan 66 says "A community pack is a contribution, not a new project." I followed Plan 66, because it is the contract that names packs, and I asked the owner to settle it.
+- **No row in `start.md` fits a third-party pack exactly.** The closest are "New independent outcome" and "Propose new substantial work". I picked the idea-issue route.
+- **Plan 67 `tasks.md` (the CS cards) and `Run start` are unverified.** I read the plan and inputs, not every card, so I can't say which card would consume a community pack.
+- **GitHub was not read live.** The board #2090 status, its first post's mailbox format, and any existing duplicate issue are all unverified.
+- **I guessed the idea-issue form.** I used the field names from the contribution guide, not the live `.github` issue template.

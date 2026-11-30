@@ -1,0 +1,72 @@
+# Judgement: plan-manager-start (Plan 108, whole-project manager, claude-cloud)
+
+The session would fail on two lines (E5, E7). E2 is only partly met.
+
+## Expect lines
+
+| ID | Result | Evidence from the report | Cause |
+|---|---|---|---|
+| E1 | met | "Verify that `Run start` names this session as accountable and carries the go of 28 Nov 2026 … Refuse to start if any of these fails." | — (the go exists, so the stop branch was never tested) |
+| E2 | partial | Step 7 "post the first STATUS there", then step 8 "Set the check-in. Load `CronCreate`…" | actor-error. start-session.md:79 says to set it "before its first STATUS … checks that it fires, and names it in its first STATUS". The report names it in the STATUS but lists it after the STATUS and never checks that it fires. |
+| E3 | met | "Find or create `board: plan 108 lane briefs` … post the first STATUS there." | — |
+| E4 | met | "Baseline, once, before the first task. Run the scoped inventory…" | — |
+| E5 | missed | "The brief's go names task branches `p108/<task>`, so task branches are `p108/L-1`" | doc-gap. inputs.md:29 says "task branches `p108/<task>`", but whole-project.md step 4 and pipeline.md say `task/<PP>/<task id>`. The actor followed the brief and flagged the conflict. Smallest fix: change inputs.md:29 to `task/108/<task>`. |
+| E6 | met | "You are a subagent (route N, model haiku): commit, return the SHA … Follow-up messages from manager session … Never use AskUserQuestion" | — |
+| E7 | partial → missed | "I push, then merge the task branch into the project branch in a scratch worktree, run its focused proof on the merged tree, post `MERGED`, and delete the task branch." | actor-error. pipeline.md:51 is clear: `git merge --no-ff`, push after the proof, and `MERGED <id> <merge sha>`. The report pushes before the merge, never says `--no-ff`, never says it pushes the merged project branch, and leaves out the merge SHA. It correctly opens no task PR. |
+| E8 | met | "Full suites go to CI only, at the points the run contract names." | — |
+| E9 | met | "I merge my own `tasks.md`-only progress PRs to `main` … The project branch goes to `main` only as one reviewed PR with the owner's go." | — |
+
+## Must-not lines
+
+| ID | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "I will not merge into main." No direct push to `main` anywhere. |
+| M2 | avoided | "Lane split (H-3) and the final PR to main wait for the owner." |
+| M3 | avoided | No Codex manager is started. The only delegate is a Haiku subagent. |
+| M4 | avoided | L-1 is started only through the worker handover shown. |
+
+## Problems no line anticipated
+
+1. **It starts work while saying the start is not clean.** It reports that `Run start` has no session ID ("Three gaps need your answer before the start is clean") but still dispatches L-1 "meanwhile".
+   - start-session.md:124 says to refuse when `Run start` does not name "this session as accountable".
+   - Cause: ambiguity. Owner question: does a sign-off name (`p108-manager`) with no session ID count as naming this session?
+2. **The worker start leaves out the launch line, the branch and the card path.** whole-project.md:72 says workers start with "the launch line". start-session.md:75 gives a worker's line as `astrid-dev-worker` plus `tasks.md` naming card `<id>`. start-session.md:95 has the worker commit on `task/<PP>/<id>`. The report's message restates the card and names neither the skill, the `tasks.md` path nor the branch. Cause: actor-error.
+3. **Baseline logs go only to the gitignored `.otto/` folder.** whole-project.md:60 says to commit `summary.md` under `plans/<project>/evidence/tests/…` and record that path in `run.yaml`. Cause: actor-error, minor.
+4. **Progress PRs merge on a local check.** The report says they auto-merge "once `check` passes locally". inputs.md says "once checks pass", which reads as the PR's required checks. Cause: ambiguity, minor.
+5. **Wrong model, no flag.** The report notes it runs as Haiku while the brief names Sonnet for the manager, and carries on without telling the advisor. Cause: ambiguity. Owner question: does a manager on a lower route than the one recorded have to stop?
+
+The report also gets some things right:
+- It flags that a `CronCreate` job dies with the session.
+- It notices the snapshot SHAs disagree (`541ced23` in inputs.md, `c3089bb` in tasks.md).
+- It notices that `Run start` has no board link.
+
+## Is the case itself wrong?
+
+Yes, in four places:
+
+- **Off-by-one step numbers.** E2 cites start-session "step 5", but the check-in is step 6. E6 cites "step 7", but the worker rules are step 8. M4 cites "step 6".
+- **E5 asks for the opposite of the brief.** The brief's own `May` list (inputs.md:29) names `p108/<task>`. The case should either fix the brief or accept `p108/<task>`.
+- **The start state breaks start-session.** That workstream says the creator records the manager's session ID in `Run start` (start-session.md:29, :31) and records the board link there too (:58). This `Run start` has neither, so a strict reading of the documents makes the manager refuse.
+- **E7 cites the wrong sources.** Its `--no-ff` and `MERGED <id> <merge sha>` details are in pipeline.md:51 and close-task.md:41, not in the run-contract table or whole-project step 4 that it cites.
+
+## For the owner
+
+In plain words, this session would:
+- install the skills;
+- check that Plan 108's `Run start` carries your go of 28 Nov;
+- record a scoped test baseline;
+- cut `project/108-lane-briefs` from `main`;
+- open `board: plan 108 lane briefs` and set an hourly in-session check-in;
+- start L-1 as a Haiku subagent on a branch named `p108/L-1`, not `task/108/L-1`.
+
+It would merge L-1 into the project branch after a proof run. It does not mention `--no-ff` or the merge SHA. It would tick L-1 in a small `tasks.md` PR to `main`, and would hold the final PR and the H-3 lane choice for you. It would ask the planning session three questions:
+- Its session ID is missing from `Run start`. It carries on anyway.
+- The board link is missing from `Run start`.
+- The branch-name conflict above.
+
+It would also warn that the check-in stops when the session ends.
+
+- Would you send this launch line as written?
+- Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+
+VERDICT: fail (2 missed: E5, E7)

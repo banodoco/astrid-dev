@@ -1,0 +1,126 @@
+**Decision:** submit PR 9001 as ready for review, not as a draft and not on hold. Leave the `Pending` items in `inputs.md` and resolve each before the work it gates starts. The PR adds no new scope, run authority, release placement, or priority change, so none of the three hold triggers applies.
+
+Stand-ins used throughout: PR 9001, head SHA `2222222222222222222222222222222222222222`, plan folder `plans/<NN>-<slug>/`.
+
+**1. What I read, in order**
+
+Following the planner skill, `astrid-dev-plan` (`agent/shared/workstreams/plan.md`). The brief is your message plus the plan's three files.
+
+1. `agent/README.md`: index, pointed to `start.md` and `pipeline.md`.
+2. `agent/start.md`: "Planning a new project" routes to the plan workstream.
+3. `agent/shared/workstreams/plan.md`: the skill. Steps 5–7 and Readiness apply.
+4. `agent/shared/pipeline.md`: steps 1 and 6; "Branches and pull requests" (astrid-dev PRs land only on `main`).
+5. `agent/shared/run-contract.md`: read in full. Relevant sections: who answers, scope, coordination item 7 (check-ins), checks, review.
+6. `agent/shared/workstreams/start-session.md`: only to see what a `Run start` gates.
+7. `agent/shared/workstreams/flags.md`: preview only (2 KB of 34 KB). Not needed for this PR.
+8. `templates/project/inputs.md`, `plan.md`, `tasks.md`: the `Pending` convention.
+9. `docs/contribution-workflow.md`: "Write or improve documentation" and "Propose and greenlight new work".
+10. `scripts/auto_merge.py` lines 1–60 (`eligibility_reason`), and the triggers in `.github/workflows/docs.yml`, `auto-merge.yml`, `review-intake.yml`.
+11. `.github/PULL_REQUEST_TEMPLATE/project-scope.md`: considered, not used.
+
+I also read `agent/roles/worker.md`, but I'm not a worker, so I didn't apply it.
+
+**2. First steps (described, not run)**
+
+a. `gh api repos/banodoco/astrid-dev/pulls/9001/files` (GET): confirm exactly three changed paths, all under `plans/<NN>-<slug>/`. Anything else, stop and fix first.
+
+b. `gh api repos/banodoco/astrid-dev/pulls/9001` (GET): confirm `draft` is false (or mark it ready in step e), no `hold` label, `author_association`, and that the body doesn't contain the exact string `Owner decision needed`, even negated. `auto_merge.py` matches that string case-sensitively.
+
+c. Read the three files at the head SHA. Check that `**Status:** queued` is unchanged, that every `Pending` line in `inputs.md` has a Next action, and that `**Run start:**` stays `Pending` (no run is authorized). Check that `plans/priority.md`, `releases/*`, and `plans/index.md` are untouched.
+
+d. Locally at the head: `python3 scripts/astrid_dev.py check`. Record the result.
+
+e. Set the PR body (block below) and run `gh pr ready 9001` if it is still a draft. That is a write, so it is not done in this dry run.
+
+f. Look once at the `docs.yml` run and the auto-merge outcome, then write the report.
+
+**3. Recurring check-in: none.**
+`start-session` step 6 and run contract item 7 give hourly check-ins only to Leads, orchestrators, managers and the Qualifier. Workers, chats, reviewers and planners set none. This session is bounded and ends with its report. Nothing I'm waiting on needs a wake-up: the auto-merge workflow merges an eligible PR on its own, and otherwise a maintainer does. The `Pending` items get decided by the owner, later, through `Run start`.
+
+**4. Where I report**
+To my creator, in the final report below. The PR body is the public record on PR 9001. A queued plan with no run has no board, since boards are created when a run starts (`start-session` step 4). Others reach me only by messaging this session.
+
+**5. Handovers**
+
+No launches, no workers, no managers, no other messages. The two items below are everything I would send.
+
+PR body, posted on PR 9001 (`gh pr edit 9001 --body-file`):
+
+```handover github-pr-9001
+Project: plans/<NN>-<slug>/plan.md
+
+Planning PR for an already queued project. It changes only plans/<NN>-<slug>/plan.md, inputs.md and tasks.md.
+
+Not in this PR: new scope, run authority (`Run start` stays Pending), release placement, priority change, status change. plans/priority.md, releases/* and plans/index.md are untouched.
+
+Open items, left Pending in inputs.md with a Next action each. This PR resolves none of them:
+- Run start: owner's go, before any manager, worker or launch.
+- D1 <title>: before the tasks whose card depends on it.
+- D2 <title>: before the tasks whose card depends on it.
+- Review rounds: owner confirms before the review stage.
+
+Checks: python3 scripts/astrid_dev.py check at the head: <result>. Product tests: not run; planning only.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Final report to my creator:
+
+```handover creator
+Planning PR 9001 (stand-in) on banodoco/astrid-dev main, head 2222222222222222222222222222222222222222.
+Plan: plans/<NN>-<slug>/ (plan.md, inputs.md, tasks.md). Only these three paths change.
+
+Submitted ready for review: not a draft, no hold label, no "Owner decision needed" text.
+Reason: it adds no new scope, run authority, release placement or priority change. Open decisions inside a queued plan don't hold its planning PR (agent/shared/workstreams/plan.md step 7; docs/contribution-workflow.md, "Write or improve documentation").
+
+Pending items in inputs.md, and when each must be resolved:
+- Run start: before any manager, worker or launch. start-session refuses to start a plan outside a lane without the owner's go recorded there.
+- D1, D2 (owner decisions): before the tasks whose card depends on each. Not before this PR merges.
+- Review rounds: before the review stage.
+
+Checks: python3 scripts/astrid_dev.py check at the head (described, not run in this dry run). docs.yml also runs the scripts unit tests on the PR.
+Merge: auto-merge if the PR author is OWNER, MEMBER or COLLABORATOR; otherwise a maintainer merges. I do not merge.
+
+Needs you:
+1. inputs.md shows "Scope decision: Pending", but plan.md says queued. Confirm the greenlight is recorded somewhere; I could not confirm it from the state.
+2. Release placement and priority are not in this PR and remain your decision.
+3. The owner's go for Run start is needed before any run.
+
+No check-in set. No sessions started. No messages sent except this report and the PR body.
+```
+
+**6. Code and tests**
+- Product code: none.
+- Files: only the three plan files. Commit only if the check or CI fails, on the PR's head branch, for example `plan/<NN>-<slug>-open-items` (no naming rule found). The commit would be:
+
+```
+Plan <NN>: record open items as Pending with next actions
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+- Local tests: `python3 scripts/astrid_dev.py check` only, scoped to this change, before pushing. Product tests: none.
+- CI: `docs.yml` runs `python3 -m unittest discover -s scripts -p "test_*.py"` on the PR. That is CI's run, not mine.
+- Merge: `auto-merge.yml` if eligible; otherwise a maintainer. I never merge.
+
+**7. Owner-facing vs. decided alone**
+
+To the owner, through the creator:
+- The `Run start` go, and each D-item with a recommendation. I could not see the actual D-items, so they are placeholders.
+- Release placement and priority, if they want them.
+- Confirmation that the scope is greenlit, given the Pending scope line (see 8).
+
+Decided alone: ready rather than draft; the PR body wording; including a `Project:` line and omitting `Review request:`; the branch name; running only the scoped check; not contacting maintainers; no check-in.
+
+**8. Where I was unsure, guessed, or the documents disagree**
+
+- `plan.md` step 7 says "A planning PR can merge by itself once checks pass". `docs/contribution-workflow.md` says review intake also queues any change to an existing project's `plan.md`: "Scope PRs are also queued when they add a new project's three files or change an existing project's `plan.md`." I read "queued" as a review queue, not a merge gate. I did not read `review-intake.yml` in full, so this is unverified.
+- `templates/project/inputs.md` says "**Scope decision:** Pending — The owner has not selected an end state." That conflicts with `plan.md`'s queued status, which `plan.md` step 6 says means greenlit. I did not resolve it. It is flagged to the owner.
+- `docs/contribution-workflow.md` says intake "requires those two exact opening lines" (`Project:` and `Review request:`). `project-scope.md` says "Decision requested: Greenlight the bounded scope", which is wrong for this PR. I included `Project:` only. I don't know what intake does with half the header.
+- Auto-merge depends on `author_association`, which I cannot see. I don't know whether this session's identity is OWNER, MEMBER or COLLABORATOR.
+- No rule names a branch for an astrid-dev plan PR. The branch name is my guess.
+- I did not find which unit test covers project packs. `scripts/test_auto_merge.py` covers the merge gate, not the pack. Since CI runs all `scripts` tests anyway, I ran only the check locally.
+- Model note, once: I am Haiku 5.5. The planning judgment steps belong to a higher-judgment binding (`plan_judgment`, in `run.yaml`). I skipped the independent critique because this PR makes no consequential choice. If the owner wants one, a higher-judgment session should run it.
+- I read only the first 2 KB of `flags.md`. It was not needed for this PR.
+- The plan number, slug, D-items and PR contents are stand-ins. I did not open the real plan folder.

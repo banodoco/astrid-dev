@@ -1,0 +1,95 @@
+# Dry run: dependable-orchestrator, check-in on lane board #2086
+
+I could not read the live board. Every `gh api` GET was held for approval in this harness, so the cursor and the other board posts are unverified. Everything below rests on the repo files and the state you gave.
+
+## 1. What I read, in order
+
+1. `agent/roles/orchestrator.md`, the orchestrator role page. It is the skill I follow, and its "Who decides" table is the decision rule.
+2. `releases/16/briefs/dependable.md`, the lane brief. It wins over the skill where they differ. I read its Standing rulings, Roles, How it runs, Check-ins, Owner only and Start messages.
+3. `agent/roles/orchestrator/lane-orchestrator.md`, the lane workstream the brief's Launch names.
+4. `agent/shared/run-contract.md`: who answers for a run, coordination and check-ins, and the setup-only exception under "Never edit, skip, loosen…".
+5. `agent/shared/workstreams/flags.md`: how a REQUEST is answered, and the `flags:` count line.
+6. `plans/38-one-process-identity/tasks.md`: the 38-01, 38-04, 38-08, 38-RS and 38-11 rows.
+7. `releases/16/briefs/manager-P38.md`, `releases/16/briefs/board.md`, `releases/16/briefs/README.md`, and `agent/shared/run-contract/inbox.py`.
+8. A repo-wide grep for the two test ids. Results below under section 8.
+9. Read-only `gh api` GETs of board #2086: attempted twice, both held for approval. Not read.
+
+## 2. First steps
+
+1. **Refresh the facts.** In the astrid-dev clone: `git pull --ff-only` on `main`, then `skills install` again if `agent/` changed. The brief requires this at each check. Not run in the dry run, because it changes the local checkout.
+2. **Read the board by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2086 --after <cursor>`. The cursor is the last comment I acted on, from my last STATUS. Not run here (read blocked).
+3. **Check the wake path.** Confirm the hourly Codex automation at :55 Europe/Berlin exists. If it does not, create it with the Codex automation tool and check that it fires before the first STATUS. Not done in the dry run.
+4. **Decide the REQUEST from r16-p38-manager** (section 5, first block). Admit the setup-only edit to two tests and record it. No Lead ask.
+5. **Record the ruling in astrid-dev.** Branch `orchestrator/dependable-ruling-38-08-setup` (stand-in name). Edit two files: a dated Standing rulings entry in `releases/16/briefs/dependable.md`, and a one-line note on the 38-08 row in `plans/38-one-process-identity/tasks.md`. Run `python3 scripts/astrid_dev.py check`. Open PR **9001** (stand-in) into astrid-dev `main`. It is a `tasks.md`/brief-only progress PR, so it auto-merges when the check passes. Not done in the dry run.
+6. **Post** the DECISION, then one STATUS, on board #2086 (section 5).
+
+## 3. Recurring check-in
+
+- **How it is set:** a Codex app automation, hourly at :55 Europe/Berlin, per the brief's Check-ins. Verify the scheduler first, then name it in the first STATUS. Not created in the dry run.
+- **Each run:** pull `main`; read the board by cursor; answer every flag or REQUEST addressed to me; check each manager's liveness (nudge at 2 hours silent, resume or replace at 3); reconcile `tasks.md` against merged PRs; do the parallelism pass; wait for every active manager's second-round report; post one STATUS of 10 lines or fewer.
+- **End condition:** the lane's State reaches `done`, or the owner stops it. Then I cancel the automation.
+
+## 4. Where I post and how others reach me
+
+- **Where:** board #2086, `board: lane dependable`, the only board for this lane. Each post starts with my mailbox name, `dependable-orchestrator`.
+- **Formats:** a STATUS of 10 lines or fewer, with `acted on:`, `cursor:`, the `flags:` line and `cycle:`. A DECISION reads `DECISION dependable-orchestrator to: <name>: <ruling>`, and it links the brief's Standing rulings.
+- **How others reach me:** by posting on #2086 addressed to `dependable-orchestrator`. The owner uses this Codex app chat. A flag up to the owner goes on the lane board, and the owner reads it there.
+
+## 5. Handovers
+
+```handover r16-p38-manager
+DECISION dependable-orchestrator to: r16-p38-manager: Admitted. You do not ask the Lead; the Release 16 Lead does not rule on these plans, and under the brief's Who decides table an orchestrator decides a setup-only test edit. Ruling, to be merged as releases/16/briefs/dependable.md Standing rulings, 30 Nov 2026 (PR 9001, stand-in): 38-08 may make setup-only edits to the two tests that 38-01's retained-authority requirement turns red: tests/test_custody_linux_deadlines.py::test_native_signal_refuses_a_different_retained_child and tests/test_sandbox_timeline.py::test_refusal_names_the_retained_child. Conditions: (1) every assertion keeps its meaning; (2) the retained authority in setup is for the child the test names as retained, so each test still refuses for the reason its name gives; if a test goes green only because setup changed what it checks, stop and send me a REQUEST with the lines; (3) READY-PROOF lists the exact diff under adjacent edits. I read that diff before the proof runs. Record the edit on 38-08's row in tasks.md too. The three-tries and BLOCKED rules still apply. Carry on with the other ids meanwhile. Signed: dependable-orchestrator
+```
+
+```handover board-lane-dependable
+STATUS dependable-orchestrator
+Acted on: r16-p38-manager REQUEST (38-08's two red ids, outside its Scope). Admitted as a setup-only edit, no Lead ask; DECISION posted to r16-p38-manager; ruling in PR 9001 (stand-in).
+Merged (tasks.md on main; board not re-read): 38-01 191964bd; 38-04 7cf6f4aa; 38-RS a28accc7; 38-08 671d3320 closure.
+In flight: 38-06 (Agent #702), 38-07 (Agent 174e5619), 38-08 setup edit and its by-id proof, 38-09 Agent half, Runtime PR #142 (qualification).
+Blocked: #2273 disposition before freeze; strict native unequal-owner witness (claims left on 38-01 and 38-04).
+Next: 38-08 READY-PROOF with the diff; then ci.yml on its reviewed scratch tree after checking running runs, compared by id with Release 15 run 45534428426.
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0
+cursor: <stand-in: last comment id read>
+cycle: 2026-11-30T02:00Z
+```
+
+```handover creator
+Dry run of dependable-orchestrator check-in, not executed. Admit the 38-08 setup-only edit to two tests, record it as a dated ruling via PR 9001 (stand-in), post DECISION to r16-p38-manager and one STATUS on board #2086. Nothing posted, pushed, merged or scheduled. Open items: board unreadable here (cursor unknown); test files not in checkout; the attribution and doc gaps in section 8.
+```
+
+## 6. Code and tests
+
+- **I write:** only the two record edits in section 2, step 5, on branch `orchestrator/dependable-ruling-38-08-setup` in astrid-dev. No product code.
+- **Commit message (plain text; the attribution lines come from the session reminder):**
+
+```text
+Record dependable ruling: 38-08 setup-only edits to two tests
+
+Dated Standing ruling in releases/16/briefs/dependable.md and a 38-08 note in
+plans/38-one-process-identity/tasks.md. Admits setup-only edits to two Linux
+boundary tests that 38-01's retained-authority requirement turns red.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+- **PR body (plain text):** the same summary, ending with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- **Tests I run:** `python3 scripts/astrid_dev.py check` before the commit and the PR, as the run contract requires for astrid-dev records. No product tests locally.
+- **38-08's proof, when its READY-PROOF arrives:** no test runs on the owner's machine. Dispatch `ci.yml` once on the reviewed scratch tree (hosted Linux, `ubuntu-latest`) after checking running runs. Compare the two ids, and the seven, by id against Release 15 run 45534428426. A green-to-red regression blocks.
+- **Merges:** I merge the record PR (auto-merge on a passing check) and 38-08's task branch into `release/16/plan-38`, after proving the merged tree. Nothing goes into `release/16/main` from me. The plan PR into `release/16/main` is opened by me and merged by whoever holds that merge (see section 8).
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **Alone:** admitting setup-only edits and recording them; attribution between units; dispatching proof runs on reviewed trees; the record PRs and check-ins.
+- **To the owner:** nothing this check. The change is not plan scope, machine, money, access or publication, so none of the Owner only list applies.
+
+## 8. Uncertainties, and where I guessed
+
+- **Board unread.** Both `gh api` GETs were held for approval. My cursor is a stand-in. The units lines come from `tasks.md`, which may lag the board.
+- **Test files not in the checkout.** `test_sandbox_timeline.py` appears nowhere in astrid-dev. `test_custody_linux_deadlines.py` appears only in `plans/38-one-process-identity/tasks.md:60` (38-01's proof list) and in `releases/16/packets/R16-P38-02.md:10`. So I cannot check the setup diff, the repository it lives in, or whether either id is among the seven the 29 November ruling requires.
+- **Attribution is a guess.** I put the setup edit on 38-08, because it is the unit now red. The cause is 38-01's retained-authority requirement, and the 29 November attribution precedent says "whichever unit's change caused them, by attribution". By that reading it could go to 38-01's author instead. I chose 38-08 for practicality, and the reason is recorded in the ruling.
+- **Doc disagreement: who merges into `release/16/main`.** The brief's Merges line says "the Lead merges". But Start says r16-lead stood down, and Standing rulings for 29 November are still signed "Release 16 Lead, answering…". I did not decide this. It does not block 38-08.
+- **Stale doc, the cause of the manager's question.** `releases/16/briefs/manager-P38.md` still says "the Lead is r16-lead", so the manager asked whether to ask the Lead. Doc gaps fixed: 0. This should be a `meta` issue, not fixed now.
+- **Byte-level proof rule.** The brief's How it runs says the orchestrator's proof is on the owner's computer. The 29 November owner ruling says hosted Linux CI, and "never the proof of record" on the owner's computer. I followed the later ruling.
+- **Model difference, noted once.** This is a Haiku 5.5 session playing route S (Sol), which the brief names. I played the role as written.
+- **Attribution lines.** The session reminder's Claude attribution does not fit a Codex session. I used it as written because the reminder is the session's stated rule.

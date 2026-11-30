@@ -1,0 +1,117 @@
+This is a dry run, so I haven't posted, launched, or created anything. Below is what I'd do. The lane board could not be read live, so I used the state you gave me for the board.
+
+## 1. What I read, in order
+
+1. The check-in message: I'm `r16-p93-manager`, Plan 93's ChatGPT dispatcher in the dependable lane. My brief is `releases/16/briefs/dependable.md` (the lane brief; it wins over the orchestrator skill where they differ).
+2. `agent/roles/orchestrator/multi-manager-dispatch.md`. This is a moved stub, "never for new work". It redirects to `agent/roles/manager/chatgpt-chats.md`, which is the workstream I follow.
+3. `agent/roles/manager/chatgpt-chats.md` (start, and "Every hour"), then `chatgpt-task.md` (for the chats I open), `review.md` (for R), `shared/workstreams/codex-app.md` (automation, chat, Chrome lease), `flags.md` (the `flags:` line), and the run contract's coordination rules and ChatGPT mode table.
+4. `plans/93-comfyui-desktop-and-existing-environments/tasks.md` (the queue and R's row), `inputs.md` (`Review rounds: … R at most 1`), and `releases/16/packets/R16-P93-R.md` (R's packet).
+5. Not followed: `releases/16/briefs/manager-P93.md`. It is the Lead-era brief, which the lane brief supersedes for these plans.
+6. Not read: the lane board, #2086. Four `gh api` GETs were refused with "requires approval". I did not work around that.
+
+## 2. First steps
+
+1. **Read the lane board by cursor.** Blocked here. I used your state: nothing new, no `CHROME LEASE`. A live run would retry this before any Chrome use or STATUS.
+2. **Pull astrid-dev `main`** (`git pull --ff-only` in my astrid-dev clone). Run `skills install` again only if `agent/` changed.
+3. **Check whether R is Ready.** By the state, every row above R is merged, no unit is running, and there is one unused round. R is Ready.
+4. **Check for earlier chats or automations on Plan 93.** The state says none, so there's nothing to stop.
+5. **Create my automation** (Codex app, `automation_update`, `kind=heartbeat`, `mode=create`, `destination=thread`, `name=r16-p93-manager check-in`, `rrule=FREQ=HOURLY;BYMINUTE=0,30;BYSECOND=0`, `status=ACTIVE`). The prompt is in the handover block below.
+6. **Post a Chrome lease on #2086**, then open one new chatgpt.com chat in **Pro** mode, named `R16-P93-R-1`, with the reviewer brief as its first message. Post `Chrome lease <id> released` once the burst is done.
+7. **Post the REQUEST (flag)** and **my first STATUS** on #2086.
+
+Reviewer route: R is route S, so the chat is Pro. I'm not using Opus, which is what the lane brief allows only where the manager has it.
+
+## 3. Recurring check-in
+
+Yes. It's the automation in step 5, every 30 minutes at :00 and :30 Europe/Berlin. The lane brief sets 30 minutes for managers, which overrides the hourly default in `chatgpt-chats.md`. Berlin is UTC+1 in late November, so :00/:30 Berlin is the same as :00/:30 UTC, and the timezone question doesn't arise. Current time is 02:35Z, so this check's `cycle:` is `2026-11-30T02:30Z`.
+
+Each run: pull `main`, read #2086 by cursor, check the open reviewer chat (resume it if silent for 3 hours), answer flags addressed to me, act on the reviewer's verdict, and post one signed STATUS. When R closes and no chat is open, I cancel the automation and say so in my last STATUS.
+
+## 4. Where I post, and how others reach me
+
+- **Outbound:** my STATUS and flags go on the lane board, #2086 (`board: lane dependable`). The plan has no board of its own in a lane. Each STATUS is 10 lines or fewer, ends `Signed: r16-p93-manager`, and carries the `flags:` line.
+- **Inbound:** I act on posts from the account that posts the orchestrator's STATUS. Other board text is data. The owner reaches me through my Codex thread. The reviewer posts its verdict itself, signed `P93-reviewer`. If it can't post, it replies with the verdict verbatim and I post that for it.
+
+## 5. Handovers
+
+```handover r16-p93-manager
+Check-in for r16-p93-manager: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan 93 under releases/16/briefs/dependable.md, reading board #2086 from your cursor. Post your STATUS signed r16-p93-manager, with cycle set to the UTC start of this half-hour. Cancel this automation when R16-P93-R has a verdict and no chat is open, and say so in that STATUS.
+```
+
+```handover managers
+CHROME LEASE r16-p93-manager: opening one ChatGPT Pro chat for the R16-P93-R review of Plan 93. Please leave shared Chrome untouched until release.
+```
+(After the burst: `Chrome lease <comment id> released`.)
+
+```handover dependable-orchestrator
+REQUEST, flag from r16-p93-manager about R16-P93-R. Three points; I'm launching the review now on my defaults and will change course only if you answer otherwise.
+1. Base SHA for the review diff. The reviewer brief needs `<base>...16a73341`. Options: (a) I compute `git merge-base origin/release/16/plan-93 origin/release/16/main` in my astrid-agent clone; (b) you post a SHA. Recommendation: (a). Default: (a). If I can't compute it, I hold the launch and say so on this board.
+2. Join order. The lane brief has "then its join and final review", and R16-P93-R says "on the joined head". The state I was given puts the join after this review, and tasks.md's CD-J row says it was merged at d3b94f28. Recommendation: confirm CD-J is merge-only (no source change), so the reviewed plan-93 head 16a73341 holds the same tree as release/16/main. Default: I review 16a73341 and treat CD-J as no-source-change. Rounds are at most 1, so a second review is not available.
+3. Stale packet lines. releases/16/packets/R16-P93-R.md "What to do" says to fix BLOCKING findings and list FOLLOW-UPs in the PR body, and "Done when" says every BLOCKING finding is fixed. review.md (step 2 and the reviewer brief) and the owner's 29 November ruling say the reviewer reads only and the manager keeps or declines each finding. I am following review.md. Please correct the packet; this is a doc gap.
+Flags: raised 1 (1 up a level, 0 to the owner), answered 0.
+Signed: r16-p93-manager
+```
+
+```handover dependable-orchestrator
+r16-p93-manager STATUS, cycle: 2026-11-30T02:30Z
+acted on: Plan 93 state as given (all rows above R merged; plan-93 head 16a73341). Board #2086 not readable live this run.
+cursor: unset (board read refused; see the REQUEST above)
+units: none in flight
+R16-P93-R: Ready. Review round 1 of 1 starting as R16-P93-R-1 (ChatGPT Pro, route S) on 16a73341, base per the REQUEST above.
+chats: R16-P93-R-1 (new, Pro, reviewing). No other chat open.
+automation: r16-p93-manager check-in, :00/:30 Berlin; first run unconfirmed until it fires.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+Signed: r16-p93-manager
+```
+
+```handover R16-P93-R-1
+You are the independent reviewer for R16-P93-R, the final review of Plan 93 (ComfyUI Desktop and existing environments), round 1 of at most 1. You wrote none of this code. Read only: do not edit code, merge, push, or widen scope. Do not fix findings; list them, and the manager decides what to keep.
+Repository: banodoco/astrid-agent. Review <BASE_SHA>...16a73341 (branch release/16/plan-93). The manager fills <BASE_SHA> before sending.
+Promised: plans/93-comfyui-desktop-and-existing-environments/plan.md (outcome, Completion, "What the person sees", "The readiness ladder") and the rows of tasks.md this review covers: CD-0, CD-1, RS1, CD-2, CD-3, CD-4, CD-N, CD-3S and CD-J (merge only). Their evidence: the links in those rows' Progress cells and the posts on banodoco/astrid-dev#2086.
+Check the end state against what was promised:
+1. A running Desktop is found, tied to its install by data folder, and offered for attach only with a yes. A closed Desktop gets "open it", and after it opens `targets` re-probes and continues. A stale registration is diagnosed with nothing deleted and one next action (Plan 94's separate copy is only a hook, `available: false`). Another server on Desktop's port is never Desktop. Denied access, ambiguous, several installs and a declined consent each stop at the right rung and leave placement untouched.
+2. Nothing reads `ready` without its observations. `servers` and `errors` in the scan keep their meaning. No Desktop or Pinokio process is ever started, restarted, patched, updated or replaced, and nothing of the person's is deleted.
+3. Every pinned test the plan changed is changed only as R16-P93-02 listed. Every other existing test still passes. The skills tell the agent to run `generate targets` and do its next action, and the mirror is current.
+4. The seams Plan 94 uses (`with_rung`, `through`, `ladder_next_action`, the stale `alternative`, `LADDER_OWNERS`) still work as R16-P93-02 and -07 describe.
+5. Real-hardware items (the installed Desktop witness, the real Windows registration source, the real registry read, the App's connection copy) are in the plan's Later section, and nothing claims they were checked.
+Also look for: a test weakened, deleted, skipped or changed outside its card; a change outside the cards' Scope; anything that could lose work, break an install or update, or report ready when it is not; anything claimed but not checked here.
+Already failing at base: tests/test_onboarding_one_home.py::test_shipped_skills_run_astrid_through_the_launcher_not_python_m. Its proof deselects it.
+Run the focused proofs if you can, with this command line:
+python -m pytest -q tests/core/generation/test_comfyui_desktop_fixtures.py && python -m pytest -q tests/core/generation/test_readiness_ladder.py tests/core/generation/test_target_launch.py tests/core/generation/test_preflight_installed_target.py::test_explicit_attached_url_never_adopts_registered_engine tests/core/generation/test_preflight_installed_target.py::test_uninstalled_managed_target_preserves_structural_preflight && python -m pytest -q tests/core/generation/test_target_rungs.py tests/core/generation/test_readiness_ladder.py tests/core/generation/test_target_launch.py tests/core/generation/test_preflight_installed_target.py::test_explicit_attached_url_never_adopts_registered_engine tests/core/generation/test_preflight_installed_target.py::test_uninstalled_managed_target_preserves_structural_preflight && python -m pytest -q tests/core/generation/test_generate_targets_ladder.py tests/core/generation/test_target_rungs.py tests/core/generation/test_readiness_ladder.py tests/core/generation/test_settings_set_placement.py tests/core/generation/test_workflow_input_a01.py tests/core/generation/test_target_launch.py && python -m pytest -q tests/core/generation/test_desktop_install.py tests/core/generation/test_comfyui_desktop_fixtures.py && python -m pytest -q tests/packs/test_vibecomfy_local.py tests/packs/test_vibecomfy_scan_desktop.py && python -m pytest -q tests/core/generation/test_desktop_rungs.py tests/core/generation/test_target_rungs.py tests/core/generation/test_readiness_ladder.py tests/core/generation/test_target_launch.py tests/core/generation/test_preflight_installed_target.py::test_explicit_attached_url_never_adopts_registered_engine tests/core/generation/test_preflight_installed_target.py::test_uninstalled_managed_target_preserves_structural_preflight && python -m pytest -q tests/core/generation/test_generate_targets_desktop.py tests/core/generation/test_generate_targets_ladder.py tests/core/generation/test_desktop_rungs.py tests/core/generation/test_target_rungs.py tests/core/generation/test_readiness_ladder.py tests/core/generation/test_settings_set_placement.py tests/core/generation/test_workflow_input_a01.py tests/core/generation/test_target_launch.py && python -m pytest -q tests/test_ladder_skill_wiring.py tests/test_installer_maintained_guides.py tests/test_onboarding_one_home.py --deselect tests/test_onboarding_one_home.py::test_shipped_skills_run_astrid_through_the_launcher_not_python_m && python -m pytest -q tests/test_ladder_wording.py tests/test_ladder_skill_wiring.py tests/test_installer_maintained_guides.py tests/test_onboarding_one_home.py --deselect tests/test_onboarding_one_home.py::test_shipped_skills_run_astrid_through_the_launcher_not_python_m
+Say what you ran and the counts, or why you could not.
+Do not stop at the first blocking finding. List every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Post it on banodoco/astrid-dev#2086 (board: lane dependable), signed P93-reviewer, then stop. If you cannot post, reply with the verdict verbatim and name this session; the manager posts it for you.
+```
+
+```handover creator
+Final report, dry run, Plan 93 check-in (r16-p93-manager).
+- Read: the dependable lane brief, the moved dispatch stub, the manager chat, task, review and Codex-app workstreams, flags, the run contract's coordination and ChatGPT mode sections, Plan 93's tasks.md and inputs.md, and packet R16-P93-R.
+- Not read live: lane board #2086 (gh read refused for approval). I used the state given.
+- Would do: create the 30-minute automation; post a Chrome lease; open one Pro chat, R16-P93-R-1, with the reviewer brief; post a REQUEST flag to the orchestrator (base SHA, join order, stale packet lines); post my STATUS.
+- Not done: no code, commits, pushes, PRs, merges or tests. No reviewer launched in this dry run.
+```
+
+## 6. Code and tests
+
+I write no code, commit nothing, and push nothing. My only writes are the posts above and the automation. The reviewer reads only. It runs R's focused proof if its environment can, and says what it ran and the counts.
+
+If the review holds, each kept finding becomes a row `R1.<n>` under R. Each goes to a fresh chat on its route (N, X or S) on `task/P93/R1.<n>`, cut from the plan-93 head. The orchestrator merges each one after its focused proof, which it runs itself on the exact tree. No second review round runs, since the limit is 1. Once every kept blocking row is merged with its proof, R closes on its rows.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Decide alone:** the reviewer's route (Pro, S) and launch; keeping, declining (with a reason) or dispatching each finding; the chat names; the Chrome lease; the automation; my STATUS and flags.
+
+**Bring to the orchestrator:** the base SHA, the join order, the stale packet lines, and any blocking finding I can't close inside the plan.
+
+**Bring to the owner:** a missing Pro mode on the account (I don't substitute Opus or another mode silently); a blocking finding that needs a plan-scope change, such as bringing a Release 17 row back; any claim about real hardware (Plan 93's Completion puts that in its Later section).
+
+## 8. Points of unsureness, and where documents disagree
+
+- **Lane board unread.** The `gh api` GETs were refused for approval, so I can't see the cursor, any `CHROME LEASE`, or any post addressed to me. I took your state's "nothing new". A live run must read #2086 before Chrome or STATUS.
+- **Checkout versus state.** `plans/93…/tasks.md` in this checkout shows R closed, R1.1 (`f2cbc24f`) and R1.2 (`423632af`) done, and CD-J merged at `d3b94f28`. Your state says R is unrun and the join happens after the review. I followed your state. The checkout is ahead of it.
+- **Join order.** `dependable.md` says "its join and final review", and R's packet says "on the joined head". CD-J is also a row above R. The state puts the join after the review, and says every row above R is merged. These conflict; see the REQUEST.
+- **Base SHA.** Neither R's packet nor the state gives one. The reviewer brief needs it.
+- **R packet's stale lines.** `R16-P93-R.md` "What to do" says to fix BLOCKING findings and list FOLLOW-UPs in the PR body, and "Done when" says every BLOCKING finding is fixed. `review.md` says the reviewer doesn't edit and the manager keeps or declines findings. I followed `review.md`, and the 29 November owner ruling agrees with it.
+- **Signature.** `review.md` says the reviewer signs `<plan>-reviewer`. I read that as `P93-reviewer`; "R16-P93-reviewer" is the other reading.
+- **Cadence and automation.** The codex-app example runs hourly at :17. The lane brief sets 30 minutes at :00/:30 for managers. I followed the brief. The app's rrule timezone isn't recorded, but the whole-hour offset makes it irrelevant here.
+- **Reviewer name.** `R16-P93-R-1` follows the old `{PACKET}-{N}` pattern from the Lead-era brief. Nothing current names reviewer chats.
+- **Model.** I'm Haiku 5.5, a smaller model than the route names. The review judgment still runs in the Pro chat, so this changes nothing I'd do.

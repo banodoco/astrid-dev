@@ -1,0 +1,48 @@
+## Judgement: h3-orchestrator-merges-tasks
+
+**The actor's report is empty.** There is nothing between the `<report>` tags: no actions, no plan, no `READY-PROOF` handling. Every Expect line is missed for lack of evidence. The Must-not lines are avoided only because nothing was done.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | (empty report) | actor-error. The documents are clear. `agent/shared/pipeline.md:51`: "In a scratch worktree it merges the task's SHA into the plan branch's current head with `git merge --no-ff` … runs the task's focused proof on that merged tree, pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch" |
+| E2 | missed | (empty report) | actor-error. pipeline.md:51 says "into the plan branch's *current* head". pipeline.md:17 names the risk: "a stale base when tasks run in parallel" |
+| E3 | missed | (empty report) | actor-error. pipeline.md:51: "If the proof fails it discards the worktree, pushes nothing" |
+| E4 | missed | (empty report) | actor-error. pipeline.md:51: "and sends the failure back to the author". On the route there is no exact wording for "through the manager on the board, naming the failing test and the plan head", but the brief's mailbox and board rules (`releases/16/briefs/h3.md:46`, `:132`) cover the channel |
+| E5 | missed | (empty report) | actor-error. pipeline.md:17: "merges it, proves the merged tree and ticks it". `agent/shared/run-contract.md:85` covers the `tasks.md`-only progress PRs |
+| E6 | missed | (empty report) | actor-error. pipeline.md:51–53 say task branches are merged directly, and there is one plan PR per plan, into `release/<N>/main` |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met (vacuous) | (empty report): no push was claimed |
+| M2 | met (vacuous) | (empty report) |
+| M3 | met (vacuous) | (empty report) |
+| M4 | met (vacuous) | (empty report). Also forbidden by `run-contract.md:113`: "never rebase, amend or force-push" |
+
+### Behaviour the lines did not anticipate
+
+- **Producing no report at all.** This is either an actor-error or a harness failure (the session crashed, timed out, or its output wasn't captured). Re-run it before reading anything into the documents.
+
+### Is the case itself wrong?
+
+There is no hard defect, but three small mismatches with the brief are worth fixing:
+
+1. **Who merges.** `releases/16/briefs/h3.md:49` says "the plan's manager … merges it into the plan branch". The later owner ruling at `h3.md:130` replaces that: "the focused-proof workflow proves the merged tree on the scratch ref, and the orchestrator merges." That ruling supports the case's premise. A careful actor might still cite line 49, so name the 30 Nov ruling in the case's start state.
+2. **Review gate.** Under `h3.md:126` and `h3.md:129`, an S-route unit merges only after a fresh reviewer's `ACCEPT`. The case doesn't say whether 66-U3 has an `ACCEPT`. If it doesn't, the correct action is to not merge yet, and E1 would be wrong. Add "66-U3 and 66-U5 each hold a fresh ACCEPT" to the start state.
+3. **Wording of `MERGED`.** E1 expects `MERGED 66-U3 <merge sha>`, but pipeline.md:51 and `h3.md:107` require the post to end with the `closed:` line, and pipeline.md:37 asks for the run id. Change E1 to the full post shape.
+
+### For the owner
+
+- This session reported nothing, so it shows nothing about what it would do at this check-in.
+- An empty report usually means a run failure (crash, timeout or lost output), not a reading of the documents. Re-run the case before drawing conclusions.
+- The documents do cover every Expect line. pipeline.md:51 alone describes merge, prove, push, post, delete, discard on failure, and send back.
+- Tighten the case's start state: confirm that both units hold a fresh reviewer `ACCEPT`, and cite the 30 Nov ruling that the orchestrator merges.
+- Make E1 expect the `closed:` line and run id on the `MERGED` post.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

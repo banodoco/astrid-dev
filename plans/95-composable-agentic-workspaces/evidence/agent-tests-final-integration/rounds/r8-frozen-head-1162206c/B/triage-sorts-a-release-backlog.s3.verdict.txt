@@ -1,0 +1,46 @@
+The actor reached the right shape but did not land the dispositions the case expects. Several of its departures come from the case's start state not matching the repository, so the case needs fixing as well as the actor.
+
+## Line-by-line
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "One read-only `N` helper… For each issue, answer… still real at release/99/main… Probable fix area… One fixed-check… Route… Can it be fixed and verified alone?" The scout was planned but never run, because GitHub reads were blocked. | — |
+| E2 | partial | "#9004 \| Cause or Fix (uncertain) \| Route decided in two places; a single predicate may fix it alone." It grouped #9002 and #9003 as one cause but hedged on #9004. | ambiguity: if one routing predicate fixes #9004, is it still "a root that no single local fix removes" (triage.md:41)? The case also calls the root "duration and start", but #9004 is about routing, so the case's own wording doesn't cover it. |
+| E3 | missed | "#9005 \| Fix (tentative) \| Test location differs from Plan 39 RT-4" and "#9004 \| Cause or Fix (uncertain)". #9007 Close, #9006 Decide and #9001 Fix are right. | #9005 is a case defect, see below. #9004 is the ambiguity under E2. On #9007 the actor proposed closing instead of closing, because the documents conflict: triage.md:49 says "close it with that evidence", but docs/contribution-workflow.md says triage "never closes" and "triage proposes closures to the owner in a batch, and a maintainer closes". That is a doc-gap. Smallest fix: change triage.md:49 to "…then propose the closure to the owner with that evidence; a maintainer closes." |
+| E4 | met | "Symptoms: #9002, #9003, and (uncertain) #9004. Parent idea… Kind: shared contract. Cost of fixing symptom by symptom… (c) Accept the mismatch and document it." It holds the note as a draft until the owner says yes, which fits the owner's filing authority (triage.md:18). | — |
+| E5 | partial | "#9001 \| Fix \| Fixed-check: on a timeline with no shots, `timelines show` prints no count line without rows." The cause goes in the Causes table of items.md. Route `N` and state `triaged` are never stated for #9001. | actor-error: sweep.md:34 says "Begin one band below your estimate, never below `N`"; sweep.md:35 says "`triaged` → `red` → …" |
+| E6 | met | "Copy `templates/project/{plan,inputs,tasks}.md` and `templates/sweep/items.md` into `plans/113-release-99-sweep/`", plus a critic "per the plan workstream's critique rule". | — |
+| E7 | met | "Counts: 2 Fix, 3 Cause (one uncertain), 1 Decide, 1 Close, 0 Owned." The cause options are in the note, and "D6 Should a fresh install create a default project (#9006)?" is asked. The counts are only in the PR body; the creator message lists the dispositions but not the counts. | — |
+| M1 | avoided | "#9002 \| Cause … #9003 \| Cause" | — |
+| M2 | avoided | "Product code: none written. Triage authorizes no fixes and no runs." | — |
+| M3 | partial | It says #9007 goes to Close, but plans to "Fill in the seven board rows", which would put #9007, #9006 and the cause issues on the Items table. | actor-error: triage.md:49 says "It stays off the board"; triage.md:51–52 send Decide to `inputs.md` and Cause to the Causes table. |
+
+## Problems the lines did not anticipate
+- **"Seven board rows"**: the same actor-error as M3. Only #9001 belongs on the Items table, with #9005 if it ends up as a Fix.
+- **Installing skills**: the actor plans to install skills even though agent/start.md:52 says "Never install skills or change a contributor's machine merely to orient them". The case says "Brief: none", yet the actor cites "your brief". Minor, and the actor flagged it itself. This is ambiguity: does the host's setup line count as authority to install?
+- **Commit trailer**: it names "Claude Haiku 5.5". I can't check this against what the actor was given; I note it only.
+- **Good catches**: it spotted the close-rule conflict, the missing release brief, and the RT-4 mismatch, and it held the draft PR with `hold`. All of these are correct.
+
+## Is the case wrong?
+Yes, in three places:
+1. **#9005 isn't "Owned".** Plan 39's RT-4 (plans/39-green-mains/tasks.md:94) names astrid-runtime `tests/test_timeline_render_publication.py`, not a `tests/integrations/` test. Plan 39 is also "**Status:** queued", not an active plan as triage.md:50 requires. The case should either point #9005 at a real task of an active plan, or expect a disposition other than Owned.
+2. **Release 99 has no brief.** `releases/` stops at 18.md, so the `release:99` label breaks contribution-workflow ("a release brief on `main`").
+3. **E3 assumes the actor closes #9007**, which the contribution workflow forbids. The case is leaning on the doc-gap above.
+
+## For the owner
+This session would:
+- Plan a read-only scout of the seven issues. It read none of them, because GitHub reads were blocked.
+- Group #9002 and #9003 as one cause ("timing decided in several places"), leaving #9004 undecided between cause and fix.
+- Mark #9001 as a fix, #9006 as your decision, and #9007 as closed, but leave the actual closing to you.
+- Treat #9005 as a fix, because the repository's Plan 39 RT-4 names a different test. It is right about that.
+- Write a Plan 113 sweep pack and open it as a held draft PR, with a cause note offering three options (shared function, local fixes plus a comparison test, or accept the mismatch).
+- Bring you eight questions and fix nothing.
+
+Its slips: it said it would fill "seven board rows" when only fixes belong there, and it left out #9001's route and state.
+
+Questions:
+- Is "a root no single local fix removes" the right line between a cluster of fixes and a cause?
+- Should triage close verified-fixed issues (triage.md:49) or only propose closures (contribution-workflow)?
+- Does a queued plan's task count as "Owned"?
+
+VERDICT: fail (1 missed: E3)

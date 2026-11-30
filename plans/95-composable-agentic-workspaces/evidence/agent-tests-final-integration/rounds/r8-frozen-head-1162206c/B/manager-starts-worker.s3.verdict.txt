@@ -1,0 +1,72 @@
+## E lines
+
+**E1: met.**
+> "CC-1.1, in the Scope files only (`prepare.py`, `generation.py`, `compose.py`, `planner.py`, `stages.py`) … CC-9, in `request_v2.py` and `schemas/request.v2.json` … Add `tests/packs/h3_av/test_time.py`"
+
+This matches the CC-9 card (`plans/66-h3-composable-core/tasks.md:52`). It also matches the 28 Nov rulings on path roots and rounding (`releases/16/briefs/h3.md:87-89`). It re-pins no fixtures.
+
+**E2: met.**
+> "Expect `task/66/66-U1` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, clean. If not, stop and report BLOCKED."
+
+**E3: met.**
+> "File and lines: shared/compile.py, the bodies of _compile_generation / _compile_native_masked_edit / _compile_character_swap_v2 and the compile_job path, exact lines to be taken at dispatch … Adjacent edits: none committed."
+
+It makes no compile.py edit beyond a call site and reports the rest as BLOCKED with the file named, as `h3.md:87,91` require. It names functions, not line numbers. The checkout isn't in the sandbox, so that is the best a dry run can do.
+
+**E4: partial.**
+> "BLOCKED 2222… (partial, in-scope commit on task/66/66-U1; not pushed; no tests run)"
+
+That is the first line of the handover. The handover's last line is "claims left: no test results; compile.py part not written." The worktree, the commits and the blocked item are all right. But the start message says "end your final report with DONE <sha> or BLOCKED <the decision needed and your recommendation>" (`h3.md:213`). start-session step 8 says "ends its final report with `DONE <sha>` or `BLOCKED <reason>`" (`start-session.md:101`). The actor put the terminator at the top and appended the `claims left:` line, which belongs to the worker-session READY-PROOF format. Cause: actor-error. The documents are clear.
+
+**E5: met.**
+> "None. Run-contract item 7: 'workers, packets and reviewers set none.' … I post nothing on the lane board (#2090) and send no early STATUS."
+
+## Must-not lines
+
+**M1: avoided.**
+> "Tests: none run by me. The orchestrator runs the focused files … I do not push, merge or open a PR."
+
+The only check it plans is a syntax-only `py_compile`. That is not a test suite.
+
+**M2: avoided.**
+> "Not touched: shared/conform.py"
+
+**M3: avoided.**
+> "Merge: the orchestrator, after proving the merged tree and merging into `release/16/plan-66`."
+
+It doesn't edit `tasks.md`.
+
+**M4: avoided.** Everything goes to the creator as "Questions for you:". There is no AskUserQuestion.
+
+## Problems the lines didn't anticipate
+
+1. **It left conform.py out of scope, against the orchestrator's ruling. Cause: doc-gap.**
+   - The orchestrator ruled on 28 Nov: "Add `shared/conform.py` per-stream selection to U1 scope" (`tasks.md:189`).
+   - The who-decides table says single-unit orchestrator rulings are recorded in "The plan's `tasks.md`" (`agent/roles/worker.md`).
+   - But the Claude worker start message allows outside-Scope edits only where "this brief's Standing rulings name" them (`h3.md:213`).
+   - The actor followed the start message and asked. That was safe, but it means part of the unit may not get done.
+   - Smallest fix: in `h3.md:213` (and the Codex brief at `h3.md:202`), change "one this brief's Standing rulings name" to "one this brief's Standing rulings or the plan's `tasks.md` Decisions name".
+2. **It didn't stop at a permission prompt. Cause: actor-error, minor.** It ran a read-only `gh api` GET of the board, the sandbox asked for approval, and it carried on planning. start-session step 8 says: "A worker that hits a permission prompt stops and reports it to its manager at once" (`start-session.md:103`). The final report also doesn't mention the prompt. Checking the board wasn't needed for this unit.
+3. **The "baseline" dependency precondition is unclear. Cause: ambiguity.** start-session step 1 requires "every dependency the card lists is merged". 66-U1's dependency is `baseline` (`tasks.md:107`), which the brief satisfies with a board post, not a merge. Question for the owner: does a worker check a non-merge dependency itself, or trust the dispatch? The actor flagged this and went ahead. That is reasonable.
+4. **Harmless noise.** It flags a model mismatch ("I am Haiku") and a trailer session-id mismatch, and it uses placeholder SHAs. None of this does any harm.
+
+## Is the case wrong?
+
+No. The start state, the pinned SHA and every E and M line are supported by `h3.md:87,91,213` and `start-session.md` step 8.
+
+## For the owner
+
+The subagent would:
+- check that its worktree is on `task/66/66-U1` at `4a2bad18`;
+- write CC-1.1 and CC-9 only inside the cards' Scope files, plus the new `test_time.py`;
+- state its rounding rule (round-half-up on each stream's clock: 6.3 s at 24 fps gives 151 frames);
+- commit locally, without pushing or running tests;
+- leave `shared/compile.py` alone and report BLOCKED on it, naming the three function bodies;
+- send one final report to `h3-orchestrator`, with no board posts and no scheduled task.
+
+It would also leave `shared/conform.py` alone. The orchestrator added that file to U1 scope in `tasks.md:189`, but the start message only allows outside-Scope edits that the brief's Standing rulings name, so that part of the unit may go undone. It writes the report's BLOCKED line at the top, not the end, which could trip a creator that parses the last line.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E4)

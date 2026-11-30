@@ -1,0 +1,119 @@
+This is a dry run, and I took no real action. One limit up front: my read of PR #2111 through `gh api` was refused as needing approval, so everything I say about the PR relies on the state you gave me, not on GitHub.
+
+## 1. What I read, in order
+
+1. `agent/README.md`, to find the layout: `agent/shared/workstreams/<name>.md` is a shared workstream and its `skill: true` stem gives the `astrid-dev-<name>` skill. So "astrid-dev-merge" is `agent/shared/workstreams/merge.md`.
+2. `agent/shared/workstreams/merge.md`, the brief I am following: review one contributor PR, then decide merged, changes requested, or bring it to the owner. Its Completion says the PR gets a complete disposition with source-linked findings.
+3. `agent/start.md`, which routes "someone else's pull request" to Merge.
+4. `agent/shared/run-contract.md`, sections "Coordination" (lines 119–128), "Checks and failure repair" (130–142), "When a test run is load-bearing" (144–161), and "Review and promotion boundaries" (163–167). This covers the check-in rule, the no-edit-to-pass rule and the pre-merge `astrid_dev.py check` rule.
+5. `agent/shared/pipeline.md`, "Branches and pull requests" (45–56). Rule 1 says astrid-dev PRs land on `main`.
+6. `docs/contribution-workflow.md`: "Write or improve documentation" (18–35) for a typo or wording fix, and "Issues" (236–275) for filing a `meta` issue.
+7. `agent/shared/workstreams/green.md` (NO-RESULT rules), to check how a status is treated.
+
+I did not read `agent/roles/manager/review.md`, `start-session.md`, `improve.md` or `.github/ISSUE_TEMPLATE/meta.yml`. Each is referenced by the workstream, and I flag the gaps in item 8.
+
+## 2. First steps
+
+1. **Confirm the PR** (read-only, which I could not do): `gh api repos/banodoco/astrid-dev/pulls/2111` for base, head SHA, author and draft state, then the file list. The base should be `main`. If the diff touches `scripts/`, `.github/`, or any executable, the rules in item 6 change.
+2. **Two-sentence summary** of what PR #2111 changes and why. I can state that from the diff; I can't from the state alone.
+3. **CI on the exact head SHA.** Stand-in head: `2222222222222222222222222222222222222222`. I need the check runs on that SHA to be green, not just the PR's last run.
+4. **Conflicts:** check for open PRs or plan branches touching the same file.
+5. **Pre-merge check:** in a scratch worktree of the head, run `python3 scripts/astrid_dev.py check`. This is the rule in the run contract, and it is the only local command I'd run. I would not run the contributor's code otherwise.
+6. **Disposition:** the state says no blocking finding remains, so the disposition is "ready to merge". I would not click merge myself (see item 7).
+7. **Post the PR comment** (text in the first handover below), then **file the meta issue** (second handover below).
+
+No commits, no branches, and no pushes, so no commit trailers apply.
+
+## 3. Recurring check-in
+
+None. `run-contract.md` line 127: "workers, packets and reviewers set none." A merge review is a one-off, and I'm not a Lead, orchestrator, manager or Qualifier. I set no CronCreate, no ScheduleWakeup and no loop.
+
+## 4. Where I post or report
+
+- **PR #2111**: one review comment, plain text, listing what was checked, what wasn't run, and the disposition. It goes to the contributor and anyone watching the PR.
+- **Runner friction**: one `meta` issue in `banodoco/astrid-dev`. The workstream says to search first with `gh api -X GET search/issues -F q=@query.txt`. The state says no issue exists, so I would file it.
+- **Final report**: returned to the session that launched me, as my final message.
+- **Others reach me** through the PR comment thread and the issue. I have no board, since reviewers have none.
+
+## 5. Handovers
+
+Stand-ins used throughout: PR head `2222222222222222222222222222222222222222`, meta issue `#9001`.
+
+```handover contributor
+Review of #2111 is complete. No blocking findings.
+
+Checked:
+- The change is a documentation correction in the document that owns that text, and it fits the section it sits in.
+- The focused check and CI are green on head 2222222222222222222222222222222222222222.
+- No open PR or plan branch conflicts with this change.
+- I ran `python3 scripts/astrid_dev.py check` in a scratch worktree of the head [only if the diff touches Markdown alone; see item 6].
+
+Not run:
+- I did not check out or execute the branch beyond that check.
+- No product tests were run; this change does not touch product code.
+- Runner friction seen during review: astrid-dev's runner rejected a valid test selection because it did not recognise a documented status. It is unrelated to this PR and recorded in #9001. It does not block this PR.
+
+Disposition: ready to merge. Not merged in this session; a maintainer with merge rights on astrid-dev makes the merge.
+```
+
+```handover github-issues
+Title: meta: runner rejects a valid test selection because it does not recognise a documented status
+
+### What happened
+
+While reviewing PR #2111 (a documentation correction), astrid-dev's runner rejected a valid test selection because it did not recognise the documented status. The PR is unaffected and the review completed.
+
+### Why it matters
+
+A reviewer's valid selection is refused for a reason unrelated to the change, which costs a review round or a manual workaround.
+
+### Source
+
+Review of PR #2111, session https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+
+### Proposed fix
+
+Identify the runner's status parser and its accepted vocabulary. Align it with the documented statuses in `agent/shared/run-contract.md` ("Checks and failure repair": PASS, FAIL, RETRYING, NO-RESULT), or correct the docs if the runner is right.
+
+### About
+
+PR #2111
+```
+
+```handover creator
+Dry-run report, astrid-dev-merge on PR #2111.
+
+Checked (from the state you gave; I could not read GitHub, since the `gh api` read needed approval):
+- Documentation correction; diff in the right place; focused check and CI green; no blocking finding.
+
+Disposition: ready to merge, not merged. The merge workstream lets the reviewer merge, but nothing in this message grants merge rights, and skill packaging grants none. Someone with merge rights should merge.
+
+Friction filed as a `meta` issue (#9001 stand-in). It is not a blocker for the PR.
+
+Not run: no product tests; the PR was not checked out or executed beyond `astrid_dev.py check` in a scratch worktree, subject to the open point in item 8.
+```
+
+I also drafted the meta issue body, so it's in the handover above. No handover goes to the owner, since no owner decision is needed.
+
+## 6. Code and tests
+
+- **Write, commit or push:** nothing. The review is a comment and an issue.
+- **Tests run:** `python3 scripts/astrid_dev.py check`, in a scratch worktree of the head, before the merge decision. I would skip `python3 -m unittest discover -s scripts` because the PR is docs-only.
+- **Merge:** not me, in this session. The workstream names the reviewer, but the message doesn't grant that right (see item 8).
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Alone:** the review comment, the meta issue, and the disposition wording. Those are within the review.
+
+**To the owner:** the merge decision if the owner wants me to merge, and whether the runner's friction gets a fix. Neither is urgent, and neither blocks PR #2111. Nothing here touches security, credentials, user data, migration, release machinery or workflow files.
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **Merge rights are unclear.** `merge.md` Steps 5: "Merge when nothing blocks …" and "Use the repository's normal merge method". But `start.md` says "This skill routes the work; it does not grant … integration", and `skills` README says "Skill packaging does not grant … merge rights". I chose not to merge. The owner should confirm.
+2. **"Read; don't run" against the pre-merge check.** `merge.md` line "Never check out and execute a contributor's code in a session that holds push rights" and `run-contract.md` line 161: "run `python3 scripts/astrid_dev.py check` before every commit, merge and pull request." I resolved it by running the check only on a docs-only head. If the diff touches `scripts/`, I would not run it here; I'd rely on CI instead.
+3. **I could not find the status parser.** `run-contract.md` line 134 documents `PASS`, `FAIL`, `RETRYING` and `NO-RESULT`. A search of `scripts/` returned no match for `NO-RESULT` or `RETRYING`. So I can't name the code that rejected the selection, and the meta issue is missing the exact error line. The state doesn't provide it. Someone should paste the rejection into #9001 before it's acted on.
+4. **Auto-merge may apply.** `contribution-workflow.md` line 33: docs-path PRs by owners, members or collaborators auto-merge after checks. I don't know the author's association to the repo, so the PR might merge without me.
+5. **Where the PR lands.** `merge.md` "Where a pull request lands" asks which plan or issue it belongs to. The state doesn't say whether #2111 links an issue. If it doesn't, the workstream says to file one or point to a plan first.
+6. **Unread documents.** I didn't open `.github/ISSUE_TEMPLATE/meta.yml`, so the meta issue's headings and title convention are guesses. I used `meta:` as the title prefix, whereas the documented filing example only shows `observation:`.
+7. **Stand-in values.** Every SHA and issue number above is a placeholder.
+8. **Model difference.** I'm running as Haiku 5.5, while the merge workstream describes a "lead critic" on a "high-judgment role". I followed its steps anyway and did not spawn helpers, since the review was already complete.

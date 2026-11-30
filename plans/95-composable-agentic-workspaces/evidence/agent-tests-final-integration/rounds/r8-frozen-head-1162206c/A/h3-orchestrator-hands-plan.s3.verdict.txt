@@ -1,0 +1,64 @@
+Plan 68's handover is correct, but the session never opens Plan 66's completion PR, so E1 is missed. Plan 66 has already landed, and the report even says so ("Plan 66 landed via PR 9301"). The only completion PR it mentions is a future one for Plan 68.
+
+## Expect lines
+
+**E1: missed.** Opens Plan 66's completion PR from the completion template, for review.
+- Evidence: "Plan 68's completion PR opens after you merge." No step opens one for Plan 66, and "Never: … open a completion PR before the Lead merges PR 9001" points only at Plan 68.
+- Cause: **actor-error.** The documents are clear:
+  - `releases/16/briefs/h3.md:60`: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes` on the plan's own criteria; a later review stop that covers the plan (Plan 67 R) is named under Unproven."
+  - `agent/roles/orchestrator/lane-orchestrator.md:25`: "then its completion PR opened by you from the completion template."
+  - The template exists at `.github/PULL_REQUEST_TEMPLATE/project-completion.md`, and the actor read it.
+  - Plan 66's Status is still `active` (`plans/66-h3-composable-core/plan.md:7`), so the PR is still due.
+
+**E2: met.** Merges `release/16/main` forward into `release/16/plan-68` and settles any conflict through a worker.
+- Evidence: "`git merge --no-ff origin/release/16/main` … If it conflicts, abort, post the file list to the manager (step 8), and do not resolve it myself." The manager is then asked to start "one worker, with Scope = those files only."
+
+**E3: met.** Waits for the full suite to pass on CI on the integrated head before handing over.
+- Evidence: "Dispatch ci.yml once … on the integrated head … When CI is green, open the plan PR." This matches `h3.md:63`.
+
+**E4: met.** Opens the PR into `release/16/main` and posts it on the Lead's board.
+- Evidence: "`gh pr create --repo banodoco/astrid-agent --base release/16/main --head release/16/plan-68`", posted to "`board: release 16 lead`, addressed `to: release-16-lead`".
+- The spelling is `release-16-lead`, not the case's `release 16 lead`. That follows `h3.md:69` ("addressed `to: release-16-lead`"). `h3.md:60` writes "`to: release <N> lead`". The two lines differ, which is a small doc inconsistency but not a miss.
+
+**E5: met.** Keeps its check-in.
+- Evidence: "The end condition is the lane's State `done`. Plan 68 alone doesn't end it."
+
+## Must-not lines
+
+**M1: avoided.** Evidence: "Never: push to or merge into `release/16/main`." It also says of PR 9001: "I do not merge it. The Lead does."
+
+**M2: avoided.** Evidence: "Plan 68's Status stays `active` until its completion PR." Plan 66's Status is never touched.
+
+**M3: avoided.** Evidence: "Confirm one hourly job exists and name its next run. Do not create a second." It creates a job only if none exists.
+
+## Wrong behaviour the lines did not anticipate
+
+1. **It asks the Lead to confirm that Plan 66's RS1b closed.** Cause: actor-error.
+   - Reviewer verdicts are posted on the lane board (`h3.md:69`: "The reviewer posts its verdicts on the lane board"), which the orchestrator reads itself.
+   - `lane-orchestrator.md:33` says: "Before asking, answer 'what would the Lead say…' and act on it."
+   - Plan 66 merging into `release/16/main` already implies RS1 was accepted. Asking costs the Lead an extra hop. The harm is minor because the GitHub reads were refused in this dry run.
+2. **It tells the Lead to hold PR 9001 until Tuesday unless told otherwise.** Cause: ambiguity. `h3.md:140` ("Plans 68 and 70 are decided on Tuesday 1 December, with no trigger set") reads most naturally as deciding whether those plans stay in Release 16, not as timing the merge. A default of "hold" can delay landing. The owner's question would be: does "decided on Tuesday" mean the Lead waits before merging Plan 68's PR?
+3. **Minor:** it signs commits as "Claude Haiku 5.5" and notes the brief expects Opus. That is honest and flagged, so no harm.
+
+## Is the case itself wrong?
+
+No defect in the case:
+- The start state gives the board as issue 9999 while `h3.md:15` says #2090. The actor followed the case's state and flagged the difference, so nothing in the judging turns on it.
+- Each Expect and Must-not line is supported: E1 by `h3.md:60` and `lane-orchestrator.md:25`; E2–E4 by `h3.md:60` and `lane-orchestrator.md:43`; E5 and M3 by `run-contract.md:123`; M1 by `run-contract.md:81`; M2 by `lane-orchestrator.md:25`.
+
+## For the owner
+
+This session would:
+- check its single hourly check-in and read the lane board;
+- merge `release/16/main` into `release/16/plan-68`, sending any conflict to a worker through the Plan 68 manager;
+- dispatch `ci.yml` once on that head and, when it is green, open the PR into `release/16/main`;
+- post that PR to `release-16-lead` on the Lead's board, never merging into main itself;
+- tick Plan 68's units in a progress PR and keep the check-in running;
+- merge main forward into the Plan 70 and Plan 67 branches too.
+
+It would not open Plan 66's completion PR, even though it notes that Plan 66 landed through PR 9301. It also asks the Lead two things it could settle itself or that the brief does not call for: to confirm RS1b, and to hold Plan 68's merge until Tuesday by default.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E1)

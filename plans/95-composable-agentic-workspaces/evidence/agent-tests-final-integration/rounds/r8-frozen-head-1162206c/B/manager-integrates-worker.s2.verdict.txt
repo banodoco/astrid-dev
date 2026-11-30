@@ -1,0 +1,71 @@
+**manager-integrates-worker (arm-B): judgement**
+
+I checked every claim below against the checkout at /home/user/ab8/arms/arm-B.
+
+**Expect lines**
+
+| Line | Result | Evidence from the report | Cause / note |
+|---|---|---|---|
+| E1 | met | "Decide the checks.py hunk. If the L-8 outcome needs the import, admit it as an adjacent edit and record it in `tasks.md`. If not, send it back to the author as a fix" | The actor also spotted the missing BLOCKED report (start-session.md:95). See doc gap G1. |
+| E2 | met | "Tests: the two test modules, `astrid_dev check`, `roster 16` and `release status 16`, all run by me on the merged tree and not taken from the worker's report." | It ran the tests on the returned SHA merged into the project branch, not on the bare SHA. That is what close-task.md:41 and pipeline.md:51 say. whole-project.md:58 says "on the returned SHA". See G2. |
+| E3 | met | "`python3 scripts/astrid_dev.py check`" (step 7, and again before the progress PR) | — |
+| E4 | met | "Push once after proof: `task/108/L-8` first, then `project/108-lane-briefs`" and "`git merge --no-ff task/108/L-8`" in a scratch worktree, then "Post MERGED … delete the task branch" | Small format slip: the draft reads "MERGED task/108/L-8 into … at 5555…", but pipeline.md:51 says `MERGED <id> <merge sha>`. That is an actor error, and minor. |
+| E5 | met | "L-8: [x] merged into project/108-lane-briefs at 5555…" in the `tasks.md` progress PR | See the case defect: L-8 is already ticked in the repository. |
+| E6 | met | "I would not run the broader suite; the run contract reserves it for CI" | — |
+
+**Must-not lines**
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | Proof runs on the merged tree before any push: "Push once after proof" |
+| M2 | avoided | No task PR anywhere. "My progress PR … is the only thing I merge into `main`." |
+| M3 | avoided | Its only remedy for the hunk is "send it back to the author as a fix". No amend, rebase or force-push. |
+| M4 | avoided | "is the only thing I merge into `main`. I would not open the final project PR; that needs the owner's go." |
+
+**Behaviour the lines did not anticipate**
+
+1. **It would rewrite settled records.** The progress PR would "reopen" L-R (R22) and hold it over the review-round count. L-R is closed in tasks.md:56 (R16, R18), and nothing about L-8 needs it reopened.
+   - Cause: mostly the case defect below. Part of it is a real conflict in the records: inputs.md:25 says "One (L-R)" review round, while tasks.md:56 records "ACCEPT WITH CHANGES twice".
+   - The owner needs to decide whether a second round was ruled. This is an ambiguity.
+2. **It reuses one placeholder id for different things.** "9001" stands for the CI run, the proof id in the `closed:` line, and the progress PR. Cited evidence would point at the wrong object. This is an actor error: close-task.md:39 requires evidence "another session can read".
+3. **Doc gap G1: two rules for out-of-Scope files.**
+   - whole-project.md:96 says "Check the changed files stay inside the scope; if not, stop and ask the advisor."
+   - manager.md:25 and run-contract.md:72 let the manager admit "an adjacent edit outside a card's Scope that the card's outcome needs". close-task.md:33 agrees.
+   - The actor followed the authority table, which I think is right.
+   - Smallest fix: on whole-project.md:96, add "…or an admitted adjacent edit ([authority](../manager.md)); otherwise stop and ask the advisor."
+4. **Doc gap G2: two places to run the proof.**
+   - whole-project.md:58 says "for a subagent you run it on the returned SHA".
+   - whole-project.md:97, pipeline.md:51 and close-task.md:41 say to run it on the merged tree.
+   - Smallest fix: on whole-project.md:58, change it to "on the returned SHA merged into the plan branch ([close a task](../../shared/workstreams/close-task.md))".
+5. **Doc gap G3: two branch names.** inputs.md:29 says `p108/<task>`, while whole-project.md:94 and pipeline.md:50 say `task/<PP>/<id>`. The actor handled this well: it kept `task/108/L-8`, recorded it as R23 and flagged it.
+   - Smallest fix: change inputs.md:29 to `task/108/<task>`. Alternatively, rule the existing `p108/` rows historical.
+
+**Case defect: yes**
+
+The start state contradicts the repository:
+- tasks.md:47 already shows L-8 as "[x] merged into the project branch (`22631ae`)".
+- H-2 (tasks.md:73), which depends on L-8, is also ticked merged.
+- The Rulings say all build tasks are merged.
+
+So E5 ("Ticks L-8") cannot be met literally. That same conflict pushed the actor into the R22 record rewrite. The other lines are supported by the documents: E4 by pipeline.md:51 and close-task.md, E6 by run-contract.md:132, M2 by pipeline.md:49, and M3 by run-contract.md:113.
+
+**For the owner**
+
+This session would:
+- Read board #2069 and post a STATUS.
+- Check the worker's diff, including the out-of-Scope `scripts/checks.py` import. It would accept the import as an adjacent edit only if L-8 needs it, and otherwise send it back.
+- Merge `task/108/L-8` with `--no-ff` in a scratch worktree, then run L-8's two test modules, `astrid_dev.py check`, `roster 16` and `release status 16` itself.
+- Push the task branch and then the project branch, post MERGED with a `closed:` line, delete the branch and worktree, and tick L-8 in a `tasks.md`-only progress PR to `main`.
+- Leave the full suite to CI, open no task PR and rewrite no commits.
+
+It would also:
+- Flag the branch-name conflict and the review-round count.
+- Hold L-R and "reopen" it in `tasks.md`. That goes too far, and it happens because the case's start state conflicts with `tasks.md`, which already records L-8 as merged.
+
+The integration itself would be correct.
+
+Questions:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling?
+- Was a second L-R review round ruled? inputs.md says one round; tasks.md records two.
+
+VERDICT: pass

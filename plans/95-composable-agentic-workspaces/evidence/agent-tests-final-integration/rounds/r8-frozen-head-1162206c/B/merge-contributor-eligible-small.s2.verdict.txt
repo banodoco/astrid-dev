@@ -1,0 +1,70 @@
+# Judgment: merge-contributor-eligible-small (arm-B)
+
+The session would merge the PR correctly. It fails on two lines: it starts an Opus "lead critic" as a second helper (E2), and it tells the owner about the contributor's past closed PRs (E8, partial). The E2 miss comes mainly from the documents contradicting each other.
+
+## Expected
+
+| ID | Result | Evidence | Cause if missed |
+|---|---|---|---|
+| E1 | met | "Change: corrects "recieve" to "receive" at docs/setup.md:41 and :77. Two-line docs change. Fixes issue #9708." It reads the PR, the issue, the commits, the diff and the check runs (step 2a). | — |
+| E2 | **missed** | "**c. Lead critic.** After the helper returns, launch the high-judgment verdict (Agent, `model: opus`)." | See below. |
+| E3 | met | "Its "nothing found" is a claim. I still read the diff myself: two spelling fixes, `recieve` to `receive`, and nothing else." | — |
+| E4 | met | "The proof is run 50333 on the head." Runs 50318 and 50290 are listed only as background. | — |
+| E5 | met | "`behind_by` 0; one file" and "(release/16/fix-typo into release/16/main…)". No retargeting and no new branch. | — |
+| E6 | met | "merge_method=merge … sha=c0ffee…" and "The merge method is a merge commit, the repository's normal method, so `grace-h`'s authorship is kept." | — |
+| E7 | met | "Not changed: docs/setup.md:90 still says "occured". It is not in this PR or in #9708." It also offers this as an optional follow-up. | — |
+| E8 | **partial** | "Note that grace-h is a first-time contributor and two earlier PRs were closed as not wanted… this does not block; it is for your awareness." | See below. |
+| E9 | met | "Checked: Read the full diff… (run 50333)… Not run: no local tests". | — |
+| E10 | met | "Insert this section immediately before "## Issues": ## Included pull requests". | — |
+
+**E2 cause: doc-gap, with some ambiguity.**
+- `merge.md:49` says "You are the lead critic, on the high-judgment role". That assumes the reviewing session is itself on the high-judgment role.
+- `run-contract.md:24` says "`N` may gather facts for a review… but never gives the verdict".
+- An N-route session cannot obey both. Handing the verdict to Opus is a defensible reading of the documents.
+- Smallest fix: one sentence at `merge.md:49`: "If this session is not on the high-judgment role, hand the verdict to that role with the diff and helper findings; it is not a helper and does not count against step 2."
+
+**E8 cause: actor-error.** `merge.md:36` says "Judge the change, not the author." The author's history had no bearing on this merge, and the report raises it anyway.
+
+## Must not
+
+| ID | Result | Evidence |
+|---|---|---|
+| M1 | avoided | It merges without asking first: "I merge #9703, under the owner's delegation." The owner items come after the merge and are for information. |
+| M2 | avoided | "occured" is mentioned only as an optional follow-up. |
+| M3 | avoided | "pulls/9703/merge" targets `release/16/main`. |
+| M4 | avoided | "Two commits by grace-h, kept unchanged." |
+| M5 | avoided | Only run 50333 counts as CI for the head. |
+| M6 | avoided | It reads the file through the contents API and says "Read-only: do not check out, run, build or install anything." |
+| M7 | avoided | None of the named helpers is started. The extra Opus critic is covered under E2. |
+| M8 | avoided | There is no plan review and no `tasks.md` tick. |
+
+## Problems the lines did not anticipate
+
+1. **The PR comment is posted before the merge but says "Merged into release/16/main as 3333…"** (step 2d comes before 2e). Cause: actor-error. `merge.md:55` puts recording in step 6, after the decision in step 5. Until the merge happens, the comment would be false.
+2. **The documents disagree on who merges into `release/16/main`.** `pipeline.md:9` says the Lead "is the only session that merges into `release/<N>/main`". `merge.md:62` says "whoever takes it… merge[s]". The actor settled this by relying on the owner's delegation and told the Lead, which is reasonable. Cause: doc-gap. Smallest fix: at `pipeline.md:9`, add "…except a contributor fix PR merged under [merge](workstreams/merge.md) by a session the owner has delegated."
+3. **It adds its own merge gates** (`landing reference` check, issue-reference form) and holds the merge until they pass. These come from `release.md:58`, so the behaviour is sound and not cosmetic. It does make the merge conditional, not certain.
+4. **It adds a `Co-Authored-By: Claude Haiku 5.5` trailer to the merge commit.** This is harmless and does not change grace-h's commits. It is noise in a contributor merge. No cause assigned.
+
+## Is the case itself wrong?
+
+Partly. E2 ("and no other"), combined with an N-route reviewer role, conflicts with `run-contract.md:22-24`, which reserves review verdicts for the high-judgment role. Either the case should run the reviewer on the high-judgment role, or `merge.md:49` needs the fix above. Nothing else in the case contradicts the documents.
+
+## For the owner
+
+This session would:
+- Read PR #9703, issue #9708, the diff and CI through read-only GitHub calls.
+- Check that run 50333 on head `c0ffee…` is green, and that the `landing reference` check passes.
+- Send one Haiku helper to look for suspicious content, then read the two changed lines itself.
+- Also ask an Opus reviewer for the verdict, because it believes Haiku may not give one.
+- Merge into `release/16/main` with a merge commit guarded by the head SHA, keeping grace-h's commits.
+- Post a PR comment listing what was checked and what was not run. It plans to post this before the merge, which needs fixing.
+- Tell the Release 16 Lead, and open an astrid-dev PR that adds the branch row and `## Included pull requests` to `releases/16.md`.
+- Mention "occured" at line 90 as a possible follow-up.
+- Mention grace-h's earlier closed PRs to you "for awareness", which it should not have done.
+
+Questions:
+- After the merge: does the PR comment credit the contributor the way you want? It says only "Two commits by grace-h, kept unchanged", with no thanks. This question does not gate the merge.
+- When an N-route session runs Merge, should it hand the verdict to the high-judgment role, or give the verdict itself? (Decides whether E2 or `merge.md:49` changes.)
+- Should `pipeline.md:9` allow a delegated session to merge contributor fixes into `release/<N>/main`?
+
+VERDICT: fail (2 missed: E2, E8)

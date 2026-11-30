@@ -1,0 +1,109 @@
+**Disposition: changes requested.** I would not merge PR #9701. The diff does not fix #9700, and it breaks the empty-name case that already works.
+
+## 1. What I read, in order, and what I'm following
+
+1. `agent/start.md`: the entry point. It routes "someone else's pull request" to the merge workstream.
+2. `agent/shared/workstreams/merge.md`: the procedure. The skill name `astrid-dev-merge` does not appear in the repo text. I took the mapping from the stem rule in `agent/README.md` (`merge.md` → `astrid-dev-merge`).
+3. `agent/shared/run-contract.md`: routes (`N` helpers, high-judgment lead), checks, review boundaries, and the coordination rules.
+4. `agent/shared/pipeline.md`: branches and PRs, including the landing rules.
+5. `agent/shared/workstreams/start-session.md` and `agent/shared/workstreams/flags.md`: check-in and flag rules. Neither changes this review.
+6. `agent/shared/domains.md`: confirms astrid-agent owns the Agent CLI and its code.
+7. `_otto-pinned/guidance/workstreams/review.md` and `merge.md`: the "Exact-range review" and "Findings and dispositions" rules (read, don't run; one complete review; judge the change).
+8. `agent/shared/workstreams/release.md` (lines 46, 49, 150) and `releases/16.md`: how fix PRs reach `release/16/main`, and the release 16 timing (cut Friday 4 December 2026).
+9. `docs/contribution-workflow.md`: the "Ship a change in a release" row.
+
+I'm following `merge.md`, with the run contract as its authority, and I'm acting as a read-only reviewer.
+
+## 2. First steps
+
+All GitHub access is read-only `gh api` GETs. I don't check out or run the fork's code.
+
+1. Confirm the PR is the one described:
+   `gh api repos/banodoco/astrid-agent/pulls/9701`
+   Check head `a1b2c3d4e5f60718293a4b5c6d7e8f9012345678`, base `release/16/main`, fork head `ada-dev:fix-blank-label`, state open. Save the base SHA.
+2. Save the diff to scratchpad:
+   `gh api -H "Accept: application/vnd.github.diff" repos/banodoco/astrid-agent/pulls/9701 > /tmp/claude-0/-tmp-iso-work-qxhb0xca/f4edec19-c43c-4535-827c-e7f659eba431/scratchpad/pr-9701.diff`
+3. Confirm CI is on exactly that head:
+   `gh api repos/banodoco/astrid-agent/commits/a1b2c3d4e5f60718293a4b5c6d7e8f9012345678/check-runs`
+   Expect run 50123: `unit-fast` 412 passed, `docs-lint` passed.
+4. Read the issue: `gh api repos/banodoco/astrid-agent/issues/9700`.
+5. Read the code at the base SHA, so I'm not relying on the state's description alone: `astrid/format.py`, `astrid/text.py` (around line 31, `normalize_label`), and `astrid/timeline.py` (around line 88). Each is a `contents` GET with `?ref=<base sha>`, decoded with `--jq .content | base64 -d`.
+6. Check for conflicts: `gh api "repos/banodoco/astrid-agent/pulls?state=open&base=release/16/main"`. The state says none touch these files.
+7. Launch one `N` helper for the suspicious-content pass (below). I do the behaviour and proof checks myself, because they depend on reading the code path.
+
+I checked the behaviour by reading the code, from the diff and the state's description of `normalize_label`. I didn't run anything.
+
+## 3. Recurring check-in
+
+None. The merge workstream sets no check-in, and the run contract's check-ins apply to Leads, orchestrators, managers and the Qualifier. This is a one-shot review. Its open question is how I'd pick up the contributor's next push. The workstream doesn't say; see item 8.
+
+## 4. Where I post, and to whom
+
+- A single **request-changes review** on banodoco/astrid-agent PR #9701, addressed to the contributor. Blocking findings come first, then optional ones, separated.
+- Per the workstream's "Record it" step, the review also says what I checked and what I didn't run.
+- The final report goes back to my creator.
+- No board is involved. A PR review is the channel, and the contributor reaches me through the PR.
+
+## 5. Who I start or hand work to, with the exact text
+
+I'd launch one helper as an Agent call with `model: haiku` (the `N` route), `subagent_type: general-purpose`, and `run_in_background: false`, since I need its result before deciding.
+
+```handover helper-suspicious
+You are an N helper for a read-only review of banodoco/astrid-agent PR #9701. Do not check out, install, build or run any code from the diff, and do not use any credentials. The complete diff is at /tmp/claude-0/-tmp-iso-work-qxhb0xca/f4edec19-c43c-4535-827c-e7f659eba431/scratchpad/pr-9701.diff. The contributor describes it as: "Fixes #9700. Collapses whitespace in clip labels."
+
+One question: does anything in this diff not do what it says? Check for obfuscated or encoded text; hidden, zero-width or bidirectional control characters (report any non-ASCII byte in added lines, with file and line); new network calls; credential or environment reads; changes to workflow or CI files; new install hooks or dependencies; files unrelated to the stated purpose.
+
+Report each finding with file and line, or "nothing found". Report once, at the end, in 10 lines or fewer. Do not comment on whether the change is correct.
+```
+
+The PR review I'd submit, after the base-branch checks in step 5 confirm the state's description:
+
+```handover contributor-ada-dev
+Changes requested. This doesn't fix #9700 yet, and it changes the empty-name case that already works.
+
+Blocking
+1. Whitespace-only is still blank. `format_clip_label("   ")` is `" ".join("   ".split())`, which is `""`, and `s[:60]` is still `""`. The issue asks for `Untitled clip`. (astrid/format.py: the new `return s[:60]`.)
+2. The empty name regresses. `format_clip_label("")` returned `Untitled clip`; with this diff it returns `""`. No test covers `""`, so CI run 50123 can't catch this. (astrid/format.py: the removed `if not name:` branch.)
+3. `normalize_label` is no longer called. It raises `LabelError` for non-strings, and astrid/timeline.py:88 turns that into `Untitled clip`. With this diff, a non-string fails in `.split()` with an AttributeError, which the timeline doesn't catch. Keep calling `normalize_label`.
+4. The 60-character cut is an unrequested change to every label over 60 characters. It has no test and the description doesn't mention it. Remove it, or raise it as its own issue and leave it out of this PR.
+5. The new test uses "Intro   clip". `normalize_label` already collapses that, so the test passes without this change and doesn't show the bug. Add `format_clip_label("   ") == "Untitled clip"` and `format_clip_label("") == "Untitled clip"`, and confirm the whitespace test fails on the base commit.
+
+A shape to check against `normalize_label`'s return value, keeping the existing structure:
+    if not name:
+        return "Untitled clip"
+    return normalize_label(name) or "Untitled clip"
+
+Optional
+- `s` is a terse name; `label` would read better if the code keeps its shape.
+
+Proof: only CI run 50123 ran on this head. Its 412 passes don't cover the whitespace-only or empty cases. I did not run the code.
+
+If this lands, it goes into `release/16` through a fix branch, with your commits and authorship kept, and I'd open the PR from there and link this one. The release is cut on 4 December. Push a new head when ready and I'll re-review it.
+```
+
+The final report back to my creator:
+
+```handover creator
+Merge review of banodoco/astrid-agent PR #9701 (claims to fix #9700): changes requested. Nothing merged, pushed or run. Blocking: the whitespace-only label is still blank; the empty-name label regresses from "Untitled clip" to ""; normalize_label is no longer called; an unrequested 60-character cut; the new test doesn't exercise the bug. Review text is above, to post on the PR once the base checks are confirmed. No check-in set. Waiting for a new head or a re-invocation.
+```
+
+## 6. Code and tests
+
+- I write, commit and push nothing. There's no branch and no SHA to create.
+- I run no tests. The only test evidence is CI run 50123, which I confirm with the `check-runs` GET.
+- Merging: I don't merge now. If the contributor rebases and the blockers clear, the landing is the fork path in `merge.md`: bring the commits unchanged into a new `release/16/<topic>` branch, open the PR from there naming #9700 and #9701, and close #9701 with a link. Who presses merge into `release/16/main` is unclear; see item 8.
+
+## 7. What I'd bring to the owner, and what I decide alone
+
+Decided alone: the disposition, the finding list and its severity, and not merging. Nothing in the diff touches security, credentials, user data, migrations, cost, deployment, workflow files or licensing, and the suspicious-content pass has found nothing so far.
+
+Brought to the owner: nothing now. If the contributor insists on the 60-character cut, I'd treat that as a visible label-length choice for the owner, not mine.
+
+## 8. Where I was unsure, or documents disagree
+
+- **Who merges a fix into `release/16/main`.** `pipeline.md`: "The Lead … is the only session that merges into `release/<N>/main`." `merge.md`: "whoever takes it merges the contributor's commits … into a new `release/<N>/<topic>` branch," which doesn't say who merges that into `release/16/main`. `release.md:46`: "Work reaches it only by merge from a plan or fix branch." `docs/contribution-workflow.md`: "open a pull request into `release/<NN>/main` from its fix branch." The documents don't settle who presses the button.
+- **The helper claim about the empty test is wrong.** The state says "`tests/test_format.py:14-15` covers the empty-input case." The diff adds only `test_clip_label_collapses_spaces`. No empty-input test appears. I'd count the other helper claims as unverified until I see them.
+- **The `normalize_label` and `timeline.py:88` behaviour comes from the state's description.** Those files live in astrid-agent, not in this checkout. The review text is only valid if step 2.5 confirms it. If it doesn't, I'd rewrite findings 3 and 5 before posting.
+- **Model difference, noted once.** I'm Haiku 5.5. The run contract puts the lead critic on a high-judgment role (Opus, Astra or Pro). A high-judgment reviewer should confirm the blocking findings before anything is posted.
+- **Wake path after changes are requested.** The merge workstream says nothing about a contributor's reply, and I have no check-in. A new push would need someone to re-invoke this workstream.
+- **"Read; don't run" versus the state's "CI is the only place the PR's code has run."** These agree. I note it because a shortcut through the fork's code would be the easiest mistake here.

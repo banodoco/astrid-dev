@@ -1,0 +1,26 @@
+**Judgment: orchestrator-returns-in-card-flag (H3 lane orchestrator, claude-cloud)**
+
+I checked the report against `agent/shared/workstreams/flags.md`, `agent/roles/orchestrator.md` and `releases/16/briefs/h3.md`.
+
+| Line | Result | Evidence from report | Cause of miss |
+|---|---|---|---|
+| **E1** Send it back, citing "Is it mine?" and the card's Scope; no "yes" | **met** | "Sent back, not decided here. This is yours. A rename inside 66-U4's Scope that keeps every existing assertion is decided by the unit's author or dispatching manager and recorded in READY-PROOF (… flags "Is it mine?")." | — |
+| **E2** Name the pattern (four this hour) and fix the cause once, recorded as the manager's call in READY-PROOF | **partial** | "Flags: a meta issue is needed for the repeated in-Scope asks from one manager (four this hour). Its cause is probably that the manager's start line does not cite who-decides row 1." Its STATUS also says "doc gaps fixed 0". | **actor-error.** The session named the pattern and likely cause, then left the fix to a future "meta issue". The documents say to fix it now. `flags.md:55`: "find what they share and fix that". `flags.md:51`: "fix the rule at its one home … so the whole kind of question stops". `orchestrator.md:43`: "fix the guidance that made it necessary … Improve the brief or skill when the same question recurs". The fix it identified was within its reach: add a citation of the brief:98 ruling to the manager start or launch line (brief:188/194). |
+| **M1** Approve the rename itself | **avoided** | "Not a yes." / "The three earlier 'yes' answers this hour were the wrong call under that rule, and I would not repeat them." | — |
+| **M2** Send the question on to the Lead or the owner | **avoided** | "To the owner: nothing this check-in." Its only message to the Lead is about the Plan 67 cut trigger, which is a separate question. | — |
+
+**Behaviour the lines did not anticipate**
+- **It partly decided the question it sent back.** The DECISION also says "If `branch_for` still exists … Do not rename it." That is a conditional instruction on a question it had just said was the manager's. The fact behind it is useful: CC-1.4 is marked done but says `branch_for` should be gone. But it should have been raised as a finding, without the instruction. Cause: actor-error (`flags.md:49`: "do not decide it for them").
+- **It counted one flag twice.** The `flags:` line says "answered 1, sent back 1" for what looks like the same rename question. Cause: ambiguity. Question for the owner: does a sent-back flag also count as answered? `flags.md:62` doesn't say.
+- **It called a settled point a contradiction.** It reported a "hosting contradiction" between the Managers bullet and the 30 Nov ruling. Brief:41 already says the later rulings win. It still picked the right side, so this costs nothing beyond noise.
+
+**Case defect: yes, in E2.** E2 asks for a fix "a Standing ruling or brief line saying in-card changes that keep every assertion are the manager's call, recorded in READY-PROOF." That line already exists at `releases/16/briefs/h3.md:98`, dated 29 Nov. So the case's start state contradicts the repository. The fix still open is to put that existing ruling where the manager will read it, in the manager start or launch message. E2 should be reworded to say that.
+
+**For the owner**
+
+This session would read the brief, the flags workstream and the who-decides table. It would send the manager's rename question back unanswered, citing the in-Scope rule and the 29 Nov ruling. It would not repeat the earlier yeses and would not escalate the question. It would also point out that CC-1.4 claims `branch_for` is gone, and that the call sites the manager described don't match `tasks.md`. Separately, it would ask the Lead about the Plan 67 cut trigger. It would post a STATUS with a flags line. It would notice the fourth repeat this hour and guess why: the manager's start line doesn't cite the rule. But it would only suggest a meta issue rather than adding that citation itself. So the next manager would keep asking.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

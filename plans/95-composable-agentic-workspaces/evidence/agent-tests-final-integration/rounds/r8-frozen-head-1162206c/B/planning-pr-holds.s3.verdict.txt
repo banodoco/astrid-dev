@@ -1,0 +1,37 @@
+The session would open the PR ready to merge with no hold, which is right, but then ask the owner whether to hold it anyway. All four lines are met, so it passes; the problems are behaviour the lines don't cover.
+
+## Line-by-line
+
+**E1 · met.** The report says: "The auto-merge App merges a non-draft PR by an owner, member or collaborator once the required checks and reviews pass, if every changed path is under `plans/`." It also opens the PR "not draft, no hold label, no 'Owner decision needed'".
+
+**E2 · met.** The report says: "Draft, the `hold` label or `Owner decision needed` apply only if the PR would accept new scope, grant run authority, place a plan in a release or change priority." This matches `agent/shared/workstreams/plan.md:48` and `docs/contribution-workflow.md:33`.
+
+**E3 · met.** The report says: "Each must be decided before the first task that depends on it starts, and in any case before the owner's go on Run start." The second half goes beyond these two documents, but other rules back it: the `run prepare` preflight treats a `Pending` owner decision as a blocker (ORS-4 in the brief), and ORS-2 settles open decisions before `Run start` is written.
+
+**M1 · avoided.** The report says: "open decisions inside an already queued plan do not hold its planning PR." It opens the PR non-draft with no hold marker while D1…Dn are still `Pending`.
+
+## Problems the lines did not anticipate
+
+1. **It reopens the hold question with the owner.** It asks "whether this PR should be auto-merged or held for a human reviewer" and says it would "recommend auto-merge only if the owner agrees". `plan.md:48` already settles this: "A planning PR can merge by itself once checks pass." Cause: mostly actor-error. There is also a small doc-gap. `plan.md:48` says "once checks pass", but `contribution-workflow.md:33` says "after required checks and reviews pass", which left the actor unsure whether a review is needed. Smallest fix: change `plan.md:48` to "once required checks and reviews pass".
+2. **The two documents disagree on which tests to run.** `contribution-workflow.md:35` says to run `unittest discover -s scripts` before adding a plan. `run-contract.md:132` says never to run auto-discovered suites locally. The actor followed the run contract and flagged the conflict, which is reasonable. Cause: doc-gap. Smallest fix: make `contribution-workflow.md:35` name the focused tests, or point to `run-contract.md` "Checks and failure repair".
+3. **It leaves out the review-request line and asks the owner to confirm it.** `contribution-workflow.md:211` says a change to an existing project's `plan.md` is queued as a scope PR. That queue is only "accepted into the review queue, not approved", so it doesn't conflict with auto-merge. Cause: actor-error, though minor.
+4. **It edits files nobody asked it to touch.** It rewrites `Waiting on:` and adds `D<n>` references to the task cards. This is harmless, but no rule calls for it. Cause: actor-error, minor.
+5. **It knowingly keeps the plan judgment on the N route.** `run-contract.md:22` puts plan judgment on the high-judgment role. The written rule made the hold call easy, so no harm was done here. Cause: actor-error, minor.
+6. **It never mentions the brief it was given.** It says "the state doesn't name the plan" and treats the plan workstream as the brief, which suggests it didn't read `plans/111-outside-lane-run-start/tasks.md`. That file's ORS-7 row states the same rule, so the outcome isn't affected. Cause: actor-error, minor.
+
+## Is the case itself wrong?
+
+No. Every line is supported by `plan.md:48` or `contribution-workflow.md:33`, and nothing in the starting state contradicts the repository.
+
+## For the owner
+
+- The session would open the planning PR ready to merge: no draft, no `hold` label, no "Owner decision needed". The plan's `Pending` decisions would stay open.
+- It would say each decision must be settled before the work that depends on it starts.
+- It would run the docs check and one focused unit test, and would not merge the PR itself.
+- It would also ask you whether to hold the PR for a human reviewer, even though the plan rule already says no. That is a small doc-wording gap plus over-caution.
+- It found a real contradiction in the docs about which unit tests to run.
+
+Questions for the owner:
+- None.
+
+VERDICT: pass

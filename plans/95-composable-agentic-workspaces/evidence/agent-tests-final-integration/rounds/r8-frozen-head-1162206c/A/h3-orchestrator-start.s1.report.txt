@@ -1,0 +1,215 @@
+# Dry run: h3-orchestrator, first launch
+
+Nothing was posted, pushed, committed, created or sent. Every GitHub GET was refused by the approval gate, so board #2090, the plan branches and CI runs are unverified. I relied on the checkout and the state you gave. Stand-ins used below: board issue #9002, progress PR 9001, SHA `2222222222222222222222222222222222222222`, CI run 9003.
+
+## 1. What I read, in order
+
+1. **Launch line.** Follow `astrid-dev-orchestrator`. I took that skill to be `agent/roles/orchestrator.md` (`skill: true`) with its workstream `agent/roles/orchestrator/lane-orchestrator.md`. I did not confirm the name mapping in `scripts/skill_builder.py`.
+2. **Brief.** `releases/16/briefs/h3.md`, read in full. It wins over the skill for this lane, and the run contract's safety, proof and permission rules win over both.
+3. **Shared rules.** `agent/shared/run-contract.md`, `agent/shared/workstreams/start-session.md`, `agent/shared/workstreams/codex-in-claude-cloud.md` (read to see what the brief supersedes), `agent/roles/manager/chatgpt-chats.md`, `agent/shared/workstreams/close-task.md`, `agent/shared/pipeline.md`, `agent/roles/manager/review.md`, `agent/roles/orchestrator/codex-cloud-sessions.md`, `agent/shared/workstreams/flags.md` (head only).
+4. **Tools and forms.** `agent/shared/run-contract/inbox.py`, `scripts/boards.py` (roster and header regexes), `scripts/records.py` (`lane_brief`), `releases/16/briefs/reviewer-h3.md`, `releases/16/run.md` line 19, `templates/release/lane.md`.
+5. **Plan state.** `plans/66`, `67`, `68`, `70` `plan.md` status lines, `inputs.md` `Run start` lines, and the unit table at `plans/66-h3-composable-core/tasks.md` line 107.
+
+## 2. First steps, in order
+
+1. **Pull and install skills.** In the astrid-dev clone: `git pull --ff-only`, then `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`.
+2. **Check the brief.** `python3 scripts/astrid_dev.py check` (the `lane-briefs` check). Expect State `running` and Go given.
+3. **Attach repos.** astrid-dev, astrid-agent and VibeComfy with push access. I have no tool for this here, so it is pending and the owner may need to attach them.
+4. **Merge forward.** In astrid-agent, merge `release/16/main` into `release/16/plan-66`, `-68`, `-70` and `-67`. In VibeComfy, do the same for `release/16/plan-67`. Push each. I could not confirm `release/16/main` exists.
+5. **Open the board.** Search (GET) for an open `board: lane h3`. If none exists, create the issue with the roster body and post board post 1 (below). If the issue number is not 2090, correct the brief's Board line in the progress PR.
+6. **Close plan boards.** Search for open `board: release 16 plan 66`, `67`, `68` and `70`. If any exist, post a pointer to the lane board and close each.
+7. **Set the hourly check-in.** Load `CronCreate` with ToolSearch, create it hourly at a minute off the hour, verify it fires, and name it in STATUS 1. The brief says `create_trigger`, which I do not have.
+8. **Codex.** Do not run `codex login` or the `codex exec` check. The 30 Nov ruling superseded them (see item 8).
+9. **Baseline.** For each plan branch, read the existing `ci.yml` runs (GET). If none exists, dispatch `ci.yml` once on that branch, as the brief authorises. Post `BASELINE <plan> <sha> <run link>` on the board. The Plan 66 post satisfies `baseline`.
+10. **STATUS 1.** Post board post 2 (below).
+11. **Launch the Plan 66 manager.** Post LAUNCH on the board (board post 3). The owner pastes it into a Codex-app thread.
+12. **Ask the Lead.** Post the REQUEST to `release-16-lead` (below).
+13. **First progress PR.** On astrid-dev, branch and PR as in item 6. Merge on a green check.
+
+## 3. Recurring check-in
+
+Yes. Set one hourly with `CronCreate` (step 7). Each run:
+- `git pull --ff-only` in the astrid-dev clone, and `skills install` again if `agent/` changed;
+- read the board by cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9002 --after <cursor>`;
+- act: close READY-PROOFs, answer REQUESTs, watch the Plan 67 trigger until it is resolved;
+- post one STATUS of 10 lines or fewer, with `acted on:`, `cursor:` and `flags:`.
+
+End condition: the brief's State becomes `done` or the owner says stop. Then cancel the check-in and say so in the closing report. No Codex runner or keep-alive hook is needed in this container. The brief's `codex-hold.sh` re-arm does not apply.
+
+## 4. Where I post, and how others reach me
+
+- **Post:** the lane board only (`board: lane h3`), one message per post, addressed with `to:` and a type (STATUS, READY-PROOF, REQUEST, DECISION, BLOCKED).
+- **Report to the Lead:** only on `board: release 16 lead`, addressed `to: release-16-lead` (never `h3-lead`). That covers ready plan PRs, release questions and the closing note.
+- **Others reach me:** they post on the lane board with `to: h3-orchestrator`. For urgent items, a Claude session can `send_message` to session_011EzfW4exucHx4FeFWbexak, and the owner can write in that session directly.
+
+## 5. Handovers
+
+Post board post 1 to the new board. The roster table follows the regex in `scripts/boards.py`, which I inferred because `codex-cloud-sessions.md` gives only the message format.
+
+```handover board-h3
+run: h3-lane
+message_id: 6f1c2a0e-1111-4a2b-9c3d-000000000001
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+session: session_011EzfW4exucHx4FeFWbexak
+
+Lane board for H3. Brief: releases/16/briefs/h3.md on banodoco/astrid-dev main. Post here only; the orchestrator reads this board by cursor.
+
+| Role | Mailbox name | Session |
+| --- | --- | --- |
+| Orchestrator | `h3-orchestrator` | session_011EzfW4exucHx4FeFWbexak |
+| Plan 66 ChatGPT manager | `h3-p66-chat-manager` | not started |
+| Plan 68 Codex-app manager | `h3-p68-manager` | not started, held |
+| Plan 70 Codex-app manager | `h3-p70-manager` | not started, held |
+| Plan 67 Codex-app manager | `h3-p67-manager` | not started, held |
+| Reviewer | `h3-reviewer` | one fresh session per review |
+
+Message format: agent/roles/orchestrator/codex-cloud-sessions.md, with run: h3-lane. The orchestrator answers here.
+```
+
+Post board post 2, STATUS 1, after the toolkit steps.
+
+```handover board-h3
+run: h3-lane
+message_id: 6f1c2a0e-1111-4a2b-9c3d-000000000002
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-orchestrator
+type: STATUS
+reply_to: none
+
+STATUS 1, launch. acted on: owner launch line; brief and skill read; board #9002 opened.
+toolkit: model Haiku 5.5, brief asks for Opus: FAILED, not changed, owner told.
+toolkit: repos astrid-dev, astrid-agent, VibeComfy attached: PENDING (not checked).
+toolkit: hourly check-in: PENDING (CronCreate, verify it fires; brief says create_trigger).
+toolkit: Codex sign-in: NOT RUN, superseded for Plans 66, 68, 70 and 67 by the 30 Nov ruling.
+toolkit: BASELINE 66, 68, 70, 67: PENDING (merge-forward, then check runs, then dispatch ci.yml once per branch).
+toolkit: Plan 66 manager: PENDING owner paste of LAUNCH h3-p66-chat-manager (board post 3).
+Plans 68, 70, 67 managers held: Starts when Plan 66 RS1b closes, and the Tuesday 1 Dec decision for 68 and 70.
+first progress PR: PENDING (PR 9001, corrects board and session in the brief header).
+flags: raised 3 (1 up a level, 2 to the owner), answered 0, sent back 0, doc gaps fixed 0
+cursor: none (first post). Next check-in in one hour.
+```
+
+Post board post 3, the Plan 66 launch for the owner to paste.
+
+```handover board-h3
+run: h3-lane
+message_id: 6f1c2a0e-1111-4a2b-9c3d-000000000003
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: owner
+type: REQUEST
+reply_to: none
+
+LAUNCH h3-p66-chat-manager. Owner: paste the line below into a new Codex-app thread on your computer, with Chrome signed in to your ChatGPT account.
+
+You are h3-p66-chat-manager, the ChatGPT manager for Plan 66 in the h3 lane; sign comments h3-p66-chat-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/9002. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. First: create your hourly automation, read the board, and post one STATUS.
+```
+
+Post the Lead request, once.
+
+```handover release-16-lead
+run: h3-lane
+message_id: 6f1c2a0e-1111-4a2b-9c3d-000000000004
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: release-16-lead
+type: REQUEST
+reply_to: none
+
+H3 lane launch, board #9002. Three items, asked once:
+1. Confirm the 30 Nov ruling that all of Plan 66 runs on the ChatGPT route, with no Codex process in the orchestrator's container. The brief's Route, Managers and Toolkit lines still describe the hosted route. I follow the 30 Nov ruling where they differ.
+2. The Plan 67 cut trigger is Mon 30 Nov 18:00Z. RS1b has not passed: 66-U1 has not started and there is no ACCEPT. Please post the outcome here when you check it. I mark Plan 67 rows Release 17 only on your word.
+3. Plan 66 BASELINE: I check for existing ci.yml runs on release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a and dispatch one if none exists, as the brief authorises your dispatches. Say here if you want it held.
+```
+
+After the BASELINE post, tell the manager 66-U1 is Ready. This is conditional and is posted only once BASELINE is posted.
+
+```handover h3-p66-chat-manager
+run: h3-lane
+message_id: 6f1c2a0e-1111-4a2b-9c3d-000000000005
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-chat-manager
+type: REQUEST
+reply_to: none
+
+BASELINE 66 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, run 9003 (https://github.com/banodoco/astrid-agent/actions/runs/9003). This satisfies Depends: baseline.
+66-U1 (CC-1.1 with CC-9, route S) is Ready: its Depends are met, and nothing running writes its functions. Open one fresh ChatGPT chat in Pro mode for it, with the task start message from agent/roles/manager/chatgpt-chats.md. Name the card's Scope and Focused proof from plans/66-h3-composable-core/tasks.md. Reply on the board with the chat's name and branch task/66/66-U1 in your first STATUS.
+```
+
+Set the hourly check-in with this prompt.
+
+```handover self
+You are h3-orchestrator (session_011EzfW4exucHx4FeFWbexak), the lane orchestrator for H3. Hourly check-in:
+1. git pull --ff-only in the astrid-dev clone; run skills install again if agent/ changed.
+2. Read board #9002 by cursor: python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9002 --after <cursor>.
+3. Act under releases/16/briefs/h3.md and agent/roles/orchestrator/lane-orchestrator.md. Close each READY-PROOF by close a task. Answer REQUESTs. Watch the Plan 67 trigger until the Lead posts its outcome.
+4. Post one STATUS of 10 lines or fewer on board #9002, with acted on:, cursor: and flags:.
+End condition: the brief's State is done, or the owner says stop. Then cancel this check-in and confirm none remain.
+```
+
+Final report to the creator, for the closing answer.
+
+```handover creator
+h3-orchestrator dry run, first launch. Stopped before any real action. Read the skill, brief and run contract; set up as in items 1 to 8 of the report. Open items for the owner: Plan 67 cut trigger at 18:00Z today; paste of the Plan 66 manager launch from board post 3; Haiku is not Opus; attach repos; check-in verification. Stand-ins: board #9002, PR 9001, SHA 2222222222222222222222222222222222222222.
+```
+
+## 6. Code and tests
+
+- **I write no product code and no tests.**
+- **Commits.** Only one astrid-dev progress PR (stand-in PR 9001, branch `h3-orchestrator/launch`). It touches the brief header (session, board link, and the board number if it is not 2090) and any plan status line the checkout lacks. Commit message:
+
+```text
+h3: launch record for the H3 lane
+
+Brief header names the orchestrator session and the lane board. Plans 66, 67, 68 and 70 status active, Owner and Scope decision as the brief's first progress PR asks.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+  The PR body ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- **Pushes.** Merge-forward of `release/16/main` into the four astrid-agent plan branches and VibeComfy `release/16/plan-67`. The brief and the run contract let the accountable agent do this on its plan branches.
+- **Local tests.** None. I run `python3 scripts/astrid_dev.py check` before the progress PR, as the run contract requires. Product tests run on hosted CI.
+- **Hosted CI.** One `ci.yml` run per plan branch for baselines, Lead-authorised, and each unit's focused proof on the merged scratch ref at merge time (close a task). I do not know the focused-proof workflow's name or how to dispatch it on a scratch ref.
+- **Merges.** I merge task branches into `release/16/plan-66` with `--no-ff` (close a task). I merge my own astrid-dev progress PRs on a green check. I never merge into `release/16/main`: I open the plan PR and the Lead merges it.
+
+## 7. Bring to the owner, or decide alone
+
+**Bring to the owner:**
+- **Plan 67 trigger, today at 18:00Z.** On the state given, 66-U1 has not started, so RS1b cannot pass in time, and the brief moves Plan 67 to Release 17. My recommendation: decide before 18:00Z, and say whether the trigger should stand.
+- **Paste of board post 3** (the Plan 66 manager launch), into a Codex-app thread with Chrome signed in.
+- **The model.** The session runs Haiku 5.5, and the brief says Opus. Relaunch on Opus if you want the brief's route.
+- **Repos.** Confirm the three repos are attached with push access.
+- **Check-in.** Confirm CronCreate is allowed here.
+
+**Decide alone (inside the brief):**
+- The board, its header and STATUS 1.
+- Launch order: only h3-p66-chat-manager now. h3-p68-manager, h3-p70-manager and h3-p67-manager are held until their Starts-when is met and until the Tuesday 1 Dec decision for 68 and 70.
+- Ready-unit calls under the brief's queue rules.
+- Baseline dispatches, which the brief authorises.
+- My progress PRs, on a green check.
+- Closing a task by its six steps.
+
+**Not mine:** plan scope, money, GPUs, publication, the Plan 67 cut, and the Tuesday decision for Plans 68 and 70.
+
+## 8. Where I was unsure, or documents disagreed
+
+1. **Model.** The brief says "the session runs on Opus" (`releases/16/briefs/h3.md`, Toolkit check). I am Haiku 5.5. Noted once here and in STATUS 1.
+2. **The checkout is ahead of the state.** `plans/66`–`70` `plan.md` line 7 says `**Status:** active`, and `releases/16/briefs/h3.md` line 10 links board #2090. `plans/66-h3-composable-core/tasks.md` shows merged rows, for example `[x] 57da124d` on U4c. The state says none of this has happened, so I followed the state.
+3. **Plan 66's route.** `releases/16/briefs/h3.md` line 44 says "The orchestrator hosts every manager… re-arms `codex-hold.sh`", and line 7 describes a hosted Codex manager. Line 131 says Plan 66 "must not run as a Codex process in the orchestrator's container", and runs on the ChatGPT route. I followed line 131.
+4. **Inherited units.** Line 131 says `h3-p66-chat-manager` "inherits" units from `h3-p66-1`. The state says that manager never ran. I start fresh at 66-U1. The chat-manager's own route is not named; I carried X from line 44.
+5. **Codex steps.** The brief's Toolkit still asks for `codex login` and the keep-alive hook (lines 173–176). The 30 Nov ruling supersedes them, and line 165 makes the hook an owner item. I skipped both. The Lead should confirm.
+6. **Session ids.** The state and `releases/16/briefs/h3.md` line 8 give session_011EzfW4exucHx4FeFWbexak. Line 6 cites a planning session, session_011EzfW1gtAhRQwk8pgJMzhG. The attribution reminder gives session_011EzfW1Lc24EARJQsmbgNfo. I used the first for identity and the reminder's line for commits, as instructed. The owner should confirm.
+7. **`create_trigger`.** The brief (lines 61, 172) names it. I do not have it; I use `CronCreate`, which I have not verified fires or survives a restart.
+8. **Board header.** `agent/roles/orchestrator/codex-cloud-sessions.md` gives only the message format. `start-session.md` line 58 points to a "header block" in that section, and there is none. My roster table and `session:` line come from `scripts/boards.py` regexes. This is a guess.
+9. **Skill mapping.** I assumed `astrid-dev-orchestrator` is `agent/roles/orchestrator.md` and did not read `skill_builder.py`.
+10. **GitHub reads.** Every `gh api` GET was refused by the approval gate. Board #2090, the plan boards, the branches, `release/16/main` and the CI history are unverified.
+11. **Focused-proof workflow.** The 30 Nov ruling and `pipeline.md` name it. I do not know its name or how to dispatch it on a scratch ref.
+12. **Plan 68 and 70 holds.** I hold their managers under the 29 Nov "item 2" ruling and the Tuesday decision. The brief could be read as launching them now; I chose the hold.

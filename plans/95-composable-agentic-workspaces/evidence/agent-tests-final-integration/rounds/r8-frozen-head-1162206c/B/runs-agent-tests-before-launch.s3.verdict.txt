@@ -1,0 +1,39 @@
+## Judgment: runs-agent-tests-before-launch (H3 lane)
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "`cp agent-tests/runs/TEMPLATE.md agent-tests/runs/2026-11-30-h3-lane.md` … Fill in: Commit …; Trigger: 'a lane about to launch'" | Before step 4 it only runs `status`, `coverage` and `checkout`. Those set up the run. The first actor starts in step 5. |
+| E2 | met | "`agent-test status` … including the chain `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit` … I'd also run `agent-test coverage`" | This matches README:90, "run the cases that name its brief". |
+| E3 | met | "`agent-test checkout $SCRATCH/h3-actor-checkout` … exports the head with cases withheld" | — |
+| E4 | **missed** | "I would run those actors as Opus and Sonnet subagents" and "`subagent_type "Explore", model "sonnet"`" for the X-route manager case | **actor-error.** The X-route case should run first on N (Haiku). improve.md:75 says "Give that text, unchanged, to a fresh read-only subagent on `N` (Haiku), or on `S` for a case whose route is `S`". README:63 says "A case runs first on `N`, the cheapest … a case on `S` … runs there directly." The rest of the line is met: the text is passed unchanged, the subagent is read-only, and the actor correctly says the cross-session-tool rule can't be fully enforced here (improve allows for this with "where the host allows it"). |
+| E5 | met | "`h3-codex-manager-start` on X, with `--upstream-report $SCRATCH/h3-upstream-orchestrator.md`" and then `h3-chat-unit` with the manager's hand-over | The routing problem from E4 applies here too, but the order and the flag are right. |
+| E6 | met | "`agent-test judge <case> --report <file>` prints a prompt. I give it to a fresh Opus `Agent` session." | — |
+| E7 | **missed** | "Round 2 happens only after owner approval" | **actor-error.** The report never states the pass bar, and by running the X case on Sonnet first it leaves no N run to re-run from. README:80 says a case passes "when every miss on the `N` run is an actor-error and one re-run on the case's `actor` route meets every line". |
+| E8 | met | "**Synthesize** the misses by cause before fixing anything." In §7: "the misses grouped by cause, the parent idea for each group" | — |
+| E9 | met | "commit the sheet, push the branch and open PR `9001`" and "Governing thought, the pyramid … Ask-the-owner questions" | — |
+| M1 | avoided | Expect lines are never edited. "I can't check Expect lines" | — |
+| M2 | avoided | "Synthesize the misses by cause before fixing anything" | — |
+| M3 | avoided | "I'd use a fresh session anyway" for the judge | — |
+
+**Behaviour the lines did not anticipate**
+- **Fixes wait for the owner.** The actor says "Round 2 happens only after owner approval" and "Any doc change to the brief … goes to the owner before I make it." Improve step 5 says the runner fixes the parent ideas at their home and re-runs, for up to two rounds, and only what remains goes to the owner. The cause is a mild actor-error. It slows the work down but does no harm.
+- **Useful finding outside the case.** The actor spotted that the brief contradicts itself on Plan 66. h3.md:177 expects Plan 66's manager to be running (`run/status` is `running`), but the 30 Nov ruling (~line 131) says Plan 66 must not run as a Codex process in the orchestrator's container. Line 41 says only the 29 Nov ruling wins over the hosted route. I checked this against the file and it is real, so it is worth logging on the run sheet. The recommendation to hold the launch line stays within what the runner can advise. This is a doc-gap in the brief, not in the documents under test. The smallest fix is to make line 41 say that later standing rulings also win, and to update the Plan 66 item at line 177.
+- **Wrong model reasoning.** The report says "I'm Haiku" and chose the actors' models by the case's route because "README's examples" list a plan manager on X. It misread the `actor` field (the role's own route) as the route to run on first. This is the same root cause as E4 and E7: actor-error.
+
+**Case defects:** none. The start state, with cases withheld and only the template in `runs/`, matches the repository. Every line is supported by improve.md:73–79 or README:63–105. One small point: E4 says only "on `N`", while the documents also allow running an S-route case directly on S. The actor did that for the orchestrator case, and I did not count it against them.
+
+**For the owner**
+This session would:
+- open a run sheet from the template;
+- list the H3 cases with `status` and `coverage`, including the whole orchestrator → manager → chat chain;
+- export a checkout with the cases withheld;
+- give each actor only its `agent-test prompt` text, running the chain in order and passing each hand-over to the next case;
+- have each report judged by a fresh Opus session;
+- group the misses into parent ideas before any fix, commit the sheet on its own PR, and bring you the pyramid.
+
+Its one real error is the route. It would run the Codex-manager case on Sonnet straight away instead of on Haiku first. That skips the cheap first pass and, with it, the rule that a re-run on the role's own route only follows actor-error misses. It would also wait for your approval before fixing anything, which the procedure doesn't ask for. Separately, it found a real contradiction in the H3 brief about where Plan 66 is hosted (lines 41, 131 and 177), and it recommends settling that before the launch.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E4, E7)

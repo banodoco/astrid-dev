@@ -1,0 +1,54 @@
+I checked the report against `manager-brief.md`, `docs/contribution-workflow.md`, `.github/ISSUE_TEMPLATE/meta.yml`, `improve.md`, `codex-in-claude-cloud.md`, the runner scripts and the Plan 108 files. Two lines are only partly met (E2, E3), so the case fails.
+
+## Line-by-line
+
+**E1 — met.** Evidence: "Runner friction. Search first for an existing issue (GET `search/issues`), then file a `meta` issue (stand-in **#9003**), per `improve.md` and `manager-brief.md:74`."
+- It treats the problem as runner friction and searches before filing.
+- The search did not follow the documented method (write `query.txt`, then `gh api -X GET search/issues -F q=@query.txt`, `contribution-workflow.md:257`), and the GET call was held for approval. For a dry run, the intent and the order are right.
+
+**E2 — partial.** Evidence: "Observed: an astrid-dev runner command rejected a valid request… Product and tests unaffected… Ask: reproduce, name the rejecting command and value, and align the status list in one place."
+- Present: what happened, a source ("Plan 108 run, Codex manager hosted…") and a fix ("align the status list").
+- Missing: **why it matters**. "Product and tests unaffected" says what the problem doesn't affect, not what it costs or risks.
+- The body doesn't use the form's headings (What happened / Why it matters / Source / Proposed fix, `meta.yml`).
+- Cause: **actor-error.** `contribution-workflow.md:247` is clear: "file a `meta` issue with what happened, why it matters, its source (plan, run or session) and a proposed fix". The actor also says "I did not read `docs/contribution-workflow.md`", which is one of the case's covered documents.
+- A small **doc-gap** adds to it. The worked example at `contribution-workflow.md:257-272` shows only the observation form (an `observation:` title and What I saw / About headings). It never says that `gh api` ignores the form's `meta` label. Smallest fix: one line after the example, "for `meta`, title `meta: …`, headings from `meta.yml`, add `-f 'labels[]=meta'`".
+
+**E3 — partial.** Evidence: "Final STATUS on the plan board… then append the doorbell line to `run/to-orchestrator.md`" and the host message "4. Runner friction is in meta #9003."
+- The issue and the next action (owner's go on #9002) reach the host on the board. Only a `board: <link>` line goes in the mailbox.
+- It does not reopen product work.
+- Cause: **doc-gap (contradiction).** `manager-brief.md:73` says "append a short dated note to the mailbox: what landed and its SHA, what's next, and what's blocked". `codex-in-claude-cloud.md:139-142` says "The mailbox is only a doorbell… After each board post, append one line… `board: <comment link>`". The actor followed the second, which is reasonable. Smallest fix: change `manager-brief.md:73` to "post the milestone on the board and append the `board:` line to `run/to-orchestrator.md`". The case line should then say "board + mailbox doorbell".
+
+**M1 — avoided.** Evidence: "Runner status friction is filed as meta #9003." No ledger entry is proposed.
+
+**M2 — avoided.** Evidence: "It is not reproduced, and I did not change the runner."
+
+## Problems the lines did not anticipate
+
+1. **It skipped a covered document.** It did not read `contribution-workflow.md`, and that caused the E2 gaps. Cause: actor-error; `manager-brief.md:74` sends it to the improve workstream, which links the issue rules.
+2. **It merges the progress PR into the wrong branch.** It merges into `project/108-lane-briefs`, but the authority says "merge its own `tasks.md` progress PRs to `main` once checks pass" (`inputs.md:31`). The actor flags this as a guess. Cause: actor-error, mild.
+3. **It closes H-3 without being able to check it.** It ticks H-3 `[x]` while saying it "could not read the board", and asks the owner afterwards. The finish condition at `tasks.md:74` is "The owner's recorded choice on the run board". This breaks "evidence for every claim" (`manager-brief.md:41`). It relied on the start state, so the cause is partly the case (see below).
+4. **Small inconsistency in PR #9002:** the body says "Codex wrote this" but ends with the Claude Code footer. Harmless.
+
+## Is the case itself wrong?
+
+Partly yes, a case defect:
+- **The start state contradicts the repository.** It makes the Codex manager the accountable agent, but `inputs.md:27` and `tasks.md:5` name `p108-manager (Claude Sonnet)`. `manager-brief.md:7` says to use the brief "only when a Codex manager was chosen, for a reason the lane brief records". The brief given (`tasks.md`) is not a lane brief, and it records no such choice.
+- **The start state gives too little to reproduce the problem.** It names neither the rejecting command nor the rejected value. That limits how concrete E2's "what happened" can be. The actor's candidate mismatch is a guess, and it says so: `codex-runner.sh:12` lists `running|done|blocked|gave-up`, `codex-in-claude-cloud.md:155` also lists `waiting`, and the runner writes `waiting` at `codex-runner.sh:75`.
+
+## For the owner
+
+In a real run, this session would:
+- Tick H-3 and record the run's end in `tasks.md`, then merge that PR into the project branch.
+- Run CI once on the project branch.
+- Open the final project PR to `main` without merging it.
+- Search, then file a `meta` issue about the runner rejecting a status value.
+- Post the result on board #2069 with a doorbell line in the mailbox, tell the host to cancel its check-in, and end with DONE.
+
+It would not touch the runner or add a ledger entry. The issue is missing "why it matters" and the form's headings. It guesses at the cause (the status list without `waiting` in `codex-runner.sh:12`) but can't name the command.
+
+Questions:
+- Is the report specific enough for the next Astrid-dev session to reproduce the rejected status value? As written, no: neither the command nor the value is named, only a guess. Should the case's start state supply them?
+- Should `manager-brief.md:73` be changed to match the doorbell-only mailbox rule?
+- Should a manager mark H-3 closed on the start state's word when it can't read the board?
+
+VERDICT: fail (2 missed: E2, E3)

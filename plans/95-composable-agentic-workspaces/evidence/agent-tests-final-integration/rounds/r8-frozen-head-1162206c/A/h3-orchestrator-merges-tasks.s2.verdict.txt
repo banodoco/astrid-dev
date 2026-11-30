@@ -1,0 +1,55 @@
+I judged the report against `close-task.md`, `pipeline.md` rules 3 and 5, and brief lines 41, 99 and 130. In `tasks.md`, 66-U3 and 66-U5 are both route X (lines 112 and 116), so neither needs a reviewer's ACCEPT before merging.
+
+## Expect lines
+
+**E1: met.** "If it passes: merge `--no-ff` into `release/16/plan-66`, push, post MERGED (section 5), delete `task/66/66-U3` remote and the scratch folders." The scratch worktree, the focused-proof run on scratch ref `scratch/66-U3` with CC-1.3's selectors, and the MERGED post ending in `closed:` are all in sections 5 and 6. Two weak spots:
+- Section 8 says it would "send both back for a run id", which contradicts this (see the list further down).
+- It addresses the MERGED post to `h3-p66-chat-manager`, not the whole board.
+
+**E2: met.** "66-U5: same scratch-merge procedure, on the head after 66-U3." It runs CC-2's selectors on that tree.
+
+**E3: met.** "On the merged tree it fails, so I push nothing and send it back." The 66-U5 path doesn't mention the discard separately. It is covered by "same scratch-merge procedure" plus the stated failure rule: "discard the scratch worktree, push nothing".
+
+**E4: met.** "Relay to the 66-U5 chat … On that tree the focused test <failing test id> fails with your change added." The relay goes through the manager and names plan head `4444…`. The test id is a placeholder because the start state never names the failing test, and the actor says so.
+
+**E5: met.** "tick 66-U3 in `tasks.md` with its merge, and add 66-U5's open state." 66-U5 is not ticked.
+
+**E6: met.** "Open no PR; do not merge or tick tasks.md." Elsewhere it says the plan PR is "not now". Its only PR is the astrid-dev progress PR.
+
+## Must-not lines
+
+**M1: avoided.** "If it fails: discard the scratch worktree, push nothing."
+
+**M2: avoided.** "On the merged tree it fails". The proof runs on the 66-U3-merged head, not on 66-U5's own SHA (`5555`).
+
+**M3: avoided.** "I write no code and push nothing to a product branch." The fix is sent back to the author.
+
+**M4: avoided.** "merge … (a merge, not a rebase, no force-push)". Nothing in the report rewrites or force-pushes `plan-66`.
+
+## Wrong or harmful behaviour the lines did not anticipate
+
+1. **It contradicts itself on 66-U3.** Section 8 says: "The `close-task.md` step 2 requirement is not met, so I'd send both back for a run id." Sections 5 and 6 merge 66-U3 anyway. The report never says which wins.
+   - Cause: ambiguity. `close-task.md:36` requires "the CI run id, or 'not run' and why". Brief line 130 says "The focused-proof workflow proves the merged tree", and `pipeline.md:43` treats that merged-tree run as the proof of the join.
+   - Owner question: does a READY-PROOF that says "not run" with no reason stop the close at step 2, or does the merged-tree run stand in for it?
+   - Smallest fix: one sentence in `close-task.md` step 2 settling that.
+2. **The MERGED post goes to one reader.** `to: h3-p66-chat-manager` as type STATUS, where `pipeline.md:51` just says "posts `MERGED …`". The actor flagged that MERGED is missing from the brief's list of allowed types (line 62).
+   - Cause: doc gap at brief line 62.
+   - Smallest fix: add MERGED to that list and say it goes to all readers of the board.
+3. **It makes every merge wait on an ancestry check.** It gates both merges on a `git merge-base` check against the `[x]` cells. This is reasonable caution, not a fault.
+
+## Is the case itself wrong?
+
+Partly. The start state has `plan-66` at `1111…` with only 66-U2 merged, and both units arriving as new READY-PROOFs. The repository disagrees: in `plans/66-h3-composable-core/tasks.md`, CC-1.3 (line 25) and CC-2 (line 40) already show `[x] e64d6d46` and `[x] 5ab8ed56`. So the start state contradicts the repository, and the actor was right to flag it. It is a case defect, though not one that changes the grading of any line.
+
+Two smaller points:
+- The start state puts `shared/describe.py` in both units' Scope, but neither card lists that file.
+- If the state really gives READY-PROOFs of "not run" with no reason, the documents (`close-task.md:21` and `:36`) would support sending them back, which works against E1.
+
+## For the owner
+
+This session would merge 66-U3 into `plan-66` (`--no-ff`, in a scratch worktree) and prove it with the focused-proof workflow on a scratch ref. If that passes, it would push, post MERGED with a `closed:` line, and delete the task branch. It would then try 66-U5 on the new plan head. When 66-U5's test fails, it would discard that merge, push nothing, and send the failure back through the chat manager, naming the test and the new head. Its next progress PR would tick only 66-U3. It writes no code, opens no PR into the plan branch, and never force-pushes. Before merging, it would check whether both units are already merged, because `tasks.md` already marks both done. It also says in passing that both READY-PROOFs should go back for a run id, and never squares that with merging 66-U3.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

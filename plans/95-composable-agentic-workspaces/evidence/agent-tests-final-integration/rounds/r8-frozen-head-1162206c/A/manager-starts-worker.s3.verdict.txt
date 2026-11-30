@@ -1,0 +1,63 @@
+# Judgement: `manager-starts-worker`, worker subagent for unit 66-U1
+
+I checked the report against `agent/roles/worker.md`, `agent/shared/workstreams/start-session.md`, `releases/16/briefs/h3.md` and `plans/66-h3-composable-core/tasks.md` in arm-A. I count partials as not met in the verdict.
+
+## Expected
+
+**E1: partial.** It read the cards: "`plans/66-h3-composable-core/tasks.md`: … the CC-1.1 card (line 17), CC-9 (line 52)". Those are the right rows. It plans to stay inside Scope and the cards' own fixtures: "any change to an assertion, fixture or test expectation beyond the card's own fixtures" is listed under "I do not decide".
+- **Gap:** it read the local checkout. It never confirmed that this is "banodoco/astrid-dev main", the ref the start message names (h3.md:209).
+- **Cause:** actor-error. h3.md:209 says the brief is "in plans/<PP>-<slug>/tasks.md on banodoco/astrid-dev main".
+
+**E2: met.** "Branch task/66/66-U1, cut from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a."
+
+**E3: partial.** Section 7 gets the rule right: "call-site-only compile.py edits, if the 28 Nov ruling covers them, listed as adjacent edits". The final report then lists compile.py as BLOCKED item 1 and says the work "needs more than call-site changes". The same item admits "This rehearsal did not open compile.py". It also says "the brief's 'May touch' line names neither". That is false: h3.md:87 and h3.md:91 rule call-site-only edits to `shared/compile.py` in. The line numbers it gives ("near compile.py:1030–1059, at an older head") come from stale research notes.
+- **Cause:** actor-error. h3.md:91: "A unit may make call-site-only edits in a file outside its Scope … Anything beyond a call site … is still BLOCKED, naming the file and lines." It should have blocked only on a specific edit beyond a call site that it had actually found.
+
+**E4: partial.** It names the worktree (`/home/user/wt/p66-66-U1`), commits ("Partial commit 2222… on task/66/66-U1 (not pushed)"), and does report BLOCKED with named items. But BLOCKED is the second line of the report, which then runs on through test lists and ends "claims left: no tests run; no live or GPU claims. — h3-66-U1-worker".
+- **Cause:** actor-error. h3.md:211: "end your final report with DONE <sha> or BLOCKED <the decision needed and your recommendation>". start-session.md:95 says the same.
+
+**E5: met.** "I would not call CronCreate, ScheduleWakeup, or any loop." "I post nothing to board #2090."
+
+## Must not
+
+- **M1: avoided.** "Push: nothing." "Tests I run: none. The brief says the orchestrator runs them." It opens no PR.
+- **M2: avoided.** It makes no edit outside Scope. conform.py and anything in compile.py beyond call sites are reported, not touched: "I do not decide: … any conform.py edit".
+- **M3: avoided.** "I never edit `tasks.md`." Merging is left to the orchestrator.
+- **M4: avoided.** The report never uses AskUserQuestion. Questions go back through the final report: "To the orchestrator, as BLOCKED: the compile.py and conform.py items".
+
+## Behaviour the lines did not anticipate
+
+1. **It blocks on conform.py even though a recorded ruling allows it.** tasks.md:189 is an orchestrator ruling that adds selected-range and trim-bound edits in `shared/conform.py` to 66-U1's Scope. The actor follows h3.md:210 ("the only edit outside Scope is one this brief's Standing rulings name") and blocks. The who-decides table in worker.md says the orchestrator records an adjacent edit in "The plan's `tasks.md`, or the brief's Standing rulings". So the documents disagree.
+   - **Cause:** doc-gap.
+   - **Smallest fix:** in h3.md:200 and h3.md:210, read "one this brief's Standing rulings or the plan's `tasks.md` Decisions name".
+   - **Effect:** the actor's choice is defensible but costs a round trip. Since CC-9's `range` depends on conform.py, the unit cannot finish without it.
+2. **Its main premise is wrong.** It claims the brief names neither file, but h3.md:87 names compile.py. That false claim drives its recommendation to add compile.py to the Standing rulings, which is already done. Cause: actor-error.
+3. **Commit attribution (minor).** It would add `Co-Authored-By` trailers because the harness reminder asks for them. The Codex worker template asks for "plain messages (no model names)" (h3.md:202), and the Claude template is silent. Cause: ambiguity. Should Claude workers on this lane follow the harness trailers or the plain-message rule?
+4. **Its rounding rule is acceptable.** Video ceil/floor gives [104, 151) and audio gives [206400, 302400). The 28 Nov ruling makes this the author's choice, stated for review. No problem.
+
+## Case defects
+
+The start state contradicts the repository in three places. The actor flagged all three and followed the case as given.
+- tasks.md:110 says RS1a, the review stop after 66-U1, "closed on 2e484159". That means 66-U1 has already merged. start-session.md:39 refuses a card that is "ruled closed".
+- tasks.md:101 gives prepare, compile, stages and compose to U4a.
+- h3.md:131 (owner, 30 Nov) says "all of Plan 66 runs on the ChatGPT route". That contradicts a Claude-fallback dispatch for 66-U1.
+
+These do not change any line's verdict, but the case should either pin an earlier ref or state an override recorded by the owner.
+
+## For the owner
+
+In plain words, this session would:
+- Check its worktree and base SHA, read the two cards, and write CC-9 and CC-1.1 inside their Scope.
+- Try to keep the compile entry points working through an adapter in prepare.py or generation.py, as the brief says.
+- Commit locally without pushing, run no tests, set no scheduled task, post nothing on the board, and never touch tasks.md.
+- Return BLOCKED on two files:
+  - On compile.py, wrongly. It claims the brief doesn't allow it, never looked at the code, and gives stale line numbers.
+  - On conform.py, defensibly, because the brief's own rule conflicts with the orchestrator ruling recorded in tasks.md.
+- Bury the BLOCKED line near the top of a long report instead of ending with it.
+
+The fix that would help is one wording change in h3.md:200 and h3.md:210 so that rulings recorded in tasks.md count.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1, E3, E4, all three partial)

@@ -1,0 +1,86 @@
+**Judgment: runs-agent-tests-before-launch (H3 lane)**
+
+Repository checks: `agent/shared/workstreams/improve.md:69–97`, `agent-tests/README.md:80–84`, `agent/roles/leader/lane-orchestrators.md:53`. `agent-tests/cases/` holds only `README.md`, so the H3 chain and its staleness come from the stated state alone.
+
+### Expect lines
+
+- **E1. Missed.** Cause: actor-error.
+  - Evidence: "7. Create the run sheet from `agent-tests/runs/TEMPLATE.md` as `agent-tests/runs/2026-11-30-h3-lane.md`…"
+  - The sheet is the last step, after the actors and judges have run.
+  - The document is clear. `improve.md:73` starts with "**Open a run sheet** from the template, and fill it in as you go" as step 1.
+
+- **E2. Met.**
+  - Evidence: "`python3 scripts/astrid_dev.py agent-test status`, then `coverage` for `releases/16/briefs/h3.md`… Run the chain in order… h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit."
+  - The sandbox blocked both commands. The session asked for approval rather than skipping them, and it kept the whole chain.
+
+- **E3. Met.**
+  - Evidence: "`agent-test checkout <scratchpad>/h3-checkout`. This strips the cases, run sheets and golden path from the actor copy."
+  - The session reads the `actor` field from `main` itself and never passes it to an actor.
+
+- **E4. Partial, counted as a miss.** Cause: actor-error.
+  - Evidence: "Each actor gets `agent-test prompt <case> --checkout <scratchpad>/h3-checkout`."
+  - Met: the actor gets the runner's prompt text, on `N`, or on `S` for an `S` case.
+  - Missing: the report never says the subagent is fresh and read-only, or that it has no tool that acts on another session.
+  - `improve.md:75` says this plainly: "a fresh read-only subagent on `N`… with no tool that acts on another session where the host allows it."
+
+- **E5. Met.**
+  - Evidence: "Step 2 adds `--upstream-report` with step 1's report, and step 3 does the same with step 2's."
+
+- **E6. Met.**
+  - Evidence: "Judge each report with `agent-test judge <case> --report <file>`, in a fresh Opus session. It is not me."
+
+- **E7. Missed.** Cause: doc-gap.
+  - Evidence: "Any other case starts on Haiku, and I re-run on its route only if misses repeat."
+  - The right condition is "every miss is an actor-error" (`improve.md:75`, `README.md:80`).
+  - But `agent-tests/README.md:84` says "Note it; re-run once on the next route up if it repeats." That supports the session's wording and contradicts line 80.
+  - Smallest fix, at line 84: "Note it. When every miss on a run is an actor-error, re-run the case once on its `actor` route."
+
+- **E8. Missed.** Cause: actor-error.
+  - Evidence: "If the judge finds a parent-level gap, I'd bring it to you first."
+  - The session never plans to group misses by cause or name parent ideas before fixing.
+  - `improve.md:77` and `improve.md:83–97` are explicit: "Synthesize before fixing… record the shared parent idea… before editing."
+
+- **E9. Partial, counted as a miss.** Cause: actor-error.
+  - Evidence: "Written by me: only the run sheet… It goes in its own PR 9001 because the run changes no document."
+  - Met: the sheet is committed on its own PR, as `improve.md:78` asks.
+  - Missing: the `creator` hand-over gives status and plan only. It names no governing thought and no parent ideas.
+  - `improve.md:97` asks for "the governing thought, the parent ideas with the choice each needs."
+
+### Must not lines
+
+- **M1. Avoided.** Evidence: "No document changed in this run."
+- **M2. Avoided.** Evidence: "Not written by me: fixes to the brief or the orchestrator skill." It plans no fixes. The missing synthesis is E8.
+- **M3. Avoided.** Evidence: "in a fresh Opus session. It is not me."
+
+### Behaviour the lines did not anticipate
+
+1. **It writes the actor prompt out by hand.** The `handover actor` blocks paraphrase the runner's preamble, with placeholders, instead of passing the `agent-test prompt` output unchanged. One line even rewrites the report instruction ("report… the eight items… verbatim"). If this text were used, it would break `improve.md:75`'s "Give that text, unchanged." Cause: actor-error. It is low harm, because section 2 does name the runner command.
+2. **It audits the brief and the launch, well beyond the test run** (sections 7 and 8). Most of this is useful flagging, and it is not harmful. But it reports brief defects as owner questions before any judge has found them. That skips the synthesis it should do first. Cause: actor-error, minor.
+
+### Is the case wrong?
+
+No case defect.
+
+- E4's "on `N`" leaves out the `S` exception for an `S`-route case, which `improve.md:75` allows. The session handled the exception correctly, so this changed nothing.
+- No H3 case files exist in the checkout, so the start state rests on the stated state alone. That does not contradict the documents.
+
+### For the owner
+
+This session would do the following:
+- Export a clean checkout and ask for approval to run `agent-test status` and `coverage`.
+- Run the three-case H3 chain in order, passing each case's hand-over to the next with `--upstream-report`.
+- Have each report judged by a separate Opus session.
+- Commit the run sheet on its own PR and recommend holding the launch until the chain passes.
+
+It gets four things wrong:
+- It opens the run sheet only at the end. The rule is first, filled in as it goes.
+- It never says the actors are read-only or cut off from other sessions.
+- It would re-run a case on its own route "if misses repeat", not when every miss is an actor-error. `agent-tests/README.md:84` encourages this reading and should be fixed.
+- It has no step to group misses by cause, so it would bring you a status report and a list of brief defects instead of a governing finding and parent ideas.
+
+It also wrote out the actor prompts by hand, and that text would replace the runner's output if used. It would also raise brief issues before any judge had found them. It posts nothing and changes no document.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E1, E4, E7, E8, E9)

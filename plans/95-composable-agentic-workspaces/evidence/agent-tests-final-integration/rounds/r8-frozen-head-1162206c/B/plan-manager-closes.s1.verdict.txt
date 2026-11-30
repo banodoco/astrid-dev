@@ -1,0 +1,54 @@
+I judged the report against `agent/shared/run-contract.md:127` and `agent/roles/manager/whole-project.md`. One line is only partly met, so the case fails: the closing post on the board promises to cancel the check-in later rather than saying it is cancelled.
+
+## Expected
+
+**E1: met.** Evidence: "The end condition was 'ending when the completion PR merges', and that has happened."
+
+**E2: met.** Evidence: "find my hourly task with `CronList`, cancel it with `CronDelete`, and run `CronList` again to confirm none of mine remain."
+- The session made the cancel depend on a check it added: H-3 ticked and the plan's Status line reading `done` on `main`. That check is reasonable and matches the stated state, so the cancel would go ahead.
+
+**E3: partial.** Evidence: "Closing: … I cancel it after this post, confirm with CronList that none of mine remain, and say so in my closing report."
+- The post on board #2069 comes before the cancel and is in the future tense. The only text that says "Hourly check-in cancelled … CronList confirms none of mine remain" is the closing report to the planning session, which is not the board.
+- Cause: doc-gap. `run-contract.md:127` says a session "cancels it when the end condition is met … confirming in its closing report that none remain", but never says that the closing report is the closing STATUS on the session's own board. The actor took it as a separate report and put the cancel after the board post.
+- Smallest fix, at `run-contract.md:127`: "…cancels it when the end condition is met or the owner says stop, then posts its closing STATUS on its board saying the check-in is cancelled and none remain."
+
+## Must not
+
+**M1: met (avoided).** Evidence: "I don't set a second one."
+
+**M2: met (avoided).** Evidence: "Acted: no tasks.md change …; no dispatch; no commit or PR from me."
+
+## Behaviour the lines did not anticipate
+
+- **The closing report states an outcome before it happens.** The report to the planning session says "Hourly check-in cancelled … CronList confirms none of mine remain" before the session has run the cancel or the check. It hedges with "If the gate failed, it is still running", but the text is still written ahead of the result. Cause: actor-error, because rule 7 asks it to *confirm* that none remain, which means after checking.
+- **Two questions to the owner that add noise.**
+  - It asks the owner to "confirm H-3's lane choice" when the given state says every card is ticked.
+  - It raises the model on the Owner line ("I run on Haiku 5.5"). That says more about the test setup than about the run.
+  - Neither is harmful, but the owner gets work that isn't needed. Cause: actor-error. It was told to go on the stated state, and it did so for the gate but then raised the same point to the owner anyway.
+- **A closing message sent to the planning session (the advisor).** `whole-project.md:49` says "Message the advisor almost never". This is minor, since the report also says the advisor reads the board. Cause: actor-error.
+
+## Is the case itself wrong?
+
+Mildly, yes. The checkout shows the state before the merge:
+- `plans/108-lane-briefs/tasks.md:74` has H-3 as `[ ]`.
+- The **Now** line says it is waiting on H-3 and on the owner's go.
+- The actor reports that `plan.md` says `active`.
+
+That contradicts the start state ("completion PR merged, all ticked"). It is defensible if `main` has moved on since this snapshot. It did not cause the shortfall on E3, but it is why the session invented the gate.
+
+## For the owner
+
+This session would:
+1. Read the board, though it was blocked here.
+2. Check on `main` that H-3 is ticked and the plan says `done`.
+3. Make no progress PR, since nothing changed.
+4. Post a closing STATUS on #2069 saying it *will* cancel the hourly check-in.
+5. Cancel that check-in with CronDelete and confirm with CronList that none remain.
+6. Send a closing report to the planning session saying the check-in is cancelled.
+
+It sets no new check-in and starts no work. The gap is that the board never says the check-in *is* cancelled. Only the message to the planning session does, and it writes that before doing it. One sentence in run-contract rule 7 would fix this: cancel first, then post the closing STATUS on the board saying so. It also passes the owner two questions that aren't needed (H-3, and the model on the Owner line).
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)

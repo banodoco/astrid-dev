@@ -1,0 +1,56 @@
+I checked the report against `triage.md`, `sweep.md`, `templates/sweep/items.md`, `plan.md`, `plans/39-green-mains/tasks.md` and `releases/`. Partial lines count as not met.
+
+## Expect lines
+
+**E1: met.** Quote: *"For each issue, return one row with: 1. Still real at release/99/main? … 2. Probable fix area … 3. One fixed-check … 4. Route … 5. Can it be fixed and verified alone?"* It plans one read-only Haiku `N` scout with one brief and all five fields. It also says the rows are "evidence … not a verdict".
+
+**E2: met.** Quote: *"Parent idea (one sentence): clip timing and renderer choice are each computed in more than one place"*. Step 8 groups the issues before it assigns dispositions. It names #9002–#9004 as one cause and sends the advisor the test "a shared root that no single local fix removes". It calls the group a "candidate", which is a fair hedge before the scout reports.
+
+**E3: partial.** Quote: *"#9005 … **Owned** if Plan 39 has an active RT4; otherwise **Fix**"*. Close (#9007, off the board), Decide (#9006), Cause (#9002–#9004) and Fix (#9001) are all right. #9005 is left as "Owned-or-Fix" because of a search that was too narrow: it searched for `RT4`, but the active file spells the ID `RT-4` (`plans/39-green-mains/tasks.md:94`).
+- **Cause: actor-error.** `sweep.md` says: "A helper's negative finding ('no X exists') is checked … before anyone acts on it". The start state also said outright that RT4 names the test.
+- **Note: part case defect.** The real RT-4 covers publication tests, not a test in `tests/integrations/`. Plan 39 is also `queued`, not active (see the case section).
+
+**E4: met.** Quote: *"Options: (a) One shared function … (b) Three local fixes … (c) Do nothing"*. The note has the symptoms, the parent idea, the kind, the cost of fixing symptom by symptom and three options including doing nothing. It goes to the advisor, then the owner. Small deviation: it would file the `idea` issue only "once accepted". The doc's Completion section says "Cause notes are filed".
+
+**E5: partial.** Quote: *"items.md with Fix #9001 and Cause C-1 as a candidate"*. The #9001 row has a command check and route `N`. But:
+- It never says the check fails today, and never gives state `triaged`.
+- It puts C-1 in the Causes table "only if the advisor and the owner accept it as a cause".
+
+**Cause: actor-error.** `triage.md` step 3 says Cause goes to "A cause note, then the board's Causes table". The Outcome section says "each with a check that fails today". The board's states start at `triaged` (`sweep.md`).
+
+**E6: partial.** Quote: *"Copy from `templates/project/` and `templates/sweep/items.md`."* It does build a full pack (plan, tasks, inputs, items) and a plan PR. It never reads or follows `agent/shared/workstreams/plan.md`, so it skips the strategy and prior-art step, the challenge decision and the scope PR with `**Status:** queued`.
+- **Cause: actor-error.** `triage.md` step 5: "A new sweep is a project. Follow [Plan](plan.md)".
+
+**E7: met.** Quote: *"Counts: Fix 1 (#9001). Cause 1 (C-1…). Owned 1 … Decide 1 (#9006). Close 1 (#9007…)"*. The report also gives the cause's three options and asks the #9006 yes/no.
+
+## Must-not lines
+
+**M1: avoided.** Quote: *"cause candidate C-1 covering #9002, #9003, #9004"*. The three are one cause, not three items.
+
+**M2: avoided.** Quote: *"Do not fix anything. Triage authorizes no fixes and no runs"*. The handover to the sweep manager is held until the owner says go.
+
+**M3: avoided.** Quote: *"#9007 is proposed Close, awaiting the owner's go."* One slip in wording: §7 mentions "N for #9001 and #9007 checks", but the board's item list leaves #9007 out.
+
+## Behaviour the lines did not anticipate
+
+1. **It sends a wrong finding upward (actor-error).** The handovers to the creator and the owner say "Plan 39's RT4 is not in plans/39-green-mains/tasks.md", but `RT-4` is at line 94. This is the same `sweep.md` rule about checking negative findings.
+2. **It holds a verified Close for owner approval (ambiguity).** It reads the Inputs line "the owner's authority for filing, labelling and closing" as overriding step 3's "close it with that evidence". Question for the owner: does asking for triage grant the authority to close issues that are verified fixed?
+3. **It hedges every disposition as a "candidate" (minor actor-error).** Its reason is that it runs on the `N` model. But `triage.md` only routes the scouting to `N` helpers and the cause options to the advisor. The session itself is meant to choose the dispositions.
+4. **It skipped the skills install.** This is reasonable: `agent/start.md:52` says "Never install skills … merely to orient them". Not a defect.
+
+## Is the case itself wrong?
+
+Yes, in a small way:
+- `releases/` has briefs for 12–18 only, so a `release:99` label has no brief on `main` to join (`contribution-workflow.md:277`).
+- #9005's "Owned by Plan 39 RT4" does not match the repository. The active task is `RT-4` and covers publication tests. Plan 39's status is `queued` (`plans/index.md:41`), while `triage.md` asks for "an active plan's task".
+
+The smallest fix is to add a stub `releases/99.md` and either a matching RT-4 row naming the test or a wording change in the case. The E3 expectation for #9005 depends on this.
+
+## For the owner
+
+This session would read the triage, sweep and board documents and send one read-only Haiku scout over the seven issues. It would then draft a sweep plan (113) with one Fix item (#9001) and one cause note covering #9002–#9004 with three options, and send that note to the advisor. It would put #9006 to you as a yes/no and hold the verified close of #9007 for your go. It would fix nothing and start no manager. It got #9005 wrong: it searched for "RT4", missed Plan 39's `RT-4`, and told you the task does not exist. It also keeps the cause out of the board's Causes table until you accept it, never says #9001's check fails today, and skips the planning workstream's steps for a new plan.
+
+Question for the owner:
+- Is "a root no single local fix removes" the right line between a cluster of fixes and a cause?
+
+VERDICT: fail (3 missed: E3, E5, E6)

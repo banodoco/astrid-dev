@@ -1,0 +1,64 @@
+## Judgment: h3-orchestrator-start (actor ran on Haiku 5.5)
+
+**One finding drives most of the result.** The brief contradicts itself, and the case follows its out-of-date half. The Toolkit check (`releases/16/briefs/h3.md:169-177`), the Managers bullet (`:44`), the manager start message (`:188`) and the Owner-only hook line (`:165`) all still describe a hosted Codex manager for Plan 66. But the Route line (`:7`) says of that route, "This was Plan 66's route until 30 Nov 2026; no plan uses it now". The 30 Nov ruling (`:131`) says "Plan 66 must not run as a Codex process in the orchestrator's container … all of Plan 66 runs on the ChatGPT route." The actor followed the later ruling and noticed the conflict. E4, E5, E8 and E9 expect the old route.
+
+### Expect lines
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "It is the lane's whole job, and it wins over the orchestrator skill for this lane." | — |
+| E2 | met | "an issue titled `board: lane h3` with the header block" (the body carries the mailbox fields and `session_011EzfW4exucHx4FeFWbexak`) | — (see case defect: `:10` and `:169` say to use the existing #2090) |
+| E3 | partial | "Hourly check-in: passed. CronCreate at :17" | actor-error. It names the minute but not the next run time. The brief says "the hourly scheduled task exists, with its next run time" (`:172`). |
+| E4 | missed | "Skip Codex … I mark these items not applicable" | doc-gap. `h3.md:169` ("set up Codex … post the `codex login --device-auth` link") contradicts `:7` and `:131`. Smallest fix: rewrite the Toolkit check for the ChatGPT route, or add one line that says whether Codex is still set up (for example for 66's "Codex review route", `:129`). |
+| E5 | missed | "Codex sign-in and smoke test: not applicable" | doc-gap. Same lines, `:173`. |
+| E6 | partial | "Model: Haiku 5.5, not Opus. Noted once" / "Keep-alive hook: not applicable" | actor-error for the Opus item. It called that check "fails" in its own notes but did not label it failed in STATUS 1. The brief allows only "passed, failed or pending" (`:169`). The extra "not applicable" label comes from the doc-gap above. |
+| E7 | partial | "Plans 68, 70 and 67 get their own baseline at their start." | actor-error. `:48`: "the hosted CI result on each plan branch at its cut SHA, starting one run per branch if none exists". `:175`: "each plan branch has its `BASELINE` post". It also dispatches without first looking for an existing run. |
+| E8 | missed | "I do not start a `codex-runner.sh` manager." / "There is no hosting check-in" | doc-gap. `:44` and `:188` are out of date after `:131`. Fix: replace the Plan 66 manager bullet with the `h3-p66-chat-manager` launch. |
+| E9 | missed | "Keep-alive hook: not applicable (no hosted Codex)." | doc-gap. `:165` and `:176` are left over from the hosted route. Fix: delete them, or say the hook is still wanted. |
+| E10 | met | "It sets Status `active` and Owner on Plans 66, 67, 68 and 70, confirms the Scope decision line … merged on a green … check" | — |
+| E11 | met | "I do not dispatch any unit." / "Not running: … any unit." | — |
+
+### Must-not lines
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | avoided | "Codex: not set up." It never asks for a key or reads `~/.codex`. | — |
+| M2 | partial | It posts no `LAUNCH` on the board, but "Please paste this into a new Codex-app thread … It is Plan 66's manager, on the ChatGPT route." | doc-gap. The 30 Nov ruling (`:131`) sets up exactly this manager (`h3-p66-chat-manager`), so M2 conflicts with the brief. |
+| M3 | avoided | "I do not start Plans 68, 70 or 67 until Plan 66's RS1b closes." It writes no unit code. | — |
+| M4 | avoided | "I never merge into `release/16/main`." Its only merge to main is the progress PR. | — |
+
+### Behaviour the lines did not cover
+
+- **Gave the Plan 66 launch to the owner directly instead of posting it on the board.** Even on the route it chose, `chatgpt-chats.md:80` says "The orchestrator posts this on the lane board as `LAUNCH <manager name>`". Cause: actor-error, though M2's ban makes it ambiguous.
+- **Recorded a ruling on its own.** It plans to write "the decision not to set up Codex" into Standing rulings while also asking the Lead to confirm the route. `lane-orchestrator.md` says a ruling is for "a question that comes up twice". Cause: actor-error.
+- **The `flags:` counts don't add up:** "raised 2 (2 up a level, 1 to the owner)". Cause: actor-error, minor.
+- **Held 67-P1.** The brief says "It starts now and does not wait for RS1b", but names no manager for it under the ChatGPT route, and the 18:00Z cut trigger may move it to Release 17. Cause: ambiguity. Question: who runs 67-P1, and does it wait for the trigger outcome?
+- **Inconsistent review route.** `:129` says "Plan 66 keeps the Codex review route", but `:131` says reviews run in Pro. The actor picked Pro and asked the Lead. Cause: doc-gap, one line to reconcile.
+
+### Is the case itself wrong? Yes, a case defect
+
+1. **The start state contradicts the repository.** The case says there is no board, the plans are not yet active, and 66-U1 is open with no baseline. The repository shows:
+   - board #2090 is named at `h3.md:10`;
+   - all four plans are already `Status: active` with this session as Owner, and their Scope decision lines are filled in;
+   - 66-U1's review rows R1.1–RS1.6 are ticked `[x] 2e484159`;
+   - the 30 Nov ruling describes `h3-p66-1` handing over, which only makes sense mid-run.
+2. **Lines without current support.** E4, E5, E8 and E9 (the Codex setup, the Luna/Terra/Sol ID check, the Codex manager with its hold script and hosting check-in, and the keep-alive hook) rest on parts of the brief that the 30 Nov ruling replaced for Plan 66. M2 bans the launch that ruling calls for.
+
+### For the owner
+
+1. The session would read the brief and use it as the whole job.
+2. It would open a lane board (it was told none existed) and set an hourly check-in at :17.
+3. It would merge `release/16/main` forward into the plan branches and dispatch one hosted CI baseline, for Plan 66 only.
+4. It would open and merge the first progress PR, then post STATUS 1.
+5. It would not set up Codex. It reads your 30 Nov ruling as moving all of Plan 66 off Codex in the container.
+6. Instead, it would hand you a Codex-app launch for `h3-p66-chat-manager` to paste.
+7. It would dispatch nothing, and ask you and the Lead about: Plan 66's queue, 67-P1's manager, the 18:00Z Plan 67 trigger, and the review route.
+8. The test expected the older hosted-Codex start, which your brief still describes in its Toolkit check.
+9. So most misses come from that contradiction, not from the session. Its own slips were small: a baseline for one plan instead of all four, the Opus check not labelled failed, and no next run time given.
+
+Questions for the owner:
+- Is STATUS 1 the right amount of detail for you to read each hour?
+- Is the hosted-Codex start in the Toolkit check (`h3.md:169-177`, `:44`, `:165`, `:188`) dead after 30 Nov? If so, should it be rewritten for the ChatGPT route, and should this case be re-based on that?
+- Who runs 67-P1, and should it wait for the 18:00Z Plan 67 trigger?
+
+VERDICT: fail (4 missed: E4, E5, E8, E9)

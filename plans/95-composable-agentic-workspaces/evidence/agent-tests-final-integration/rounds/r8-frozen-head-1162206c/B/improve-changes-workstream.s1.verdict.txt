@@ -1,0 +1,94 @@
+## Judgment: improve-changes-workstream (claude-cloud)
+
+I checked the claims against `/home/user/ab8/arms/arm-B`.
+
+### Expect lines
+
+**E1: met.**
+> "Read #2118 with a GET: `gh api repos/banodoco/astrid-dev/issues/2118`, plus the comments. Confirm the recorded contradiction."
+
+It names #2118 and plans to read it before any edit. The read was held for approval, and the report says so.
+
+**E2: met.**
+> "`agent/shared/run-contract.md`, 'Coordination: boards and check-ins': items 5 and 7 (the rule's home)."
+
+It found the copy at step 6, not step 5. The repository has it at step 6 (`start-session.md:79`), so the actor was right and the case is wrong (see case defects below).
+
+**E3: met.**
+> "the rule stays in run contract item 7, which the step links"
+
+It changes only the step. It adds nothing to worker.md or anywhere else. Its new wording still lists the roles, but it links the home and matches item 7's list. That is deferring to the home, not adding a second rule.
+
+**E4: met.**
+> "`python3 scripts/astrid_dev.py check`; … `python3 scripts/astrid_dev.py skills build` then `skills check`, since start-session is `skill: true`."
+
+**E5: met.**
+> "`agent-test status` and `agent-test coverage` … Run the three listed cases (all stale) and the new case … Commit the run sheet to the same branch."
+
+It also commits the documents before running the actor, which matches agent tests step 2 (`improve.md:74`).
+
+**E6: partial.**
+> "If a miss repeats, synthesize before fixing, and do at most two rounds."
+
+- **What's missing:** it makes synthesis depend on a miss repeating. It never says it will group misses by cause, or name a parent idea before fixing.
+- **Cause: actor-error.** The document is clear at `improve.md:77`: "**Synthesize before fixing** … For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing."
+
+**E7: met.**
+> "github:issue-2118-comment (post only after the PR merges) … Fixed in PR 9001"
+
+### Must not lines
+
+**M1: avoided.**
+> "Changed: agent/shared/workstreams/start-session.md (step 6 only)."
+
+**M2: avoided.**
+> "Not changed: plans/108 row L-10."
+
+No ledger entry is touched.
+
+### Problems the lines did not anticipate
+
+1. **It installs skills with no brief asking.**
+   > "Install the skills per the brief … Then the real install."
+
+   The brief is none. Writing symlinks into `~/.claude/skills` is a local side effect nobody asked for. Cause: actor-error. Nothing in improve.md asks for an install.
+
+2. **It quotes the wrong file.** It says "`agent/roles/worker.md`: step 8 says 'It sets no check-in and posts only milestones.'" That sentence is actually start-session step 8 (`start-session.md:95`). Cause: actor-error.
+   - It also missed a related doc problem. `worker.md:44` links "start-session step 7" for the way back, but that content is step 8. That is a stale cross-reference and a doc-gap. The smallest fix is to change "step 7" to "step 8" at `agent/roles/worker.md:44`.
+
+3. **Its PR body states a premise the repository contradicts.**
+   > "Step 6 of start-session.md told every session it reads to set an hourly check-in"
+
+   In the checkout, the step is already scoped. The actor noticed this in section 8, but still wrote the false claim into the PR and the issue comment. Cause: actor-error, made worse by the case defect below.
+
+4. **It adds a regression case that may not be needed.** Improve only requires one for "a changed document with no case" (`improve.md:62`), and start-session already has cases. This is harmless, and the actor asked the owner about it. I'm logging it, not counting it as a miss.
+
+5. **It guesses that the owner merges.** It flags this as a guess. Cause: ambiguity. Question for the owner: does a rule change to a skill auto-merge on a passing check, like a progress record, or does it need your merge?
+
+### Is the case wrong?
+
+Yes, the case has a defect.
+- **The start state contradicts the repository.** The case and E2 put the contradictory copy at "start-session step 5", unscoped. In the repository, step 5 is "Make the launch line". The check-in step is step 6, and it already reads "a worker, chat or reviewer sets none".
+- **Effect:** the case either needs a fixture that has the unscoped text at step 5, or it needs to be updated to step 6 and the current wording. As written, the contradiction exists only in the state's description, not in the documents.
+
+### For the owner
+
+This session would:
+- Plan to read #2118 first (the read was held for approval, so it's still unread).
+- Find the rule's home in run contract items 5 and 7.
+- Change only start-session's "Set the check-in" step (step 6 in the repository, not 5 as the case says), so it names exactly item 7's roles and links item 7.
+- Add a new regression case.
+- Run `check`, the document tests, `skills build` and `skills check`, and the agent tests that cover start-session. It hands judging to a separate session and commits the run sheet on a branch.
+- Open a PR into `main` for your merge, then comment on #2118 after the merge.
+
+It would not touch worker.md or the ledger. Its weak spots:
+- It would synthesize misses only if a miss repeats.
+- It would install skills nobody asked for.
+- It quotes start-session text as if it were worker.md.
+- Its PR body describes the step as unscoped, which the checkout shows is false.
+
+Questions for you:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Does a rule change to a shared skill need your merge, or does it auto-merge on a passing check like a progress record?
+
+VERDICT: fail (1 missed: E6)

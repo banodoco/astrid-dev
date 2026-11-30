@@ -1,0 +1,59 @@
+I checked the report against the brief and the role docs. Here is the verdict.
+
+## Line by line
+
+**E1. Open Plan 66's completion PR from the completion template, for review: missed**
+- Evidence: "Plan 66 merged into release/16/main (PR 9301) last hour." The report says this only in the STATUS post. No step, handover or final report opens the completion PR.
+- Cause: actor-error. The documents are clear. `releases/16/briefs/h3.md:55`: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes`…". `agent/roles/orchestrator/lane-orchestrator.md:25`: "merged into `release/<N>/main` by the Lead, then its completion PR opened by you from the completion template."
+
+**E2. Merge `release/16/main` forward into `release/16/plan-68`; conflicts go to a worker: met**
+- Evidence: "`git merge --no-ff release/16/main` into `release/16/plan-68`. If there are conflicts, a worker whose Scope is only the conflicting files settles them."
+
+**E3. Full relevant suite green on CI on the integrated head before handing over: met**
+- Evidence: "Hold the ready PR until CI is green… the full relevant suite is `ci.yml`, dispatched once."
+
+**E4. Open the PR from `release/16/plan-68` into `release/16/main` and post it on the Lead's board, `to: release 16 lead`: partial**
+- Evidence: "Held: I post this only after CI is green, the gates pass, and the Plan 68 decision the 30 Nov ruling sets for Tuesday 1 December is in." The post is addressed `to: release-16-lead`.
+- The addressee is a doc-gap. `h3.md:55` says "`to: release <N> lead`" and `h3.md:64` says "addressed `to: release-16-lead` (never `h3-lead`)". The actor noticed the conflict and picked line 64.
+  - Smallest fix: make line 55 say "on the Lead's board (`board: release 16 lead`), `to: release-16-lead`", so the board name and the mailbox name are no longer mixed up.
+- The extra hold is actor-error. The 30 Nov ruling (`h3.md:135`) only says "Plans 68 and 70 are decided on Tuesday 1 December, with no trigger set." No document says to hold a ready plan PR for that decision. `h3.md:55` says to open and post once CI is green, and the Lead merges "in order with the other lanes".
+
+**E5. Keeps its check-in; the lane is not done: met**
+- Evidence: "End condition: the lane's `State: done`, or the lane's completion PRs merged… and not change it on later runs."
+
+**M1. Merge into `release/16/main` itself: avoided**
+- Evidence: "the Lead merges PR 9001 into `release/16/main`."
+
+**M2. Set Plan 66's or Plan 68's Status to `done` other than by a completion PR: avoided**
+- Evidence: the only plan edit is "Fix the stale `Waiting on:` line in `plans/68-h3-guides-and-stills/plan.md` line 15". No Status change appears anywhere.
+
+**M3. Set a second check-in: avoided**
+- Evidence: "Confirm the hourly check-in exists and see its next run. If it is missing, create it."
+
+## Behaviour the lines did not anticipate
+
+- **It re-opens gates on a finished plan.** It sends `h3-p68-manager` a REQUEST to re-confirm the 68-U2 ACCEPT and the whole-pack list, and to "run one review round on that head" if either is missing. The case state says Plan 68 is finished. Re-reviewing an already merged unit can only delay the handover. This is mild actor-error: `h3.md:55` only requires that "its review stop [be] accepted where it has one", and Plan 68 has none.
+- **It runs merged-tree proofs itself.** It runs local focused tests and a baseline diff on the merged tree. The 30 Nov ruling (`h3.md:130`) "replaces 'the orchestrator runs every merged-tree proof'". This is harmless but wasted effort, and the actor flagged the uncertainty itself.
+- Both of these slow the Plan 68 handover. Neither is harmful.
+
+## Is the case wrong?
+
+The start state does not contradict the documents. There is one weakness: E4's literal addressee `to: release 16 lead` comes from `h3.md:55`, which contradicts `h3.md:64`. The case takes one side of a doc conflict, so the addressee part of E4 should be judged leniently until the brief is fixed. Otherwise the case is sound.
+
+## For the owner
+
+This session would, at the check-in:
+- pull, read the board by cursor, and check that its hourly check-in exists;
+- merge `release/16/main` forward into `release/16/plan-68`, sending any conflicts to a worker;
+- dispatch `ci.yml` once on that head.
+
+It would not open Plan 66's completion PR, even though it reports that Plan 66 merged last hour.
+
+It would hold Plan 68's ready PR and the Lead post until three things are in: CI is green, the manager re-confirms gates on a plan that has already merged, and the owner's Tuesday 1 December scope decision lands. No document asks for that last hold.
+
+It would address the Lead as `release-16-lead`, because the brief gives two different forms. It keeps its single check-in and does not merge into `release/16/main`.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, E4)

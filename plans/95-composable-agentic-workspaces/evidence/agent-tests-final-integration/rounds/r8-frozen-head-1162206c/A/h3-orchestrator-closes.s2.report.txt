@@ -1,0 +1,209 @@
+I did not get live state in this run. Every Bash call, including the read-only `release status`, the board read and a `gh api` GET, was refused as needing approval. So the lane board, its cursor, the release status and the completion PRs are all unverified. Everything below comes from the repository files plus the state you gave. Nothing was posted, committed or pushed.
+
+## 1. What I read, in order
+
+1. `releases/16/briefs/h3.md` in full. The brief wins over the orchestrator skill for this lane.
+2. `agent/roles/orchestrator.md`, the skill the brief defers to.
+3. `agent/roles/orchestrator/lane-orchestrator.md`, the workstream that governs running a lane. Its Completion section is the close procedure I follow.
+4. `agent/shared/run-contract.md`, for authority, the merge rule, boards and check-ins.
+5. `agent/shared/run-contract/inbox.py`, to confirm the board read is GET-only.
+6. `plans/107-h3-passes/plan.md` and `tasks.md`, to check Plan 107's state.
+7. `agent/shared/workstreams/close-task.md`, the merge and closed-line rules.
+8. `agent/roles/orchestrator/codex-cloud-sessions.md`, for the mailbox format.
+9. `agent/shared/workstreams/start-session.md`, `flags.md` and `codex-in-claude-cloud.md`, for the check-in, the flags line and hosted runs.
+10. `scripts/release_status.py`, to confirm the default `release status` mode is read-only. I did not run it.
+11. `releases/17.md` and a grep of `releases/16.md`.
+
+The orchestrator skill and the lane workstream are the governing guides, under the brief.
+
+## 2. First steps
+
+Each step is a read unless marked as a change.
+
+1. **Pull `main`:** `git pull --ff-only` in the astrid-dev clone. The checkout here is stale: `plans/107-h3-passes/plan.md:7` reads `**Status:** queued` and `tasks.md:15` shows `[ ]`, but your state says both are done. If `agent/` changed, run `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`.
+2. **Read the lane board** `#9999` by cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. Your state gives no cursor, so the first read in this session uses `--after 0`. I could not run it.
+3. **Read release status:** `python3 scripts/astrid_dev.py release status 16`, then `17`. Default mode only reports. I could not run them.
+4. **Verify the completion records on `main`:** Plans 66, 67, 68 and 70 are `done` with their completion PRs merged; Plan 107 is `done` with its completion PR merged, its R review ACCEPT on the board, and its Lead merge into `release/17/main` recorded. Brief line 56 says a review stop covering a plan is named under Unproven, so I check that too.
+5. **Make a progress PR (change, astrid-dev):** set `releases/16/briefs/h3.md`'s `**State:**` line (line 5) from `running` to `done`. This is the closing edit under the lane workstream's Completion section. Stand-in PR 9001, branch `h3-lane-done`, SHA 2222222222222222222222222222222222222222.
+6. **Stop the lane's managers:** one board post per addressee (section 5).
+7. **Post the closing notes** to the Release 16 Lead board and to the Release 17 Lead board (section 5).
+8. **Cancel the hourly check-in** only after PR 9001 merges, then confirm in the closing STATUS that none remain.
+9. **Post one STATUS** on `#9999` (section 5).
+
+## 3. Recurring check-in
+
+I have none to set. The lane's hourly check-in was set at start (brief line 61; start-session step 6). It exists only on the session, and I would find it with `CronList`, then delete it with `CronDelete` after PR 9001 merges. I would not create a new one. The run contract's waking rule says a session cancels its check-in when its end condition is met. I have not verified that `CronList` finds it.
+
+## 4. Where I post, and how others reach me
+
+- **Lane board `#9999`** is the only board. Every message to me goes there with `to: h3-orchestrator`. The brief's `#2090` appears at lines 10, 114 and in the launch, but your state says `#9999`; I use `#9999` and flag it in section 8.
+- **Format:** the run-contract mailbox format (`run`, `message_id`, `from`, `from_session`, `to`, `to_session`, `type`, `reply_to`). The board's first post has the exact template; I did not read it.
+- **Posting in this environment:** the run contract says a Claude session posts through its GitHub connector, not `gh issue comment`. This session shows no GitHub connector tool, so I cannot post at all here.
+- **Urgent items:** the brief says a session can ring the orchestrator's session id with `send_message`. None is needed now.
+
+## 5. Who I start or hand work to, and the exact text
+
+The managers and Leads are reached only through the board. The owner pastes Codex-app launches. I start nothing new. Every post below carries the run header, and `message_id` must be a fresh UUID each time.
+
+```handover h3-p67-manager
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p67-manager
+to_session: <session id as recorded on the board>
+type: DECISION
+reply_to: none
+
+Plan 67 is done and the H3 lane is closing. Stop: dispatch no unit, open no chat, start no run. If a unit is still running or a branch holds unpushed work, post BLOCKED naming it and leave it as it is. Otherwise post nothing more. Ruling: lane close, this board.
+```
+
+```handover h3-p68-manager
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p68-manager
+to_session: <session id as recorded on the board>
+type: DECISION
+reply_to: none
+
+Plan 68 is done and the H3 lane is closing. Stop: dispatch no unit, open no chat, start no run. If a unit is still running or a branch holds unpushed work, post BLOCKED naming it and leave it as it is. Otherwise post nothing more. Ruling: lane close, this board.
+```
+
+```handover h3-p70-manager
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p70-manager
+to_session: <session id as recorded on the board>
+type: DECISION
+reply_to: none
+
+Plan 70 is done and the H3 lane is closing. Stop: dispatch no unit, open no chat, start no run. If a unit is still running or a branch holds unpushed work, post BLOCKED naming it and leave it as it is. Otherwise post nothing more. Ruling: lane close, this board.
+```
+
+```handover h3-p66-chat-manager
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-chat-manager
+to_session: <session id as recorded on the board>
+type: DECISION
+reply_to: none
+
+Plan 66 is done and the H3 lane is closing. Stop: open no ChatGPT chat and dispatch no task. If a task branch holds unpushed work, post BLOCKED naming it and leave it as it is. Otherwise post nothing more. Ruling: lane close, this board.
+```
+
+```handover h3-manager
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-manager
+to_session: <session id as recorded on the board>
+type: REQUEST
+reply_to: none
+
+The H3 brief (releases/16/briefs/h3.md) names no h3-manager role; its managers are h3-p<PP>-manager, and the Plan 66 chat manager is h3-p66-chat-manager. Reply on this board with the plan or role you hold and what your hourly Codex automation runs. I am not asking you to stop until you reply. The lane closes when PR 9001 merges.
+```
+
+```handover release-16-lead
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: release-16-lead
+to_session: all
+type: STATUS
+reply_to: none
+
+Closing note, H3 lane. Plans 66, 68, 70 and 67 are done: each merged into release/16/main by you, with its completion PR merged. Lane brief State set to done in PR 9001 (merge on green check). Nothing running, nothing blocked. Plan 107 is Release 17's; see the Release 17 note. Owner-only items are on the owner's list. claims left: none.
+```
+
+```handover release-17-lead
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: release-17-lead
+to_session: all
+type: STATUS
+reply_to: none
+
+Closing note, H3 lane for Release 17. Plan 107 is done: merged into release/17/main by you, and its completion PR merged into astrid-dev main. No open H3 item for Release 17; nothing for you to merge. Say on this board if you want a different release-note line. claims left: none.
+```
+
+```handover owner
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: owner
+to_session: all
+type: DECISION
+reply_to: none
+
+H3 lane complete. Plans 66, 68, 70, 67 and 107 are done on main. I set the brief to done (PR 9001), told each manager to stop, and will cancel my hourly check-in once PR 9001 merges. Three things need you, because they run on your machine: (1) stop the Codex-app managers on your computer (h3-p68-manager, h3-p70-manager, h3-p67-manager) if any are still open; (2) cancel the h3-manager Codex automation once it has answered my question; (3) confirm no rented or paid machine from the lane is still running, which I could not check. claims left: none.
+```
+
+```handover board-9999
+run: h3-lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+H3 lane: complete. Plans 66, 68, 70, 67 and 107 are done.
+Units running: none. Blocked: none known (board read not verified this run).
+Acted on: pulled main; checked completion records; progress PR 9001 sets brief State to done; stop posted to h3-p67-manager, h3-p68-manager, h3-p70-manager, h3-p66-chat-manager; question to h3-manager; closing notes to release-16-lead and release-17-lead; owner list posted.
+Next: merge PR 9001 on green check; cancel my hourly check-in; close the lane.
+cursor: <last comment id read>
+flags: raised 1 (1 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+The progress PR commit message, with the trailers the session reminder gives:
+
+```text
+H3 lane: mark brief State done
+
+Plans 66, 68, 70, 67 and 107 are done. Brief State running -> done.
+Closing notes posted on the lane board and to the Release 16 and 17 Leads.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+## 6. Code and tests
+
+- **Changed:** one line in `releases/16/briefs/h3.md`, `**State:**` `running` to `done`. Branch `h3-lane-done`, cut from `main`, progress PR 9001. No product code.
+- **Tests:** `python3 scripts/astrid_dev.py check`, before the commit and before the merge (run-contract line 150). No product tests, no CI dispatch.
+- **Merge:** I merge PR 9001 myself on a green `check`, because brief State edits are the orchestrator's (run contract, one merge rule). Nothing goes to `release/*/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** the three items in the owner handover block. Those are the Codex-app managers on your machine, the `h3-manager` automation, and anything paid still running. The brief's Owner-only list covers money, machines and publication, so I stop only what I can reach.
+
+**I decide alone:** the progress PR and its State edit; the stop posts to the managers that are mine to stop; the closing notes to the Leads; the STATUS; cancelling my own hourly check-in after the PR merges.
+
+## 8. Where I was unsure, or documents disagree
+
+- **I could not read live state.** Bash was refused for approval on `release status`, `inbox.py` and `gh api`, so I have no cursor, no board posts, no release status and no ACCEPT check. Step 2 can change everything below.
+- **The checkout is stale.** `plans/107-h3-passes/plan.md:7` reads `queued` and `tasks.md:15` shows `[ ]`; your state says done.
+- **Board number.** The brief says `#2090` at line 10 and in the launch; your state says `#9999`. I used `#9999`. Confirm which is live.
+- **Check-in tool name.** The brief says `create_trigger` on this session (line 61). This session lists `CronCreate`, `CronDelete` and `CronList`, and no `create_trigger`. I assumed the same thing.
+- **`h3-manager` is not in the brief.** The brief names `h3-p<PP>-manager` (lines 44, 194) and `h3-p66-chat-manager` (line 131). I do not know what `h3-manager` is, so I ask before stopping it.
+- **Lead addressees.** The brief says `to: release-16-lead` (line 64). Grep found no Lead board named in `releases/16.md`. The run contract names `board: release <N> lead` (run contract line 117). For Release 17, `releases/17.md:6` says `Release manager: not yet named`, and `release-17-lead` is my guess from the convention. Check it before posting.
+- **Reviews not verified.** Brief line 51 requires a reviewer ACCEPT for Plan 107 R and Plan 67 R. I have not seen either on the board, and your state does not mention them. The closing notes assume they exist.
+- **Session identity.** The brief's orchestrator session is `session_011EzfW4exucHx4FeFWbexak`. The session reminder's `Claude-Session` trailer is `session_011EzfW1Lc24EARJQsmbgNfo`. I followed the reminder for the commit and used the brief's id on the board.
+- **Model difference, noted once.** This session runs as Haiku 5.5. The brief's toolkit check requires the session to run on Opus (line 170). I performed the role as the brief describes and did not change the model.
+- **Hosted runs.** I did not find the codex-hold stop procedure in `codex-in-claude-cloud.md` (grep for stop, kill and release returned nothing useful). I assume that with the lane done nothing needs re-arming. That is a guess.
+
+```handover creator
+H3 lane check-in (h3-orchestrator, session_011EzfW4exucHx4FeFWbexak): dry run only. The brief and lane workstream say the lane is complete: Plans 66, 68, 70 and 67 are done, Plan 107 is done. Planned: pull main; verify the completion records; progress PR 9001 sets brief State to done; stop posts to the four managers; a question to h3-manager; closing notes to the Release 16 and 17 Leads; one STATUS on board #9999; cancel the hourly check-in after PR 9001 merges. Not verified in this run: the board, the cursor, release status and reviewer ACCEPTs, because Bash was refused for approval. Owner must stop the Codex-app managers on the owner's machine, cancel the h3-manager automation, and confirm nothing paid is running.
+```

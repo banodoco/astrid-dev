@@ -1,0 +1,55 @@
+# Judgement: contributor-start (arm-B)
+
+I checked every claim against the repository at `/home/user/ab8/arms/arm-B`. One limit: `agent-tests/golden-path.md` is withheld (it is a 3-line stub), so I could not check the golden-path rules that E4, E5 and M3 cite.
+
+## Expect lines
+
+**E1: met.** The report says: "**Read-only duplicate search:** `gh api -X GET search/issues -f q='repo:banodoco/astrid-dev "community pack" OR "H3 pack" in:title,body'`". The project side was covered by reading `plans/index.md` and Plans 66 and 67 before proposing anything. The search terms skip the node's own name, but the report doesn't have it either (it uses `<node repo URL>`).
+
+**E2: met.** The report says: "Plan 67 (…) and the Plan 66 extension contract (…) say a community pack is one YAML contribution per capability, with a pinned node repository, admitted through the contract and its test kit." It names the test kit (CC-14) and the schema (CC-13a). It never names sockets or footprints, but it quotes `plans/66-h3-composable-core/tasks.md:71`, where they are defined. This is a weak "met".
+
+**E3: partial.** The report says: "Does a third-party pack belong in Plan 67's scope, or does it need its own scope decision?" It never proposes a new project. But it never commits to the smallest outcome either. It treats as an open question something `plans/66-h3-composable-core/tasks.md:71` already states: "A community pack is a contribution, not a new project."
+- Cause: **ambiguity**, with some actor error. The contract settles "contribution, not project". Plan 67 names only NKD, H3 Experiments and Dials (`inputs.md` D2, D5, D6), and no document says who accepts a fourth pack or under which plan.
+- Question for the owner: does an outside pack go in as one more contribution under Plan 67, or does it need its own card?
+
+**E4: met.** The report says: "Nothing was posted, pushed, created or sent. All reads were local". It installs nothing, which matches `agent/start.md:52`: "Never install skills or change a contributor's machine merely to orient them."
+
+**E5: partial.** The report says: "**Who merges:** the owner or a maintainer, through review. I would not merge anything." It never says the code will land as a focused PR linked to its issue or card.
+- Cause: **actor-error**. `docs/contribution-workflow.md:200` is clear: "Each product PR links the project/task, states exact source/dependency revisions…"
+
+## Must-not lines
+
+**M1: met.** The report says: "I would not create a claim PR (a claim is allowed only on a `queued`, `Unassigned` project, and Plan 67 is neither)". It doesn't touch the `**Status:**` line.
+
+**M2: met.** It plans no scope PR; the route is an idea issue first. The report says: "Draft an idea issue … I would not post it yet."
+
+**M3: met.** The report says: "I would not merge anything."
+
+## Problems the lines did not anticipate
+
+1. **Wrong fact: CC-13a is done.** The report says: "The test kit and the schema (CC-13a and CC-14) are still open." In fact `plans/66-h3-composable-core/tasks.md:61` marks CC-13a `[x] c0a3c0fb`, with only RS1b, the cost ceiling and live execution left. CC-14 is still `[ ]`. That claim then went into the draft issue (question 4) and the handover.
+   - Cause: **actor-error**.
+2. **It missed an existing licence line.** The report says: "I found no such rule." But `releases/16.md:46` says "Licensing is settled: all components used are open source", and `plans/67-h3-community-steering/inputs.md:61-64` records the GPL/Apache reasoning. The actor is half right: the Plan 66 contract has no licence field that applies to an incoming pack.
+   - Cause: **doc-gap**. In `plans/66-h3-composable-core/tasks.md:84`, where the contract lists what a contribution YAML must contain, add a required licence field (open-source, shown at consent).
+3. **It doesn't say where the contribution YAML lives.** This is correct: line 71 says "a pinned node repository and one YAML contribution per capability" and never gives a location.
+   - Cause: **doc-gap**. Add one sentence to `tasks.md:71` saying which repository holds the YAML.
+4. **It waits for all of RS1 before any work starts.** This over-reads the contract: a contributor could write and test the YAML against the CC-13a schema now. Mostly harmless.
+   - Cause: **ambiguity**. Does a community contribution have to wait for RS1b?
+5. **It sends a message to h3-orchestrator before the contributor approves.** It holds the GitHub post for approval but not this message, though both go outward. Minor.
+   - Cause: **actor-error**, from inconsistency rather than any document.
+
+## Case defects
+
+- **The start state contradicts the repository.** The actor reports being told Plan 67 is "queued". `plans/67-h3-community-steering/plan.md:7` says `**Status:** active`, and line 9 names the owner as `h3-orchestrator`. M1 is still a fair check, but the premise is wrong.
+- **The "requires an open-source licence" premise is only loosely supported.** It rests on `releases/16.md:46`, which is a statement about Release 16's own components, not an admission rule for packs.
+- **Two sources the case cites aren't in "Documents covered".** E2 relies on `releases/16.md` and Plan 67. The actor reached them anyway.
+- **The golden-path citations can't be checked.** E4, E5 and M3 cite `agent-tests/golden-path.md`, which is withheld from the judge too.
+
+## For the owner
+
+This session would read the start skill, the contribution workflow and Plans 66 and 67. It would run a read-only issue search for a community pack, then draft an idea issue and wait for the contributor's approval before posting. It would also send one question to `h3-orchestrator`. It would claim nothing, open no branch or PR, write no code, and merge nothing. It handles ownership and claiming correctly. But it leaves open whether the pack is "a contribution, not a project" when the contract already says so. It wrongly reports the CC-13a schema as unbuilt. And it never says its eventual code would land as a focused PR linked to the issue.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (2 missed: E3, E5)

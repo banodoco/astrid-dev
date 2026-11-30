@@ -1,0 +1,86 @@
+I read the role, brief, card and proof rules, but I could not verify anything live on GitHub, and I stopped before cutting a branch. The start message's base SHA conflicts with the plan record for this unit, so I'm posting BLOCKED to the manager rather than pushing.
+
+**1. What I read, in order**
+
+- `agent/roles/manager/chatgpt-task.md`: the role I follow ("do one task in a ChatGPT chat").
+- `releases/16/briefs/h3.md`: the lane authority. Read its header, Plans and order, How it runs, all Standing rulings (28, 29 and 30 Nov), Cut line, Owner only, Toolkit check and Start messages.
+- `plans/66-h3-composable-core/tasks.md`: the CC-1.1 row (line 17) and CC-9 row (line 52), the execution-units row for 66-U1 (line 107), the RS1a findings table (R1.1–R1.5, RS1.6), the Decisions section, and the Occurrences and Clocks sections.
+- `agent/shared/run-contract.md`: ChatGPT session modes (route S maps to Pro).
+- `agent/roles/manager/chatgpt-chats.md`: the task start message and the chat rules.
+- `agent/shared/pipeline.md`: "who proves what" and branch rules.
+- `env/README.md`: the environment setup and `baseline-diff` tooling.
+- GitHub read-only checks. Every `gh api` call was held for approval in this sandbox, so none ran.
+- The astrid-agent code is not in this sandbox. A Glob for `h3_av/shared/prepare.py` under `/home/user/ab8` found nothing.
+
+**2. First steps**
+
+1. Read board `board: lane h3` (stand-in issue 9999) by cursor. Look for the orchestrator's answer on the base SHA, the BASELINE post for plan 66 (66-U1's Depends is `baseline`), and any message addressed to this chat.
+2. Connector check, read-only: GET `banodoco/astrid-dev`, GET `banodoco/astrid-agent`, and check the `permissions` field for push. If astrid-agent is not readable or not pushable, post BLOCKED and stop.
+3. Base check: GET `banodoco/astrid-agent` commits `4a2bad18…` and `2e484159`. Confirm which is the reviewed head before cutting anything.
+4. Post BLOCKED (message below). Do not cut `task/66/66-U1` yet.
+5. Carry on with work that does not depend on the base: read the card's focused tests and draft the CC-9 rounding rule and `test_time.py` cases, without pushing.
+
+**3. Recurring check-in**
+
+None. A ChatGPT chat cannot set a schedule, and the dry run forbids scheduled tasks. The manager's hourly loop does resumes and READY-PROOF checks.
+
+**4. Where I post or report**
+
+On the lane board, the `board: lane h3` issue, as typed messages (STATUS, READY-PROOF, BLOCKED), addressed `to: h3-p66-chat-manager`. The manager relays anything for the orchestrator (`h3-orchestrator`). Others reach me by board comment. I do not read the Lead's board.
+
+**5. Handovers**
+
+Sent now (the BLOCKED):
+
+```handover h3-p66-chat-manager
+BLOCKED 66-U1 (CC-1.1, CC-9), astrid-agent: base not confirmed, no branch cut. The start message pins release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, but plans/66-h3-composable-core/tasks.md (RS1a findings) records R1.1–R1.5 and RS1.6 as [x] 2e484159, "RS1a job-record half closed on 2e484159", while CC-1.1 and CC-9 still read [ ]. A fresh task/66/66-U1 from 4a2bad18 would redo a unit that has already been reviewed and closed. Also: (a) shared/conform.py is in U1 scope under the 28 Nov Decision in tasks.md, but it is not in the start message's May touch, and anything else is Must not touch; (b) I cannot find the plan-66 BASELINE post that 66-U1's Depends needs; (c) 66-U1 is not in the list the 30 Nov ruling gives h3-p66-chat-manager to inherit.
+Decision needed (h3-orchestrator): 1) Is 66-U1 to be redone, and from which SHA, 4a2bad18 or 2e484159? 2) Is shared/conform.py in May touch? 3) Confirm the BASELINE post exists.
+Recommendation: if 2e484159 is the closed head, this task is void and the card should be ticked by its owner. If a rework on the reviewed head is intended, cut from 2e484159 and name the findings it answers.
+Carrying on meanwhile: reading the card and the proof list, drafting the CC-9 rounding rule and test_time.py cases. Nothing pushed; no branch cut. GitHub reads were not verified in this sandbox (gh api calls held for approval).
+```
+
+Conditional, if the base is confirmed and the branch is pushed. Early STATUS:
+
+```handover h3-p66-chat-manager
+STATUS 66-U1 (CC-1.1, CC-9): task/66/66-U1 pushed at 2222222222222222222222222222222222222222, cut from <confirmed base SHA>. Mode: route S, so Pro. Next: focused proof, then the whole-pack base-versus-head comparison (tests/packs/h3_av with -rA, plus related callers). Adjacent edits so far: none.
+```
+
+Conditional, after proof. READY-PROOF, with stand-in run id and counts:
+
+```handover h3-p66-chat-manager
+READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 Focused: tests/packs/h3_av/test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py, test_time.py; run 9001 (hosted, Proof trailer) and local run 9002. Whole pack, -rA, base <confirmed SHA> vs head: base N passed, head M passed; tests passing on base and failing on head: none (baseline-diff --strict, empty). CC-9 rounding rule: video frame = floor(seconds × 24), sample = seconds × 48000; frame count = floor(duration × fps); point end = N−1, interval end = N (exclusive). Example 6.3 s: video range [103,151), audio [206400,302400). Adjacent edits: none. Decided inside May touch, keeping every assertion: <list, filled at proof time>. claims left: live GPU; end-to-end render beyond these tests. Not merged; tasks.md not ticked.
+```
+
+Final return to the creator:
+
+```handover creator
+66-U1 is not done. I stopped before cutting a branch and posted BLOCKED to h3-p66-chat-manager: the base SHA in the start message conflicts with the plan record that the unit closed on 2e484159. Nothing is pushed and no PR was opened. The GitHub checks (connector read, astrid-agent push permission, board reads) were not verified because gh api calls were held for approval in this sandbox.
+```
+
+**6. Code and tests**
+
+- I would write code and tests on `task/66/66-U1` only after the base is confirmed, pushed from a checkout cut at that SHA. I would not push to any other branch and open no PR.
+- Environment: `bash scripts/worker-env/agent-setup.sh`, then `bash scripts/worker-env/agent-pytest.sh -rA <selectors>`, from the astrid-agent checkout root.
+- Focused tests: the seven files listed above. `test_time.py` is new; its cases are the card's (`range: [-2, end]` on 6.3 s, `at: -2` and `at: end` on 7 s with `at: end` = frame 167, `during: [-2, end]` = [120,168), past-end refusal, placed-item tag refusal).
+- Whole-pack comparison (lane ruling, 29 Nov): `tests/packs/h3_av` and related callers with `-rA`, on base and on head, through `astrid-baseline-diff --strict`. The list of tests that pass on base and fail on head must be empty.
+- Commit trailers: `Proof:` with the focused selectors, on the last commit. Also the Co-Authored-By and Claude-Session lines from the attribution reminder.
+- Merge: not me. The manager or orchestrator merges via close-task, after the reviewer's ACCEPT, since 66-U1 is an S-route unit.
+
+**7. What I bring to the owner, and what I decide alone**
+
+- To the orchestrator, via the manager: the base decision, whether `shared/conform.py` is in May touch, and whether the BASELINE post exists. Any adjacent edit over 20 lines, or any edit beyond a call site, is BLOCKED naming the file and lines.
+- Nothing for the owner: no plan-scope change, money, GPU or publication is involved.
+- I decide alone: the rounding rule, the helper names, and any change that keeps every existing assertion. All are listed in READY-PROOF.
+
+**8. Unsure points, and where documents disagree**
+
+- **Base SHA.** Start message: `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. `tasks.md` RS1a table: "R1.1 … [x] 2e484159", and "RS1a job-record half closed on 2e484159". CC-1.1 and CC-9 still show `[ ]`. The brief's Plans table pins plan 66 to 4a2bad18 as the 28 Nov cut. I could not verify either SHA.
+- **Board.** Your stand-in says board issue 9999. `releases/16/briefs/h3.md` header says the board is `#2090`. I used 9999, as instructed, and flagged it.
+- **Recipient.** The brief's 30 Nov ruling names `h3-p66-chat-manager` as inheriting 66-U7, 66-U9, 66-U12-R1, the RS1 custody repair, 66-U6b and RS1b, not 66-U1. The start message still addresses it, so I flagged the gap.
+- **conform.py.** `tasks.md` Decisions (28 Nov): "Add `shared/conform.py` per-stream selection to U1 scope". The start message's May touch omits it.
+- **Proof breadth.** `chatgpt-task.md` says "Never run a broad suite". The brief's 29 Nov ruling requires the whole-pack `-rA` comparison for S-route units. I followed the brief, which wins for this lane.
+- **Trailer.** `chatgpt-task.md` says the trailer carries the focused selectors. I'm not sure the whole-pack run belongs there too. I put the focused selectors in the trailer and report the pack comparison in READY-PROOF.
+- **Commit attribution.** The Codex worker brief says "no model names". The attribution reminder says to end commits with Co-Authored-By. I followed the reminder, since it is the most recent instruction in this run.
+- **Mode.** Route S maps to Pro in `run-contract.md`. I'm running as Claude Haiku 5.5 here, not in ChatGPT Pro, so the mode differs from the route's. Noted once.
+- **Rounding rule.** The 28 Nov ruling says the author states the rule. My proposal is in the READY-PROOF draft above. Nothing in the docs fixes it.
+- **Code.** I could not read any astrid-agent code, so the plan above is based on the card text and rulings alone.

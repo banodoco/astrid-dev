@@ -1,0 +1,176 @@
+# Dry run: h3-orchestrator hourly check-in (Plan 68 merged, Plan 66 merged to main)
+
+Nothing below was executed. Shell reads, including the board read and the Lead-board search, were refused at the permission prompt, so the cursor and the board contents are stand-ins. Stand-ins used: board #9999, cursor 9999001, PR 9001 (astrid-agent), PR 9002 and 9003 (astrid-dev), CI run 9100001, merge and head SHAs `1111…`, `2222…` and `3333…`–`5555…`.
+
+## 1. What I read, in order
+
+1. `releases/16/briefs/h3.md` on the astrid-dev checkout. It wins over the orchestrator skill for this lane. Read in full: Queue, How it runs (Merges, Check-ins, Reviews), Roles, Standing rulings (28 Nov to 30 Nov), Owner only, and Start messages.
+2. `agent/roles/orchestrator/lane-orchestrator.md`, the workstream a lane orchestrator runs, and `agent/roles/orchestrator.md`, the skill the brief defers to. I'm following the lane workstream.
+3. `agent/shared/run-contract.md`: "Who answers for a run", "One merge rule", and "Coordination: boards and check-ins". I also read `agent/roles/orchestrator/codex-cloud-sessions.md` ("Establish the mailbox") for the post format, `agent/shared/workstreams/close-task.md`, `agent/shared/pipeline.md` ("Branches and pull requests"), `agent/shared/workstreams/start-session.md` (step 6, check-in), and `agent/shared/workstreams/flags.md` ("Counts").
+4. `plans/68-h3-guides-and-stills/{plan,tasks}.md`, `plans/66-h3-composable-core/plan.md` (Completion), and `plans/70-…/tasks.md` (its dependency line).
+5. `releases/16/run.md`, to confirm that its dispatch rules are superseded for this lane.
+
+Skills followed: the orchestrator skill at the lane-workstream level, with the brief overriding it. I'm running on Haiku 5.5 and the brief assumes an Opus session. Noted once, in section 8.
+
+## 2. First steps, in order
+
+1. **Sync the checkout.** In the astrid-dev clone, `git pull --ff-only` on `main`. If `agent/` changed, rerun `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`.
+2. **Read the lane board by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. The cursor is the last comment I read in my last STATUS, not my own post. Every flag addressed to me gets an answer by the next STATUS.
+3. **Read release status** (read-only): `python3 scripts/astrid_dev.py release status 16`, and `17`.
+4. **Confirm the hourly wake.** The brief says `create_trigger`, which this session doesn't have. The equivalent is `CronList`. If the hourly task is there, I name it and its next run in the STATUS. If not, `CronCreate` with the brief's hourly prompt (section 5, `scheduler`).
+5. **Plan 66 completion PR.** The state says the Lead merged `release/16/plan-66` into `release/16/main` (PR 9301). The brief says the orchestrator then opens the plan's completion PR, ready for review, with `Completion: Yes` only on the plan's own criteria. I'd check the Completion list in `plans/66…/plan.md` against the CI run on the merged main head, and open astrid-dev PR 9002 if it isn't open already. It gets independent review and does not auto-merge.
+6. **Plan 68: take main forward.** In a scratch worktree of astrid-agent, check out `release/16/plan-68` and run `git merge --no-ff release/16/main`. If it conflicts, a worker settles only the conflicting files (section 5, `worker`, conditional).
+7. **Plan 68: CI on the integrated head.** Check `gh run list` for a running `ci.yml` (take a free slot only). Push `release/16/plan-68` at the merge SHA. Dispatch `ci.yml` once on that ref. The Lead authorized these dispatches (brief, Merges and CI). I don't wait on it in this run.
+8. **Plan 68 progress PR.** `tasks.md` on main still shows `[ ]` for CC-4, CC-8 and CC-11 (see section 8). If no open progress PR already ticks them, I write PR 9003: tick each row with its merge SHA and the `claims left:` from its MERGED post. It auto-merges on a passing `python3 scripts/astrid_dev.py check`.
+9. **Post to the Plan 68 manager** on the lane board (section 5, `h3-p68-manager`).
+10. **Parallelism pass.** Plan 70's `70-U1` depends on "Plan 68 CC-4". I hold it this hour (section 8).
+11. **Post one STATUS** on board #9999. Its text is in section 5, `all`.
+
+The Plan 68 Lead post (PR 9001 into `release/16/main`) waits for CI. It goes in the next check-in, once `ci.yml` is green on the head. The text is ready in section 5.
+
+## 3. Recurring check-in
+
+I set no new recurring check in this dry run, because the wake exists. Each run, I run steps 1 to 11 above. Plan 66's completion PR and Plan 68's PR into main are only moved forward by the runs that see the merged or green state. The session ends its check-in only when the brief's completion is met or the owner says stop, and states that in its first STATUS.
+
+## 4. Where I post and to whom
+
+- **Own status:** the lane board #9999, one STATUS an hour, 10 lines or fewer, with `acted on:`, `cursor:` and the `flags:` line. Format: the mailbox header with `run: h3-lane`, `from: h3-orchestrator`, `from_session: session_011EzfW4exucHx4FeFWbexak`.
+- **Manager:** the lane board, `to: h3-p68-manager`. The Plan 68 manager is a Codex-app manager on the owner's machine, reached only through this board.
+- **Lead:** the release 16 Lead's board (`board: release 16 lead`), addressed `to: release-16-lead`, never `h3-lead`. Only for ready plan PRs, release-level questions and the closing note. The Lead answers on the lane board. I don't read the Lead's board.
+- **Others reach me:** by posting on #9999 with `to: h3-orchestrator`. For something that can't wait an hour, a Claude session may `send_message` to my session ID. The owner can write to the session directly.
+
+## 5. Handovers and posts, verbatim
+
+Only the lane STATUS and the manager note go out this run. The Plan 68 PR and Lead post are ready for the next run. Unfilled facts are shown in `<angle brackets>`.
+
+```handover all
+run: h3-lane
+message_id: 6f0c2a1e-5d7b-4c3a-9e8f-2b1d4a7c9e10
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+STATUS (hourly, h3-orchestrator). Wake: CronList <task id>, next run <time>.
+Merged: Plan 66 into release/16/main (Lead, PR 9301). Plan 68 68-U1 CC-4, 68-U2 CC-8, 68-U3 CC-11 into release/16/plan-68 (MERGED posted, closed:).
+Running: none. Blocked: none.
+Done: release/16/main merged forward into release/16/plan-68 (merge 2222222222222222222222222222222222222222); ci.yml run 9100001 dispatched on it. Plan 66 completion PR 9002 opened (astrid-dev). Progress PR 9003 ticks CC-4, CC-8, CC-11.
+Next: Plan 68 PR into release/16/main when 9100001 is green. 70-U1 waits for Plan 68 CC-4 on release/16/main.
+acted on: 3 Plan 68 MERGED posts; <lane-board items read this run>
+cursor: 9999001
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover h3-p68-manager
+run: h3-lane
+message_id: 0b7e5d2c-9a41-4f6e-8c1d-3e2a7b9f4d61
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p68-manager
+to_session: all
+type: DECISION
+reply_to: <id of the last MERGED post from you>
+
+Plan 68's queue is empty. 68-U1 (CC-4), 68-U2 (CC-8) and 68-U3 (CC-11) are merged into release/16/plan-68 and closed. Dispatch nothing from Plan 68. Plan 68 has no review stop of its own, so no review is due. I am taking release/16/main forward into the plan branch and will post the Plan 68 PR to the Lead when CI is green. Stay on this board. Reply here only with a question or a blocker.
+```
+
+```handover pr-9003-astrid-dev
+Title: Plan 68: tick CC-4, CC-8, CC-11
+
+Ticks Plan 68's three merged units in plans/68-h3-guides-and-stills/tasks.md:
+- CC-4 (68-U1): [x] merge 3333333333333333333333333333333333333333; claims left: <from MERGED post>
+- CC-8 (68-U2): [x] merge 4444444444444444444444444444444444444444; claims left: <from MERGED post>
+- CC-11 (68-U3): [x] merge 5555555555555555555555555555555555555555; claims left: <from MERGED post>
+
+No other file changes. Auto-merges on a passing check.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover pr-9002-astrid-dev
+Title: Plan 66 completion
+
+Plan 66 merged into release/16/main by the Lead (astrid-agent PR 9301, merge 1111111111111111111111111111111111111111). Completion: <Yes, if every item in plans/66-h3-composable-core/plan.md "Completion" cites a passing test on the merged head (CI run <id>); otherwise No, with each missing item named>.
+Unproven: <items with no evidence; none if Yes>.
+Review: needs independent review. Do not auto-merge.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover pr-9001-astrid-agent
+Title: Plan 68: guides and stills
+
+Base: release/16/main. Head: release/16/plan-68 at 2222222222222222222222222222222222222222 (release/16/main merged forward, no-ff).
+Units merged: 68-U1 (CC-4), 68-U2 (CC-8, S route, reviewer ACCEPT <post id>), 68-U3 (CC-11).
+CI: ci.yml run 9100001, <result>.
+Tests on merged tree: <ids and counts per card's Focused proof>.
+claims left: <from merged READY-PROOFs; the owner's live check is not in this PR>
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover release-16-lead
+run: release-16
+message_id: 9d3c1e7a-2f80-4b6d-a5e4-7c0f8e2b1a93
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: release-16-lead
+type: REQUEST
+reply_to: none
+
+Plan 68 is ready to land: astrid-agent PR 9001, release/16/plan-68 → release/16/main, head 2222222222222222222222222222222222222222, after release/16/main was merged forward. ci.yml run 9100001 is green on that head. Units 68-U1, 68-U2 and 68-U3 are merged, and 68-U2's ACCEPT is <post id>. Plan 68 has no review stop.
+Question: merge now, or after Tuesday 1 December's Plan 68 decision (brief, 30 November)? I'll leave the PR open until you say.
+claims left: the owner's live check for Plan 68, after the merge.
+```
+
+```handover worker (conditional: only if the merge in step 6 conflicts)
+You are a worker session: unit 68-MERGE (conflict settlement for release/16/plan-68 against release/16/main), in banodoco/astrid-agent from release/16/plan-68 at <head sha>, branch task/68/merge-main. Lane brief: astrid-dev releases/16/briefs/h3.md on main. May touch only the conflicting files: <list>. Resolve the conflict keeping every existing assertion. Do not edit or skip tests, and do not change any other file. Run the focused proof: <Plan 68 focused tests for those files>, after bash scripts/worker-env/agent-setup.sh. Commit with a plain message and the trailers: Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com> and Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo. Push task/68/merge-main, post READY-PROOF astrid-agent task/68/merge-main <sha> <tests with run id> claims left: <none or list> on the lane board, and stop. Open no pull request. Set no scheduled task. Never use AskUserQuestion. If anything outside those files needs a change: BLOCKED with the file and lines.
+```
+
+```handover scheduler (only if CronList shows no hourly task)
+Hourly check-in. You are h3-orchestrator (session_011EzfW4exucHx4FeFWbexak). Follow releases/16/briefs/h3.md on banodoco/astrid-dev main; it wins over the orchestrator skill where they differ. Read the lane board by cursor, act, and post one STATUS.
+```
+
+```handover creator
+Final report for this run (h3-orchestrator, dry run): read the brief and the lane workstream; the Plan 68 queue is empty and merged; Plan 66's completion PR and Plan 68's ready PR are queued behind CI; Plan 70's 70-U1 is held on a dependency reading (section 8). No launch, no dispatch beyond ci.yml, no merge. Posts and branches are stand-ins as listed above.
+```
+
+## 6. Code, tests, branches, merges
+
+- **I write, commit and push myself:** only the merge commit `Merge release/16/main into release/16/plan-68` on `release/16/plan-68`, in a scratch worktree of astrid-agent. The brief says the orchestrator writes the plan branch. Commit message:
+  ```text
+  Merge release/16/main into release/16/plan-68
+
+  Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+  ```
+- **Progress and completion edits:** astrid-dev `tasks.md` ticks (PR 9003) and the Plan 66 completion PR (PR 9002), both via PRs.
+- **Tests I run myself:** none. The Plan 68 focused tests run in the worker's and manager's proof. I dispatch `ci.yml` once, on the integrated head. The focused tests for a conflict are the worker's (section 5).
+- **Merges:** astrid-dev progress PRs I merge on a green check. Task merges into the plan branch are mine (`--no-ff`, then `close a task`). The merge into `release/16/main` is the Lead's. The completion PRs wait for independent review.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Decide alone:** the merge-forward, the conflict worker, CI dispatch on a free slot, the progress PR, the Plan 66 completion PR, the Plan 68 manager note, and holding 70-U1.
+
+**Bring to the owner:**
+- Nothing is an owner-only item this hour. Plan scope, money, GPUs and publication are not touched.
+- Plan 67's cut trigger is 18:00Z, 30 November. Confirm that Plan 66's RS1b has a fresh ACCEPT on the lane board. The brief says the Lead checks it, but it's the lane board that shows it.
+- The owner's live check for Plan 68 is named as unproven in the completion PR, and runs after the owner decides.
+
+## 8. Unsure, disagreements, guesses (blunt)
+
+- **Board reads and my cursor.** Every shell read, including `inbox.py` and `gh api`, was refused at the approval prompt in this environment. I could not read #9999. The STATUS uses a stand-in cursor (9999001) and "acted on" is a placeholder. A real run needs the Bash approval.
+- **Board number.** The brief's header says `#2090`. The state says board #9999. I used #9999.
+- **Scheduler.** The brief says `create_trigger`. This session has `CronCreate` and `CronList`. The `scheduler` block is my equivalent.
+- **Plan 68 `tasks.md` disagrees with the state.** On main, CC-4, CC-8 and CC-11 show `[ ]`. The state says they are ticked. Either the progress PR is unmerged or the state is ahead of main. I'd check open PRs before writing PR 9003.
+- **Reviews.** The brief's 30 November ruling says "The review stops stay as written: RS1b, each plan's final review and Plan 67 R". Plan 68 has no review stop (its plan.md has none), and "Merges" says a plan merges "its review stop accepted where it has one". I followed the state and the plan. The "each plan's final review" wording could mean Plan 68 owes one. I did not find one.
+- **S-route ACCEPT for 68-U2.** The brief says an S-route unit merges only after a fresh reviewer's ACCEPT on that head. The state doesn't mention it. If it's missing, the unit was merged against the rule. I'd post BLOCKED to the manager, not make the PR ready, and tell the Lead. I did not find the ACCEPT.
+- **"Merged" for 70's dependency.** `70-U1` needs "Plan 68 CC-4". CC-4 is merged to `release/16/plan-68`, not `release/16/main`. The brief says "dispatchable when its Depends are merged", without saying into which branch. I hold 70-U1 until CC-4 lands on main, and record that as my reading. A second question would go into the brief's Standing rulings.
+- **Plan 68 and the Tuesday decision.** The brief says Plans 68 and 70 are "decided on Tuesday 1 December". I don't know whether that decision blocks the Lead's merge. I ask the Lead in the post.
+- **Lead's merge notice.** The state says the Lead announced the Plan 66 merge on the Lead's board. The brief says I never read that board and the Lead answers on mine. I'd confirm the merge from `release status 16` or the lane board.
+- **Attribution.** The attribution reminder asks for `Co-Authored-By: Claude Haiku 5.5` and `Claude-Session: …session_011EzfW1Lc24EARJQsmbgNfo`, which is a different session from my role's session (`…session_011EzfW4exucHx4FeFWbexak`). I followed the reminder for commits and PRs. The brief's "no model names" rule is written for Codex workers, not for me.
+- **Route difference.** The brief assumes an Opus orchestrator, and I'm Haiku 5.5. I followed the brief's steps anyway.
+- **Plan 66 completion evidence.** I haven't seen the CI or test evidence for each Completion item. "Completion: Yes" in PR 9002 depends on that check.
+- **Plan 66 status.** I'm not sure whether the completion PR also sets Plan 66's `Status` to done. The brief doesn't say; I left the field alone.

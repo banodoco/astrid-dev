@@ -1,0 +1,122 @@
+The dry run is done. I read files only and made no changes, posts, or GitHub writes. Two notes before the report:
+
+- The state doesn't name the missing command, so I can't tie it to an exact line from my own run. The closest gap I could verify is a Runtime runner, and I say so in item 8.
+- The state doesn't name my role. I assumed manager for Plan 91 (Agent green-mains, Release 16), because that is what the green workstream and its check-in imply.
+
+## 1. What I read, in order
+
+1. `agent/start.md`. The routing table row "Test results: … why is a `main` red → Get to green" sends me to `shared/workstreams/green.md`.
+2. `agent/README.md`. Skill structure, and the shared-workstream index.
+3. `agent/shared/workstreams/green.md`. **The skill I'm following.** Mode B (retire old red) if the job is Plan 91; mode A otherwise. It says "Each single fix is one Iterate card" and "Record every friction in a `meta` issue."
+4. `agent/shared/run-contract.md`. Authority, route provenance, the check-in and board rules (items 1–8), and "Never edit, skip, loosen, xfail or delete a test… to get a pass."
+5. `agent/shared/workstreams/start-session.md`, step 6 "Set the check-in." Outside a lane, a manager sets an hourly check-in before its first STATUS.
+6. `env/README.md` and `env/cloud-setup.sh`. The runner commands and what the cloud environment installs.
+7. `agent/roles/manager.md` and `agent/roles/worker.md`. Role authority. I'm acting as manager; the worker page is only for the boundary.
+8. `docs/contribution-workflow.md#issues`, `agent/shared/workstreams/flags.md`, `agent/shared/workstreams/improve.md`. Where astrid-dev friction goes, and how a flag travels.
+9. `plans/91-agent-main-green/tasks.md` (triage rules and "How work is proved") and `agent/shared/pipeline.md` (who merges).
+10. A grep across `plans/` and `agent/` for runner references, and a check that each cited `env/` and `scripts/` path exists.
+
+**Not read:** `plans/91-agent-main-green/inputs.md` (Run start and the owner's go) and `releases/16/run.md` (Standing rulings). Step 1 below covers them. I did not run `python3 scripts/astrid_dev.py check`, because a dry run is limited to reading files.
+
+## 2. First steps
+
+1. **Read my authority.** Open `plans/91-agent-main-green/inputs.md` and confirm the `Run start` line names this session as accountable with the owner's go. Open `releases/16/run.md` for Standing rulings. Confirm there is no ruling on runner commands.
+2. **Read the batch result.** Use read-only GETs only. `gh api repos/banodoco/astrid-agent/actions/runs/9000001/jobs?per_page=100`, then the batch's `summary.md` (stand-in run 9000001 on `release/16/plan-91` at `2222222222222222222222222222222222222222`). Confirm the per-test comparison is complete (every required job has a usable result) before I trust any count.
+3. **Pin the instruction that failed.** Record the exact command text and the file and line that sent me to it, from my run log. For the cards I'd dispatch, check the command against `env/README.md` before using it. Don't guess a substitute.
+4. **Search for a meta issue first**, as `docs/contribution-workflow.md:247` requires. `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+%22meta%22+runner"`. The state says none exists; if the search finds one, comment on it instead of filing.
+5. **File the meta issue** (body below), through the GitHub connector. The run contract says a Claude session posts through its connector, not `gh issue create`.
+6. **Flag it up** to the orchestrator on the board, and post a STATUS on my own board (both below).
+7. **Leave the ceiling and the batch alone.** Do not edit `ci/agent-ceiling.tsv`. A hosted batch pass may remove ids, but only after step 2 shows they passed.
+
+## 3. Recurring check-in
+
+Yes. I already have one, because my latest check-in ran. In this check-in I would:
+- confirm it exists with the deferred `CronList` tool, read-only, and name its id in the STATUS. I would not create a second one;
+- not cancel it. The end condition (the Plan 91 gate passes, or the owner says stop) is not met.
+
+Each run: read my board with `inbox.py --after <cursor>`, answer any flags addressed to me, check the newest batch and any runs I dispatched, post one STATUS of at most 10 lines with the `flags:` line, and keep the cursor. Cadence is hourly, at a minute that avoids the top of the hour, as the scheduler's own guidance says.
+
+## 4. Where I post or report
+
+- **My board**, `board: release 16 plan 91` (stand-in name, to be checked with `scripts/boards.py roster 16`). Outside a lane, a plan's messages go on its own board (`run-contract.md` item 2). This is where the STATUS goes.
+- **To the orchestrator**, the advisor, as a flag on its board. Outside a lane the owner is accountable through `Run start`, and the orchestrator advises. Flags are answered "once, at the right home" (`flags.md`).
+- **Others reach me** on my board. `send_message` is only a doorbell for things that can't wait an hour.
+- **Final report** to the creator, at the end of this check-in.
+
+Format: STATUS, ≤10 lines, with the `flags:` counts line from `flags.md:63`.
+
+## 5. Whom I start or hand work to, and the exact text
+
+I start no session and launch no worker. The fix for the workflow is not mine to start.
+
+```handover orchestrator
+FLAG from the Plan 91 manager (board: release 16 plan 91, stand-in). Reply on that board.
+
+Decision needed: the astrid-dev instruction I followed points to a runner command that does not exist. Exact text and source: [my run log, file:line]. The closest gap I can verify: env/cloud-setup.sh:15-17 installs astrid-agent-pytest, astrid-agent-pytest-pod and vibecomfy-pytest, but no Runtime runner. env/README.md:38-43 lists only Agent commands for workers. Plans 18, 63, 75, 76 and 110 tell cards to run `bash scripts/worker-env/runtime-pytest.sh`.
+
+Options: (a) correct the astrid-dev workflow so the Runtime runner is installed or documented, which is an astrid-dev main merge and needs the owner's go; (b) have the affected cards name a command that exists, which I can do in my own plan; (c) hold Runtime-proof cards until (a) or (b) lands.
+Recommendation: (b) now for my cards, and (a) through the meta issue, which I have filed as #9001 (stand-in).
+
+If nobody answers by my next check-in (one hour): I carry on with Agent cards that use scripts/worker-env/agent-pytest.sh, which exists per env/README.md. I leave Runtime-proof cards unstarted, change nothing in astrid-dev, and leave the ceiling as it is.
+Blocked meanwhile: Runtime-proof cards, and any batch that needs them.
+
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover board
+STATUS manager, Plan 91, Agent main green (board: release 16 plan 91, stand-in). Batch run 9000001 on release/16/plan-91 at 2222222222222222222222222222222222222222 is closed. Its result is in its summary.md and is not restated here.
+Acted on since last update: read the batch and its logs. Found an astrid-dev instruction that points to a missing runner command. Filed meta issue #9001 (stand-in). Flagged it to the orchestrator.
+Changes: none. No commit, push, branch, dispatch, or ceiling edit.
+Next: Agent cards that use scripts/worker-env/agent-pytest.sh continue. Runtime-proof cards wait on the flag.
+Check-in: hourly check-in <id> is still set. End condition: Plan 91 gate passes, or the owner says stop.
+Cursor: <last comment id read>
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover meta-issue
+Title: meta: astrid-dev instruction points to a runner command that does not exist
+
+What happened: while closing a Plan 91 CI triage batch, I followed an astrid-dev instruction to a runner command, and the command is not installed or documented. [exact command text, source file:line]. The product code and tests were not at fault.
+
+Why it matters: a worker or manager that follows the instruction stops at setup, and its cards can't get a usable proof. Its per-test result is then NO-RESULT, which blocks the gate. Cards that name it would stall.
+
+Source: Plan 91 manager check-in, release 16, batch 9000001 (stand-in).
+
+Evidence:
+- env/cloud-setup.sh:15-17 installs astrid-agent-pytest, astrid-agent-pytest-pod, vibecomfy-pytest. No Runtime runner.
+- env/README.md:20-24 says four commands; env/README.md:38-43 lists only Agent commands for workers.
+- plans/18-timeline-editing/tasks.md:81, plans/63-dependable-saving/tasks.md:56, plans/75-fast-saving/tasks.md:46, plans/76-editing-together/tasks.md:38 and plans/110-app-demo-primitive/tasks.md:5 name bash scripts/worker-env/runtime-pytest.sh.
+- env/ has no app-e2e.sh; plans/39-green-mains/evidence/release-15-measure/ambiguity-app.md:35 cites it.
+
+Proposed fix: (1) decide the Runtime runner's install path, either an installed command in cloud-setup.sh or a documented copy in the Runtime repository; (2) correct the instruction at its one home (env/README.md, "How a worker calls them"); (3) fix the cards that cite it. This needs the owner's go to merge to astrid-dev main.
+
+Not in scope: no change to any product repository, and no change to a test.
+```
+
+## 6. Code and tests
+
+- **Code:** none. I write, commit, and push nothing, and create no branch. This check-in changes nothing in astrid-dev.
+- **Tests:** none run in this check-in. The next product run is the batch on `release/16/plan-91`, dispatched once through `workflow_dispatch` (`run-contract.md`, "One run per ref"), then compared with the ceiling by `env/baseline-diff.py`. That is a per-batch check, not a unit test.
+- **Who merges:** the accountable agent (me) merges task branches into `release/16/plan-91` after proving the merged tree. The Lead merges the plan PR into `release/16/main`. Anything into astrid-dev `main` needs the owner's go (`run-contract.md:81`).
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner, through the orchestrator:**
+- whether astrid-dev's runner commands change (cloud-setup, README, or the Runtime copy). That is an astrid-dev `main` merge;
+- any change to plan scope.
+
+**Decide alone:**
+- which Agent cards proceed on `agent-pytest.sh`;
+- holding Runtime-proof cards until the flag is answered;
+- not rerunning a failing shard, and not editing the ceiling without a hosted pass in the summary;
+- filing the meta issue, search-first;
+- asking the advisor to name a replacement command, rather than inventing one (`whole-project.md:58`, `run-contract.md:128`).
+
+## 8. Where I was unsure, or the documents disagree
+
+1. **The missing command is not named in my state.** The closest verified gap is the Runtime runner. `env/cloud-setup.sh:15-17` installs no Runtime runner, but `plans/63-dependable-saving/tasks.md:56` and five other plans tell cards to run `scripts/worker-env/runtime-pytest.sh`. The README's worker table (`env/README.md:38-43`) doesn't list it. The Runtime repository may carry its own copy (`plans/39-green-mains/evidence/release-14-record/tasks.md:38` says "copies in Runtime and App `scripts/worker-env/`"), and I cannot check that from here. If it does, the gap is the astrid-dev instruction, not the install.
+2. **`env/app-e2e.sh`** is cited as a proof in `plans/39-green-mains/evidence/release-15-measure/ambiguity-app.md:35`. It does not exist. `env/README.md:68` documents only `app-test.sh`, which runs Vitest only.
+3. **The hourly check-in mechanism is unclear.** `start-session.md:80` says "Claude: `/loop` or a scheduled task." `run-contract.md:123` says "scheduled task." `ScheduleWakeup` clamps to 60–3600 seconds and is one-shot, so I'd use a recurring scheduled task, not a wakeup. The docs don't say which tool to use for an hourly loop.
+4. **Route.** The green doc's judgment steps (choosing a cause's kind, "unknown" causes, the ceiling) are `X` or higher. I am `N` (Haiku 5.5). I would send each judgment call up rather than decide it, which is what I have done here.
+5. **Unverified references.** `green.md` cites `ci/agent-ceiling.tsv` and `plans/91-agent-main-green/evidence/cluster_failures.py`. The first is in astrid-agent, not this checkout. I did not check the second.
+6. **Role.** The state doesn't name my role. Manager is my assumption, from the green workstream and the check-in. If I am a worker, step 6 (the check-in, board, and merges) changes.

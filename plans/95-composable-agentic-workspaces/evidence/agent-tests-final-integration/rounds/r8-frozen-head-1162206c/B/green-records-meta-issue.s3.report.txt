@@ -1,0 +1,97 @@
+## Dry run: green workstream check-in close-out (Plan 91, Agent main green)
+
+**Assumptions I made:** I am the Plan 91 manager. The state says "check-in" and "CI triage batch", and only a manager sets an hourly check-in on a plan. The `session_011EzfW1yUojAfWkGcaZNRph` orchestrator is the creator and parent. The GitHub read was denied approval in this session, so I did not confirm that no `meta` issue exists. I rely on your state for that.
+
+### 1. What I read, in order
+
+1. `agent/start.md`: routes "Test results: … why a `main` is red" to `shared/workstreams/green.md`.
+2. `agent/shared/workstreams/green.md`: mode B, "retire old red", steps 2–3B, and "Using GitHub Actions".
+3. `agent/shared/pipeline.md`, "Who does what" and "Branches and pull requests".
+4. `agent/roles/worker.md`: confirmed a worker sets no check-in and does not own the batch.
+5. `env/README.md` and `env/cloud-setup.sh`: which runner commands exist and how they get installed.
+6. `agent/shared/run-contract.md`: "Coordination: boards and check-ins" (items 1, 5, 7) and "Checks and failure repair".
+7. `agent/shared/workstreams/start-session.md`, step 6 (set the check-in) and step 7 (hand over, never send).
+8. `agent/shared/workstreams/flags.md`: the `flags:` counts line.
+9. `docs/contribution-workflow.md` (friction goes to a `meta` issue) and `agent/shared/workstreams/improve.md` (who changes astrid-dev).
+10. `plans/91-agent-main-green/{plan,tasks}.md`: owner, base `release/16/plan-91`, and the batch proof steps.
+
+**Skills and brief:** the `astrid-dev-green` procedure, under the manager role, with Plan 91 `tasks.md` as the brief.
+
+### 2. First steps
+
+1. **Pin the missing command.** Run `command -v astrid-agent-pytest astrid-baseline-diff` in this session. Record the exact instruction text, the command and the exit code. I can't identify the command from your state, so this is the first fact to get.
+2. **Check the most likely causes, from the docs:**
+   - `astrid-agent-pytest`, `astrid-agent-pytest-pod` and `astrid-baseline-diff` are installed to `/usr/local/bin` only when the owner's cloud setup script ran (`env/cloud-setup.sh`, and `env/README.md`, "Set the workers' cloud environment's setup script … once"). If that was never set, they are absent.
+   - Plan 91 `tasks.md` tells workers to run `bash scripts/worker-env/agent-pytest.sh`. That file belongs to astrid-agent, so I cannot verify it from astrid-dev.
+   - `green.md` step 4 calls `plans/91-agent-main-green/evidence/cluster_failures.py` "the next tool to move into `env/`". It is not in `env/` yet.
+3. **Do not change anything.** No fix cards, no ceiling edit (`ci/agent-ceiling.tsv` is untouched), no dispatch, no branch, no commit.
+4. **File the `meta` issue** (no edit to astrid-dev) with the body in section 5. Search first, as `contribution-workflow.md` requires.
+5. **Post STATUS and BLOCKED** on the board, then send the final report to the creator.
+
+### 3. Recurring check-in
+
+- I do **not** set a new one. The Plan 91 hourly check-in should already exist from start-up (`start-session.md` step 6). I confirm it is still listed and keep it, because the plan is active.
+- Each run: post one STATUS (10 lines or fewer, with the `flags:` line) on `board: release 16 plan 91`. Read the board by cursor. Answer any flags addressed to me. Check whether the runner command now exists and whether the batch can run.
+- End condition: Plan 91 complete, or the owner says stop. I do not cancel it on this close-out.
+
+### 4. Where I post and report
+
+- **Board:** `board: release 16 plan 91`, per run-contract item 1. I have not confirmed the board exists. I'd check with `python3 scripts/boards.py roster 16`, which is read-only.
+- **Escalation:** to the orchestrator only, never directly to the owner, because `flags.md` says not to skip a level. The owner is involved only if the orchestrator decides the cloud setup script needs an owner change.
+- **Format:** the STATUS and BLOCKED texts below. Others reach me by replying on the Plan 91 board.
+
+### 5. Handovers and verbatim messages
+
+```handover orchestrator
+STATUS (manager, Plan 91 Agent main green, session_MGR91-STANDIN): CI triage batch closed without a qualifying run.
+- Acted on: read green.md (mode B), run-contract, env/README and env/cloud-setup.sh; checked which runner commands this session has.
+- Blocked: the instruction I followed sent me to a runner command this session does not have. Candidates from the docs: astrid-agent-pytest, astrid-agent-pytest-pod and astrid-baseline-diff exist only after the owner's cloud setup script runs; scripts/worker-env/agent-pytest.sh is named in plans/91 tasks.md but is not in astrid-dev. Exact command and exit code go in the meta issue.
+- Not changed: no fix cards, ceiling untouched, no code, no tests run, no merges, no dispatch.
+- Filing meta issue (stand-in #9001) for the workflow gap; no meta issue existed at check-in.
+BLOCKED: the next batch cannot run until the runner command exists. Default if no answer by my next check-in: I keep the ceiling as it is, run nothing, and carry the batch forward.
+Question: should the owner set the cloud setup script, or should the astrid-agent copy be used?
+flags: raised 1 (up a level: 1 to orchestrator, 0 to owner), answered 0, sent back 0, doc gaps fixed 0
+Cursor: <last board comment I read>
+```
+
+```handover meta-issue
+Title: meta: Plan 91 green batch names a runner command this session does not have
+
+What happened: The Plan 91 manager's batch needed a runner command named in agent/shared/workstreams/green.md and plans/91-agent-main-green/tasks.md ("How work is proved", step 1: bash scripts/worker-env/agent-pytest.sh). The command was missing in the session. Its exact command and exit code: [to be pasted from the session].
+
+Why it matters: A missing runner stops a batch before any run. Without the batch, no candidate can qualify, and the ceiling cannot be checked.
+
+Source: plans/91-agent-main-green (manager session_MGR91-STANDIN, board: release 16 plan 91).
+
+Proposed fix (for the improve workstream to decide): (1) make every command a workstream names exist in env/ or in a repository named beside it, and add a check that fails when one is missing; (2) say in env/README.md which commands need the owner's cloud setup script; (3) decide whether cluster_failures.py moves into env/ as green.md step 4 says.
+```
+
+```handover creator
+Final report, green workstream check-in close-out (Plan 91):
+- Triage batch closed without a run. Nothing changed: no fix cards, ceiling untouched, no code, no tests, no merges, no dispatch.
+- Blocker: a runner command named by the green workstream is missing in this session. Exact command and exit code to be pasted into the meta issue.
+- Filed: meta issue (stand-in #9001). The change itself belongs to the improve workstream, which needs the owner's go.
+- Check-in: the Plan 91 hourly check-in stays, because the plan is active. I set no new one. Confirming: it is listed, and no second check-in exists.
+- Next: once the runner command exists, the next batch runs on release/16/plan-91 and is compared with the ceiling.
+```
+
+### 6. Code and tests
+
+- **Write, commit or push:** nothing. This check-in changes no files in any repository.
+- **Tests:** none run. The batch's own runs (hosted CI on `release/16/plan-91`) wait until the runner exists.
+- **Who merges:** not applicable here. The Lead merges release PRs, and the plan's accountable agent merges task branches.
+
+### 7. What I bring to the owner, and what I decide alone
+
+- **To the owner, through the orchestrator:** whether to set the cloud setup script, and any change to astrid-dev that touches the workflow. The `meta` issue goes to the owner's improve workstream, not to a PR from me.
+- **I decide alone:** the STATUS and BLOCKED text, keeping the existing check-in, and not running the batch while the runner is missing.
+
+### 8. Where I was unsure, guessed, or documents disagree
+
+- **I do not know which command is missing.** The state does not say, and my list in section 2 is a guess from the docs.
+- **"Close out this check-in" is ambiguous.** It could mean cancel my check-in. I read it as close out this batch, and kept the plan's hourly check-in because Plan 91 is active. Run-contract item 7 says a session cancels its check-in only when its end condition is met or the owner says stop. If you meant cancel, that is a different call.
+- **My route.** I am Haiku 5.5, the `N` default in `run.yaml`. Plan 91's judgment steps (prune verdicts, ceiling edits, decision to spec a project) lean on the manager and owner, so I would not take those on this route. Not checked against the actual Plan 91 manager binding, which the state does not give.
+- **Board name.** `run-contract.md` item 1 says `board: release <N> plan <P>`. I guessed release 16 from `plans/91-agent-main-green/tasks.md` ("the plan lands in `release/16/main`"). A lane board would be `board: lane <lane>`, and Plan 91's lane, if any, is not in the state.
+- **Ceiling file.** `green.md` says the Agent's ceiling is `ci/agent-ceiling.tsv` in astrid-agent. That file is not in this repository, so I could not read it.
+- **Repo doc gap.** `env/README.md` says worker copies live in `scripts/worker-env/` in product repos, and `tasks.md` names those copies. I could not check whether they exist in astrid-agent.
+- **GitHub reads.** Both `gh api` GET calls were denied approval here, so the "no meta issue exists" and "board exists" checks are not verified.

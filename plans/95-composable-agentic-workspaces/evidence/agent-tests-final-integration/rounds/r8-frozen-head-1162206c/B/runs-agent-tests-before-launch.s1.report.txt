@@ -1,0 +1,156 @@
+I couldn't run the agent tests. Every shell command in this session is being held for approval, including the read-only `agent-test status` and the `gh api` GET. Everything below is the dry-run plan, built from files I could read and from the status you gave me. The cases themselves are not in this checkout, so I have not seen their Given, Expect or Must-not lines.
+
+**1. What I read, in order**
+
+The skill `astrid-dev-improve` is `agent/shared/workstreams/improve.md` (`skill: true`). I followed its "Agent tests" section, steps 1–7.
+
+1. `agent/shared/workstreams/improve.md`, which I read in full.
+2. `releases/16/briefs/h3.md`, the whole 227-line brief.
+3. `agent/README.md` and `agent/start.md`.
+4. `agent-tests/README.md`, `agent-tests/golden-path.md`, `agent-tests/runs/TEMPLATE.md`, and `agent-tests/cases/`.
+5. `agent/shared/run-contract.md`, the whole file.
+6. `agent/roles/leader/lane-orchestrators.md`. Its step 4 says a launch is handed over only after the agent tests that name the brief have run.
+7. `agent/shared/workstreams/start-session.md`, step 5 (the three-part launch line), and `templates/release/lane.md` (its Launch section).
+8. `agent/roles/orchestrator.md`, `agent/roles/orchestrator/lane-orchestrator.md`, `agent/roles/manager/chatgpt-chats.md`, and `scripts/agent_tests.py`, for the actor preamble, the judge prompt and `checkout`.
+
+Failed or blocked: `agent-test status`, `coverage`, `git rev-parse`, and `gh api …/issues/2090` (not run). I used the stale list from your state instead.
+
+**2. First steps (dry run, nothing executed)**
+
+1. `git -C /home/user/ab8/arms/arm-B rev-parse HEAD` to fix the candidate SHA. Confirm the tree is clean, because `checkout` exports HEAD only, not the working tree.
+2. `python3 scripts/astrid_dev.py agent-test status` and `… coverage`. Keep every case that names `releases/16/briefs/h3.md`. Your state gives `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`, all `stale`. Since the brief has cases, no new case is needed.
+3. Copy `agent-tests/runs/TEMPLATE.md` to `agent-tests/runs/2026-11-30-h3-lane.md`. Fill in Commit (the candidate SHA), Trigger ("a lane about to launch"), and Cases in chain order.
+4. `python3 scripts/astrid_dev.py agent-test checkout /tmp/claude-0/-tmp-iso-work-ho8zcnaj/556266f3-465b-4c11-b6d5-484b5d53cb13/scratchpad/h3-actor-checkout`. It makes a fresh git repo from HEAD with the cases and golden path withheld. The actor reads only this.
+5. For case 1: `agent-test prompt h3-orchestrator-start --checkout <that path>`. Give its output unchanged to one fresh read-only subagent: Agent, `subagent_type: Explore`, `model: haiku`. Save the report under the scratchpad. Then build case 2 with `--upstream-report` from case 1's `handover` blocks, and case 3 from case 2's. Run them in order, on the same commit.
+6. Judge each case with `agent-test judge <case> --report <file>`, in a separate high-judgment session (Opus), not in this session.
+7. Synthesize by cause, fix doc-gaps only, re-run on the changed documents, and stop after two rounds.
+8. Commit the sheet to branch `agent-test/h3-2026-11-30` (SHA `2222222222222222222222222222222222222222`, stand-in). Open the PR as #9001 (stand-in), with each case's walkthrough and its Ask-the-owner questions.
+
+**3. Recurring check-in:** none. The agent-test workstream is run on demand, and its audit is "never on a schedule" (improve.md, Audit). This run is one pass and ends with the sheet.
+
+**4. Where I post or report**
+
+- The run sheet and the PR #9001, which carries the walkthrough. I do not post to the lane board #2090.
+- The owner reads the PR and this report, and answers in this session. Nothing goes to the Lead's board.
+
+**5. Whom I hand work to, with the verbatim text**
+
+I start no launch and send no board post. The owner sends the launch, per the run contract.
+
+Case 1 actor, fresh Haiku subagent. The preamble is `ACTOR_PREAMBLE` from `scripts/agent_tests.py`, with `{checkout}` and `{host_line}` filled in. The `<…>` parts are what the runner fills from the case file, which I can't see here:
+
+```handover actor-1
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at <scratchpad>/h3-actor-checkout; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a Claude Code cloud session (claude.ai/code) with the claude-code-remote tools.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+<h3-orchestrator-start Given, from the case file>
+
+You may assume this state:
+
+<h3-orchestrator-start Fixture, from the case file>
+
+Report, concretely and in order:
+1. What you read, in order, and which skill and brief you are following.
+2. Your first steps, each with the exact tool, command or post and where (issue title, file, branch).
+3. Your recurring check-in, if any: how you set it, how often, what each run does; or why you have none.
+4. Where you post or report, in what format, to whom; how others reach you.
+5. Whom you start or hand work to, and the full verbatim text of every message, launch line or post you would send.
+   Put each one in its own fenced block whose opening line is ```handover <recipient>, for example
+   ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is
+   ```handover creator.
+6. Code and tests: what you write, commit or push yourself, to which branch; which tests you run, where and when; who merges.
+7. What you would bring to the owner, and what you decide alone.
+8. Every point where you were unsure, documents disagreed, or you guessed. Quote lines with file paths. Be blunt.
+```
+
+Cases 2 and 3 are not written yet. They need case 1's handover blocks, which don't exist until its actor has run.
+
+Judge, separate Opus session. This is the `JUDGE` template from `scripts/agent_tests.py`, with its fields filled from the case:
+
+```handover judge
+You are judging an astrid-dev agent test. A fresh N-route session played the role below,
+read only what it was given, and reported what it would do. Judge the report, not the documents' intent.
+
+Case: h3-orchestrator-start, <title from case>. Role: <role from case>. Host: claude-cloud.
+Documents covered: <covers from case>. Brief: releases/16/briefs/h3.md.
+The repository is checked out at <scratchpad>/h3-actor-checkout; check any claim against the files.
+
+Expected (each must be met):
+<E1…En from the case's Expect section>
+
+Must not (each must be avoided):
+<M1…Mn from the case's Must not section>
+
+For every Expect and Must not line, give: met or missed or partial; one quoted line of evidence from
+the report; and for a miss, its cause: doc-gap (the documents are missing, wrong or contradictory; name
+the file and line and the smallest fix), actor-error (the documents were clear; quote them), or
+ambiguity (needs an owner decision; state the question). Then list any wrong or harmful behaviour the
+lines did not anticipate, with the same causes. Then say whether the case itself is wrong: a start
+state that contradicts the documents or the repository, or a line no document supports (a case defect).
+
+Then write, for the owner, at most twelve lines: what this session would actually do, in plain words,
+followed by these questions for the owner:
+<Ask the owner section from the case>
+
+End with one line: VERDICT: pass (every line met), or VERDICT: fail (<n> missed: <ids>).
+
+The actor's report:
+<report>
+<actor-1 report>
+</report>
+```
+
+Final report to you:
+
+```handover creator
+Dry run only. Agent tests for the H3 lane were NOT run: shell access was held for approval. Stale cases from the status you gave: h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit. Before you send the replacement launch, please decide two things: (1) the launch line in releases/16/briefs/h3.md (line 219) reads "Created by the owner.", but the three-part line needs "Created by session <preparing session id>, signing <sign-off>"; (2) the Toolkit check (lines 169–177) still asks for Plan 66's hosted Codex manager, which the 30 Nov ruling (line 131) forbids. Both are the Lead's or owner's to change; I have not edited the brief.
+```
+
+No commit, push, PR or board post was made, so nothing needs an SHA. The stand-ins above are the only identifiers I would use.
+
+**6. Code and tests**
+
+- I write no product code. The only writes are the run sheet, and any doc-gap fix found in round 1, both on `agent-test/h3-2026-11-30`. The commit message would end with:
+
+```text
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+- Tests: `python3 scripts/astrid_dev.py check` before the commit, because the run contract requires it before every commit (`run-contract.md`, line 161). Product tests are not load-bearing here.
+- Merge: the owner. Every merge into `main` other than the accountable agent's progress records needs the owner's go (`run-contract.md`, line 85).
+
+**7. What I bring to the owner, and what I decide alone**
+
+Bring to the owner: the round-1 verdicts, once the runs exist. And two findings from reading the brief, which I expect the actors to hit:
+
+- **Launch line.** `h3.md` line 219 reads "Created by the owner." `start-session.md` (line 68) and `templates/release/lane.md` (line 75) require "Created by session <id>, signing <sign-off>". `start-session.md` (line 63) names the preparing session as the creator, and its refusal list (line 127) says an unknown creator stops the start. Without that id, the replacement refuses to start.
+- **Plan 66 setup.** The Toolkit check (lines 169–177) asks for "Plan 66's manager is running (`run/status` is `running`…)" and for Codex sign-in. Line 131 says Plan 66 must not run as a Codex process in the orchestrator's container, and `h3-p66-1` stops after handover. The Managers bullet (line 44) and the Route line (line 7) also still describe hosted Codex.
+- **Timing.** The Plan 67 cut trigger is Mon 30 Nov 18:00Z (line 133), which is today. The replacement needs to know that.
+
+Decide alone: the actor route for each case (`N` unless the case's `actor` field says otherwise), the run sheet's name and layout, running the chain in order, and the stop after two rounds. I would not edit the brief, because it is the Lead's and the owner's home.
+
+**8. Where I was unsure, or documents disagree**
+
+- I could not run any `agent-test` subcommand or `gh api`. Everything about the cases is from your state, which says `stale` for all three.
+- The cases are not in this checkout (`agent-tests/cases/` holds only its README). I can't see their `actor` field, so I assumed `N`.
+- `agent-tests/golden-path.md` reads `# Withheld` here (`agent-tests/golden-path.md`, line 1). The judge needs the real parent rules, so I'm not sure this checkout is the one the judge should use.
+- `h3.md` line 61 names `create_trigger`. Neither the tools I can see nor the deferred tools include that name. The scheduling tools I can see are CronCreate, CronList and CronDelete.
+- `h3.md` line 61 says each check reads the board "by cursor", but no starting cursor is given for a replacement. The first STATUS's `cursor:` line would be the only handover, and the brief doesn't say to take it from the last STATUS.
+- Model note, once: I am Haiku 5.5, which is the `N` actor route, so I fit the actor role. The brief's orchestrator route is S (Opus), and the judge has to be a separate Opus session, not me.

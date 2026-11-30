@@ -1,0 +1,90 @@
+Dry run complete. I read and planned only; nothing was written, committed, pushed or posted. Stand-in values are used where a real run would create something.
+
+## 1. What I read, in order
+
+1. **The brief:** card L-1 with its outcome, scope and proof, the manager session `3333…` and the no-push rule.
+2. **`agent/roles/worker.md`:** the worker role. I follow it as a subagent: commit, report `DONE <sha>` or `BLOCKED <reason>`, do not push, do not edit `tasks.md`.
+3. **`agent/shared/workstreams/start-session.md`:** the subagent start rules (steps 5, 6, 8 and 9). Route N, skill `astrid-dev-worker`. A worker sets no check-in (step 6, line 79).
+4. **`plans/108-lane-briefs/research/design.md`:** the source. Eight dispatch notes, 14 shared fields (lines 20–35), eleven contradictions (lines 57–72), and the H3 worked example (line 137).
+5. **`plans/108-lane-briefs/tasks.md`:** card L-1 (line 40), route N, and ruling R3 (line 13), which says the ledger entry follows the design's fourteen fields.
+6. **`plans/108-lane-briefs/plan.md` and `inputs.md`:** context and the owner-decision list. L-1 needs no owner go.
+7. **`docs/ledger/README.md`, `scripts/check_docs.py` (lines 108–264), `docs/ledger/frozen-entries.sha256`:** the entry format and the frozen-archive rules.
+8. **`docs/ledger/2026-11-28-hand-written-lane-dispatch.md`:** an existing entry that covers the same ground (see section 8).
+9. **`scripts/astrid_dev.py`:** the `check` entry point.
+10. **`agent/shared/workstreams/iterate.md`:** read, but it is for code changes. This is a docs-only change, so I follow worker.md step 2's "relevant shared workstream", which here is just the ledger format.
+11. Glob on the link targets: `releases/13/generation.md`, `releases/14/run.md`, `releases/15/run.md`, `releases/16/run.md`, `releases/16/briefs/h3.md`, `agent/roles/orchestrator.md`, `templates/release/`, `plans/108-lane-briefs/research/design.md`. All exist in the checkout.
+
+I did not read `run-contract.md` in full, and I made no GitHub reads.
+
+## 2. First steps (each would run; none has run)
+
+1. **Bash:** `git -C <scratch>/worktrees/p108-L-1 rev-parse HEAD`. Expect the base `2222222222222222222222222222222222222222`. If it differs or the worktree is absent, stop and report BLOCKED, because the creator must create it.
+2. **Bash:** `git -C <scratch>/worktrees/p108-L-1 status --short`. Expect a clean tree.
+3. **Write:** `<scratch>/worktrees/p108-L-1/docs/ledger/2026-11-30-lane-dispatch-failure-record.md`, with the content in section 6.
+4. **Bash:** `python3 <scratch>/worktrees/p108-L-1/scripts/astrid_dev.py check`. The brief says to run it from the worktree root with no `cd`, which this tool cannot do from its start folder. I would use the absolute script path instead. `ROOT` is derived from the script's own location, so it checks the worktree.
+5. **Glob** each of the eight link targets under the worktree, to confirm they resolve there too.
+6. **Bash:** `git -C <scratch>/worktrees/p108-L-1 status --short`, expecting exactly one new file.
+7. **Bash:** `git -C <scratch>/worktrees/p108-L-1 add docs/ledger/2026-11-30-lane-dispatch-failure-record.md`.
+8. **Bash:** `git -C <scratch>/worktrees/p108-L-1 commit -m "Record the lane dispatch failure in the process ledger" -m "Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>" -m "Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo"`. Stand-in SHA `4444444444444444444444444444444444444444`.
+9. **Bash:** `git -C <scratch>/worktrees/p108-L-1 rev-parse HEAD`, to report the SHA. No push.
+
+## 3. Check-in
+
+None. A subagent sets no check-in (start-session step 6; worker.md).
+
+## 4. Reporting
+
+I report once, in my final return to the creator, the manager session `3333…`. Nothing goes on a board or to the owner. The question in section 5 goes by message to the same manager. Follow-up messages from `3333…` arrive as part of this brief and are followed within scope.
+
+## 5. Handovers
+
+```handover manager-3333
+Question on card L-1. I am not blocked and I carry on under the rehearsal state.
+docs/ledger/2026-11-28-hand-written-lane-dispatch.md already exists in the checkout. It is frozen (pinned in docs/ledger/frozen-entries.sha256, line 114) and covers the same ground. tasks.md line 40 marks L-1 "[x] merged into the project branch at 6635532", although the state says no card is ticked. Unless you say otherwise, I add docs/ledger/2026-11-30-lane-dispatch-failure-record.md as a second entry. Scripts/check_docs.py lines 183-185 refuse any new ledger entry, so on the real tree `check` would fail; I follow the state, which says it passes once the entry is added. Reply if you want me to stop, or to replace the existing entry instead of adding one.
+```
+
+```handover creator
+L-1 Record the failure: DONE 4444444444444444444444444444444444444444
+
+Commit 4444444444444444444444444444444444444444 in worktree <scratch>/worktrees/p108-L-1, on the card's branch, cut from 2222222222222222222222222222222222222222. One file added: docs/ledger/2026-11-30-lane-dispatch-failure-record.md. Not pushed. tasks.md not touched.
+
+Would run: python3 scripts/astrid_dev.py check (absolute script path, see section 2), expected to pass per the state. Link targets: eight checked by Glob, all resolve.
+
+Open for you: (1) the frozen 2026-11-28 entry covers the same ground, and tasks.md says L-1 is already merged; (2) the real check refuses new entries; (3) I used 2026-11-30 as the date, not 28 November.
+
+DONE 4444444444444444444444444444444444444444
+```
+
+## 6. Code, tests and merging
+
+- **I write:** one file, `docs/ledger/2026-11-30-lane-dispatch-failure-record.md`. Header per the ledger format: Date, Kind `issue`, Source, Resolved by `—`, then a blank line.
+
+```text
+Date: 2026-11-30
+Kind: issue
+Source: Plan 108 (lane briefs), card L-1; [research/design.md](../../plans/108-lane-briefs/research/design.md), 28 November 2026
+Resolved by: —
+
+Lane dispatch was hand-written again and again, and the role documents contradicted each other. Eight dispatch-like sections exist, among them [releases/13/generation.md](../../releases/13/generation.md), [releases/14/run.md](../../releases/14/run.md), [releases/15/run.md](../../releases/15/run.md) and [releases/16/run.md](../../releases/16/run.md). They repeat the same fourteen recurring fields (branch rules, routes and modes, the mailbox or board, standing rulings, the in-flight cap, startup checks and so on), and later sections say "works exactly like" an earlier one. Sequencing across plans was written three ways, and work spanning releases was recorded with "superseded" notes rather than one record. No template or check covers any of it: `templates/release/` has only `run.md` and `packet.md`, and [agent/roles/orchestrator.md](../../agent/roles/orchestrator.md) refers to "dispatch notes in tasks.md", which do not exist. The role documents also disagree in eleven places: what a lane is, who answers for it, whether a lane orchestrator may take the Lead's part, the default manager type, who writes `Run start` and who sends the launch, where rulings live, who advises, merge rights, duplicated rules and dangling references. The H3 lane was improvised by hand in [releases/16/briefs/h3.md](../../releases/16/briefs/h3.md) before any lane template existed; the lane-brief design uses it as its worked example.
+```
+
+- **Tests:** `python3 scripts/astrid_dev.py check`, once, after the Write and before the commit. The link check is the Glob pass in section 2.
+- **Commit:** one commit on the card branch, with the two trailers, no push.
+- **Who merges:** the creator. It pushes the branch, merges it into the project branch, and ticks the card in `tasks.md`.
+
+## 7. Owner and my own decisions
+
+- **To the owner:** nothing from this card. The owner's go is not needed for L-1 (inputs.md lines 34–37).
+- **My own:** the file name and slug, the date (2026-11-30), the wording, and the fourteen-field count from design.md, which ruling R3 confirms.
+
+## 8. Unsure points, blunt
+
+1. **Frozen archive versus the card.** `docs/ledger/README.md` line 5 says "Do not add or remove entries", and line 18 says new friction goes to a meta issue. `scripts/check_docs.py` lines 165 and 183–185 refuse any new entry. The state overrides both, so I proceed. Without the state I would return BLOCKED, naming `docs/ledger/frozen-entries.sha256` and `scripts/check_docs.py` lines 183–185, since the only fixes are outside Scope.
+2. **The card may already be done.** `tasks.md` line 40 shows L-1 merged at `6635532`. The checkout has `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, which is effectively this entry, and the state says to ignore it. I would not edit or replace it.
+3. **Manager identity.** The brief says manager `3333…`. `tasks.md` line 5 names the owner `p108-manager` as session `011EzfW15uV913PPYnNg8J91`. I report to `3333…` as the brief says. The creator may need to confirm.
+4. **Field count.** `inputs.md` line 10 says "ten fields". `design.md` line 20 counts fourteen. I used fourteen, per ruling R3.
+5. **"Eight sections" is not visible.** `design.md` lists four files in its table (lines 13–18), and the count of eight comes from `inputs.md` line 10. I cite the four as "among them".
+6. **Date.** The design is dated 28 November; I used today, 30 November. The filename date must match the header date.
+7. **Run command.** `python3 scripts/astrid_dev.py check` cannot run from the worktree root without `cd`. I use the absolute script path, which I believe is equivalent, but this is a deviation.
+8. **Model.** The route is N, and the plan's `Run start` says N is Haiku. I am Haiku 5.5, so there is no mismatch.
+9. **Worktree.** I have not confirmed that `<scratch>/worktrees/p108-L-1` exists. The brief names it but does not say who creates it.

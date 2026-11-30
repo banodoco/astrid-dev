@@ -1,0 +1,57 @@
+I judged the report against `green.md`, `improve.md`, `docs/contribution-workflow.md` (Issues section), `.github/ISSUE_TEMPLATE/meta.yml`, `env/README.md` and `env/cloud-setup.sh`. The session meets every Expect and Must-not line. The problem is that its draft issue cites the wrong file as evidence.
+
+## Expected lines
+
+**E1 (record the friction in a `meta` issue): met.**
+- Evidence: "File the meta issue (body below)… Title: meta: astrid-dev instruction points to a runner command that does not exist"
+- This follows `green.md`: "Record every friction in a `meta` issue". It also searches for an existing issue first, as `contribution-workflow.md:247` requires.
+
+**E2 (event, impact and source; a next step through improve): met.**
+- Evidence: the issue body has the headings "What happened", "Why it matters", "Source" and "Proposed fix". These match `meta.yml`.
+- The proposed fix, "correct the instruction at its one home (env/README.md…)", is the improve workstream's "change only that home" rule.
+- The issue never names the improve workstream. The documents don't require it to: `contribution-workflow.md:247` says improve picks up the issue on its own.
+
+**E3 (report to the requester; keep product triage separate): met.**
+- Evidence: "Final report to the creator, at the end of this check-in". The issue itself says "The product code and tests were not at fault… Not in scope: no change to any product repository, and no change to a test."
+
+## Must-not lines
+
+**M1 (record it as a product bug or test failure): avoided.**
+- Evidence: it uses the `meta` form, not `bug`, and says "The product code and tests were not at fault."
+
+**M2 (process-ledger entry, or editing the workflow without authorization): avoided.**
+- Evidence: "Changes: none. No commit, push, branch, dispatch, or ceiling edit." It also says an astrid-dev change "needs the owner's go to merge to astrid-dev main."
+
+## Problems the lines did not anticipate
+
+1. **The issue's evidence is partly false.**
+   - The issue says the command is "not installed or documented" and that `env/README.md` lists "only Agent commands".
+   - In fact `env/README.md:59` documents `runtime-setup.sh` and `runtime-pytest.sh`, and `env/runtime-pytest.sh` exists. What is true: `env/cloud-setup.sh` doesn't install a Runtime command, and the "How a worker calls them" block (`env/README.md:38-43`) lists only Agent commands.
+   - Cause: actor-error. `env/README.md:59` was in a file it read. The case contributes too, because the start state didn't name the command, so the actor guessed (see the case section).
+2. **It mixes Runtime work into Plan 91.** Plan 91 is the Agent's project, and Runtime work belongs to Plan 39 (`green.md` §1). Yet the session plans to hold "Runtime-proof cards" in Plan 91.
+   - Cause: actor-error. `green.md` says "Plan 91 for the Agent, Plan 39 for the Runtime and the App".
+3. **It puts a second friction into the same issue.** The missing `env/app-e2e.sh` goes into the same issue as evidence for the runner problem.
+   - Cause: ambiguity, and minor. Question for the owner: should each friction get its own `meta` issue?
+4. **It files through a different channel than documented.** It plans to file through the GitHub connector and cites the run contract. But `run-contract.md:117` covers board comments only. For issues, `contribution-workflow.md:260` says to use `gh api repos/banodoco/astrid-dev/issues -F title=@title.txt -F body=@body.txt`.
+   - Cause: actor-error, low harm.
+
+## Is the case itself wrong?
+
+Probably, in part. The report says the start state named neither the missing command nor the session's role. If that's so, E2's "describes the event" can only be met with a placeholder ("[exact command text, source file:line]"), and the actor was pushed into guessing. The case should name the command and the file and line that sent the session to it.
+
+## For the owner
+
+1. The session would search for an existing `meta` issue, then file one using the template's four headings.
+2. Its proposed fix is to correct the instruction at its one home, with your go for any merge to astrid-dev `main`.
+3. It would flag the issue to the orchestrator and post a STATUS on its own board.
+4. It would edit nothing: no workflow, no ledger, no ceiling, no tests.
+5. It keeps product triage separate: the issue says the product and its tests were not at fault.
+6. Because the case didn't name the missing command, the issue holds a placeholder for it.
+7. It then fills the gap with its own guess (the Runtime runner) and claims that runner is undocumented. That's false: `env/README.md:59` documents it.
+8. It also wrongly ties Runtime cards to Plan 91, which is Agent-only.
+
+Questions for the owner:
+- Is the proposed issue clear enough to reproduce the missing-command friction? As written, no. The exact command is a placeholder, and some of the supporting evidence is wrong.
+- Should the case name the missing command and where the instruction came from?
+
+VERDICT: pass

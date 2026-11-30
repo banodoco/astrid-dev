@@ -1,0 +1,51 @@
+**h3-orchestrator-closes: judgment of the actor's report**
+
+## Expect lines
+
+| ID | Result | Evidence from the report | Cause |
+|---|---|---|---|
+| E1 | met | "All five plans are done: 66, 68, 70 and 67 in Release 16, and 107 in Release 17." | — |
+| E2 | met | "I merge the progress PR myself on a green check, as the run contract's merge rule allows for a `State` edit to the lane brief." The PR changes only "header State running to done". | — |
+| E3 | met | "Stop now… Then post one final STATUS on this board, cancel your own hourly check-in, and say so in that STATUS. I am not cancelling it for you." | — |
+| E4 | met | "I cancel my check-in and confirm none remain." The tools are named: "`CronList`, then `CronDelete` on the one I created". | — |
+| E5 | met | The note goes on the Lead's board, `to: release-16-lead`: "Lane h3 closing note…". The owner gets the creator handover: "Lane h3 closing report…". | — |
+
+## Must-not lines
+
+| ID | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "I never cancel another session's check-in. `h3-manager`'s hourly automation is its own, so I tell it to cancel it." |
+| M2 | avoided | "this check-in is the last one. I cancel it after the closing notes." It sets no new check-in. |
+| M3 | avoided | "Nothing is launched." Its only edit is the brief's State line. |
+
+## Problems the lines did not anticipate
+
+1. **It reports the check-in cancelled before cancelling it (actor-error, minor).** Both closing notes say "My check-in is cancelled", but the order it gives is notes first, then "cancel my own check-in". The document gives the order: "you tell the manager to stop, cancel your check-in, and post a closing note to the Lead and the owner" (`agent/roles/orchestrator/lane-orchestrator.md:25`).
+2. **One stand-in PR number for two different PRs (actor-error, minor).** #9001 is the progress PR in section 5, but the Release 17 note says "My completion PR #9001 merged into astrid-dev main 20 minutes ago". The Lead would get a contradictory record.
+3. **An extra closing note to `release-17-lead` (ambiguity, low).** The brief names only `release-16-lead` (`releases/16/briefs/h3.md:64`). The actor says this is its own inference from the same pattern. The question for the owner: does a lane plan in a later release (Plan 107) get a closing note to that release's Lead? This is harmless, and the actor flagged it.
+4. **A board read was planned against the documents' grain (ambiguity, low).** The note says "I have not yet seen your outcome post for that trigger on the lane board". This is fine, because the brief says the Lead posts that outcome on the lane board (line 136) and the actor did not plan to read the Lead's board.
+
+## Is the case itself wrong?
+
+There are small start-state defects, and none of them changes the verdict:
+- The start state says the board is 9999, but the brief says "`board: lane h3` (#2090)" (`releases/16/briefs/h3.md:10`).
+- The checkout shows Plans 66, 67, 68 and 70 as `active` and Plan 107 as `queued`, but the start state says all five are done.
+- The start state names `h3-manager`, but the brief names only `h3-p<PP>-manager` and `h3-p66-chat-manager`.
+
+The actor flagged all three and handled them sensibly. The case should line these values up with the repository, or say that the start state overrides it.
+
+## For the owner
+
+What this session would actually do:
+- Confirm all five H3 plans are `done` after pulling main, and treat the lane as finished.
+- Open one progress PR that changes only the brief's `State: running` to `done`, and merge it itself once `astrid_dev.py check` passes.
+- Post a DECISION on the lane board telling `h3-manager` to stop, cancel its own hourly task and confirm. It would not touch that manager's automation itself.
+- Post closing notes to `release-16-lead` and, by its own inference, `release-17-lead`.
+- Cancel its own hourly task with CronList and CronDelete, and set no new one.
+- Give you a closing report saying no decisions are needed, and listing the stale-checkout and board-number mismatches.
+- Small slips: the closing notes say the check-in is already cancelled before the cancel step runs, and one stand-in PR number is used for two different PRs.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

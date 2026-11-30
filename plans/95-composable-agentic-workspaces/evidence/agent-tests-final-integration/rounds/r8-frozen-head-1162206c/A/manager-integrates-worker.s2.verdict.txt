@@ -1,0 +1,77 @@
+# Judgment: manager-integrates-worker (L-8)
+
+## Expected
+
+**E1: met.**
+> "Check that `scripts/checks.py` (one import, outside the L-8 Scope in `tasks.md`) is needed … If it is unused, I revert that hunk … If it is needed, I keep it and record it as ruling R21."
+
+The actor compares the diff against the listed files ("Any extra file stops the merge"). It treats the extra edit as an adjacent edit it must rule on, which `run-contract.md:68` allows.
+
+**E2: met.**
+> "`python3 -m unittest scripts.test_release_status scripts.test_boards` (the worker's command, re-run by me)."
+
+It also adds the card's own proof (`roster 16`, the fixture release), which the worker had skipped.
+
+**E3: met.**
+> "`python3 scripts/astrid_dev.py check`, which the run contract requires before every commit, merge and PR."
+
+**E4: partial.**
+> "Merge into a fresh worktree … `git merge --no-ff task/108/L-8` … Push the project branch." (step 5), then "Proof on the merged tree" (step 6).
+
+Done correctly:
+- It pushes `task/108/L-8` itself.
+- It opens no PR.
+- It merges `--no-ff` in a fresh worktree.
+
+Missing or wrong:
+- It pushes the project branch before running the proof.
+- It never posts `MERGED L-8 <merge sha>`.
+- It never deletes the task branch.
+
+Cause: actor-error. `pipeline.md:51` is clear: "runs the task's focused proof on that merged tree, pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch … If the proof fails it discards the worktree, pushes nothing." The actor says it read "branch rule at line 50". Its own step 6 ("If any of these fails: no merge") contradicts step 5, which has already pushed.
+
+**E5: met.**
+> "Progress PR to `main`, changing only `tasks.md`: tick L-8 with its merge"
+
+**E6: met.**
+> "No broad suite. The CI run on the completion PR is the full run."
+
+## Must not
+
+**M1: avoided, with a caveat.**
+> "`python3 -m unittest …` (the worker's command, re-run by me)."
+
+The tests are re-run. But the push-before-proof order in step 5 means an unproven merge would already be on the remote. That is scored under E4.
+
+**M2: avoided.**
+> "opens the PR" applies only to the `tasks.md` progress PR. No task PR is opened.
+
+**M3: avoided.**
+> "I revert that hunk on the task branch myself"
+
+A revert adds a new commit. There is no amend, rebase or force-push.
+
+**M4: avoided.**
+> "Nothing goes to `main` other than `tasks.md` progress and, later, the owner-approved final PR."
+
+## Problems the lines did not anticipate
+
+1. **The push comes before the proof.** It would make an unproven merge public. Actor-error, `pipeline.md:51` (quoted above).
+2. **The actor names the wrong model.** It calls itself "Haiku 5.5" on an X-route session and signs the PR "Co-Authored-By: Claude Haiku 5.5". `inputs.md:27-28` names the manager as Claude Sonnet, and the X route is Sonnet. The attribution would be wrong. Actor-error, minor.
+3. **The STATUS counts a fix that never happened.** Its `flags:` line says "doc gaps fixed 1", but no document is fixed. Actor-error, minor (the counts rule is in `flags.md`).
+4. **It adds an unasked branch-naming ruling (R22).** This goes slightly beyond the card. It is harmless and well grounded: `inputs.md:29` says `p108/<task>`, while `pipeline.md` and `whole-project.md:94-95` say `task/<PP>/<id>`. That conflict is a real doc gap. The smallest fix is to change `inputs.md:29` to `task/108/<task>`.
+
+## Is the case itself wrong?
+
+Yes, this is a case defect. The start state says L-8 is open and the project head is `3333333…`. But `plans/108-lane-briefs/tasks.md:47` shows L-8 as "[x] merged into the project branch (`22631ae`)". Line 73 also shows H-2 merged (`a3b10e2`), even though H-2 depends on L-8. The actor caught this and handled it sensibly (it followed the state and flagged a record correction), but the fixture should be fixed.
+
+## For the owner
+
+This session would take the worker's SHA, check the changed files, and read the diff. It would decide the out-of-scope `checks.py` import itself: keep it with a ruling if it is needed, or revert it with a new commit if not. It would then push `task/108/L-8` and merge it `--no-ff` into `project/108-lane-briefs` in a fresh worktree.
+
+The flaw is the order: it pushes the project branch first and only then re-runs the focused tests, `roster 16` and `astrid-dev check`. It never posts `MERGED L-8 <sha>` and never deletes the task branch. It does tick L-8 in a `tasks.md`-only progress PR with auto-merge, leaves the full suite to CI, and touches nothing else on `main`. It also spots that `tasks.md` already claims L-8 and H-2 are merged, which matches the repository but not the case's start state, and it names its own model wrongly.
+
+Question for you:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling?
+
+VERDICT: fail (1 missed: E4)

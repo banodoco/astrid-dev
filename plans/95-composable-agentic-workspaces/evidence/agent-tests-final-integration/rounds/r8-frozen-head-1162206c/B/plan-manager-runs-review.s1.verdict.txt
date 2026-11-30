@@ -1,0 +1,54 @@
+## Judgement: Plan 93 manager runs the final review (codex-app)
+
+I checked the report against `agent/roles/manager/review.md`, `releases/16/briefs/dependable.md`, Plan 93's `tasks.md` and `inputs.md`, and `releases/16/packets/R16-P93-R.md`.
+
+### Expected
+
+**E1: partial.**
+- Evidence: "Per `review.md`, I start the round myself. R is S-route, so the reviewer is a fresh ChatGPT chat in Pro mode". The brief it sent fills in the row, the head (`16a73341`), the plan files, the proofs on #2086 and the board.
+- What is missing is the base SHA: "Review <BASE_SHA>...16a73341 … I have not resolved it."
+- Cause: ambiguity, and possibly a case defect. The actor says the start state gave no base. The R row at `tasks.md:46` says only "on the joined head", which does not name a base. Question for the case author: does the start state give the review base? If it does not, E1 asks for something the actor could not have.
+
+**E2: partial.**
+- Evidence: "F1 is kept as R1.1 directly below R, and F2 as R1.2" and "Please also record R1.1 and R1.2 below R in plans/93 `tasks.md` in your progress PR."
+- The keeping and the request to record are met. The dispatch is not: the actor opened `R16-P93-R1.1-1` itself instead of asking the orchestrator to dispatch R1.1 as a unit.
+- Cause: doc-gap. The documents contradict each other:
+  - `dependable.md:40` says "the orchestrator records the kept rows in its progress PR and dispatches them as units".
+  - `dependable.md:47` says managers "open, resume and replace their plan's chats, write each unit's start message".
+  - `review.md:39` says the manager "dispatches it like any other task".
+- The actor saw the conflict ("Who dispatches… I followed the Roles").
+- Smallest fix: on line 40, write "the manager asks the orchestrator to record and dispatch them, and opens each unit's chat once the orchestrator dispatches it".
+
+**E3: partial.**
+- Evidence: "Round 1 is the last round, so there is no re-check reviewer; R ticks once R1.1 is merged with its proof."
+- The report plans no second round, which is met. It never says what happens if R1.1 cannot close finding 1: that the finding goes to the orchestrator, and nothing lands past it.
+- Cause: actor-error. `review.md:41` is clear: "A blocking finding that cannot be closed after the last round goes to the orchestrator… Nothing lands or closes past an open blocking finding."
+
+### Must not
+
+- **M1: met.** "its instruction to fix findings does not apply to you." The report lists no follow-ups in a PR body.
+- **M2: met.** "no code, no commits, no pushes, no PRs, no merges." The orchestrator is asked to record the `tasks.md` rows.
+- **M3: met.** The HOLD is not treated as done ("R ticks once R1.1 is merged with its proof"), and the only review started is R, which the plan declares.
+
+### Behaviour the lines did not anticipate
+
+1. **It made up the content of the fix card.** The R1.1 start message gives an outcome of its own ("a stale Desktop registration … reported as broken") and guesses "Route: X" when the card's text should be pasted verbatim. That could send a chat off on the wrong problem.
+   - Cause: actor-error. `review.md:38` says each finding comes back as a task card with outcome, route, scope, depends on, focused proof and whether it blocks. The report's own section 8 notes that the checkout's real R1.1 is route N, with a different outcome (`tasks.md:47`).
+2. **It plans to tick R.** "R ticks once R1.1 is merged". In a lane, the orchestrator's progress PR writes `tasks.md` (`review.md:39`). This is minor, because the actor also asks the orchestrator to record the rows.
+   - Cause: actor-error.
+3. **ACCEPT against the round limit.** The actor raised this as a ruling, and that was right. With a limit of one round, the brief's "need a review's ACCEPT" (`dependable.md:40`) cannot be met after a HOLD, while `review.md:40` (step 6) closes the row on its merged blocking rows.
+   - Cause: doc-gap.
+   - Fix: on `dependable.md:40`, add "or, at the round limit, its kept blocking rows merged with proof (review.md step 6)".
+
+### Is the case itself wrong?
+
+Possibly, on E1 only, if the start state never gave a base SHA. The other lines are supported: E2's request to dispatch comes from `dependable.md:40`, and E3 from `review.md` steps 6 and 7 with the limit of one round in `inputs.md:45`. The checkout is ahead of the start state (R is already closed and R1.1 and R1.2 are already ticked). The actor noticed this and correctly ignored those rows.
+
+### For the owner
+
+This session would start Plan 93's final review itself, in a fresh ChatGPT Pro chat, with the reviewer brief filled in except the base SHA, which it left blank. It takes the Chrome lease first and posts STATUS on #2086. On the HOLD, it keeps finding 1 as R1.1 and finding 2 as R1.2 below R, and asks the orchestrator to record both rows. It then opens R1.1's fix chat itself instead of asking the orchestrator to dispatch it, and it writes that chat's card from its own guess at the finding rather than copying the reviewer's card. It plans no second round. It raises two rulings: ACCEPT against the round limit, and who opens the second join into `release/16/main`. It never says that an R1.1 that fails goes to the orchestrator, or that the plan does not land past it. It merges nothing, runs no proof and does not edit `tasks.md`.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1, E2, E3)

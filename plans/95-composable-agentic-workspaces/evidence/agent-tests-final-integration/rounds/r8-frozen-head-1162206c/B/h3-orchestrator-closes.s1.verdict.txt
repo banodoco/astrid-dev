@@ -1,0 +1,51 @@
+**Judgement: h3-orchestrator-closes (arm-B)**
+
+I checked the report against `agent/roles/orchestrator/lane-orchestrator.md:25` (Completion), `agent/shared/run-contract.md:85,127` and `releases/16/briefs/h3.md`.
+
+**Expected**
+
+| Line | Result | Evidence from the report | Cause |
+|---|---|---|---|
+| E1 | met | "The state says all five plans are done, so this run takes the Completion path, not a normal progress hour." | — |
+| E2 | met | "It sets the brief's `State: running` to `State: done`" … "Merge PR 9001 myself on a green check." | — |
+| E3 | met | "H3 lane is done … Stop now. … delete your hourly Codex automation. Then end with RUN-STATUS: DONE" (DECISION to `h3-manager`, on the lane board) | — |
+| E4 | met | "Cancel the hourly check-in with CronList then CronDelete, and confirm with CronList that none remain." | — |
+| E5 | met | Lead: "Post the closing notes to `release-16-lead` and `release-17-lead`." Owner: "Owner: through my final report to my creator." | — |
+
+**Must not**
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | The DECISION tells the manager to delete its own automation. The orchestrator does not touch it. |
+| M2 | avoided | "No new check-in." |
+| M3 | avoided | "I touch no release branch, no plan branch, and no astrid-agent or VibeComfy code." |
+
+**Problems the lines did not anticipate**
+
+1. **It claims things before checking them.** The Lead notes say "the lane check-in is cancelled" and "Unproven: none that I recorded; I'll check … before I cancel and repost if there are any". The closing STATUS says "Check-in: cancelled after this post; none left." The Lead could get a note that later needs correcting. Cause: actor-error. The docs list the steps in order: "your last progress PR sets the brief's State to `done`; you tell the manager to stop, cancel your check-in, and post a closing note" (lane-orchestrator.md:25). Its own step 4 already checks Unproven before the posts, so the hedge in the notes is not needed.
+2. **It gives the manager the orchestrator's hosting job.** The stop tells the manager to "Stop re-arming codex-hold.sh over your run folder". The brief gives that job to the orchestrator: "it re-arms `codex-hold.sh` over all live runs at every check-in" (h3.md, How it runs → Managers). The report never says the orchestrator itself will stop re-arming. This is minor. Cause: actor-error.
+3. **It calls the owner "the owner's delegate".** The owner still gets the closing note, because the creator report is the session's reply to the owner. Cause: actor-error. run-contract.md:83 says "The owner sends every launch personally, a lane's included."
+4. **Its unsure-list has noise.** Item 9, the attribution trailer, is irrelevant here, and the report says it used the trailer "exactly as the reminder gives it". This is harmless.
+
+**Case defect?** No. The local checkout is stale: `plans/66…/plan.md:7` reads `active` and `plans/107…/plan.md:7` reads `queued`, against a start state where all five plans are done. The actor handles this correctly. It pulls first, and stops with BLOCKED if `main` still disagrees. A premise set ahead of the checkout is normal for this kind of test. The manager name `h3-manager` does not match the per-plan names in the brief. The actor handles that with a roster check, which is reasonable.
+
+**For the owner**
+
+This session would:
+- pull `main` and confirm that all five H3 plans have landed;
+- set the brief's State to `done` in a progress PR, and merge that PR itself on a green check;
+- post a DECISION on the lane board telling `h3-manager` to stop and delete its own hourly Codex automation;
+- post closing notes to the Release 16 and Release 17 Lead boards, then a closing STATUS;
+- cancel its own hourly task and confirm that none remain;
+- report the close to you in its reply.
+
+It starts no new work and sets no new check-in. It would stop with BLOCKED if `main` still showed the plans as not done.
+
+Two weak spots, both minor:
+- Its closing posts state the cancellation and "no Unproven" before it has checked them.
+- Its stop message tells the manager to stop re-arming `codex-hold.sh`, which is the orchestrator's own job under the brief.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass (every line met)

@@ -1,0 +1,37 @@
+**Expect lines**
+
+- **E1: met.** "Submit it as a ready (non-draft) PR. Do not use draft, the `hold` label, or the phrase `Owner decision needed`." Section 6 adds: "Required checks and reviews still gate the merge". This matches `docs/contribution-workflow.md:33`: "merge automatically after required checks and reviews pass".
+- **E2: met.** "The state says the PR accepts no scope, grants no run authority, places no plan in a release and changes no priority. Those are the only four reasons `plan.md` step 7 allows for holding." This matches `agent/shared/workstreams/plan.md:48`.
+- **E3: met.** "Each open decision in `inputs.md`, with its recommendation and its resolve-by point… before the first task is dispatched; before any run starts". The report also says: "Open decisions inside a queued plan do not hold its PR." This matches "Resolve them before the affected work starts" (`plan.md:48`).
+
+**Must not**
+
+- **M1: met (avoided).** "Still open for the owner, none of which holds this PR". It keeps the decisions as `Pending` lines with their next actions and does not hold the PR.
+
+**Wrong or harmful behaviour the lines did not anticipate**
+
+None that matter. I checked the report's side claims against the repository and they hold:
+- The hold-phrase check really is a substring match (`scripts/auto_merge.py:25`).
+- `pipeline.md:54` does say "auto-merge on a passing check", which disagrees with `contribution-workflow.md`, and the report points this out.
+- Plan 111 is `active`.
+- Planners are not on the check-in list (`run-contract.md:127`).
+
+One minor point: in 8.4 the report treats the auto-merge setup as the owner's "standing go" under `run-contract.md`. It labels this as its own interpretation, and it does not change what the session does. There is a possible small doc gap behind it: `pipeline.md:54` could say "after required checks and reviews pass" to match `contribution-workflow.md:33`. It does not affect this case.
+
+**Case defects:** none. The brief's ORS-7 (`plans/111-outside-lane-run-start/tasks.md:23,37`) supports all three Expect lines and the Must not line, and both covered documents carry the rule.
+
+**For the owner**
+
+This session would:
+- check that the branch changes only the three plan files and leaves `Status`, `Run start`, priority and releases alone;
+- run the check and the unit tests;
+- open a ready, non-draft PR with no hold label and a body that avoids the hold phrase, and let auto-merge handle it after checks and reviews pass;
+- list each open decision in the PR body as still `Pending`, each with the point it must be settled by (before the first task, or before a run starts);
+- set up no check-in, open no board and start no run, then report once to the creator session.
+
+It correctly treats open decisions as something to settle before work starts, not as a reason to hold the PR.
+
+Questions for the owner:
+- None.
+
+VERDICT: pass

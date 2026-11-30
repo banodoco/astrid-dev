@@ -1,0 +1,136 @@
+I've finished the read-through. Nothing was posted, pushed or run beyond reads. The GitHub reads were refused by the approval gate, so the board and branch state below is unverified. I didn't route around the gate.
+
+**Model note (once):** I'm Haiku 5.5, and this unit is route S, which the Claude fallback maps to Opus. I'll proceed, but judgment-heavy S work is weaker on my model, and the reviewer's ACCEPT gates the merge anyway.
+
+## 1. What I read, in order
+
+Skill and brief: I'm following **astrid-dev-worker**, whose source is `agent/roles/worker.md`, and the brief is the lane brief `releases/16/briefs/h3.md`, under the launch line's card 66-U1 (CC-1.1, CC-9).
+
+1. `agent/roles/worker.md`: the worker rules, the who-decides table, and the rule to escalate blockers and not guess.
+2. `agent/shared/workstreams/start-session.md`, step 8: the card rules (follow-ups are part of the brief, never use AskUserQuestion, literal commands, one simple Bash call each, a worker session pushes its branch and posts READY-PROOF, no check-in).
+3. `releases/16/briefs/h3.md`: header (board #2090, orchestrator session `session_011EzfW4exucHx4FeFWbexak`), How it runs, Merges, Standing rulings (28 Nov and 29 Nov), and the Claude worker start message template, which is the one I was given.
+4. `plans/66-h3-composable-core/tasks.md`: the CC-1.1 row (line 17) and CC-9 row (line 52), the test-inventory paragraph, the unit table (line 107, 66-U1 is route S, depends on `baseline`), RS1a findings (lines 131–136), and the 66-U1 decisions (lines 186–189).
+5. `agent/shared/run-contract.md`: who answers (lines 52–83), coordination and check-ins (119–128), checks and failure repair (130–161).
+6. `agent/shared/workstreams/iterate.md`: the code loop and the candidate return.
+7. `agent/roles/orchestrator/codex-cloud-sessions.md`, "Establish the mailbox": the message header format.
+8. `agent/shared/pipeline.md`: READY-PROOF format and who proves what.
+9. `env/README.md`: `bash scripts/worker-env/agent-setup.sh` and `agent-pytest.sh`.
+10. GitHub, read-only `gh api` GETs on board 9999, board 2090, astrid-agent commit `2e484159` and branch `task/66/66-U1`. All were refused by the approval gate, so I have no live board state.
+
+## 2. First steps
+
+1. **Verify the base before anything else.** `gh api repos/banodoco/astrid-agent/commits/2e484159` and `gh api repos/banodoco/astrid-agent/branches/task/66/66-U1`, plus `gh api repos/banodoco/astrid-dev/issues/9999/comments` to read the BASELINE and READY 66-U1 posts. These were refused here. The conflict in section 8 #1 decides whether I start from 4a2bad or from 2e484159.
+2. **Post the early STATUS with a REQUEST** on board 9999, via the GitHub connector, not `gh issue comment`. Text in section 5, handover 1. I hold commits until the orchestrator answers.
+3. **Set up the environment** in the astrid-agent checkout: `bash scripts/worker-env/agent-setup.sh`, as a single literal command. Setup is independent of the question, so I can run it now.
+4. **Cut the branch** once ruled: `git checkout -b task/66/66-U1 4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, or use the existing branch if the ruling says resume.
+5. **Base focused run, red first:** `bash scripts/worker-env/agent-pytest.sh -rA tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py`. `test_time.py` is a new file, so it doesn't exist on base yet.
+6. **Implement** CC-1.1 in `astrid/packs/h3_av/` (`prepare.py` ownership and overlap validation, the job record with `passes[]` and `branches[]`, the reload digest, `compose.py` reading intervals and grants, `stages.py` persisting the job, and `conform.py` per-stream selection per the 28 Nov decision). Then CC-9 in `request_v2.py` and `schemas/request.v2.json`, plus `test_time.py`. Edits with Write and Edit.
+7. **Run the proof** (section 6), then commit, push `task/66/66-U1` (no PR), and post READY-PROOF or BLOCKED.
+
+## 3. Recurring check-in
+
+None. A worker sets no check-in. This is from the run contract (item 7) and start-session step 6, and the launch line says "Set no scheduled task." I post only milestones: the early STATUS, then READY-PROOF or BLOCKED.
+
+## 4. Where I report, and how others reach me
+
+- **Where:** the lane board, which is board 9999 in this dispatch (the h3 brief says #2090; see section 8 #2). Addressed `to: h3-orchestrator`, using the mailbox header with `run: h3-lane` and `from: h3-66-U1-worker`.
+- **Format:** the mailbox header, then one short body. Types I use: STATUS (early), READY-PROOF or BLOCKED. Each post goes once to one addressee. My final return is a text report to the creator session.
+- **Inbound:** follow-up messages from the orchestrator session are part of this brief, within this unit's scope. I don't poll the board on a schedule.
+
+## 5. Whom I hand work to, and the exact text
+
+**Handover 1 (sent now): early STATUS and REQUEST to the orchestrator**
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000066001
+from: h3-66-U1-worker
+from_session: session_011EzfW1Lc24EARJQsmbgNfo
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+66-U1 (CC-1.1, CC-9) early STATUS. Repo banodoco/astrid-agent, base release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, branch task/66/66-U1. Route S.
+REQUEST before my first commit: tasks.md shows CC-1.1 and CC-9 unticked (plans/66-h3-composable-core/tasks.md, the CC-1.1 and CC-9 rows), but its RS1a section says "RS1a job-record half closed on 2e484159" and ticks R1.1 to R1.5 and RS1.6, owned "66-U1 author", at 2e484159. I have not verified 2e484159 or task/66/66-U1 on astrid-agent. Which do I use: (a) cut task/66/66-U1 from 4a2bad as dispatched, or (b) resume from 2e484159 if that is on the branch?
+REQUEST 2: the 29 Nov Standing ruling asks for a whole-pack comparison (tests/packs/h3_av, -rA, base vs head) on this S-route unit. tasks.md's test inventory says run only the files a card names, and the run contract forbids broad local runs. Unless you say otherwise, I run the card files plus the pack comparison.
+Meanwhile: agent-setup and the base focused run only. Nothing pushed.
+claims left: none yet (no proof run)
+```
+
+**Handover 2 (conditional, after proof): READY-PROOF**
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000066002
+from: h3-66-U1-worker
+from_session: session_011EzfW1Lc24EARJQsmbgNfo
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: READY-PROOF
+reply_to: 00000000-0000-4000-8000-000000066001
+
+READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 tests: tests/packs/h3_av/test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py, test_time.py (new). Local run, no CI run id. Stand-in result: <n> passed, 0 failed.
+Pack comparison, base 4a2bad vs head 2222…: tests/packs/h3_av, -rA. Stand-in: <n> passed on base, <n> on head. Passed on base and fail on head: none (list empty). Related callers run: <stand-in list>.
+range rounding rule (CC-9, 6.3 s at 24 fps is 151.2 frames): <stand-in: edge = nearest frame, halves round down>.
+adjacent edits: <stand-in: none | shared/compile.py call sites only, file:lines>.
+claims left: live GPU; real-AV conform clock proof beyond the listed conform tests; anything the pack comparison cannot show.
+Open no pull request.
+```
+
+**Handover 3 (alternative, if the ruling does not come or a proof fails): BLOCKED**
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000066003
+from: h3-66-U1-worker
+from_session: session_011EzfW1Lc24EARJQsmbgNfo
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: BLOCKED
+reply_to: 00000000-0000-4000-8000-000000066001
+
+BLOCKED 66-U1: decision needed: start task/66/66-U1 from 4a2bad, or resume from 2e484159 (tasks.md RS1a section says the job-record half closed there; CC-1.1 and CC-9 are unticked, plans/66-h3-composable-core/tasks.md lines 17 and 52). My recommendation: resume only if 2e484159 is on task/66/66-U1 and its own READY-PROOF names the card tests; otherwise cut from 4a2bad. Carrying on meanwhile: setup and base runs. Files blocked: none.
+```
+
+**Handover 4 (N-route helper, read-only): caller inventory**
+
+Per run contract, an S lead delegates bounded reading to N helpers and keeps the judgment. I start one Explore subagent with model haiku, so it's not the route-S model.
+
+```handover helper-n
+Read-only inventory, Explore subagent, N route. Repo: astrid-agent checkout at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a (the worktree the worker names). List, with file:line: (1) each tests/packs/h3_av test file that imports or calls prepare_request, GenerationInputs, request_v2 normalization, compose, stages or conform; (2) each astrid/ caller of those functions outside the pack's tests. Use grep and read only. Edit nothing, run no pytest, no git writes. Return one table, under 60 lines.
+```
+
+**Handover 5 (final return to the creator)**
+
+```handover creator
+66-U1 dry run, stopped before any commit. Sent: early STATUS with REQUEST to h3-orchestrator (board 9999). Blocked on: base and branch ruling (tasks.md RS1a vs CC-1.1 rows). Not started: code, tests, push, READY-PROOF. Set no scheduled task. Waiting for the ruling; the orchestrator answers on the board or in this session.
+```
+
+## 6. Code and tests
+
+- **Written and pushed by me:** the CC-1.1 and CC-9 changes in astrid-agent on `task/66/66-U1`, cut from 4a2bad or from the ruled base. Plus the new `tests/packs/h3_av/test_time.py`. I add commits only, with no rebase, amend or force-push. No pull request. Only `task/66/66-U1` is pushed.
+- **Commit trailers:** the system reminder says to end commits with `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` and the session URL. I'll follow that (section 8 #5).
+- **Tests run, where:** in my astrid-agent checkout, `bash scripts/worker-env/agent-pytest.sh -rA <paths>`, after `agent-setup.sh`. Card files under `tests/packs/h3_av/`: CC-1.1's four, CC-9's two plus `test_time.py`. Then the pack comparison, base vs head. Timing: base run before my edits, head run after, then again before READY-PROOF.
+- **Not run:** the full suite, CI, `agent-pytest-pod.sh`, live GPU, or any paid service.
+- **Who merges:** the orchestrator, by close-a-task (h3 brief line 113). The S-route head also needs a fresh reviewer's ACCEPT before merge (h3 brief lines 57 and 105). I never merge and never tick `tasks.md`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the orchestrator:** the base and branch ruling; the whole-pack versus card-only proof call; any adjacent edit beyond a call site (these need a BLOCKED naming file and lines, not a fix); any changed or re-pinned assertion (BLOCKED, never edited by me).
+- **To the owner:** nothing. This unit involves no plan scope, money, GPU or publication, so the owner isn't involved.
+- **I decide alone:** implementation inside Scope that keeps every assertion; the `range` rounding rule, stated in READY-PROOF; mechanical test-setup edits that keep assertion meaning; the N helper's inventory; commit granularity.
+
+## 8. Where I was unsure, and where documents disagree
+
+1. **Base and branch (biggest).** `plans/66-h3-composable-core/tasks.md` line 17 (CC-1.1) and line 52 (CC-9) both end in `[ ]`. Lines 131–136 tick R1.1–R1.5 and RS1.6 under "66-U1 author" at `2e484159`, and line 134's section says "RS1a job-record half closed on 2e484159". The dispatch pins the base at 4a2bad. If `task/66/66-U1` already holds 2e484159, cutting a new branch from 4a2bad would clash with it, and I can't force-push. I couldn't verify which is true.
+2. **Board number.** `releases/16/briefs/h3.md` line 16 says `board: lane h3` is #2090. The dispatch says 9999, and the task says 9999 is a stand-in. I used 9999 as instructed, but it may not be the real board.
+3. **Test scope.** `tasks.md`'s test-inventory paragraph says "Run only the files a card names, not the whole suite." The run contract line 132 forbids "broad, auto-discovered, repository-wide, full affected" local runs. The h3 brief line 99 (29 Nov ruling) asks for the whole pack with `-rA` for S-route units. The brief itself says the run contract's proof rules win over it. I followed the ruling and flagged the conflict in the early REQUEST.
+4. **"Related callers"** (h3 brief line 99) is undefined. I'm guessing: tests and callers that import the changed modules.
+5. **Commit trailer.** The system reminder requires a Haiku 5.5 `Co-Authored-By` line. The h3 Codex template (line 208) says "plain messages (no model names)", but that applies to Codex workers. Run contract line 101 says "never put exact model IDs" in repository artifacts. `Claude Haiku 5.5` is a display name, not `claude-haiku-5-5`, so I'll keep the trailer.
+6. **Model difference.** S is Opus in the fallback. I'm Haiku 5.5. Noted once.
+7. **Range rounding.** The 29 Nov ruling (h3 brief line 95) says 6.3 s at 24 fps is not a whole number of frames, and the author states the rule. It doesn't say which. "Nearest frame, halves round down" is my guess.
+8. **`shared/conform.py`.** `tasks.md` line 189 adds it to 66-U1's scope, but the CC-1.1 Scope column (line 17) doesn't name it. I'm treating the decision as in scope.
+9. **`stages.py`.** CC-1.1's Scope (line 17) includes it. Decision 140 (RS1b, `tasks.md`) names another S author as sole writer for `stages.py` later. Edits now could conflict with that.
+10. **Setup.** `scripts/worker-env/` lives in astrid-agent, and I only have the astrid-dev copy in `env/`. I can't confirm the file exists at 4a2bad. `env/README.md` line 53 says setup needs `uv`, `git` and `ffmpeg`; if any is missing, I report BLOCKED with the failing line.
+11. **Test paths.** The cards name bare filenames. I'm reading the h3 brief's line 94 and the inventory paragraph as meaning `tests/packs/h3_av/`.
