@@ -69,7 +69,7 @@ Choose the specific operating pattern. Every workstream inherits the responsibil
 - [run a loop plan](manager/live-loop.md) — Run a loop plan whose end state is known but whose tasks come from each live round of scenarios, strategist advice and fixes.
 - [run a plan's reviews](manager/review.md) — Run a plan's reviews: at each review row the plan declares, start an independent high-judgment reviewer with one brief, and turn its findings into tasks to farm out.
 - [Run a speed plan](manager/speed.md) — Run a speed plan, a measured loop that traces an action until every second has a named home, fixes the costs that belong here in waves, routes the rest, and stops at the budget or the floor.
-- [Run a sweep plan](manager/sweep.md) — Run a sweep plan, a board of known fixes each with its own failing check, in waves of a few items at a time on the plan branch until every item is landed or reclassified.
+- [Run a sweep plan](manager/sweep.md) — Run a sweep plan, a board of known fixes each with its own failing check, in rolling slots on the plan branch until every item is landed or reclassified.
 - [manage a whole project](manager/whole-project.md) — Manage a complete accepted plan, including worker coordination, tested integration, progress records and project closure.
 <!-- workstreams:end -->
 
