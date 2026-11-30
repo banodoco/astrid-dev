@@ -14,7 +14,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **contributor:** a person or agent changing astrid-dev.
 
-**orchestrator:** a standing session dispatching and supervising managers. In a lane's `packets` option it hands over each plan's Codex-app manager launch and owns liveness and handoffs. The manager opens the ChatGPT chats and runs the plan's reviews; whoever the brief names merges into plan branches ([run contract](run-contract.md#who-answers-for-a-run)).
+**orchestrator:** a standing session dispatching and supervising managers. In a lane's `packets` option it hands over each plan's Codex-app manager launch and owns liveness and handoffs. The manager opens the ChatGPT chats and runs the plan's reviews; the plan's manager merges task branches into plan branches, and the orchestrator accepts each finished plan ([run contract](run-contract.md#who-answers-for-a-run)).
 
 **release lead:** the agent leading delivery across all plans of a release; the release manager named in the release brief.
 

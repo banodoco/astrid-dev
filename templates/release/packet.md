@@ -12,4 +12,4 @@
 **Branch:** <repo(s) and plan branch>; the task branch and its return follow the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests)
 **Authority:** <link to accepted Run start and permissions>
 
-One packet starts **one fresh ChatGPT session**. The session pushes its task branches and ends with `READY-PROOF`, **never merging or editing `tasks.md`**. The orchestrator runs the proof, has the SHA reviewed where the brief requires, and merges the task into the plan branch.
+One packet starts **one fresh ChatGPT session**. The session pushes its task branches and ends with `READY-PROOF`, **never merging or editing `tasks.md`**. The plan's manager runs the proof, has the SHA reviewed where the brief requires, and merges the task into the plan branch.

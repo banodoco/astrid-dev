@@ -6,7 +6,7 @@ description: Close one task between its READY-PROOF and the next dispatch: check
 
 ## When to use
 
-Every time a worker's task comes back READY-PROOF, before the next unit is dispatched. Whoever merges tasks into the plan branch runs it: whoever the lane brief names, and outside a lane the plan's accountable agent.
+Every time a worker's task comes back READY-PROOF, before the next unit is dispatched. Whoever merges tasks into the plan branch runs it: the plan's manager, unless the lane brief names someone else.
 
 ## Outcome
 
