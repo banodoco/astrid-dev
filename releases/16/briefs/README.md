@@ -14,4 +14,4 @@ Every message the Release 16 run sends, prepared in advance. A sender copies the
 
 ## H3 programme (prepared for handover)
 
-[h3.md](h3.md) is the lane brief: the one home for how the H3 programme runs, including the owner's one-line launch. [reviewer-h3.md](reviewer-h3.md) is sent by each plan's manager, with the [review workstream](../../../agent/roles/manager/review.md)'s brief, to a fresh reviewer for each review stop and S-route unit. The per-plan H3 manager briefs and `orchestrator-h3.md` are superseded.
+[h3.md](h3.md) is the lane brief: the one home for how the H3 programme runs, including the owner's one-line launch. [reviewer-h3.md](reviewer-h3.md) is sent by each plan's manager, with the [review workstream](../../../agent/roles/manager/review.md)'s brief, to a fresh reviewer for each review stop and S-route unit. The per-plan H3 manager briefs and `orchestrator-h3.md` were superseded by h3.md and removed on 30 November 2026.
