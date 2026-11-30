@@ -7,6 +7,8 @@
 **Freeze:** not set yet
 **Cut:** not set yet
 
+This page is the release's master document and the Lead's ([Keep your records](../agent/shared/workstreams/records.md)): current state only, at most 1,500 words of hand-written prose; the Carried, Issues and Plan status sections are generated; history lives in git and on the boards.
+
 This is the release's master page: the owner, the Lead and a replacement Lead start here, and it links every other document of the release. Its hand-written prose, outside generated blocks, tables and code fences, has a budget of 1,500 words. Procedure lives in the skills under `agent/` and is linked, never restated; history lives in git and the boards. Delete this paragraph.
 
 ## Highlight
