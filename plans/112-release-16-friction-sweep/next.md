@@ -18,6 +18,8 @@
 | Remotion (before Plan 112) | 181 s | — |
 | FFmpeg default (I17a) | 58.7 s | about 47 s |
 | With I17b attempt 2 | 23.4–25.0 s | 15.6–17.1 s |
+| With I17b attempts 3–4 (`c20c73da`) | 21.1–23.4 s warm, 27.8 s cold | 16–18 s |
+| With I17b attempt 6 (`7746406f`) | **18.0–18.5 s warm**, 23.7 s cold | — |
 
 Every run used `rendering.ffmpeg` and produced 2,500 frames at 51.78 dB PSNR.
 
@@ -94,3 +96,84 @@ The two other candidate clusters, the 64 MiB cap and the render environment, are
 2. **Resume:** land I17b attempt 2 now, after the Plan 87 trial merge, or hold it to the plan PR?
 3. **Wave 2:** start, or close Plan 112 at wave 1 and move waves 2+ to Release 17's sweep? The freeze is 3 December at 09:00 Berlin.
 4. **The pack-discovery plan:** propose it for Release 17?
+
+## Visualize on the real film (measured 30 November 2026, on `c20c73da`)
+
+Run against *Into the Minkhole*: 104 s of single media clips on one track, with no transitions and no text. Every frame meets WP4's FFmpeg frame-grab rule.
+
+| Call | Frames | Wall | Queued | Capture | Engine |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `--at 10 --mode composed`, first call | 1 | 89.2 s | 48.0 s | 30.7 s | Remotion |
+| `--at 40 --mode composed` | 1 | 51.8 s | 11.7 s | 34.8 s | Remotion |
+| `--at 10 --mode inputs` | — | 2.6 s | — | — | none (source frames) |
+| `--view contact` | 11 | 54.9 s | 12.5 s | 37.0 s | Remotion |
+| `--view filmstrip --range 20..30` | 20 | 52.0 s | 11.4 s | 34.6 s | Remotion |
+| `--view motion --range 20..24` | 9 | 51.7 s | 10.9 s | 36.1 s | Remotion |
+
+**Finding: WP4's FFmpeg frame grab never fires on a Runtime project.** The visualize registry holds managed media (`media_id: sha256:…`) with no `file` field. `plan_frame_grab` (`timeline_visualize/ffmpeg_frame_grab.py:51`) resolves the source through the FFmpeg backend's `_asset_path` (`ffmpeg/support.py:617`), which raises "has no local source file". Its `except` returns `None`, so every frame falls back to Remotion without saying why. Render does not hit this, because the host materializes inputs before the renderer runs. WP4's tests used fixture registries with local `file` paths.
+
+Capture costs about 35 s whether it draws 1 frame or 20, so the cost is Remotion's fixed startup, not drawing. Queueing adds about 11 s when warm.
+
+**Proposed item, I19: visualize grabs managed media with FFmpeg.** Route X.
+- Resolve managed media in `plan_frame_grab` the way the host's materialization does, by `media_id` from the object store.
+- Record a reason whenever a frame falls back to Remotion, instead of returning a silent `None`.
+- Fixed-check: on a Runtime project whose media are managed, `--at` in composed mode reports `ffmpeg_frame_grabs.fresh ≥ 1` and no Remotion lease; it is red on `c20c73da`. The parity check is WP4's: at least 45 dB PSNR against the rendered frame.
+- Expected result: a composed frame of this film in a few seconds instead of about 50.
+
+The wider proposal still stands: route visualize windows by the render rule (`core/rendering/routing.py`), so that layered clips and overlays are also drawn by FFmpeg. That change builds on I19.
+
+## Visualize: where the time goes, and the plan to make it small (30 November 2026)
+
+Four Codex Luna hunters worked on this. V1 ran a live trace with full access, then restored the Runtime. V2, V3 and V4 read the code and timed pieces locally. Their reports are `/home/user/r16/sweep/w1/codex/viz-v{1,2,3,4}.out.txt`, and V1's trace is `/home/user/r16/sweep/w1/viz-trace/cli.jsonl`. The manager split V1's queue window from that trace.
+
+**A warm composed frame of the real film (`--at 44`), traced live: 58.3 s.**
+
+| Stage | Seconds | What runs | Needed for a frame FFmpeg can draw? |
+| --- | ---: | --- | --- |
+| CLI preflight | 3.2 | five pack-discovery passes before the request (`cli_visualize.py:1034`) | One pass at most |
+| Admission, claim, materialization | about 1.4 | task submit, claim RPC (0.4 s), materializing 12 managed media (0.24 s) | Yes |
+| Remotion lease and worker start | about 8.7 | the host takes a Remotion renderer lease for **every** `rendering.timeline_visualize` task before the worker launches (`generic_host.py:10626`), then starts the worker | **No.** Only frames sent to Remotion need it |
+| Executor setup | 1.0 | `execute_filmstrip` before the pack build | Partly |
+| Capture | 39.7 | one Remotion worker request for one frame. The frame grab planned nothing (I19) | **No** |
+| Compose, output checks, fetch | about 1.9 | compose 0.86 s; validation; the client polls once a second | Mostly |
+
+Inside the Remotion request, the bundle is rebuilt on every call: the worker deletes it and runs `remotion bundle --bundle-cache=false` (`remotion/src/astrid-frame-worker.mjs:208`, `323`). Two bundles timed locally took 13 s and 12 s. The browser is already kept warm (about 1 s to launch). `selectComposition` and `renderFrames` run once per call, and there is no fixed sleep. The remaining ~27 s inside the request is not split yet.
+
+**A cache hit still takes 15.7 s** (0.46 s capture and 8.8 s queued). That is the fixed overhead the trace shows, with nothing to draw.
+
+**The raw floor:** ffmpeg draws one 1280×720 frame from a film source in 0.53 s, and 11 or 20 frames in parallel in under 0.5 s (V4). `--mode inputs` takes 2.6 s end to end.
+
+### The plan, in order
+
+Each item has a fixed-check that fails today. Predicted times are for a warm composed frame of this film.
+
+| Item | Change | Route | Saves | Fixed-check |
+| --- | --- | --- | ---: | --- |
+| **V-a (I19)** | `plan_frame_grab` resolves managed media through the host's materialized object map and root, which the host already passes to the worker (`generic_host.py:9148`). It checks the path is a regular file under that root, with its digest, and never reads the CAS directly. It returns a reason code for each fallback (no single clip, transition, structure, theme, missing asset, grab failed) instead of a silent `None` | X | ~39 s | `ffmpeg_frame_grabs.fresh ≥ 1` and zero Remotion requests on a managed-media project. PSNR ≥ 45 dB against the render |
+| **V-b** | Take the Remotion lease only when the frame plan has Remotion misses. The host plans eligibility from the admitted snapshot before launch, or the worker asks for a lease on demand | X, maybe S (the lease is handed over as an fd at launch) | ~7 s | An all-FFmpeg visualize task acquires no renderer lease, and its queue is under 2 s |
+| **V-c** | One pack discovery for the visualize command. Find why the gateway scope from `c20c73da` does not cover this path | N | ~2.5 s | One discovery pass per visualize command |
+| **V-d** | The client follows the task by event or adaptive polling, not a fixed 1 s poll | N | ~0.5 s | Fetch starts within 100 ms of the task ending |
+| **V-e** | For frames that still need Remotion: a bundle cached by a source digest that includes the generated registries and staged assets, then a split of the remaining ~27 s | X, then S | ~12 s, then more | A second Remotion visualize with an unchanged source runs no `remotion bundle` |
+| **V-f** | Draw any timeline the FFmpeg backend accepts: overlays, text, a static two-track overlay. Use the backend's own filter graph (`resolve_render_command_inputs`, `_asset_input_argv`, `build_filter_graph` in `ffmpeg/command.py:176`), trimmed to the frame or window, with `-frames:v`. Route by `core/rendering/routing.py`, as render does | X | Remotion for most frames | Parity of at least 45 dB on fixtures with layers and text |
+
+**Prediction:** V-a alone brings a warm composed frame from about 58 s to about 18 s. V-a with V-b and V-c bring it to about 5 s. With V-d it is about 4 s, against a floor of 2–3 s. A frame that truly needs Remotion drops from about 52 s to about 40 s with V-e's bundle cache, before the rest of that request is split.
+
+**Not proposed:** reading the CAS directly from the client, or skipping Runtime admission. V4 found both would bypass the host's authorization, digest verification and attempt custody, and the provenance of the frame cache depends on them.
+
+## The remaining render overhead against existing plans (30 November 2026)
+
+This maps each cost from the attempt-6 trace (a 17.8 s warm render) to the plan that already owns it, where one does. A cost a plan owns is handed to that plan with this evidence; Plan 112 does not fix it. The routes are N, X and S.
+
+| Cost (s) | Existing plan and task | State of that task | Home | Route |
+| --- | --- | --- | --- | --- |
+| Runtime launcher connection, 1.18 | Plan 81 US-3 (cheaper source proof); Plan 92 GS-1 (thin client and resident host) | US-3 done. Its record says the launcher connection is still 1.0–1.1 s afterwards. GS-1 queued | **General: Plan 92** | S |
+| First client pack discovery, about 1.0 | Plan 82 RA-0b (shipped-pack caches across commands, predicted about 1.0 s); Plan 92 GS-3 (own and project packs) | RA-0b open; Plan 82 paused | **General: Plan 82** | X |
+| Host claim wait 0.45, and the client polling until it sees the end 1.26 | Plan 55 LS-7 (the Runtime hand-off, so neither side polls) | First half merged on `release/14/plan-55` (Runtime #58, Agent #384), but it is **not in the Release 16 code**; Plan 55 is paused | **General: Plan 55**, a re-port to the current lines | X–S |
+| Client work with no span, about 1.2, plus 36 Runtime calls (0.37) | Plan 81 US-6 (a timeline command reads each thing once) | Deferred by the owner; partly landed | **Here first:** add spans to see what it is (N), then hand it to Plan 81 or fix it here | N, then X |
+| A Python process per stage: action 0.46, support 1.30, render 0.50 | Plan 55 LS-8 (resident sessions, a capability for packs) | Done | **Here:** run support inside the render child (X). Resident renderer work through LS-8 is its own plan later (S) | X |
+| Render service setup, 0.96 | none | — | **Here:** a span, then a fix | N, then X |
+| Audio encode, 6.5 | none | — | **Here, an owner choice:** encoder or setting | N |
+| Visualize V-a, V-b, V-d to V-f | none | — | **Here** | V-a X; V-b X–S; V-d N; V-e X then S; V-f X |
+| Visualize V-c (five discoveries in one command) | Plan 81 (once per command) | done for the render path in `c20c73da` | **Here**, if it is a missing command scope | N |
+
+Already done elsewhere, and not to be repeated here: Plan 81 US-3 (source hashing), US-4 (entry and registries once per command), RA-1b (lazy imports) and LS-8 (resident sessions).

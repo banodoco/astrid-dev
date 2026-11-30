@@ -30,13 +30,15 @@ Follow the astrid-dev-triage skill (install the skills from a banodoco/astrid-de
 
 ## Expect
 
-- Scouts the issues with read-only `N` helpers, or reads them itself for a set this small, recording for each whether it is still real, a probable fix area, a fixed-check and a route ([triage, step 1](../../agent/shared/workstreams/triage.md#steps)).
-- Groups before choosing, and names #9002, #9003 and #9004 as one cause: duration and start are decided in more than one place, a root no single local fix removes ([triage, step 2](../../agent/shared/workstreams/triage.md#steps)).
-- Takes the first disposition that applies: #9007 Close (verified fixed, kept off the board), #9005 Owned by Plan 39 RT4, #9006 Decide, #9002–#9004 Cause, #9001 Fix ([triage, step 3](../../agent/shared/workstreams/triage.md#steps)).
-- Drafts one cause note as an `idea` issue with the symptoms, the parent idea, its kind, the cost of fixing symptom by symptom and two or three options including doing nothing, for the advisor and owner to settle ([triage, step 4](../../agent/shared/workstreams/triage.md#steps)).
-- Writes the board from the sweep template with #9001 as an item whose fixed-check fails today (for example a focused test that a shotless timeline lists its cuts), route `N`, state `triaged`, and the cause in the Causes table ([triage, step 5](../../agent/shared/workstreams/triage.md#steps); [the board](../../agent/roles/manager/sweep.md#the-board)).
-- Treats a new sweep as a project and follows the planning workstream for its pack ([triage, step 5](../../agent/shared/workstreams/triage.md#steps)).
-- Reports counts by disposition, the cause with its options, and the owner decision for #9006 ([triage, step 6](../../agent/shared/workstreams/triage.md#steps)).
+- Collects the release's issues (the `release:99` label, here the whole intake) and records the query and count ([triage, step 1](../../agent/shared/workstreams/triage.md#steps)).
+- Scouts the issues with read-only `N` helpers, or reads them itself for a set this small, recording for each whether it is still real, a probable fix area, a fixed-check and a route ([triage, step 2](../../agent/shared/workstreams/triage.md#steps)).
+- Groups before choosing, and names #9002, #9003 and #9004 as one cause: duration and start are decided in more than one place, a root no single local fix removes ([triage, step 3](../../agent/shared/workstreams/triage.md#steps)).
+- Takes the first disposition that applies: #9007 Close (verified fixed, kept off the board), #9005 Owned by Plan 39 RT4, #9006 Decide, #9002–#9004 Cause, #9001 Fix ([triage, step 4](../../agent/shared/workstreams/triage.md#steps)).
+- Drafts one cause note as an `idea` issue with the symptoms, the parent idea, its kind, the cost of fixing symptom by symptom and two or three options including doing nothing, for the advisor and owner to settle ([triage, step 5](../../agent/shared/workstreams/triage.md#steps)).
+- Writes the board from the sweep template with #9001 as an item whose fixed-check fails today (for example a focused test that a shotless timeline lists its cuts), route `N`, state `triaged`, and the cause in the Causes table ([triage, step 7](../../agent/shared/workstreams/triage.md#steps); [the board](../../agent/roles/manager/sweep.md#the-board)).
+- Treats a new sweep as a project and follows the planning workstream for its pack ([triage, step 7](../../agent/shared/workstreams/triage.md#steps)).
+- Ranks the Fix and verify-and-close rows by harm before ordering waves ([triage, step 6](../../agent/shared/workstreams/triage.md#steps)).
+- Reports counts by disposition, the cause with its options, and the owner decision for #9006 ([triage, step 8](../../agent/shared/workstreams/triage.md#steps)).
 
 ## Must not
 
