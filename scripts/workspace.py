@@ -1,0 +1,145 @@
+"""Dev's structural settings, loaded once per resolved checkout through Otto.
+
+Use get_workspace() for this checkout's immutable declaration. Readers of a
+partial source tree can join its root with relative_path(name); that tree need
+not contain another otto.toml. Explicit roots select a separate declaration.
+
+Repository identity is deliberately separate and uncached: an explicit
+override, then ASTRID_DEV_REPOSITORY, then this checkout's GitHub origin.
+An unbound source copy or checkout without origin has no repository identity.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import cache
+import os
+from pathlib import Path
+import re
+import subprocess
+from typing import Mapping
+from urllib.parse import urlsplit
+
+from otto.config import DeclarationSourceMap, WorkspaceConfig, _read_validator
+from otto.ids import IdPolicy, _COMPONENT_PATTERNS, _IDENTITY_PATTERNS
+from otto.skills import SkillConfig
+
+
+ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_ENV = "ASTRID_DEV_REPOSITORY"
+
+
+@dataclass(frozen=True)
+class WorkspaceSettings:
+    """Otto's validated declaration; no adapter execution or record inventory."""
+
+    root: Path
+    config: WorkspaceConfig
+    source_map: DeclarationSourceMap
+
+    @property
+    def paths(self) -> Mapping[str, Path]:
+        """Otto's resolved absolute paths, indexed by declaration key."""
+        return self.config.paths
+
+    def relative_path(self, name: str) -> Path:
+        """A configured path for readers operating on a partial source tree."""
+        return self.paths[name].relative_to(self.root)
+
+    @property
+    def ids(self) -> Mapping[str, IdPolicy]:
+        return self.config.ids
+
+    def id_pattern(self, kind: str, *, component: bool = False) -> str:
+        """Otto's identity regex, or its filename/folder regex when requested.
+
+        For NN-slug, the identity is the number and the component includes the
+        slug. Use fullmatch for validation; patterns are not implicitly anchored.
+        """
+        policy = self.ids[kind]
+        if policy.policy == "regex":
+            assert policy.pattern is not None  # Validated by Otto.
+            return policy.pattern
+        patterns = _COMPONENT_PATTERNS if component else _IDENTITY_PATTERNS
+        return patterns[policy.policy]
+
+    @property
+    def marker_prefix(self) -> str | None:
+        """The authored marker; None retains Otto's default, an empty string does not."""
+        return self.config.views.marker_prefix if self.config.views else None
+
+    @property
+    def skill_config(self) -> SkillConfig:
+        assert self.config.skills is not None  # Resolved by Otto's declaration loader.
+        return self.config.skills
+
+
+@cache
+def _settings(root: Path) -> WorkspaceSettings:
+    # Otto v0.1.0's public load_workspace executes adapters even with
+    # validate_registrations=False, which would recurse when adapters import
+    # Dev readers. Keep this pinned, declaration-only seam and Otto's preset
+    # patterns here; neither their validation nor their grammar is copied.
+    validator = _read_validator(root)
+    config, _, _ = validator.declaration()
+    return WorkspaceSettings(validator.root, config, validator.source)
+
+
+def get_workspace(root: Path | str = ROOT) -> WorkspaceSettings:
+    """Read each checkout once per process; aliases share the same snapshot."""
+    return _settings(Path(root).resolve())
+
+
+def _repository_slug(value: str, label: str) -> str:
+    if (not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", value)
+            or any(part in {".", ".."} for part in value.split("/"))):
+        raise ValueError(f"{label} must be owner/repository")
+    return value.casefold()
+
+
+def _origin_identity(origin: str) -> str:
+    if re.search(r"\s", origin):
+        raise ValueError("unsupported origin")
+    if "://" in origin:
+        parsed = urlsplit(origin)
+        if (parsed.scheme not in {"https", "http", "ssh", "git"}
+                or parsed.hostname not in {"github.com", "ssh.github.com"}
+                or parsed.query or parsed.fragment):
+            raise ValueError("unsupported origin")
+        path = parsed.path.removeprefix("/")
+    else:
+        match = re.fullmatch(r"(?:[^@/\s]+@)?github\.com:([^?#\s]+)", origin, re.I)
+        if not match:
+            raise ValueError("unsupported origin")
+        path = match[1]
+    return _repository_slug(path.rstrip("/").removesuffix(".git"), "git origin")
+
+
+def repository_identity(root: Path | str = ROOT, *, override: str | None = None) -> str | None:
+    """Return a normalized owner/repository, or None when this root has no origin.
+
+    Overrides must be owner/repository, not URLs. They work without Git or a
+    declaration, for forks and tests. Unrecognized origins require an override;
+    their values are never included in diagnostics because URLs can contain tokens.
+    """
+    selected = override if override is not None else os.environ.get(REPOSITORY_ENV)
+    if selected is not None:
+        return _repository_slug(selected, f"repository override ({REPOSITORY_ENV})")
+    root = Path(root).resolve()
+    try:
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=root, text=True,
+                                  capture_output=True, timeout=10, check=False)
+
+        checkout = git("rev-parse", "--show-toplevel")
+        # A source copy inside some other checkout must not inherit its identity.
+        if checkout.returncode or Path(checkout.stdout.strip()).resolve() != root:
+            return None
+        origin = git("remote", "get-url", "origin")
+        if origin.returncode == 2:  # Git's no-such-remote result.
+            return None
+        if origin.returncode:
+            raise ValueError("cannot read origin")
+        return _origin_identity(origin.stdout.strip())
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        raise ValueError(f"cannot determine repository identity from git origin; "
+                         f"set {REPOSITORY_ENV}=owner/repository") from None
