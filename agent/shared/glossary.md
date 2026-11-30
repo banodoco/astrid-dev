@@ -80,7 +80,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **candidate:** the exact versions a claim is about. A release's **integrated candidate** is the frozen head of its release branch in each repository; nothing is composed or selected from other branches.
 
-**round:** [Otto's definition of round](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence). In Dev, a round is one review of a head SHA at a review row (`RS<n>`, `R`, or an `S` card's own review).
+**round:** [Otto's definition of round](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence). In Dev, a round is one review of a head SHA at a review row (`RS<n>` or `R`).
 
 **review stop:** [Otto's definition of review stop](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence).
 

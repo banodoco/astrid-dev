@@ -1,6 +1,6 @@
 # Reviewer brief — H3 programme
 
-The plan's manager sends this, with the [review workstream](../../../agent/roles/manager/review.md)'s brief, to a fresh Codex Astra `xhigh` session (fallback order in the [lane brief](h3.md#standing-rulings)), independent of every author. Use one review session per review stop or S-route unit. Fill `{TARGET}` (the unit or review stop), `{PR_OR_HEAD}` and `{BOARD}`.
+The plan's manager sends this, with the [review workstream](../../../agent/roles/manager/review.md)'s brief, to a fresh Codex Astra `xhigh` session (fallback order in the [lane brief](h3.md#standing-rulings)), independent of every author. Use one review session per review stop or final review. Fill `{TARGET}` (the unit or review stop), `{PR_OR_HEAD}` and `{BOARD}`.
 
 ```text
 You are the H3 programme reviewer for {TARGET}; sign comments h3-reviewer. Board: {BOARD}.
