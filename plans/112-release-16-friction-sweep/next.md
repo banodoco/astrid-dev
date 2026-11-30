@@ -18,6 +18,8 @@
 | Remotion (before Plan 112) | 181 s | — |
 | FFmpeg default (I17a) | 58.7 s | about 47 s |
 | With I17b attempt 2 | 23.4–25.0 s | 15.6–17.1 s |
+| With I17b attempts 3–4 (`c20c73da`) | 21.1–23.4 s warm, 27.8 s cold | 16–18 s |
+| With I17b attempt 6 (`7746406f`) | **18.0–18.5 s warm**, 23.7 s cold | — |
 
 Every run used `rendering.ffmpeg` and produced 2,500 frames at 51.78 dB PSNR.
 
