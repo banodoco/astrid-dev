@@ -8,7 +8,7 @@
 
 **Owner:** The workspaces lane orchestrator (see its [brief](../../releases/17/briefs/workspaces.md)), with Codex manager `r17-p113-manager` on ChatGPT (owner's go, 30 November 2026)
 
-**Estimate:** About 9.5 engineering days (8–12), to be re-estimated after the first-hour handoff (TP-7): the first working slice (TP-1 to TP-7), about 6.5; the agent-test runner in Otto, about 1.5; final acceptance, about 0.5; reviews, about 1. The owner's time for the Marketing stand-up is budgeted separately.
+**Estimate:** About 10.5 engineering days (9–13), to be re-estimated after the first-hour handoff (TP-7): the first working slice (TP-1 to TP-7), about 6.5; the agent-test runner in Otto, about 1.5; the registry policy seam (TP-10), about 1; final acceptance, about 0.5; reviews, about 1. The owner's time for the Marketing stand-up is budgeted separately.
 
 **Waiting on:** — (running in the [workspaces lane](../../releases/17/briefs/workspaces.md) from 30 November). TP-9 waits for the Otto release and resuming [Plan 96](../96-astrid-marketing-organisation/plan.md), both Owner only there.
 
