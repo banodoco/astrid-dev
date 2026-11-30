@@ -2,6 +2,7 @@
 """Attended RunPod checks; no network unless --go is supplied."""
 import argparse
 import contextlib
+import datetime
 import io
 import json
 import logging
@@ -14,7 +15,7 @@ import sys
 ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 POD_FIELDS = ("id", "name", "state", "status", "desiredStatus", "cost", "cost_usd", "hourly_usd", "costPerHr", "cost_per_hour")
 SCHEMA = {
-    "metadata": ("attempt_id", "started_utc", "tuple", "authorization", "entry", "mode", "prompt", "gpu", "hourly_ceiling", "claim_cap", "deadline", "budget", "balance_before", "balance_after", "actual_spend", "remaining_cap", "account_attestation", "console_before", "console_after", "exclusive_use", "commands", "exit_codes", "image_digest", "image_judgment", "first_failure", "cleanup", "notes", "final_census"),
+    "metadata": ("attempt_id", "started_utc", "tuple", "authorization", "entry", "mode", "prompt", "gpu", "hourly_ceiling", "claim_cap", "deadline", "budget", "balance_before", "balance_after", "actual_spend", "remaining_cap", "account_attestation", "console_before", "console_after", "exclusive_use", "commands", "exit_codes", "image_digest", "image_judgment", "first_failure", "cleanup", "notes", "final_census", "disposition", "owner_ref", "next_check_utc"),
     "claim": ("ok", "error", "unknown", "machine", "lease", "operation_id"),
     "generation": ("error", "status", "task_id"),
     "release": ("ok", "error", "machine", "operation_id"),
@@ -24,6 +25,70 @@ POLICY_FIELDS = ("max_usd", "max_hourly_usd", "retention_seconds", "capacity_tim
 ERROR_FIELDS = ("code", "type", "message", "recovery")
 ISSUE_FIELDS = ("code", "severity", "message")
 WARNING = "Listing can be partial; an owner console check remains required."
+DIAGNOSTIC = "FREE_TEXT_OMITTED"
+
+
+def handoff(obj):
+    disposition = obj.get("disposition")
+    row = {"disposition": disposition if disposition in ("OPEN", "CLOSED") else "OPEN"}
+    owner = obj.get("owner_ref")
+    if isinstance(owner, str) and re.fullmatch(r"owner-[0-9]{1,6}", owner):
+        row["owner_ref"] = owner
+    check = obj.get("next_check_utc")
+    if isinstance(check, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", check):
+        try:
+            datetime.datetime.strptime(check, "%Y-%m-%dT%H:%M:%SZ")
+            row["next_check_utc"] = check
+        except ValueError:
+            pass
+    return row
+
+
+def capture(kind, stream, destination, root=None, realm=None):
+    # Treat both streams as one untrusted JSON document; never echo parse errors.
+    try:
+        obj = json.loads(stream.read(), parse_float=finite_number, parse_constant=finite_number)
+        if not isinstance(obj, dict):
+            raise ValueError
+        row = {"diagnostic": DIAGNOSTIC}
+        if kind == "setup":
+            store = obj.get("runtime_user_app_state")
+            if not isinstance(store, dict):
+                raise ValueError
+            row.update(data_root_matches=(store.get("data_root") == root),
+                       realm_matches=(store.get("realm") == realm))
+        else:
+            for field in ("ok", "unknown"):
+                if type(obj.get(field)) is bool:
+                    row[field] = obj[field]
+            machine = obj.get("machine")
+            if isinstance(machine, dict):
+                projected = {}
+                for field in ("id", "lease", "operation_id"):
+                    value = machine.get(field)
+                    if isinstance(value, str) and ID.fullmatch(value):
+                        projected[field] = value
+                if machine.get("state") in ("idle", "active", "ended", "releasing", "preparing", "unresolved"):
+                    projected["state"] = machine["state"]
+                for field in ("cost_usd", "hourly_usd", "release_at"):
+                    value = machine.get(field)
+                    if type(value) in (int, float) and math.isfinite(value):
+                        projected[field] = value
+                row["machine"] = projected
+            policy = obj.get("policy")
+            if kind == "claim" and isinstance(policy, dict):
+                row["policy"] = {k: v for k, v in policy.items() if k in POLICY_FIELDS
+                                 and (v is None or type(v) is bool or
+                                      (type(v) in (int, float) and math.isfinite(v)))}
+        valid = True
+    except (ValueError, TypeError, RecursionError, UnicodeError):
+        row = {"diagnostic": DIAGNOSTIC, "capture": "INVALID_JSON"}
+        valid = False
+    data = json.dumps(row, sort_keys=True) + "\n"
+    with destination.open("x", encoding="utf-8") as f:
+        f.write(data)
+    print(data, end="")
+    return 0 if valid else 2
 
 
 def safe(value, key):
@@ -112,7 +177,8 @@ def receipt(source, destination, key):
     if not source.is_dir():
         raise ValueError
     steps = {}
-    result = {"steps": steps, "redaction_context": "available" if key else "restricted"}
+    result = {"steps": steps, "redaction_context": "available" if key else "restricted",
+              "handoff": {"disposition": "OPEN"}}
     for name in (*SCHEMA, "census_before", "census_after_1", "census_after_2"):
         path = source / (name.replace("_", "-") + ".json")
         try:
@@ -139,6 +205,7 @@ def receipt(source, destination, key):
             continue
         steps[name] = "recorded"
         if name == "metadata":
+            result["handoff"] = handoff(obj)
             final_census = row.get("final_census")
             if isinstance(final_census, str) and re.fullmatch(r"census-after-[1-9][0-9]{0,5}\.json", final_census):
                 result["final_census"] = final_census
@@ -170,7 +237,20 @@ def main():
     p.add_argument("--output-dir", type=Path, required=True)
     p.add_argument("--owner-attests-same-credential", action="store_true",
                    help="owner attests helper and Agent host used the same original credential")
+    p = sub.add_parser("capture", allow_abbrev=False)
+    p.add_argument("kind", choices=("setup", "claim", "release"))
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--expect-data-root")
+    p.add_argument("--expect-realm")
     args = parser.parse_args()
+    if args.command == "capture":
+        try:
+            if args.kind == "setup" and (not args.expect_data_root or not args.expect_realm):
+                raise ValueError
+            return capture(args.kind, sys.stdin, args.output, args.expect_data_root, args.expect_realm)
+        except Exception:
+            print("CAPTURE_ERROR", file=sys.stderr)
+            return 2
     key = os.environ.get("RUNPOD_API_KEY", "")
     if args.command == "receipt":
         try:

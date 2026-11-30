@@ -31,6 +31,8 @@ def terminate_pod(pod_id, key):
     if not value.get('terminate_timeout') and not value.get('retain_target'):
         if pod_id in value['pods']: value['pods'].remove(pod_id)
     save(value)
+    if value.get('cleanup_pending'):
+        raise RuntimeError('cleanup_pending after polling ' + key)
     if value.get('terminate_timeout'):
         raise TimeoutError('provider diagnostic ' + key)
 '''
@@ -161,6 +163,46 @@ class RunpodCheckTest(unittest.TestCase):
         self.assertEqual(['pod-foreign', 'pod-1'], state['pods'])
         self.assertEqual([['terminate', 'pod-1']], state['calls'])
 
+    def test_terminate_cleanup_pending_after_poll_keeps_attempt_unresolved(self):
+        self.write_state(pods=['pod-10', 'pod-1'], retain_target=True, cleanup_pending=True)
+        result = self.invoke('terminate', 'pod-1', '--go', '--yes')
+        self.assertEqual(2, result.returncode)
+        self.assertEqual('', result.stdout)
+        self.assertIn('LIFECYCLE_ERROR', result.stderr)
+        state = json.loads(self.state.read_text())
+        self.assertEqual(['pod-10', 'pod-1'], state['pods'])
+        self.assertEqual([['terminate', 'pod-1']], state['calls'])
+
+    def test_capture_first_evidence_excludes_both_credentials(self):
+        host_key = 'distinct-host-secret-48ab'
+        cases = [
+            ('setup', {'preferences': {'credential_ref': host_key},
+                       'runtime_user_app_state': {'data_root': '/runtime', 'realm': 'realm-1'}},
+             ('--expect-data-root', '/runtime', '--expect-realm', 'realm-1')),
+            ('claim', {'ok': False, 'unknown': True, 'error': host_key + ' ' + SECRET,
+                       'policy': {'preferences': {'credential_ref': host_key}}}, ()),
+        ]
+        for kind, payload, extra in cases:
+            path = self.root / (kind + '.json')
+            result = subprocess.run([sys.executable, str(SCRIPT), 'capture', kind,
+                                     '--output', str(path), *extra],
+                                    input=json.dumps(payload), text=True, capture_output=True, env=self.env)
+            self.assertEqual(0, result.returncode)
+            saved = path.read_text()
+            for text in (saved, result.stdout, result.stderr):
+                self.assertNotIn(SECRET, text)
+                self.assertNotIn(host_key, text)
+            self.assertEqual('FREE_TEXT_OMITTED', json.loads(saved)['diagnostic'])
+        self.assertTrue(json.loads((self.root / 'setup.json').read_text())['realm_matches'])
+        self.assertTrue(json.loads((self.root / 'claim.json').read_text())['unknown'])
+        bad = self.root / 'bad.json'
+        result = subprocess.run([sys.executable, str(SCRIPT), 'capture', 'claim', '--output', str(bad)],
+                                input='failure ' + SECRET + ' ' + host_key,
+                                text=True, capture_output=True, env=self.env)
+        self.assertEqual(2, result.returncode)
+        self.assertNotIn(SECRET, bad.read_text() + result.stdout + result.stderr)
+        self.assertNotIn(host_key, bad.read_text() + result.stdout + result.stderr)
+
     def test_go_without_key_never_calls_provider(self):
         self.write_state(pods=[])
         result = self.invoke('census', '--go', with_key=False)
@@ -290,6 +332,29 @@ class RunpodCheckTest(unittest.TestCase):
         payload = json.loads((output / 'receipt.json').read_text())
         self.assertEqual('restricted', payload['redaction_context'])
         self.assertEqual(False, payload['claim']['ok'])
+
+    def test_restricted_handoff_distinguishes_open_and_closed(self):
+        source = self.root / 'handoff-input'
+        source.mkdir()
+        host_key = 'distinct-host-secret-48ab'
+        (source / 'claim.json').write_text(json.dumps({'ok': False, 'error': SECRET + host_key}))
+        outputs = []
+        for disposition in ('OPEN', 'CLOSED', 'invalid', None):
+            (source / 'metadata.json').write_text(json.dumps({
+                'disposition': disposition, 'owner_ref': 'owner-12',
+                'next_check_utc': '2026-11-30T18:00:00Z', 'notes': SECRET + host_key}))
+            dest = self.root / ('handoff-' + str(disposition))
+            self.assertEqual(0, self.invoke_receipt(source, dest, attested=False).returncode)
+            for name in ('receipt.json', 'receipt.md'):
+                rendered = (dest / name).read_text()
+                self.assertNotIn(SECRET, rendered)
+                self.assertNotIn(host_key, rendered)
+            outputs.append(json.loads((dest / 'receipt.json').read_text())['handoff'])
+        self.assertEqual(['OPEN', 'CLOSED', 'OPEN', 'OPEN'], [o['disposition'] for o in outputs])
+        self.assertEqual('owner-12', outputs[0]['owner_ref'])
+        self.assertEqual('2026-11-30T18:00:00Z', outputs[0]['next_check_utc'])
+        self.assertNotEqual((self.root / 'handoff-OPEN' / 'receipt.md').read_text(),
+                            (self.root / 'handoff-CLOSED' / 'receipt.md').read_text())
 
     def test_receipt_without_redaction_context_drops_unlabeled_secret(self):
         source = self.root / 'evidence'
