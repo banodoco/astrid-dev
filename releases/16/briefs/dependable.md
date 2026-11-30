@@ -39,7 +39,23 @@ Per plan one Codex-app manager (`r16-p38-manager`, `r16-p79-manager`, `r16-p31-m
 - **Proof.** The orchestrator merges the task in a scratch worktree and proves its focused tests on hosted Linux CI, by the proof rulings below. Evidence is one post: the command, the SHA, the run id and the pass and fail counts.
 - **Reviews.** Each plan's manager runs them on the review route. These rows need an ACCEPT: Plan 38's 38-11, Plan 79's LM-R, Plan 31's R16-31-R. The orchestrator records kept findings in its progress PR and dispatches them as units. Other units merge on the orchestrator's proof.
 - **Merges.** The orchestrator merges units into each plan branch. A ready plan: merge `release/16/main` forward, run `ci.yml` once on that head, open the PR into `release/16/main`, post it on `board: release 16 lead`. The Lead merges, one plan at a time, and answers on this lane board, so the orchestrator never reads the Lead's board.
-- **Check-ins.** Managers every 30 minutes, signed STATUS with `cycle:` set to that half-hour's UTC start; Europe/Berlin start times: Plan 38 :10/:40, Plan 79 :15/:45, Plan 31 :20/:50. The orchestrator's automation wakes it hourly at :55; it waits for every active manager's second-round report, names any missing one and carries it forward. Its STATUS is 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:`, the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts) and the second round's `cycle:`. A manager's STATUS carries `flags:` and ends `Signed: r16-p<PP>-manager`. Anything urgent for the orchestrator goes to the owner.
+
+- **Check-ins.** Follow the [cadence and reporting rules below](#check-ins).
+
+## Check-ins
+
+Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#hourly).
+
+| Role | Cadence, Europe/Berlin | End condition |
+| --- | --- | --- |
+| Plan 38 manager | Every 30 minutes at :10 and :40 | Plan complete or owner stops it |
+| Plan 79 manager | Every 30 minutes at :15 and :45 | Plan complete or owner stops it |
+| Plan 31 manager | Every 30 minutes at :20 and :50 | Plan complete or owner stops it |
+| Dependable orchestrator | Hourly at :55, after the second manager round | Lane complete or owner stops it |
+
+Managers post a signed STATUS with `cycle:` set to the half-hour start in UTC and include `flags:`. The orchestrator reconciles both rounds and posts one STATUS of at most 10 lines for the second-round UTC cycle. Include merged, in-flight and blocked work, next steps, active proof, `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and `cycle:`. Wait for active scheduled managers until the end of the hour, then name and carry forward missing reports. Post the STATUS before waiting on proof.
+
+The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence. Plan 94’s manager check-in is closed. Urgent issues for the orchestrator go to the owner.
 
 ## Roles
 
