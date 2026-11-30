@@ -24,7 +24,9 @@ def list_pods(key):
     return [{'id': x} for x in s['pods']]
 def terminate_pod(pod_id, key):
     assert key == os.environ['RUNPOD_API_KEY']
-    s=read(); s['calls'].append(['terminate', pod_id]); s['pods'].remove(pod_id); write(s)
+    s=read(); s['calls'].append(['terminate', pod_id]);
+    if pod_id in s['pods']: s['pods'].remove(pod_id)
+    write(s)
 '''
 FAKE_ASTRID = '''\
 #!/usr/bin/python3
@@ -43,7 +45,9 @@ if command == ['machines', 'claim']:
         result={'ok':True,'machine':{'id':'owned-pod','cost_usd':0.2, 'state':'live'},'policy':{}}; rc=0
 elif command == ['generate', 'image']:
     Path('image.png').write_bytes(b'' if case == 'empty_image' else b'image-data')
-    result={'ok':case != 'generate_fail', 'kernel_task_id':'job-1', 'image_paths': ['image.png'], 'message':os.environ['RUNPOD_API_KEY']}; rc=0 if case != 'generate_fail' else 1
+    from astrid.core.generation.backends.base import GenerationResult
+    result=GenerationResult(task_id='job-1', image_paths=[Path('image.png')], logs=[{'message':os.environ['RUNPOD_API_KEY']}]).to_dict()
+    rc=0 if case != 'generate_fail' else 1
 elif command == ['machines', 'release']:
     if case not in ('fallback', 'wrong_account'): s['pods'].remove('owned-pod')
     result={'ok':True, 'machine':{'id':'owned-pod','cost_usd':0.4,'state':'ended'}}; rc=0
@@ -62,21 +66,35 @@ class WrapperTest(unittest.TestCase):
         (self.root / 'runpod_lifecycle' / 'api.py').write_text(FAKE_API)
         (self.root / 'astrid').write_text(FAKE_ASTRID)
         (self.root / 'astrid').chmod(0o755)
+        # Exercise the unfinished logic only in an isolated subprocess using fakes.
+        # Production CLI remains held until the remaining blockers are fixed.
+        self.test_script = self.root / 'offline_wrapper.py'
+        source = SCRIPT.read_text()
+        hold = "    # SAFETY HOLD: remove only after all R16-Q-27 blockers are resolved.\n    print('Refused: R16-Q-27 safety hold; paid execution is disabled.', file=sys.stderr)\n    return 2\n\n"
+        self.assertEqual(1, source.count(hold))
+        self.test_script.write_text(source.replace(hold, ''))
         self.state = self.root / 'state.json'
-        self.env = dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ['PATH'], PYTHONPATH=str(self.root), STATE=str(self.state), RUNPOD_API_KEY=SECRET, PYTHONDONTWRITEBYTECODE='1')
+        self.env = dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ['PATH'], PYTHONPATH=str(self.root) + os.pathsep + '/home/user/codex/q23/astrid-agent', STATE=str(self.state), RUNPOD_API_KEY=SECRET, PYTHONDONTWRITEBYTECODE='1')
 
     def run_case(self, case, argv, pods=(), key=True, **extra):
         shutil.rmtree(self.root / 'generate-receipt', ignore_errors=True)
         self.state.write_text(json.dumps(dict(case=case, pods=list(pods), calls=[], **extra)))
         env = self.env.copy()
         if not key: env.pop('RUNPOD_API_KEY')
-        result = subprocess.run([sys.executable, str(SCRIPT), *argv], cwd=self.root, env=env, capture_output=True, text=True)
+        result = subprocess.run([sys.executable, str(self.test_script), *argv], cwd=self.root, env=env, capture_output=True, text=True)
         state = json.loads(self.state.read_text())
         self.assertNotIn(SECRET, result.stdout + result.stderr)
         self.assertNotIn(SECRET, json.dumps(state))
         for file in self.root.rglob('*'):
             if file.is_file(): self.assertNotIn(SECRET, file.read_text())
         return result, state
+
+    def test_production_paid_path_is_held(self):
+        self.state.write_text(json.dumps(dict(case='success', pods=[], calls=[])))
+        result = subprocess.run([sys.executable, str(SCRIPT), '--go', '--budget-usd', '3'], cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(2, result.returncode)
+        self.assertIn('safety hold', result.stderr)
+        self.assertEqual([], json.loads(self.state.read_text())['calls'])
 
     def test_dry_run_and_refusals(self):
         for argv, key, expected in [([], True, 0), (['--dry-run'], True, 0), (['--go'], False, 2), (['--go'], True, 2), (['--go', '--budget-usd', '2'], True, 2)]:
@@ -93,13 +111,13 @@ class WrapperTest(unittest.TestCase):
 
     def test_scenarios(self):
         for case, exit_code, actions, remaining in [
-            ('success', 0, ['census', 'astrid', 'census', 'astrid', 'astrid', 'census'], []),
+            ('success', 0, ['census', 'astrid', 'census', 'astrid', 'astrid', 'terminate', 'census'], []),
             ('claim_fail', 1, ['census', 'astrid', 'census'], []),
-            ('generate_fail', 1, ['census', 'astrid', 'census', 'astrid', 'astrid', 'census'], []),
-            ('fallback', 0, ['census', 'astrid', 'census', 'astrid', 'astrid', 'census', 'terminate', 'census'], []),
+            ('generate_fail', 1, ['census', 'astrid', 'census', 'astrid', 'astrid', 'terminate', 'census'], []),
+            ('fallback', 0, ['census', 'astrid', 'census', 'astrid', 'astrid', 'terminate', 'census'], []),
             ('uncertain', 1, ['census', 'astrid', 'census'], ['unknown-pod']),
-            ('wrong_account', 1, ['census', 'astrid', 'census', 'astrid', 'census'], []),
-            ('empty_image', 1, ['census', 'astrid', 'census', 'astrid', 'astrid', 'census'], []),
+            ('wrong_account', 1, ['census', 'astrid', 'census', 'census'], []),
+            ('empty_image', 1, ['census', 'astrid', 'census', 'astrid', 'astrid', 'terminate', 'census'], []),
         ]:
             with self.subTest(case=case):
                 result, state = self.run_case(case, ['--go', '--budget-usd', '3'])
@@ -118,7 +136,7 @@ class WrapperTest(unittest.TestCase):
         original = folder / 'receipt.json'
         original.write_text('prior evidence')
         self.state.write_text(json.dumps(dict(case='success', pods=[], calls=[])))
-        result = subprocess.run([sys.executable, str(SCRIPT), '--go', '--budget-usd', '3'], cwd=self.root, env=self.env, capture_output=True, text=True)
+        result = subprocess.run([sys.executable, str(self.test_script), '--go', '--budget-usd', '3'], cwd=self.root, env=self.env, capture_output=True, text=True)
         self.assertEqual(2, result.returncode)
         self.assertEqual('prior evidence', original.read_text())
         self.assertEqual([], json.loads(self.state.read_text())['calls'])

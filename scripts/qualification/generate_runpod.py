@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import io
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -48,6 +49,10 @@ def main(argv=None):
     if not args.go:
         print(PLAN)
         return 0
+    # SAFETY HOLD: remove only after all R16-Q-27 blockers are resolved.
+    print('Refused: R16-Q-27 safety hold; paid execution is disabled.', file=sys.stderr)
+    return 2
+
     key = os.environ.get('RUNPOD_API_KEY', '')
     if not key or args.budget_usd is None or args.max_usd > args.budget_usd:
         print('Refused: --go requires RUNPOD_API_KEY and a positive --budget-usd at least --max-usd.', file=sys.stderr)
@@ -114,8 +119,19 @@ def main(argv=None):
         return result.returncode, payload
 
     # Pinned package is imported only for an explicitly authorized run.
+    @contextlib.contextmanager
+    def dependency_boundary():
+        # Suppress even handlers installed before this module was imported.
+        previous = logging.root.manager.disable
+        logging.disable(logging.CRITICAL)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                yield
+        finally:
+            logging.disable(previous)
+
     def census():
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        with dependency_boundary():
             from runpod_lifecycle import api
             pods = api.list_pods(key)
         if not isinstance(pods, list):
@@ -130,7 +146,7 @@ def main(argv=None):
         return ids
 
     def terminate(pod_id):
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        with dependency_boundary():
             from runpod_lifecycle import api
             api.terminate_pod(pod_id, key)
 
@@ -145,14 +161,14 @@ def main(argv=None):
         receipt['census_before'] = before
         receipt['credential_access'] = 'Account census succeeded'
     except Exception as exc:
-        failure('Preflight failed: ' + str(exc))
+        failure('PREFLIGHT_FAILED')
         receipt['status'] = 'refused'
         try:
             if reserved:
                 write_receipt()
         except Exception:
             pass
-        print(clean('Refused: preflight failed: ' + str(exc)), file=sys.stderr)
+        print('Refused: PREFLIGHT_FAILED', file=sys.stderr)
         return 2
     if before:
         receipt['status'] = 'refused: account contains pods'
@@ -180,7 +196,7 @@ def main(argv=None):
         candidate = payload.get('machine', {}).get('id') if isinstance(payload.get('machine'), dict) else None
         if rc != 0 or payload.get('ok') is not True or not isinstance(candidate, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', candidate) or key in candidate:
             receipt['custody'] = 'Uncertain: claim did not return a confirmed owned ID; do not retry'
-            failure('Claim failed or returned an invalid machine ID: ' + str(payload))
+            failure('CLAIM_FAILED_OR_INVALID')
         else:
             machine_id = candidate
             receipt['custody'] = 'Claim returned owned machine ' + machine_id
@@ -192,9 +208,12 @@ def main(argv=None):
             observed_owned = True
             command = ['astrid', 'generate', 'image', args.prompt, '--entry', args.entry, '--mode', 't2i', '--placement', 'runpod', '--json']
             rc, job = child(command)
-            receipt['job'] = job
-            if rc != 0 or job.get('ok') is not True or not (job.get('kernel_task_id') or job.get('task_id')):
-                failure('Generation failed: ' + str(job))
+            receipt['job'] = {'task_id': job.get('task_id')}
+            if (rc != 0 or 'error' not in job or job['error'] is not None
+                    or not isinstance(job.get('task_id'), str) or not job['task_id']
+                    or not isinstance(job.get('image_paths'), list)
+                    or not all(isinstance(path, str) for path in job['image_paths'])):
+                failure('GENERATION_FAILED_OR_INVALID')
             else:
                 digests = {}
                 for path in job.get('image_paths', []):
@@ -207,33 +226,39 @@ def main(argv=None):
                 if not result_ok:
                     failure('Generation returned no readable nonempty image')
     except BaseException as exc:
-        failure('Execution interrupted or failed: ' + type(exc).__name__ + ': ' + str(exc))
+        failure('EXECUTION_INTERRUPTED_OR_FAILED')
         if machine_id is None and claim_started:
             receipt['custody'] = 'Uncertain: claim did not return a confirmed owned ID; do not retry'
     finally:
-        if machine_id:
+        # Once cleanup begins, repeated terminal signals must not interrupt it.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        if machine_id and observed_owned:
             try:
                 rc, release = child(['astrid', 'machines', 'release', machine_id, '--json'])
-                receipt['release'] = {'exit': rc, 'result': release}
+                receipt['release'] = {'exit': rc, 'ok': release.get('ok'), 'machine': {k: release.get('machine', {}).get(k) for k in ('id', 'state')} if isinstance(release.get('machine'), dict) else None}
                 if isinstance(release.get('machine'), dict):
                     receipt['agent_cost_record'] = {k: release['machine'].get(k) for k in ('id', 'cost_usd', 'hourly_usd', 'state', 'release_at')}
-                if rc != 0 or release.get('ok') is not True:
+                if (rc != 0 or release.get('ok') is not True
+                        or not isinstance(release.get('machine'), dict)
+                        or release['machine'].get('id') != machine_id
+                        or release['machine'].get('state') != 'ended'):
                     failure('Agent release failed or was unconfirmed')
             except BaseException as exc:
-                failure('Agent release failed: ' + str(exc))
-                receipt['release'] = 'Exception: ' + clean(str(exc))
+                failure('RELEASE_FAILED')
+                receipt['release'] = 'RELEASE_FAILED'
+        # A census failure or omission must not prevent exact-ID termination.
+        # Do not act on an ID whose ownership was never observed.
+        if machine_id and observed_owned:
+            try:
+                terminate(machine_id)
+                receipt['fallback_termination'] = 'Termination attempted for ' + machine_id
+            except BaseException:
+                receipt['fallback_termination'] = 'TERMINATION_UNCERTAIN'
+                failure('TERMINATION_UNCERTAIN')
         try:
             after = census()
             receipt['census_after'] = after
-            if machine_id and machine_id in after:
-                try:
-                    terminate(machine_id)
-                    receipt['fallback_termination'] = 'Termination acknowledged for ' + machine_id
-                except BaseException as exc:
-                    receipt['fallback_termination'] = 'Termination failed or uncertain: ' + clean(str(exc))
-                    failure('Fallback termination failed or uncertain')
-                after = census()
-                receipt['census_after'] = after
             if after:
                 failure('Account census after cleanup is not empty; custody requires investigation')
             if machine_id and observed_owned and machine_id not in after and not after:
@@ -243,7 +268,7 @@ def main(argv=None):
                 receipt['custody'] = 'Uncertain: claimed ID was not verified in this account; investigate before retry'
                 failure('Claim custody is uncertain even if census is empty; investigate before retry')
         except BaseException as exc:
-            failure('Final census or cleanup failed: ' + str(exc))
+            failure('FINAL_CENSUS_FAILED')
             receipt['custody'] = 'Uncertain: final census failed'
         receipt['status'] = 'completed; output requires human inspection' if result_ok and cleanup_ok and not receipt['first_failure'] else 'failed or uncertain'
         try:
