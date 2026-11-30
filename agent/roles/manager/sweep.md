@@ -30,6 +30,7 @@ Everything in [whole project](whole-project.md) still applies: progress, decisio
 
 - **Fixed-check.** Each item has one rebuildable check: a test, a command and its expected output, a render, or a message that must no longer appear. A documentation fix is checked by an [agent-test](../../../agent-tests/README.md) case.
   - The check never needs the owner's projects, a real GPU or paid services. An item that does is marked `needs-gpu` or `needs-paid`, and waits for an authorized run.
+- **Proof and Kept.** Every item records proof that it was broken and is fixed, and a `Kept` value (`yes` or `no`) with the proof kind. Triage or the manager sets `Kept` when writing the board, before work starts. Workers cannot change it, but may report a disagreement. Keep the proof in the row and issue comment either way. Keep a test only when it guards behaviour that could plausibly regress and is cheap and stable. Use the matching proof kind: product behaviour, new kept test; messages and hints, a light structural test mapping error code to next action, never exact wording; stale or flaky tests, existing test red to green or a bounded repeat run, no new test; mechanical refactor, existing tests unchanged; tooling, repository script tests or an agent-test case; already fixed, one-off demonstration on the release branch; live-only, recorded live run. `sweep-check --keep <yes|no>` applies the board decision; `no` removes the proof test after red and green.
 - **Fixed-check for a target.** Some items have a target end state rather than a single bug, for example "a media-only film renders within 2× of plain FFmpeg, frame-exact". Their check is a measurement with a threshold. Record the measurement each time.
 - **Route.** The item's route is where its first attempt starts. Begin one band below your estimate, never below `N`. The bands are those of the [run contract](../../shared/run-contract.md#routing-and-bindings).
 - **States.** `triaged` → `red` → `fixing` → `verified` → `landed`. An item can also be `reclassified`, with a note saying where it went.
@@ -92,9 +93,9 @@ Keep four slots full while eligible work remains. When a worker finishes, review
 2. **Red first.** Run each item's check on the plan branch's current base and record the failure. A check that cannot be made to fail sends its item back to triage: either the check is wrong, or the problem is not real. If a check confirms the item is already fixed on the release branch, close its issue at once with that evidence.
 3. **Fix** each item as an ordinary [Iterate](../../shared/workstreams/iterate.md) task, starting at its route and [escalating](#escalate-dont-repeat) on failure. A fix that grows into a contract change, or adds another special case, stops, and its item goes back to triage as a possible cause.
 4. **Validate and review.** The worker runs `python3 scripts/astrid_dev.py sweep-check` and hands back only with its verdict. The worker runs the fixed-check, tests of changed modules, and repository boundary and contract tests (for astrid-agent, `tests/core/rendering/test_production_callers.py`, for example), not the whole suite. The manager reads the verdict and diff without re-running the worker's tests. A "not ready" verdict sends the item back or up a band.
-5. **Merge and record.** Merge a fix that holds up as described in [Branches and worktrees](#branches-and-worktrees). Update `items.md` with the base, red and green results, and any reclassification. Comment on the item's issue with the merge SHA and fixed-check red and green results, saying it closes when the plan PR lands. Refill the slot at once.
+5. **Land and record.** At each check-in, land each finished worker whose verdict and diff hold up: merge into the plan branch and push as described in [Branches and worktrees](#branches-and-worktrees), comment on the issue with the SHA and proof, mark the row `verified`, and remove the worktree. Say the issue closes when the plan PR lands. Send back work that does not hold up, or move it up a band after two stopped attempts. Refill slots up to four. When about four merges have landed since the last wide comparison, run one. Post a short status to the plan's board issue. A slot may refill as soon as its worker notifies completion.
 
-**Wide comparison.** After about every four merges and once before the plan PR, run a wider comparison on the plan branch. CI runs the full suite on the plan PR. Compare results with the same tests on `release/<NN>/main`, never with an earlier plan or task branch commit. A failure present on the plan branch but absent on the release branch is a regression from this plan, even when every task's own comparison called it pre-existing.
+**Wide comparison.** After about every four merges since the last comparison, and once before the plan PR, run a wider comparison on the plan branch. CI runs the full suite on the plan PR. Compare results with the same tests on `release/<NN>/main`, never with an earlier plan or task branch commit. A failure present on the plan branch but absent on the release branch is a regression from this plan, even when every task's own comparison called it pre-existing.
 
 **Test in CI's environment.** Install what CI installs (for astrid-agent, the `dev` extra: `pip install -e '.[dev]'`) and set its variables (for example `ASTRID_RUNTIME_CHECKOUT`). A collection error, such as a missing module, is a gap in coverage to close before the comparison counts. Before the first dispatch, run the release branch once and record its failures: that is the only list a worker may call pre-existing.
 
@@ -102,15 +103,14 @@ Keep four slots full while eligible work remains. When a worker finishes, review
 
 Schedule a check-in in the manager's session every 30 minutes while the plan runs, or hourly if the platform minimum is an hour. Check in whenever a worker finishes too. At each check-in:
 
-- Review finished verdicts and diffs, and merge fixes that hold up.
-- Refill empty slots.
-- Escalate a stuck item: two stopped attempts mean the next band.
-- Update the board.
-- Post a short status to the plan's board issue.
+- Review each finished worker's `sweep-check` verdict and diff. Land what holds up: merge into the plan branch and push, comment on the issue with the SHA and proof, mark the row `verified`, then remove the worktree. Send back what does not hold up, or move it up a band after two stopped attempts.
+- Refill slots up to four. Workers notify on finishing, so a slot may refill early.
+- Run the wide comparison once about four merges have landed since the last one.
+- Update the board and post a short status to the plan's board issue.
 
 The template's `Waves` heading records check-ins and merges.
 
-The plan branch lands in `release/<NN>/main` by [release steps 5–6](../../shared/workstreams/release.md#how-a-release-runs). When the plan PR lands, close each issue with its merge SHA and fixed-check red and green results.
+The plan branch lands in `release/<NN>/main` by [release steps 5–6](../../shared/workstreams/release.md#how-a-release-runs). When the plan PR lands, close each `verified` issue with its SHA and proof.
 
 ## The later list
 
