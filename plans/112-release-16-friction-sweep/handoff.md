@@ -111,7 +111,7 @@ Each item on the board, taken in order, becomes one slot:
 ## Finish
 
 1. When the board is done, or at the freeze, merge the latest `release/16/main` into each plan branch and run the wide comparison against it, as the workstream says.
-2. Open one plan PR per repository, from `release/16/plan-112` into `release/16/main`, for the Release 16 Lead to merge. Describe each with the board's verified rows.
+2. Open one plan PR per repository, from `release/16/plan-112` into `release/16/main`, for the Release 16 Lead to merge. Describe each with the board's verified rows. **Order matters:** the agent's `runtime.lock.json` pins a Runtime commit (`24765710` on the plan branch), which is far behind the Runtime plan branch. Land the Runtime PR first, then bump the agent's lock to the merged Runtime commit in the agent PR, then the app PR.
 3. When the PRs land, close each `verified` issue with its evidence and mark its row `landed`.
 4. Close the [Later list](items.md#later) through the [follow-up workstream](../../agent/shared/workstreams/follow-up.md):
    - file the cause notes and the bigger items as `release:17` issues;
