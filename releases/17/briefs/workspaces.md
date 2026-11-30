@@ -52,7 +52,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
   - **Otto:** each card lands by PR to banodoco/otto `main` once its proof passes, merged by the orchestrator.
   - **astrid-dev:** the orchestrator merges task branches into `project/114-dev-declares-its-structure-once`, and `tasks.md` progress PRs to `main` on a passing check. The project branch lands by PR to `main` after RS1, R and full CI.
   - **Release 17's record** pins the Otto tag and the astrid-dev commit this lane ships.
-- **Check-ins.** Hourly. Each manager posts a signed STATUS on its own board, ending `Signed: r17-p<PP>-manager`, and reads that board by cursor. The orchestrator reads the lane board and both manager boards by cursor, writes to each manager on that manager's board, acts, and posts one STATUS on the lane board, of 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts). Each check starts by pulling astrid-dev `main`, so this brief and both `tasks.md` files are current.
+- **Check-ins.** Every 30 minutes (owner, 30 November): the orchestrator and both managers each set a 30-minute check-in, because a card waits for the orchestrator's merge before its dependants can start. The signed STATUS stays one an hour. Each manager posts a signed STATUS on its own board, ending `Signed: r17-p<PP>-manager`, and reads that board by cursor. The orchestrator reads the lane board and both manager boards by cursor, writes to each manager on that manager's board, acts, and posts one STATUS on the lane board, of 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts). Each check starts by pulling astrid-dev `main`, so this brief and both `tasks.md` files are current.
 
 ## Roles
 
@@ -74,6 +74,7 @@ Dated and append-only; this is the one home for this lane's rulings.
 - 30 Nov 2026 (owner, in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo)):
   - Plans 113 and 114 run as separate projects, "driven by the same orchestrator, but have their own manager", each manager a Codex manager on ChatGPT.
   - The lane sits in Release 17 and ships "as soon as it's ready".
+  - Check-ins run every 30 minutes, for the orchestrator and both managers; the STATUS stays hourly.
   - The owner accepted the planner's recommendations on the open decisions: Plan 114's D2 and Plan 113's D6 and D9.
 
 ## Context
