@@ -29,16 +29,15 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 - **May do alone:** what the run may do without asking.
 - **Needs the owner:** what still needs the owner's go.
 - **Advisor:** session ID or none.
+- **Check-ins:** Hourly, 60 min; additions: none; until <end condition> ([check-in](../../agent/shared/workstreams/check-in.md)).
 
-In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief.
-
-Check-ins: the manager's defaults in [check-in](../../agent/shared/workstreams/check-in.md); additions for this plan: none.
+In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief; the same **Check-ins:** field follows the pointer.
 
 ## Owner decisions
 
-Inherits general, release and lane rulings where applicable; write only what this plan adds or narrows ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)).
+Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this plan adds or narrows.
 
-Record plan rulings in the [ruling format](../../agent/shared/run-contract.md#coordination-boards-and-check-ins). Number each decision the owner must make (`D1`, `D2`, …) with the options and your recommendation; when decided, add the date and the choice. If there are none, write `None` and keep the heading.
+Record plan rulings in the [ruling format](../../agent/shared/run-contract.md#coordination-boards-and-check-ins). Number each decision the owner must make (`D1`, `D2`, …) with the options and your recommendation; when decided, rewrite it as a ruling-format bullet. If there are none, write `None` and keep the heading.
 
 ## Source identities
 

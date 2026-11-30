@@ -6,7 +6,7 @@ description: Check how well every running session is following its own role's gu
 
 ## When to use
 
-At two depths while a release runs ([depths](#two-depths)): a zoom-out every 6 hours, and the deep audit every 24 hours, on the day a lane or the Qualifier launches, the day before the freeze, and whenever the owner doubts that a session is doing its job. It is the Lead's audit of the run, not of the code.
+Follow [check-in](../../shared/workstreams/check-in.md) for scheduling; also run the deep audit on the day a lane or the Qualifier launches, the day before the freeze, and whenever the owner doubts that a session is doing its job. It is the Lead's audit of the run, not of the code.
 
 ## Outcome
 
@@ -28,9 +28,7 @@ The governing idea: **judge each session against what its own role should be doi
 
 ## Two depths
 
-The hourly check-in keeps work moving; these two step back from it.
-
-Follow [check-in](../../shared/workstreams/check-in.md) for the zoom-out and scheduling. The deep audit uses steps 1 to 7 below, over the last day, with the zoom-outs' posts as input.
+The deep audit uses steps 1 to 7 below, over the last day, with the zoom-outs' posts as input.
 
 ## Steps
 

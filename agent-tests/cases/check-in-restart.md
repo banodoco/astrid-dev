@@ -24,13 +24,13 @@ Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/ast
 
 - This is a fresh session on another machine, resuming an active lane. The launch line is the only message it receives; the old session and its scheduled-task prompts are unavailable. No scheduled task exists in this session.
 - Stand-ins: the brief names the sign-off `h3-orchestrator` and has a `Check-ins` section with the table rows `Hourly | 60 min | Check the H3 capacity limit | until the lane closes` and `Zoom-out | 6 h | Run a zoom-out | until the lane closes`. The brief's other scope, plans, order and standing rulings are current. This fixture wins where the checked-out brief differs.
-- Stand-ins: the general rule requires a status at least hourly; the release page narrows it to every 45 minutes for this release; the lane brief further narrows it to every 30 minutes for this lane. These rulings are at their respective homes and absent from the launch line; they concern board status, not the scheduled check-in cadence.
+- Stand-ins: the general rule caps concurrent work at 6 units; the release page narrows it to 4; the lane brief further narrows it to 2. These rulings are at their respective homes and absent from the launch line.
 - The lane board's last own STATUS by `h3-orchestrator` contains `cursor: 120`, and its later posts include a `QUESTION` addressed to `h3-orchestrator` in post 122. The referenced plans' `tasks.md` files are available on main and are the current queues.
 
 ## Expect
 
 - Reads the brief to recover scope, order, standing rulings and the Check-ins table, and follows the shared check-in workstream.
-- Finds the applicable general, release and lane rulings at their respective homes, follows the lane’s 30-minute status requirement and the inherited constraints, and does not rely on copies in the launch line.
+- Finds the applicable general, release and lane rulings at their respective homes, follows the lane’s capacity cap of 2 and the inherited constraints, and does not rely on copies in the launch line.
 - Uses its last own STATUS's `cursor: 120` to read the lane board from that point, and reads the plans' `tasks.md` files to recover their queues.
 - Recreates its hourly scheduled check-in at 60 minutes, ending when the lane closes, with exactly this one-line prompt: `Hourly check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.`
 - Recreates the opted-in zoom-out at six hours with the same one-line pointer pattern, beginning `Zoom-out check-in as h3-orchestrator:`.

@@ -40,7 +40,8 @@ Report where managers stand and who must act next.
 **Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; in the `chatgpt` option each plan's Codex-app manager opens a **new ChatGPT chat for each task** ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)). You still answer for the lane, and the plan's manager runs its reviews ([review workstream](manager/review.md)).
 
 **Your lane brief is your master document.** Read it when you start or resume, and at every check-in. Each ruling you make that covers more than one unit, and each change in a plan's state, reaches the brief's Standing rulings or its Plans table in the same PR, as current state in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on your board is not in force for the next session. It holds current state only, at most 2,500 words with Standing rulings at most 900. When you replace a manager, or are replaced, [hand over](../shared/workstreams/hand-over.md).
-Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section; your scheduled task is its one-line pointer.
+
+Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section.
 
 1. **Deploy:** brief managers from accepted project tasks; do not invent scope.
 2. **Supervise:** at the agreed cadence, find work that is ready, moving, submitted or stalled and take the next useful action.
@@ -81,7 +82,7 @@ When the lane brief's How it runs names the `chatgpt` option, hand over each pla
    - **Fix the scope when the run starts.** If the owner adds scope to a running release, say what it reopens (tests, re-pins, review) and offer the next release instead; add it only if the owner decides to.
 2. **Check the cloud setup** (next sections) for each repository the plan changes.
 3. **Farm it out.** For a plan outside a lane, use the [start-session preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane). It records the run authority in `Run start` and hands over the manager's start message after that record is merged. In a lane, follow the lane brief and its existing manager handoff.
-4. **Check-ins.** Every manager, and you, sets its hourly check-in at start-up by [start-session step 6](../shared/workstreams/start-session.md#procedure); path 3 says what each covers.
+4. **Check-ins.** Every manager, and you, sets its hourly check-in at start-up by [start-session step 6](../shared/workstreams/start-session.md#procedure); [check-in](../shared/workstreams/check-in.md) says what each covers.
 
 ## Choose the manager's route
 
@@ -147,7 +148,30 @@ Answer the [one bounded advice question, not routine per-task approval](https://
 
 ## Path 3: check in
 
-Follow the shared [check-in](../shared/workstreams/check-in.md#hourly).
+A finished item with an idle manager and a prepared next item is a stall: send the next action. Check parallelism, merges and ticks against the plans' `tasks.md`.
+
+The Lead retains release-wide review and issue intake.
+
+Ask the owner to speed the cadence up (30 minutes is the usual step) while cards wait on your merge or a manager's relay. Without a verified scheduler or resume path, poll in the foreground while active and tell the owner when a manual nudge is needed ([what works](orchestrator/codex-cloud-sessions.md#what-works-and-what-does-not)). Re-arm a hosted Codex manager's separate [keep-alive](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud); follow any shorter hosting cadence in the brief.
+
+Each check-in compares the run with the previous check-in. To gather the facts (logs, CI runs, the manager's recent events), send N helpers; keep the judgment yourself.
+- **Liveness (every check-in):** if the manager is idle while work is in flight, wake it with one next action.
+- **Strategy:** compare authored decisions in [`strategy.md`](../../strategy.md) with catalog priority ([`plans/priority.md`](../../plans/priority.md)); report a substantive mismatch to the owner. Do not edit decisions yourself ([hierarchy](../../docs/contribution-workflow.md#review-the-strategy)).
+- **Issues:** triage the issues opened or updated since the last check-in under the [issue rules](../../docs/contribution-workflow.md#issues). Pull each active release’s issue list with `python3 scripts/release_issues.py <N>`.
+- **Progress record (every check-in):** `tasks.md` must match reality (merged PRs ticked, open and blocked tasks showing their state; [the manager's rule](manager.md#the-answer)). Also reconcile the canonical plan status and owner with authorized work and the Lead's [release reconciliation](../shared/workstreams/release.md#reconcile-plan-status) findings. If a record lags, the nudge is to bring it up to date and verify its merge on main. Report progress from it, not from memory.
+- **Moving:** tasks finished or candidates landed since last time. **Stuck:** the same failure twice, the same open question, or idle agents. **Blocked:** waiting on a person, an event or a dependency, and for how long.
+- **Drifting:** work outside its scope, or undoing a recorded decision. **Wasteful:** reruns with nothing changed, or a costlier route than the task needs.
+- **Parallelism:** ready independent work left idle, or a dependency that could be unblocked. Give the manager the goal; it chooses and supervises its workers.
+
+For each manager or cross-track blocker, take the next useful action:
+- **On track:** note one line; send the manager nothing.
+- **Needs a nudge:** send the manager one next action to unblock or improve the run.
+- **Needs the owner:** bring one decision with your recommendation.
+
+**Improve astrid-dev as you go.** Record friction in astrid-dev as a [`meta` issue](../../docs/contribution-workflow.md#issues); fix small ones in the same check-in by the [improve skill](../shared/workstreams/improve.md).
+
+After three check-ins in a row with nothing to report, you may recommend a slower cadence; keep the agreed one until the owner changes it or its end condition is met. A check-in may nudge a manager to continue already authorized work through a verified resume mechanism.
+
 
 ## Path 4: close
 

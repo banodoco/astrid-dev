@@ -34,18 +34,17 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 - **Dispatch.** As [run a plan's ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md) says for `chatgpt`, or the [lane procedure](../../agent/roles/orchestrator/lane-orchestrator.md) for `hosted`, with routes and modes from the [run contract](../../agent/shared/run-contract.md#routing-and-bindings). <Only this lane's choices: the in-flight cap, and whether the first unit runs alone.>
 - **Proof.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager proves each task on the merged tree, and the accountable agent runs the plan's full proof when the plan is ready. <Only this lane's choices: where the proof runs (which machine or host).>
 - **Reviews.** As the [review workstream](../../agent/roles/manager/review.md) says: each plan's manager runs its reviews and farms out the findings; which cards need one is set by the plan, never by route ([run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries)). <Only this lane's list: the review rows that gate a plan.>
+- **Check-ins.** As [check-in](../../agent/shared/workstreams/check-in.md) says; this lane's rows are in the Check-ins table below.
 - **Merges.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager merges tasks into plan branches; the orchestrator accepts each finished plan and opens its PR into `release/<N>/main` for the Lead to merge. <Only this lane's choices: the order plans land in.>
-
-- **Check-ins.** Follow [check-in](../../agent/shared/workstreams/check-in.md) and this brief’s Check-ins section.
 
 ## Check-ins
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | none | <end condition> |
-| Zoom-out | 6 h | none | <end condition; opt in in Additions if needed> |
+| Zoom-out | off | none | — |
 
-Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md). Write additions in the table; the scheduled task's prompt is the one-line pointer there.
+Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md).
 
 ## Roles
 
@@ -57,7 +56,7 @@ Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md). Writ
 
 ## Standing rulings
 
-Inherits general and release rulings; write only what this lane adds or narrows ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)).
+Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this lane adds or narrows.
 
 This lane's decisions in force, current state only: when a ruling changes, rewrite its bullet and update who and when; delete a ruling that is done or expired. One bullet each, as `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`.
 
