@@ -9,6 +9,105 @@ import unittest
 
 SCRIPT = Path(__file__).with_name('runpod_check.py')
 SECRET = 'offline-secret-91f2'
+HOST_KEY = 'rpa_' + 'H' * 32
+HELPER_KEY = 'rpa_' + 'K' * 32
+LEASE_ID = 'b' * 32
+
+FAKE_AGENT_HOST = '''\
+from contextlib import nullcontext
+import os
+from pathlib import Path
+import socket
+import sys
+from types import SimpleNamespace
+
+def reject_network(*args, **kwargs):
+    raise AssertionError("qualification test attempted network access")
+
+socket.socket.connect = reject_network
+socket.socket.connect_ex = reject_network
+host_key = os.environ["FAKE_HOST_KEY"]
+helper_key = os.environ["RUNPOD_API_KEY"]
+lease_id = os.environ["FAKE_LEASE_ID"]
+
+def machines(argv):
+    from astrid.core import machines_cli
+    from astrid.core.execution import machine_run
+
+    capability = "runpod.release"
+    row = {"id": "pod-1", "lease": lease_id, "kind": "runpod", "live": True,
+           "state": "idle", "hourly_usd": 0.75, "release_at": 1800000600.0,
+           "release_capability_id": capability}
+    machines_cli._leases = lambda: [row]
+    machines_cli._assert_release_storage_reserve = lambda: None
+
+    def describe(**kwargs):
+        return {"waiting_policy": {"preferences": {
+            "provider_account_ref": "account-a", "gpu_types": ["NVIDIA GeForce RTX 4090"],
+            "image": "worker@sha256:" + "a" * 64, "credential_ref": "env:RUNPOD_FIXTURE",
+            "volume": {"id": "volume-a", "name": "fixture", "size_gb": 1,
+                       "mount_path": "/workspace"},
+            "idle_timeout_seconds": 1800, "budget_cap_usd": 1,
+        }}}
+
+    def claim(**kwargs):
+        consent = kwargs["consent"]
+        assert consent.max_usd == 1 and consent.max_hourly_usd == 1
+        assert consent.idle_seconds == 1800 and not consent.wait_for_capacity
+        return SimpleNamespace(ok=True, raw_result={"result": {
+            "payload": {"target_operation": {"pod_id": row["id"]}},
+        }})
+
+    def release_direct(machine_id, operation_id):
+        assert (machine_id, operation_id) == (row["id"], lease_id)
+        row.update(state="ended", live=False)
+        return Path("/receipts") / host_key
+
+    machine_run.resolve_machine = lambda kind: SimpleNamespace(
+        release_after_storage_refusal=release_direct)
+    refused = SimpleNamespace(ok=False, capability_id=capability, raw_result={"task": {
+        "capability_id": capability, "state": "queued", "waiting_reason": "insufficient_storage",
+    }})
+    return machines_cli.main(argv, describe=describe, claim=claim, release=lambda: refused)
+
+def generation(argv):
+    from astrid.core.generation import cli, delivery, entries, placement
+    from astrid.core.generation.backends.base import GenerationResult
+    from astrid.sdk import generation as generation_sdk
+
+    def image(**kwargs):
+        assert kwargs["entry"] == "z-image"
+        assert kwargs["mode"] == "t2i" and kwargs["placement"] == "runpod"
+        diagnostic = "provider diagnostic " + host_key + " " + helper_key
+        if os.environ.get("FAKE_GENERATION_FAILURE"):
+            raise RuntimeError(diagnostic)
+        print(diagnostic, file=sys.stderr)
+        if kwargs["dry_run"]:
+            return {
+                "status": "ready",
+                "entry": {"id": "z-image", "model": "z-image", "kind": "image", "mode": "t2i",
+                          "effective_values": {"prompt": kwargs["prompt"], "private": diagnostic},
+                          "rejected_inputs": [], "requirements": {"gpu": "fixture"}},
+                "target": {"placement": "runpod", "engine": "comfyui",
+                           "state": "pending_host_readiness", "private": diagnostic},
+            }
+        return GenerationResult(task_id="task-1", image_paths=[Path.cwd() / "image.png"],
+                                logs=[{"message": diagnostic}])
+
+    entries._EntryDiscovery = lambda: SimpleNamespace(
+        resolve_entry_inputs=lambda selector, values, **kwargs: ({"mode": "t2i", "source": "workflow"}, values),
+        find_entry=lambda selector: None)
+    placement._runpod_leases = lambda *args: []
+    generation_sdk.offline_request_preflight = lambda *args, **kwargs: None
+    generation_sdk._require_claimed_machine = lambda *args: None
+    cli._open_client = nullcontext
+    cli._generate_facade = lambda: SimpleNamespace(image=image)
+    delivery.deliver_generation = lambda result, **kwargs: result
+    return cli.main(argv)
+
+group, *args = sys.argv[1:]
+raise SystemExit({"machines": machines, "generate": generation}[group](args))
+'''
 
 FAKE_API = '''\
 import json, logging, os, sys
@@ -86,6 +185,98 @@ class RunpodCheckTest(unittest.TestCase):
         self.assertEqual(payload['image_paths'], ['image.png'])
         self.assertNotIn('ok', payload)
 
+    def invoke_runbook_pipeline(self, command, *, failure=False):
+        agent = SCRIPT.resolve().parents[3] / 'astrid-agent'
+        if not agent.is_dir():
+            self.skipTest('Agent CLI check skipped: sibling astrid-agent checkout unavailable')
+        fixture = self.root / 'bin' / 'fake-astrid'
+        fixture.parent.mkdir(exist_ok=True)
+        fixture.write_text(f'#!{sys.executable}\n' + FAKE_AGENT_HOST)
+        fixture.chmod(0o700)
+        requirements = self.root / 'requirements.json'
+        requirements.write_text(json.dumps({'gpu': 'fixture'}))
+        command = command.replace("'<absolute UTC deadline>'", "'2099-01-01T00:00:00Z'")
+        command = command.replace("'<exact machine.id>'", "'pod-1'")
+        command = command.replace('scripts/qualification/runpod_check.py', '"$HELPER_SCRIPT"')
+        source_paths = [agent]
+        lifecycle = agent.parent / 'runpod-lifecycle-pinned' / 'src'
+        if lifecycle.is_dir():
+            source_paths.append(lifecycle)
+        env = {
+            'PATH': os.defpath, 'HOME': str(self.root), 'PYTHONDONTWRITEBYTECODE': '1',
+            'PYTHONPATH': os.pathsep.join(map(str, source_paths)),
+            'ASTRID_BIN': str(fixture), 'ASTRID_PYTHON': sys.executable,
+            'EVIDENCE': str(self.root), 'HELPER_SCRIPT': str(SCRIPT.resolve()),
+            'EXPECTED_REQUIREMENTS': str(requirements),
+            'RUNPOD_API_KEY': HELPER_KEY, 'FAKE_HOST_KEY': HOST_KEY, 'FAKE_LEASE_ID': LEASE_ID,
+        }
+        if failure:
+            env['FAKE_GENERATION_FAILURE'] = '1'
+        result = subprocess.run(
+            ['bash', '-c', command + '\nprintf "PIPESTATUS %s %s\\n" "${PIPESTATUS[@]}"'],
+            cwd=self.root, env=env, capture_output=True, text=True, check=True, timeout=30,
+        )
+        output, statuses = result.stdout.rsplit('PIPESTATUS ', 1)
+        for secret in (HELPER_KEY, HOST_KEY):
+            self.assertNotIn(secret, output + result.stderr)
+        return output, tuple(map(int, statuses.split()))
+
+    def runbook_command(self, fragment):
+        lines = SCRIPT.with_name('generate_runpod.md').read_text().splitlines()
+        return next(line.strip() for line in lines
+                    if line.lstrip().startswith('"$ASTRID_BIN" ') and fragment in line)
+
+    def read_first_capture(self, filename, output):
+        saved = (self.root / filename).read_text()
+        for secret in (HELPER_KEY, HOST_KEY):
+            self.assertNotIn(secret, saved)
+        self.assertEqual(json.loads(output), json.loads(saved))
+        return json.loads(saved)
+
+    def test_runbook_pipelines_keep_real_agent_claim_and_release_json(self):
+        for kind, expected_state in (('claim', 'idle'), ('release', 'ended')):
+            with self.subTest(kind=kind):
+                command = self.runbook_command(f'machines {kind} ')
+                output, statuses = self.invoke_runbook_pipeline(command)
+                self.assertEqual((0, 0), statuses)
+                payload = self.read_first_capture(f'{kind}.json', output)
+                self.assertTrue(payload['ok'])
+                self.assertEqual('pod-1', payload['machine']['id'])
+                self.assertEqual(LEASE_ID, payload['machine']['lease'])
+                self.assertEqual(expected_state, payload['machine']['state'])
+
+    def test_runbook_generates_safe_evidence_and_preserves_success_output(self):
+        (self.root / 'image.png').write_bytes(b'fake image bytes')
+        for preflight in (True, False):
+            for failure in (False, True):
+                with self.subTest(preflight=preflight, failure=failure):
+                    name = 'generation-preflight.json' if preflight else 'generation.json'
+                    command = self.runbook_command(f'/{name}"')
+                    output, statuses = self.invoke_runbook_pipeline(command, failure=failure)
+                    self.assertEqual((2 if failure else 0, 0), statuses)
+                    payload = self.read_first_capture(name, output)
+                    if failure:
+                        self.assertNotIn('image_paths', payload)
+                        if preflight:
+                            self.assertEqual('blocked', payload['status'])
+                        else:
+                            self.assertIsNotNone(payload['error'])
+                    elif preflight:
+                        self.assertEqual('ready', payload['status'])
+                        self.assertEqual(dict.fromkeys(
+                            ('entry', 'prompt', 'rejected_inputs_empty', 'target', 'requirements_match'), True),
+                            payload['checks'])
+                        destination = self.root / 'preflight-receipt'
+                        receipt_run = self.invoke_receipt(self.root, destination, attested=False)
+                        self.assertEqual(0, receipt_run.returncode, receipt_run.stderr)
+                        receipt = json.loads((destination / 'receipt.json').read_text())
+                        self.assertEqual(payload['checks'], receipt['generation_preflight']['checks'])
+                    else:
+                        self.assertIsNone(payload['error'])
+                        self.assertEqual('task-1', payload['task_id'])
+                        self.assertEqual([str(self.root / 'image.png')], payload['image_paths'])
+                    (self.root / name).unlink()
+
     def test_default_commands_are_dry_run(self):
         for args in (('census',), ('absent', 'pod-1'), ('terminate', 'pod-1', '--yes')):
             with self.subTest(args=args):
@@ -97,14 +288,14 @@ class RunpodCheckTest(unittest.TestCase):
     def test_go_census_redacts_provider_logs_and_warns_partial(self):
         (self.root / 'sitecustomize.py').write_text("import logging, os\nlogging.basicConfig(filename=os.environ['LOGFILE'], level=logging.DEBUG)\n")
         self.env['LOGFILE'] = str(self.root / 'provider.log')
-        self.write_state(pods=[{'id': 'pod-1', 'name': 'qualification',
+        self.write_state(pods=[{'id': 'pod-1', 'name': 'qualification ' + HOST_KEY,
                                'desiredStatus': 'RUNNING', 'costPerHr': 0.74,
                                'env': {'RUNPOD_API_KEY': SECRET}}])
         result = self.invoke('census', '--go')
         self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn(HOST_KEY, result.stdout + result.stderr)
         self.assertIn('partial', (result.stdout + result.stderr).lower())
-        self.assertEqual([{'id': 'pod-1', 'name': 'qualification',
-                           'desiredStatus': 'RUNNING', 'costPerHr': 0.74}],
+        self.assertEqual([{'id': 'pod-1', 'desiredStatus': 'RUNNING', 'costPerHr': 0.74}],
                          json.loads(result.stdout)['pods'])
         self.assertEqual([['census']], json.loads(self.state.read_text())['calls'])
         self.write_state(error=True)
@@ -203,6 +394,21 @@ class RunpodCheckTest(unittest.TestCase):
         self.assertNotIn(SECRET, bad.read_text() + result.stdout + result.stderr)
         self.assertNotIn(host_key, bad.read_text() + result.stdout + result.stderr)
 
+    def test_capture_rejects_credentials_and_invalid_operation_ids(self):
+        identities = {'id': HOST_KEY, 'lease': HELPER_KEY, 'operation_id': 'lease-1'}
+        for kind in ('claim', 'release'):
+            with self.subTest(kind=kind):
+                path = self.root / (kind + '.json')
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPT), 'capture', kind, '--output', str(path)],
+                    input=json.dumps({'ok': True, 'machine': identities}), env=self.env,
+                    capture_output=True, text=True, timeout=30,
+                )
+                saved = path.read_text()
+                for secret in (HOST_KEY, HELPER_KEY, 'lease-1'):
+                    self.assertNotIn(secret, saved + result.stdout + result.stderr)
+                self.assertFalse(set(identities) & set(json.loads(saved).get('machine', {})))
+
     def test_go_without_key_never_calls_provider(self):
         self.write_state(pods=[])
         result = self.invoke('census', '--go', with_key=False)
@@ -282,7 +488,7 @@ class RunpodCheckTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         payload = json.loads((output / 'receipt.json').read_text())
         self.assertEqual({'metadata': 'missing', 'claim': 'empty',
-                          'generation': 'invalid', 'release': 'invalid',
+                          'generation': 'invalid', 'generation_preflight': 'missing', 'release': 'invalid',
                           'census_before': 'recorded', 'census_after_1': 'invalid',
                           'census_after_2': 'missing'},
                          payload['steps'])
