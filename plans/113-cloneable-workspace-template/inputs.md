@@ -39,6 +39,17 @@
   - PR-body strings repeated in the checkers rather than taken from the templates.
   - Route letters N/X/S/T: `agent_tests.py:20` omits T, while `check_completion.py` accepts it.
   - 76 links into Otto's docs pinned to two older commits, none to the pinned `0f908d14` (the guidance text is identical, so this is a second pin to keep in step, not wrong content).
+- **Tasks** (three `N` audits, 30 November):
+  - A task is a row in its project's `tasks.md`, not a record kind. Otto's and Dev's templates carry the same header, byte for byte.
+  - Otto checks only that the header matches (`otto/templates.py:706-713`) and reads only column 0 (`:444-462`).
+  - Dev's `board_health.py:151-222` and `release_status.py:31,119-120` parse the same rows again, by column name or by position, with a second ID regex (`board_health.py:201`).
+  - Nothing checks for duplicate IDs, `Depends on` naming a missing task, an unknown route, or a Progress cell that isn't a box.
+  - In practice, 77 of 109 task lists use the template header. Progress cells are a box alone in about 34% of rows; about 44% narrate status after the box, some running to 10,500 characters (`plans/71-gap-definition-reconciliation/tasks.md:38`). A few task lists are run logs, for example Plan 32, with 70 progress headings.
+  - The glossaries define a task the same way, but the words around it collide:
+    - "packet" means both a task session and a three-day unit;
+    - "round" means a review, a live measurement and a fix round;
+    - "card", "row" and "task" name one thing.
+  - Otto's task columns assume code: scope is "paths with their tests", and route is N/X/S/T. Otto's marketing fixture fills Route with `Unassigned`.
 - **Duplication:** two check registries (the legacy `checks.REGISTRY` used by `astrid_dev.py check`, and `register_dev_checks` renaming the same checks); Dev's link checks duplicate Otto's.
 - **Astrid content baked into checks:** `scripts/checks.py:396-398` requires exactly four pillars and `:423-431` four named Astrid principles; `check_docs.py:270` requires Dev's strategy headings and milestone markers; `docs.yml:224` checks out `banodoco/astrid-app` on every PR.
 - **Guidance:** of 51 files under `agent/`, about 20% ships as is, about 50% after rewording, and about 30% is Astrid-only (ChatGPT and AI Studio packets, Codex hosting, GPU, release qualification, the product repo map).
@@ -54,57 +65,62 @@
   - The stand-up playbook gives no commands and omits relation kinds and the adapter step.
   - No page says how much structure to start with.
 
-**Approach:** Make Dev the template's source: Dev = core + Astrid pack + Astrid content, and an exporter writes the template from the core, with the clone test in CI so Dev cannot drift from it. Each fact gets one home, chosen by who changes it:
+**Approach:** Keep behaviour in Otto and give new workspaces a small Markdown starter built forwards; make Dev declare its own structure once. Each fact gets one home, chosen by who changes it:
 
-- `otto.toml` for what a workspace renames (paths, kinds, relations, pipelines, ID formats, names), with the repository identity read from git;
-- the templates for document vocabulary, with checkers derived from them;
-- one Dev module for process vocabulary only Dev's own scripts use (labels, branch schemes, route letters), which moves into config only when a second workspace needs to change it;
-- Otto for framework conventions (pack file names, the relationship table).
+- `otto.toml` for what a workspace renames: paths, kinds and ID formats, with the repository identity read from git;
+- Otto's templates for document vocabulary, with checkers derived from them;
+- one Dev module (`scripts/workspace.py`) as the only reader of Dev's config;
+- Otto for anything with behaviour a second workspace needs on day one (the agent-test runner, `otto new`, the stand-up skill).
 
 Rejected:
 
-- a hand-kept starter repository, which drifts from Dev;
+- exporting the template from Dev by manifest and subtraction, the earlier draft: every new workspace would own a one-time copy of about 7,500 lines of scripts with no update channel, and the manifest, exporter and pack line would need upkeep forever;
 - Dev as a GitHub template plus a strip script, which carries Astrid's history and every hardcoded name;
-- an `otto new` scaffold in Otto first, which would build framework code before a second workspace shows what it needs;
-- new `otto.toml` tables for labels, branches and CI names now, which add structure before anyone needs to change them.
+- renameable relation and pipeline names enforced by a CI mutation matrix, since people rename folders and nouns, not relations;
+- moving boards, mailboxes and contribution automation into Otto now, before a second workspace asks;
+- new `otto.toml` tables for labels, branches and CI names.
 
-**Challenge:** Done, 30 November 2026: a fresh high-judgment subagent, briefed to build as little as possible, checked 20 of the cited claims in the code (all held) and made 16 findings. Accepted and applied:
+**Challenge:** Two independent reviews on 30 November 2026, with the owner's direction between them.
 
-- **Plan 98** already scopes the rename; absorbing it is now D8.
-- **Content-dependent tests**, 32 of 49 test files: new TP-7.
-- **The frozen ledger's pinned digest** moves into the Astrid pack (TP-9a).
-- **The exported `otto.toml`** is derived from Dev's, not hand-written (TP-1).
-- **The one setup command** is now defined (TP-11).
-- **The manifest, exporter and clone test** come first, built on `golden.py` and `export_public_vision.py`.
-- **The vocabulary task is cut** to ID formats and the view marker, folded into TP-5a; the rest is filed as issues.
-- **Otto 0.1.1 is cut** to the two fixes the clone test hits.
-- **False dependencies removed**, and the critical path shortened.
-- **TP-8 split** into TP-9a–c, with vision checks moved into the pack, not made configurable, and D2 worded as pending.
-- **Completion matches what the clone test mutates.**
-- **CI runs two rows**, not every mutation.
-- **Proofs are now exact commands**, with routes in N/X/S/T.
-- **The open-PR rebase script is cut.**
-- **The proof workspace is seeded** from Otto's marketing fixture.
+- **A high-judgment critic** checked 20 of the cited claims in the code (all held) and made 16 findings. Those that survive the restructure are applied:
+  - Plan 98 overlaps, so it is absorbed;
+  - tests and the frozen ledger depend on real content;
+  - the one setup step is now defined;
+  - Otto 0.1.1 is cut to the two blocking fixes;
+  - the vocabulary work is cut and the rest filed as issues;
+  - false dependencies are gone;
+  - the CI guard is reduced to one row;
+  - Completion matches what is tested;
+  - proofs are exact commands;
+  - the open-PR rebase script is cut;
+  - the proof is seeded from Otto's marketing fixture.
+- **A Fable design review** found the common model right but the delivery inelegant: the export model hands every workspace a fork of Dev's code, a codebase with docs rather than a living document. It proposed:
+  - a Markdown-and-`otto.toml` starter with behaviour in Otto;
+  - an agent-led interview as the stand-up;
+  - "first real work within an hour" as the measure;
+  - Marketing for real as the proof;
+  - cutting the manifest, exporter, pack and relation renaming.
 
-Rejected: dropping the fresh-agent re-run, which stays because the end state is a template people's agents can follow.
+Accepted, with two changes. Gaps stay in the starter (the owner holds that every workspace works towards a direction across gaps). The day-one kit, the agent-test runner, moves into Otto in this plan rather than waiting for Marketing to ask, because the end state is that a new workspace functions as Dev does. The owner agreed to the restructure on 30 November.
 
-**Proof and limits:** The plan's [Completion](plan.md#completion). The clone test is the pass line: its error count per mutation is the measure every task moves. Limits: the proof workspace is a scratch one; a real second team (Marketing) is the later test; fresh-agent runs test understanding, not sustained work.
+**Proof and limits:** The plan's [Completion](plan.md#completion). Phase 1's measure is the renamed-paths guard (TP-4) going green and staying green; Phase 2's is a real workspace (Marketing) holding its own direction and first project within an hour of `otto new`, and fresh agents doing the same in agent-test cases. Limits: one real second workspace, not many teams; a fresh agent's stand-up tests understanding, not sustained work.
 
-**Review rounds:** Recommended: one review stop (RS1, at most one round) after the workspace module and the scripts that first move onto it, because every later task builds on that contract; and a final review (R, at most two rounds) before publishing, because the template becomes other teams' starting point. Next: the owner confirms.
+**Review rounds:** Recommended: one review stop (RS1, at most one round) after the workspace module and the scripts that first move onto it, because the guard, the rename and the kit switch build on that contract; and a final review (R, at most two rounds), because Otto's starter becomes other teams' starting point. Next: the owner confirms.
 
 **Run start:** Pending — No run is authorized. Next: the owner starts a run and the fields are recorded here.
 
 ## Owner decisions
 
-- **D1 The unit of work is called `projects`.** Decided 30 November 2026 in the planning session: "projects is probably like the right name across the board… plans just capture something that's within a project. And it's just the wrong level of thing", and then "maybe it makes sense that it's… still custom, for different people". Choice: `projects` is the default name in Dev and the template, renameable per workspace in config; `plan.md` stays the plan inside a project.
-- **D2 The template carries a common model.** The owner's direction on 30 November: every workspace has "a vision that they're working towards", gaps, work that "gets towards that" and "larger things" it belongs to, which are not necessarily releases; skills and templates will differ. Recommendation: fixed shape, local names. The template ships direction → gaps → projects → groupings plus roles, status, decisions and agent tests, empty with placeholders; Otto stays a generic engine and ships the model as a default only once a second and third workspace prove it. Next: the owner confirms.
-- **D3 Template form.** Options: (a) exported from Dev by a script and published as a template repository, with CI keeping them in step; (b) a hand-kept starter; (c) Dev as a template plus a strip script. Recommendation: (a).
-- **D4 Where the operating kit lives.** Options: in Dev's core, exported to the template, promoted to Otto commands when a second real workspace uses it; or in Otto now. Recommendation: Dev's core first.
-- **D5 When Dev's folder is renamed.** Recommendation: after TP-5, as one scripted PR at a quiet point, with a `plans/README.md` pointer for old links.
-- **D6 The published template.** Repository name, visibility and who publishes. Recommendation: a public `banodoco/workspace-template`; publishing needs the owner's go at TP-13.
-- **D7 Optional packs.** Recommendation: the Codex and ChatGPT hosting stack stays in the Astrid pack for the first template.
-- **D8 Plan 98 and the pack file name.** [Plan 98](../98-project-identity-and-vocabulary/plan.md) (queued) scopes the same folder rename, assumes Dev's paths were already config after Plan 95 (they are not), and also renames `plan.md` to `project.md`; its own D2, whether to rename at all, is answered by D1 here. Options: (a) absorb Plan 98 into TP-8 and cancel it with a pointer here; (b) keep it and make TP-8 depend on it. Recommendation: (a). The file name inside a project is a separate choice: keep `plan.md`, the plan within a project, or rename it to `project.md` as Plan 98 proposed.
-- **D9 The line between core and the Astrid pack.** TP-1's manifest classifies every path; the owner reviews it before TP-9a moves anything. Recommendation: start with two layers, core and the Astrid pack. Split a separate software-delivery layer (release branches, product PRs, the code iterate workstream) out of core only when Marketing shows which parts don't fit.
+- **D1 The unit of work is called `projects`.** Decided 30 November 2026 in the planning session: "projects is probably like the right name across the board… plans just capture something that's within a project", and "maybe it makes sense that it's… still custom, for different people". Choice: `projects` is the default folder in Dev and the starter, renameable per workspace; the file inside each project stays `plan.md`, so Otto's pack file names are unchanged (the owner left this to the planner: "I'll let you be the judge").
+- **D2 The starter carries a common model.** Decided 30 November: every workspace has "a vision that they're working towards", gaps and work towards it, and "larger things" it belongs to. Choice: the starter ships a direction, gaps and projects; groupings, pipelines and the rest are added on evidence, with worked examples in the change guide. The three kinds of context organise the README and guides, not folders or checks.
+- **D3 The template's form.** Decided 30 November ("I'm happy to restructure it"): a Markdown-and-`otto.toml` starter in Otto, created by `otto new`, with behaviour in Otto; not an export of Dev.
+- **D4 The day-one kit.** Decided with D3: the agent-test runner moves into Otto in this plan; boards, mailboxes and contribution automation stay Dev's, documented as opt-ins until a second workspace asks.
+- **D5 When Dev's folder is renamed.** Recommendation: after TP-4, as one scripted PR at a quiet point, with a `plans/README.md` pointer and pinned-revision links in frozen history. Next: the plan's manager agrees the window with the owner.
+- **D6 The Otto release.** Recommendation: Otto 0.2.0, carrying TP-6 to TP-9, tagged on the owner's go; a mirrored GitHub template repository only if people ask for the button.
+- **D8 Plan 98.** Decided 30 November ("I'm happy to… absorb 98 into this"): Plan 98 is cancelled and absorbed into TP-5.
+- **D9 Marketing as the proof.** TP-11 resumes [Plan 96](../96-astrid-marketing-organisation/plan.md), on hold since 30 November at the owner's request, as the real stand-up the owner runs with an agent. Next: the owner's go when TP-8 to TP-10 land.
+
+(D7, the hosting stack, no longer applies: nothing is exported from Dev.)
 
 ## Source identities
 
