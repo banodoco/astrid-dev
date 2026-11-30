@@ -49,6 +49,7 @@ Per plan one Codex-app manager (`r16-p38-manager`, `r16-p79-manager`, `r16-p31-m
 
 ## Standing rulings
 
+- **Plan 93's Desktop rows:** CD-5 (the tester's installed-Desktop check, #1952), CD-0L (Desktop's real layout on Windows), CD-3L (the suites a chat can't run) and CD-4L (the App's connection copy) are back in Release 16. They're small finishing work. CD-5 and CD-0L need a tester and a Windows machine with Desktop; the orchestrator adds the build to #1952 and reads the report into Plan 93's evidence. (owner, 30 Nov 2026)
 - **Scope:** Release 16 is CPU and Linux. Rows marked `Release 17 (owner, 28 Nov 2026)` in `tasks.md` are not dispatched; desktop and Windows are marked unqualified in the release notes. A row comes back only by the owner (owner, 28 Nov 2026)
 - **No managed install:** 94-C and 94-D are Release 17. For the no-target Linux CPU case the install offer says managed install is not available in Release 16, names the manual setup route and promises nothing it cannot qualify; 94-E stays a compute check, never an install signal; the release notes say "managed install arrives in Release 17" (Release 16 Lead, 29 Nov 2026, 7259327660)
 - **No automatic paid rental** in Release 16 (Release 16 Lead, 28 Nov 2026)
