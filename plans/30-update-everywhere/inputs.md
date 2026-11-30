@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Pending — prepared brief releases/17/briefs/dependable.md; the owner's go pending
+**Run start:** Pending — prepared brief releases/17/briefs/hardening.md; the owner's go pending
 
 ## Planning evidence
 

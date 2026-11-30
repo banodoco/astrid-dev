@@ -50,7 +50,7 @@ Alternatives rejected: **the first draft's wider form** (an independent check cu
 
 **Review rounds:** Recommended: one (R0, at the end, before any publishing task), because the plan changes the save path of all three repositories. A review stop after CC-4 and CC-5b was considered and not recommended: the model test is the proof of those two, and R0 reads it. Pending the owner's agreement.
 
-**Run start:** Pending — prepared brief releases/17/briefs/dependable.md; the owner's go pending
+**Run start:** Pending — prepared brief releases/17/briefs/hardening.md; the owner's go pending
 
 ### What Release 14 already ships
 
