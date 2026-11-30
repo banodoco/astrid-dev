@@ -60,7 +60,7 @@ Use `Supporting connections: None — reason` when appropriate. [CI checks struc
 
 ## Review the strategy
 
-[**Strategy**](../strategy.md) is the short, ordered **release roadmap**. Each [release brief](../releases/TEMPLATE.md) owns the reasoning: a one-line highlight, longer intent, approach/trade-offs and the included plans with one-line reasons. Start a future release from the template and revise it as work evolves; it is not a publication request. On finalization, the **same file** becomes the immutable release ledger entry. The project catalog alone owns status, priority, owner and estimates; vision gaps still own outcomes and closure evidence.
+[**Strategy**](../strategy.md) is the short, ordered **release roadmap**. Each [release brief](../templates/release/release.md) owns the reasoning: a one-line highlight, longer intent, approach/trade-offs and the included plans with one-line reasons. Start a future release from the template and revise it as work evolves; it is not a publication request. On finalization, the **same file** becomes the immutable release ledger entry. The project catalog alone owns status, priority, owner and estimates; vision gaps still own outcomes and closure evidence.
 
 **The strategy has four parts.** Documentation CI checks its shape and that the `Sequence` rows match their release files:
 - **Focus now:** short context on the currently qualifying release and concurrent work.

@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Accepted — the owner chose, on 30 November 2026 in the Release 16 Lead's session, to make release qualification a normal project type, and to convert Release 16's qualification to a plan of that type at once ([the template](../../templates/qualification/template.toml)).
+**Scope decision:** Accepted — the owner chose, on 30 November 2026 in the Release 16 Lead's session, to make release qualification a normal project type, and to convert Release 16's qualification to a plan of that type at once ([the template](../../templates/project/qualification/template.toml)).
 
 **Prior art:**
 - The [release qualification workstream](../../agent/shared/workstreams/release-qualification.md) held the procedure; Release 15's `releases/15/qualification.md` was the model for the page this plan replaces.
