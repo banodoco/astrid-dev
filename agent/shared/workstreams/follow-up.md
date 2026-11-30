@@ -29,13 +29,13 @@ Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). 
 ## Steps
 
 1. **Find an existing owner first.** Search the [plan catalog](../../../plans/index.md), the open release briefs and the open issues, by the code it touches and by its outcome, not only by name. A paused or queued plan whose task covers the finding is an owner too.
-2. **Choose one route,** taking the first that fits the owner's wishes:
+2. **Choose one route.** Route covered work to its existing task first. Reassign it here only on an explicit owner decision. For unowned structural work, choose a new follow-up project or work now with the owner's agreement:
 
    | Route | When | What to do |
    | --- | --- | --- |
-   | **Now, with the owner** | The owner wants it fixed in this plan, and it fits before the freeze. A structural change needs the owner's explicit agreement first | Add it to the board as an ordinary item or cost, with its check, and record the agreement |
    | **An existing project** | Step 1 found a task that covers it | Add a dated evidence note to that task: the numbers, the trace, and what this plan already did. Do not change the task's scope; raise that with its owner |
-   | **An issue** | A bounded fix with a known check, but not now | File it labelled `release:<next>`, with its check and evidence |
+   | **Now, with the owner** | The owner explicitly agrees to work here, and it fits before the freeze | Add it to the board as an ordinary item or cost, with its check, and record the decision |
+   | **An issue** | A bounded nonstructural fix with a known check, but not now | File it labelled `release:<next>`, with its check and evidence |
    | **A new follow-up project** | It needs its own outcome, budget and stages, and no plan covers it | File an `idea` issue with the evidence and two or three options, including doing nothing, for the owner to choose; if chosen, plan it through [Plan](plan.md) and place it in a release |
 
 3. **Place it in a release** when the owner asks: add the receiving plan to that release's brief, in Included plans and the Branches table.

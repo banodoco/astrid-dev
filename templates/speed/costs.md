@@ -14,7 +14,11 @@ The exact action that is timed: the command or interaction, the fixture, the sta
 
 ## Floor
 
-What the action cannot go below, measured, not assumed: the work itself, timed bare (for example plain FFmpeg on the same media), plus what Astrid's guarantees cost at a minimum. Refine it as rounds name the costs.
+Measure the work itself and the minimum cost of each kept guarantee. Separate avoidable costs from that minimum and refine the table as rounds name them. Report action time divided by the measured floor and by the accepted budget.
+
+| Cost | Measured inherent minimum | Avoidable cost | Removal | Owner |
+| --- | ---: | ---: | --- | --- |
+| | | | | |
 
 ## Rounds
 
