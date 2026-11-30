@@ -10,7 +10,7 @@ When the Lead divides a release into lanes, starts or restarts a lane, or re-lan
 
 ## Outcome
 
-The owner has chosen the split. It is recorded on the run board, every lane has a brief the owner approved, and each lane runs end to end in its own session. A lane comes to the Lead only at the brief's listed points, so the Lead's time goes to strategy, gates and cross-lane links.
+The owner has chosen the split. It is recorded in the master page's Lanes table, every lane has a brief the owner approved, and each lane runs end to end in its own session. A lane comes to the Lead only at the brief's listed points, so the Lead's time goes to strategy, gates and cross-lane links.
 
 ## Inputs
 
@@ -38,7 +38,7 @@ Post the proposal on the Lead board (`board: release <N> lead`) and tell the own
 
 Give every option all five, in the same table, so the owner compares like with like. End with a **recommendation** and the reason. Then stop. The owner chooses, and may change a grouping. Write no brief until they have.
 
-## 2. Record the agreed split on the run board
+## 2. Record the agreed split on the master page
 
 Write the chosen split into the release page's Lanes table (lane, plans in order, brief, board, orchestrator) and its Cut line, in one PR ([records](../../shared/workstreams/release-records.md)). Record the groupings not chosen, with the reason in one line each, so a fresh Lead does not reopen them. Only then write briefs.
 
@@ -75,7 +75,7 @@ At each check-in, first run [release reconciliation](../../shared/workstreams/re
 
 **Gates.** Confirm a landing only after your own by-id comparison of its hosted unit run against the release baseline (a subagent fetches each job's full log and extracts `FAILED`/`ERROR` ids; record the comparison under `releases/<N>/evidence/`), with each new id either in a recorded moving group or ruled with evidence (base and head run locally, or the source unchanged). Two Agent CI runs may run in parallel; after a landing whose tree equals the gated head, cancel the push-triggered runs on the release branch.
 
-**Rulings** live by reach, as current state in the [ruling format](../../shared/workstreams/release-records.md#rulings): the release (its page's Rulings), one lane (its brief's Rulings), beyond the release (the skill that owns the rule), one task (a decision in `tasks.md`). Never in `Run start`. When a lane asks what it could have decided, add the rule once where it belongs.
+**Rulings** live by reach, as current state in the [ruling format](../../shared/workstreams/release-records.md#rulings): the release (its page's Rulings), one lane (its brief's Standing rulings), beyond the release (the skill that owns the rule), one task (a decision in `tasks.md`). Never in `Run start`. When a lane asks what it could have decided, add the rule once where it belongs.
 
 **Speed findings** go in [docs/speed.md](../../../docs/speed.md) through the lanes' evidence PRs.
 
