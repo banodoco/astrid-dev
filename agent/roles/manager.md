@@ -84,7 +84,7 @@ Whole-project execution, proof, task integration and progress steps: [whole-proj
 
 ## Report
 
-Whole-project completion evidence: [whole-project workstream](manager/whole-project.md#report). At each check-in, run `python3 scripts/astrid_dev.py check`, regenerate the generated sections, and once a day re-read `tasks.md` as a newcomer would. Every manager follows [check-in](../shared/workstreams/check-in.md), with cadence and additions in its `inputs.md` Check-ins table; ChatGPT chats submit their branch and proof on the board and stop.
+Whole-project completion evidence: [whole-project workstream](manager/whole-project.md#report). At each check-in, run `python3 scripts/astrid_dev.py check`, regenerate the generated sections, and once a day re-read `tasks.md` as a newcomer would. Every manager follows [check-in](../shared/workstreams/check-in.md), with cadence and additions in its `inputs.md` Run start check-in line; ChatGPT chats submit their branch and proof on the board and stop.
 
 ## Shared workstreams
 

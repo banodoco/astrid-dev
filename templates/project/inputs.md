@@ -32,13 +32,7 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief.
 
-## Check-ins
-
-| Depth | Every | Additions | Until |
-| --- | --- | --- | --- |
-| Hourly | 60 min | none | plan done |
-
-Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md). Write additions in the table; the scheduled task's prompt is the one-line pointer there.
+Check-ins: the manager's defaults in [check-in](../../agent/shared/workstreams/check-in.md); additions for this plan: none.
 
 ## Owner decisions
 

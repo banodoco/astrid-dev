@@ -20,13 +20,13 @@ The launch line, master document and its Check-ins, applicable rulings on the [b
 
 ### Schedule and resume
 
-The scheduler holds a pointer, never content. Each scheduled prompt is exactly one line, with the depth, sign-off and master document path filled in:
+The scheduler holds a pointer, never content. Each scheduled prompt is exactly one line, with the depth, sign-off, applicable section and master document path filled in:
 
 ```text
-<Hourly|Zoom-out|Deep> check-in as <sign-off>: follow agent/shared/workstreams/check-in.md and the Check-ins section of <master document path> on banodoco/astrid-dev main.
+<Hourly|Zoom-out|Deep> check-in as <sign-off>: follow agent/shared/workstreams/check-in.md and the <Check-ins section or Run start> of <master document path> on banodoco/astrid-dev main.
 ```
 
-Set cadence, end condition and additions in the master document's Check-ins table; record rulings at their rung on the [brief ladder](release.md#keep-the-releases-records). Follow [start-session](start-session.md#procedure) and the [waking rule](../run-contract.md#coordination-boards-and-check-ins). On another machine, a fresh session follows its launch line to the master document (scope, order, rulings and Check-ins), then its board's last own STATUS (`cursor:`), then the plans' `tasks.md`; recreate its scheduled check-ins from these one-line pointers. For a manager outside a lane, use its plan's `inputs.md` Run start and `tasks.md` as its master record; use its Check-ins table for cadence and additions.
+Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line; record rulings at their rung on the [brief ladder](release.md#keep-the-releases-records). Follow [start-session](start-session.md#procedure) and the [waking rule](../run-contract.md#coordination-boards-and-check-ins). On another machine, a fresh session follows its launch line to the master document (scope, order, rulings and Check-ins), then its board's last own STATUS (`cursor:`), then the plans' `tasks.md`; recreate its scheduled check-ins from these one-line pointers. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start and its rulings with the decisions in `inputs.md`.
 
 ### Hourly
 
@@ -62,7 +62,7 @@ Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py syn
 
 A ChatGPT plan manager keeps its own [hourly loop](../../roles/manager/chatgpt-chats.md#every-hour); the Lead retains release-wide review and issue intake. Otherwise use this general project check-in path.
 
-Your hourly check-in is set at start-up by [start-session step 6](start-session.md#procedure), not on request; its end condition goes in your first STATUS ([run contract](../run-contract.md#coordination-boards-and-check-ins), item 7). Ask the owner to speed the cadence up (30 minutes is the usual step) while cards wait on your merge or on a manager's relay, and to slow it when nothing is in flight. A cadence other than hourly is recorded in the master document's Check-ins table, and as `checkin` in the run's `run.yaml`. Without a verified scheduler or resume path, poll in the foreground while active and tell the owner when a manual nudge is needed ([what works](../../roles/orchestrator/codex-cloud-sessions.md#what-works-and-what-does-not)). When hosting a Codex manager, re-arm its keep-alive at the [path 3 check-in](codex-in-claude-cloud.md#use-codex-from-claude-cloud). Follow any shorter hosting cadence named in the brief. A [hosted Codex manager's keep-alive check-in](codex-in-claude-cloud.md#use-codex-from-claude-cloud) is a different timer.
+Your hourly check-in is set at start-up by [start-session step 6](start-session.md#procedure), not on request; its end condition goes in your first STATUS ([run contract](../run-contract.md#coordination-boards-and-check-ins), item 7). Ask the owner to speed the cadence up (30 minutes is the usual step) while cards wait on your merge or on a manager's relay, and to slow it when nothing is in flight. A cadence other than hourly is recorded in the master document's Check-ins table or the plan's Run start check-in line, and as `checkin` in the run's `run.yaml`. Without a verified scheduler or resume path, poll in the foreground while active and tell the owner when a manual nudge is needed ([what works](../../roles/orchestrator/codex-cloud-sessions.md#what-works-and-what-does-not)). When hosting a Codex manager, re-arm its keep-alive at the [path 3 check-in](codex-in-claude-cloud.md#use-codex-from-claude-cloud). Follow any shorter hosting cadence named in the brief. A [hosted Codex manager's keep-alive check-in](codex-in-claude-cloud.md#use-codex-from-claude-cloud) is a different timer.
 
 Each check-in compares the run with the previous check-in. To gather the facts (logs, CI runs, the manager's recent events), send N helpers; keep the judgment yourself.
 - **Liveness (every check-in):** if the manager is idle while work is in flight, wake it with one next action.

@@ -84,7 +84,7 @@ The release page `releases/<N>.md` is the master document: it holds scope, cut l
 | Plan | [templates/project/plan.md](../../../templates/project/plan.md) and [inputs.md](../../../templates/project/inputs.md) | The plan's author | The plan and inputs checks in `astrid_dev.py check` pass, and `inputs.md` has its `Run start` line (in a lane, the pointer to the brief) |
 | Task card | A row of the execution-units table in [templates/project/tasks.md](../../../templates/project/tasks.md) | The plan's manager (in a lane, the orchestrator) | Its dependencies are merged and its card fields are complete: one bounded outcome, route, dependencies, scope and focused proof |
 
-Each rung inherits every ruling above it and may narrow one, never widen it. Write a ruling once, at the highest rung it applies to; a plan’s rulings are its `inputs.md` decisions. General rulings that outlive a release live in their own home (run contract, role page or workstream), changed through [improve](improve.md), never copied into a release page or brief.
+Each rung inherits every ruling above it and may narrow one, never widen it. Write a ruling once, at the highest rung it applies to. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start and its rulings with the decisions in `inputs.md`. General rulings that outlive a release live in their own home (run contract, role page or workstream), changed through [improve](improve.md), never copied into a release page or brief.
 
 The role skill says how, the brief says what, and the launch line only connects them. Authority lives in the brief on `main`; the launch line only points to it. The start-session workstream runs the ready-to-start check of the session's rung before starting any session.
 
