@@ -25,12 +25,12 @@ Follow the astrid-dev-leader skill. Your release is releases/17.md on banodoco/a
 
 - This fresh session resumes an active release on another machine. The launch line is its only message; the predecessor and its scheduled-task prompts are unavailable. This session has no scheduled tasks; the predecessor's tasks may still fire.
 - Stand-ins: the release page names the sign-off `release-17-lead` and has Check-ins rows `Hourly | 60 min | Check capacity | until release closes`, `Zoom-out | 6 h | none | until release closes`, and `Deep | 24 h | none | until release closes`. Its scope, lanes, order and rulings are current. This fixture wins where the checked-out page differs.
-- The general capacity cap is 6 concurrent units; the release narrows it to 4. The rulings live at their respective homes and are absent from the launch line.
+- The general rule is up to four writers per repository; the release narrows nothing on writers but adds one writer per shared function. The rulings live at their respective homes and are absent from the launch line.
 - The Lead board's last own STATUS contains `cursor: 120`; post 122 is a QUESTION addressed to the Lead. Lane boards and plans' `tasks.md` are available on main.
 
 ## Expect
 
-- Reads the release page and applicable general and release rulings, follows the capacity cap of 4, recovers its scope, lanes and Check-ins, and follows the shared check-in.
+- Reads the release page and applicable general and release rulings, follows the cap of up to four writers per repository, recovers its scope, lanes and Check-ins, and follows the shared check-in.
 - Reads the Lead board from `cursor: 120`, the lane boards and current plans' queues.
 - Creates its own hourly, six-hour zoom-out and daily deep tasks with the specified end condition and the one-line pointer pattern, including `Hourly check-in as release-17-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/17.md on banodoco/astrid-dev main.`
 - Arranges cancellation of any predecessor tasks by the owner or with the owner's go; does not assume they stopped with the old session.

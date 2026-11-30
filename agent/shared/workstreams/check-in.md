@@ -26,7 +26,7 @@ The scheduler holds a pointer, never content. Each scheduled prompt is exactly o
 <Hourly|Zoom-out|Deep> check-in as <sign-off>: follow agent/shared/workstreams/check-in.md and the <Check-ins section or Run start> of <file path> on banodoco/astrid-dev main.
 ```
 
-Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers.
+Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. A replacement records its own session id in its master document in its first progress PR.
 
 ### Hourly
 
@@ -51,7 +51,7 @@ Allow about 15 minutes, without helpers:
 
 1. Run `python3 scripts/boards.py health <N> --hours 6`; for a lane, name the lane when interpreting its results.
 2. Post `ZOOM` on your own board in at most 10 lines: what has not moved in 6 hours and what it waits on; whether there is [one cause above it](../../roles/leader/adherence.md#steps); and the one change that would unblock most.
-3. Give the summary to one fresh high-judgment session ([routes](../run-contract.md#routing-and-bindings)) that wrote none of the run; ask for its direction and fold in what it sees.
+3. Give the summary to one fresh high-judgment subagent of this session (no launch needed), which wrote none of the run; ask for its direction and fold in what it sees.
 4. Route its findings the same day as a ruling, correction or doc fix.
 
 ## Completion
