@@ -4,7 +4,7 @@
 
 **Goal:** A person or agent can pin Otto in a Markdown-first workspace, declare its records, relations, pipelines, project templates and skills in a few small files, follow Otto's guidance to stand up an organisation, and have `otto check` prove the workspace keeps to its declared pipelines, without changing Otto or another workspace.
 
-**Status:** active
+**Status:** done
 
 **Owner:** The orchestrator, Claude session `session_011EzfW1Urc5P4hpm2SvVy5d` (accountable), with ChatGPT manager `p95-manager-1` dispatching fresh packet sessions; owner-authorized 25 November 2026
 
