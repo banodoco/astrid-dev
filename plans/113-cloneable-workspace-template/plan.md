@@ -4,13 +4,13 @@
 
 **Goal:** Anyone can start a new workspace in one step and, within an hour, hold their own direction, an issue turned into a first project and its first piece of work, with a fresh agent able to pick it up from the files alone; on the same roles, skills and checks as astrid-dev, kept current through Otto.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** The workspaces lane orchestrator, Claude session `session_011EzfW1Lc24EARJQsmbgNfo`, with Codex manager `r17-p113-manager` on ChatGPT (owner's go, 30 November 2026)
 
 **Estimate:** About 9.5 engineering days (8–12), to be re-estimated after the first-hour handoff (TP-7): the first working slice (TP-1 to TP-7), about 6.5; the agent-test runner in Otto, about 1.5; final acceptance, about 0.5; reviews, about 1. The owner's time for the Marketing stand-up is budgeted separately.
 
-**Waiting on:** the owner's go on the [workspaces lane brief](../../releases/17/briefs/workspaces.md); for TP-9, the Otto release and resuming [Plan 96](../96-astrid-marketing-organisation/plan.md), both Owner only there.
+**Waiting on:** — (running in the [workspaces lane](../../releases/17/briefs/workspaces.md) from 30 November). TP-9 waits for the Otto release and resuming [Plan 96](../96-astrid-marketing-organisation/plan.md), both Owner only there.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

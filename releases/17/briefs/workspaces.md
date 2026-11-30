@@ -2,11 +2,11 @@
 
 **Lane:** workspaces
 **Releases:** 17
-**State:** prepared; written on 30 November 2026 for the owner's go. Ships as soon as ready, ahead of the rest of Release 17 (owner, 30 November).
-**Go:** Pending
-**Orchestrator:** route S, Claude; session recorded here at its first progress PR
+**State:** running; started 30 November 2026. Ships as soon as ready, ahead of the rest of Release 17 (owner, 30 November).
+**Go:** given on 30 November 2026 by the owner in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo): "You're basically acting as the orchestrator… and then you're going to share me the two messages we should send… to spin them up". Covers Plans 113 and 114 to their completion, within Owner only below.
+**Orchestrator:** route S, Claude Code cloud session `session_011EzfW1Lc24EARJQsmbgNfo` (the planning session, at the owner's choice), mailbox `workspaces-orchestrator`
 **Reviewer:** each plan's manager starts one per review by the [review workstream](../../../agent/roles/manager/review.md): a fresh ChatGPT chat in Pro mode
-**Board:** `board: lane workspaces`, opened by the orchestrator at start and linked here in its first progress PR
+**Board:** [`board: lane workspaces`](https://github.com/banodoco/astrid-dev/issues/2357), opened on 30 November. It is this lane's one message board.
 
 This is the one home for how the workspaces lane runs. **Precedence:** for this lane, this brief wins over the orchestrator skill wherever they differ. The [run contract](../../../agent/shared/run-contract.md)'s safety, proof and permission rules win over this brief. Branches, merges and pull requests follow [the pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests), except where the Merges line below says otherwise.
 
@@ -35,7 +35,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
 - **Start.** Open `board: lane workspaces` first, then post one STATUS. Then:
   - check this session's Codex login once (`codex exec --skip-git-repo-check -s read-only 'Reply ok.'`);
   - confirm banodoco/otto is reachable with push access;
-  - hand the owner each plan's manager launch ([start messages](#start-messages)) to paste into a new Codex-app thread on their computer, with Chrome signed in to the owner's ChatGPT account.
+  - post each plan's manager launch on the board as `LAUNCH <manager name>` ([start messages](#start-messages)) and give it to the owner to paste into a new Codex-app thread on their computer, with Chrome signed in to the owner's ChatGPT account.
 
   Post each check as one STATUS line, passed or failed.
 - **Dispatch.** Each plan's manager runs [its plan's ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md): one fresh chat per Ready task, in the task's route mode (N High, X Extra High, S Pro). At most two chats per plan at once. The two plans run in parallel from the start.
@@ -106,15 +106,19 @@ Dated and append-only; this is the one home for this lane's rulings.
 
 ## Start messages
 
-**Manager launch** (the owner pastes it into a new Codex-app thread, one per plan; replace `<PP>` with 113 or 114):
+**Manager launches.** Each is the [manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message) with its values filled in; the brief adds nothing to the line.
 
 ```text
-Follow the astrid-dev-manager skill and its run-a-plan's-ChatGPT-chats page (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). You are r17-p<PP>-manager for Plan <PP> in the workspaces lane: releases/17/briefs/workspaces.md on banodoco/astrid-dev main. Read the brief and plans/<PP>-*/tasks.md, then post on board: lane workspaces, to: workspaces-orchestrator.
+You are r17-p113-manager, the ChatGPT manager for Plan 113 in the workspaces lane; sign comments r17-p113-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/17/briefs/workspaces.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session session_011EzfW1Lc24EARJQsmbgNfo, signing workspaces-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/2357. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. First: create your hourly automation, read the board, and post one STATUS.
+```
+
+```text
+You are r17-p114-manager, the ChatGPT manager for Plan 114 in the workspaces lane; sign comments r17-p114-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/17/briefs/workspaces.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session session_011EzfW1Lc24EARJQsmbgNfo, signing workspaces-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/2357. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. First: create your hourly automation, read the board, and post one STATUS.
 ```
 
 ## Launch
 
-The owner sends this one line to a new orchestrator session:
+The owner chose this session as the orchestrator, so no orchestrator launch was sent. A replacement orchestrator is started with this line:
 
 ```text
 Follow the astrid-dev-orchestrator skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is releases/17/briefs/workspaces.md on banodoco/astrid-dev main. Created by session session_011EzfW1Lc24EARJQsmbgNfo, signing planning-session.

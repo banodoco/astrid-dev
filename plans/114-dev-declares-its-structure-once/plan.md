@@ -4,13 +4,13 @@
 
 **Goal:** astrid-dev reads every structural fact (paths, ID formats, the view marker, the repository identity) from `otto.toml` through one module, renames `plans/` to `projects/`, keeps one list each of issue types and board message types, and uses Otto's task reader and agent-test runner, with a guard that fails when a literal creeps back.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** The workspaces lane orchestrator, Claude session `session_011EzfW1Lc24EARJQsmbgNfo`, with Codex manager `r17-p114-manager` on ChatGPT (owner's go, 30 November 2026)
 
 **Estimate:** About 9 engineering days (7–11): the workspace module and the scripts moving onto it, about 4; one check registry and the guard, about 1.5; the rename, about 2; adopting Otto's issue vocabulary, task reader and runner, about 1.5. Reviews are inside these figures.
 
-**Waiting on:** the owner's go on the [workspaces lane brief](../../releases/17/briefs/workspaces.md). DD-6 and DD-7 wait for [Plan 113](../113-cloneable-workspace-template/plan.md)'s TP-4 and TP-5 in an Otto release; DD-8 for its TP-8.
+**Waiting on:** — (running in the [workspaces lane](../../releases/17/briefs/workspaces.md) from 30 November). DD-6 and DD-7 wait for [Plan 113](../113-cloneable-workspace-template/plan.md)'s TP-4 and TP-5 in an Otto release; DD-8 for its TP-8.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
