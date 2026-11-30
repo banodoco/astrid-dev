@@ -5,20 +5,24 @@ import contextlib
 import io
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import re
 import sys
 
 ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
-POD_FIELDS = ("id", "name", "state", "status", "cost", "cost_usd", "hourly_usd", "costPerHr", "cost_per_hour")
+POD_FIELDS = ("id", "name", "state", "status", "desiredStatus", "cost", "cost_usd", "hourly_usd", "costPerHr", "cost_per_hour")
 SCHEMA = {
-    "metadata": ("tuple", "authorization", "entry", "mode", "prompt", "gpu", "hourly_ceiling", "claim_cap", "deadline", "budget", "balance_before", "balance_after", "actual_spend", "remaining_cap", "account_attestation", "console_before", "console_after", "exclusive_use", "commands", "exit_codes", "image_digest", "image_judgment", "first_failure", "cleanup", "notes"),
-    "claim": ("ok", "machine", "policy", "lease", "operation_id"),
-    "generation": ("error", "task_id", "image_paths"),
-    "release": ("ok", "machine", "operation_id"),
+    "metadata": ("attempt_id", "started_utc", "tuple", "authorization", "entry", "mode", "prompt", "gpu", "hourly_ceiling", "claim_cap", "deadline", "budget", "balance_before", "balance_after", "actual_spend", "remaining_cap", "account_attestation", "console_before", "console_after", "exclusive_use", "commands", "exit_codes", "image_digest", "image_judgment", "first_failure", "cleanup", "notes"),
+    "claim": ("ok", "error", "unknown", "machine", "lease", "operation_id"),
+    "generation": ("error", "status", "task_id"),
+    "release": ("ok", "error", "machine", "operation_id"),
 }
 MACHINE_FIELDS = ("id", "state", "status", "cost_usd", "hourly_usd", "release_at", "lease", "operation_id")
+POLICY_FIELDS = ("max_usd", "max_hourly_usd", "retention_seconds", "capacity_timeout_seconds", "wait_for_capacity", "deadline")
+ERROR_FIELDS = ("code", "type", "message", "recovery")
+ISSUE_FIELDS = ("code", "severity", "message")
 WARNING = "Listing can be partial; an owner console check remains required."
 
 
@@ -40,7 +44,7 @@ def select(obj, fields):
     return {k: obj[k] for k in fields if k in obj and not isinstance(obj[k], (dict, list))}
 
 
-def pods_from(value, key):
+def pods_from(value):
     if not isinstance(value, list):
         raise ValueError
     result = []
@@ -48,10 +52,49 @@ def pods_from(value, key):
         row = select(pod, POD_FIELDS)
         if not isinstance(row.get("id"), str) or not ID.fullmatch(row["id"]):
             raise ValueError
-        result.append(safe(row, key))
+        result.append(row)
     if len({p["id"] for p in result}) != len(result):
         raise ValueError
     return result
+
+
+def without_text(value):
+    if isinstance(value, dict):
+        return {k: without_text(v) for k, v in value.items() if not isinstance(v, str)}
+    if isinstance(value, list):
+        return [without_text(v) for v in value if not isinstance(v, str)]
+    return value
+
+
+def receipt_row(name, obj):
+    row = select(obj, SCHEMA[name])
+    if name in ("claim", "release") and obj.get("machine") is not None:
+        row["machine"] = select(obj["machine"], MACHINE_FIELDS)
+    if name == "claim" and "policy" in obj:
+        row["policy"] = select(obj["policy"], POLICY_FIELDS)
+    if name in ("generation", "release") and isinstance(obj.get("error"), dict):
+        row["error"] = select(obj["error"], ERROR_FIELDS)
+    if name == "generation":
+        if "image_paths" in obj:
+            paths = obj["image_paths"]
+            if not isinstance(paths, list) or any(not isinstance(path, str) for path in paths):
+                raise ValueError
+            row["image_paths"] = paths
+        if "issues" in obj:
+            issues = obj["issues"]
+            if not isinstance(issues, list):
+                raise ValueError
+            row["issues"] = [select(issue, ISSUE_FIELDS) for issue in issues]
+    if not row:
+        raise ValueError
+    return row
+
+
+def finite_number(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError
+    return number
 
 
 @contextlib.contextmanager
@@ -66,22 +109,36 @@ def quiet_dependency():
 
 
 def receipt(source, destination, key):
-    result = {}
-    for name, fields in SCHEMA.items():
-        path = source / (name + ".json")
-        if not path.exists():
+    if not source.is_dir():
+        raise ValueError
+    steps = {}
+    result = {"steps": steps, "redaction_context": "available" if key else "restricted"}
+    for name in (*SCHEMA, "census_before", "census_after"):
+        path = source / (name.replace("_", "-") + ".json")
+        try:
+            contents = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            steps[name] = "missing"
             continue
-        obj = json.loads(path.read_text(encoding="utf-8"))
-        row = select(obj, fields)
-        if name in ("claim", "release") and isinstance(obj.get("machine"), dict):
-            row["machine"] = select(obj["machine"], MACHINE_FIELDS)
-        if name == "generation" and isinstance(obj.get("image_paths"), list):
-            row["image_paths"] = [p for p in obj["image_paths"] if isinstance(p, str)]
-        result[name] = safe(row, key)
-    for label in ("before", "after"):
-        path = source / ("census-" + label + ".json")
-        if path.exists():
-            result["census_" + label] = pods_from(json.loads(path.read_text(encoding="utf-8"))["pods"], key)
+        except (OSError, UnicodeError):
+            steps[name] = "invalid"
+            continue
+        if not contents.strip():
+            steps[name] = "empty"
+            continue
+        try:
+            obj = json.loads(contents, parse_float=finite_number, parse_constant=finite_number)
+            if not isinstance(obj, dict):
+                raise ValueError
+            if name in SCHEMA:
+                row = receipt_row(name, obj)
+            else:
+                row = pods_from(obj["pods"])
+        except (ValueError, KeyError, RecursionError):
+            steps[name] = "invalid"
+            continue
+        steps[name] = "recorded"
+        result[name] = safe(row, key) if key else without_text(row)
     destination.mkdir()  # exclusively reserve a new directory
     data = json.dumps(result, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
     markdown = "# Qualification receipt\n\n```json\n" + data + "```\n"
@@ -95,16 +152,16 @@ def receipt(source, destination, key):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("census", "absent", "terminate"):
-        p = sub.add_parser(name)
+        p = sub.add_parser(name, allow_abbrev=False)
         if name != "census":
             p.add_argument("pod_id")
         if name == "terminate":
             p.add_argument("--yes", action="store_true")
         p.add_argument("--go", action="store_true", help="perform the network call")
-    p = sub.add_parser("receipt")
+    p = sub.add_parser("receipt", allow_abbrev=False)
     p.add_argument("--input-dir", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
@@ -134,9 +191,9 @@ def main():
             from runpod_lifecycle import api
             if args.command == "terminate":
                 api.terminate_pod(args.pod_id, key)
-            pods = pods_from(api.list_pods(key), key)
+            pods = pods_from(api.list_pods(key))
         if args.command == "census":
-            print(json.dumps({"pods": pods, "warning": WARNING}))
+            print(json.dumps({"pods": safe(pods, key), "warning": WARNING}))
             return 0
         present = any(p["id"] == args.pod_id for p in pods)
         print(json.dumps({"status": "PRESENT" if present else "ABSENT_FROM_LISTING", "warning": WARNING}))
