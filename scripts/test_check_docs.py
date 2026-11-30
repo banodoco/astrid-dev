@@ -168,6 +168,13 @@ class StrategyTests(unittest.TestCase):
     def test_valid_release_brief_passes(self):
         self.assertEqual(release_errors('13.md', self.RELEASE), [])
 
+    def test_release_zero_uses_declared_id_policy(self):
+        zero = self.RELEASE.replace("Release 13", "Release 0").replace("**Release:** 13", "**Release:** 0")
+        self.assertEqual(release_errors("0.md", zero), [])
+        self.assertTrue(any("Release must equal" in error for error in release_errors("1.md", zero)))
+        self.assertTrue(any("title must be" in error for error in
+                            release_errors("0.md", zero.replace("# Release 0", "# Release 1"))))
+
     BRANCH_HEAD = "## Branches\n\n| Repository | Branch | Role | Cut at | State |\n| --- | --- | --- | --- | --- |\n"
     BRANCH_ROWS = ("| astrid-agent | `release/14/main` | release | not yet cut | open |\n"
                    "| astrid-agent | `release/14/plan-40` | plan 40 | not yet cut | open |\n"

@@ -1,4 +1,5 @@
 """Policies shared by Markdown and Git record readers."""
+import os
 import re
 import subprocess
 import tempfile
@@ -200,6 +201,34 @@ class MarkdownRecordTests(unittest.TestCase):
 
 
 class ReleaseBriefTests(unittest.TestCase):
+    def test_release_zero_and_fork_ledger_round_trip(self):
+        from records import release_issue_block
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)  # partial tree: no otto.toml and no origin
+            text = (
+                "# Release 0 — Example title\n\n**Release:** 0\n**State:** Draft\n"
+                "\n## Included plans\nNone yet\n"
+                "\n## Issues\n\n<!-- release-issues:start -->\n"
+                "Frozen on 2026-11-20.\n\n"
+                "| Issue | Type | State | Via |\n| --- | --- | --- | --- |\n"
+                "| [#23](https://github.com/fork/workspace/issues/23) | bug | open | release:0 |\n"
+                "<!-- release-issues:end -->\n"
+            )
+            with patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "Fork/Workspace"}):
+                brief = release_brief(text, root=root)
+                self.assertEqual((brief["number"], brief["title_number"]), ("0", "0"))
+                self.assertTrue(brief["issues_frozen"])
+                self.assertEqual(brief["issues"], [
+                    {"number": 23, "type": "bug", "state": "open", "via": ["release:0"]}])
+                for changed in (
+                    text.replace("fork/workspace", "other/workspace"),
+                    text.replace("/issues/23", "/issues/24"),
+                    text.replace("#23", "#0").replace("/issues/23", "/issues/0"),
+                ):
+                    with self.assertRaisesRegex(ValueError, "invalid row"):
+                        release_issue_block(changed, root=root)
+                self.assertFalse((root / "otto.toml").exists())
+
     def test_real_briefs_parse(self):
         # Shape only: the wording, kind and plans of a real brief are its author's to change.
         root = Path(__file__).resolve().parents[1]
