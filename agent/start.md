@@ -26,6 +26,7 @@ skill: true
 | Supervising managers or dispatching work sessions | [Orchestrate](roles/orchestrator.md): keep manager runs and handoffs moving, advise and check in |
 | Creating an orchestrator, manager or worker session | [Start a session](shared/workstreams/start-session.md): its brief, its own board and its launch |
 | Running one accepted project | [Manage](roles/manager.md); ask the advisor ([Orchestrate](roles/orchestrator.md)) for a genuine blocker or consequential choice |
+| Getting your own change into astrid-dev `main`, or deciding what to do with a PR you opened | [Land](shared/workstreams/land.md): planning PRs merge automatically once checks pass; anything else is merged, closed or handed to the owner, never left open |
 | Someone else's pull request, usually an outside contributor's | [Merge](shared/workstreams/merge.md): a lead critic and a few cheap helpers review it, then merge it, send it back or bring it to the owner |
 | Test results: is a candidate worse than its baseline, or why is a `main` red | [Get to green](shared/workstreams/green.md): measure completely, then gate on no new failures or retire old red by cause |
 | Work that ships in a release: a plan's task or a fix | A release is one branch per repository that its plans and fixes merge into, tested as a whole and published on the owner's go; a task merges into its plan branch `release/<NN>/plan-<PP>`, and a fix's pull request goes into `release/<NN>/main`: [How a release runs](shared/workstreams/release.md#how-a-release-runs) |
