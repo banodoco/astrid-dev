@@ -3,16 +3,39 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import urllib.parse
 import urllib.request
 import urllib.error
+
+
+def project_plan_path(folder: str) -> str:
+    """Trusted declaration's repository-relative project record path."""
+    # The issue-label workflow also imports this transport without Otto today.
+    # Load workspace settings only for consumers that need project paths.
+    from workspace import get_workspace
+    return (get_workspace().relative_path("projects") / folder / "plan.md").as_posix()
+
+
+def project_plan_folder(path: str, *, flags: int = 0) -> str | None:
+    """Match exactly one configured pack folder and its plan, not a lookalike."""
+    from workspace import get_workspace
+    settings = get_workspace()
+    root = re.escape(settings.relative_path("projects").as_posix())
+    match = re.fullmatch(root + r"/([^/\\\r\n]+)/plan\.md", path, flags)
+    if not match or match[1] in {".", ".."}:
+        return None
+    if not re.fullmatch(settings.id_pattern("project", component=True), match[1], flags):
+        return None
+    return match[1]
 
 
 def plan_text(repository: str, ref: str, folder: str) -> str | None:
     """Read a plain project plan at ref, returning None only for a 404."""
     owner, name = repository.split("/", 1)
     query = urllib.parse.quote(ref, safe="")
-    path = f"/repos/{owner}/{name}/contents/plans/{folder}/plan.md?ref={query}"
+    file_path = urllib.parse.quote(project_plan_path(folder), safe="/")
+    path = f"/repos/{owner}/{name}/contents/{file_path}?ref={query}"
     try:
         result = request("GET", path)
     except urllib.error.HTTPError as exc:

@@ -1,6 +1,7 @@
 """Plan-file contract for trusted claim validation; all remote reads are mocked."""
 import base64
 from contextlib import contextmanager, ExitStack
+from pathlib import Path
 import unittest
 from unittest.mock import call, patch
 from urllib.error import HTTPError
@@ -47,6 +48,16 @@ class PlanTextTests(unittest.TestCase):
             self.assertEqual(contribution_api.plan_text(REPO, "topic/claim", FOLDER), BASE)
         request.assert_called_once_with(
             "GET", f"/repos/{REPO}/contents/{PATH}?ref=topic%2Fclaim")
+
+    def test_reads_plan_from_configured_nested_project_root(self):
+        response = {"type": "file", "encoding": "base64",
+                    "content": base64.b64encode(BASE.encode("utf-8")).decode("ascii")}
+        with patch("workspace.get_workspace") as settings, \
+                patch("contribution_api.request", return_value=response) as request:
+            settings.return_value.relative_path.return_value = Path("renamed/project-packs")
+            self.assertEqual(contribution_api.plan_text(REPO, "topic/claim", FOLDER), BASE)
+        request.assert_called_once_with(
+            "GET", f"/repos/{REPO}/contents/renamed/project-packs/{FOLDER}/plan.md?ref=topic%2Fclaim")
 
     def test_missing_plan_is_none_only_on_404(self):
         error = HTTPError("https://example.invalid", 404, "not found", {}, None)
@@ -195,6 +206,18 @@ class EligibilityTests(unittest.TestCase):
                 self.assertTrue(eligible(pull(), REPO, HEAD,
                                          [changed(filename=f"plans/{folder}/plan.md")]))
 
+    def test_claim_uses_configured_project_root_and_component_pattern(self):
+        with patch("workspace.get_workspace") as settings:
+            settings.return_value.relative_path.return_value = Path("renamed/project-packs")
+            settings.return_value.id_pattern.return_value = r"(P\d+)-[a-z]+"
+            self.assertTrue(eligible(pull(), REPO, HEAD, [
+                changed(filename="renamed/project-packs/P7-cloud/plan.md")]))
+            for path in ("plans/P7-cloud/plan.md", "renamed/project-packs/25-cloud/plan.md",
+                         "renamed/project-packs-extra/P7-cloud/plan.md",
+                         "renamed/project-packs/P7-cloud/notes/plan.md"):
+                with self.subTest(path=path):
+                    self.assertFalse(eligible(pull(), REPO, HEAD, [changed(filename=path)]))
+
     def test_two_plans_or_any_extra_file_are_refused(self):
         for path in ("plans/26-hosted/plan.md", "README.md", "scripts/evil.py",
                      ".github/workflows/docs.yml", "plans/index.md", "vision/README.md"):
@@ -289,6 +312,18 @@ class ClaimRunTests(unittest.TestCase):
             comment = next(c.args[2]["body"] for c in api.call_args_list if c.args[0] == "POST")
             self.assertIn(f"/blob/main/{PATH}", comment)
             self.assertIn("@casey", comment)
+
+    def test_claim_guidance_uses_configured_project_path(self):
+        path = f"renamed/project-packs/{FOLDER}/plan.md"
+        with self.remote() as (api, reader), \
+                patch("workspace.get_workspace") as settings, \
+                patch("claim_project.files_in_pr", return_value=[changed(filename=path)]):
+            settings.return_value.relative_path.return_value = Path("renamed/project-packs")
+            settings.return_value.id_pattern.return_value = r"(\d{2,})-[a-z0-9-]+"
+            self.assertEqual(self.run_claim(), [FOLDER])
+            self.assertEqual(reader.call_count, 3)
+            comment = next(c.args[2]["body"] for c in api.call_args_list if c.args[0] == "POST")
+            self.assertIn(f"/blob/main/{path}", comment)
 
     def test_pr_author_cannot_claim_as_fork_owner(self):
         pr = pull()
