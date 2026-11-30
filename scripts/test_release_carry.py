@@ -32,7 +32,7 @@ def cell(text):
 
 class GrammarTest(unittest.TestCase):
     def test_accepts_who_date_continue_and_checkbox(self):
-        for text in (MOVE, "[ ] Release 17 (Lead, 30 November 2026) — x", "[x] Release 17 (release manager, 1 Dec 2026) —  ",
+        for text in (MOVE, "[ ] Release 17 (Lead, 30 November 2026) — x", "[x] Release 17 (release lead, 1 Dec 2026) —  ",
                      "Release 17 (owner, 30 Nov 2026; continue task/68/68-U1 c5091cbf) — left: tests"):
             self.assertTrue(cell(text), text)
         self.assertEqual(cell("Release 17 (owner, 30 Nov 2026; continue fresh) — x").group(4), "fresh")
@@ -77,9 +77,9 @@ class RepoTest(unittest.TestCase):
         sixteen, seventeen = rc.report(self.root, 16), rc.report(self.root, 17)
         self.assertIn("| [Plan 01](../plans/01-a/plan.md) | `A-1` | Release 17 | owner, 30 Nov 2026 | `A-1`: astrid-agent#688 | half done |", sixteen)
         self.assertIn("whole plan | Release 17 | owner, 28 Nov 2026", sixteen)
-        self.assertIn("| Release 16 |", seventeen.split("**Carried in:**")[1])
-        self.assertIn("Plan 03", seventeen.split("**Carried in:**")[1])
-        self.assertTrue(seventeen.split("**Carried in:**")[0].strip().endswith("None."))
+        self.assertIn("| Release 16 |", seventeen.split("**Moved in:**")[1])
+        self.assertIn("Plan 03", seventeen.split("**Moved in:**")[1])
+        self.assertTrue(seventeen.split("**Moved in:**")[0].strip().endswith("None."))
         self.assertEqual(rc.errors(self.root), [])
 
     def test_regeneration_is_idempotent(self):

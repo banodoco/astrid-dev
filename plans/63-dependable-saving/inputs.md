@@ -50,7 +50,7 @@ Alternatives rejected: **the first draft's wider form** (an independent check cu
 
 **Review rounds:** Recommended: one (R0, at the end, before any publishing task), because the plan changes the save path of all three repositories. A review stop after CC-4 and CC-5b was considered and not recommended: the model test is the proof of those two, and R0 reads it. Pending the owner's agreement.
 
-**Run start:** Pending — no run is authorized. Moved to Release 17 by the owner on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG), before it started ("I'm not very confident in it"). Next: the owner reads the plan and its `Release 16 slice` check in [tasks.md](tasks.md) and says go.
+**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
 
 ### What Release 14 already ships
 
@@ -138,7 +138,7 @@ Decision ids keep the numbers they had in [Plan 18](../18-timeline-editing/input
 
 **D9 — Decided, 18 November 2026: Release 15, for all four plans.** Source: the owner, accepting the final recommendations (`fable-final-recommendations.md`, section 5.4; held by the Release 14 Lead) on 18 November 2026, as relayed by the coordinator. Earlier the same day, in chat, she had asked "SO DO WE HAVE A STABILITY PROJECT? HAVE WE PUSHED OUR CURRENT WORK TO E.G. RELEASE/15/MAIN SO IT CAN BUILD ON TOP", corrected the release ("SORRY, FOR RELEASE 14 I MEANT") and then said "DONT DO THE STABILITZ ONE, JUST ADD IT TO ASTRID-DEV"; and about the week's failures: "get it fixed now and PROPERLY fixed in the follow up plan". The "now" is Release 14's stop-gap (about 3 to 4 days: Runtime #66 and App #308 landed, a one-off sweep of every edit kind, what an ordinary session hits, and the speed bisection); this is the follow-up. Why Release 15: the plans change what is stored in the browser and what goes over the wire, so they need the corpus, the edit-kind harness and the model test first and should not ride the release that is mid-publish. **One decision for all four plans** ([Plan 75](../75-fast-saving/inputs.md#owner-decisions), [Plan 76](../76-editing-together/inputs.md#owner-decisions) and [Plan 18](../18-timeline-editing/inputs.md#owner-decisions) point here). The plans are listed under Included plans in `releases/15.md`, with branch rows marked "not yet cut"; no branch is cut until the owner says go.
 
-**D10 — Open (owner): the corpus data.** Recommended: CC-7 builds synthetic documents to the recorded shapes and counts, with no owner content. Both new shapes (a selection whose lifecycle advanced; a head with many audio sources) are synthetic. Optionally the owner supplies one anonymised export of a long-lived timeline (titles, text, asset names and paths removed, shapes and counts kept) for Plan 18's TL-15b. Never a raw copy, and never committed to this public repository without the owner's say.
+**D10 — Decided (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):** synthetic documents to the recorded shapes and counts, no owner content; no anonymised export for now.
 
 **D11 — Main-session ruling, to confirm: what `stale_head` does.** For an intent command that names its own reads (the named-op path), the App re-reads the head and re-sends with a new expected head and the same key (`moved`); for a raw document patch that cannot be applied to the new head, the change is `refused` and appears in the same bar, and the conflict card goes. Reason: an intent is re-evaluated by the Agent against the new head; a patch is a whole-document claim that the other writer may have invalidated.
 
@@ -166,7 +166,7 @@ Decisions table (bold is the recommendation the plan proceeds on):
 | ID | Decision | Status |
 | --- | --- | --- |
 | D9 | Release for the four plans | **Decided: Release 15** (the owner, 18 November 2026) |
-| D10 | Corpus data | **Open (owner).** Recommended synthetic, plus optionally one anonymised export |
+| D10 | Corpus data | **Decided (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):** synthetic documents to the recorded shapes and counts, no owner content; no anonymised export for now |
 | D11 | What `stale_head` does | **Main-session ruling** (above), to confirm |
 | D12 | Counts, no clock | **Main-session ruling**; the owner's standing rule |
 | D13 | One rule home; one door | **Session ruling** (above) |

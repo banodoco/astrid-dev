@@ -6,7 +6,7 @@ description: Check how well every running session is following its own role's gu
 
 ## When to use
 
-At two depths while a release runs ([depths](#two-depths)): a zoom-out every 6 hours, and the deep audit every 24 hours, on the day a lane or the Qualifier launches, the day before the freeze, and whenever the owner doubts that a session is doing its job. It is the Lead's audit of the run, not of the code.
+Follow [check-in](../../shared/workstreams/check-in.md) for scheduling; also run the deep audit on the day a lane or the Qualifier launches, the day before the freeze, and whenever the owner doubts that a session is doing its job. It is the Lead's audit of the run, not of the code.
 
 ## Outcome
 
@@ -14,7 +14,7 @@ A one-page result on the Lead board. It names what each session did that its gui
 
 ## Inputs
 
-The rule-homes index in [agent/README.md](../../README.md), each role's page and the workstream it runs, each lane's brief and the release's `qualification.md`, the boards (Lead, lanes, Qualifier) for the window checked, and the repositories' branches, pull requests and CI runs.
+The rule-homes index in [agent/README.md](../../README.md), each role's page and the workstream it runs, each lane's brief and the release's qualification plan, the boards (Lead, lanes, Qualifier) for the window checked, and the repositories' branches, pull requests and CI runs.
 
 ## Procedure
 
@@ -28,23 +28,13 @@ The governing idea: **judge each session against what its own role should be doi
 
 ## Two depths
 
-The hourly check-in keeps work moving; these two step back from it.
-
-- **Zoom-out, every 6 hours** (about 15 minutes, no helpers):
-  1. Run `python3 scripts/boards.py health <N> --hours 6`.
-  2. Answer three questions in a post of 10 lines or fewer on the Lead board, headed `ZOOM`:
-     - What has not moved in 6 hours, and what does it wait on?
-     - Is there one cause above it ([step 6](#steps))?
-     - What one change would unblock the most?
-  3. Give that summary to one fresh high-judgment session ([routes](../../shared/run-contract.md#routing-and-bindings)) that wrote none of the run, and ask for its own direction. Fold in what it sees that you didn't.
-  4. Route what it finds the same day: a ruling, a correction, or a doc fix.
-- **Deep audit, every 24 hours:** steps 1 to 7 below, over the last day, with the zoom-outs' posts as input.
+The deep audit uses steps 1 to 7 below, over the last day, with the zoom-outs' posts as input.
 
 ## Steps
 
 The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for every claim. The judgment and the routing are the Lead's, or one high-judgment session's ([routes](../../shared/run-contract.md#routing-and-bindings)).
 
-1. **The yardstick (one helper, then the Lead edits it).** From the rule-homes index, each role's page, its workstream, the lane briefs and `qualification.md`, write one short checklist per role in the run: the duties it must do, the things it must never do, and the time limits. For example:
+1. **The yardstick (one helper, then the Lead edits it).** From the rule-homes index, each role's page, its workstream, the lane briefs and the qualification plan's `checks.md`, write one short checklist per role in the run: the duties it must do, the things it must never do, and the time limits. For example:
    - **Manager:** a STATUS on its cadence with `acted on:` and a cursor; runs its plan's reviews ([review workstream](../manager/review.md)); keeps or declines each finding; merges each task into the plan branch; reports the plan ready; never merges a plan.
    - **Orchestrator:** runs each ready plan's full proof; answers PLAN READY within the brief's limit; records kept review rows; hands each ready plan to the Lead; never runs a review.
    - **Qualifier:** works only through its named host; posts one line per landing; never fixes plan code.

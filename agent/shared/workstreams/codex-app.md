@@ -44,7 +44,7 @@ Schedule the hourly check:
 1. Call `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, a `name`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, and `status=ACTIVE`.
 2. Set the prompt. A Lead uses the Lead loop prompt, pointing to its board and the release page `releases/<N>.md`. A ChatGPT plan manager ([run a plan's ChatGPT chats](../../roles/manager/chatgpt-chats.md#start)) uses: "Check-in for `<name>`: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan `<PP>` under `<brief path>`, reading board #`<n>` from your cursor."
 
-`destination=thread` is required. The recorded example runs at :17 each hour. A brief that sets a 30-minute check-in uses `rrule=FREQ=HOURLY;BYMINUTE=17,47;BYSECOND=0`.
+`destination=thread` is required. The recorded example runs at :17 each hour. A brief that sets a 30-minute check-in uses `rrule=FREQ=HOURLY;BYMINUTE=17,47;BYSECOND=0`. Managers on one computer pick different minutes (15 apart is enough), so their wakes do not collide on shared Chrome.
 
 ## Open and name a ChatGPT chat
 
@@ -67,7 +67,8 @@ Open a new chat in Chrome and name it:
 Managers on one computer share one Chrome. They take it in short, exclusive bursts, leasing it on banodoco/astrid-dev#2086, the board the dependable lane's managers already use:
 1. Before any Chrome use, read #2086. If a `CHROME LEASE` there has no later release, wait.
 2. Otherwise post `CHROME LEASE <name>: <purpose>. Please leave shared Chrome untouched until release.`, do one short burst, then post `Chrome lease <comment id> released` on #2086 and name it in your next STATUS.
-3. A manager that is waiting for work needs no Chrome and takes no lease.
+3. A draft already in the new-chat composer while you hold the lease is left over from an earlier burst, because a lease is exclusive: clear it, or open a fresh tab, and send your message.
+4. A manager that is waiting for work needs no Chrome and takes no lease.
 
 ## Not yet recorded
 

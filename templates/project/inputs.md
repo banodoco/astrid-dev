@@ -16,7 +16,7 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Proof and limits:** Pending — Acceptance evidence and supported contexts are not yet known. Next: specify observable results, meaningful failure cases and unresolved assumptions.
 
-**Review rounds:** Pending — None for a simple, bounded project; otherwise recommend a number and say why ([guide](../../agent/shared/run-contract.md#review-and-promotion-boundaries)); the plan's manager runs them by the [review workstream](../../agent/roles/manager/review.md). Next: the owner confirms.
+**Review rounds:** Pending — None for a simple, bounded project; otherwise recommend a number and say why ([guide](../../agent/shared/run-contract.md#review-and-promotion-boundaries)); name each review stop and what it protects, because a route label adds no review; the plan's manager runs them by the [review workstream](../../agent/roles/manager/review.md). Next: the owner confirms.
 
 **Run start:** Pending — No run is authorized. Next: when the owner starts a run outside a lane, record these fields once in this line:
 
@@ -29,13 +29,15 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 - **May do alone:** what the run may do without asking.
 - **Needs the owner:** what still needs the owner's go.
 - **Advisor:** session ID or none.
-- **Check-ins:** cadence and end condition.
+- **Check-ins:** Hourly, 60 min; additions: none; until <end condition> ([check-in](../../agent/shared/workstreams/check-in.md)).
 
-In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief.
+In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief; the same **Check-ins:** field follows the pointer.
 
 ## Owner decisions
 
-Number each decision the owner must make (`D1`, `D2`, …) with the options and your recommendation; when decided, add the date and the choice. If there are none, write `None` and keep the heading.
+Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this plan adds or narrows.
+
+Record plan rulings in the [ruling format](../../agent/shared/run-contract.md#coordination-boards-and-check-ins). Number each decision the owner must make (`D1`, `D2`, …) with the options and your recommendation; when decided, rewrite it as a ruling-format bullet. If there are none, write `None` and keep the heading.
 
 ## Source identities
 

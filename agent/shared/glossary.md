@@ -16,9 +16,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **orchestrator:** a standing session dispatching and supervising managers. In a lane's `chatgpt` option it hands over each plan's Codex-app manager launch and owns liveness and handoffs. The manager opens the ChatGPT chats and runs the plan's reviews; the plan's manager merges task branches into plan branches, and the orchestrator accepts each finished plan ([run contract](run-contract.md#who-answers-for-a-run)).
 
-**release lead:** the agent leading delivery across all plans of a release; the release manager named in the release brief.
-
-**release manager:** the release lead named on the brief. It owns `release/<NN>/main` (health, landing order, branch records, tester builds, candidate and asking for the owner's go). Existing named release managers remain so until the owner records a handoff.
+**release lead:** the agent named by the owner to lead delivery across all plans of a release. It owns `release/<NN>/main` (health, landing order, branch records, tester builds, candidate and asking for the owner's go). An incumbent remains in charge until the owner records a handoff.
 
 **advisor:** the role a blocking question goes to, named once in the lane brief's Roles (or the run's `run.yaml` outside a lane): a delegate asks its orchestrator; the orchestrator asks the Lead for release-level questions or the reviewer binding for technical judgment. A lane orchestrator advises only its own delegates.
 
@@ -47,6 +45,8 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 **sweep plan:** a plan whose items are known fixes, each with a check that fails first, run a few at a time from one `items.md` board by the [sweep workstream](../roles/manager/sweep.md); [Triage](workstreams/triage.md) builds it.
 
 **speed plan:** a loop plan for something too slow: one timed action (the meter) against a budget, traced each round until every second has a named home, with each cost fixed here, routed to its owner or recorded as necessary, from one `costs.md` board run by the [speed workstream](../roles/manager/speed.md).
+
+**qualification plan:** a plan of the `qualification` template, opened by the Lead with each release: its `checks.md` board holds the release's bar, its previous-release reference, one checklist row per check (re-run, new or N/A, with a state), the claims and the verdict, and its manager is the release's Qualifier, running the [release qualification workstream](workstreams/release-qualification.md).
 
 **follow-up:** a finding a running plan does not fix itself; the [follow-up workstream](workstreams/follow-up.md) routes it to an existing project, an issue, a new project, or work done now with the owner's agreement.
 
@@ -78,7 +78,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **candidate:** the exact versions a claim is about. A release's **integrated candidate** is the frozen head of its release branch in each repository; nothing is composed or selected from other branches.
 
-**round:** [Otto's definition of round](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence). In Dev, a round is one review of a head SHA at a review row (`RS<n>`, `R`, or an `S` card's own review).
+**round:** [Otto's definition of round](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence). In Dev, a round is one review of a head SHA at a review row (`RS<n>` or `R`).
 
 **review stop:** [Otto's definition of review stop](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence).
 

@@ -68,8 +68,12 @@ Rejected:
 
 **Review rounds:** RS1, at most 1 round, on the gate (AG-1), the clip-data decision (AG-A8) and the frame-rate contract (AG-A9). Every later card relies on these: a late finding in the gate would mean re-proving every landed card, and one in either contract would mean redoing the fixtures. Final R, at most 2 rounds. Both are done by the high-judgment review role. The owner confirms.
 
-**Run start:** 24 November 2026. Authorized by Hannah in this run's launch message, in session https://claude.ai/code/session_011EzfW1yUojAfWkGcaZNRph, which confirms D1 and D3–D15 as recommended (D12 was already decided). The run covers every task in [tasks.md](tasks.md): AG-0 to AG-2, AG-P1, AG-P2, Wave A, RS1, Wave B, Wave C, AG-10 and R.
-- **Accountable agent:** that session, the Plan 91 orchestrator (mailbox name `r15-p91-orchestrator`), reporting to the Release 16 Lead (`session_011EzfW1C63rxLXsL6TkHHVV`) since D1 moved the plan to Release 16; it first reported to the Release 15 Lead (`r15-release-lead`, `session_011EzfW1gtAhRQwk8pgJMzhG`). It works as the [Plan 91 dispatch](../../releases/16.md) section of the Release 16 run board describes: it writes the packets (`releases/16/packets/R16-P91-<nn>.md`), reviews them, merges them, and runs every proof that needs `github.com` or hosted CI. A Plan 91 manager starts one fresh ChatGPT session per packet. There is no separate plan manager.
+**Run start:** Lane [green](../../releases/17/briefs/green.md): the brief records the owner's go, authority and limits.
+
+**Historical Release 16 run authorization (inactive):** Authorized by Hannah on 24 November 2026 in session https://claude.ai/code/session_011EzfW1yUojAfWkGcaZNRph, confirming D1 and D3–D15 as recommended (D12 was already decided). It covered every task in [tasks.md](tasks.md): AG-0 to AG-2, AG-P1, AG-P2, Wave A, RS1, Wave B, Wave C, AG-10 and R. This session is no longer accountable for the plan.
+Historical/inactive Release 16 run details below; they do not authorize Release 17 work.
+
+- **Historical accountable agent:** that session, the Plan 91 orchestrator (mailbox name `r15-p91-orchestrator`), reporting to the Release 16 Lead (`session_011EzfW1C63rxLXsL6TkHHVV`) since D1 moved the plan to Release 16; it first reported to the Release 15 Lead (`r15-release-lead`, `session_011EzfW1gtAhRQwk8pgJMzhG`). It works as the [Plan 91 dispatch](../../releases/16.md) section of the Release 16 run board describes: it writes the packets (`releases/16/packets/R16-P91-<nn>.md`), reviews them, merges them, and runs every proof that needs `github.com` or hosted CI. A Plan 91 manager starts one fresh ChatGPT session per packet. There is no separate plan manager.
 - **In the orchestrator's own lane:** AG-0, AG-1 (the gate, the `workflow_dispatch` inputs and the comparison), AG-2, every hosted card run and batch run, the ceiling ratchet, RS1, R and AG-10. Packet sandboxes cannot reach `github.com`, so packets post `READY-PROOF` and the orchestrator runs the proof.
 - **Cap:** five packets in Running or Review at once (the owner's choice for this plan). Agent CI is release-wide: at most two Agent CI runs at once across all lanes, so the orchestrator checks the running `ci.yml` and `lanes.yml` runs before dispatching and names the slot in its hourly report.
 - **The orchestrator may, without asking:** merge accepted packet PRs into `release/16/plan-91`; merge its base (`release/15/main`, then `release/16/main` once cut) into it; edit this plan's records; dispatch hosted runs on the plan branch; ratchet the ceiling down.
@@ -78,6 +82,8 @@ Rejected:
 - **Reports:** hourly on the Plan 91 mailbox: done, in progress, IDs cleared from the ceiling, decisions taken, the CI slot in use, and the one thing the orchestrator is least sure of.
 
 ## Owner decisions
+
+- **STOP:** The owner lifts the STOP on astrid-dev#1826; the green lane resumes astrid-agent#618 (AG-1). (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
 
 On 24 November 2026, in this plan's session, Hannah answered D12 and agreed in conversation with the other recommendations below. On the same day, in the run's launch message (session https://claude.ai/code/session_011EzfW1yUojAfWkGcaZNRph), she confirmed D1 and D3–D15 as recommended, so every row below is decided. D2 and D12 were decided earlier.
 

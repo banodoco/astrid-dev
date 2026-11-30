@@ -95,11 +95,15 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(sorted(f.subject for f in found), ["38-x 38-07", "38-x 38-RS"])
         self.assertIn("via 38-RS", next(f.detail for f in found if f.subject.endswith("38-07")))
 
-    def test_merged_without_accept_only_for_s_routes(self):
-        posts = [c(1, 50, "ACCEPT — 38-RS reviewed"), c(5, 45, "MERGED 38-02 on plan-38"),
-                 c(2, 40, "MERGED 38-RS on plan-38"), c(3, 30, "MERGED 38-01 on plan-38"), c(4, 20, "MERGED 38-07 on plan-38")]
+    def test_merged_without_accept_only_for_review_stops(self):
+        # A unit's route never calls for a review: only a review stop (38-RS) needs an ACCEPT post.
+        posts = [c(5, 45, "MERGED 38-02 on plan-38"), c(3, 30, "MERGED 38-01 on plan-38"), c(4, 20, "MERGED 38-07 on plan-38")]
+        self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
+        posts = [c(2, 40, "MERGED 38-RS on plan-38")]
         found = bh.merged_without_accept(ctx(posts, self.root))
-        self.assertEqual([f.subject for f in found], ["38-02", "38-01"])
+        self.assertEqual([f.subject for f in found], ["38-RS"])
+        posts = [c(1, 50, "ACCEPT — 38-RS reviewed"), c(2, 40, "MERGED 38-RS on plan-38")]
+        self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
 
 
 if __name__ == "__main__":

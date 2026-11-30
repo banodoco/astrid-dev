@@ -1,0 +1,52 @@
+Release 16 Qualifier R16-Q-19 — supplied R15 Vitest job log extraction
+
+Self diff --strict (exit 0):
+base totals {'files#1': 1460, 'tests#1': 21548}  candidate totals {'files#1': 1460, 'tests#1': 21548}
+NEW FAILING TESTS: 0
+FILES NEWLY FAILING: 0
+LOST FILES (in base, absent in candidate): 0
+FILES WITH FEWER TESTS: 0
+fixed: 0
+added files: 0
+files with more tests: 0
+
+R14 to R15 diff --strict (exit 1):
+base totals {'files#1': 1453, 'files#2': 1, 'tests#1': 21384, 'tests#2': 335}  candidate totals {'files#1': 1460, 'tests#1': 21548}
+NEW FAILING TESTS: 1
+   src/tools/video-editor/compositions/amSprite.phase.test.tsx > vendored am-sprite source clock > preserves fractional source phase and held poses across a chapter cut
+FILES NEWLY FAILING: 1
+   src/tools/video-editor/compositions/amSprite.phase.test.tsx
+LOST FILES (in base, absent in candidate): 2
+   src/tools/video-editor/runtime/element-admission-build.test.ts
+   src/tools/video-editor/runtime/project-element-selection.test.ts
+FILES WITH FEWER TESTS: 0
+fixed: 0
+added files: 9
+   config/vite/appBuild.motionProjection.test.ts
+   src/integrations/runtime/dataProvider.clipAtMs.test.ts
+   src/integrations/runtime/dataProvider.fractionalStart.test.ts
+   src/tools/video-editor/data/typed/filmImportBundle.test.ts
+   src/tools/video-editor/data/typed/legacyTranscriptReferences.test.ts
+   src/tools/video-editor/lib/timeline-save-marks.test.ts
+   src/tools/video-editor/pages/VideoEditorPage.projectSelection.test.tsx
+   src/tools/video-editor/runtime/admittedElement.realModule.test.ts
+   src/tools/video-editor/runtime/admittedElementLoader.test.ts
+files with more tests: 18
+   ('config/vite/appBuild.test.ts', 2, 5)
+   ('config/vite/extensionImportMap.test.ts', 2, 4)
+   ('src/integrations/runtime/bootstrapInitialization.test.ts', 65, 70)
+   ('src/integrations/runtime/dataProvider.parity.test.ts', 30, 32)
+   ('src/integrations/runtime/dataProvider.test.ts', 73, 81)
+   ('src/integrations/runtime/timelineCommit.test.ts', 46, 47)
+   ('src/tools/video-editor/components/TimelineEditorShellToolbar.test.tsx', 9, 10)
+   ('src/tools/video-editor/compositions/TimelineRenderer.sequence.test.tsx', 49, 52)
+   ('src/tools/video-editor/data/typed/timelineBundle.test.ts', 17, 20)
+   ('src/tools/video-editor/hooks/timelineLocalSaveHandoff.test.ts', 102, 107)
+   ('src/tools/video-editor/hooks/useAgentSession.projectContext.test.tsx', 16, 17)
+   ('src/tools/video-editor/hooks/useTimelineHistory.test.ts', 21, 27)
+   ('src/tools/video-editor/hooks/useTimelinePersistence.test.tsx', 112, 118)
+   ('src/tools/video-editor/hooks/useTimelineSave.test.tsx', 114, 115)
+   ('src/tools/video-editor/lib/project-transcript-host.test.ts', 30, 33)
+   ('src/tools/video-editor/lib/renderRouter.test.tsx', 81, 83)
+   ('src/tools/video-editor/runtime/admitted-elements.hosted.test.ts', 3, 4)
+   ('src/tools/video-editor/runtime/admitted-elements.test.ts', 8, 21)

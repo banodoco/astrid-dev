@@ -36,4 +36,4 @@ The completed FIX-17 update matrix must test fresh installs on Windows, macOS an
 
 ## Maintainer sign-off (not user-facing release copy)
 
-Before changing this draft to final, link the reviewed Agent, Runtime, VibeComfy and App SHAs, the exact App manifest and schema digest, per-ID/job diff versus published Release 13, the frozen FIX-17 matrix, owner Windows/local generation receipt, Lead rented generation output/cost/empty census, rollback readiness and served-manifest canary. Confirm each issue above actually landed. Release manager and owner alone decide the publish; a draft PR is not permission.
+Before changing this draft to final, link the reviewed Agent, Runtime, VibeComfy and App SHAs, the exact App manifest and schema digest, per-ID/job diff versus published Release 13, the frozen FIX-17 matrix, owner Windows/local generation receipt, Lead rented generation output/cost/empty census, rollback readiness and served-manifest canary. Confirm each issue above actually landed. Release lead and owner alone decide the publish; a draft PR is not permission.

@@ -4,13 +4,13 @@
 
 **Goal:** The bugs and frictions that make Astrid undependable today are fixed one checkable item at a time, and the ones that are symptoms of deeper causes are named and routed instead of patched.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** the Issue Triage session (sweep manager), watched by the Release 16 Lead
 
 **Estimate:** About 6 engineering days (4 to 9): about 1 to land the frictions already fixed on branches, about 4 for the remaining fix waves, and about 1 for verify-and-close and cause notes. Each cause that becomes a project is estimated there.
 
-**Waiting on:** a session to take over the remaining fixes from the [handoff](handoff.md); the owner chose on 30 November 2026 to do them in Release 16. Also an owner (D3). Release 16 freezes on 3 December 2026.
+**Waiting on:** nothing to start. The Lead's 30 Nov ruling on [#2314](https://github.com/banodoco/astrid-dev/issues/2314): no new items; plan PRs into `release/16/main` (Runtime, then Agent with the lock bump, then App) land by Tue 1 Dec 22:00Z or move to Release 17. Release 16 freezes on 3 December 2026.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 
@@ -40,7 +40,7 @@ Out of scope:
 
 This plan reuses the issue pipeline, [Iterate](../../agent/shared/workstreams/iterate.md), the release plan-branch route, and the project template seam that [Plan 95](../95-composable-agentic-workspaces/plan.md) carries over from Plan 97.
 
-It adds the third template that seam was designed for: `sweep`, made of `templates/sweep/` (its manifest and the `items.md` board). It comes with two workstreams:
+It adds the third template that seam was designed for: `sweep`, made of `templates/project/sweep/` (its manifest and the `items.md` board). It comes with two workstreams:
 - [Triage](../../agent/shared/workstreams/triage.md) builds the board;
 - the [sweep workstream](../../agent/roles/manager/sweep.md) runs it as a manager child, beside the live-loop workstream.
 
