@@ -61,9 +61,10 @@ class RunpodCheckTest(unittest.TestCase):
     def write_state(self, pods=(), **extra):
         self.state.write_text(json.dumps(dict(pods=list(pods), calls=[], **extra)))
 
-    def invoke_receipt(self, source, destination, **kwargs):
+    def invoke_receipt(self, source, destination, *, attested=True, **kwargs):
+        flag = ('--owner-attests-same-credential',) if attested else ()
         return self.invoke('receipt', '--input-dir', str(source),
-                           '--output-dir', str(destination), **kwargs)
+                           '--output-dir', str(destination), *flag, **kwargs)
 
     def test_reviewed_agent_serializer_contract(self):
         agent = SCRIPT.resolve().parents[3] / 'astrid-agent'
@@ -170,10 +171,10 @@ class RunpodCheckTest(unittest.TestCase):
         input_dir = self.root / 'inputs'
         input_dir.mkdir()
         fixed = ('metadata.json', 'claim.json', 'generation.json', 'release.json',
-                 'census-before.json', 'census-after.json')
+                 'census-before.json', 'census-after-1.json')
         for name in fixed:
             (input_dir / name).write_text(json.dumps({'status': 'ok', 'message': 'safe'}))
-        for name in ('census-before.json', 'census-after.json'):
+        for name in ('census-before.json', 'census-after-1.json'):
             (input_dir / name).write_text(json.dumps({'pods': []}))
         (input_dir / 'metadata.json').write_text(json.dumps({'notes': 'key=' + SECRET}))
         # Unknown files and free-form secret fields must never enter the receipt.
@@ -195,12 +196,12 @@ class RunpodCheckTest(unittest.TestCase):
     def test_receipt_preserves_claim_limits_and_blocked_generation(self):
         source = self.root / 'evidence'
         source.mkdir()
-        policy = {'max_usd': 3, 'max_hourly_usd': 1, 'retention_seconds': 1800,
-                  'capacity_timeout_seconds': 0, 'wait_for_capacity': False,
+        policy = {'max_usd': 1, 'max_hourly_usd': 1, 'retention_seconds': 1800,
+                  'capacity_timeout_seconds': None, 'wait_for_capacity': False,
                   'deadline': '2026-11-30T18:00:00Z'}
         (source / 'claim.json').write_text(json.dumps({
             'ok': True,
-            'machine': {'id': 'pod-1', 'state': 'running', 'lease': 'lease-1'},
+            'machine': {'id': 'pod-1', 'state': 'idle', 'lease': 'lease-1'},
             'policy': {**policy, 'preferences': {'credential_ref': SECRET}},
         }))
         issue = {'code': 'generation_route_unqualified', 'severity': 'error',
@@ -217,6 +218,7 @@ class RunpodCheckTest(unittest.TestCase):
         payload = json.loads(rendered)
         self.assertEqual(policy, payload['claim']['policy'])
         self.assertEqual('pod-1', payload['claim']['machine']['id'])
+        self.assertEqual('idle', payload['claim']['machine']['state'])
         self.assertEqual('blocked', payload['generation']['status'])
         self.assertEqual('task-1', payload['generation']['task_id'])
         self.assertEqual([issue], payload['generation']['issues'])
@@ -230,7 +232,7 @@ class RunpodCheckTest(unittest.TestCase):
         source.mkdir()
         originals = {'claim.json': b'', 'generation.json': b'{"status": "blo',
                      'release.json': b'[]', 'census-before.json': b'{"pods":[]}',
-                     'census-after.json': b'{"pods":[{}]}'}
+                     'census-after-1.json': b'{"pods":[{}]}'}
         for name, content in originals.items():
             (source / name).write_bytes(content)
         output = self.root / 'receipt'
@@ -239,12 +241,31 @@ class RunpodCheckTest(unittest.TestCase):
         payload = json.loads((output / 'receipt.json').read_text())
         self.assertEqual({'metadata': 'missing', 'claim': 'empty',
                           'generation': 'invalid', 'release': 'invalid',
-                          'census_before': 'recorded', 'census_after': 'invalid'},
+                          'census_before': 'recorded', 'census_after_1': 'invalid',
+                          'census_after_2': 'missing'},
                          payload['steps'])
         self.assertEqual([], payload['census_before'])
-        for step in ('metadata', 'claim', 'generation', 'release', 'census_after'):
+        for step in ('metadata', 'claim', 'generation', 'release', 'census_after_1', 'census_after_2'):
             self.assertNotIn(step, payload)
         self.assertEqual(originals, {path.name: path.read_bytes() for path in source.iterdir()})
+
+    def test_receipt_retains_both_census_observations_and_final_name(self):
+        source = self.root / 'evidence'
+        source.mkdir()
+        (source / 'metadata.json').write_text(json.dumps({'final_census': 'census-after-2.json'}))
+        (source / 'census-after-1.json').write_text(json.dumps({'pods': [{'id': 'pod-1'}]}))
+        (source / 'census-after-2.json').write_text(json.dumps({'pods': []}))
+        output = self.root / 'receipt'
+        result = self.invoke_receipt(source, output)
+        self.assertEqual(0, result.returncode, result.stderr)
+        payload = json.loads((output / 'receipt.json').read_text())
+        self.assertEqual([{'id': 'pod-1'}], payload['census_after_1'])
+        self.assertEqual([], payload['census_after_2'])
+        self.assertEqual('census-after-2.json', payload['metadata']['final_census'])
+        restricted = self.root / 'restricted'
+        result = self.invoke_receipt(source, restricted, attested=False)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual('census-after-2.json', json.loads((restricted / 'receipt.json').read_text())['final_census'])
 
     def test_receipt_rejects_missing_input_directory(self):
         output = self.root / 'receipt'
@@ -252,6 +273,23 @@ class RunpodCheckTest(unittest.TestCase):
         self.assertEqual(2, result.returncode)
         self.assertIn('RECEIPT_ERROR', result.stderr)
         self.assertFalse(output.exists())
+
+    def test_two_credentials_without_same_credential_attestation_are_restricted(self):
+        source = self.root / 'evidence'
+        source.mkdir()
+        host_key = 'distinct-host-secret-48ab'
+        (source / 'claim.json').write_text(json.dumps({
+            'ok': False, 'error': 'failure ' + host_key + ' ' + SECRET}))
+        output = self.root / 'receipt'
+        result = self.invoke_receipt(source, output, attested=False)
+        self.assertEqual(0, result.returncode, result.stderr)
+        for name in ('receipt.json', 'receipt.md'):
+            rendered = (output / name).read_text()
+            self.assertNotIn(SECRET, rendered)
+            self.assertNotIn(host_key, rendered)
+        payload = json.loads((output / 'receipt.json').read_text())
+        self.assertEqual('restricted', payload['redaction_context'])
+        self.assertEqual(False, payload['claim']['ok'])
 
     def test_receipt_without_redaction_context_drops_unlabeled_secret(self):
         source = self.root / 'evidence'

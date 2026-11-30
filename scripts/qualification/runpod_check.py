@@ -14,7 +14,7 @@ import sys
 ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 POD_FIELDS = ("id", "name", "state", "status", "desiredStatus", "cost", "cost_usd", "hourly_usd", "costPerHr", "cost_per_hour")
 SCHEMA = {
-    "metadata": ("attempt_id", "started_utc", "tuple", "authorization", "entry", "mode", "prompt", "gpu", "hourly_ceiling", "claim_cap", "deadline", "budget", "balance_before", "balance_after", "actual_spend", "remaining_cap", "account_attestation", "console_before", "console_after", "exclusive_use", "commands", "exit_codes", "image_digest", "image_judgment", "first_failure", "cleanup", "notes"),
+    "metadata": ("attempt_id", "started_utc", "tuple", "authorization", "entry", "mode", "prompt", "gpu", "hourly_ceiling", "claim_cap", "deadline", "budget", "balance_before", "balance_after", "actual_spend", "remaining_cap", "account_attestation", "console_before", "console_after", "exclusive_use", "commands", "exit_codes", "image_digest", "image_judgment", "first_failure", "cleanup", "notes", "final_census"),
     "claim": ("ok", "error", "unknown", "machine", "lease", "operation_id"),
     "generation": ("error", "status", "task_id"),
     "release": ("ok", "error", "machine", "operation_id"),
@@ -113,7 +113,7 @@ def receipt(source, destination, key):
         raise ValueError
     steps = {}
     result = {"steps": steps, "redaction_context": "available" if key else "restricted"}
-    for name in (*SCHEMA, "census_before", "census_after"):
+    for name in (*SCHEMA, "census_before", "census_after_1", "census_after_2"):
         path = source / (name.replace("_", "-") + ".json")
         try:
             contents = path.read_text(encoding="utf-8")
@@ -138,6 +138,10 @@ def receipt(source, destination, key):
             steps[name] = "invalid"
             continue
         steps[name] = "recorded"
+        if name == "metadata":
+            final_census = row.get("final_census")
+            if isinstance(final_census, str) and re.fullmatch(r"census-after-[1-9][0-9]{0,5}\.json", final_census):
+                result["final_census"] = final_census
         result[name] = safe(row, key) if key else without_text(row)
     destination.mkdir()  # exclusively reserve a new directory
     data = json.dumps(result, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
@@ -164,11 +168,13 @@ def main():
     p = sub.add_parser("receipt", allow_abbrev=False)
     p.add_argument("--input-dir", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
+    p.add_argument("--owner-attests-same-credential", action="store_true",
+                   help="owner attests helper and Agent host used the same original credential")
     args = parser.parse_args()
     key = os.environ.get("RUNPOD_API_KEY", "")
     if args.command == "receipt":
         try:
-            receipt(args.input_dir, args.output_dir, key)
+            receipt(args.input_dir, args.output_dir, key if args.owner_attests_same_credential else "")
             print("RECEIPT_WRITTEN")
             return 0
         except Exception:
