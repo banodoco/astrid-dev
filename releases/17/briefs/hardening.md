@@ -18,12 +18,12 @@ Safe install, update and save journeys preserve lived-in state and refuse harm. 
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [90 workflow setup exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 17 | Now, on this brief’s go; builds on published Release 15 Plan 56. | Plan `release/17/plan-90` in each affected repository; not yet cut, base `release/16/main`. |
-| [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | Now, on this brief’s go after the owner reads the plan and Release 16 slice. | Plan `release/17/plan-63` in each affected repository; not yet cut, base `release/16/main`. |
-| [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | Now, on this brief’s go; follow Plan 63 and reconcile the shared save contract. | Plan `release/17/plan-04` in each affected repository; not yet cut, base `release/16/main`. |
-| [09 install and update confidence](../../../plans/09-install-and-update-confidence/plan.md) | 17 | Scope to cards, reproduce and start units independent of custody now; custody-dependent units after 38-06 and 38-07 merge to `release/16/main`. | Plan `release/17/plan-09` in each affected repository; not yet cut, base `release/16/main`. |
-| [30 update everywhere](../../../plans/30-update-everywhere/plan.md) | 17 | Scope to cards, reproduce and start units independent of custody now; custody-dependent units after 38-06 and 38-07 merge to `release/16/main`. | Plan `release/17/plan-30` in each affected repository; not yet cut, base `release/16/main`. |
-| [10 pinokio qualification](../../../plans/10-pinokio-qualification/plan.md) | 17 | Scope to cards, reproduce and start units independent of custody now; custody-dependent units after 38-06 and 38-07 merge to `release/16/main`. | Plan `release/17/plan-10` in each affected repository; not yet cut, base `release/16/main`. |
+| [90 workflow setup exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 17 | WS-2 now on this brief’s go; builds on published Release 15 Plan 56. | Plan `release/17/plan-90` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | DS-1, DS-2, DS-3 and DS-4 start together on this brief's go, subject to the owner decisions below; DS-3/4 share one outcome fixture with one writer. DS-6 after DS-3; DS-5 after DS-1/2/3. Follow the [Save path ruling](../../17.md#rulings). | Plan `release/17/plan-63` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | Map CE-FINAL selectors now on this brief’s go; final verdict after retained Release 17 rows and the installed tuple. | Plan `release/17/plan-04` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [09 install and update confidence](../../../plans/09-install-and-update-confidence/plan.md) | 17 | IU-0/IU-1 now on this brief’s go; custody-dependent units after 38-06/38-07 merge to `release/16/main`. | Plan `release/17/plan-09` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [30 update everywhere](../../../plans/30-update-everywhere/plan.md) | 17 | UR-16a/b, UR-17 and eligible LA rows now on this brief’s go; custody-dependent units after 38-06/38-07 merge to `release/16/main`. | Plan `release/17/plan-30` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [10 pinokio qualification](../../../plans/10-pinokio-qualification/plan.md) | 17 | PIN-0 and the engine investigation now on this brief’s go; PIN-1 consumes IU-1 recovery; PIN-3 needs PIN-2 and reviewed custody. Custody-dependent units after 38-06/38-07 merge to `release/16/main`. | Plan `release/17/plan-10` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 
 ## Queue
 
@@ -34,7 +34,7 @@ Execution units are in [Plan 90](../../../plans/90-workflow-setup-exact-plan/tas
 **Option:** hosted. The lane holds save semantics, lived-in state, rollback and landing order. Hosted fits the existing cards and lets managers card the rest before dispatch.
 
 - **Start.** Open the lane board and post STATUS after the owner's go; verify bases, joins and available shared capacity.
-- **Dispatch.** Follow the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings); at most two units in flight per plan, first unit alone. Card missing work before dispatch.
+- **Dispatch.** Follow the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings); first unit alone, then the lane procedure's parallelism pass (one writer per shared function; up to four per repository). Card missing work before dispatch.
 - **Proof.** Managers prove tasks on the merged tree; the orchestrator runs full plan proof on the appropriate hosted or owner-provided machine. Preserve all existing assertions.
 - **Reviews.** Managers run the review stops and final reviews named in each plan's queue, preserving any consumed rounds and reviewed candidate.
 - **Merges.** Managers merge tasks to plan branches; the orchestrator accepts finished plans and opens their PRs for the Lead. No Release 17 landing until its branch exists.
@@ -51,7 +51,9 @@ Execution units are in [Plan 90](../../../plans/90-workflow-setup-exact-plan/tas
 ## Standing rulings
 
 - **Carried rows from Release 16:** Plan 29's rows Settings, Fully and A, Plan 31's rows O-1 to RL-3 and Plan 38's rows 38-02 to 38-14 stay in Release 16's dependable lane until Release 16's cut; at Release 17's open they are included in Release 17, handed over from `dependable-orchestrator` by the hand-over workstream, and added to this brief's Plans and order, resuming from each row's `continue` ref (owner, 30 Nov 2026).
-- **Early work:** After this brief's go, work independent of unfinished Release 16 work may start. Until `release/17/main` exists, cut task and plan branches from `release/16/main`; merge `release/17/main` in when cut and repeat focused proof before landing (owner, 30 Nov 2026).
+- **Early work:** Follow the [release rulings](../../17.md#rulings) for bases, capacity and continued branches. (Lead, 30 Nov 2026)
+- **38-08U:** Resume Runtime #133 together with its Agent half astrid-agent#697; prove the matched pair on one disposable systemd host. (Lead, 30 Nov 2026)
+- **Real machines:** hardening-orchestrator keeps one booking table and batches one session per operating system; from the freeze Release 16’s Linux (LM-6/LM-R), attended GPU (qualification row 2e) and frozen tuple come first. (Lead, 30 Nov 2026)
 
 ## Context
 
@@ -63,11 +65,11 @@ Execution units are in [Plan 90](../../../plans/90-workflow-setup-exact-plan/tas
 - **Never slips:** No harm on supported install, update and save journeys.
 - **Slips first:** Plan 10’s six OS/mode witnesses beyond Linux, then Plan 90.
 - **Other lanes:** Plans 09, 30 and 10 coordinate custody work with Plan 38; Plan 63 precedes 04 on shared save semantics. Resume each carried row from its `continue` ref in the release’s Moved in table; use the hand-over workstream at cut.
-- **CI:** Stagger with H3, host, hardening and green; at most two Agent CI runs across releases. Release 16’s critical path takes priority for CI, the Chrome lease and real machines until its cut.
+- **CI:** Follow the [Early work ruling](../../17.md#rulings); Release 16 takes shared capacity first.
 
 ## Owner only
 
-- Owner reads Plan 63 and its Release 16 slice before go. Real Windows, macOS, Linux and Pinokio machines belong to the owner.
+- One decision sheet, answered once: Plan 90 D1, D2 and D-SYN-3; Plan 63 D10 and the owner's read of Plan 63 and its Release 16 slice; Plan 09's Windows R0 choice for IU-7; Plan 38 D1 for 38-12. Work requiring each decision proceeds if the owner makes it. Real Windows, macOS, Linux and Pinokio machines belong to the owner.
 - Scope or completion changes, spending, access, machines, credentials and publication. Bring release-level landing order and pins to the Lead.
 
 ## Launch

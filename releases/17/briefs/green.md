@@ -18,9 +18,9 @@ Runtime, App and Agent main are green by cause and stay green; recorded boundari
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [39 green mains](../../../plans/39-green-mains/plan.md) | 17 | After owner decisions D14, D15 and its other open decisions; Runtime quarantine expires 1 Dec. | Plan `release/17/plan-39` in each affected repository; not yet cut, base `release/16/main`. |
-| [91 agent main green](../../../plans/91-agent-main-green/plan.md) | 17 | After the coordinated move from Release 16; resume `release/16/plan-91` at `514499de`. | Agent `release/16/plan-91` at `514499de`; coordinate move before retargeting. |
-| [50 recorded boundaries](../../../plans/50-recorded-boundaries/plan.md) | 17 | After owner decision D1. | Plan `release/17/plan-50` in each affected repository; not yet cut, base `release/16/main`. |
+| [39 green mains](../../../plans/39-green-mains/plan.md) | 17 | GM-Q now, on the owner's D14 and D15: the Runtime's nine quarantine entries expire 1 Dec on served `main` and `release/15/main` (12 Dec on `release/16/main`), the App's four on 8 Dec; served-branch maintenance goes through the Release 16 Lead; reconcile the App ledger with Plan 79 LM-4 before changing it. GM-0 next, then GM-2 and GM-4 in parallel on the owner's go and CI room; GM-5 after GM-3/4. Merge forward the Release 16 Qualifier's App `test.yml` JSON reporter before writing another adapter. Re-base the cards to Release 17 first. | Plan `release/17/plan-39` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [91 agent main green](../../../plans/91-agent-main-green/plan.md) | 17 | Resume draft astrid-agent#618 (AG-1) and independent repairs after its STOP (#1826) is lifted by the owner or its orchestrator and the Lead hands over its target; full Agent CI after Release 16 is published. | Agent continued branch: follow the [Continued branches ruling](../../17.md#rulings). |
+| [50 recorded boundaries](../../../plans/50-recorded-boundaries/plan.md) | 17 | Offline fixtures after the owner answers a refreshed D1 (its options still name Release 13). | Plan `release/17/plan-50` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 
 ## Queue
 
@@ -31,7 +31,7 @@ Execution units are in [Plan 39](../../../plans/39-green-mains/tasks.md), [Plan 
 **Option:** hosted. The orchestrator coordinates complete plans and routine dispatch; managers and reviewers hold the technical judgments. Hosted fits their existing bounded cards.
 
 - **Start.** Open the lane board and post STATUS after the owner's go; verify bases, joins and available shared capacity.
-- **Dispatch.** Follow the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings); at most two units in flight per plan, first unit alone. Card missing work before dispatch.
+- **Dispatch.** Follow the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings); first unit alone, then the lane procedure's parallelism pass (one writer per shared function; up to four per repository). Card missing work before dispatch.
 - **Proof.** Managers prove tasks on the merged tree; the orchestrator runs full plan proof on the appropriate hosted or owner-provided machine. Preserve all existing assertions.
 - **Reviews.** Managers run the review stops and final reviews named in each plan's queue, preserving any consumed rounds and reviewed candidate.
 - **Merges.** Managers merge tasks to plan branches; the orchestrator accepts finished plans and opens their PRs for the Lead. No Release 17 landing until its branch exists.
@@ -47,7 +47,8 @@ Execution units are in [Plan 39](../../../plans/39-green-mains/tasks.md), [Plan 
 
 ## Standing rulings
 
-- **Early work:** After this brief's go, work independent of unfinished Release 16 work may start. Until `release/17/main` exists, cut task and plan branches from `release/16/main`; merge `release/17/main` in when cut and repeat focused proof before landing (owner, 30 Nov 2026).
+- **Early work:** Follow the [release rulings](../../17.md#rulings) for bases, capacity and continued branches. (Lead, 30 Nov 2026)
+- **Install and rollback evidence:** Follow the [release ruling](../../17.md#rulings) before affected pruning. (Lead, 30 Nov 2026)
 - **Green by cause:** Use per-test baselines and repair root causes; never weaken current-behaviour assertions. Include VibeComfy and launcher checks where they affect the shipping tuple (owner, 25 Nov 2026).
 
 ## Context
@@ -59,8 +60,8 @@ Execution units are in [Plan 39](../../../plans/39-green-mains/tasks.md), [Plan 
 
 - **Never slips:** Plans 39 and 91 green by cause.
 - **Slips first:** Plan 50.
-- **Other lanes:** Coordinate Plan 91’s move before target-dependent dispatch or landing; preserve its branch, evidence, mailbox and rulings. Coordinate App save failures with dependable and execution-host failures with host.
-- **CI:** Stagger with H3, host, dependable and green; at most two Agent CI runs across releases. Release 16’s critical path takes priority for CI, the Chrome lease and real machines until its cut.
+- **Other lanes:** Plan 91's coordinated move is the STOP lift by the owner or its orchestrator, the Lead's target handover and the continued-branch ruling; full Agent CI waits until Release 16 is published. Preserve evidence, mailbox and rulings. Coordinate App save failures with hardening and execution-host failures with host.
+- **CI:** Follow the [Early work ruling](../../17.md#rulings); Release 16 takes shared capacity first.
 
 ## Owner only
 
