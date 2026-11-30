@@ -30,7 +30,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
 
 ## How it runs
 
-**Option:** packets
+**Option:** chatgpt
 
 - **Start.** Open `board: lane workspaces` first, then post one STATUS. Then:
   - check this session's Codex login once (`codex exec --skip-git-repo-check -s read-only 'Reply ok.'`);

@@ -115,7 +115,7 @@ The [PR's hosted evidence](https://github.com/banodoco/astrid-agent/pull/708) us
 
 ## Autonomy
 
-The Qualifier orders its own backlog, cuts its own packets, and takes free CI slots, landing gates first. It escalates only landing into the release branch, a failure it judges harmful, freeze risk, and disagreement with a plan's numbers (post both numbers). It never fixes plan code; findings go to the owning plan's manager's board.
+The Qualifier orders its own backlog, cuts its own issue cards, and takes free CI slots, landing gates first. It escalates only landing into the release branch, a failure it judges harmful, freeze risk, and disagreement with a plan's numbers (post both numbers). It never fixes plan code; findings go to the owning plan's manager's board.
 
 ## Lessons from Release 15
 

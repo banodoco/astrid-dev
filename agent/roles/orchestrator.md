@@ -1,5 +1,5 @@
 ---
-description: Run the plans in an Astrid lane from its lane brief: deploy and supervise manager sessions, keep authorized work moving, and escalate only at the brief's listed points; for the `packets` option, hand over each plan manager's launch.
+description: Run the plans in an Astrid lane from its lane brief: deploy and supervise manager sessions, keep authorized work moving, and escalate only at the brief's listed points; for the `chatgpt` option, hand over each plan manager's launch.
 skill: true
 ---
 
@@ -37,7 +37,7 @@ Dispatch, advise and unblock according to the run.
 
 Report where managers stand and who must act next.
 
-**Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; in the `packets` option each plan's Codex-app manager opens a **new ChatGPT chat for each task** ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)). You still answer for the lane, and the plan's manager runs its reviews ([review workstream](manager/review.md)).
+**Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; in the `chatgpt` option each plan's Codex-app manager opens a **new ChatGPT chat for each task** ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)). You still answer for the lane, and the plan's manager runs its reviews ([review workstream](manager/review.md)).
 
 **Your lane brief is your master document.** Read it when you start or resume, and at every check-in. Each ruling you make that covers more than one unit, and each change in a plan's state, reaches the brief's Standing rulings or its Plans table in the same PR, as current state; a ruling only on your board is not in force for the next session. Keep it by [Keep your records](../shared/workstreams/records.md), within its budget.
 1. **Deploy:** brief managers from accepted project tasks; do not invent scope.
@@ -74,7 +74,7 @@ The [Release Lead](leader.md) (the release manager named on the brief) owns rele
 
 ## Path 1: start a project
 
-When the lane brief's How it runs names the `packets` option, hand over each plan's Codex-app manager launch instead of this standard whole-project handoff. The manager opens one fresh ChatGPT chat per task and runs the plan's reviews ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)); you open no chats.
+When the lane brief's How it runs names the `chatgpt` option, hand over each plan's Codex-app manager launch instead of this standard whole-project handoff. The manager opens one fresh ChatGPT chat per task and runs the plan's reviews ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)); you open no chats.
 
 1. **Plan it, or confirm its plan.** Start from [`strategy.md`](../../strategy.md) and the [catalog](../../plans/index.md). With no accepted plan, write one with [Plan](../shared/workstreams/plan.md) (you may plan it yourself) and get the owner's scope decision. A draft plan authorizes nothing, and no manager starts before its plan is merged.
    - **Fix the scope when the run starts.** If the owner adds scope to a running release, say what it reopens (tests, re-pins, review) and offer the next release instead; add it only if the owner decides to.
@@ -128,7 +128,7 @@ Choose the workstream that fits the environment and assignment; these are **path
 <!-- workstreams:end -->
 
 
-The Codex Cloud environment workstreams select **how sessions run** and can accompany a lane's `packets` option. The [Codex Cloud guide](orchestrator/codex-cloud-sessions.md) and [Codex-in-Claude guide](../shared/workstreams/codex-in-claude-cloud.md) retain their technical commands and scripts. Live supervision remains the responsible manager's job; no board or timer by itself wakes a stopped session.
+The Codex Cloud environment workstreams select **how sessions run** and can accompany a lane's `chatgpt` option. The [Codex Cloud guide](orchestrator/codex-cloud-sessions.md) and [Codex-in-Claude guide](../shared/workstreams/codex-in-claude-cloud.md) retain their technical commands and scripts. Live supervision remains the responsible manager's job; no board or timer by itself wakes a stopped session.
 
 ## Use Codex from Claude Cloud
 

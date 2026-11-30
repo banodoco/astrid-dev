@@ -1,12 +1,12 @@
 ---
-description: Run a plan's ChatGPT chats as its Codex-app manager: one fresh ChatGPT web chat per task in the task's route mode, then the plan's reviews in ChatGPT Pro, under a lane brief's packets option.
+description: Run a plan's ChatGPT chats as its Codex-app manager: one fresh ChatGPT web chat per task in the task's route mode, then the plan's reviews in ChatGPT Pro, under a lane brief's `chatgpt` option.
 ---
 
 # run a plan's ChatGPT chats
 
 ## When to use
 
-When a lane brief's How it runs names the `packets` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](chatgpt-task.md), which its start message names.
+When a lane brief's How it runs names the `chatgpt` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](chatgpt-task.md), which its start message names.
 
 ## Outcome
 
