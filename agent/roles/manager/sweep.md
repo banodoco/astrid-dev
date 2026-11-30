@@ -1,5 +1,5 @@
 ---
-description: Run a sweep plan, a board of known fixes each with its own failing check, in waves of a few items at a time on the plan branch until every item is landed or reclassified.
+description: Run a sweep plan, a board of known fixes each with its own failing check, in rolling slots on the plan branch until every item is landed or reclassified.
 ---
 
 # Run a sweep plan
@@ -10,7 +10,7 @@ When an accepted plan uses the sweep template: its items are known, each has a f
 
 ## Outcome
 
-Every item on the board is `landed` or `reclassified`, and every wave is recorded.
+Every item on the board is `landed` or `reclassified`, and every check-in and merge is recorded.
 
 ## Inputs
 
@@ -18,13 +18,13 @@ The accepted sweep plan, its `items.md` board, its plan branch, the release's fr
 
 ## Procedure
 
-Fill the open slots from the board, make each item's check fail on the base, fix it, verify the wave on the plan branch, then refill. Stop dispatching at the freeze.
+Fill the open slots from the board, make each item's check fail on the base, fix it, review and merge it, then refill the slot. Stop dispatching at the freeze.
 
 ## Completion
 
 No item is left before `landed` other than ones waiting on an owner decision or an authorized GPU or paid run. Every cause has a route.
 
-Everything in [whole project](whole-project.md) still applies: progress, decisions, dispatch, review. This adds the wave. New items arrive only through [Triage](../../shared/workstreams/triage.md).
+Everything in [whole project](whole-project.md) still applies: progress, decisions, dispatch, review. This adds the slots. New items arrive only through [Triage](../../shared/workstreams/triage.md).
 
 ## The board
 
@@ -36,7 +36,7 @@ Everything in [whole project](whole-project.md) still applies: progress, decisio
 
 ## Escalate, don't repeat
 
-Each attempt runs on its own branch and worktree, cut from the plan branch's current head. Before the worker starts, give the new worktree the same untracked environment links as the others, such as `remotion/node_modules`. A worker that meets a missing dependency may stop without a change.
+Each attempt runs on its own branch and worktree, cut from the plan branch's current head. A worker that meets a missing dependency may stop without a change.
 - **If the attempt turns the check green,** it goes to verification.
 - **If it fails,** log it and discard its changes, unless it measurably moved the check. Partial progress toward a target counts as a move; keep it, and base the next attempt on it.
 - **The next attempt goes one band up:** `N` → `X` → `S`, then the run's high-judgment role ([run contract](../../shared/run-contract.md#routing-and-bindings)).
@@ -67,31 +67,50 @@ Each attempt leaves a record the next one starts from. An item that takes more t
 - Each helper's answer is recorded under its attempt, in a **Helper findings** list: the question, the answer with file:line evidence, and the helper's route. The attempt's **Ruled out** and **Next** cite those findings.
 - The next attempt's brief carries them with the rest of the record, so no tier re-reads what a helper already mapped.
 
-**One writer per worktree.** Never start a second worker on a worktree that has a live one. To stop a worker, stop its whole process group (for example, `kill -- -<pgid>`), not only the shell that launched it, and confirm no process is still running in that worktree before starting again.
-
 The manager writes or checks each section from the worker's report and the check output. The next attempt's brief includes the whole file verbatim, and tells the worker to start from **Next** and not to retry anything under **Ruled out**. The board's Attempts table indexes the record: one row per attempt, linking its section.
 
-## The wave
+## Branches and worktrees
 
-1. **Fill the slots,** normally four at a time, in this order:
+- Merge the latest `release/<NN>/main` into the plan branch at the start and again right before the plan PR. In between, merge it only when `main` lands something touching the same files. Never rebase.
+- Name task branches `task/<P>/<id>`. Merge each into the plan branch with `git merge --no-ff -m "Merge P<P>-<id>: <title>"` and push. Never force-push.
+- Work waiting on an owner decision sits on a pushed integration branch named `task/<P>/<name>-integration`, not on the plan branch.
+- Before a worker starts, give its worktree the same untracked environment links as the others, such as `remotion/node_modules`.
+- **One writer per worktree.** Never start a second worker on a worktree that has a live one. To stop a worker, stop its whole process group (for example, `kill -- -<pgid>`), not only the shell that launched it, and confirm no process is still running in that worktree before starting again.
+- Remove a slot's worktree once its task branch is merged and pushed.
+- If a repository has no plan branch, astrid-dev fixes land by pull request to `main`. Any other repository needs a plan-branch row in the release brief first.
+
+## The slots
+
+Keep four slots full while eligible work remains. When a worker finishes, review its verdict and diff, merge the fix if it holds up, and start the next board item at once. Nobody waits for a batch.
+
+1. **Fill the slots** in this order:
    - items that unblock others first;
    - then items in the same cluster or file;
    - then those with the cheapest checks.
 
    Items whose scopes overlap share a slot or go in sequence.
-2. **Red first.** Run each item's check on the plan branch's current base and record the failure. A check that cannot be made to fail sends its item back to triage: either the check is wrong, or the problem is not real.
+2. **Red first.** Run each item's check on the plan branch's current base and record the failure. A check that cannot be made to fail sends its item back to triage: either the check is wrong, or the problem is not real. If a check confirms the item is already fixed on the release branch, close its issue at once with that evidence.
 3. **Fix** each item as an ordinary [Iterate](../../shared/workstreams/iterate.md) task, starting at its route and [escalating](#escalate-dont-repeat) on failure. A fix that grows into a contract change, or adds another special case, stops, and its item goes back to triage as a possible cause.
-4. **Verify together.** Merge the wave's fixes into the plan branch, in a batch, as [release step 4](../../shared/workstreams/release.md#how-a-release-runs) lands tasks. Then run the wave's checks there, plus earlier checks whose scope the wave touched. A failure sends its item back to `fixing`.
+4. **Validate and review.** The worker runs `python3 scripts/astrid_dev.py sweep-check` and hands back only with its verdict. The worker runs the fixed-check, tests of changed modules, and repository boundary and contract tests (for astrid-agent, `tests/core/rendering/test_production_callers.py`, for example), not the whole suite. The manager reads the verdict and diff without re-running the worker's tests. A "not ready" verdict sends the item back or up a band.
+5. **Merge and record.** Merge a fix that holds up as described in [Branches and worktrees](#branches-and-worktrees). Update `items.md` with the base, red and green results, and any reclassification. Comment on the item's issue with the merge SHA and fixed-check red and green results, saying it closes when the plan PR lands. Refill the slot at once.
 
-   **Narrow per item, one wide comparison per wave.** A worker runs its fixed-check, the tests of the modules it changed, and the repository's boundary and contract tests (for astrid-agent, `tests/core/rendering/test_production_callers.py`, for example); it does not run the whole suite. The manager runs one wider comparison per wave, on the integrated plan branch, and CI runs the full suite on the plan PR.
+**Wide comparison.** After about every four merges and once before the plan PR, run a wider comparison on the plan branch. CI runs the full suite on the plan PR. Compare results with the same tests on `release/<NN>/main`, never with an earlier plan or task branch commit. A failure present on the plan branch but absent on the release branch is a regression from this plan, even when every task's own comparison called it pre-existing.
 
-   **Regressions are judged against the release branch.** Compare that comparison's results with the same tests on `release/<NN>/main`, never with an earlier commit of the plan branch or a task branch. A failure present on the plan branch but absent on the release branch is a regression from this plan, even when every task's own comparison called it pre-existing.
+**Test in CI's environment.** Install what CI installs (for astrid-agent, the `dev` extra: `pip install -e '.[dev]'`) and set its variables (for example `ASTRID_RUNTIME_CHECKOUT`). A collection error, such as a missing module, is a gap in coverage to close before the comparison counts. Before the first dispatch, run the release branch once and record its failures: that is the only list a worker may call pre-existing.
 
-   **Test in CI's environment.** Install what CI installs (for astrid-agent, the `dev` extra: `pip install -e '.[dev]'`) and set its variables (for example `ASTRID_RUNTIME_CHECKOUT`). A collection error, such as a missing module, is a gap in coverage to close before the comparison counts. Before the first wave, run the release branch once and record its failures: that is the only list a worker may call pre-existing.
+## Check-ins
 
-5. **Record the wave** in `items.md`: its items, base, red and green results, and reclassifications. Then refill.
+Schedule a check-in in the manager's session every 30 minutes while the plan runs, or hourly if the platform minimum is an hour. Check in whenever a worker finishes too. At each check-in:
 
-The plan branch lands in `release/<NN>/main` by [release steps 5–6](../../shared/workstreams/release.md#how-a-release-runs), unless the owner chose per-item fix branches. Close each issue with its check's red and green results once the fix is on the release branch.
+- Review finished verdicts and diffs, and merge fixes that hold up.
+- Refill empty slots.
+- Escalate a stuck item: two stopped attempts mean the next band.
+- Update the board.
+- Post a short status to the plan's board issue.
+
+The template's `Waves` heading records check-ins and merges.
+
+The plan branch lands in `release/<NN>/main` by [release steps 5–6](../../shared/workstreams/release.md#how-a-release-runs). When the plan PR lands, close each issue with its merge SHA and fixed-check red and green results.
 
 ## The later list
 
@@ -101,6 +120,6 @@ Record each later item or cause, its evidence and why it waited on the board as 
 
 - **Freeze.** Stop dispatching at the release's freeze. Route open items by the [follow-up workstream](../../shared/workstreams/follow-up.md). A sweep does not gate qualification.
 - **Ask the owner** when:
-  - two waves in a row verify nothing;
+  - two consecutive check-ins verify nothing;
   - three items in one cluster bounce back from verification, because that cluster is a cause;
   - the remaining items all wait on decisions.
