@@ -40,12 +40,12 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 ## Check-ins
 
-| Depth | Every | Additions for this release / lane | Until |
+| Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | none | <end condition> |
 | Zoom-out | 6 h | none | <end condition; opt in in Additions if needed> |
 
-Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md). Write only what this release/lane adds; the scheduled task's prompt is the one-line pointer there.
+Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md). Write additions in the table; the scheduled task's prompt is the one-line pointer there.
 
 ## Roles
 
@@ -56,6 +56,8 @@ Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md). Writ
 - **Owner:** <see Owner only.>
 
 ## Standing rulings
+
+Inherits general and release rulings; write only what this lane adds or narrows ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)).
 
 This lane's decisions in force, current state only: when a ruling changes, rewrite its bullet and update who and when; delete a ruling that is done or expired. One bullet each, as `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`.
 

@@ -29,13 +29,22 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 - **May do alone:** what the run may do without asking.
 - **Needs the owner:** what still needs the owner's go.
 - **Advisor:** session ID or none.
-- **Check-ins:** cadence and end condition.
 
 In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief.
 
+## Check-ins
+
+| Depth | Every | Additions | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | none | plan done |
+
+Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md). Write additions in the table; the scheduled task's prompt is the one-line pointer there.
+
 ## Owner decisions
 
-Number each decision the owner must make (`D1`, `D2`, …) with the options and your recommendation; when decided, add the date and the choice. If there are none, write `None` and keep the heading.
+Inherits general, release and lane rulings where applicable; write only what this plan adds or narrows ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)).
+
+Record plan rulings in the [ruling format](../../agent/shared/run-contract.md#coordination-boards-and-check-ins). Number each decision the owner must make (`D1`, `D2`, …) with the options and your recommendation; when decided, add the date and the choice. If there are none, write `None` and keep the heading.
 
 ## Source identities
 

@@ -35,13 +35,13 @@ The cross-lane start order and gates: which lane or plan starts when, and what e
 
 ## Check-ins
 
-| Depth | Every | Additions for this release / lane | Until |
+| Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | none | <end condition> |
 | Zoom-out | 6 h | none | <end condition> |
 | Deep | 24 h | none | <end condition> |
 
-Defaults and steps: [check-in](../agent/shared/workstreams/check-in.md). Write only what this release/lane adds; the scheduled task's prompt is the one-line pointer there.
+Defaults and steps: [check-in](../agent/shared/workstreams/check-in.md). Write additions in the table; the scheduled task's prompt is the one-line pointer there.
 
 ## Lanes
 
@@ -62,6 +62,8 @@ Write "Not set yet" until the owner has chosen the lanes ([Lanes, divided with t
 Write "Not set yet" until the release lead sets it. Live progress is on the boards, not here.
 
 ## Rulings
+
+Inherits general rulings; write only what this release adds or narrows ([brief ladder](../agent/shared/workstreams/release.md#keep-the-releases-records)).
 
 Release-wide decisions in force, current state only. One bullet each: `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`. When a ruling changes, rewrite the bullet and update who and when; delete a ruling that is done or expired. Never write "superseded" or "historical".
 
