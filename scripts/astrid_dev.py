@@ -52,8 +52,13 @@ def main(argv=None, *, root=ROOT, registry=None):
     body = check.add_mutually_exclusive_group()
     body.add_argument("--event", type=Path)
     body.add_argument("--body-file", type=Path)
+    from sweep_check import add_arguments as add_sweep_check_arguments
+    add_sweep_check_arguments(commands.add_parser("sweep-check", help="Prove a sweep fix"))
     args = parser.parse_args(argv)
     entries = checks.REGISTRY if registry is None else registry
+    if args.command == "sweep-check":
+        from sweep_check import run
+        return run(args)
     if args.command == "run":
         if args.run_action == "check-start":
             checkout = Path(root).resolve()
