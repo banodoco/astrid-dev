@@ -18,6 +18,7 @@ from otto_dev import load_dev_pipeline, register_dev_checks
 from relationships import RecordRef, RelationshipError
 from test_project_delivery import GAP, PILLAR, PLAN, RELEASE
 from vision_subject import SECTIONS
+from workspace import get_workspace
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +31,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
     def test_legacy_skill_policy_is_declared_with_original_values(self):
         workspace = load_workspace(ROOT)
         config = workspace.skill_config
-        self.assertIs(agent_documents.SKILL_CONFIG, agent_documents._workspace.skill_config)
+        self.assertIs(agent_documents.SKILL_CONFIG, get_workspace().skill_config)
         self.assertEqual(agent_documents.SKILL_CONFIG, config)
         # Independent pre-OT-20 literals, not just two views of the same config.
         self.assertEqual(config.namespace, "astrid-dev-")

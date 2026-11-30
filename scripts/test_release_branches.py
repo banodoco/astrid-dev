@@ -3,6 +3,7 @@ import subprocess
 import tempfile
 import unittest
 import urllib.error
+from unittest.mock import patch
 from pathlib import Path
 
 import release_branches as rb
@@ -184,6 +185,17 @@ class ReleaseBranchesTests(unittest.TestCase):
         report = rb.verify(page(), 14, remote=refs, check=ok)
         self.assertEqual(report.flagged, [])
         self.assertEqual(report.unverified, ["astrid-agent release/14/tester-fixes: issue #721 not verified (no GH_TOKEN)"])
+
+    def test_repository_override_routes_product_and_planning_requests(self):
+        with patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "other-owner/workspace-dev"}):
+            self.assertEqual(rb.repo_url("astrid-dev"), "https://github.com/other-owner/workspace-dev")
+            self.assertEqual(rb.repo_url("astrid-agent"), "https://github.com/other-owner/astrid-agent")
+
+            def api(method, path):
+                self.assertEqual((method, path), ("GET", "/repos/other-owner/workspace-dev/issues/721"))
+                return {}
+
+            self.assertTrue(rb.api_issue_exists(api)(721))
 
     def test_api_issue_exists_maps_404_and_other_errors(self):
         def api(code):

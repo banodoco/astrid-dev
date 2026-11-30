@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 import board_health as bh
 
@@ -89,6 +90,36 @@ class RecordsTest(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_included_plans_uses_renamed_release_link_root(self):
+        import release_carry
+        from test_workspace import DECLARATION, PATHS
+        from workspace import get_workspace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = PATHS | {"projects": "catalog/work", "releases": "catalog/editions"}
+            declaration = DECLARATION.replace('projects = "plans"', 'projects = "catalog/work"')
+            declaration = declaration.replace('releases = "releases"', 'releases = "catalog/editions"')
+            (root / "otto.toml").write_text(declaration, encoding="utf-8")
+            for path in paths.values():
+                (root / path).mkdir(parents=True, exist_ok=True)
+            tasks = root / paths["projects"] / "38-x" / "tasks.md"
+            decoy = root / paths["projects"] / "99-decoy" / "tasks.md"
+            for path in (tasks, decoy):
+                path.parent.mkdir(parents=True)
+                path.write_text("fixture", encoding="utf-8")
+            text = ("## Included plans\n\n"
+                    "- [Plan 38](../work/38-x/plan.md) — x\n"
+                    "- [Plan 38](../work/38-x/plan.md) — duplicate\n"
+                    "- [Plan 99](../plans/99-decoy/plan.md) — old root\n")
+            (root / paths["releases"] / "16.md").write_text(text, encoding="utf-8")
+            settings = get_workspace(root)
+            with patch.object(bh, "get_workspace", return_value=settings), \
+                    patch.object(release_carry, "get_workspace", return_value=settings):
+                self.assertEqual(release_carry.plan_folders(text), ["38-x"])
+                self.assertEqual(bh.included_plans(root, "16"), [tasks])
+                self.assertEqual(release_carry.plan_folders("[Plan 38](../work/38-x/plan.md)"), ["38-x"])
 
     def test_moved_dependency_direct_and_through_another_row(self):
         found = bh.moved_dependency(ctx([], self.root))

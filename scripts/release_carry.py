@@ -16,7 +16,10 @@ Progress cell carries a row marker. Regenerate with `python3 scripts/astrid_dev.
 `release-carry` check. See agent/shared/workstreams/release.md.
 """
 from pathlib import Path
+import posixpath
 import re
+
+from workspace import get_workspace
 
 from otto.markdown import section_by_heading as section, split_table_row
 
@@ -34,7 +37,6 @@ PREFIX = r"(?:\[[ x~]\]\s*)?"
 MOVED = re.compile(rf"^{PREFIX}Release (\d+)\b")
 MARKER = re.compile(rf"^{PREFIX}Release (\d+) \(([^,;()]+), ({DATE})(?:; continue ([^()]+?))?\) — (.*)$")
 PLAN_LINE = re.compile(r"^- \[Plan (\d+)\]\(\.\./plans/([0-9]{2,}-[a-z0-9-]+)/plan\.md\) [—-] (.*)$")
-PLAN_LINK = re.compile(r"\(\.\./plans/(\d+-[a-z0-9-]+)/plan\.md\)")
 FROM_LOOSE = re.compile(r"^\(from Release (\d+)")
 FROM_LINE = re.compile(rf"^\(from Release (\d+), ([^,;()]+), ({DATE})(?:; continue ([^()]+?))?\) (\S.*)$")
 ROWS_LOOSE = re.compile(r"^\(rows from Release\b")
@@ -77,7 +79,12 @@ def plan_rows(path: Path) -> dict[str, tuple[str, str]]:
 def plan_folders(text: str) -> list[str]:
     """Plan folders a release page links, from its Included plans section (the whole text if it has none)."""
     body = section(text, "Included plans") or text
-    return sorted(set(PLAN_LINK.findall(body)))
+    settings = get_workspace()
+    relative = posixpath.relpath(settings.relative_path("projects").as_posix(),
+                                settings.relative_path("releases").as_posix())
+    component = settings.id_pattern("project", component=True)
+    pattern = re.compile(rf"\({re.escape(relative)}/(?P<folder>{component})/plan\.md\)")
+    return sorted({match.group("folder") for match in pattern.finditer(body)})
 
 
 def release_state(text: str) -> str | None:

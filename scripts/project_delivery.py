@@ -17,7 +17,7 @@ from otto_dev import GAP_FILE, _collect_delivery, load_dev_pipeline
 from relationships import RecordRef, RelationshipError, RelationshipIndex
 
 
-ROOT = Path(__file__).resolve().parents[1]
+from workspace import ROOT
 
 
 @dataclass(frozen=True)
