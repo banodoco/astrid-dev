@@ -33,6 +33,21 @@ class RuleHomesTests(unittest.TestCase):
             self.assertEqual(len(rule_homes.errors(root)), 1)
 
 
+class RouteReviewTests(unittest.TestCase):
+    def test_real_tree_ties_no_review_to_a_route(self):
+        self.assertEqual(rule_homes.route_review_errors(ROOT), [])
+
+    def test_a_route_triggered_review_fails_and_a_route_for_model_choice_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "agent").mkdir()
+            (root / "agent/a.md").write_text("An `S` card's own review runs before it merges.\n", encoding="utf-8")
+            (root / "agent/b.md").write_text("An `S` card runs on the deepest model.\n", encoding="utf-8")
+            found = rule_homes.route_review_errors(root)
+            self.assertEqual(len(found), 1)
+            self.assertIn("agent/a.md:1", found[0])
+
+
 class LayoutTests(unittest.TestCase):
     def test_real_tree_has_only_roles_and_workstreams(self):
         self.assertEqual(rule_homes.layout_errors(ROOT), [])
