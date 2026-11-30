@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Decided for Release 17 as recorded in D1 (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). The owner asked on 12 Nov that "the updated plan is on main" after asking whether this structural work was set for the next release and captured as a project; that recorded the plan before the Release 17 decision.
+**Scope decision:** Accepted — Release 17 scope as recorded in D1 (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). The owner asked on 12 Nov that "the updated plan is on main" after asking whether this structural work was set for the next release and captured as a project; that recorded the plan before the Release 17 decision.
 
 **Prior art:**
 - [structural-runpod-design.md](../../releases/13/structural-runpod-design.md) (12 Nov, 01:45 UTC) is the design this plan completes.
