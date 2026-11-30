@@ -15,30 +15,7 @@
   - Renaming the workspace leaves about 95 `astrid-dev` mentions in guidance prose.
   - After `git mv plans projects` with the setting changed, Otto followed; Dev crashed at `scripts/checks.py:71`.
   - 188 of 880 unit tests fail, almost all on missing content.
-- **Name mutations:**
-  - Renaming the workspace and namespace keeps checks green, but 35 lines in 13 generated skills still say `astrid-dev`.
-  - Renaming record kind `project` or `release`, or relation `addresses`, fails at adapter load, because `scripts/otto_dev.py` and `scripts/relationships.py` name them literally.
-  - Renaming pipeline `delivery` passes every check but breaks `project_delivery.py`'s query (`otto_dev.py:287-288`), which no check traverses.
-- **Path mutations** (one setting per copy; folder moved and live links rewritten):
-  - Otto loads every changed `[paths]` setting cleanly; Dev's code breaks on four of six.
-  - `releases` → 54 Dev check errors, from `checks.py:88` and `records.py:213`.
-  - `vision` → `sync` crashes at `export_public_vision.py:85`, and 89 plans fail the `vision/gaps` regex in `project_contract.py:7`.
-  - `agent` → `otto list` aborts in the adapter; 249 unit failures and errors, from `views.py:153-155,216,249`.
-  - `templates` → a traceback at `checks.py:502`.
-  - `pipelines` passes every check while `otto_dev.py:289` fails; only the unit suite sees it.
-  - `skills_output` passes, but `.gitignore` is a second hardcoded home.
-  - Frozen history (`docs/ledger`, `docs/handoffs`) holds links that cannot be rewritten, so any folder move needs pinned-revision links there, as Plan 98 planned.
-- **Config reading:** of the non-test scripts, only `agent_documents.py` loads the workspace config, and `relationships.py` reads only `record_kinds`. No script reads `[paths]`, `[ids]` or `[views].marker_prefix`.
-- **Literal copies:**
-  - About 243 path literals across 37 scripts, about 99 of them `plans`.
-  - The project ID regex in four copies; release and goal ID regexes diverge from `[ids]` (`auto_merge.py:11` and `check_docs.py:283` reject `0`; `check_gap_boundaries.py:182` loosens the goal pattern).
-  - The view marker in four places beside its config key.
-  - `banodoco/astrid-dev` in about 8 code sites and about 141 uses; `astrid_dev.py:67-70` refuses any copy whose origin differs.
-  - Branch schemes (`release/<N>/main`) as regex copies in three modules.
-  - Labels with no list at all: `release_issues.py:16` knows 4 of the 6 issue types, and `auto_merge.py:23` obeys an undocumented `hold`.
-  - PR-body strings repeated in the checkers rather than taken from the templates.
-  - Route letters N/X/S/T: `agent_tests.py:20` omits T, while `check_completion.py` accepts it.
-  - 76 links into Otto's docs pinned to two older commits, none to the pinned `0f908d14` (the guidance text is identical, so this is a second pin to keep in step, not wrong content).
+- **astrid-dev's own hardcoding** (name and path mutations, config reading, literal copies, duplicate registries) moved with the work to [Plan 114's inputs](../114-dev-declares-its-structure-once/inputs.md#planning-evidence).
 - **Tasks** (three `N` audits, 30 November):
   - A task is a row in its project's `tasks.md`, not a record kind. Otto's and Dev's templates carry the same header, byte for byte.
   - Otto checks only that the header matches (`otto/templates.py:706-713`) and reads only column 0 (`:444-462`).
@@ -59,7 +36,6 @@
     - Message types are listed four ways: 13 in `board_health.py:22-23`, six in Otto's `guidance/workstreams/boards.md:52`, and others in `run-contract.md:121` and `releases/16/briefs/h3.md:46,62`. Nothing validates them.
     - Otto codifies only the mailbox mechanics.
     - Board state is copied again into plans' `run.md`.
-- **Duplication:** two check registries (the legacy `checks.REGISTRY` used by `astrid_dev.py check`, and `register_dev_checks` renaming the same checks); Dev's link checks duplicate Otto's.
 - **Astrid content baked into checks:** `scripts/checks.py:396-398` requires exactly four pillars and `:423-431` four named Astrid principles; `check_docs.py:270` requires Dev's strategy headings and milestone markers; `docs.yml:224` checks out `banodoco/astrid-app` on every PR.
 - **Guidance:** of 51 files under `agent/`, about 20% ships as is, about 50% after rewording, and about 30% is Astrid-only (ChatGPT and AI Studio packets, Codex hosting, GPU, release qualification, the product repo map).
 - **Machinery Otto does not capture:** agent tests (no code or docs in Otto), boards and mailboxes (guidance only), contribution automation (5 workflows, 6 issue and 4 PR templates), PR-body checks, run prepare and check-start, the ledger format, golden tests, CI wiring and the setup script.
@@ -74,11 +50,10 @@
   - The stand-up playbook gives no commands and omits relation kinds and the adapter step.
   - No page says how much structure to start with.
 
-**Approach:** Keep behaviour in Otto and give new workspaces a small Markdown starter built forwards; make Dev declare its own structure once. Each fact gets one home, chosen by who changes it:
+**Approach:** Keep behaviour in Otto and give new workspaces a small Markdown starter built forwards. astrid-dev's half is [Plan 114](../114-dev-declares-its-structure-once/plan.md). Each fact gets one home, chosen by who changes it:
 
 - `otto.toml` for what a workspace renames: paths, kinds and ID formats, with the repository identity read from git;
 - Otto's templates for document vocabulary, with checkers derived from them;
-- one Dev module (`scripts/workspace.py`) as the only reader of Dev's config;
 - Otto for anything with behaviour a second workspace needs on day one (the agent-test runner, `otto new`, the stand-up skill).
 
 Rejected:
@@ -113,9 +88,9 @@ Rejected:
 Accepted, with two changes. Gaps stay in the starter (the owner holds that every workspace works towards a direction across gaps). The day-one kit, the agent-test runner, moves into Otto in this plan rather than waiting for Marketing to ask, because the end state is that a new workspace functions as Dev does. The owner agreed to the restructure on 30 November.
 
 - **An Astra review with five Luna checks**, run on Codex on 30 November (`gpt-6.2-astra` at high effort, `gpt-6-luna`), was taken as one input among several, as the owner asked. Accepted:
-  - **A working slice first.** Milestone A ends in TP-A7, followed by a re-estimate.
+  - **A working slice first.** The first working slice ends in TP-7, followed by a re-estimate.
   - **The first hour judged as a handoff**, with actual files and a fresh agent, not reports of intent.
-  - **The compact one-block-per-kind config** brought into scope (TP-A1).
+  - **The compact one-block-per-kind config** brought into scope (TP-1).
   - **A starter that installs cleanly.** It is packaged in the wheel, records the Otto version, and documents the install and Python 3.11.
   - **Skills that reach the agent:** the front door says how.
   - **An Otto-owned "now" view**, since the starter has no adapter.
@@ -132,34 +107,30 @@ Accepted, with two changes. Gaps stay in the starter (the owner holds that every
 
 The owner agreed the restructure and asked for tasks to be refined and issues codified.
 
-**Proof and limits:** The plan's [Completion](plan.md#completion). Milestone A's measure is the first-hour handoff (TP-A7): actual files written from a real issue, and a fresh agent finding the rationale, evidence and next action, with the elapsed time recorded. Milestone B's measure is the renamed-paths guard (TP-B4) going green and staying green. Milestone C's is Dev's agent-test status matching Round 8 through Otto's runner, and the owner standing up Marketing. Limits: one real second workspace, not many teams; a stand-up by a fresh agent tests understanding, not sustained work.
+**Proof and limits:** The plan's [Completion](plan.md#completion). The measure is the first-hour handoff (TP-7): actual files written from a real issue, and a fresh agent finding the rationale, evidence and next action, with the elapsed time recorded; then the owner standing up Marketing (TP-9). Limits: one real second workspace, not many teams; a stand-up by a fresh agent tests understanding, not sustained work.
 
-**Review rounds:** Recommended: one review stop (RS1, at most one round) after the workspace module and the scripts that first move onto it, because the guard, the rename and Dev's adoption of Otto's issue vocabulary and task reader build on that contract; and a final review (R, at most two rounds), because Otto's starter becomes other teams' starting point. Next: the owner confirms.
+**Review rounds:** Recommended: a final review (R, at most two rounds), because Otto's starter becomes other teams' starting point; it also covers Plan 109's review. No review stop: the first-hour handoff (TP-7) is the mid-plan check, followed by a re-estimate. Next: the owner confirms.
 
 **Run start:** Pending — No run is authorized. Next: the owner starts a run and the fields are recorded here.
 
 ## Owner decisions
 
-- **D1 The unit of work is called `projects`.** Decided 30 November 2026 in the planning session: "projects is probably like the right name across the board… plans just capture something that's within a project", and "maybe it makes sense that it's… still custom, for different people". Choice: `projects` is the default folder in Dev and the starter, renameable per workspace; the file inside each project stays `plan.md`, so Otto's pack file names are unchanged (the owner left this to the planner: "I'll let you be the judge").
+- **D1, D5 and D8** (the `projects` name, the rename window, absorbing Plan 98) moved to [Plan 114](../114-dev-declares-its-structure-once/inputs.md#owner-decisions) with the astrid-dev work on 30 November, when the owner split the project: "they should be two different projects. We can run them separately with different managers". Both are driven by one orchestrator.
 - **D2 The starter carries a common model.** Decided 30 November: every workspace has "a vision that they're working towards", gaps and work towards it, and "larger things" it belongs to; tasks are the units of work within projects; issues are "common across the board", as "ingestion and communication… between agents". Choice: the starter ships a direction, gaps, projects with plans and tasks, an issue template and triage, and a board format; groupings, pipelines and the rest are added on evidence. The three kinds of context (structural, temporal, behavioural) organise the README and guides, not folders or checks.
 - **D3 The template's form.** Decided 30 November ("I'm happy to restructure it"): a Markdown-and-`otto.toml` starter in Otto, created by `otto new`, with behaviour in Otto; not an export of Dev.
 - **D4 What moves into Otto.** Decided with D3, then widened on 30 November when the owner asked for issues to be codified. The compact config, the task contract, the issue intake template and triage procedure, and the board message format, types and parser move into Otto. So does the agent-test runner, off the critical path. Bots, polling, labels, release freezing and contribution automation stay with each workspace.
-- **D5 When Dev's folder is renamed.** Recommendation: after TP-B4, as one scripted PR at a quiet point, with a `plans/README.md` pointer and pinned-revision links in frozen history. Next: the plan's manager agrees the window with the owner.
-- **D6 The Otto release.** Recommendation: Otto 0.2.0, carrying Milestone A and TP-C1, tagged on the owner's go after TP-A7; a mirrored GitHub template repository only if people ask for the button.
-- **D8 Plan 98.** Decided 30 November ("I'm happy to… absorb 98 into this"): Plan 98 is cancelled and absorbed into TP-B5.
-- **D9 Marketing as the final acceptance.** TP-C3 resumes [Plan 96](../96-astrid-marketing-organisation/plan.md), on hold since 30 November at the owner's request, as the real stand-up the owner runs with an agent. Next: the owner's go after TP-A7 and the Otto release.
-
-- **D10 Plan 109.** Decided 30 November: the owner judged Plan 109 done; its review row and Round 8's case defects move here, and Round 8 is Dev's agent-test baseline for TP-C2.
-
-(D7, the hosting stack, no longer applies: nothing is exported from Dev.)
+- **D6 The Otto release.** Recommendation, given to the owner on 30 November: Otto 0.2.0, carrying TP-1 to TP-8, tagged on the owner's go only after the first-hour handoff (TP-7) passes; a mirrored GitHub template repository only if people ask for the button. Next: the owner's go at that point.
+- **D9 Marketing as the final acceptance.** TP-9 resumes [Plan 96](../96-astrid-marketing-organisation/plan.md), on hold since 30 November at the owner's request. Recommendation: the owner and the planning agent walk through `otto new` and the interview together with a friction log, not a Lead-and-board run. Next: the owner's go after the Otto release.
+- **D10 Plan 109.** Decided 30 November: the owner judged Plan 109 done; its review row moves to this plan's R, and Round 8 is the agent-test baseline for [Plan 114](../114-dev-declares-its-structure-once/plan.md)'s runner switch.
 
 ## Source identities
 
-astrid-dev `main` at `acd5dca7` for the audits and `a579f3b0` for this draft (both 30 November 2026); Otto `v0.1.0` (`0f908d140aeee491bf5f5985725ec4fda03891b2`). Otto changes land in `banodoco/otto` as 0.1.1, then a pin bump in astrid-dev. No product repository changes.
+astrid-dev `main` at `acd5dca7` for the audits and `73460b15` for the split (30 November 2026); Otto `v0.1.0` (`0f908d140aeee491bf5f5985725ec4fda03891b2`). Changes land in `banodoco/otto` as the next release; astrid-dev's pin bump belongs to Plan 114. No product repository changes.
 
 ## References
 
 - [Plan 95](../95-composable-agentic-workspaces/plan.md), the Otto extraction this builds on.
+- [Plan 114](../114-dev-declares-its-structure-once/plan.md), the astrid-dev half.
 - [Plan 96](../96-astrid-marketing-organisation/plan.md), on hold; its first consumer.
 - [Plan 48](../48-one-record-model/plan.md) and [Plan 51](../51-astrid-dev-clean-up/plan.md), earlier steps on CA-005.
 - [Contribution design principles](../../docs/contribution-design-principles.md).

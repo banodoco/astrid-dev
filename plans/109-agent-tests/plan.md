@@ -52,4 +52,4 @@ Consumes the role and workstream documents as merged with Plan 108. Produces cas
 - Every case appears on a run sheet: [Round 8](../../agent-tests/runs/2026-11-30-z-otto-frozen-head-round8.md) ran all 33 cases on Plan 95's frozen head. Its misses are recorded there as owner questions and case defects.
 - The parent rules are written at their homes (AT-6).
 
-The review row (AT-R) and the case defects from Round 8 move to [Plan 113](../113-cloneable-workspace-template/plan.md). Its TP-6 moves this runner into Otto, its TP-12 uses Round 8 as Dev's baseline, and its final review covers the runner.
+The review row (AT-R) and the case defects from Round 8 move to [Plan 113](../113-cloneable-workspace-template/plan.md). Plan 113's TP-8 moves this runner into Otto and its final review covers it; [Plan 114](../114-dev-declares-its-structure-once/plan.md)'s DD-8 switches Dev to it against Round 8 as the baseline.
