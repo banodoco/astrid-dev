@@ -54,22 +54,29 @@ def approved_provider_environment(environ=None, approved_route=None):
         return False
     allowed = {"HTTPS_PROXY", "NO_PROXY", *PLATFORM_CA_VARS}
     for name, value in environ.items():
-        if name.lower() in TRANSPORT_OVERRIDES and name not in allowed:
-            # Even an empty alias can override an uppercase setting.
-            return False
+        if (name.lower() in TRANSPORT_OVERRIDES or name.lower().endswith("_proxy")) and name not in allowed:
+            # Empty aliases are harmless in direct mode; with a proxy they
+            # can override an uppercase setting.
+            if approved_route != "DIRECT" or value:
+                return False
     if any(environ.get(name) and environ[name] != PLATFORM_CA for name in PLATFORM_CA_VARS):
+        return False
+    if approved_route == "DIRECT" and any(value for name, value in environ.items()
+                                          if name.lower().endswith("_proxy")):
         return False
     no_proxy = environ.get("NO_PROXY", "")
     if no_proxy and ("*" in no_proxy or any(domain in no_proxy.lower() for domain in ("runpod.io", "runpod.ai", "runpod.net"))):
         return False
     try:
+        import requests
         import requests.utils
         import httpx
         from httpx._utils import URLPattern, get_environment_proxies
         with patch.dict(os.environ, environ, clear=True):
             patterns = sorted((URLPattern(k), v) for k, v in get_environment_proxies().items())
             for url in ("https://api.runpod.io/graphql", "https://api.runpod.io/v2/pods", "https://api.runpod.ai/v2", "https://example-443.proxy.runpod.net"):
-                request_proxy = requests.utils.get_environ_proxies(url).get("https")
+                settings = requests.Session().merge_environment_settings(url, {}, None, None, None)
+                request_proxy = requests.utils.select_proxy(url, settings["proxies"])
                 httpx_proxy = next((v for pattern, v in patterns if pattern.matches(httpx.URL(url))), None)
                 expected = None if approved_route == "DIRECT" else approved_route
                 if request_proxy != expected or httpx_proxy != expected:
@@ -79,10 +86,10 @@ def approved_provider_environment(environ=None, approved_route=None):
     return True
 
 
-def transport_record(environ):
+def transport_record(environ, approved_route):
     # Only the validated, non-secret settings are recorded; unrelated NO_PROXY
     # entries can contain private hostnames and are represented by presence only.
-    return {"https_proxy": environ.get("HTTPS_PROXY") or None,
+    return {"https_proxy": None if approved_route == "DIRECT" else approved_route,
             "ca_variables": [name for name in PLATFORM_CA_VARS if environ.get(name)],
             "no_proxy_other_hosts": bool(environ.get("NO_PROXY"))}
 
@@ -188,8 +195,13 @@ def capture(kind, stream, destination, root=None, realm=None, requirements=None)
             store = obj.get("runtime_user_app_state")
             if not isinstance(store, dict):
                 raise ValueError
+            preferences = obj.get("preferences")
+            if not isinstance(preferences, dict):
+                raise ValueError
+            effective_ref = preferences.get("credential_ref") or "env:RUNPOD_API_KEY"
             row.update(data_root_matches=(store.get("data_root") == root),
-                       realm_matches=(store.get("realm") == realm))
+                       realm_matches=(store.get("realm") == realm),
+                       credential_ref_matches=(effective_ref == "env:RUNPOD_API_KEY"))
         elif kind == "generation-preflight":
             entry = obj.get("entry") if isinstance(obj.get("entry"), dict) else {}
             target = obj.get("target") if isinstance(obj.get("target"), dict) else {}
@@ -510,7 +522,7 @@ def main():
             pods = pods_from(api.list_pods(key), attested=args.command == "census" and args.owner_attests_same_credential)
         if args.command == "census":
             print(json.dumps({"pods": safe(pods, key), "warning": WARNING,
-                              "transport": transport_record(os.environ)}))
+                              "transport": transport_record(os.environ, os.environ["QUALIFIER_APPROVED_ROUTE"])}))
             return 0
         present = any(p["id"] == args.pod_id for p in pods)
         print(json.dumps({"status": "PRESENT" if present else "ABSENT_FROM_LISTING", "warning": WARNING}))

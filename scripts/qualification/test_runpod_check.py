@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -171,9 +172,11 @@ def terminate_pod(pod_id, key):
 '''
 
 INTERCEPT_PROVIDER_HTTP = '''\
+from importlib.metadata import PackageNotFoundError, version
 import json
 import os
 from pathlib import Path
+import platform
 import runpy
 import socket
 import ssl
@@ -185,8 +188,25 @@ def reject_network(*args, **kwargs):
 socket.socket.connect = reject_network
 socket.socket.connect_ex = reject_network
 
-import httpx
-import requests
+locked_versions = {
+    'httpx': '0.28.1',
+    'requests': '2.34.2',
+    'urllib3': '2.7.0',
+    'runpod': '1.10.1' if sys.platform == 'darwin' and platform.machine() == 'x86_64' else '1.12.0',
+}
+try:
+    installed_versions = {name: version(name) for name in locked_versions}
+    from runpod_lifecycle import api
+    from runpod.api import graphql
+    import httpx
+    import requests
+    import urllib3
+except (ModuleNotFoundError, PackageNotFoundError):
+    sys.exit(77)
+assert installed_versions == locked_versions, (installed_versions, locked_versions)
+assert httpx.__version__ == locked_versions['httpx']
+assert requests.__version__ == locked_versions['requests']
+assert urllib3.__version__ == locked_versions['urllib3']
 
 create_default_context = ssl.create_default_context
 
@@ -232,8 +252,10 @@ class RunpodCheckTest(unittest.TestCase):
         (package / '__init__.py').write_text('')
         (package / 'api.py').write_text(FAKE_API)
         self.state = self.root / 'state.json'
-        self.env = {name: value for name, value in os.environ.items() if name.lower() not in PROVIDER_ENV}
-        self.env.update(PYTHONPATH=str(self.root), STATE=str(self.state), RUNPOD_API_KEY=SECRET,
+        self.env = {name: value for name, value in os.environ.items()
+                    if name.lower() not in PROVIDER_ENV and not name.lower().endswith('_proxy')}
+        paths = [str(self.root), *filter(None, os.environ.get('PYTHONPATH', '').split(os.pathsep))]
+        self.env.update(PYTHONPATH=os.pathsep.join(paths), STATE=str(self.state), RUNPOD_API_KEY=SECRET,
                         PYTHONDONTWRITEBYTECODE='1', QUALIFIER_APPROVED_ROUTE='DIRECT')
 
     def invoke(self, *args, with_key=True):
@@ -587,6 +609,25 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
         self.assertNotIn(SECRET, bad.read_text() + result.stdout + result.stderr)
         self.assertNotIn(host_key, bad.read_text() + result.stdout + result.stderr)
 
+    def test_capture_checks_effective_setup_credential_reference(self):
+        cases = (({}, True), ({'credential_ref': ''}, True),
+                 ({'credential_ref': 'env:RUNPOD_API_KEY'}, True),
+                 ({'credential_ref': 'env:ALTERNATE_FIXTURE_KEY'}, False))
+        for index, (preferences, matches) in enumerate(cases):
+            with self.subTest(preferences=preferences):
+                path = self.root / f'setup-{index}.json'
+                payload = {'preferences': preferences,
+                           'runtime_user_app_state': {'data_root': '/runtime', 'realm': 'realm-1'}}
+                result = subprocess.run([sys.executable, str(SCRIPT), 'capture', 'setup',
+                                         '--output', str(path), '--expect-data-root', '/runtime',
+                                         '--expect-realm', 'realm-1'], input=json.dumps(payload),
+                                        capture_output=True, text=True, env=self.env)
+                self.assertEqual(0, result.returncode, result.stderr)
+                expected = {'data_root_matches': True, 'realm_matches': True,
+                            'credential_ref_matches': matches, 'diagnostic': 'FREE_TEXT_OMITTED'}
+                self.assertEqual(expected, json.loads(path.read_text()))
+                self.assertEqual(expected, json.loads(result.stdout))
+
     def test_capture_rejects_credentials_and_invalid_operation_ids(self):
         identities = {'id': HOST_KEY, 'lease': HELPER_KEY, 'operation_id': 'lease-1'}
         for kind in ('claim', 'release'):
@@ -698,6 +739,7 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
         scenarios = (
             ({'HTTPS_PROXY': PLATFORM_PROXY}, PLATFORM_PROXY, PLATFORM_PROXY, True),
             ({}, None, None, True),
+            ({'HTTPS_PROXY': PLATFORM_PROXY, 'https://api.runpod.io_proxy': 'http://127.0.0.1:4128'}, 'http://127.0.0.1:4128', PLATFORM_PROXY, False),
             ({'HTTPS_PROXY': PLATFORM_PROXY, 'hTtPs_PrOxY': 'http://127.0.0.1:4128'}, 'http://127.0.0.1:4128', 'http://127.0.0.1:4128', False),
             ({'HTTPS_PROXY': PLATFORM_PROXY, 'https_proxy': ''}, None, None, False),
             ({'HTTPS_PROXY': PLATFORM_PROXY, 'NO_PROXY': 'localhost,*'}, PLATFORM_PROXY, None, False),
@@ -707,7 +749,7 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
             for environment, requests_expected, httpx_expected, allowed in scenarios:
                 with self.subTest(environment=environment), patch.dict(os.environ, environment, clear=True):
                     proxies = requests.Session().merge_environment_settings(url, {}, None, None, None)['proxies']
-                    selected = proxies.get('https') or proxies.get('all')
+                    selected = requests.utils.select_proxy(url, proxies)
                     with httpx.Client(verify=False) as client:
                         patterns = client._get_proxy_map(None, allow_env_proxies=True)
                         selected_httpx = next((str(proxy.url).rstrip('/') if proxy else None
@@ -718,45 +760,53 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
                     route = 'DIRECT' if not environment else PLATFORM_PROXY
                     self.assertEqual(allowed, checks['approved_provider_environment'](environment, route))
 
-    def test_runbook_host_probe_rejects_overlay_and_host_keylog_and_mixed_case(self):
+    def test_runbook_host_probe_checks_installed_layout_and_effective_environment(self):
         text = SCRIPT.with_name('generate_runpod.md').read_text()
-        probe = text.split("\"$ASTRID_PYTHON\" -I -c 'import contextlib, io, json, os, runpy, sys", 1)[1].split("' \\", 1)[0]
-        probe = "import contextlib, io, json, os, runpy, sys" + probe
+        block = text.split('"$ASTRID_PYTHON" -I -c ', 1)[1].split('\n   ```', 1)[0]
+        command = shlex.split(block.replace('\\\n', ''))
+        data_root = self.root / 'data'
+        support = data_root / 'runtime'
+        support.mkdir(parents=True)
+        state = dict(support_root=str(support), runtime_instance_id='instance', endpoint='endpoint',
+                     executor_id='actor', pid=123, process_birth_id='birth')
+        ready = dict(state, status='ready', ready_capabilities=['runpod.claim'])
+        (support / 'generic-host.json').write_text(json.dumps(state))
+        (support / 'generic-host.ready.json').write_text(json.dumps(ready))
+        record = self.root / 'version.json'
+        shell = {'$ASTRID_VERSION_RECORD': str(record), '$EXPECTED_PACK_HOST_SUPPORT_ROOT': str(support),
+                 '$EXPECTED_RUNTIME_INSTANCE': 'instance', '$EXPECTED_RUNTIME_ENDPOINT': 'endpoint'}
+        args = [shell[variable] for variable in command[1:-1]]
         runner = r'''
-import json, os, pathlib, socket, sys, types
+import os, pathlib, socket, sys, types
 socket.socket.connect = lambda *a, **k: (_ for _ in ()).throw(AssertionError('socket used'))
+socket.socket.connect_ex = socket.socket.connect
 module = types.ModuleType('astrid.sdk.host_bootstrap')
 module.PACK_HOST_ACTOR = 'actor'
 module._host_birth_identity = lambda pid: 'birth'
 sys.modules['astrid'] = types.ModuleType('astrid')
 sys.modules['astrid.sdk'] = types.ModuleType('astrid.sdk')
 sys.modules['astrid.sdk.host_bootstrap'] = module
-state = dict(support_root='/support', runtime_instance_id='instance', endpoint='endpoint', executor_id='actor', pid=123, process_birth_id='birth')
-ready = dict(state, status='ready', ready_capabilities=['runpod.claim'])
-orig_text, orig_bytes = pathlib.Path.read_text, pathlib.Path.read_bytes
-def read_text(path, *a, **k):
- if str(path) == '/record': return json.dumps({'env': json.loads(os.environ['TEST_OVERLAY'])})
- if str(path) == '/support/generic-host.json': return json.dumps(state)
- if str(path) == '/support/generic-host.ready.json': return json.dumps(ready)
- return orig_text(path, *a, **k)
+orig_bytes = pathlib.Path.read_bytes
 def read_bytes(path):
  if str(path) == '/proc/123/environ': return os.environ['TEST_HOST'].encode().replace(b'|', b'\x00')
  return orig_bytes(path)
-pathlib.Path.read_text = read_text
 pathlib.Path.read_bytes = read_bytes
-sys.argv = ['probe', '/record', '/support', 'instance', 'endpoint']
 exec(os.environ['TEST_PROBE'])
 '''
-        cases = (({}, 'HTTPS_PROXY=' + PLATFORM_PROXY, 'PROVIDER_ENDPOINT_OK', 0),
-                 ({'SSLKEYLOGFILE': '/tmp/keylog'}, 'HTTPS_PROXY=' + PLATFORM_PROXY, 'SSLKEYLOGFILE_FORBIDDEN', 2),
-                 ({}, 'HTTPS_PROXY=' + PLATFORM_PROXY + '|SSLKEYLOGFILE=/tmp/keylog', 'SSLKEYLOGFILE_FORBIDDEN', 2),
-                 ({}, 'HTTPS_PROXY=' + PLATFORM_PROXY + '|hTtPs_PrOxY=http://127.0.0.1:4128', 'PROVIDER_ENDPOINT_FAILED', 2))
-        for overlay, host, diagnostic, code in cases:
-            with self.subTest(overlay=overlay, host=host):
-                env = dict(self.env, HELPER_SCRIPT=str(SCRIPT.resolve()), TEST_PROBE=probe,
-                           TEST_OVERLAY=json.dumps(overlay), TEST_HOST=host,
+        host = 'HTTPS_PROXY=' + PLATFORM_PROXY
+        cases = (({}, {}, host, 'PROVIDER_ENDPOINT_OK', 0),
+                 ({}, {'SSLKEYLOGFILE': '/tmp/keylog'}, host, 'SSLKEYLOGFILE_FORBIDDEN', 2),
+                 ({'SSLKEYLOGFILE': '/tmp/keylog'}, {'SSLKEYLOGFILE': ''}, host, 'SSLKEYLOGFILE_FORBIDDEN', 2),
+                 ({}, {}, host + '|SSLKEYLOGFILE=/tmp/keylog', 'SSLKEYLOGFILE_FORBIDDEN', 2),
+                 ({}, {}, host + '|hTtPs_PrOxY=http://127.0.0.1:4128', 'PROVIDER_ENDPOINT_FAILED', 2),
+                 ({}, {}, host + '|https://api.runpod.io_proxy=http://127.0.0.1:4128', 'PROVIDER_ENDPOINT_FAILED', 2))
+        for inherited, overlay, host_env, diagnostic, code in cases:
+            with self.subTest(inherited=inherited, overlay=overlay, host=host_env):
+                record.write_text(json.dumps({'env': overlay}))
+                env = dict(self.env, **inherited, HELPER_SCRIPT=str(SCRIPT.resolve()), TEST_PROBE=command[0],
+                           TEST_HOST=host_env,
                            QUALIFIER_APPROVED_ROUTE=PLATFORM_PROXY, HTTPS_PROXY=PLATFORM_PROXY)
-                result = subprocess.run([sys.executable, '-c', runner], env=env, cwd=self.root,
+                result = subprocess.run([sys.executable, '-c', runner, *args], env=env, cwd=self.root,
                                         capture_output=True, text=True)
                 self.assertEqual(code, result.returncode, result.stderr)
                 self.assertEqual(diagnostic + '\n', result.stdout)
@@ -778,28 +828,43 @@ exec(os.environ['TEST_PROBE'])
                 for name in overrides: self.env.pop(name, None)
                 self.env['QUALIFIER_APPROVED_ROUTE'] = 'DIRECT'
 
+    def test_direct_census_rejects_bypassed_proxy_credentials_before_transport(self):
+        self.write_state()
+        self.env.update(HTTPS_PROXY=f'http://{SECRET}@127.0.0.1:3128', NO_PROXY='io,ai,net')
+        result = self.invoke('census', '--go')
+        self.assertEqual(2, result.returncode)
+        self.assertEqual('', result.stdout)
+        self.assertEqual('UNAPPROVED_PROVIDER_ENDPOINT\n', result.stderr)
+        self.assertEqual([], json.loads(self.state.read_text())['calls'])
+
+    def test_direct_census_accepts_empty_proxy_aliases(self):
+        self.write_state()
+        self.env.update(HTTPS_PROXY='', https_proxy='', NO_PROXY='')
+        result = self.invoke('census', '--go')
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual({'https_proxy': None, 'ca_variables': [], 'no_proxy_other_hosts': False},
+                         json.loads(result.stdout)['transport'])
+        self.assertEqual([['census']], json.loads(self.state.read_text())['calls'])
+
     def test_live_override_rejection_uses_fixed_diagnostic_before_provider_transports(self):
         lifecycle = SCRIPT.resolve().parents[3] / 'runpod-lifecycle-pinned' / 'src'
-        env = dict(self.env, PYTHONPATH=str(lifecycle))
+        paths = [str(lifecycle), *filter(None, os.environ.get('PYTHONPATH', '').split(os.pathsep))]
+        env = dict(self.env, PYTHONPATH=os.pathsep.join(paths))
         # Keep the fake lifecycle installed by setUp out of sys.path for this test.
         transport_cwd = self.root / 'transport'
         transport_cwd.mkdir()
-        probe = subprocess.run(
-            [sys.executable, '-c', 'from runpod_lifecycle import api; from runpod.api import graphql'],
-            cwd=transport_cwd, env=env, capture_output=True, text=True, timeout=30,
-        )
-        if probe.returncode:
-            self.skipTest('Real provider transport check skipped: pinned lifecycle or RunPod SDK unavailable')
 
         command = [sys.executable, '-c', INTERCEPT_PROVIDER_HTTP, str(SCRIPT)]
         actions = (('census',), ('absent', 'pod-1'), ('terminate', 'pod-1', '--yes'))
         canonical = dict(env, RUNPOD_API_BASE_URL='https://api.runpod.io',
                          RUNPOD_ENDPOINT_BASE_URL='https://api.runpod.ai/v2')
         for transport in ({}, PLATFORM_TRANSPORT):
+            result = subprocess.run([*command, *actions[-1], '--go'], cwd=transport_cwd,
+                                    env=dict(canonical, **transport), capture_output=True, text=True, timeout=30)
+            if result.returncode == 77:
+                self.skipTest('Real provider transport check skipped: pinned lifecycle or locked client dependencies unavailable')
+            self.assertEqual(0, result.returncode, result.stderr)
             with self.subTest(platform_transport=bool(transport)):
-                result = subprocess.run([*command, *actions[-1], '--go'], cwd=transport_cwd,
-                                        env=dict(canonical, **transport), capture_output=True, text=True, timeout=30)
-                self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual(
                     ['DELETE https://api.runpod.io/v2/pods/pod-1', 'POST https://api.runpod.io/graphql'],
                     self.state.read_text().splitlines(),
