@@ -1,4 +1,4 @@
-"""Release carry-over: one record where the work lives, a generated Carried section on each open release page.
+"""Release carry-over: one record where the work lives, a generated "Moved in and out" section on each open release page.
 
 Two record shapes share one grammar (`who` is owner, Lead or a role; the date reads `30 Nov 2026`):
 
@@ -22,7 +22,7 @@ from otto.markdown import section_by_heading as section, split_table_row
 
 START = "<!-- release-carry:start -->"
 END = "<!-- release-carry:end -->"
-HEADING = "## Carried"
+HEADING = "## Moved in and out"
 FIRST_OPEN_RELEASE = 16  # Release 15 is closed to carry records: its page is never regenerated or checked here
 
 TASK_ID = re.compile(r"^\|\s*([A-Za-z0-9][A-Za-z0-9.]*(?:-[A-Za-z0-9.]+)*)\b")
@@ -237,7 +237,7 @@ def _line(entry: dict, side: str) -> str:
 
 
 def report(root: Path, number: int) -> str:
-    """The Carried section body for release `number`: two tables, either may read None."""
+    """The Moved in and out section body for release `number`: two tables, either may read None."""
     entries, _ = moves(root)
     home = homes(root)
     # Deferred: rows of a plan this page links, or whole plans a later page took from it.
@@ -246,7 +246,7 @@ def report(root: Path, number: int) -> str:
     in_ = [e for e in entries if e["to"] == number]
     head = "| Plan | Rows | {} | Who, date | Continue from | State |\n| --- | --- | --- | --- | --- | --- |"
     parts = []
-    for title, side, items in (("Deferred to later releases", "deferred", out_), ("Carried in", "carried", in_)):
+    for title, side, items in (("Moved out", "deferred", out_), ("Moved in", "carried", in_)):
         label = "To" if side == "deferred" else "From"
         lines = [_line(e, side) for e in sorted(items, key=lambda e: (e["plan"], e["to"]))]
         parts.append(f"**{title}:**\n\n" + (head.format(label) + "\n" + "\n".join(lines) if lines else "None."))
@@ -254,13 +254,13 @@ def report(root: Path, number: int) -> str:
 
 
 def refreshed(text: str, body: str) -> str:
-    """The page with its Carried section holding `body`, inserted before Branches when new."""
+    """The page with its Moved in and out section holding `body`, inserted before Branches when new."""
     block = START + "\n" + body + END
     if text.count(START) == 1 and text.count(END) == 1 and text.index(START) < text.index(END):
         before, rest = text.split(START, 1)
         return before + block + rest.split(END, 1)[1]
     if START in text or END in text or re.search(rf"(?m)^{HEADING}\s*$", text):
-        raise ValueError("releases page needs exactly one release-carry start and end marker under ## Carried")
+        raise ValueError("releases page needs exactly one release-carry start and end marker under ## Moved in and out")
     anchor = re.search(r"^## Branches\s*$|^## Publication\s*$", text, re.M)
     if anchor is None:
         raise ValueError("missing Branches/Publication section")
@@ -268,6 +268,6 @@ def refreshed(text: str, body: str) -> str:
 
 
 def page(root: Path, number: int) -> str:
-    """The whole release page with a current Carried section; the render of the declared view."""
+    """The whole release page with a current Moved in and out section; the render of the declared view."""
     text = (root / "releases" / f"{number}.md").read_text(encoding="utf-8")
     return refreshed(text, report(root, number))
