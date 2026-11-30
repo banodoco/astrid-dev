@@ -1,10 +1,8 @@
 """Bind Otto's shared relationship graph to Dev's legacy API and messages."""
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Iterable
 
-from otto.config import read_declaration
 from otto.records import Record
 from otto.relationships import (
     EnablerRule,
@@ -15,6 +13,8 @@ from otto.relationships import (
     RelationshipSchema,
 )
 
+from workspace import get_workspace
+
 
 class RelationshipError(ValueError):
     """A structurally invalid Dev record identity or authored link."""
@@ -23,11 +23,10 @@ class RelationshipError(ValueError):
 # Read declaration data only, not the workspace inventory. In-memory callers
 # and delivery queries over partial source trees do not require otto.toml in
 # their selected root. This is a local, immutable schema, not an Otto global.
-_declaration, _source_map = read_declaration(
-    Path(__file__).resolve().parents[1] / "otto.toml", display_path="otto.toml")
+_workspace = get_workspace()
 _SCHEMA = RelationshipSchema.from_declarations(
-    (kind["name"] for kind in _declaration["record_kinds"]),
-    _declaration["relation_kinds"], _source_map,
+    (kind.name for kind in _workspace.config.record_kinds),
+    _workspace.config.relation_kinds, _workspace.source_map,
     enablers=EnablerRule("project", "addresses", "primary",
                          "foundational enabler must be an existing project"))
 
