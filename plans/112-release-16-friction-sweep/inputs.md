@@ -18,7 +18,7 @@
 - Nothing ran many known fixes with per-item checks. Nothing routed clusters of symptoms to a deeper investigation.
 
 **Approach:**
-- Reuse the template seam rather than build a mechanism. A `sweep` template adds one board document (`items.md`, whose headings are in `templates/sweep/template.toml`).
+- Reuse the template seam rather than build a mechanism. A `sweep` template adds one board document (`items.md`, whose headings are in `templates/project/sweep/template.toml`).
 - Add one manager child workstream that runs it, and one shared triage workstream that builds it.
 - Triage reuses the cause-grouping method from Improve, rather than restating it.
 - The planning workstream and the start page link to triage. Nothing else is formally connected.
@@ -89,5 +89,5 @@ The fix branches named on the board are local to the authoring session until pus
 
 - [Triage workstream](../../agent/shared/workstreams/triage.md)
 - [Sweep workstream](../../agent/roles/manager/sweep.md)
-- [Sweep template](../../templates/sweep/items.md)
+- [Sweep template](../../templates/project/sweep/items.md)
 - Issues filed from the run: #2293 to #2297

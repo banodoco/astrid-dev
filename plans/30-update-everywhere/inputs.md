@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Pending — prepared brief releases/17/briefs/hardening.md; the owner's go pending
+
 ## Planning evidence
 
 This plan holds Plan 29's second phase, split out so it can have its own priority. Its evidence is shared with Plan 29.

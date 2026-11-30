@@ -16,7 +16,7 @@
 
 **Review rounds:** Recommended: the review stop RS2 before the class, and up to two rounds at the end. Pending — the owner confirms.
 
-**Run start:** Pending — No run is authorized. Next: when the owner starts a run, record the date, the tasks it covers, the accountable session, what it may do without asking and what still needs the owner's go.
+**Run start:** Pending — prepared brief releases/17/briefs/host.md; the owner's go pending
 
 ## Owner decisions
 

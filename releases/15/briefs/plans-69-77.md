@@ -40,7 +40,7 @@ Nothing is rebuilt from scratch, and nothing is rebased: newer work comes in by 
 
 - **May, without asking:** open and merge pull requests into `release/15/plan-69` and `release/15/plan-77` after focused proof; dispatch workers; merge `release/15/main`, `release/15/plan-69` and `release/14/main` into those branches as above; regenerate pins; update both plans' `tasks.md`, `inputs.md`, `handover.md` and Plan 77's `rounds.md` through astrid-dev pull requests.
 - **Needs the owner:** landing either plan into `release/15/main`; anything into `release/14/*` or a product `main`; publishing; touching a live install or the owner's timelines; paid spend.
-- **Not yours:** forwarding Release 14 into `release/15/main` itself, and Release 15's run board beyond your lane's line. The release manager named in the brief was the setup session and may not be running; if it does not answer, ask the owner.
+- **Not yours:** forwarding Release 14 into `release/15/main` itself, and Release 15's run board beyond your lane's line. The release lead named in the brief was the setup session and may not be running; if it does not answer, ask the owner.
 
 ## Report
 

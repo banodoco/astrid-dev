@@ -80,7 +80,8 @@ The comparison runs in the orchestrator's lane through one gate tool, with no ga
 
 **Review rounds:** RS1 at most 1, on the baselines and the prune list before the first landing. R at most 2, because the plan is cross-repository and feeds the release rule ([D27](#owner-decisions)).
 
-**Run start:** Pending — no run is authorized. Next: once the owner confirms the open decisions, the Release 16 Lead names the orchestrator. Record the date, the phases, that session, and what it may do without asking:
+**Run start:** Pending — prepared brief releases/17/briefs/green.md; the owner's go pending
+Historical/inactive Release 16 run instructions below; they are not authorization for Release 17 work.
 - merge accepted cards into `release/16/plan-39`;
 - merge release branches in;
 - dispatch hosted runs on the plan branches;

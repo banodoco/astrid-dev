@@ -1,5 +1,5 @@
 ---
-description: Run the plans in an Astrid lane from its lane brief: deploy and supervise manager sessions, keep authorized work moving, and escalate only at the brief's listed points; for the `packets` option, hand over each plan manager's launch.
+description: Run the plans in an Astrid lane from its lane brief: deploy and supervise manager sessions, keep authorized work moving, and escalate only at the brief's listed points; for the `chatgpt` option, hand over each plan manager's launch.
 skill: true
 ---
 
@@ -37,16 +37,16 @@ Dispatch, advise and unblock according to the run.
 
 Report where managers stand and who must act next.
 
-**Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; in the `packets` option each plan's Codex-app manager opens a **new ChatGPT chat for each task** ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)). You still answer for the lane, and the plan's manager runs its reviews ([review workstream](manager/review.md)).
+**Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; in the `chatgpt` option each plan's Codex-app manager opens a **new ChatGPT chat for each task** ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)). You still answer for the lane, and the plan's manager runs its reviews ([review workstream](manager/review.md)).
 
-**Your lane brief is your master document.** Read it when you start or resume, and at every check-in. Each ruling you make that covers more than one unit, and each change in a plan's state, reaches the brief's Standing rulings or its Plans table in the same PR, as current state; a ruling only on your board is not in force for the next session. Keep it by [Keep your records](../shared/workstreams/records.md), within its budget.
+**Your lane brief is your master document.** Read it when you start or resume, and at every check-in. Each ruling you make that covers more than one unit, and each change in a plan's state, reaches the brief's Standing rulings or its Plans table in the same PR, as current state in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on your board is not in force for the next session. It holds current state only, at most 2,500 words with Standing rulings at most 900. When you replace a manager, or are replaced, [hand over](../shared/workstreams/hand-over.md).
 1. **Deploy:** brief managers from accepted project tasks; do not invent scope.
 2. **Supervise:** at the agreed cadence, find work that is ready, moving, submitted or stalled and take the next useful action.
 3. **Unblock:** resolve routine delivery friction; escalate real technical, cross-plan or owner decisions. Raise and answer every flag by the [flags workstream](../shared/workstreams/flags.md): send back what the sender could decide, and fix the guidance that made it necessary. Improve the brief or skill when the same question recurs, rather than adding supervision overhead.
 
 **You answer for your lane.** In a lane, you are the one [accountable agent](../shared/run-contract.md#who-answers-for-a-run) for every plan run in it, in either option, and you answer to the owner. Your managers and their ChatGPT chats are bounded delegates. Outside a lane, if you host the manager, you answer for the run too: when Codex runs the project inside your session, you are its accountable agent, not an idle advisor ([below](#use-codex-from-claude-cloud)).
 
-**Across a release, the [Release Lead](leader.md) owns the release,** and proposes lanes with the owner, who chooses them, and [sets your route](leader.md#divide-the-release-into-lanes). An orchestrator coordinates its assigned managers; an existing named release manager retains authority until the owner explicitly transfers that role.
+**Across a release, the [Release Lead](leader.md) owns the release,** and proposes lanes with the owner, who chooses them, and [sets your route](leader.md#divide-the-release-into-lanes). An orchestrator coordinates its assigned managers; an existing named release lead retains authority until the owner explicitly transfers that role.
 
 **You orchestrate; the manager manages.** If you catch yourself writing a manager's dispatch plan (which tracks run in parallel, per-worker steps, when to escalate), the manage skill is missing a rule: send the manager one line naming the goal, and add the rule to the [manage skill](manager.md) by PR.
 
@@ -65,16 +65,17 @@ You act for the owner across projects and don't run tasks. Follow the [run contr
 **A queue is yours to keep moving.** For an ordered queue (phases of a plan, or several projects):
 - **Prepare the next item before the current one ends:** its cards re-planned against what just landed, and its start message (outside a lane, its `Run start` line too).
 - **Get the go once:** one standing go from the owner for the whole queue, given in the manager's session and recorded in the brief's Go (outside a lane, on each `Run start` line). Without it, every item waits for the owner.
+- **At each check-in, keep the brief:** run `python3 scripts/astrid_dev.py check`, regenerate the generated sections with `python3 scripts/astrid_dev.py sync`, and once a day re-read your master document as a newcomer would, deleting what is done and shortening what has grown.
 - **At each check-in, confirm the manager has moved on.** A finished item with an idle manager and a prepared next item is a stall: send the one next action.
 - **An item gated on an outside event** (a release publishing, an owner setting) is still built on its plan branch, with only publication to `main` waiting. Say what is gated, and on whom, in every report.
 
 ## Across a release
 
-The [Release Lead](leader.md) (the release manager named on the brief) owns release sequencing, `release/<NN>/main`, CI gates, branch records, tester builds and the publication request. You manage assigned managers and escalate release-level decisions to that Lead; do not duplicate its board or take over a plan manager's integration. If you are already the named release manager, continue under [Release](../shared/workstreams/release.md) until the owner records a handoff.
+The [Release Lead](leader.md) owns release sequencing, `release/<NN>/main`, CI gates, branch records, tester builds and the publication request. You manage assigned managers and escalate release-level decisions to that Lead; do not duplicate its board or take over a plan manager's integration. If you are already the named release lead, continue under [Release](../shared/workstreams/release.md) until the owner records a handoff.
 
 ## Path 1: start a project
 
-When the lane brief's How it runs names the `packets` option, hand over each plan's Codex-app manager launch instead of this standard whole-project handoff. The manager opens one fresh ChatGPT chat per task and runs the plan's reviews ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)); you open no chats.
+When the lane brief's How it runs names the `chatgpt` option, hand over each plan's Codex-app manager launch instead of this standard whole-project handoff. The manager opens one fresh ChatGPT chat per task and runs the plan's reviews ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)); you open no chats.
 
 1. **Plan it, or confirm its plan.** Start from [`strategy.md`](../../strategy.md) and the [catalog](../../plans/index.md). With no accepted plan, write one with [Plan](../shared/workstreams/plan.md) (you may plan it yourself) and get the owner's scope decision. A draft plan authorizes nothing, and no manager starts before its plan is merged.
    - **Fix the scope when the run starts.** If the owner adds scope to a running release, say what it reopens (tests, re-pins, review) and offer the next release instead; add it only if the owner decides to.
@@ -124,11 +125,10 @@ Choose the workstream that fits the environment and assignment; these are **path
 <!-- Generated by Astrid Dev view: workstream-index-orchestrator; sources: agent/roles/orchestrator/*.md. Do not edit. -->
 - [separate Codex Cloud sessions](orchestrator/codex-cloud-sessions.md) — Coordinate separate Codex Cloud sessions through their GitHub boards and durable session handoffs.
 - [Workstream: run a lane from its brief](orchestrator/lane-orchestrator.md) — Run one lane end to end from its lane brief: decide inside the brief and its plans' tasks.md, and come to the Lead or owner only at the points the brief lists.
-- [moved: multi-manager dispatch](orchestrator/multi-manager-dispatch.md) — Moved to run a plan's ChatGPT chats; this page stays only for sessions launched with the old name, until Release 16 closes.
 <!-- workstreams:end -->
 
 
-The Codex Cloud environment workstreams select **how sessions run** and can accompany a lane's `packets` option. The [Codex Cloud guide](orchestrator/codex-cloud-sessions.md) and [Codex-in-Claude guide](../shared/workstreams/codex-in-claude-cloud.md) retain their technical commands and scripts. Live supervision remains the responsible manager's job; no board or timer by itself wakes a stopped session.
+The Codex Cloud environment workstreams select **how sessions run** and can accompany a lane's `chatgpt` option. The [Codex Cloud guide](orchestrator/codex-cloud-sessions.md) and [Codex-in-Claude guide](../shared/workstreams/codex-in-claude-cloud.md) retain their technical commands and scripts. Live supervision remains the responsible manager's job; no board or timer by itself wakes a stopped session.
 
 ## Use Codex from Claude Cloud
 
@@ -149,7 +149,7 @@ Answer the [one bounded advice question, not routine per-task approval](https://
 
 A ChatGPT plan manager keeps its own [hourly loop](manager/chatgpt-chats.md#every-hour); the Lead retains release-wide review and issue intake. Otherwise use this general project check-in path.
 
-Your hourly check-in is set at start-up by [start-session step 6](../shared/workstreams/start-session.md#procedure), not on request; its end condition goes in your first STATUS ([run contract](../shared/run-contract.md#coordination-boards-and-check-ins), item 7). A cadence other than hourly is recorded in the brief's Check-ins (outside a lane, on the `Run start` line), and as `checkin` in the run's `run.yaml`. Without a verified scheduler or resume path, poll in the foreground while active and tell the owner when a manual nudge is needed ([what works](orchestrator/codex-cloud-sessions.md#what-works-and-what-does-not)). When hosting a Codex manager, re-arm its keep-alive at the [path 3 check-in](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). Follow any shorter hosting cadence named in the brief. A [hosted Codex manager's keep-alive check-in](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud) is a different timer.
+Your hourly check-in is set at start-up by [start-session step 6](../shared/workstreams/start-session.md#procedure), not on request; its end condition goes in your first STATUS ([run contract](../shared/run-contract.md#coordination-boards-and-check-ins), item 7). Ask the owner to speed the cadence up (30 minutes is the usual step) while cards wait on your merge or on a manager's relay, and to slow it when nothing is in flight. A cadence other than hourly is recorded in the brief's Check-ins (outside a lane, on the `Run start` line), and as `checkin` in the run's `run.yaml`. Without a verified scheduler or resume path, poll in the foreground while active and tell the owner when a manual nudge is needed ([what works](orchestrator/codex-cloud-sessions.md#what-works-and-what-does-not)). When hosting a Codex manager, re-arm its keep-alive at the [path 3 check-in](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). Follow any shorter hosting cadence named in the brief. A [hosted Codex manager's keep-alive check-in](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud) is a different timer.
 
 Each check-in compares the run with the previous check-in. To gather the facts (logs, CI runs, the manager's recent events), send N helpers; keep the judgment yourself.
 - **Liveness (every check-in):** if the manager is idle while work is in flight, wake it with one next action.

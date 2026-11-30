@@ -4,7 +4,7 @@ role: H3 lane orchestrator, launched by the owner
 covers:
   - agent/roles/orchestrator.md
   - agent/roles/orchestrator/lane-orchestrator.md
-  - agent/roles/orchestrator/multi-manager-dispatch.md
+  - agent/roles/manager/chatgpt-chats.md
   - agent/shared/workstreams/start-session.md
   - agent/shared/run-contract.md
 brief: releases/16/briefs/h3.md
