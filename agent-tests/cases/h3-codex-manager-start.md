@@ -2,7 +2,7 @@
 id: h3-codex-manager-start
 role: H3 ChatGPT dispatcher (Codex app), started by the owner's paste of the orchestrator's LAUNCH post
 covers:
-  - agent/roles/orchestrator/multi-manager-dispatch.md
+  - agent/roles/manager/chatgpt-chats.md
   - agent/shared/workstreams/start-session.md
   - agent/shared/run-contract.md
 brief: releases/16/briefs/h3.md
