@@ -2,7 +2,7 @@
 
 **Lane:** host
 **Releases:** 17
-**State:** running; launched in order green, host, hardening, a few hours apart
+**State:** prepared; the owner gave the go and holds the launch until they say it is time (owner, 30 Nov 2026); launch order green, host, hardening, a few hours apart
 **Go:** given 30 Nov 2026 by the owner in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "I'm happy to go with what you recommend"
 **Orchestrator:** route S; `host-orchestrator`; session not started
 **Reviewer:** the orchestrator starts one per review by the [review workstream](../../../agent/roles/manager/review.md); high-judgment route S
