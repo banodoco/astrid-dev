@@ -143,3 +143,9 @@ Each lesson below is now in the workstream; they are listed here so you recognis
 - **A file that already fails on `release/16/main` hides new failures inside it.** Compare per test id, not per file (`env/baseline-diff.py`), for the files an item touches.
 - **Read the issue's repository.** The board's "(astrid-app)" says where the fix goes, not where the issue is. Both #930 and #1433 are astrid-dev issues.
 - **An item can stop on purpose.** A fix that needs a contract change (F15) stops and is reclassified. A check that cannot start in this container (F11: the kernel has no `/proc/net/tcp6`) becomes `needs-env`.
+
+## Where it ended (30 November 2026, late)
+
+All four plan PRs are open (see the board's "Plan PRs"). Nothing was merged by the sweep. Items routed to Release 17 carry the `release:17` label: #621 (F11), #603 (F15), #966 (U7), #1253 (U15), #1396 (F9), #1408, #1433, #1412. #1507 and #2269 still carry `release:16` and are the Lead's to move. Open follow-ups the PRs state: the App's `runtime.lock.json` and `public/install-manifest.json` still pin the earlier Runtime (`scripts/regenerate_runtime_pins.py` previews the refresh); the Runtime PR must be merged with a merge commit because the Agent pins its head.
+- **Do not clean `/tmp` by age.** `/tmp/code-sign` (git commit signing) lives there; a cleanup by age deleted it and every commit failed until the environment restored it. Remove only what you created.
+- **Disk:** write test temp trees to `/dev/shm` (`--basetemp`, `TMPDIR`) and check `df`; one run exhausted the write allowance with 3.3 GB of pytest trees.
