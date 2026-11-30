@@ -59,10 +59,10 @@ Rejected:
 
 ## Owner decisions
 
-- **D1 The unit of work is called `projects`.** Decided 30 November 2026 in the planning session: "projects is probably like the right name across the board… plans just capture something that's within a project", and "maybe it makes sense that it's… still custom, for different people". Choice: Dev's folder becomes `projects/`, renameable in config; the file inside each project stays `plan.md` (the owner left this to the planner: "I'll let you be the judge").
+- **D1 The unit of work is called `projects`.** Decided 30 November 2026: in the planning session, "projects is probably like the right name across the board… plans just capture something that's within a project", and "maybe it makes sense that it's… still custom, for different people". Choice: Dev's folder becomes `projects/`, renameable in config; the file inside each project stays `plan.md` (the owner left this to the planner: "I'll let you be the judge").
 - **D2 When the folder is renamed.** Recommendation, given to the owner on 30 November: right after the guard (DD-4) and RS1, as one change at a moment with no lane run in flight, announced on the boards beforehand, with a `plans/README.md` pointer and frozen history left unedited. Next: the plan's manager agrees the window with the owner.
-- **D3 Plan 98.** Decided 30 November ("I'm happy to… absorb 98 into this"): Plan 98 is cancelled and absorbed into DD-5.
-- **D4 The agent-test baseline.** Decided 30 November with Plan 109's closure: [Round 8](../../agent-tests/runs/2026-11-30-z-otto-frozen-head-round8.md) is the baseline DD-8 must match.
+- **D3 Plan 98.** Decided 30 November 2026: ("I'm happy to… absorb 98 into this"): Plan 98 is cancelled and absorbed into DD-5.
+- **D4 The agent-test baseline.** Decided 30 November 2026: with Plan 109's closure, [Round 8](../../agent-tests/runs/2026-11-30-z-otto-frozen-head-round8.md) is the baseline DD-8 must match.
 
 ## Source identities
 

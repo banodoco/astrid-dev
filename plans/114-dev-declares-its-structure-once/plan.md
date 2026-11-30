@@ -12,6 +12,8 @@
 
 **Waiting on:** the owner's go for a run. DD-6 and DD-7 wait for [Plan 113](../113-cloneable-workspace-template/plan.md)'s TP-4 and TP-5; DD-8 waits for its TP-8 and the Otto release.
 
+**Run route:** astrid-dev-only
+
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
 **Vision gaps:** [CA-005 — one clear process](../../vision/gaps/CA-005-parallel-contribution.md) (primary): "each kind of fact has one source", for astrid-dev's own scripts.
