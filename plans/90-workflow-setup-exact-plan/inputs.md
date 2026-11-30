@@ -12,7 +12,7 @@
 
 **Approach:** One plan function and digest over Plan 56's approval record; reuse `fetch-models`, `align` and the controlled installer. Alternatives: only the 90/10 (no exact-plan approval, no reusable trust); a per-user trust store first (little value before the plan exists).
 
-**Challenge:** Codex Astra reviewed the 80/20 on 23 November 2026 (critique recorded in Plan 56's inputs). Accepted: terminal approval is a speed bump; one immutable approval record; reusable trust deferred to Plan 35; conflicting pins refused; first-use hashing reduced to saving the download receipt.
+**Challenge:** Reviewed — critique recorded in [Plan 56's inputs](../56-workflow-setup/inputs.md): Codex Astra reviewed the 80/20 on 23 November 2026 (critique recorded in Plan 56's inputs). Accepted: terminal approval is a speed bump; one immutable approval record; reusable trust deferred to Plan 35; conflicting pins refused; first-use hashing reduced to saving the download receipt.
 
 **Proof and limits:** Completion is in [plan.md](plan.md#completion). Estimates are inferred.
 

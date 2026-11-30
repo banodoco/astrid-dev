@@ -35,7 +35,7 @@ Alternatives considered:
 
 Recorded RunPod shapes, plus the real Runtime in a runnable journey, is the smallest approach that ties tests to real shapes.
 
-**Challenge:** Required (a cross-repository contract). An independent critic (Codex Astra, 12 Nov; read-only, checked claims against the Agent, Runtime and in-flight diffs) returned ACCEPT WITH CHANGES.
+**Challenge:** Reviewed — recorded in [References](./inputs.md#references): required for a cross-repository contract; an independent critic (Codex Astra, 12 Nov; read-only, checked claims against the Agent, Runtime and in-flight diffs) returned ACCEPT WITH CHANGES.
 - **Accepted:**
   - fold the terminal-state contract into the matrix's expected-outcome table; it adds no semantics;
   - drop the silent-loop lint (a separate enforcement project);
