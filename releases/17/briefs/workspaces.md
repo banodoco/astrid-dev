@@ -21,7 +21,7 @@ Two plans, one orchestrator, a Codex manager each.
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [113 Cloneable workspace template](../../../plans/113-cloneable-workspace-template/plan.md) | 17 | Now: TP-1, then TP-4 and TP-5 in parallel | banodoco/otto: one task branch per card, each landing by PR to `main` (Otto has no release branches) |
+| [113 Cloneable workspace template](../../../plans/113-cloneable-workspace-template/plan.md) | 17 | Now: TP-1, then TP-4 and TP-5 in parallel | banodoco/otto: plan branch `project/113-cloneable-workspace-template` cut from `main`, one task branch per card from it, merged into it by the manager; the plan branch lands on Otto `main` by PR, at TP-7 (for the owner's tag) and at the end |
 | [114 Dev declares its structure once](../../../plans/114-dev-declares-its-structure-once/plan.md) | 17 | Now: DD-1; DD-6 to DD-8 when Plan 113's TP-4, TP-5 and TP-8 are in an Otto release | banodoco/astrid-dev: `project/114-dev-declares-its-structure-once` cut from `main`, task branches `task/114/DD-1` and so on from it, landing by PR to `main` |
 
 ## Queue
@@ -30,7 +30,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
 
 ## How it runs
 
-**Option:** packets
+**Option:** chatgpt
 
 - **Start.** Open `board: lane workspaces` first, then post one STATUS. Then:
   - check this session's Codex login once (`codex exec --skip-git-repo-check -s read-only 'Reply ok.'`);
@@ -41,7 +41,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
 - **Dispatch.** Each plan's manager runs [its plan's ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md): one fresh chat per Ready task, in the task's route mode (N High, X Extra High, S Pro). At most two chats per plan at once. The two plans run in parallel from the start.
   - **Otto CLI.** TP-2, TP-8 and TP-3 all change `otto/cli.py` or `otto/starter/`, so they merge in that order.
   - **Plan 114's first card.** DD-1 runs alone; DD-2a to DD-2c then run in parallel.
-- **Proof.** Each chat proves its card by the card's focused proof and posts `READY-PROOF <repo> <branch> <sha> <tests>`. The orchestrator re-runs the focused proof on the merged tree in its own session before merging. For Otto that is `python3 -m unittest discover -s tests`; for astrid-dev, the card's command and `python3 scripts/astrid_dev.py check`.
+- **Proof.** Each chat proves its card by the card's focused proof and posts `READY-PROOF <repo> <branch> <sha> <tests>`. The plan's manager merges each card into the plan branch by [close a task](../../../agent/shared/workstreams/close-task.md) and runs no tests itself beyond the card's focused proof. When a plan is ready (its tasks merged and its reviews accepted), the manager posts `PLAN READY` on its own board. The orchestrator then runs the plan's full proof in its own session: for Otto `python3 -m unittest discover -s tests`; for astrid-dev, the cards' commands and `python3 scripts/astrid_dev.py check`. It sends what fails back to the manager as tasks, fixes a small thing itself, or lands the plan.
 - **Reviews.** These rows need a review's ACCEPT:
   - Plan 114's RS1, which must clear before DD-5 or DD-6;
   - each plan's final R row;
@@ -49,20 +49,22 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
 
   Each plan's manager runs its reviews and farms out the findings. The orchestrator records the kept rows in a progress PR.
 - **Merges.** Owner ruling, 30 November: this lane ships as soon as ready, ahead of the rest of Release 17, so it does not use `release/17/main`.
-  - **Otto:** each card lands by PR to banodoco/otto `main` once its proof passes, merged by the orchestrator.
-  - **astrid-dev:** the orchestrator merges task branches into `project/114-dev-declares-its-structure-once`, and `tasks.md` progress PRs to `main` on a passing check. The project branch lands by PR to `main` after RS1, R and full CI.
+  - **Task cards:** each plan's manager merges them into its plan branch (`project/113-cloneable-workspace-template` in Otto, `project/114-dev-declares-its-structure-once` in astrid-dev) on the chat's proof and a passing check, and ticks them in `tasks.md`. If a manager cannot push, it posts BLOCKED and the orchestrator merges that card instead.
+  - **Landing:** the orchestrator lands a ready plan by PR after its full proof. Otto's plan branch goes to Otto `main` at TP-7, so the owner can tag, and again at the end. Plan 114's project branch goes to astrid-dev `main` after RS1, R and full CI, with the owner's go (Owner only).
+  - **Progress PRs:** `tasks.md`-only progress PRs merge to `main` on a passing check.
   - **Release 17's record** pins the Otto tag and the astrid-dev commit this lane ships.
-- **Check-ins.** Every 30 minutes (owner, 30 November): the orchestrator and both managers each set a 30-minute check-in, because a card waits for the orchestrator's merge before its dependants can start. The signed STATUS stays one an hour. Each manager posts a signed STATUS on its own board, ending `Signed: r17-p<PP>-manager`, and reads that board by cursor. The orchestrator reads the lane board and both manager boards by cursor, writes to each manager on that manager's board, acts, and posts one STATUS on the lane board, of 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts). Each check starts by pulling astrid-dev `main`, so this brief and both `tasks.md` files are current.
+- **Check-ins.** Every 30 minutes (owner, 30 November): the orchestrator and both managers each set a 30-minute check-in, because a ready plan waits for the orchestrator's full proof, and a manager's next card waits for its own merge. The signed STATUS stays one an hour. Each manager posts a signed STATUS on its own board, ending `Signed: r17-p<PP>-manager`, and reads that board by cursor. The orchestrator reads the lane board and both manager boards by cursor, writes to each manager on that manager's board, acts, and posts one STATUS on the lane board, of 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts). Each check starts by pulling astrid-dev `main`, so this brief and both `tasks.md` files are current.
 
 ## Roles
 
 - **Orchestrator:** accountable for both plans in this lane. It answers to the owner; Release 17 has no Lead yet, and this lane needs none because it lands on `main`. It signs its comments `workspaces-orchestrator`. It may:
-  - merge cards into Otto `main` and Plan 114's project branch on passing proof;
+  - run each ready plan's full proof, and land it by PR to Otto `main` or (with the owner's go) astrid-dev `main`;
+  - merge a card into a plan branch when a manager cannot;
   - merge its own progress and evidence PRs;
   - hand over, resume and replace managers;
   - post on boards;
   - file friction as `meta` issues.
-- **Managers:** a Codex-app manager per plan on the owner's computer, `r17-p113-manager` (board [#2359](https://github.com/banodoco/astrid-dev/issues/2359)) and `r17-p114-manager` (board [#2360](https://github.com/banodoco/astrid-dev/issues/2360)). Each opens, resumes and replaces its plan's ChatGPT chats, writes each task's start message, posts its STATUS on its own board and replies to the orchestrator on the lane board, and runs its plan's reviews. Managers never merge or run proof.
+- **Managers:** a Codex-app manager per plan on the owner's computer, `r17-p113-manager` (board [#2359](https://github.com/banodoco/astrid-dev/issues/2359)) and `r17-p114-manager` (board [#2360](https://github.com/banodoco/astrid-dev/issues/2360)). Each opens, resumes and replaces its plan's ChatGPT chats, writes each task's start message, posts its STATUS on its own board and replies to the orchestrator on the lane board, merges each task into its plan branch, runs its plan's reviews and reports the plan ready. Managers merge no plan into `main`.
 - **Reviewer:** started by each plan's manager, one per review ([review workstream](../../../agent/roles/manager/review.md)).
 - **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run): managers ask the orchestrator; the orchestrator asks the owner.
 - **Owner:** see [Owner only](#owner-only).

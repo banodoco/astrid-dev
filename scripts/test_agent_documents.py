@@ -205,12 +205,10 @@ class AgentDocumentTests(unittest.TestCase):
         required_references = {
             "README.md",
             "roles/leader/lane-orchestrators.md",
-            "roles/manager/chatgpt-packet.md",
             "roles/manager/chatgpt-chats.md",
             "roles/manager/chatgpt-task.md",
             "roles/manager/whole-project.md",
             "roles/orchestrator/codex-cloud-sessions.md",
-            "roles/orchestrator/multi-manager-dispatch.md",
             "shared/workstreams/codex-app.md",
             "shared/workstreams/codex-in-claude-cloud.md",
             "shared/workstreams/codex-in-claude-cloud/manager-brief.md",

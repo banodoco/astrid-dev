@@ -1,12 +1,12 @@
 ---
-description: Run ChatGPT web chats from the Codex app: a plan's task chats and reviews under a lane brief's packets option, and report-only research and review chats for scoping and sense checks.
+description: Run ChatGPT web chats from the Codex app: a plan's task chats and reviews under a lane brief's `chatgpt` option, and report-only research and review chats for scoping and sense checks.
 ---
 
 # run a plan's ChatGPT chats
 
 ## When to use
 
-For a report-only research or review chat, see [research and review chats](#research-and-review-chats). Everything else on this page applies when a lane brief's How it runs names the `packets` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](chatgpt-task.md), which its start message names.
+For a report-only research or review chat, see [research and review chats](#research-and-review-chats). Everything else on this page applies when a lane brief's How it runs names the `chatgpt` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](chatgpt-task.md), which its start message names.
 
 ## Outcome
 
@@ -31,14 +31,14 @@ The general [Manage role](../manager.md) still applies.
 | Who | Does |
 | --- | --- |
 | Owner | Pastes the manager's launch into a new Codex-app thread. Resumes a quiet manager. Answers when the account does not offer a mode. |
-| Orchestrator | Hands over the manager's launch ([start a session](../../shared/workstreams/start-session.md#procedure)). Says on the board when the plan's Starts-when is met. Answers what is above you. Does whatever the brief gives it. It opens no chats. |
-| Manager (you) | Opens one fresh chat per task and relays, resumes and replaces it. Runs the plan's reviews at the end, in ChatGPT Pro. Does whatever proof and merges the brief gives you. |
+| Orchestrator | Hands over the manager's launch ([start a session](../../shared/workstreams/start-session.md#procedure)). Says on the board when the plan's Starts-when is met. Answers what is above you. When you report a plan ready, runs its full proof, then sends fixes back as tasks, fixes a small one itself, or opens the plan's PR. Does whatever else the brief gives it. It opens no chats. |
+| Manager (you) | Opens one fresh chat per task and relays, resumes and replaces it. Merges each READY-PROOF task into the plan branch by [close a task](../../shared/workstreams/close-task.md) and ticks it. Runs the plan's reviews at the end, in ChatGPT Pro, then reports the plan ready. Does whatever else the brief gives you. |
 | Chat | Does one task by [chatgpt-task.md](chatgpt-task.md) and proves its card. |
 
 **The brief sets only its lane's values:**
 - which plans use this route;
 - the cap on chats at once;
-- who merges each task into the plan branch;
+- who merges each task into the plan branch, if not you;
 - any extra proof (for example, a whole-pack comparison for S-route tasks);
 - the check-in cadence, if not hourly.
 
@@ -95,7 +95,7 @@ Task: <task> in plans/<PP>-<slug>/tasks.md on main. Outcome: <one line>. May tou
 Adjacent edits: <the brief's rule, where it is stricter than chatgpt-task.md's Scope bullet; otherwise omit this line>.
 Repository: banodoco/<repo>. Base: <plan branch> at <sha>. Commit on task/<PP>/<task>, cut from that SHA, and push it. Open no pull request.
 First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/<repo>; if not, post BLOCKED.
-Focused tests: <the card's proof command>. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <selectors>` (space-separated pytest node ids or Vitest files), so hosted CI records them on your push, and cite that run id. The unit's prover runs them on the merged tree.
+Focused tests: <the card's proof command>. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <selectors>` (space-separated pytest node ids or Vitest files), so hosted CI records them on your push, and cite that run id. Your close-a-task step runs them on the merged tree.
 Board: <your manager's board URL> (post there, to: <manager name>). Follow-up messages from manager <manager name> on that board are part of this brief; follow them within this task's scope.
 Post STATUS once your branch is pushed. End by posting either:
 - READY-PROOF <repo> task/<PP>/<task> <sha> <tests run, with the run id> claims left: <none, or what these tests cannot show>; or
@@ -114,9 +114,9 @@ At each check-in (hourly, unless the brief sets another cadence), relay what cam
    - **Resume** a chat with no commit or STATUS for 3 hours ([codex-app.md](../../shared/workstreams/codex-app.md#resume-a-chatgpt-chat)).
    - **Replace** a broken chat: one that will not load after one reload, is silent 30 minutes after a resume, or is quiet for 6 hours. Wait until its branch has not moved for 30 minutes, and name the head in the replacement's first message.
    - Never two writers on one branch.
-3. **READY-PROOF.** Answer each within 45 minutes. Check its head, its `Proof:` trailer and its run id. Findings go back to that chat. Where the brief gives you the merge, merge by [close a task](../../shared/workstreams/close-task.md); otherwise post the READY-PROOF to whoever merges.
+3. **READY-PROOF.** Answer each within 45 minutes. Check its head, its `Proof:` trailer and its run id. Findings go back to that chat. Merge by [close a task](../../shared/workstreams/close-task.md), unless the brief names someone else; then post the READY-PROOF to them.
 4. **Relay, then confirm.** A message is delivered when it shows in the chat, or when the chat's next post answers it. Otherwise post it on your board with `to: <chat name>`, resume the chat, and mark it "unconfirmed" in STATUS.
-5. **Reviews, at the end.** When the plan's review rows are due, run them by the [review workstream](review.md). Each round is a fresh ChatGPT chat in Pro mode that wrote none of the plan's code. Kept findings become tasks for fresh chats.
+5. **Reviews, at the end.** When the plan's review rows are due, run them by the [review workstream](review.md). Each round is a fresh ChatGPT chat in Pro mode that wrote none of the plan's code. Kept findings become tasks for fresh chats. When every task is merged and the reviews are accepted, post `PLAN READY` on your own board: the plan branch head and the review verdicts. Your orchestrator then runs the plan's full proof.
 6. **Escalate** genuine technical, permission or dependency blockers. An environment block (no way to start, resume or push) is one BLOCKED naming the missing capability.
 7. **Post one hourly STATUS** on your own board, where your orchestrator reads it:
    - the `acted on:` and `cursor:` lines;
@@ -138,7 +138,7 @@ A research or review chat explores or judges; it writes no code. Open one when w
 - the reviewer for a [sense check](../../shared/workstreams/sense-check.md);
 - a cause's options in [Triage](../../shared/workstreams/triage.md).
 
-Whoever owns that work opens it, from the Codex app as in [codex-app.md](../../shared/workstreams/codex-app.md#open-and-name-a-chatgpt-chat). No lane brief or `packets` option is needed.
+Whoever owns that work opens it, from the Codex app as in [codex-app.md](../../shared/workstreams/codex-app.md#open-and-name-a-chatgpt-chat). No lane brief or `chatgpt` option is needed.
 
 - **The rules for every chat apply,** except the cap. Use the brief's cap if there is a brief; otherwise use the number the owner gives. Research runs in X Extra High, and a review runs in S Pro.
 - **The chat reads.** It changes no product code and no record except its one report.

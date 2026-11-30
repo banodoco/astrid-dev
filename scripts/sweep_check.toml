@@ -1,0 +1,19 @@
+[astrid-agent]
+runner = "pytest"
+boundary = ["tests/core/rendering/test_production_callers.py"]
+mapping = "python"
+[astrid-agent.env]
+PYTHONPATH = "{checkout}:{runtime}"
+ASTRID_CHECKOUT = "{checkout}"
+ASTRID_RUNTIME_CHECKOUT = "{runtime}"
+
+[astrid-app]
+runner = "vitest"
+boundary = []
+mapping = "typescript"
+typecheck = true
+
+[astrid-dev]
+runner = "astrid-dev"
+boundary = []
+mapping = "scripts"

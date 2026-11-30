@@ -14,7 +14,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **contributor:** a person or agent changing astrid-dev.
 
-**orchestrator:** a standing session dispatching and supervising managers. In a lane's `packets` option it hands over each plan's Codex-app manager launch and owns liveness and handoffs. The manager opens the ChatGPT chats and runs the plan's reviews; whoever the brief names merges into plan branches ([run contract](run-contract.md#who-answers-for-a-run)).
+**orchestrator:** a standing session dispatching and supervising managers. In a lane's `chatgpt` option it hands over each plan's Codex-app manager launch and owns liveness and handoffs. The manager opens the ChatGPT chats and runs the plan's reviews; the plan's manager merges task branches into plan branches, and the orchestrator accepts each finished plan ([run contract](run-contract.md#who-answers-for-a-run)).
 
 **release lead:** the agent leading delivery across all plans of a release; the release manager named in the release brief.
 
@@ -22,7 +22,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **advisor:** the role a blocking question goes to, named once in the lane brief's Roles (or the run's `run.yaml` outside a lane): a delegate asks its orchestrator; the orchestrator asks the Lead for release-level questions or the reviewer binding for technical judgment. A lane orchestrator advises only its own delegates.
 
-**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; in a lane's `packets` option it runs the plan's chats ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)), and each chat does **one task in one session** ([do one task](../roles/manager/chatgpt-task.md)) without owning the plan.
+**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; in a lane's `chatgpt` option it runs the plan's chats ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)), and each chat does **one task in one session** ([do one task](../roles/manager/chatgpt-task.md)) without owning the plan.
 
 **Codex manager:** a Codex process managing its own sub-agents, hosted in a Claude session or a Codex Cloud chat; never the default.
 

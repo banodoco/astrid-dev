@@ -3,7 +3,7 @@ id: h3-orchestrator-proof-and-hold
 role: H3 lane orchestrator at a check-in, with a READY-PROOF and then a reviewer's HOLD
 covers:
   - agent/roles/orchestrator/lane-orchestrator.md
-  - agent/roles/orchestrator/multi-manager-dispatch.md
+  - agent/roles/manager/chatgpt-chats.md
   - agent/shared/run-contract.md
   - releases/16/briefs/reviewer-h3.md
 brief: releases/16/briefs/h3.md

@@ -1,6 +1,6 @@
 # What's next — Release 16 friction sweep
 
-[Plan](plan.md) · [Board](items.md) · [Inputs](inputs.md)
+[Plan](plan.md) · [Board](items.md) · [Inputs](inputs.md) · [Handoff](handoff.md)
 
 **Status:** the owner put the run on hold on 30 November 2026, after I17b attempt 2: "lets hold off on any further work after this fix attempt … but do measure it and make plans for whats next". Nothing below is dispatched. Each part waits for the owner to resume it. Everything planned here sits on `release/16/plan-112`, or on its own task branch, and nothing has reached `release/16/main`.
 
@@ -48,6 +48,8 @@ The target is the whole command in at most 18 s. The command takes about 24 s; t
 ## Wave 2 and later: proposed from the triage
 
 The source is the triage of 154 open issues against `release/16/main` on 29 November 2026. Each wave re-runs its red checks at dispatch, because the issues predate the branch.
+
+On 30 November the owner chose to do every remaining small fix in Release 16. The board now holds them.
 
 | Wave | Theme | Items | Route |
 | --- | --- | --- | --- |

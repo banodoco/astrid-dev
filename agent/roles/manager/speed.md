@@ -24,7 +24,7 @@ Trace the action until the stages sum to its wall time, give every cost a verdic
 
 The board's last two rounds meet the budget, or the floor table shows what is left and the owner agrees to close. Every follow-up has a disposition.
 
-Speed specializes [live-loop](live-loop.md): it inherits its roles, strategist consultation, public-interface runs, stops and hygiene. It replaces the scenario set and round record with the meter and costs board, uses sweep waves for fixes, and adds the budget and in-scope exhaustion stops below. Follow [measurement](../../shared/workstreams/measurement.md) for setup and hygiene. The [run contract](../../shared/run-contract.md) governs delegation and test authority.
+Speed specializes [live-loop](live-loop.md): it inherits its roles, strategist consultation, public-interface runs, stops and hygiene. It replaces the scenario set and round record with the meter and costs board, uses sweep slots for fixes, and adds the budget and in-scope exhaustion stops below. Follow [measurement](../../shared/workstreams/measurement.md) for setup and hygiene. The [run contract](../../shared/run-contract.md) governs delegation and test authority.
 
 ## The board
 
@@ -43,8 +43,8 @@ Speed specializes [live-loop](live-loop.md): it inherits its roles, strategist c
 2. **Make the stages sum to the wall time.** A stretch with no span is the next thing to trace, not a rounding error. Split it until every second belongs to a named function at file:line.
 3. **Use helpers to map, the manager to judge.** Send one live tracer, the only worker allowed to use or restart the stack, and read-only mappers for each side of the action, all `N`. Time a suspect in isolation before you trust a map.
 4. **Give every cost a verdict** on the board. Fix the largest fix-now costs first.
-5. **Fix in a wave** using sweep's [attempt and escalation rules](sweep.md#escalate-dont-repeat), including its helper-negative check.
-6. **Verify together** by [sweep's wave rules](sweep.md#the-wave). Before claiming verification, turn every live-only defect into a minimal fixture and failing check under [Plan's rebuildable-proof rule](../../shared/workstreams/plan.md#write-the-task-list).
+5. **Fix in slots** using sweep's [attempt and escalation rules](sweep.md#escalate-dont-repeat), including its helper-negative check.
+6. **Verify** by [sweep's slot rules](sweep.md#the-slots). Before claiming verification, turn every live-only defect into a minimal fixture and failing check under [Plan's rebuildable-proof rule](../../shared/workstreams/plan.md#write-the-task-list).
 7. **Re-measure the meter** on the integrated branch, warm and cold, and record the round. Check that the output is unchanged: frames, audio and quality for media, or the same bytes where the action should produce them.
 
 ## The floor
