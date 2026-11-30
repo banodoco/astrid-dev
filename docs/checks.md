@@ -5,7 +5,7 @@
 - `run-start-structure always Validate new or edited outside-lane Run start declarations`
 - `unique-project-numbers always Require unique project numbers`
 - `release-documents always Validate release documents`
-- `release-carry always Validate release move records and the generated Carried sections`
+- `release-carry always Validate release move records and the generated Moved in and out sections`
 - `active-plans-in-releases always Require every active plan in an unpublished release brief`
 - `lane-briefs always Validate lane briefs: shape, plans, releases, active lanes and Run start pointers`
 - `strategy-consistency always Validate strategy structure and release kinds`
