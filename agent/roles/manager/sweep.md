@@ -36,7 +36,7 @@ Everything in [whole project](whole-project.md) still applies: progress, decisio
 
 ## Escalate, don't repeat
 
-Each attempt runs on its own branch and worktree, cut from the plan branch's current head.
+Each attempt runs on its own branch and worktree, cut from the plan branch's current head. Before the worker starts, give the new worktree the same untracked environment links as the others, such as `remotion/node_modules`. A worker that meets a missing dependency may stop without a change.
 - **If the attempt turns the check green,** it goes to verification.
 - **If it fails,** log it and discard its changes, unless it measurably moved the check. Partial progress toward a target counts as a move; keep it, and base the next attempt on it.
 - **The next attempt goes one band up:** `N` → `X` → `S`, then the run's high-judgment role ([run contract](../../shared/run-contract.md#routing-and-bindings)).
