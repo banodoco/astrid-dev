@@ -14,7 +14,7 @@ Every project's board is the astrid-dev issue titled `board: release 17 ...` or 
 
 | Lane | Session | Brief | State |
 |---|---|---|---|
-| workspaces (Plans 113, 114; board [`board: lane workspaces`](https://github.com/banodoco/astrid-dev/issues/2357)) | `session_011EzfW1Lc24EARJQsmbgNfo` | [briefs/workspaces.md](briefs/workspaces.md) | running, from the owner's go of 30 November |
+| workspaces (Plans 113, 114; board [`board: lane workspaces`](https://github.com/banodoco/astrid-dev/issues/2357)) | not yet recorded; the orchestrator records it in its brief at its first progress PR | [briefs/workspaces.md](briefs/workspaces.md) | running, from the owner's go of 30 November |
 
 The split was chosen by the owner on 30 November 2026: one lane, one orchestrator, a Codex manager on ChatGPT for each plan. Groupings not chosen: both plans as one project (split so each runs with its own manager), and running them outside a release (Plan 113 changes Otto, which the outside-release route does not cover). Each lane's launch is in its brief ([lane template](../../templates/release/lane.md#launch)).
 

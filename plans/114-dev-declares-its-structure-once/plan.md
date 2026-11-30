@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** The workspaces lane orchestrator, Claude session `session_011EzfW1Lc24EARJQsmbgNfo`, with Codex manager `r17-p114-manager` on ChatGPT (owner's go, 30 November 2026)
+**Owner:** The workspaces lane orchestrator (see its [brief](../../releases/17/briefs/workspaces.md)), with Codex manager `r17-p114-manager` on ChatGPT (owner's go, 30 November 2026)
 
 **Estimate:** About 9 engineering days (7–11): the workspace module and the scripts moving onto it, about 4; one check registry and the guard, about 1.5; the rename, about 2; adopting Otto's issue vocabulary, task reader and runner, about 1.5. Reviews are inside these figures.
 

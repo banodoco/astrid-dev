@@ -3,8 +3,8 @@
 **Lane:** workspaces
 **Releases:** 17
 **State:** running; started 30 November 2026. Ships as soon as ready, ahead of the rest of Release 17 (owner, 30 November).
-**Go:** given on 30 November 2026 by the owner in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo): "You're basically acting as the orchestrator… and then you're going to share me the two messages we should send… to spin them up". Covers Plans 113 and 114 to their completion, within Owner only below.
-**Orchestrator:** route S, Claude Code cloud session `session_011EzfW1Lc24EARJQsmbgNfo` (the planning session, at the owner's choice), mailbox `workspaces-orchestrator`
+**Go:** given on 30 November 2026 by the owner in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo): "You're basically acting as the orchestrator… and then you're going to share me the two messages we should send… to spin them up". Later the same day the owner asked for a separate orchestrator session: "can you share the instructions for the orchestrator as well, who's going to be orchestrating both of these?" Covers Plans 113 and 114 to their completion, within Owner only below.
+**Orchestrator:** route S, Claude, mailbox `workspaces-orchestrator`; a fresh session launched from [Launch](#launch), which records its session ID here in its first progress PR. The planning session `session_011EzfW1Lc24EARJQsmbgNfo` wrote this brief and opened the boards.
 **Reviewer:** each plan's manager starts one per review by the [review workstream](../../../agent/roles/manager/review.md): a fresh ChatGPT chat in Pro mode
 **Board:** [`board: lane workspaces`](https://github.com/banodoco/astrid-dev/issues/2357), the orchestrator's board, opened on 30 November. Each manager has its own: [`board: lane workspaces plan 113`](https://github.com/banodoco/astrid-dev/issues/2359) and [`board: lane workspaces plan 114`](https://github.com/banodoco/astrid-dev/issues/2360).
 
@@ -118,7 +118,7 @@ You are r17-p114-manager, the ChatGPT manager for Plan 114 in the workspaces lan
 
 ## Launch
 
-The owner chose this session as the orchestrator, so no orchestrator launch was sent. A replacement orchestrator is started with this line:
+The owner sends this one line to a new Claude session:
 
 ```text
 Follow the astrid-dev-orchestrator skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is releases/17/briefs/workspaces.md on banodoco/astrid-dev main. Created by session session_011EzfW1Lc24EARJQsmbgNfo, signing planning-session.
