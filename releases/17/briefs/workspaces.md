@@ -121,7 +121,7 @@ You are r17-p114-manager, the ChatGPT manager for Plan 114 in the workspaces lan
 The owner sends this one line to a new Claude session:
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is releases/17/briefs/workspaces.md on banodoco/astrid-dev main. Created by session session_011EzfW1Lc24EARJQsmbgNfo, signing planning-session.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/17/briefs/workspaces.md on banodoco/astrid-dev main. Created by session session_011EzfW1Lc24EARJQsmbgNfo, signing planning-session.
 ```
 
 ## Status
