@@ -21,8 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 QUIET_HOURS, STALE_HOURS = 2, 24
 ROW = re.compile(r"^\|[^|]*\|\s*`([^`<>]+)`\s*\|(.*)\|\s*$")
 SESSION = re.compile(r"session_[A-Za-z0-9]+")
-FROM = re.compile(r"^from:\s*(\S+)", re.M)
-FROM_SESSION = re.compile(r"^from_session:\s*(\S+)", re.M)
+FROM = re.compile(r"^from_session:\s*(\S+)", re.M)
 ANNOUNCE = re.compile(r"^session:\s*(session_[A-Za-z0-9]+)", re.M)
 
 
@@ -86,10 +85,7 @@ def parse_table(body: str) -> dict[str, str | None]:
 
 
 def parse_posts(items: list[dict]) -> dict[str, dict]:
-    """`from:` name -> {last: ISO time, session: newest self-announced id, else newest `from_session:`}.
-
-    The header block names the role in `from:` and the session doing it in `from_session:`
-    (agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox)."""
+    """from_session name -> {last: ISO time, session: newest self-announced id}."""
     seen: dict[str, dict] = {}
     for c in sorted(items, key=lambda c: c["created_at"]):
         body = c.get("body") or ""
@@ -97,11 +93,10 @@ def parse_posts(items: list[dict]) -> dict[str, dict]:
             rec = seen.setdefault(name, {"last": None, "session": None})
             rec["last"] = c["created_at"]
             ann = ANNOUNCE.findall(body)
-            sessions = FROM_SESSION.findall(body)
             if ann:
                 rec["session"] = ann[-1]
-            elif sessions:
-                rec["session"] = sessions[-1]
+            elif name.startswith("session_"):
+                rec["session"] = name
     return seen
 
 

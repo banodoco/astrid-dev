@@ -103,7 +103,7 @@ See [routing and bindings](../shared/run-contract.md#routing-and-bindings) in th
 
 ## The start message
 
-Every start, in a lane or outside one, follows the [start-session workstream](../shared/workstreams/start-session.md): its launch table is the one home for each start message, and its P1 to P5 prepare a plan run outside a lane. In a lane, the Lead writes the brief and each plan's pointer `Run start` line; you never write `Run start`. Add nothing to a start message that the plan should hold: put a missing rule in the plan or a skill by PR and point to it.
+Every start, in a lane or outside one, follows the [start-session workstream](../shared/workstreams/start-session.md): its launch table is the one home for each start message (a manager's names its skill: "Follow the astrid-dev-manager skill."), and its P1 to P5 prepare a plan run outside a lane. In a lane, the Lead writes the brief and each plan's pointer `Run start` line; you never write `Run start`. Add nothing to a start message that the plan should hold: put a missing rule in the plan or a skill by PR and point to it.
 
 **Don't add a second accountable agent.** Outside a lane, a separate plan manager answers for its run and you advise or supervise. In a lane, you answer for the run, and its managers and their ChatGPT chats are your bounded delegates, not other plan owners. The Release Lead owns release delivery, not a second copy of the plan run.
 

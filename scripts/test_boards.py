@@ -18,15 +18,15 @@ BODY = """| Role | Mailbox name | Who |
 BOARD = {"title": "board: release 15 plan 87", "number": 1776, "body": BODY}
 
 
-def comment(when, sender, session, extra=""):
-    return {"created_at": when, "body": f"run: r15\nfrom: {sender}\nfrom_session: {session}\nto: all\n\n{extra}"}
+def comment(when, sender, extra=""):
+    return {"created_at": when, "body": f"run: r15\nfrom: x\nfrom_session: {sender}\nto: all\n\n{extra}"}
 
 
 FIXTURE = json.loads(json.dumps([
-    comment("2026-11-24T11:30:00Z", "r15-p87-orchestrator", "orch-2", "session: session_ORCH2"),
-    comment("2026-11-24T08:00:00Z", "r15-p87-orchestrator", "orch-1"),
-    comment("2026-11-24T11:00:00Z", "r15-P87-02-1", "session_PKT9"),
-    comment("2026-11-24T05:00:00Z", "r15-P87-01-1", "pkt-1"),
+    comment("2026-11-24T11:30:00Z", "r15-p87-orchestrator", "session: session_ORCH2"),
+    comment("2026-11-24T08:00:00Z", "r15-p87-orchestrator"),
+    comment("2026-11-24T11:00:00Z", "session_PKT9"),
+    comment("2026-11-24T05:00:00Z", "r15-P87-01-1"),
 ]))
 
 
@@ -38,9 +38,7 @@ class BoardsTest(unittest.TestCase):
     def test_posts_keep_last_time_and_newest_announce(self):
         p = boards.parse_posts(FIXTURE)
         self.assertEqual(p["r15-p87-orchestrator"], {"last": "2026-11-24T11:30:00Z", "session": "session_ORCH2"})
-        self.assertEqual(p["r15-P87-02-1"]["session"], "session_PKT9")
-        self.assertEqual(p["r15-P87-01-1"]["session"], "pkt-1")
-        self.assertNotIn("orch-1", p)
+        self.assertEqual(p["session_PKT9"]["session"], "session_PKT9")
 
     def test_flags(self):
         rows = {r["name"]: r for r in boards.rows_for(BOARD, FIXTURE, NOW)}
