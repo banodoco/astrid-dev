@@ -4,7 +4,7 @@
 **Commit:** c9e3cfb7
 **Run by:** Release 17 Lead's X-route worker
 **Trigger:** The owner reported that check-in duties were scattered and scheduled prompts held session-specific state lost on a restart on another machine.
-**Cases:** check-in-restart; other cases covering changed role and run-contract documents and their downstream chains are also pending.
+**Cases:** check-in-restart
 
 ## Governing finding
 
