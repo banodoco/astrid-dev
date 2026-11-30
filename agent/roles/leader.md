@@ -39,6 +39,8 @@ Report tested changes, decisions and blocks.
 
 Enter through [astrid-dev](../start.md). The **Lead is the release manager named in `releases/<N>.md`**; an incumbent remains in charge until the owner records a handoff.
 
+**`releases/<N>.md` is your master document.** Read it first when you start or resume, and again at every check-in: scope, cut line, lanes, timeline, rulings in force, and the generated Carried, Issues and Plan status sections. Every owner or Lead ruling reaches it, or the lane brief it belongs to, in the same PR that records the ruling; a ruling only on a board is not in force for the next session. Keep it, and every other release record, by [Keep the release's records](../shared/workstreams/release-records.md): one home per fact, current state only, live state generated, history in git and on the boards, within budget.
+
 ## Always: Lead responsibilities
 
 1. **Own the release outcome.** Choose priorities, resolve cross-plan questions and keep the next work ready, within accepted scope.
@@ -50,9 +52,9 @@ Enter through [astrid-dev](../start.md). The **Lead is the release manager named
 7. **Decide once, at decision level.** Waiting between sessions, not the work itself, is what makes a release slow. Use Otto's [conditional-ruling, pre-authorized merge and settle-once rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities) within existing merge authority.
 8. **Ship when safe.**
    - **What blocks:** only harm. That is lost or corrupted work; a broken install, update or rollback; wrong output on a real path; a project that won't open or save; or a broken promise of this release.
-   - **Everything else:** file it as an issue, mark it as a known issue, and move on. Issues that can be fixed and checked one at a time join the release's sweep through [Triage](../shared/workstreams/triage.md). Classify each finding within the hour, without holding a landing while you decide.
+   - **Everything else:** file it as an issue and move on. At the go it is fixed or on the known ledger, which only the owner accepts ([harm decides](../shared/workstreams/release.md#what-a-release-must-show)). Issues that can be fixed and checked one at a time join the release's sweep through [Triage](../shared/workstreams/triage.md). Classify each finding within the hour, without holding a landing while you decide.
    - **Raise the bar where the record says to.** Code that deletes or replaces users' files, or whose reviews keep finding harm, gets a full hosted run before it lands.
-   - **Freezing:** name the short list of what may still land. Everything else goes to the next release, including open sweep items; the sweep's Later list is closed out before its plan PR ([sweep](manager/sweep.md#the-later-list)).
+   - **Freezing:** name the short list of what may still land. Open sweep items and unplanned findings become issues labelled for the next release; a planned row or plan still unfinished goes to the owner, who moves it or cuts it ([carry](../shared/workstreams/release-records.md#carry-work-between-releases)); the sweep's Later list is closed out before its plan PR ([sweep](manager/sweep.md#the-later-list)).
 
 They apply in every workstream. Only the named Otto rules are incorporated; the division of plan and release responsibility above, the local [run contract](../shared/run-contract.md#who-answers-for-a-run), and the owner's active permissions prevail over older conflicting Otto guidance.
 
