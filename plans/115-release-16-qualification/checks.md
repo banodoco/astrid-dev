@@ -80,6 +80,31 @@ A row closes only on evidence in `releases/16/evidence/qualification-<sha8>/` (f
 - **Qualifier scope and row 2e (owner, 30 Nov 2026):** see [inputs.md](inputs.md#owner-decisions), D1 and D2. Phase 1 is Thu 3 Dec from the freeze, timing-sensitive rows twice ([timeline](../../releases/16.md#timeline)).
 - **Qualifier rules:** it does not push to or merge into `release/16/main` or any plan branch, cancel any `release/*/main` run, publish or spend; its work commits on `task/16Q/<id>`. A plan-code failure goes to that lane's board (#2086 dependable, #2090 H3). It checks running CI first, one dispatch at a time, and compares whole runs from full job logs. Codex workers do its work ([workstream](../../agent/shared/workstreams/codex-in-claude-cloud.md)), never a Claude sub-agent. Reviews of its S-route harness code go to Codex Astra `xhigh`, then Opus, then BLOCKED to the Lead.
 
+## Dry run, Wed 2 Dec
+
+By 18:00Z report each row as `ready`, `failing (why)`, or `missing (what; plan waited on)`, with run id and tuple. These are diagnostic results, not Phase 1 evidence. As of 30 Nov ~21:30Z, lane landings below are not assumed from their scheduled slots ([Lead schedule](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7288239246)).
+
+**Tuple T:** then-current `release/16/main` heads of Agent, App, Runtime and VibeComfy, with full SHAs and launcher/pin inputs recorded. Before freeze, render the aligned interim manifest and artifacts in a scratch App checkout via Plan 31's [R16-31-6 rehearsal](../31-releases-from-astrid-dev/tasks.md); use the workstream's [candidate JSON and hashes](../../agent/shared/workstreams/release-qualification.md#install-and-update-harness), including Pinokio. The integrated manifest exists only at freeze. Each row below uses T; reference sides use the Release 15 heads above. Durations are unknown unless stated; reserve the windows in the timetable and record actuals.
+
+| Row | Command or workflow dispatch on T | Expected duration | Runner; landing or plan awaited |
+| --- | --- | --- | --- |
+| 1a | `gh workflow run ci.yml -R banodoco/astrid-agent --ref <AGENT_SHA>` and `gh workflow run lanes.yml -R banodoco/astrid-agent --ref <AGENT_SHA> -f launcher_ref=<PINOKIO_SHA>`; `python3 -I env/baseline-diff.py --baseline r15=<FULL_R15_LOGS> --candidate <FULL_T_LOGS> --strict --out <DIR>` ([tool](../../env/baseline-diff.py)) | unknown: read CI run durations | Hosted CI; Qualifier's Codex worker compares whole runs; reference ready. Plan-PR by-id gate is the Lead's. |
+| 1b | `gh workflow run test.yml -R banodoco/astrid-app --ref <APP_SHA>`, `gh workflow run lanes.yml -R banodoco/astrid-app --ref <APP_SHA>` and `gh workflow run e2e.yml -R banodoco/astrid-app --ref <APP_SHA>`; `python3 scripts/qualification/app_test_ids.py extract <LOG> > <CAND.tsv>` and `python3 scripts/qualification/app_test_ids.py diff <BASE.tsv> <CAND.tsv> --strict` ([extractor](../../scripts/qualification/README.md)); use Vitest JSON ids from next CI run; unknown: JSON comparison command, read #417 artifact and its extractor | unknown: read CI run durations | Hosted CI and Qualifier's Codex worker; App #417 landed. Release 15 has per-file counts, not passing-test ids ([reference](../../releases/16/evidence/reference-r15/)). |
+| 1c | Full Runtime CI at `<RUNTIME_SHA>`; `python3 -I env/baseline-diff.py --baseline r15=<FULL_R15_LOGS> --candidate <FULL_T_LOGS> --strict --out <DIR>` | unknown: read CI run durations | Hosted CI and Qualifier's Codex worker; reference ids landed [#2254](https://github.com/banodoco/astrid-dev/pull/2254). |
+| 1d | In each VibeComfy checkout: `PYTEST_ADDOPTS=-rA <astrid-dev>/env/vc-pytest.sh <FAST_PYTEST paths> <FAST_POLICY_TESTS selectors> > <LOG> 2>&1`; compare `python3 -I env/baseline-diff.py --baseline r15=<R15_LOG> --candidate <T_LOG> --strict --out <DIR>` ([ruling](#rulings)) | unknown: read fast-suite run duration | Qualifier's Codex worker; reference `55c39482`: 758 passed, 9 failed, 9 skipped, 9 failure ids. |
+| 2a | unknown: exact installed Linux Git journey and 94-B/F/H commands; read [Plans 93](../93-comfyui-desktop-and-existing-environments/tasks.md) and [94](../94-dependable-environment-setup-and-recovery/tasks.md) landed proof | unknown: read landed proof | Qualifier's Codex worker re-runs plan tools; Plans 93 CD-J and 94 not landed. At Agent `d3b94f28`, 12/13 selections passed, one inherited failure; installed legs remain. |
+| 2b | unknown: exact Linux provider and installed Stop/Quit commands; read [Plan 38](../38-one-process-identity/tasks.md) landed proof | unknown: read landed proof | Qualifier's Codex worker; Plan 38 not landed, at risk; slot Wed 06:00Z. |
+| 2c | unknown: exact LM-1 to LM-6 and LM-R installed commands; read [Plan 79](../79-local-media-any-size/tasks.md) landed proof | unknown: read landed proof | Qualifier's Codex worker; Plan 79 not landed, slot Wed 12:00Z; LM-6 and LM-R need frozen T Thu 08:00Z. |
+| 2d | unknown: exact CC-13a to CC-15, `engine_deps` and fresh NKD commands; read [Plan 66](../66-h3-composable-core/tasks.md) and [Plan 67](../67-h3-community-steering/tasks.md) landed proof | unknown: read landed proof | Qualifier's Codex worker; Plans 66 and 67 not landed; slots Tue 18:00Z, NKD Tue 12:00Z. |
+| 2e | `python3 <RUNPOD_CHECK_PY> census --go` (read-only; [D2](inputs.md#owner-decisions); unknown: landed path and approved credential/route setup; read QP-4 runbook) | unknown: read QP-4 runbook | Qualifier's Codex worker; no spend or pod started; if access or runbook missing, report missing. Paid generation waits for freeze. |
+| 3 | `gh workflow run journey.yml -R banodoco/astrid-agent --ref '<FETCHABLE_WORKFLOW_REF>' -f update_rollback_only=true -f served_release='<SERVED_RELEASE>' -f served_app_sha='<SERVED_APP_SHA>' -f candidate='<CANDIDATE_JSON>' -f old_launcher_ref='<OLD_LAUNCHER_SHA>' -f stopped_path_agent_ref='<STOPPED_PATH_AGENT_SHA>'` ([JSON and receipts](../../agent/shared/workstreams/release-qualification.md#install-and-update-harness)) | unknown: read hosted run duration (job cap 150 min) | Hosted CI, dispatched by Qualifier's Codex worker; harness landed at `4d9d06e9`, proved only on interim tuple. |
+| 4 | `gh workflow run row4-agent-writes-open.yml -R banodoco/astrid-agent --ref '<FETCHABLE_WORKFLOW_REF>' -f app_ref='<APP_SHA>' -f agent_ref='<AGENT_SHA>'` | unknown: read hosted run duration (job cap 30 min) | Hosted CI; [#710](https://github.com/banodoco/astrid-agent/pull/710) draft not landed, Lead's by-id gate; two #2284 cases deliberately red. Claim being cut to saved bytes opened by real App parser/loader, rejecting plain no-op and catching #1849 and #1776. |
+| 5 | [R16-31-6 commands](../31-releases-from-astrid-dev/tasks.md) in scratch worktrees, plus installed version/floor observation | unknown: read Plan 31 rehearsal | Plan 31's own lane; R16-31-1 and -3 to -6 not landed on release tuple; waits on Plan 31. |
+| T2a | `gh workflow run direct-journey.yml -R banodoco/astrid-app --ref <APP_SHA> -f agent_ref=<AGENT_SHA> -f runtime_ref=<RUNTIME_SHA>`; `gh workflow run journey.yml -R banodoco/astrid-agent --ref <AGENT_SHA> -f candidate='<CANDIDATE_JSON>' -f old_launcher_ref=<OLD_LAUNCHER_SHA> -f stopped_path_agent_ref=<STOPPED_PATH_AGENT_SHA>`; read `windows-journey.yml` ([Agent workflow](https://github.com/banodoco/astrid-agent/blob/release/16/main/.github/workflows/journey.yml), [App workflow](https://github.com/banodoco/astrid-app/blob/release/16/main/.github/workflows/direct-journey.yml)) | unknown: read workflow run durations | Hosted CI, Qualifier's Codex worker; App Direct Journey previously passed interim tuple; candidate runs pending. |
+| T2b | `SAVE_LOOP_CHROME=<ABS_CHROME> scripts/qualification/heavy_timeline.sh --app <APP_CHECKOUT> --ref <APP_SHA> --out <DIR> --runs 1`; render: unknown: exact driver, read Release 15 [saves and renders](../../releases/15/evidence/qualification-cc1d48f0/README.md) | unknown: read Release 15 measurements | Qualifier's Codex worker, quiet Linux, 35 GiB free; waits on usable render driver and fixture. |
+| T2c | unknown: CS-12 and conditional CS-14 commands; read [Plan 66](../66-h3-composable-core/tasks.md) landed proof | unknown: read landed proof | Plan 66's own lane; not landed; CS-14 only if it lands. |
+| T2d | unknown: exact timing drivers and warm GPU venue; read [measurement method](../../scripts/qualification/generate_runpod.md) and Release 15 saves | unknown: read measurement runs | Qualifier's Codex worker; no additional GPU spend authorized; report missing if no authorized venue. |
+
 ## Claims and support matrix
 
 Pending owner agreement, not proof. The [immutable SYN matrix](https://github.com/banodoco/astrid-dev/blob/4259785be40565ba940ecb076ca8c9889742d7cf/releases/16/evidence/scoping/SYN-01.md#7-exact-support-negative-and-preservation-matrix) supplies each exact row and witness. Each receipt records tuple, route, platform, version or driver, result and limits; PASS, FAIL, UNKNOWN or NOT RUN and justified NOT APPLICABLE stay distinct. P31's RL-R and the owner go join the retained-route evidence. Rows owned by P09, P10, P30, P90, P04 and P63 are Release 17 obligations (owner, 28 Nov 2026); the text is as written.
@@ -108,3 +133,43 @@ Every material negative and route cell maps to these tasks; proof is shared only
 ## Verdict
 
 No verdict yet. At the freeze the Qualifier runs Phase 1 and writes the one-page verdict against Release 15 here: each Tier 1 row's result, the named limits, and the Lead's recommendation. Acceptance is the owner's call.
+
+## Verdict skeleton
+
+Fill at Phase 1; empty cells are undecided, not passes. Rows 6 and 7 are judgement and owner go.
+
+| Row | State | Evidence id | Named limit |
+| --- | --- | --- | --- |
+| 1a |  | `releases/16/evidence/qualification-<sha8>/1a/` |  |
+| 1b |  | `releases/16/evidence/qualification-<sha8>/1b/` | App per-file comparison; candidate by id from next CI run; Release 15 passing-test ids unavailable |
+| 1c |  | `releases/16/evidence/qualification-<sha8>/1c/` |  |
+| 1d |  | `releases/16/evidence/qualification-<sha8>/1d/` |  |
+| 2a |  | `releases/16/evidence/qualification-<sha8>/2a/` |  |
+| 2b |  | `releases/16/evidence/qualification-<sha8>/2b/` |  |
+| 2c |  | `releases/16/evidence/qualification-<sha8>/2c/` |  |
+| 2d |  | `releases/16/evidence/qualification-<sha8>/2d/` |  |
+| 2e |  | `releases/16/evidence/qualification-<sha8>/2e/` | unknowns: credential/route, owner takeover time, console checks and frozen run result |
+| 3 |  | `releases/16/evidence/qualification-<sha8>/3/` |  |
+| 4 |  | `releases/16/evidence/qualification-<sha8>/4/` | claims left: Runtime-backed routes and any operations outside the final reviewed claim |
+| 5 |  | `releases/16/evidence/qualification-<sha8>/5/` |  |
+| 6 |  | `releases/16/evidence/qualification-<sha8>/6/` |  |
+| 7 |  | `releases/16/evidence/qualification-<sha8>/7/` |  |
+| T2a |  | `releases/16/evidence/qualification-<sha8>/T2a/` |  |
+| T2b |  | `releases/16/evidence/qualification-<sha8>/T2b/` |  |
+| T2c |  | `releases/16/evidence/qualification-<sha8>/T2c/` |  |
+| T2d |  | `releases/16/evidence/qualification-<sha8>/T2d/` |  |
+
+## Phase 1 timetable, Thu 3 Dec
+
+Planning windows, not measured runtimes: confirm the frozen full tuple and manifest at 08:00Z; missing landings, durations, inputs or venue become named limits, not passes. Run on that same frozen candidate throughout. The Lead sets the freeze; any change invalidates affected proof.
+
+| UTC | Work |
+| --- | --- |
+| 08:00–09:00 | Record frozen heads, manifest and artifact hashes; check active CI and slots; start rows 1a–1d and compare full runs as available. Start 2a–2d including Plan 79 LM-6 and LM-R when available. |
+| 09:00–12:00 | Row 3 run 1 in hosted CI slot A; in parallel T2a App Direct Journey run 1 in independently available hosted slot B. Dispatch one hosted workflow at a time after checking CI; once dispatched it may run alongside the other. Continue 1 and 2a–2d on independent local capacity. |
+| 12:00–15:00 | Row 3 run 2 in slot A; in parallel T2a App Direct Journey run 2 in slot B. Run Agent `journey.yml` twice in available hosted slots, respecting the same one-dispatch-at-a-time rule; read `windows-journey.yml`. Continue rows 4, 5 and T2b–T2d as slots permit. |
+| 15:00–16:00 | Row 2e: one attended frozen-candidate RunPod run, 60-minute deadline, RTX 4090, `--max-usd 1` plus $2 reserve; owner takeover time **unknown, obtain before starting**. Owner checks console before and after; read-only census before and after; release the pod immediately and record cost and receipts ([D2](inputs.md#owner-decisions)). |
+| 16:00–18:00 | Finish or record missing runs and receipts; inspect both executions of row 3 and both journeys; reconcile by-id failures, plan `claims left:` and 2e unknowns. Draft verdict against Release 15. |
+| 18:00–20:00 | Finish the one-page verdict with evidence ids, named limits and Lead recommendation; give it to the Lead Thursday evening. Owner acceptance and exact-SHA go remain open until given. |
+
+The slots are a proposed allocation, subject to free hosted capacity and actual durations. If both complete repetitions cannot fit, report what is missing; do not silently count one as two.

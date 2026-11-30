@@ -2,11 +2,11 @@
 
 **Lane:** hardening
 **Releases:** 17
-**State:** prepared; awaiting the owner's go
-**Go:** Pending
+**State:** prepared; the owner gave the go and holds the launch until they say it is time (owner, 30 Nov 2026); launch order green, host, hardening, a few hours apart
+**Go:** given 30 Nov 2026 by the owner in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "I'm happy to go with what you recommend"
 **Orchestrator:** route S; `hardening-orchestrator`; session not started
-**Reviewer:** each plan's manager starts one per review by the [review workstream](../../../agent/roles/manager/review.md); high-judgment route S
-**Board:** not opened yet (`board: lane hardening`)
+**Reviewer:** the orchestrator starts one per review by the [review workstream](../../../agent/roles/manager/review.md); high-judgment route S
+**Board:** [`board: lane hardening`](https://github.com/banodoco/astrid-dev/issues/2428)
 
 This is the orchestrator's master document and the home for this lane's current rulings.
 
@@ -19,7 +19,7 @@ Safe install, update and save journeys preserve lived-in state and refuse harm. 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
 | [90 workflow setup exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 17 | WS-2 now on this brief’s go; builds on published Release 15 Plan 56. | Plan `release/17/plan-90` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
-| [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | DS-1, DS-2, DS-3 and DS-4 start together on this brief's go, subject to the owner decisions below; DS-3/4 share one outcome fixture with one writer. DS-6 after DS-3; DS-5 after DS-1/2/3. Follow the [Save path ruling](../../17.md#rulings). | Plan `release/17/plan-63` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | DS-1, DS-2, DS-3 and DS-4 start together on this brief's go; DS-3/4 share one outcome fixture with one writer. DS-6 after DS-3; DS-5 after DS-1/2/3. Follow the [Save path ruling](../../17.md#rulings). | Plan `release/17/plan-63` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | Map CE-FINAL selectors now on this brief’s go; final verdict after retained Release 17 rows and the installed tuple. | Plan `release/17/plan-04` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [09 install and update confidence](../../../plans/09-install-and-update-confidence/plan.md) | 17 | IU-0/IU-1 now on this brief’s go; custody-dependent units after 38-06/38-07 merge to `release/16/main`. | Plan `release/17/plan-09` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [30 update everywhere](../../../plans/30-update-everywhere/plan.md) | 17 | UR-16a/b, UR-17 and eligible LA rows now on this brief’s go; custody-dependent units after 38-06/38-07 merge to `release/16/main`. | Plan `release/17/plan-30` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
@@ -33,21 +33,21 @@ Execution units are in [Plan 90](../../../plans/90-workflow-setup-exact-plan/tas
 
 ## How it runs
 
-**Option:** hosted. The lane holds save semantics, lived-in state, rollback and landing order. Hosted fits the existing cards and lets managers card the rest before dispatch.
+**Option:** hosted. Under the hosted option, the orchestrator manages each plan itself and runs one Codex worker per card, as described in [lane-orchestrators.md "How it runs"](../../../agent/roles/leader/lane-orchestrators.md). The lane holds save semantics, lived-in state, rollback and landing order. Hosted fits the existing cards; the orchestrator cards the rest before dispatch.
 
 - **Start.** Open the lane board and post STATUS after the owner's go; verify bases, joins and available shared capacity.
 - **Dispatch.** Follow the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings); first unit alone, then the lane procedure's parallelism pass (one writer per shared function; up to four per repository). Card missing work before dispatch.
-- **Proof.** Managers prove tasks on the merged tree; the orchestrator runs full plan proof on the appropriate hosted or owner-provided machine. Preserve all existing assertions.
-- **Reviews.** Managers run the review stops and final reviews named in each plan's queue, preserving any consumed rounds and reviewed candidate.
-- **Merges.** Managers merge tasks to plan branches; the orchestrator accepts finished plans and opens their PRs for the Lead. No Release 17 landing until its branch exists.
+- **Proof.** The orchestrator proves tasks on the merged tree and runs full plan proof on the appropriate hosted or owner-provided machine. Preserve all existing assertions.
+- **Reviews.** The orchestrator runs the review stops and final reviews named in each plan's queue, preserving any consumed rounds and reviewed candidate.
+- **Merges.** The orchestrator merges tasks to plan branches; the orchestrator accepts finished plans and opens their PRs for the Lead. No Release 17 landing until its branch exists.
 - **Check-ins.** Hourly STATUS on the lane board under the [run contract](../../../agent/shared/run-contract.md#coordination-boards-and-check-ins).
 
 ## Roles
 
 - **Orchestrator:** accountable for the lane; signs `hardening-orchestrator`.
-- **Managers:** one per plan; each owns its task queue, task merges and reviews and has `board: lane hardening plan <PP>`.
-- **Reviewer:** each manager starts an independent reviewer per review.
-- **Advisor:** managers ask the orchestrator; cross-lane and release calls go to the Lead.
+- **Managers:** the orchestrator holds the plan manager's duties for each plan, including its task queue, task merges and reviews.
+- **Reviewer:** the orchestrator starts an independent reviewer per review.
+- **Advisor:** the orchestrator takes cross-lane and release calls to the Lead.
 - **Owner:** see Owner only.
 
 ## Standing rulings
@@ -71,7 +71,7 @@ Execution units are in [Plan 90](../../../plans/90-workflow-setup-exact-plan/tas
 
 ## Owner only
 
-- One decision sheet, answered once: Plan 90 D1, D2 and D-SYN-3; Plan 63 D10 and the owner's read of Plan 63 and its Release 16 slice; Plan 09's Windows R0 choice for IU-7; Plan 38 D1 for 38-12. Work requiring each decision proceeds if the owner makes it. Real Windows, macOS, Linux and Pinokio machines belong to the owner.
+- Plan 09’s Windows R0 choice for IU-7; Plan 38 D1 for 38-12. Real Windows, macOS, Linux and Pinokio machines belong to the owner.
 - Scope or completion changes, spending, access, machines, credentials and publication. Bring release-level landing order and pins to the Lead.
 
 ## Launch

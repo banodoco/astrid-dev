@@ -2,11 +2,11 @@
 
 **Lane:** green
 **Releases:** 17
-**State:** prepared; awaiting the owner's go
-**Go:** Pending
+**State:** prepared; the owner gave the go and holds the launch until they say it is time (owner, 30 Nov 2026); launch order green, host, hardening, a few hours apart
+**Go:** given 30 Nov 2026 by the owner in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "I'm happy to go with what you recommend"
 **Orchestrator:** route X; `green-orchestrator`; session not started
-**Reviewer:** each plan's manager starts one per review by the [review workstream](../../../agent/roles/manager/review.md); high-judgment route S
-**Board:** not opened yet (`board: lane green`)
+**Reviewer:** the orchestrator starts one per review by the [review workstream](../../../agent/roles/manager/review.md); high-judgment route S
+**Board:** [`board: lane green`](https://github.com/banodoco/astrid-dev/issues/2426)
 
 This is the orchestrator's master document and the home for this lane's current rulings.
 
@@ -18,9 +18,9 @@ Runtime, App and Agent main are green by cause and stay green; recorded boundari
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [39 green mains](../../../plans/39-green-mains/plan.md) | 17 | GM-Q now, on the owner's D14 and D15: the Runtime's nine quarantine entries expire 1 Dec on served `main` and `release/15/main` (12 Dec on `release/16/main`), the App's four on 8 Dec; served-branch maintenance goes through the Release 16 Lead; reconcile the App ledger with Plan 79 LM-4 before changing it. GM-0 next, then GM-2 and GM-4 in parallel on the owner's go and CI room; GM-5 after GM-3/4. Merge forward the Release 16 Qualifier's App `test.yml` JSON reporter before writing another adapter. Re-base the cards to Release 17 first. | Plan `release/17/plan-39` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
-| [91 agent main green](../../../plans/91-agent-main-green/plan.md) | 17 | Resume draft astrid-agent#618 (AG-1) and independent repairs after its STOP (#1826) is lifted by the owner or its orchestrator and the Lead hands over its target; full Agent CI after Release 16 is published. | Agent continued branch: follow the [Continued branches ruling](../../17.md#rulings). |
-| [50 recorded boundaries](../../../plans/50-recorded-boundaries/plan.md) | 17 | Offline fixtures after the owner answers a refreshed D1 (its options still name Release 13). | Plan `release/17/plan-50` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [39 green mains](../../../plans/39-green-mains/plan.md) | 17 | GM-Q now under D14 and D15: the Runtime's nine quarantine entries expire 1 Dec on served `main` and `release/15/main` (12 Dec on `release/16/main`), the App's four on 8 Dec; served-branch maintenance goes through the Release 16 Lead; reconcile the App ledger with Plan 79 LM-4 before changing it. GM-0 next, then GM-2 and GM-4 in parallel on the owner's go and CI room; GM-5 after GM-3/4. Merge forward the Release 16 Qualifier's App `test.yml` JSON reporter before writing another adapter. Re-base the cards to Release 17 first. | Plan `release/17/plan-39` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [91 agent main green](../../../plans/91-agent-main-green/plan.md) | 17 | Resume draft astrid-agent#618 (AG-1) and independent repairs now that the owner has lifted its STOP (#1826); full Agent CI after Release 16 is published. | Agent continued branch: follow the [Continued branches ruling](../../17.md#rulings). |
+| [50 recorded boundaries](../../../plans/50-recorded-boundaries/plan.md) | 17 | Offline fixtures under the refreshed Release 17 D1. | Plan `release/17/plan-50` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 
 ## Queue
 
@@ -30,21 +30,21 @@ Execution units are in [Plan 39](../../../plans/39-green-mains/tasks.md), [Plan 
 
 ## How it runs
 
-**Option:** hosted. The orchestrator coordinates complete plans and routine dispatch; managers and reviewers hold the technical judgments. Hosted fits their existing bounded cards.
+**Option:** hosted. Under the hosted option, the orchestrator manages each plan itself and runs one Codex worker per card, as described in [lane-orchestrators.md "How it runs"](../../../agent/roles/leader/lane-orchestrators.md). The orchestrator coordinates complete plans and routine dispatch. Hosted fits the existing bounded cards.
 
 - **Start.** Open the lane board and post STATUS after the owner's go; verify bases, joins and available shared capacity.
 - **Dispatch.** Follow the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings); first unit alone, then the lane procedure's parallelism pass (one writer per shared function; up to four per repository). Card missing work before dispatch.
-- **Proof.** Managers prove tasks on the merged tree; the orchestrator runs full plan proof on the appropriate hosted or owner-provided machine. Preserve all existing assertions.
-- **Reviews.** Managers run the review stops and final reviews named in each plan's queue, preserving any consumed rounds and reviewed candidate.
-- **Merges.** Managers merge tasks to plan branches; the orchestrator accepts finished plans and opens their PRs for the Lead. No Release 17 landing until its branch exists.
+- **Proof.** The orchestrator proves tasks on the merged tree and runs full plan proof on the appropriate hosted or owner-provided machine. Preserve all existing assertions.
+- **Reviews.** The orchestrator runs the review stops and final reviews named in each plan's queue, preserving any consumed rounds and reviewed candidate.
+- **Merges.** The orchestrator merges tasks to plan branches; the orchestrator accepts finished plans and opens their PRs for the Lead. No Release 17 landing until its branch exists.
 - **Check-ins.** Hourly STATUS on the lane board under the [run contract](../../../agent/shared/run-contract.md#coordination-boards-and-check-ins).
 
 ## Roles
 
 - **Orchestrator:** accountable for the lane; signs `green-orchestrator`.
-- **Managers:** one per plan; each owns its task queue, task merges and reviews and has `board: lane green plan <PP>`.
-- **Reviewer:** each manager starts an independent reviewer per review.
-- **Advisor:** managers ask the orchestrator; cross-lane and release calls go to the Lead.
+- **Managers:** the orchestrator holds the plan manager's duties for each plan, including its task queue, task merges and reviews.
+- **Reviewer:** the orchestrator starts an independent reviewer per review.
+- **Advisor:** the orchestrator takes cross-lane and release calls to the Lead.
 - **Owner:** see Owner only.
 
 ## Standing rulings
@@ -67,7 +67,7 @@ Execution units are in [Plan 39](../../../plans/39-green-mains/tasks.md), [Plan 
 
 ## Owner only
 
-- Plan 39’s D14, D15 and other open decisions, including any assertion or quarantine decision reserved in its inputs; Plan 50 D1.
+- Plan 39’s other open decisions, including any assertion or quarantine decision reserved in its inputs.
 - Scope or completion changes, spending, access, machines, credentials and publication. Bring release-level landing order and pins to the Lead.
 
 ## Launch
