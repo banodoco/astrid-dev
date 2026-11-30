@@ -6,7 +6,7 @@
 **Go:** given 30 Nov 2026 by the owner in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "I'm happy to go with what you recommend"
 **Orchestrator:** route S; `hardening-orchestrator`; session not started
 **Reviewer:** the orchestrator starts one per review by the [review workstream](../../../agent/roles/manager/review.md); high-judgment route S
-**Board:** not opened yet (`board: lane hardening`)
+**Board:** [`board: lane hardening`](https://github.com/banodoco/astrid-dev/issues/2428)
 
 This is the orchestrator's master document and the home for this lane's current rulings.
 
