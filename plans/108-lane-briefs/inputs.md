@@ -7,9 +7,9 @@
 **Scope decision:** Accepted — On 28 Nov 2026 the owner asked for this to become an astrid-dev project in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG). The scope is to promote the existing lane brief to the single record one orchestrator runs from, have the Lead divide releases into lanes with the owner, and apply it first to the H3 programme.
 
 **Prior art:**
-- An inventory of all release folders found eight hand-written dispatch notes with the same ten fields (for example [releases/15/run.md](../../releases/15/run.md) and [releases/16/run.md](../../releases/16/run.md)).
+- An inventory of all release folders found eight hand-written dispatch notes with the same ten fields (for example [releases/15/run.md](../../releases/15/run.md) and [releases/16/run.md](../../releases/16.md)).
 - The existing lane concept and brief location are in [agent/roles/leader.md](../../agent/roles/leader.md) and [agent/shared/workstreams/release.md](../../agent/shared/workstreams/release.md).
-- There is no lane template in [templates/release/](../../templates/release/run.md).
+- There is no lane template in `templates/release/` (then holding only `run.md`).
 - Nothing in [scripts/checks.py](../../scripts/checks.py) reads run boards, briefs or packets.
 - Details and the eleven contradictions: [research/design.md](research/design.md).
 
