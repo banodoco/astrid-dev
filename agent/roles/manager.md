@@ -57,7 +57,7 @@ Own the engineering quality of **the assignment you were given**. Work from its 
 
 ## Workstreams
 
-Choose the specific operating pattern. Every workstream inherits the responsibilities above ([convention](../README.md)). **Whole project** is the default for an accountable plan manager; on a lane's ChatGPT route, the manager follows [run a plan's ChatGPT chats](manager/chatgpt-chats.md) and each chat [does one task](manager/chatgpt-task.md).
+Choose the specific operating pattern. Every workstream inherits the responsibilities above ([convention](../README.md)). **Whole project** is the default for an accountable plan manager; on a lane's ChatGPT route, the manager follows [run a plan's ChatGPT chats](manager/chatgpt-chats.md) and each chat [does one task](manager/chatgpt-task.md). To create a worker on any host, a ChatGPT chat included, follow [start a session](../shared/workstreams/start-session.md#procedure); its launch table names each host's start message.
 
 
 <!-- workstreams:start -->

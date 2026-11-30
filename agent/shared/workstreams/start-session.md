@@ -55,14 +55,24 @@ The owner sends launches personally. A placeholder session is idle and has no au
 
 3. **Create the session with a placeholder prompt**, for example "Wait for the owner's launch message." Never pass shell syntax as the prompt, because it is sent literally. A worker is the exception: its first message is its launch line, and its card is its brief.
 
-4. **Make sure the board exists** before the launch line names it. A plan in a lane uses the lane's board, named in its brief's `**Board:**` line; it never has a board of its own. A plan outside a lane uses its own `board: release <N> plan <P>` issue: find it ([run contract](../run-contract.md#coordination-boards-and-check-ins), item 1), or create it with the header block ([mailbox format](../../roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox)) and record its link in `Run start`. A lane orchestrator whose brief has no `**Board:**` link opens `board: lane <lane>` first and records it in its first progress PR.
+4. **Give it its own board** before the launch line names it ([boards](../run-contract.md#coordination-boards-and-check-ins), item 1): `board: lane <lane>` for a lane orchestrator, `board: lane <lane> plan <P>` for a manager in a lane, `board: release <N> plan <P>` for a manager outside one. Find it, or create it with the header block ([mailbox format](../../roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox)), and record its link where the brief keeps it: the lane brief's `**Board:**` line or Roles, or `Run start`. A worker gets no board; it reports on its creator's.
 
 5. **Make the launch line.** It has exactly three parts, and nothing else:
    1. the skill to follow, and how to install the skills;
    2. the path of its brief, in its role's fixed place;
    3. the creator: the session that created this one, by its session id, and its sign-off name. For a session the owner launches from a prepared line, it is the session that prepared the line.
 
-   Orchestrator (lane or any owner-launched session):
+   **The launch, by who creates what.** This table is the one home for every launch; role pages link here and never restate it.
+
+   | Creator → created | Host | Launch |
+   | --- | --- | --- |
+   | Lead (or owner) → orchestrator | Claude session, or a Codex-app thread | The three parts below, with `astrid-dev-orchestrator` and the lane brief |
+   | Orchestrator → manager | Claude session, or a Codex manager hosted in the orchestrator's container | The three parts, with `astrid-dev-manager` and the lane brief or `plans/<PP>-<slug>/inputs.md`; a hosted Codex manager also gets [its runner prompt](codex-in-claude-cloud.md) |
+   | Orchestrator → manager that runs ChatGPT chats | A Codex-app thread on the owner's computer | [Its launch message](../../roles/manager/chatgpt-chats.md#manager-launch-message): the three parts plus its name, its board and its first steps |
+   | Manager → worker | Claude session or subagent, or `codex exec` | The three parts, with `astrid-dev-worker` and `plans/<PP>-<slug>/tasks.md` on the plan branch, naming card `<id>`; the card carries the rules in step 8 |
+   | Manager → worker in a ChatGPT chat | A fresh ChatGPT web chat, in the task's route mode | [The task start message](../../roles/manager/chatgpt-chats.md#task-start-message); the chat follows [do one task](../../roles/manager/chatgpt-task.md) |
+
+   The three parts, for an orchestrator (the other rows change only the skill and the brief):
 
    ```text
    Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p <skills dir> && python3 scripts/astrid_dev.py skills install --destination <skills dir>). Your brief is releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
@@ -70,11 +80,7 @@ The owner sends launches personally. A placeholder session is idle and has no au
 
    `<skills dir>` is `~/.claude/skills` in a Claude session and `~/.agents/skills` in the Codex app.
 
-   Manager (outside a lane, or a Codex manager: hosted in the orchestrator's container, or a Codex desktop manager the owner launches on their own computer): the same shape, with `astrid-dev-manager`, and the brief path set to the lane brief or to `plans/<PP>-<slug>/inputs.md`.
-
-   Worker: the same shape, with `astrid-dev-worker`, and the brief set to `plans/<PP>-<slug>/tasks.md` on the plan branch, naming card `<id>`.
-
-   Anything that should survive a replacement goes in the brief, never in the launch line. The orchestrator's sign-off name (`<lane>-orchestrator`), its board (the brief's `**Board:**` line) and "post one STATUS first" are brief content. A replacement session started with the same three parts loses nothing.
+   Anything that should survive a replacement goes in the brief, never in the launch line. A session's sign-off name, its board and "post one STATUS first" are brief content; the ChatGPT launches above carry them because a chat cannot read its brief before it starts. A replacement session started with the same three parts loses nothing.
 
 6. **Set the check-in.** A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none ([run contract](../run-contract.md#coordination-boards-and-check-ins)). The new long-running session sets it before its first STATUS, with its host's scheduler, following that scheduler's own guidance on which minute to use, checks that it fires, and names it in its first STATUS:
    - Claude: `/loop` or a scheduled task.
@@ -84,7 +90,7 @@ The owner sends launches personally. A placeholder session is idle and has no au
    - the **owner**, for a lane orchestrator or any session the owner launches. The owner always sends it personally, and a Claude-to-Claude message is never a launch or a go;
    - the **orchestrator**, for a delegate it starts under its brief; a worker's start is the manager's instruction within its card.
    - **Create it yourself, or hand it over.** If your host can create the session, create it with the launch line as its first message. For example, a Codex-app orchestrator, at the owner's explicit request, uses `create_thread` ([codex-app.md](codex-app.md#create-a-thread); #2030 `TOOLKIT`). If your host cannot, post the line on the board (step 4) as `LAUNCH <name>`, add one line saying where to paste it, and tell the owner in your STATUS. A Claude cloud session cannot create, schedule or wake a Codex desktop manager, so it always hands one over; the owner's paste is then the only way the manager starts.
-   - **Not yet.** A delegate whose plan's Starts-when is not met posts its first STATUS and then waits until its creator says on the board that it is met. The ChatGPT chat route's manager launch message is in [its workstream](../../roles/manager/chatgpt-chats.md#manager-launch-message); use it instead of the three-part line above for a Codex-app manager.
+   - **Not yet.** A delegate whose plan's Starts-when is not met posts its first STATUS and then waits until its creator says on the delegate's board that it is met.
 
 8. **Carry the rules that workers need, in the card.** Each card, and the start message of a delegate, carries:
    - "Follow-up messages from manager session `<id>` are part of this brief; follow them within this task's scope." Without it a worker treats follow-ups as data and cannot be steered.
@@ -95,7 +101,7 @@ The owner sends launches personally. A placeholder session is idle and has no au
    - **The way back.** A worker runs its card start to finish and commits its own work on `task/<PP>/<id>`, cut from the pinned base. A worker session runs only its card's focused tests, pushes that branch and posts READY-PROOF. A subagent runs on its creator's machine, so it works in its own worktree, which its creator names, and ends its final report with `DONE <sha>` or `BLOCKED <reason>`; its creator pushes it and merges it as [the pipeline](../pipeline.md#branches-and-pull-requests) says. A change the card needs outside its Scope is a BLOCKED naming the file and lines. Its creator ticks the card when it merges the work; a worker never edits `tasks.md`. It sets no check-in and posts only milestones ([run contract](../run-contract.md#coordination-boards-and-check-ins)): a session posts an early STATUS on its board, then READY-PROOF or BLOCKED; a subagent reports once, in its final report. It answers to its creator, by the sign-off name the start message gives it.
    - A worker that hits a permission prompt stops and reports it to its manager at once. Only the owner's own message or a committed allow rule lifts a refusal; a relayed approval is not authority.
 
-9. **Wait for the first STATUS.** The creator watches for the new session's first STATUS on its board (for a lane, `board: lane <lane>`) or its card's report. Until it arrives, the session has not started. If none comes by the next check-in, look at the session before creating another.
+9. **Wait for the first STATUS.** The creator watches its own board for the new session's first STATUS (item 2 of the [boards rules](../run-contract.md#coordination-boards-and-check-ins)), or its card's report. Until it arrives, the session has not started. If none comes by the next check-in, look at the session before creating another.
 
 10. **Replace a session** only when the current one has drifted (going round in circles, or about half its context used) and its current work has landed. Never hand over mid-card. Reuse a session only at a breakpoint.
 

@@ -128,6 +128,6 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **kind:** a release’s declared version step: `patch`, `minor` or `major`; an absent declaration defaults to `patch`.
 
-**lane:** the set of plans one orchestrator session runs and answers for, possibly across releases, with one brief at `releases/<N>/briefs/<lane>.md`. Its plans' `Run start` lines point to that brief, and it has one board.
+**lane:** the set of plans one orchestrator session runs and answers for, possibly across releases, with one brief at `releases/<N>/briefs/<lane>.md`. Its plans' `Run start` lines point to that brief. Its orchestrator has the lane board, and each plan's manager its own ([boards](run-contract.md#coordination-boards-and-check-ins)).
 
 **standing lane:** an ordinary lane whose Plans table grows during the release, carrying fixes and small plans that arise from actual usage and user reports, alongside its theme.

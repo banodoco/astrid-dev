@@ -53,12 +53,12 @@ You act for the owner across projects and don't run tasks. Follow the [run contr
 | Asked for | Path |
 |---|---|
 | "Do this project", or an outcome with no plan yet | 1. Start a project |
-| "Run these plans through ChatGPT chats" | Hand over each plan's Codex-app manager launch ([start a session](../shared/workstreams/start-session.md#procedure)); the manager runs [its ChatGPT chats](manager/chatgpt-chats.md). Use this when the lane brief's How it runs names `packets` |
+| Create a manager for a plan, including one that runs ChatGPT chats | [Start a session](../shared/workstreams/start-session.md#procedure): its brief, its own board, its launch for its host, and its first STATUS. A ChatGPT manager's launch is [its workstream's](manager/chatgpt-chats.md#manager-launch-message) |
 | A blocked planner, manager or worker asks a question | 2. Advise |
 | The owner wants regular updates on a run | 3. Check in |
 | The project's completion PR merged, or the owner says stop | 4. Close |
 
-**Report and check in as the run contract's [coordination rules](../shared/run-contract.md#coordination-boards-and-check-ins) say.** **Between check-ins, stay idle** unless the active workstream calls for another action. Progress lives in each plan's `tasks.md`; the lane board's STATUS records handoffs, not a second task history.
+**Report and check in as the run contract's [coordination rules](../shared/run-contract.md#coordination-boards-and-check-ins) say.** **Between check-ins, stay idle** unless the active workstream calls for another action. Progress lives in each plan's `tasks.md`; board STATUS posts record handoffs, not a second task history.
 
 **A queue is yours to keep moving.** For an ordered queue (phases of a plan, or several projects):
 - **Prepare the next item before the current one ends:** its cards re-planned against what just landed, and its start message (outside a lane, its `Run start` line too).
