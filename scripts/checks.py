@@ -4,7 +4,7 @@ import re
 import sys
 import subprocess
 
-from otto.checks import Check, Context, _body
+from otto.checks import Check, Context, _body, _markdown_paths, _link_anchors as _otto_link_anchors
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -523,8 +523,7 @@ def _markdown_links(context):
     # Every Markdown file must be current. No grandfathered dead references.
     # Product evidence and old task cards must either have valid local links
     # or be removed/replaced by their authoritative project source.
-    mandatory += [p.relative_to(root) for p in root.rglob("*.md")
-                  if ".git" not in p.relative_to(root).parts and ".generated" not in p.relative_to(root).parts and not p.relative_to(root).is_relative_to(SKILLS_OUTPUT)]
+    mandatory += _markdown_paths(root, SKILLS_OUTPUT)
     for path in sorted(set(mandatory)):
         errors.extend(local_links(root, path))
 
@@ -532,30 +531,11 @@ def _markdown_links(context):
 
 
 def _link_anchors(context):
-    """A #fragment into an agent document, template or top-level doc must name a heading there."""
-    import posixpath
-    from check_docs import LINK, read
-    root, fence = context.root, r"(?ms)^\s*```.*?^\s*```[^\n]*$"
-
-    from otto.markdown import markdown_heading_anchors
-
+    """Use Otto's anchor engine with Dev's configured target domain."""
     target_roots = "|".join(re.escape(path) for path in (AGENT, *TEMPLATE_ROOTS))
     anchor_targets = rf"(?:{target_roots})/.+\.md|docs/[^/]+\.md"
-
-    def anchors(relative):
-        return {anchor for _, _, anchor in markdown_heading_anchors(read(root, relative))}
-
-    errors = []
-    for path in sorted(p.relative_to(root) for p in root.rglob("*.md") if ".git" not in p.relative_to(root).parts and ".generated" not in p.relative_to(root).parts and not p.relative_to(root).is_relative_to(SKILLS_OUTPUT)):
-        for hit in LINK.finditer(re.sub(fence, "", read(root, path))):
-            address, _, fragment = hit.group(1).strip().split(' "', 1)[0].strip("<>").partition("#")
-            if not fragment or re.match(r"^([a-z][\w+.-]*:|/)", address, re.I):
-                continue
-            target = posixpath.normpath((path.parent / (address or path.name)).as_posix())
-            if (re.fullmatch(anchor_targets, target) and (root / target).is_file()
-                    and fragment not in anchors(Path(target))):
-                errors.append(f"{path.as_posix()}: link to {target}#{fragment} matches no heading in that file; point the link at a heading that exists")
-    return errors
+    return _otto_link_anchors(context, anchor_targets, excluded=SKILLS_OUTPUT,
+                              markdown_only=True)
 
 
 def _public_vision(context):

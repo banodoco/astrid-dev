@@ -7,7 +7,7 @@ import hashlib
 import re
 import subprocess
 from pathlib import Path
-from urllib.parse import unquote
+from otto.checks import LINK, local_links as _otto_local_links
 
 from gap_relationships import parse_gap_relationships
 from otto import lifecycle
@@ -25,7 +25,6 @@ from records import (PROJECTS, RELEASES, GAPS, PROJECT_ID, PROJECT_COMPONENT, RE
 ROOT = get_workspace().root
 CATALOG = Path(f'{PROJECTS}/index.md')
 README = Path('README.md')
-LINK = re.compile(r'(?<!!)\[[^\]\n]+\]\(([^)\n]+)\)')
 
 
 def read(root: Path, path: Path) -> str:
@@ -33,20 +32,13 @@ def read(root: Path, path: Path) -> str:
 
 
 def local_links(root: Path, path: Path) -> list[str]:
-    """Check paths, not GitHub-generated anchor fragments or external URLs."""
+    """Apply Otto's link engine with Dev's frozen-history and source policy."""
     if path.parts[:2] == ('docs', 'ledger'):
         return []  # frozen entries cannot be repaired when a document they cite is retired
-    text = read(root, path)
-    text = re.sub(r'(?ms)^\s*```.*?^\s*```[^\n]*$', '', text)
-    missing = []
-    for hit in LINK.finditer(text):
-        target = hit.group(1).strip().split(' "', 1)[0].strip('<>')
-        if target.startswith(('#', '/', '//')) or re.match(r'^[a-z][\w+.-]*:', target, re.I):
-            continue
-        target = unquote(target.split('#', 1)[0].split('?', 1)[0])
-        if target and not (root / path.parent / target).exists():
-            missing.append(f'{path}: missing link target {target}')
-    return missing
+    try:
+        return _otto_local_links(root, path)
+    except FileNotFoundError:
+        return [f'{path}: missing Markdown source']
 
 
 def unnamed_active_owners(rows: list[list[str]]) -> list[str]:

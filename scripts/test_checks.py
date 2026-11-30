@@ -566,6 +566,18 @@ class CanonicalAgentGateTests(unittest.TestCase):
             problems = checks._workstream_structure(checks.Context(root))
             self.assertTrue(any("agent documents:" in issue for issue in problems), problems)
 
+    def test_missing_mandatory_sources_are_reported_without_hiding_live_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'plans').mkdir()
+            (root / 'vision').mkdir()
+            (root / 'releases').mkdir()
+            (root / 'README.md').write_text('[broken](missing.md)\n', encoding='utf-8')
+            errors = checks._markdown_links(checks.Context(root))
+            self.assertIn('plans/index.md: missing Markdown source', errors)
+            self.assertIn('vision/README.md: missing Markdown source', errors)
+            self.assertIn('README.md: missing link target missing.md', errors)
+
     def test_derived_skill_markdown_is_not_a_source_link(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "repo"
