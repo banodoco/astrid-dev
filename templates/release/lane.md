@@ -6,7 +6,7 @@
 **Go:** <Pending while prepared; otherwise the owner's go: date, the owner, and a link to where the owner gave it>
 **Orchestrator:** route <X or S>; session <session id, once started>
 **Reviewer:** each plan's manager starts one per review, by the [review workstream](../../agent/roles/manager/review.md); name the high-judgment route for this lane's tools
-**Board:** `board: lane <lane>`, linked once opened
+**Board:** `board: lane <lane>`, the orchestrator's board, linked once opened; each plan's manager has its own `board: lane <lane> plan <PP>`, linked in Roles
 
 This brief is the orchestrator's master document ([Keep your records](../../agent/shared/workstreams/records.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the <lane> lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
 
@@ -35,12 +35,12 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 - **Proof.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the accountable agent proves each task on the merged tree. <Only this lane's choices: where the proof runs (which machine or host).>
 - **Reviews.** As the [review workstream](../../agent/roles/manager/review.md) says: each plan's manager runs its reviews and farms out the findings; which cards need one is in the [run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries). <Only this lane's list: the review rows that gate a plan.>
 - **Merges.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the orchestrator merges tasks into plan branches, and opens each ready plan's PR into `release/<N>/main` for the Lead to merge. <Only this lane's choices: the order plans land in.>
-- **Check-ins.** As the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins) says: one STATUS per check-in on the lane board. <Only this lane's choices: the cadence, if not hourly, and any times.>
+- **Check-ins.** As the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins) says: one STATUS per check-in, on the board it names. <Only this lane's choices: the cadence, if not hourly, and any times.>
 
 ## Roles
 
 - **Orchestrator:** accountable for every plan in this lane ([who answers for a run](../../agent/shared/run-contract.md#who-answers-for-a-run)); signs its comments `<lane>-orchestrator`. <Only this lane's additions to what it may do without asking.>
-- **Manager or chat sessions:** as their role pages say ([manager](../../agent/roles/manager.md)). <Only this lane's differences.>
+- **Manager or chat sessions:** as their role pages say ([manager](../../agent/roles/manager.md)); each manager's board. <Only this lane's differences.>
 - **Reviewer:** started by each plan's manager, one per review ([review workstream](../../agent/roles/manager/review.md)).
 - **Advisor:** the chain in the [run contract](../../agent/shared/run-contract.md#who-answers-for-a-run). <Only this lane's differences.>
 - **Owner:** <see Owner only.>
@@ -69,10 +69,10 @@ This lane's decisions in force, current state only: when a ruling changes, rewri
 
 ## Launch
 
-The owner sends this one line to a new orchestrator session:
+The owner sends this one line to a new orchestrator session ([start a session](../../agent/shared/workstreams/start-session.md#procedure) is its one home):
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
 ```
 
 ## Status

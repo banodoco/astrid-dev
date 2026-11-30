@@ -60,7 +60,7 @@ They apply in every workstream. Only the named Otto rules are incorporated; the 
 
 ## Divide the release into lanes
 
-A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for, with one brief in `releases/<N>/briefs/`. **You propose the lanes and the owner chooses them.** Follow [Lanes, divided with the owner](leader/lane-orchestrators.md): propose two or three groupings with a recommendation, stop for the owner's choice, record the agreed split in the master page's Lanes table, and only then write briefs. The owner gives the go on each brief and sends each launch. Re-lane only with the owner, at a real change. The rules below are what a good grouping rests on.
+A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for, with one brief in `releases/<N>/briefs/`. **You propose the lanes and the owner chooses them.** Follow [Lanes, divided with the owner](leader/lane-orchestrators.md): propose two or three groupings with a recommendation, stop for the owner's choice, record the agreed split in the master page's Lanes table, and only then write briefs. The owner gives the go on each brief and sends each launch. To create an orchestrator, follow [start a session](../shared/workstreams/start-session.md#procedure): its brief, its own board and its launch. Re-lane only with the owner, at a real change. The rules below are what a good grouping rests on.
 
 **Same lane** when plans:
 - edit the same files, or one builds on another: the lane runs them in order and owns the merges between them;
@@ -72,7 +72,7 @@ A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for
 - needs a quiet machine: measure in a [separate session](../shared/workstreams/measurement.md);
 - would put a third manager on one machine at once.
 
-**Start a fresh session at a landing** once a lane's session has used about half its context; a long session loses its early decisions. Never hand over mid-plan.
+**Start a fresh session at a landing** once a lane's session has used about half its context; a long session loses its early decisions. Never hand over mid-plan ([start-session step 10](../shared/workstreams/start-session.md#procedure)).
 
 **Count lanes by the owner's attention.** Each is a conversation they follow and answer. Lanes share CI runners, so stagger their release-branch runs.
 

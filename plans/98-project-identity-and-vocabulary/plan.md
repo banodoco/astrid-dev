@@ -1,6 +1,6 @@
 # Optional Dev rename: plans to projects
 
-> **Cancelled on 30 November 2026: absorbed into [Plan 113](../113-cloneable-workspace-template/plan.md).** The owner chose the rename (this plan's D2) and asked for it to be done inside Plan 113, whose audits found that Dev's paths are not yet configuration after Plan 95: its scripts hardcode them. Plan 113 makes Dev read its paths from `otto.toml` first, then renames `plans/` to `projects/` using this plan's design (same identities, true history, a rollback rehearsal). The file inside each project stays `plan.md`, the plan within a project, so the pack file names and Otto are unchanged. Everything below is kept as history; dispatch nothing from it.
+> **Cancelled on 30 November 2026: absorbed into [Plan 114](../114-dev-declares-its-structure-once/plan.md).** The owner chose the rename (this plan's D2) and asked for it to be done there (first inside Plan 113, whose astrid-dev half became Plan 114 the same day). The audits found that Dev's paths are not yet configuration after Plan 95: its scripts hardcode them. Plan 114 makes Dev read its paths from `otto.toml` first, then renames `plans/` to `projects/` using this plan's design (same identities, true history, a rollback rehearsal). The file inside each project stays `plan.md`, the plan within a project, so the pack file names and Otto are unchanged. Everything below is kept as history; dispatch nothing from it.
 
 **Project:** Optional Dev rename: plans to projects
 

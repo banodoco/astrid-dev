@@ -26,9 +26,9 @@ Every row of `releases/<N>/qualification.md` is closed by evidence and the Lead 
 
 ## Who
 
-One **Qualifier** session per release reports to the release [Lead](../../roles/leader.md). It has its own board, `board: release <N> qualification`, and rolling ChatGPT queue ([rolling queue](../../roles/leader/lane-orchestrators.md#rolling-queue)). Its host (where it runs, and the workstream that sets it up) is named in the release's `qualification.md` and in its launch message, so a session started anywhere else knows at once. Its launch message is a short pointer to this page and the release's `qualification.md`; [check-ins](../run-contract.md#coordination-boards-and-check-ins) follow the run contract. It reports; acceptance is the Lead's recommendation and the owner's call.
+One **Qualifier** session per release reports to the release [Lead](../../roles/leader.md). It has its own board, `board: release <N> qualification`, and rolling ChatGPT queue ([rolling queue](../../roles/leader/lane-orchestrators.md#rolling-queue)). Its host (where it runs, and the workstream that sets it up) is named in the release's `qualification.md` and in its launch message, so a session started anywhere else knows at once. The Lead creates it by [start a session](start-session.md#procedure) (its row in the launch table): its brief is the release's `qualification.md`, and its board is opened before the launch names it. [Check-ins](../run-contract.md#coordination-boards-and-check-ins) follow the run contract: its STATUS goes on its own board, where the Lead reads it. It reports; acceptance is the Lead's recommendation and the owner's call.
 
-**What it reads and where it writes.** At each check-in it lists the open and merged pull requests into `release/<N>/main` itself; GitHub is the record of what is landing, so nobody relays it. A plan PR opening is its cue to write that plan's row. It reports to the Lead on the Lead's board (one line per landing: pass, fail, or the new failure ids), and sends a failure in a plan's code to that plan's lane board, or to its manager's board outside a lane. The Lead answers on the qualification board.
+**What it reads and where it writes.** At each check-in it lists the open and merged pull requests into `release/<N>/main` itself; GitHub is the record of what is landing, so nobody relays it. A plan PR opening is its cue to write that plan's row. It reports to the Lead on the Lead's board (one line per landing: pass, fail, or the new failure ids), and sends a failure in a plan's code to that plan's manager's board (a lane that keeps one board for all its plans names it in its brief). The Lead answers on the qualification board.
 
 **Who decides what** (one table, for every level: decide what is yours and record it; send up only what is above you):
 
@@ -115,7 +115,7 @@ The [PR's hosted evidence](https://github.com/banodoco/astrid-agent/pull/708) us
 
 ## Autonomy
 
-The Qualifier orders its own backlog, cuts its own packets, and takes free CI slots, landing gates first. It escalates only landing into the release branch, a failure it judges harmful, freeze risk, and disagreement with a plan's numbers (post both numbers). It never fixes plan code; findings go to the owning plan's board.
+The Qualifier orders its own backlog, cuts its own packets, and takes free CI slots, landing gates first. It escalates only landing into the release branch, a failure it judges harmful, freeze risk, and disagreement with a plan's numbers (post both numbers). It never fixes plan code; findings go to the owning plan's manager's board.
 
 ## Lessons from Release 15
 

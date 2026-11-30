@@ -53,11 +53,11 @@ Own the engineering quality of **the assignment you were given**. Work from its 
 6. **Decisions must survive the session.** Record consequential rulings in the existing plan record (whole project) or the task's READY-PROOF (a ChatGPT chat); never treat another agent's advice as authority.
 7. **Progress has one home: the plan's `tasks.md`, your master document.** Each Progress cell is current state plus ids (done, next, the run, post or PR), at most 600 characters, and the plan's decisions in force are current state ([Keep your records](../shared/workstreams/records.md)). One agent opens a plan's `tasks.md` progress PRs: in a lane, whoever the lane brief names; outside a lane, the whole-project manager. A ChatGPT chat submits its branch and evidence and never edits `tasks.md`.
 8. **Test what people actually use.** Follow [Otto's early real-entry-point rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer) where the accepted task requires it.
-9. **Independent review is not optional when required.** Read any worker's diff yourself. Run the plan's reviews by the [review workstream](manager/review.md); a ChatGPT chat leaves them to its plan's manager, who runs them in ChatGPT Pro on the ChatGPT route.
+9. **Independent review is not optional when required.** Read any worker's diff yourself. Run the plan's reviews by the [review workstream](manager/review.md); a ChatGPT chat leaves them to its plan's manager, who runs them in ChatGPT Pro under the `packets` option.
 
 ## Workstreams
 
-Choose the specific operating pattern. Every workstream inherits the responsibilities above ([convention](../README.md)). **Whole project** is the default for an accountable plan manager; on a lane's ChatGPT route, the manager follows [run a plan's ChatGPT chats](manager/chatgpt-chats.md) and each chat [does one task](manager/chatgpt-task.md).
+Choose the specific operating pattern. Every workstream inherits the responsibilities above ([convention](../README.md)). **Whole project** is the default for an accountable plan manager; in a lane's `packets` option, the manager follows [run a plan's ChatGPT chats](manager/chatgpt-chats.md) and each chat [does one task](manager/chatgpt-task.md). To create a worker on any host, a ChatGPT chat included, follow [start a session](../shared/workstreams/start-session.md#procedure); its launch table names each host's start message.
 
 
 <!-- workstreams:start -->

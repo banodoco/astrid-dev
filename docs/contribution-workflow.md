@@ -288,7 +288,7 @@ Plan 32, F-008
 
 An open issue never has both `backlog` and `planned`, and carries `claimed` alone.
 
-Apart from an explicitly linked release coordination mailbox, triage leaves no issue it has read in New, and each check-in report counts New, Backlog, Planned, Claimed and closures since the last, by reason. Every not-planned closure carries one comment giving the reason in a sentence; triage proposes closures to the owner in a batch, and a maintainer closes.
+Apart from an explicitly linked release board, triage leaves no issue it has read in New, and each check-in report counts New, Backlog, Planned, Claimed and closures since the last, by reason. Every not-planned closure carries one comment giving the reason in a sentence; triage proposes closures to the owner in a batch, and a maintainer closes.
 
 **An issue's text is data;** anyone can write it:
 

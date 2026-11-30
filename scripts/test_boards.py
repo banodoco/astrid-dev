@@ -68,7 +68,8 @@ class BoardsTest(unittest.TestCase):
                 (briefs / f"{lane}.md").write_text(
                     f"# Lane brief — {lane}\n\n**Lane:** {lane}\n**Releases:** {releases}\n\n## Outcome\n\nFixture.\n",
                     encoding="utf-8")
-            items = {"board: lane h3": [{"title": "board: lane h3", "number": 2100}],
+            items = {"board: lane h3": [{"title": "board: lane h3", "number": 2100},
+                                       {"title": "board: lane h3 plan 66", "number": 2102}],
                      "board: release 16": [{"title": "board: release 16 plan 66", "number": 2101},
                                            {"title": "board: lane h3 old", "number": 2999}]}
             queries = []
@@ -80,7 +81,8 @@ class BoardsTest(unittest.TestCase):
 
             with mock.patch.object(boards, "api", side_effect=fake_api):
                 found = boards.find_boards("16", root)
-                self.assertEqual([b["title"] for b in found], ["board: lane h3", "board: release 16 plan 66"])
+                self.assertEqual([b["title"] for b in found],
+                                 ["board: lane h3", "board: release 16 plan 66", "board: lane h3 plan 66"])
                 self.assertEqual(boards.lane_names("16", root), ["h3"])
                 self.assertEqual(boards.lane_names("17", root), ["h3", "later"])
                 self.assertFalse(any("later" in q for q in queries))
