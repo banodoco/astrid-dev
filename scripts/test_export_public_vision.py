@@ -1,5 +1,7 @@
 """Focused checks for a public-page projection with no duplicated editorial copy."""
+import os
 import re
+from unittest.mock import patch
 import shutil
 import tempfile
 import unittest
@@ -14,6 +16,14 @@ FIXTURE_FILES = Path(__file__).parent / "fixtures" / "vision"
 
 
 class PublicVisionProjectionTests(unittest.TestCase):
+
+    def test_fork_export_uses_selected_repository_identity(self):
+        with patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "fork/workspace"}):
+            page = build(self.fixture_root, SHA)
+        self.assertEqual(page["source"]["repository"], "fork/workspace")
+        for entry in page["gaps"] + page["projects"]:
+            self.assertTrue(entry["githubUrl"].startswith(f"https://github.com/fork/workspace/blob/{SHA}/"))
+
 
     def test_gap_filename_and_heading_validation_keeps_export_behavior(self):
         # Work on a private copy: other projection tests share the class fixture.

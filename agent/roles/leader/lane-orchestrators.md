@@ -24,14 +24,14 @@ Propose, record, brief, start, then the check-ins below. Nothing moves to the ne
 
 Each lane's plans merged by the Lead into `release/<N>/main` in landing order, their completion PRs opened, the lane's State `done`, and its session retired or given its next plan.
 
-The [Lead responsibilities](../leader.md) continue to apply. The plan level (tasks, plan-branch merges, proofs) is always the orchestrator's to answer for, and its brief names who does each; each plan's reviews are its manager's ([review workstream](../manager/review.md)). The release level (the lane split with the owner, landing order, qualification, publication, cross-lane pins, and merging each lane's ready plan PR into `release/<N>/main`) is always the Lead's.
+The [Lead responsibilities](../leader.md) continue to apply. The plan level is always the orchestrator's to answer for: its managers merge task branches and run the plan's reviews, and it runs each finished plan's full proof (its brief may name someone else for any of these); each plan's reviews are its manager's ([review workstream](../manager/review.md)). The release level (the lane split with the owner, landing order, qualification, publication, cross-lane pins, and merging each lane's ready plan PR into `release/<N>/main`) is always the Lead's.
 
 ## 1. Propose two or three groupings
 
 Post the proposal on the Lead board (`board: release <N> lead`) and tell the owner. Offer two or three genuinely different groupings, not one grouping with variants: at least one option puts some plan in a different lane, not only merges or splits lanes. For each:
 
 - **Which plans go together and in what order**, and which run alone and why (use the [lane rules](../leader.md#divide-the-release-into-lanes));
-- **How each lane runs**, `hosted` or `packets` ([how it runs](#how-it-runs)), and the **orchestrator's route** (X or S);
+- **How each lane runs**, `hosted` or `chatgpt` ([how it runs](#how-it-runs)), and the **orchestrator's route** (X or S);
 - **The cut line:** what never slips and what moves out first if the release is at risk;
 - **Cross-lane coordination:** shared files, fixtures, machines, CI and pins, and how their merges are ordered;
 - **The cost to the owner:** how many lanes they follow, and what each would ask of them.
@@ -40,7 +40,7 @@ Give every option all five, in the same table, so the owner compares like with l
 
 ## 2. Record the agreed split on the master page
 
-Write the chosen split into the release page's Lanes table (lane, plans in order, brief, board, orchestrator) and its Cut line, in one PR ([records](../../shared/workstreams/records.md)). Record the groupings not chosen, with the reason in one line each, so a fresh Lead does not reopen them. Only then write briefs.
+Write the chosen split into the release page's Lanes table (lane, plans in order, brief, board, orchestrator) and its Cut line, in one PR. Record the groupings not chosen, with the reason in one line each, so a fresh Lead does not reopen them. Only then write briefs.
 
 ## 3. Write each brief, and get the owner's go
 
@@ -59,9 +59,9 @@ Each brief names one option under its "How it runs". Judge by the work, not the 
 | Option | What it is | Choose it when |
 |---|---|---|
 | **hosted** | One Claude orchestrator in a cloud session manages each plan itself and runs a Codex worker per card by `codex exec` on the card's route (Luna, Terra, Sol or Astra), each wrapped in a subagent; Claude workers are the fallback. A Codex manager (a Codex process this session hosts in its container) only when the brief says so, with its reason. See the [lane procedure](../orchestrator/lane-orchestrator.md) and [Codex in Claude cloud](../../shared/workstreams/codex-in-claude-cloud.md) | The plan is carded and its cards are mostly Codex-sized, or the lane has no ChatGPT route |
-| **packets** | The ChatGPT chat route. The orchestrator hands over one Codex-app manager per plan, which the owner pastes on their computer. The manager opens one fresh ChatGPT chat per task in its route's mode and runs the plan's reviews in Pro. All of it is in [run a plan's ChatGPT chats](../manager/chatgpt-chats.md) | Work arrives as bounded one-contract units, or as a rolling queue of issues |
+| **chatgpt** | The ChatGPT chat route. The orchestrator hands over one Codex-app manager per plan, which the owner pastes on their computer. The manager opens one fresh ChatGPT chat per task in its route's mode and runs the plan's reviews in Pro. All of it is in [run a plan's ChatGPT chats](../manager/chatgpt-chats.md) | Work arrives as bounded one-contract units, or as a rolling queue of issues |
 
-A hosted orchestrator that also holds the manager role takes the **higher** of the orchestrator route ([leader.md](../leader.md#divide-the-release-into-lanes)) and the [manager route](../orchestrator.md#choose-the-managers-route). A Codex manager hosted in the container is the brief's stated choice, not a default; a Codex desktop manager runs only in a `packets` lane, from the owner's paste; [codex-in-claude-cloud.md](../../shared/workstreams/codex-in-claude-cloud.md) holds that statement.
+A hosted orchestrator that also holds the manager role takes the **higher** of the orchestrator route ([leader.md](../leader.md#divide-the-release-into-lanes)) and the [manager route](../orchestrator.md#choose-the-managers-route). A Codex manager hosted in the container is the brief's stated choice, not a default; a Codex desktop manager runs only in a `chatgpt` lane, from the owner's paste; [codex-in-claude-cloud.md](../../shared/workstreams/codex-in-claude-cloud.md) holds that statement.
 
 **Re-laning** happens only with the owner, at a real change: a plan that outgrew its lane, a lane stalled for a reason its brief cannot fix, a release brought forward. Propose it as in step 1, record it on the board, and update the briefs concerned before anything moves. Replacing a session on the same brief is not re-laning.
 
@@ -75,13 +75,13 @@ At each check-in, first run [release reconciliation](../../shared/workstreams/re
 
 **Gates.** Confirm a landing only after your own by-id comparison of its hosted unit run against the release baseline (a subagent fetches each job's full log and extracts `FAILED`/`ERROR` ids; record the comparison under `releases/<N>/evidence/`), with each new id either in a recorded moving group or ruled with evidence (base and head run locally, or the source unchanged). Two Agent CI runs may run in parallel; after a landing whose tree equals the gated head, cancel the push-triggered runs on the release branch.
 
-**Rulings** live by reach, as current state in the [ruling format](../../shared/workstreams/records.md#rulings): the release (its page's Rulings), one lane (its brief's Standing rulings), beyond the release (the skill that owns the rule), one task (a decision in `tasks.md`). Never in `Run start`. When a lane asks what it could have decided, add the rule once where it belongs.
+**Rulings** live by reach, as current state in the [ruling format](../../shared/run-contract.md#coordination-boards-and-check-ins): the release (its page's Rulings), one lane (its brief's Standing rulings), beyond the release (the skill that owns the rule), one task (a decision in `tasks.md`). Never in `Run start`. When a lane asks what it could have decided, add the rule once where it belongs.
 
 **Speed findings** go in [docs/speed.md](../../../docs/speed.md) through the lanes' evidence PRs.
 
 ## At each Lead check-in
 
-**Inputs:** the release page `releases/<N>.md` (your [master document](../../shared/workstreams/records.md)), your board and every lane board since your cursor (lanes write to you on your board; you write to a lane on its lane board, never only on yours), open PRs, `python3 scripts/boards.py health <N> --flags-since <when the flags line began>` (quiet sessions, unanswered asks, question load, missing `flags:` lines, S-route merges without an ACCEPT post, and rows depending on moved rows; its counts go into your STATUS, and every liveness or "none open" claim there comes from it, never from memory), `python3 scripts/release_branches.py check <N>`, and [release reconciliation](../../shared/workstreams/release.md#reconcile-plan-status).
+**Inputs:** the release page `releases/<N>.md` (your master document, [Lead](../leader.md)), your board and every lane board since your cursor (lanes write to you on your board; you write to a lane on its lane board, never only on yours), open PRs, `python3 scripts/boards.py health <N> --flags-since <when the flags line began>` (quiet sessions, unanswered asks, question load, missing `flags:` lines, merges of a review-stop card without an ACCEPT post, and rows depending on moved rows; its counts go into your STATUS, and every liveness or "none open" claim there comes from it, never from memory), `python3 scripts/release_branches.py check <N>`, and [release reconciliation](../../shared/workstreams/release.md#reconcile-plan-status).
 
 **Each plan PR into `release/<N>/main`:** compare its full CI by test id with the newest complete run on `release/<N>/main` and with the served release, using [`env/baseline-diff.py`](../../../env/README.md) on the jobs' `-rA` logs, never an ad hoc script. New red on a job the release supports blocks; inherited red never does. Merge on a clean delta and post MERGED with the counts and the `closed:` line.
 
@@ -95,7 +95,7 @@ At each check-in, first run [release reconciliation](../../shared/workstreams/re
 - **Rule conditionally.** When a gate needs one more result, rule it with its condition and its next step attached, for example "merge when this run shows no new ids; if one is harm-class, cut a task". That way nobody comes back to you.
 - **Keep managers up.** A ChatGPT chat runs for a window of about two hours, and a board comment can't wake it. Never stand one down while its plan may still need chats. When one goes quiet with work waiting, give the owner the exact text to paste to resume it.
 
-When a task has waited more than two hours on hosted jobs, read its run list: pull-request CI may run only part of a suite, so dispatch the full run it is waiting for. Every few hours, ask a high-judgment reviewer for a second opinion on bottlenecks, order and scope; bring what exceeds your authority to the owner.
+When a task has waited more than two hours on hosted jobs, read its run list: pull-request CI may run only part of a suite, so dispatch the full run it is waiting for. Every few hours, run a [sense check](../../shared/workstreams/sense-check.md) on bottlenecks, order and scope; bring what exceeds your authority to the owner.
 
 **Before merging:** find every pin change: each needs its own commit and the owner's approval or delegation. A pin names what ships. The VibeComfy that ships is the one the candidate Agent pins, and the Agent is the one the candidate App pins, never a branch head. One lane owns the App repin. It repins when qualification starts, and again only if an upstream moves. After a dependency's PR is squash-merged, re-point its pin to the squash commit. Give a gate at most two review rounds; round two only verifies round one's fixes. Then merge.
 
@@ -103,7 +103,7 @@ When a task has waited more than two hours on hosted jobs, read its run list: pu
 
 ## Rolling queue
 
-When the work is not known up front (a [release qualifier](../../shared/workstreams/release-qualification.md) finding failures as it goes), the queue grows as findings arrive and its manager polls it hourly. The finder cuts an **issue packet** from the [packet template](../../../templates/release/packet.md), with its Repro, only when all hold:
+When the work is not known up front (a [release qualifier](../../shared/workstreams/release-qualification.md) finding failures as it goes), the queue grows as findings arrive and its manager polls it hourly. The finder cuts an **issue card** from the [issue card template](../../../templates/release/issue-card.md), with its Repro, only when all hold:
 - a failing test or exact repro that a sandbox with no network can target;
 - a bounded fix of about 3 hours or less;
 - a cause no plan owns.

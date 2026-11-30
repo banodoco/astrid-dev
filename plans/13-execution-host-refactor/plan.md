@@ -4,13 +4,13 @@
 
 **Goal:** The oversized execution host is mapped, its behaviour is pinned by tests, it can no longer grow, and one measured move out of it shows what splitting it into modules will cost.
 
-**Status:** done
+**Status:** active
 
-**Owner:** Release 14 Lead (`session_011EzfW3Zy19ncNecpQnKb7D`), by [packet dispatch](../../releases/14/run.md)
+**Owner:** unassigned — the Release 17 Lead assigns it when Release 17 opens
 
-**Estimate:** 0
+**Estimate:** to be re-estimated when Release 17 opens, from the landed slice
 
-**Waiting on:** —
+**Waiting on:** Release 17 opening (owner, 30 Nov 2026: only a small part of this plan is done)
 
 **Vision role:** Foundational enabler — clarifies execution modules while preserving existing behavior.
 
@@ -66,7 +66,9 @@ The guard rejects growth in the execution package, the characterisation tests pa
 - [tasks.md](tasks.md): draft work outline and focused proof requirements.
 - [inputs.md](inputs.md): historical evidence, source identity fields, and constraints.
 
-## Completion reconciliation — 26 November 2026
+## Partial landing — 26 November 2026
+
+The owner ruled on 30 November 2026 that this was a partial landing, not completion. The slice below landed; the rest of the plan's outcome continues in [Release 17](../../releases/17.md), where its remaining rows are written before dispatch.
 
 The smaller agreed characterization, growth guard and extraction scope has landed. [Agent #511](https://github.com/banodoco/astrid-agent/pull/511) records the independent review repairs, 30 characterization cases, unchanged Ruff gate (2,008/2,008), measured reduction from 18,888 to 18,446 lines, and the owner's landing approval with the CI caveat. Its merge `9811dc3870f4dd1f98793cb4409cad5e9c6b62e0` is an ancestor of published Agent `dc45d97c6bc2734cbfb9b2a25b43cb40ed5757e5` (GitHub compare verified 26 November). All 16 task rows are recorded complete. The later header saying the Release 15 tasks had not started and were moved to Release 16 was stale against this landing; preserve the historical decisions but do not rerun the completed extraction. The remaining modular decomposition belongs to [Plan 83](../83-execution-host-in-modules/plan.md). Exact plan-head full CI was cancelled; completion relies on the accepted scoped proof and subsequent integrated Release 15 gate, not a claim of all-green CI. Reconcile any later draft release allocation with the Lead; this record does not allocate or publish a release.
 

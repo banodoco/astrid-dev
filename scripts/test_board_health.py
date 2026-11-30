@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 import board_health as bh
 
@@ -90,16 +91,50 @@ class RecordsTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_included_plans_uses_renamed_release_link_root(self):
+        import release_carry
+        from test_workspace import DECLARATION, PATHS
+        from workspace import get_workspace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = PATHS | {"projects": "catalog/work", "releases": "catalog/editions"}
+            declaration = DECLARATION.replace('projects = "plans"', 'projects = "catalog/work"')
+            declaration = declaration.replace('releases = "releases"', 'releases = "catalog/editions"')
+            (root / "otto.toml").write_text(declaration, encoding="utf-8")
+            for path in paths.values():
+                (root / path).mkdir(parents=True, exist_ok=True)
+            tasks = root / paths["projects"] / "38-x" / "tasks.md"
+            decoy = root / paths["projects"] / "99-decoy" / "tasks.md"
+            for path in (tasks, decoy):
+                path.parent.mkdir(parents=True)
+                path.write_text("fixture", encoding="utf-8")
+            text = ("## Included plans\n\n"
+                    "- [Plan 38](../work/38-x/plan.md) — x\n"
+                    "- [Plan 38](../work/38-x/plan.md) — duplicate\n"
+                    "- [Plan 99](../plans/99-decoy/plan.md) — old root\n")
+            (root / paths["releases"] / "16.md").write_text(text, encoding="utf-8")
+            settings = get_workspace(root)
+            with patch.object(bh, "get_workspace", return_value=settings), \
+                    patch.object(release_carry, "get_workspace", return_value=settings):
+                self.assertEqual(release_carry.plan_folders(text), ["38-x"])
+                self.assertEqual(bh.included_plans(root, "16"), [tasks])
+                self.assertEqual(release_carry.plan_folders("[Plan 38](../work/38-x/plan.md)"), ["38-x"])
+
     def test_moved_dependency_direct_and_through_another_row(self):
         found = bh.moved_dependency(ctx([], self.root))
         self.assertEqual(sorted(f.subject for f in found), ["38-x 38-07", "38-x 38-RS"])
         self.assertIn("via 38-RS", next(f.detail for f in found if f.subject.endswith("38-07")))
 
-    def test_merged_without_accept_only_for_s_routes(self):
-        posts = [c(1, 50, "ACCEPT — 38-RS reviewed"), c(5, 45, "MERGED 38-02 on plan-38"),
-                 c(2, 40, "MERGED 38-RS on plan-38"), c(3, 30, "MERGED 38-01 on plan-38"), c(4, 20, "MERGED 38-07 on plan-38")]
+    def test_merged_without_accept_only_for_review_stops(self):
+        # A unit's route never calls for a review: only a review stop (38-RS) needs an ACCEPT post.
+        posts = [c(5, 45, "MERGED 38-02 on plan-38"), c(3, 30, "MERGED 38-01 on plan-38"), c(4, 20, "MERGED 38-07 on plan-38")]
+        self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
+        posts = [c(2, 40, "MERGED 38-RS on plan-38")]
         found = bh.merged_without_accept(ctx(posts, self.root))
-        self.assertEqual([f.subject for f in found], ["38-02", "38-01"])
+        self.assertEqual([f.subject for f in found], ["38-RS"])
+        posts = [c(1, 50, "ACCEPT — 38-RS reviewed"), c(2, 40, "MERGED 38-RS on plan-38")]
+        self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
 
 
 if __name__ == "__main__":

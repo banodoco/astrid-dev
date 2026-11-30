@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import subprocess
 from pathlib import Path
@@ -155,7 +156,8 @@ def task_repositories(task, cell, aliases, full_ids):
     qualified = {name.casefold() for name in REPOSITORY_ID.findall(code_labels)} & full_ids
     prose = REPOSITORY_ID.sub('', code_labels)
     explicit = {repo for name, repo in aliases.items() if re.search(rf'(?<![\w/-]){re.escape(name)}(?![\w/-])', prose, re.I)}
-    explicit.update(identity.rsplit('/', 1)[1] for identity in qualified)
+    explicit.update(aliases.get(identity.rsplit('/', 1)[1], identity.rsplit('/', 1)[1])
+                    for identity in qualified)
     if explicit:
         return explicit, qualified
     title = CODE.sub('', task)
@@ -226,14 +228,17 @@ def challenge_status(inputs):
     return summary, None
 
 
-def release_membership(text, release, number, folder):
-    brief = records.release_brief(text, strict=False)
+def release_membership(text, release, number, folder, *, root=None):
+    brief = records.release_brief(text, strict=False, root=root)
     members = [plan for plan in brief['plans'] if int(plan['number']) == int(number)]
     # Detect a target membership even when its row has malformed Markdown.
     headings = records.matching_sections(text, r'^## Included plans[ \t]*$')
     included = '\n'.join(records.section_after_match(text, heading, boundary=r'^## ') for heading in headings)
-    project_dir = get_workspace().relative_path("projects").as_posix()
-    references_plan = re.search(rf'\bPlan\s+0*{number}\b|{re.escape(project_dir)}/0*{number}-[^/)\s]+/plan\.md', included, re.I)
+    settings = get_workspace()
+    project_dir = settings.relative_path("projects").as_posix()
+    link_dir = posixpath.relpath(project_dir, settings.relative_path("releases").as_posix())
+    roots = "|".join(re.escape(path) for path in {project_dir, link_dir})
+    references_plan = re.search(rf'\bPlan\s+0*{number}\b|(?:{roots})/0*{number}-[^/)\s]+/plan\.md', included, re.I)
     if not members and not references_plan:
         return None, False
     header = re.split(r'^## ', text, maxsplit=1, flags=re.M)[0]
@@ -272,13 +277,13 @@ def release_placements(root, probe, main_sha, live_verified, number, folder, blo
                 blockers.append(f'{name}: release record on main could not be checked')
             else:
                 merged_text = recorded.stdout
-                merged_state, merged_ambiguous = release_membership(merged_text, path.stem, number, folder)
+                merged_state, merged_ambiguous = release_membership(merged_text, path.stem, number, folder, root=root)
         try:
             current_text = path.read_text() if name in files else None
         except (OSError, UnicodeError):
             blockers.append(f'{name}: working-tree release record could not be read')
             current_text = None
-        current_state, current_ambiguous = release_membership(current_text, path.stem, number, folder) if current_text is not None else (None, False)
+        current_state, current_ambiguous = release_membership(current_text, path.stem, number, folder, root=root) if current_text is not None else (None, False)
         if merged_ambiguous or current_ambiguous:
             blockers.append(f'{name}: release placement or plan identity is ambiguous')
         if (merged_state or merged_ambiguous) and current_text != merged_text:
@@ -399,6 +404,12 @@ def run(root: Path, number: int, *, probe=None):
         if challenge.casefold().startswith('reviewed'):
             warnings.append('Challenge free-text review provenance and reviewed version need human verification')
 
+    planning_name = planning_repository.rsplit('/', 1)[1] if planning_repository else 'astrid-dev'
+
+    def repository_key(identity):
+        basename = identity.rsplit('/', 1)[-1]
+        return 'astrid-dev' if basename == planning_name else basename
+
     identities = records.section(inputs, 'Source identities', missing='none') or ''
     sources, remote_identities = {}, {}
     for line in identities.splitlines():
@@ -411,7 +422,7 @@ def run(root: Path, number: int, *, probe=None):
         sha = re.fullmatch(r'`?([0-9a-f]{40})`?', cells[1])
         if name and sha:
             identity = name[1].strip('`').casefold()
-            repo = identity.rsplit('/', 1)[-1]
+            repo = repository_key(identity)
             sources.setdefault(repo, set()).add((identity, name[2].strip('`'), sha[1]))
             if '/' in identity:
                 remote_identities.setdefault(repo, set()).add(identity)
@@ -419,7 +430,7 @@ def run(root: Path, number: int, *, probe=None):
         warnings.append('Source identities missing or unparseable; scope history not checked')
     for identity in GITHUB_REFERENCE.findall(inputs + '\n' + plan):
         identity = identity.casefold()
-        remote_identities.setdefault(identity.rsplit('/', 1)[1], set()).add(identity)
+        remote_identities.setdefault(repository_key(identity), set()).add(identity)
     dev_identity = github_identity(origin_url)
     if dev_identity:
         remote_identities.setdefault('astrid-dev', set()).add(dev_identity)
@@ -428,11 +439,12 @@ def run(root: Path, number: int, *, probe=None):
     route_fields = re.findall(r'^\*\*Run route:\*\*\s*([^\n]*)$', header, re.M)
     dev_only = route_fields == ['astrid-dev-only']
     aliases = REPOSITORY_ALIASES | {name: name for name in remote_identities.keys() | sources.keys()}
+    aliases[planning_name] = 'astrid-dev'
     cells, scope_errors = scope_cells(tasks)
     full_ids = set().union(*remote_identities.values())
     for _, cell in cells:
         full_ids.update(identity.casefold() for identity in SCOPE_REPOSITORY_ID.findall(cell)
-                        if identity.casefold().rsplit('/', 1)[1] in aliases.values())
+                        if repository_key(identity.casefold()) in aliases.values())
     variables = scope_variables(tasks)
     paths, unresolved, expansions = scope_paths(cells, full_ids, variables)
     blockers.extend('scope not checkable: ' + item for item in scope_errors)
@@ -441,7 +453,7 @@ def run(root: Path, number: int, *, probe=None):
         named, qualified = task_repositories(task, cell, aliases, full_ids)
         task_owners.setdefault(task, set()).update(named or ({'astrid-dev'} if dev_only else set()))
         for identity in qualified:
-            scoped_identities.setdefault(identity.rsplit('/', 1)[1], set()).add(identity)
+            scoped_identities.setdefault(repository_key(identity), set()).add(identity)
     variable_owners = {}
     for task, cell in cells:
         for variable in set(SCOPE_VARIABLE.findall(cell)) & variables.keys():
@@ -534,7 +546,10 @@ def run(root: Path, number: int, *, probe=None):
                 else:
                     info.append(f'{repo}: landing {landing} exists' + provisional)
             info.append(f'{repo}: plan branches are to be created; their absence is not a blocker')
-        source = {item for item in sources.get(repo, set()) if item[0] in {repo, identity}}
+        source_names = {repo, identity}
+        if repo == 'astrid-dev':
+            source_names.add(planning_name)
+        source = {item for item in sources.get(repo, set()) if item[0] in source_names}
         checkouts = [root] if repo == 'astrid-dev' else [p / repo for p in (root.parent, root.parent.parent) if (p / repo / '.git').exists()]
         if len(source) != 1 or not checkouts:
             warnings.append(f'{repo}: scope history not checked (source identity or attached checkout unavailable)')

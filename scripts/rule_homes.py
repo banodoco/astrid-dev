@@ -47,8 +47,29 @@ def layout_errors(root: Path) -> list[str]:
     return found
 
 
+# A route label (N, X, S) chooses model and effort only; reviews follow the plan's load-bearing parts
+# (owner, 30 November 2026). These phrases tie a review to a unit's route, which is how the rule drifted.
+ROUTE_REVIEW_PHRASES = ("an `S` card's own review", "every S-route unit", "S-route unit or review stop",
+                        "the card's route needs a review", "S-route merges")
+ROUTE_REVIEW_PATHS = ("agent", "templates", "releases/*/briefs")
+
+
+def route_review_errors(root: Path) -> list[str]:
+    found = []
+    for pattern in ROUTE_REVIEW_PATHS:
+        for base in sorted(root.glob(pattern)):
+            for path in sorted(p for p in base.rglob("*.md") if p.is_file()):
+                for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                    for phrase in ROUTE_REVIEW_PHRASES:
+                        if phrase.lower() in line.lower():
+                            found.append(f"{path.relative_to(root)}:{number}: ties a review to a route ('{phrase}'); "
+                                         f"reviews follow the plan's review stops, not a card's route "
+                                         f"(agent/shared/run-contract.md#review-and-promotion-boundaries)")
+    return found
+
+
 def errors(root: Path) -> list[str]:
-    found: list[str] = layout_errors(root)
+    found: list[str] = layout_errors(root) + route_review_errors(root)
     lane = root / LANE_TEMPLATE
     if lane.exists():
         lines = lane.read_text(encoding="utf-8").splitlines()

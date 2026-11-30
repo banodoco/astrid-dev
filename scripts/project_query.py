@@ -26,7 +26,7 @@ def load_projects(root: Path, *, briefs=None):
     settings = get_workspace()
     projects_path = settings.relative_path("projects")
     if briefs is None:
-        briefs = [release_brief(path.read_text(encoding="utf-8"))
+        briefs = [release_brief(path.read_text(encoding="utf-8"), root=root)
                   for path in sorted((root / settings.relative_path("releases")).glob("*.md"))
                   if re.fullmatch(settings.id_pattern("release"), path.stem)]
     membership = {}
@@ -123,6 +123,7 @@ def run(root, args):
         return 0
     print("| Plan | Project | Status | Owner | Target | Releases |")
     print("| --- | --- | --- | --- | --- | --- |")
+    project_dir = get_workspace().relative_path("projects").as_posix()
     for row in rows:
         target = row["target_milestone"] or "—"
         if row["target_source"] == "release":
@@ -130,6 +131,6 @@ def run(root, args):
         if row["late_allocation"]:
             target += " (review: later allocation)"
         releases = ", ".join(f"{r['number']} ({r['state']})" for r in row["releases"]) or "—"
-        print(f"| [{row['id']}](plans/{row['folder']}/plan.md) | {row['project']} | {row['status']} | {row['owner']} | {target} | {releases} |")
+        print(f"| [{row['id']}]({project_dir}/{row['folder']}/plan.md) | {row['project']} | {row['status']} | {row['owner']} | {target} | {releases} |")
     print(f"\n{len(rows)} projects")
     return 0

@@ -14,8 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from contribution_api import request
-from records import is_lane_brief, lane_brief
-from workspace import ROOT, get_workspace, repository_identity
+from records import is_lane_brief, lane_brief, source_repository
+from workspace import ROOT, get_workspace
 
 QUIET_HOURS, STALE_HOURS = 2, 24
 ROW = re.compile(r"^\|[^|]*\|\s*`([^`<>]+)`\s*\|(.*)\|\s*$")
@@ -24,8 +24,8 @@ FROM = re.compile(r"^from_session:\s*(\S+)", re.M)
 ANNOUNCE = re.compile(r"^session:\s*(session_[A-Za-z0-9]+)", re.M)
 
 
-def planning_repository() -> str:
-    identity = repository_identity()
+def planning_repository(root: Path | None = None) -> str:
+    identity = source_repository(root)
     if identity is None:
         raise ValueError("workspace repository identity unavailable; set ASTRID_DEV_REPOSITORY")
     return identity
@@ -57,25 +57,26 @@ def lane_names(release: str, root: Path = ROOT) -> list[str]:
     return sorted(set(names))
 
 
-def search_boards(title: str, pattern: re.Pattern) -> list[dict]:
-    q = urllib.parse.quote(f'repo:{planning_repository()} is:issue is:open in:title "{title}"', safe=":")
+def search_boards(title: str, pattern: re.Pattern, *, root: Path = ROOT) -> list[dict]:
+    q = urllib.parse.quote(f'repo:{planning_repository(root)} is:issue is:open in:title "{title}"', safe=":")
     found = api(f"/search/issues?q={q}&per_page=100")["items"]
     return [i for i in found if pattern.match(i["title"])]
 
 
 def find_boards(release: str, root: Path = ROOT) -> list[dict]:
     """Open release boards (`board: release <N> ...`) and, for each lane brief listing <N>, its `board: lane <lane>` and its managers' `board: lane <lane> plan <P>`."""
-    found = search_boards(f"board: release {release}", re.compile(rf"^board: release {re.escape(release)}( .+)?$"))
+    found = search_boards(f"board: release {release}", re.compile(rf"^board: release {re.escape(release)}( .+)?$"), root=root)
     for lane in lane_names(release, root):
-        found += search_boards(f"board: lane {lane}", re.compile(rf"^board: lane {re.escape(lane)}( plan \S+)?$"))
+        found += search_boards(f"board: lane {lane}", re.compile(rf"^board: lane {re.escape(lane)}( plan \S+)?$"), root=root)
     unique = {i["number"]: i for i in found}
     return sorted(unique.values(), key=lambda i: i["number"])
 
 
-def comments(number: int) -> list[dict]:
+def comments(number: int, *, root: Path = ROOT) -> list[dict]:
+    repository = planning_repository(root)
     out, page = [], 1
     while True:
-        chunk = api(f"/repos/{planning_repository()}/issues/{number}/comments?per_page=100&page={page}")
+        chunk = api(f"/repos/{repository}/issues/{number}/comments?per_page=100&page={page}")
         out += chunk
         if len(chunk) < 100:
             return out

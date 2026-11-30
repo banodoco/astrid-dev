@@ -11,14 +11,15 @@ from pathlib import Path
 import sys
 
 from contribution_api import request
-from workspace import get_workspace, repository_identity
-from records import ISSUE_START, ISSUE_END, ISSUE_HEADER, ISSUE_RULE, release_brief, release_issue_block
+from workspace import get_workspace
+from records import (ISSUE_START, ISSUE_END, ISSUE_HEADER, ISSUE_RULE,
+                     release_brief, release_issue_block, source_repository)
 
 TYPES = {"observation", "bug", "question", "idea"}
 
 
-def planning_repository() -> str:
-    identity = repository_identity()
+def planning_repository(root: Path | None = None) -> str:
+    identity = source_repository(root)
     if identity is None:
         raise ValueError("workspace repository identity unavailable; set ASTRID_DEV_REPOSITORY")
     return identity
@@ -62,15 +63,16 @@ def render(rows: list[dict], stamp: str, frozen: bool, *, repository=None) -> st
     return "\n".join(lines + [ISSUE_END])
 
 
-def refresh(text: str, number: int, *, freeze: bool = False, today: date | None = None, api=None) -> str:
+def refresh(text: str, number: int, *, freeze: bool = False, today: date | None = None,
+            api=None, root: Path | None = None) -> str:
     """Return a refreshed brief. `api` is the request-compatible injected transport."""
-    brief = release_brief(text)
+    brief = release_brief(text, root=root)
     if brief["number"] != str(number):
         raise ValueError("release number does not match brief")
-    block = release_issue_block(text)
+    block = release_issue_block(text, root=root)
     if block["frozen"]:
         raise ValueError("issue block is frozen")
-    repository = planning_repository()
+    repository = planning_repository(root)
     api = api or request
     routes = {f"plan:{p['number']}" for p in brief["plans"]} | {f"release:{number}"}
     old = {row["number"]: row for row in block["rows"]}
@@ -133,13 +135,14 @@ def main(argv=None) -> int:
         settings = get_workspace()
         if not re.fullmatch(settings.id_pattern("release"), str(args.number)):
             raise ValueError("invalid release number")
-        path = Path(__file__).resolve().parent.parent / settings.relative_path("releases") / f"{args.number}.md"
+        root = Path(__file__).resolve().parent.parent
+        path = root / settings.relative_path("releases") / f"{args.number}.md"
         before = path.read_text(encoding="utf-8")
-        after = refresh(before, args.number, freeze=args.freeze)
+        after = refresh(before, args.number, freeze=args.freeze, root=root)
         if after != before:
             write_atomic(path, after)
     except KeyError as exc:
-        print(f"release issues: set GH_TOKEN to a token that can read {planning_repository()} issues"
+        print(f"release issues: set GH_TOKEN to a token that can read {planning_repository(root)} issues"
               if exc.args == ("GH_TOKEN",) else f"release issues: {exc}", file=sys.stderr)
         return 1
     except (ValueError, OSError) as exc:

@@ -956,6 +956,22 @@ https://github.com/example/astrid-app/tree/main/src/a.ts
         assert 'BLOCKER: astrid-dev origin does not match the planning repository' in out
         assert 'https://github.com/donor/astrid-dev' not in remote.urls
         assert 'plan records match live origin/main' not in out
+    def test_prepare_uses_overridden_planning_identity_not_basename(self):
+        folder, _ = ready_plan(tmp_path, "`owned/workspace-dev` `scripts/a.py`")
+        (folder / "plan.md").write_text("**Status:** queued\n**Run route:** astrid-dev-only\n")
+        git(tmp_path, "remote", "set-url", "origin", "https://github.com/owned/workspace-dev.git")
+        git(tmp_path, "add", ".")
+        git(tmp_path, "commit", "-m", "dev-only scope")
+        git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+        remote = RecordingRemote(tmp_path)
+        remote.planning_repository = None
+        with patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "owned/workspace-dev"}):
+            self.assertEqual(run(tmp_path, 123, probe=remote), 0)
+        out = capsys.readouterr().out
+        self.assertIn("astrid-dev: reachable at owned/workspace-dev", out)
+        self.assertNotIn("route conflicts with product repository scopes", out)
+        self.assertIn("https://github.com/owned/workspace-dev.git", remote.urls)
+
     def test_defined_scope_alias_maps_to_history_in_the_named_repository(self):
         dev = tmp_path / 'dev'
         dev.mkdir()

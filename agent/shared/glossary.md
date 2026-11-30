@@ -14,15 +14,13 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **contributor:** a person or agent changing astrid-dev.
 
-**orchestrator:** a standing session dispatching and supervising managers. In a lane's `packets` option it hands over each plan's Codex-app manager launch and owns liveness and handoffs. The manager opens the ChatGPT chats and runs the plan's reviews; whoever the brief names merges into plan branches ([run contract](run-contract.md#who-answers-for-a-run)).
+**orchestrator:** a standing session dispatching and supervising managers. In a lane's `chatgpt` option it hands over each plan's Codex-app manager launch and owns liveness and handoffs. The manager opens the ChatGPT chats and runs the plan's reviews; the plan's manager merges task branches into plan branches, and the orchestrator accepts each finished plan ([run contract](run-contract.md#who-answers-for-a-run)).
 
-**release lead:** the agent leading delivery across all plans of a release; the release manager named in the release brief.
-
-**release manager:** the release lead named on the brief. It owns `release/<NN>/main` (health, landing order, branch records, tester builds, candidate and asking for the owner's go). Existing named release managers remain so until the owner records a handoff.
+**release lead:** the agent named by the owner to lead delivery across all plans of a release. It owns `release/<NN>/main` (health, landing order, branch records, tester builds, candidate and asking for the owner's go). An incumbent remains in charge until the owner records a handoff.
 
 **advisor:** the role a blocking question goes to, named once in the lane brief's Roles (or the run's `run.yaml` outside a lane): a delegate asks its orchestrator; the orchestrator asks the Lead for release-level questions or the reviewer binding for technical judgment. A lane orchestrator advises only its own delegates.
 
-**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; in a lane's `packets` option it runs the plan's chats ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)), and each chat does **one task in one session** ([do one task](../roles/manager/chatgpt-task.md)) without owning the plan.
+**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; in a lane's `chatgpt` option it runs the plan's chats ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)), and each chat does **one task in one session** ([do one task](../roles/manager/chatgpt-task.md)) without owning the plan.
 
 **Codex manager:** a Codex process managing its own sub-agents, hosted in a Claude session or a Codex Cloud chat; never the default.
 
@@ -36,7 +34,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **lead (task lead):** the agent doing an individual task itself, delegating helper work; distinct from the release lead.
 
-**reviewer:** a fresh high-judgment session, independent of the author, read-only, on an exact commit range, started by the plan's manager ([review](../roles/manager/review.md)).
+**reviewer:** a fresh high-judgment session, independent of the author, read-only, on an exact commit range, started by the plan's manager ([review](../roles/manager/review.md)) or, for a [sense check](workstreams/sense-check.md), by whoever owns the proposal.
 
 **project:** work with its own owner, priority and completion proof.
 
@@ -45,6 +43,12 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 **loop plan:** a plan whose end state is known but whose tasks come from each round's live measurement; its `tasks.md` has a few setup cards and one standing loop card, run by the [live-loop workstream](../roles/manager/live-loop.md).
 
 **sweep plan:** a plan whose items are known fixes, each with a check that fails first, run a few at a time from one `items.md` board by the [sweep workstream](../roles/manager/sweep.md); [Triage](workstreams/triage.md) builds it.
+
+**speed plan:** a loop plan for something too slow: one timed action (the meter) against a budget, traced each round until every second has a named home, with each cost fixed here, routed to its owner or recorded as necessary, from one `costs.md` board run by the [speed workstream](../roles/manager/speed.md).
+
+**qualification plan:** a plan of the `qualification` template, opened by the Lead with each release: its `checks.md` board holds the release's bar, its previous-release reference, one checklist row per check (re-run, new or N/A, with a state), the claims and the verdict, and its manager is the release's Qualifier, running the [release qualification workstream](workstreams/release-qualification.md).
+
+**follow-up:** a finding a running plan does not fix itself; the [follow-up workstream](workstreams/follow-up.md) routes it to an existing project, an issue, a new project, or work done now with the owner's agreement.
 
 **cause note:** an `idea` issue naming one deeper cause behind several issues ([Triage](workstreams/triage.md) step 4).
 
@@ -74,7 +78,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **candidate:** the exact versions a claim is about. A release's **integrated candidate** is the frozen head of its release branch in each repository; nothing is composed or selected from other branches.
 
-**round:** [Otto's definition of round](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence). In Dev, a round is one review of a head SHA at a review row (`RS<n>`, `R`, or an `S` card's own review).
+**round:** [Otto's definition of round](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence). In Dev, a round is one review of a head SHA at a review row (`RS<n>` or `R`).
 
 **review stop:** [Otto's definition of review stop](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/glossary.md#runs-and-evidence).
 

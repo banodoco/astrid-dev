@@ -8,7 +8,7 @@
 **Reviewer:** each plan's manager starts one per review, by the [review workstream](../../agent/roles/manager/review.md); name the high-judgment route for this lane's tools
 **Board:** `board: lane <lane>`, the orchestrator's board, linked once opened; each plan's manager has its own `board: lane <lane> plan <PP>`, linked in Roles
 
-This brief is the orchestrator's master document ([Keep your records](../../agent/shared/workstreams/records.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the <lane> lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
+This brief is the orchestrator's master document ([orchestrator](../../agent/roles/orchestrator.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the <lane> lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
 
 ## Outcome
 
@@ -26,15 +26,15 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 ## How it runs
 
-**Option:** <hosted or packets>
+**Option:** <hosted or chatgpt>
 
-`hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec`, or a Codex manager it hosts when this brief says so. `packets`: one Codex-app manager per plan runs [its ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md); this brief names only its values (the chat cap, who merges, any extra proof). Fallbacks are the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)'s, item 8.
+`hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec`, or a Codex manager it hosts when this brief says so. `chatgpt`: one Codex-app manager per plan runs [its ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md); this brief names only its values (the chat cap, who merges, any extra proof). Fallbacks are the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)'s, item 8.
 
 - **Start.** As the [start-session workstream](../../agent/shared/workstreams/start-session.md#procedure) says: open the lane board first, then post one STATUS. <Only this lane's own startup checks, each posted as one STATUS line: passed or failed.>
-- **Dispatch.** As [run a plan's ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md) says for `packets`, or the [lane procedure](../../agent/roles/orchestrator/lane-orchestrator.md) for `hosted`, with routes and modes from the [run contract](../../agent/shared/run-contract.md#routing-and-bindings). <Only this lane's choices: the in-flight cap, and whether the first unit runs alone.>
-- **Proof.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the accountable agent proves each task on the merged tree. <Only this lane's choices: where the proof runs (which machine or host).>
-- **Reviews.** As the [review workstream](../../agent/roles/manager/review.md) says: each plan's manager runs its reviews and farms out the findings; which cards need one is in the [run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries). <Only this lane's list: the review rows that gate a plan.>
-- **Merges.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the orchestrator merges tasks into plan branches, and opens each ready plan's PR into `release/<N>/main` for the Lead to merge. <Only this lane's choices: the order plans land in.>
+- **Dispatch.** As [run a plan's ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md) says for `chatgpt`, or the [lane procedure](../../agent/roles/orchestrator/lane-orchestrator.md) for `hosted`, with routes and modes from the [run contract](../../agent/shared/run-contract.md#routing-and-bindings). <Only this lane's choices: the in-flight cap, and whether the first unit runs alone.>
+- **Proof.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager proves each task on the merged tree, and the accountable agent runs the plan's full proof when the plan is ready. <Only this lane's choices: where the proof runs (which machine or host).>
+- **Reviews.** As the [review workstream](../../agent/roles/manager/review.md) says: each plan's manager runs its reviews and farms out the findings; which cards need one is set by the plan, never by route ([run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries)). <Only this lane's list: the review rows that gate a plan.>
+- **Merges.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager merges tasks into plan branches; the orchestrator accepts each finished plan and opens its PR into `release/<N>/main` for the Lead to merge. <Only this lane's choices: the order plans land in.>
 - **Check-ins.** As the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins) says: one STATUS per check-in, on the board it names. <Only this lane's choices: the cadence, if not hourly, and any times.>
 
 ## Roles

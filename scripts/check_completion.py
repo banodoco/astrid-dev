@@ -9,11 +9,16 @@ from project_contract import plan_gap_ids, project_number
 from records import PLAN_CELL, PLACEHOLDERS_COMPLETION
 from otto.git import git_result, git_show
 from otto.markdown import field_match, is_placeholder, matching_sections, section_after_match
+from workspace import get_workspace
 
-SECTION = re.compile(r"^#{2,3}\s+Completion assessment\s*[—:-]\s*Plan\s+(\d{2,})\s*$", re.I | re.M)
+SECTION = re.compile(
+    r"^#{2,3}\s+Completion assessment\s*[—:-]\s*Plan\s+("
+    + get_workspace().id_pattern("project") + r")\s*$", re.I | re.M,
+)
 GAP_LINE = re.compile(
-    r"^Gap\s+([A-Z]{1,3}-\d{3}):\s*"
-    r"(Closed|Partially evidenced|Unchanged|Needs recheck)\s*[—:-]\s*(.+)$", re.I | re.M,
+    r"^Gap\s+(?P<gap>" + get_workspace().id_pattern("gap") + r"):\s*"
+    r"(?P<outcome>Closed|Partially evidenced|Unchanged|Needs recheck)"
+    r"\s*[—:-]\s*(?P<reason>.+)$", re.I | re.M,
 )
 ROUTE_TOKEN = re.compile(r"(?<![\w/])[NXST](?![\w/])")
 EVIDENCE_REF = re.compile(r"https?://[^\s)]+|(?<![\da-f])[0-9a-f]{40}(?![\da-f])", re.I)
@@ -97,7 +102,7 @@ def assess_completion(plan_path: str, plan_text: str, body: str) -> list[str]:
     gaps = linked_gaps(plan_text)
     found: dict[str, str] = {}
     for match in GAP_LINE.finditer(section):
-        gap, outcome, reason = match.groups()
+        gap, outcome, reason = match.group("gap", "outcome", "reason")
         if gap in found:
             issues.append(f"Plan {plan_id}: duplicate assessment for {gap}")
         if not has_real_reason(reason):
@@ -116,8 +121,9 @@ def assess_completion(plan_path: str, plan_text: str, body: str) -> list[str]:
 
 def check_pr(changes: list[str], body: str, root: Path) -> list[str]:
     errors = []
+    projects_path = get_workspace().relative_path("projects")
     for path in changes:
-        plan_path = Path("plans") / path
+        plan_path = projects_path / path
         try:
             plan = read(root, plan_path)
             errors.extend(assess_completion(path, plan, body))
@@ -133,16 +139,22 @@ def project_statuses(root: Path, revision: str | None = None) -> dict[str, str]:
         if git_result(root, "cat-file", "-e", f"{revision}^{{commit}}").returncode:
             raise ValueError(f"base revision {revision!r} is not available; fetch the PR base")
     if revision is not None:
-        from project_contract import PLAN_FOLDER
         from otto.git import git_output
         from records import project_fields
+        settings = get_workspace()
+        projects_path = settings.relative_path("projects")
+        plan_folder = re.compile(settings.id_pattern("project", component=True))
         statuses = {}
-        for path in git_output(root, "ls-tree", "-r", "--name-only", revision, "plans/").splitlines():
-            parts = Path(path).parts
-            if len(parts) != 3 or parts[2] != "plan.md" or not PLAN_FOLDER.fullmatch(parts[1]):
+        for path in git_output(root, "ls-tree", "-r", "--name-only", revision,
+                               projects_path.as_posix() + "/").splitlines():
+            try:
+                parts = Path(path).relative_to(projects_path).parts
+            except ValueError:
+                continue
+            if len(parts) != 2 or parts[1] != "plan.md" or not plan_folder.fullmatch(parts[0]):
                 continue
             try:
-                statuses[parts[1]] = project_fields(git_show(root, revision, path))["Status"]
+                statuses[parts[0]] = project_fields(git_show(root, revision, path))["Status"]
             except ValueError:
                 continue
         return statuses

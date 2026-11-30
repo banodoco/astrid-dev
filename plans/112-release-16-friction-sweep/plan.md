@@ -10,7 +10,7 @@
 
 **Estimate:** About 6 engineering days (4 to 9): about 1 to land the frictions already fixed on branches, about 4 for the remaining fix waves, and about 1 for verify-and-close and cause notes. Each cause that becomes a project is estimated there.
 
-**Waiting on:** the owner, to resume. The run has been on hold since 30 November 2026, after wave 1; see [what's next](next.md). Also waiting on an owner (D3). Release 16 freezes on 3 December 2026.
+**Waiting on:** a session to take over the remaining fixes from the [handoff](handoff.md); the owner chose on 30 November 2026 to do them in Release 16. Also an owner (D3). Release 16 freezes on 3 December 2026.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 
@@ -40,7 +40,7 @@ Out of scope:
 
 This plan reuses the issue pipeline, [Iterate](../../agent/shared/workstreams/iterate.md), the release plan-branch route, and the project template seam that [Plan 95](../95-composable-agentic-workspaces/plan.md) carries over from Plan 97.
 
-It adds the third template that seam was designed for: `sweep`, made of `templates/sweep/` (its manifest and the `items.md` board). It comes with two workstreams:
+It adds the third template that seam was designed for: `sweep`, made of `templates/project/sweep/` (its manifest and the `items.md` board). It comes with two workstreams:
 - [Triage](../../agent/shared/workstreams/triage.md) builds the board;
 - the [sweep workstream](../../agent/roles/manager/sweep.md) runs it as a manager child, beside the live-loop workstream.
 

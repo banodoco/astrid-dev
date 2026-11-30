@@ -26,6 +26,7 @@ NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
 HEADER = re.compile(r"^(from|to|type|reply_to|message_id):\s*(\S.*?)\s*$", re.M)
 HOURLY = re.compile(r"(lead|orchestrator|manager|qualifier)$")
 ID = re.compile(r"\b\d{10}\b")
+REVIEW_STOP = re.compile(r"(?:\d{2}-)?(?:RS\d*|R\d*)")  # a plan's review rows: RS1, 38-RS, R
 UNIT = re.compile(r"\b(?:\d{2}-[A-Z]{1,3}\d*[a-z]?|LM-\d+[a-z]?|\d{2}-\d{2}[A-Z]?|U\d+[a-z]?|R\d+\.\d+|CC-\d+(?:\.\d+)?[a-z]?)\b")
 
 
@@ -171,8 +172,9 @@ def routes(root: Path, release: str) -> dict[str, str]:
 
 
 def merged_without_accept(ctx: Context) -> list[Finding]:
-    """A MERGED post in the window for an S-route unit that no earlier ACCEPT post names. Every S-route
-    unit and review stop needs one, posted by its reviewer ([review workstream](../agent/roles/manager/review.md))."""
+    """A MERGED post in the window for a review stop (`RS<n>` or `R`) that no earlier ACCEPT post names. Each
+    needs one, posted by its reviewer ([review workstream](../agent/roles/manager/review.md)). A unit's route
+    never calls for a review, so only review stops are checked."""
     since = ctx.now - timedelta(hours=ctx.hours)
     route = routes(ctx.root, ctx.release)
     accepted: set[str] = set()
@@ -181,7 +183,7 @@ def merged_without_accept(ctx: Context) -> list[Finding]:
         if p.type in {"ACCEPT", "REVIEW"} and "ACCEPT" in p.body[:600]:
             accepted.update(UNIT.findall(p.body[:600]))
         if p.type == "MERGED" and p.at >= since:
-            units = {u for u in UNIT.findall(p.body[:400]) if route.get(u, "S").startswith("S")}
+            units = {u for u in UNIT.findall(p.body[:400]) if REVIEW_STOP.fullmatch(u)}
             if units and not units & accepted:
                 where = "cited only inside the MERGED note" if "ACCEPT" in p.body else "none found"
                 out.append(Finding("merged-without-accept", ", ".join(sorted(units)), f"merged on #{p.board}; reviewer's ACCEPT post: {where}",
@@ -273,7 +275,7 @@ def collect(release: str, root: Path = ROOT, days: float = 1.0) -> list[Post]:
     from boards import api, find_boards, planning_repository
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     posts = []
-    repository = planning_repository()
+    repository = planning_repository(root)
     for board in find_boards(release, root):
         page = 1
         while True:

@@ -4,7 +4,7 @@ role: planning session asked by the owner to triage a release's open issues
 covers:
   - agent/shared/workstreams/triage.md
   - agent/roles/manager/sweep.md
-  - templates/sweep/items.md
+  - templates/project/sweep/items.md
 host: claude-cloud
 actor: N
 ---

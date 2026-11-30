@@ -32,9 +32,11 @@ def cell(text):
 
 class GrammarTest(unittest.TestCase):
     def test_accepts_who_date_continue_and_checkbox(self):
-        for text in (MOVE, "[ ] Release 17 (Lead, 30 November 2026) — x", "[x] Release 17 (release manager, 1 Dec 2026) —  ",
+        for text in (MOVE, "[ ] Release 17 (Lead, 30 November 2026) — x", "[x] Release 17 (release lead, 1 Dec 2026) —  ",
                      "Release 17 (owner, 30 Nov 2026; continue task/68/68-U1 c5091cbf) — left: tests"):
             self.assertTrue(cell(text), text)
+        self.assertEqual(cell("Release 17 (owner, 30 Nov 2026; continue fresh) — x").group(4), "fresh")
+        self.assertEqual(rc._cont("fresh"), "fresh start")
         self.assertEqual(cell(MOVE).groups()[1:4], ("owner", "30 Nov 2026", "astrid-agent#688"))
 
     def test_rejects_bare_conditional_and_dateless(self):
@@ -75,9 +77,9 @@ class RepoTest(unittest.TestCase):
         sixteen, seventeen = rc.report(self.root, 16), rc.report(self.root, 17)
         self.assertIn("| [Plan 01](../plans/01-a/plan.md) | `A-1` | Release 17 | owner, 30 Nov 2026 | `A-1`: astrid-agent#688 | half done |", sixteen)
         self.assertIn("whole plan | Release 17 | owner, 28 Nov 2026", sixteen)
-        self.assertIn("| Release 16 |", seventeen.split("**Carried in:**")[1])
-        self.assertIn("Plan 03", seventeen.split("**Carried in:**")[1])
-        self.assertTrue(seventeen.split("**Carried in:**")[0].strip().endswith("None."))
+        self.assertIn("| Release 16 |", seventeen.split("**Moved in:**")[1])
+        self.assertIn("Plan 03", seventeen.split("**Moved in:**")[1])
+        self.assertTrue(seventeen.split("**Moved in:**")[0].strip().endswith("None."))
         self.assertEqual(rc.errors(self.root), [])
 
     def test_regeneration_is_idempotent(self):
@@ -123,6 +125,38 @@ class RepoTest(unittest.TestCase):
         self.assertIn("has no who and date", rc.errors(self.root)[0])
         self.page(17, [self.line("03", "03-c", "(from Release 17, owner, 28 Nov 2026) moved")])
         self.assertIn("own release", rc.errors(self.root)[0])
+
+    def test_whole_plan_continue_ref_is_shown(self):
+        self.fixture()
+        self.page(17, [self.line("03", "03-c", "(from Release 16, owner, 28 Nov 2026; continue release/16/plan-03 4a2bad18) moved")])
+        self.assertEqual(rc.errors(self.root), [])
+        self.assertIn("| owner, 28 Nov 2026 | release/16/plan-03 4a2bad18 |", rc.report(self.root, 17))
+
+    def test_fresh_renders_as_fresh_start_and_missing_stays_dash(self):
+        self.fixture()
+        self.page(17, [self.line("03", "03-c", "(from Release 16, owner, 28 Nov 2026; continue fresh) moved"),
+                       self.line("04", "04-d", "(from Release 16, owner, 28 Nov 2026) moved")])
+        self.assertEqual(rc.errors(self.root), [])
+        out = rc.report(self.root, 17)
+        self.assertIn("| owner, 28 Nov 2026 | fresh start |", out)
+        self.assertIn("| owner, 28 Nov 2026 | — |", out)
+
+    def test_rows_line_may_sit_in_next_release_while_source_is_open(self):
+        self.fixture()
+        self.page(17, [self.line("01", "01-a", "(rows from Release 16: A-1, A-2) rest of it")])
+        self.assertEqual(rc.errors(self.root), [])
+        self.assertEqual(rc.homes(self.root)["01-a"], [16])
+
+    def test_rows_line_with_another_claim_or_bad_shape(self):
+        self.fixture()
+        self.page(18, [self.line("01", "01-a", "(from Release 16, owner, 28 Nov 2026) whole")])
+        self.page(17, [self.line("01", "01-a", "(rows from Release 16: A-1) rest")])
+        self.assertTrue(any("may carry no other claim" in e for e in rc.errors(self.root)))
+        (self.root / "releases" / "18.md").unlink()
+        self.page(17, [self.line("01", "01-a", "(rows from Release 16: Z-9) rest")])
+        self.assertIn("rows Z-9 are not in", rc.errors(self.root)[0])
+        self.page(17, [self.line("01", "01-a", "(rows from Release 16) rest")])
+        self.assertIn("is incomplete", rc.errors(self.root)[0])
 
     def test_stale_section_is_a_view_error(self):
         import views

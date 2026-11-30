@@ -4,6 +4,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Pending — prepared brief releases/17/briefs/hardening.md; the owner's go pending
+
 ## Starting code and branch policy
 
 The following are retained historical donor/checkpoint commits, not live bases or proof of current target state. Repository URLs, refs, dirty state, custody, and live starting SHAs were not recorded; identify each at execution.

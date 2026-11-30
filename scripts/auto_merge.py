@@ -6,9 +6,7 @@ from pathlib import Path
 import re
 
 from otto.markdown import key_value_lines
-
-
-RELEASE_BRIEF = re.compile(r"^releases/[1-9]\d*\.md$")
+from workspace import get_workspace
 # records.key_value_lines splits with str.splitlines(), which also breaks on these
 # characters. A patch line containing one could be read as several lines, so refuse it.
 UNUSUAL_LINE_BREAKS = frozenset("\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
@@ -19,13 +17,25 @@ def eligibility_reason(draft, author_association, labels, body, changed_paths, f
     if draft:
         return "draft pull request"
     if author_association not in {"OWNER", "MEMBER", "COLLABORATOR"}:
-        return "author is not an owner, member or collaborator"
+        return "author lacks verified repository write access"
     if "hold" in labels:
         return "hold label"
     if "Owner decision needed" in (body or ""):
         return "Owner decision needed in body"
     if not changed_paths:
         return "empty file list"
+    settings = get_workspace()
+    planning_roots = [settings.relative_path(kind).as_posix()
+                      for kind in ("projects", "releases", "vision", "gaps")] + ["docs"]
+    release_brief = re.compile(
+        re.escape(settings.relative_path("releases").as_posix()) + r"/(?:"
+        + settings.id_pattern("release") + r")\.md"
+    )
+    # Keep refusing edits to malformed numeric plan links as well as declared IDs.
+    # This guard is deliberately broader than the ID validity check.
+    scope_line = re.compile(r"^(?:- \[Plan (?:\d+|"
+                            + settings.id_pattern("project")
+                            + r")\]\(|## Included plans\s*$)")
     for path in changed_paths:
         # Reject ambiguous spelling before matching, rather than normalizing a
         # traversal into an allowed directory. Git paths and this allowlist are
@@ -35,14 +45,14 @@ def eligibility_reason(draft, author_association, labels, body, changed_paths, f
             return "non-canonical changed path"
         if path in {"strategy.md", "README.md"}:
             continue
-        if "/" not in path or path.split("/", 1)[0] not in {"plans", "releases", "vision", "docs"}:
+        if not any(path.startswith(prefix + "/") for prefix in planning_roots):
             return "changed path outside planning content"
 
-    release_paths = {path for path in changed_paths if RELEASE_BRIEF.fullmatch(path)}
+    release_paths = {path for path in changed_paths if release_brief.fullmatch(path)}
     covered_release_paths = set()
     for file in file_entries or []:
         paths = [file.get("filename"), file.get("previous_filename")]
-        matching = {path for path in paths if isinstance(path, str) and RELEASE_BRIEF.fullmatch(path)}
+        matching = {path for path in paths if isinstance(path, str) and release_brief.fullmatch(path)}
         if not matching:
             continue
         covered_release_paths.update(matching)
@@ -57,7 +67,7 @@ def eligibility_reason(draft, author_association, labels, body, changed_paths, f
             if not line.startswith(("+", "-")):
                 continue
             # Scoping a release is the owner's decision: a plan line or its heading changing needs the owner.
-            if re.match(r"^(?:- \[Plan \d+\]\(|## Included plans\s*$)", line[1:].lstrip(" \t")):
+            if scope_line.match(line[1:].lstrip(" \t")):
                 return "release brief changes ## Included plans"
             fields = key_value_lines(line[1:].lstrip(" \t"), style="bold")
             if fields:
@@ -65,7 +75,7 @@ def eligibility_reason(draft, author_association, labels, body, changed_paths, f
                 if separator and key in {"Kind", "State"}:
                     return f"release brief changes **{key}:**"
         # A rename shows only the lines that differ, so a brief moved into or out of
-        # releases/<N>.md can carry a Kind or State line the patch never mentions.
+        # a configured release brief can carry a Kind or State line the patch never mentions.
         if file.get("previous_filename") or file.get("status") == "renamed":
             return "release brief renamed"
     if release_paths - covered_release_paths:

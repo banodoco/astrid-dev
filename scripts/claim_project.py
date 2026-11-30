@@ -10,8 +10,10 @@ import re
 import sys
 from pathlib import Path
 
-from contribution_api import plan_text, request as api, changed_files as files_in_pr
-from project_contract import PLAN_FOLDER
+from contribution_api import (
+    plan_text, project_plan_folder, project_plan_path, request as api,
+    changed_files as files_in_pr,
+)
 from records import project_fields
 
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37})")
@@ -82,8 +84,7 @@ def eligible(pr: dict, repo: str, sha: str, files: list[dict]) -> bool:
         and user.get("type") == "User" and LOGIN.fullmatch(user.get("login", ""))
         and len(files) == 1 and files[0].get("status") == "modified"
         and files[0].get("additions") == 1 and files[0].get("deletions") == 1
-        and re.fullmatch(r"plans/(" + PLAN_FOLDER.pattern + r")/plan\.md",
-                         files[0].get("filename", "")) is not None
+        and project_plan_folder(files[0].get("filename", "")) is not None
     )
 
 
@@ -114,11 +115,9 @@ def handle_run(repo: str, run: dict) -> list[str]:
         login = pr["user"]["login"]
         from_repo, from_ref = pr["head"]["repo"]["full_name"], pr["head"]["sha"]
         base_repo, base_ref = pr["base"]["repo"]["full_name"], pr["base"]["sha"]
-        match = re.fullmatch(r"plans/(" + PLAN_FOLDER.pattern + r")/plan\.md",
-                             changed[0].get("filename", ""))
-        if not match:
+        folder = project_plan_folder(changed[0].get("filename", ""))
+        if folder is None:
             continue
-        folder = match.group(1)
         candidate = plan_text(from_repo, from_ref, folder)
         original = plan_text(base_repo, base_ref, folder)
         if candidate is None or original is None:
@@ -141,7 +140,7 @@ def handle_run(repo: str, run: dict) -> list[str]:
         try:
             api("POST", f"/repos/{repo}/issues/{number}/comments", {"body":
                 f"Project **{folder}** is claimed by @{login}. "
-                f"[Start from its plan](https://github.com/{repo}/blob/main/plans/{folder}/plan.md) "
+                f"[Start from its plan](https://github.com/{repo}/blob/main/{project_plan_path(folder)}) "
                 f"and [contribution guide](https://github.com/{repo}/blob/main/docs/contribution-workflow.md). "
                 "Ownership does not imply scope acceptance, authorization to run, or permission to merge."})
         except Exception as exc:

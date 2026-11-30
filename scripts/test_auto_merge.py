@@ -26,6 +26,37 @@ class EligibilityTests(unittest.TestCase):
                     "strategy.md", "README.md", "docs/nested/README.md"], file_entries=[
                         {"filename": "releases/13.md", "patch": "@@ -1 +1 @@\n-Approach: old\n+Approach: new"}]))
 
+    def test_planning_roots_and_release_id_come_from_workspace(self):
+        roots = {kind: Path("renamed") / kind
+                 for kind in ("projects", "releases", "vision", "gaps")}
+        path = "renamed/releases/R13.md"
+        with patch("auto_merge.get_workspace") as settings:
+            settings.return_value.relative_path.side_effect = roots.__getitem__
+            settings.return_value.id_pattern.side_effect = {
+                "release": r"R\d+", "project": r"P\d+",
+            }.__getitem__
+            self.assertIsNone(self.reason(changed_paths=["renamed/projects/25-cloud/plan.md",
+                                                        "renamed/gaps/a.md"]))
+            self.assertEqual(self.reason(changed_paths=["plans/a.md"]),
+                             "changed path outside planning content")
+            self.assertEqual(self.reason(changed_paths=["renamed/projects-other/a.md"]),
+                             "changed path outside planning content")
+            self.assertEqual(self.reason(changed_paths=[path]), "release brief patch unavailable")
+            for patch_text in ("+**Kind:** Major", "+- [Plan P7](../projects/P7-new/plan.md)",
+                               "+- [Plan 1](../projects/1-new/plan.md)"):
+                with self.subTest(patch=patch_text):
+                    self.assertIsNotNone(self.reason(changed_paths=[path], file_entries=[
+                        {"filename": path, "patch": patch_text}]))
+            self.assertIsNone(self.reason(changed_paths=[path], file_entries=[
+                {"filename": path, "patch": "+Approach: New wording"}]))
+
+    def test_release_zero_has_the_same_owner_guard_as_other_declared_releases(self):
+        path = "releases/0.md"
+        self.assertEqual(self.reason(changed_paths=[path]), "release brief patch unavailable")
+        self.assertEqual(self.reason(changed_paths=[path], file_entries=[
+            {"filename": path, "patch": "+**State:** Final"}]),
+            "release brief changes **State:**")
+
     def test_draft(self):
         self.assertEqual(self.reason(draft=True), "draft pull request")
 
@@ -175,7 +206,7 @@ class EligibilityTests(unittest.TestCase):
                 }]))
 
     def test_state_in_non_brief_release_files_is_eligible(self):
-        for path in ("releases/TEMPLATE.md", "releases/12/decisions.md"):
+        for path in ("releases/17/briefs/green.md", "releases/12/decisions.md"):
             with self.subTest(path=path):
                 self.assertIsNone(self.reason(changed_paths=[path], file_entries=[{
                     "filename": path, "patch": "@@ -1 +1 @@\n-**State:** Draft\n+**State:** Final",

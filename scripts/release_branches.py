@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare a release page's Branches table with GitHub, or list its branches and heads.
 
-Hand-run by the release manager; it is not part of `astrid_dev.py check`.
+Hand-run by the release lead; it is not part of `astrid_dev.py check`.
 Ancestry needs a clone (`--clone repository=path`, after a fetch) or GH_TOKEN;
 without either, a row is "not verified", never passed or failed.
 """

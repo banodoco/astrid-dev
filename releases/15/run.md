@@ -1,6 +1,6 @@
 # Release 15 — run board
 
-The live state of the Release 15 run, rewritten at each check-in by the release manager. The [brief](../15.md) holds intent, included plans, branches and issues; each plan's `tasks.md` holds its progress.
+The live state of the Release 15 run, rewritten at each check-in by the release lead. The [brief](../15.md) holds intent, included plans, branches and issues; each plan's `tasks.md` holds its progress.
 
 ## Now (19:50 UTC, Sun 22 Nov)
 

@@ -100,7 +100,7 @@ def cell(value):
 
 
 def report(root, number, text):
-    brief = release_brief(text)
+    brief = release_brief(text, root=root)
     if brief["number"] != str(number) or brief["state"] not in ("Draft", "Final"):
         raise ValueError("release number or state does not match brief")
     lanes = lanes_for_release(root, int(number))
@@ -198,8 +198,8 @@ def validate_change(root: Path, number: int, before: str | None, after: str):
     try:
         previous = snapshot(before or "")
         current = snapshot(after)
-        old_state = release_brief(before, strict=False)["state"] if before else None
-        new_state = release_brief(after, strict=False)["state"]
+        old_state = release_brief(before, strict=False, root=root)["state"] if before else None
+        new_state = release_brief(after, strict=False, root=root)["state"]
         if old_state == "Final":
             if previous != current:
                 return ["Final plan status snapshot is historical; restore it"]
@@ -224,7 +224,7 @@ def run(root: Path, number: int, *, refresh=False, check=False):
         raise ValueError("invalid release number")
     path = root / settings.relative_path("releases") / f"{number}.md"
     text = path.read_text(encoding="utf-8")
-    brief = release_brief(text)
+    brief = release_brief(text, root=root)
     if brief["number"] != str(number):
         raise ValueError("release number does not match brief")
     if brief["state"] == "Final":
