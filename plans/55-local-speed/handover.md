@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md) · [Inputs](inputs.md) · [Release 14](../../releases/14.md)
 
-Written by the Release 14 release manager on 16 November 2026, about 21:00 UTC, from the branches, pull requests and CI results as they stood then. It is a dated snapshot for the manager who takes this plan next, and an independent reading: the manager's own account is the "Now" block of [tasks.md](tasks.md) and its [developer handoff](developer-handoff.md), which hold the commands, commit identities and evidence locations. Its decisions are in `decisions.md` on the astrid-dev branch `release/14/plan-55`. The run `2026-11-15-local-speed` was still active when this was written.
+Written by the Release 14 release lead on 16 November 2026, about 21:00 UTC, from the branches, pull requests and CI results as they stood then. It is a dated snapshot for the manager who takes this plan next, and an independent reading: the manager's own account is the "Now" block of [tasks.md](tasks.md) and its [developer handoff](developer-handoff.md), which hold the commands, commit identities and evidence locations. Its decisions are in `decisions.md` on the astrid-dev branch `release/14/plan-55`. The run `2026-11-15-local-speed` was still active when this was written.
 
 ## Where it stands
 

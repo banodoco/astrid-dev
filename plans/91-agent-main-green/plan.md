@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** Orchestrator session `session_011EzfW1yUojAfWkGcaZNRph` (`r15-p91-orchestrator`), with one manager for its packets
+**Owner:** unassigned — release 17 Lead to assign
 
 **Estimate:** 55–72 (about 4–5 weeks elapsed with five workers): Phase 1 (the gate, the prune pass and the large causes) 23–27, Phase 2 (the middle) 17–22, Phase 3 (the long tail) 12–20, Phase 4 (green runs and review) 3–5
 
