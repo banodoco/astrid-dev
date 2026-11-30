@@ -57,7 +57,7 @@
 
 Chosen: the release brief as the structured source; generated parts on the strategy page; a pulled issue block, checked for shape and frozen before Final.
 
-**Challenge:** Reviewed — an independent critique of the first draft against the code, recorded in [review.md](./review.md). Accepted: all four blocking findings (one change for the view, checks and page; nine static views; issue rows that stay and a freeze the release manager edits; finalising Releases 12 and 13 taken out of the task list) and every other finding, including dropping the catalog column, the strategy template and two rules, merging two tasks, and delivering the owner's guard in auto-merge. Left to the owner, and since decided: D5 and D12. Rejected: none.
+**Challenge:** Reviewed — an independent critique of the first draft against the code, recorded in [review.md](./review.md). Accepted: all four blocking findings (one change for the view, checks and page; nine static views; issue rows that stay and a freeze the release lead edits; finalising Releases 12 and 13 taken out of the task list) and every other finding, including dropping the catalog column, the strategy template and two rules, merging two tasks, and delivering the owner's guard in auto-merge. Left to the owner, and since decided: D5 and D12. Rejected: none.
 
 **Proof and limits:** Completion and its limits are in [plan.md](plan.md#completion). Not verified while planning: branch protection and code owners on GitHub; whether Plan 52's II-13 has landed; the line numbers and test names in the cards beyond the critique's reading, which the cards say to re-check. The `Kind` line and the roll-up came after the critique and are covered by the final review round.
 

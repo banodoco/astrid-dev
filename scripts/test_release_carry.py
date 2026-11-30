@@ -32,7 +32,7 @@ def cell(text):
 
 class GrammarTest(unittest.TestCase):
     def test_accepts_who_date_continue_and_checkbox(self):
-        for text in (MOVE, "[ ] Release 17 (Lead, 30 November 2026) — x", "[x] Release 17 (release manager, 1 Dec 2026) —  ",
+        for text in (MOVE, "[ ] Release 17 (Lead, 30 November 2026) — x", "[x] Release 17 (release lead, 1 Dec 2026) —  ",
                      "Release 17 (owner, 30 Nov 2026; continue task/68/68-U1 c5091cbf) — left: tests"):
             self.assertTrue(cell(text), text)
         self.assertEqual(cell("Release 17 (owner, 30 Nov 2026; continue fresh) — x").group(4), "fresh")

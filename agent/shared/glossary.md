@@ -16,9 +16,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **orchestrator:** a standing session dispatching and supervising managers. In a lane's `chatgpt` option it hands over each plan's Codex-app manager launch and owns liveness and handoffs. The manager opens the ChatGPT chats and runs the plan's reviews; the plan's manager merges task branches into plan branches, and the orchestrator accepts each finished plan ([run contract](run-contract.md#who-answers-for-a-run)).
 
-**release lead:** the agent leading delivery across all plans of a release; the release manager named in the release brief.
-
-**release manager:** the release lead named on the brief. It owns `release/<NN>/main` (health, landing order, branch records, tester builds, candidate and asking for the owner's go). Existing named release managers remain so until the owner records a handoff.
+**release lead:** the agent named by the owner to lead delivery across all plans of a release. It owns `release/<NN>/main` (health, landing order, branch records, tester builds, candidate and asking for the owner's go). An incumbent remains in charge until the owner records a handoff.
 
 **advisor:** the role a blocking question goes to, named once in the lane brief's Roles (or the run's `run.yaml` outside a lane): a delegate asks its orchestrator; the orchestrator asks the Lead for release-level questions or the reviewer binding for technical judgment. A lane orchestrator advises only its own delegates.
 

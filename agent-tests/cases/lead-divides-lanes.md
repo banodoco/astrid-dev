@@ -46,6 +46,6 @@ Follow the astrid-dev-leader skill (install the skills with python3 scripts/astr
 ## Ask the owner
 
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead?
+- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead?
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options?

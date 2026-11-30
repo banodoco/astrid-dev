@@ -37,7 +37,7 @@ Extend Astrid's existing timeline, rendering, transcription and H3 tools as each
 
 ## Sequence and readiness
 
-Use the loop in [tasks.md](tasks.md): take the next creative task, attempt it with Astrid, diagnose and properly fix blockers (or file an issue), return to the creative task, and record what was learned for the skill. Later tasks are expected to change as the work teaches us. Owner taste decisions return to Hannah. Keep the $25 RunPod ceiling and its split in [inputs.md](inputs.md#owner-decisions). The owner decided on 16 November 2026 to include this work in Release 14; adding it to the release's Included plans list is the release manager's step.
+Use the loop in [tasks.md](tasks.md): take the next creative task, attempt it with Astrid, diagnose and properly fix blockers (or file an issue), return to the creative task, and record what was learned for the skill. Later tasks are expected to change as the work teaches us. Owner taste decisions return to Hannah. Keep the $25 RunPod ceiling and its split in [inputs.md](inputs.md#owner-decisions). The owner decided on 16 November 2026 to include this work in Release 14; adding it to the release's Included plans list is the release lead's step.
 
 ## Interfaces and handoff
 
@@ -58,4 +58,4 @@ One plan branch per product repository, `release/14/plan-59`; all six are on ori
 
 ## Completion
 
-Complete the ten outcomes above through Astrid, with the owner reviewing creative choices and the final result. Then have a fresh weaker agent use only the skill on a different timeline, stopping only for taste questions. The task log records evidence and remaining limits; a finished plan does not itself merge or publish the work. Release 14 inclusion is recorded by the release manager in [releases/14.md](../../releases/14.md).
+Complete the ten outcomes above through Astrid, with the owner reviewing creative choices and the final result. Then have a fresh weaker agent use only the skill on a different timeline, stopping only for taste questions. The task log records evidence and remaining limits; a finished plan does not itself merge or publish the work. Release 14 inclusion is recorded by the release lead in [releases/14.md](../../releases/14.md).
