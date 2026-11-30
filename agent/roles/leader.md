@@ -41,6 +41,8 @@ Enter through [astrid-dev](../start.md). The **Lead is the release manager named
 
 **`releases/<N>.md` is your master document.** Read it first when you start or resume, and again at every check-in: scope, cut line, lanes, timeline, rulings in force, and the generated Carried, Issues and Plan status sections. Every owner or Lead ruling reaches it, or the lane brief it belongs to, in the same PR that records the ruling; a ruling only on a board is not in force for the next session. Keep it, and every other release record, by [Keep your records](../shared/workstreams/records.md): one home per fact, current state only, live state generated, history in git and on the boards, within budget.
 
+**Open and close your release through it.** When you take over a release, first check its page's **Carried in** table and run the [pick-up steps](../shared/workstreams/records.md#carry-work-between-releases) on every entry: include it in a plan of this release, or ask the owner to move it on, and resume from its `continue` ref; re-bind each plan's accountable owner to a live session or `unassigned`. If the page has no Carried section or the table is out of date, run `python3 scripts/astrid_dev.py sync` before you start. When your release closes, run the hand-over check in [How a release runs](../shared/workstreams/release.md) step 12 on the next release's page, and keep that page until the owner names its Lead.
+
 ## Always: Lead responsibilities
 
 1. **Own the release outcome.** Choose priorities, resolve cross-plan questions and keep the next work ready, within accepted scope.
