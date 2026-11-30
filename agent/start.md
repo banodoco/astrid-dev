@@ -39,7 +39,7 @@ skill: true
 
 1. **Orient:** Learn what the contributor wants; consult the [domain map](shared/domains.md) for the relevant code and specialists.
 2. **Investigate:** Use Otto's [investigation and source-evidence rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
-3. **Decide:** Use Otto's [smallest-complete-result and accepted-scope rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
+3. **Decide:** Use Otto's [smallest-complete-result and accepted-scope rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project). When an existing Astrid plan already covers the goal, propose one contribution through that plan’s contract and say how to verify it.
 4. **Build:** Work on the authorized source using [Iterate](shared/workstreams/iterate.md); protect existing work and respect the current run's constraints.
 5. **Prove:** Record proof as the [run contract](shared/run-contract.md#checks-and-failure-repair) and its [route provenance](shared/run-contract.md#actual-route-provenance) say; see Otto's [wrapper-versus-product-proof rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#checks-and-failure-repair).
 6. **Land:** Link issue/project and implementation, merged into the plan branch of the release they ship in (a fix goes to its fix branch, then to `release/<N>/main` by pull request); use ordinary review and [Release](shared/workstreams/release.md) for cross-repo integration and separately authorized promotion.
