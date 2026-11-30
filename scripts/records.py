@@ -408,8 +408,9 @@ def lane_brief(text: str, path: str) -> dict:
         errors.append("## Queue holds a table row; link each plan's tasks.md instead of copying it")
 
     how = sections["How it runs"]
-    if how and not re.search(r"^\*\*Option:\*\*\s*(hosted|packets)\b", how, re.M):
-        errors.append("## How it runs needs an **Option:** line saying hosted or packets")
+    # `packets` is the old name of `chatgpt`; Release 16 briefs still say it. Drop it when Release 16 closes.
+    if how and not re.search(r"^\*\*Option:\*\*\s*(hosted|chatgpt|packets)\b", how, re.M):
+        errors.append("## How it runs needs an **Option:** line saying hosted or chatgpt")
     for label in LANE_LABELS:
         if how and not re.search(rf"^- \*\*{re.escape(label)}\*\*", how, re.M):
             errors.append(f"## How it runs has no bullet labelled **{label}**")
