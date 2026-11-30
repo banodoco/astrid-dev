@@ -26,7 +26,7 @@ The session ID or chat name is recorded on the Lead board and the result is chec
 
 **Environment:** the Codex app and ChatGPT on the web, driven from a Lead or manager session. The steps below are the ones recorded in the `TOOLKIT` comments on the Lead board ([banodoco/astrid-dev#2030](https://github.com/banodoco/astrid-dev/issues/2030)). For Codex Cloud chats, use [separate Codex Cloud sessions](../../roles/orchestrator/codex-cloud-sessions.md) instead.
 
-The toolkit table in [releases/16/run.md](../../../releases/16/run.md) lists these rows. Each row is followed as recorded; a row not yet recorded is first tried once and then recorded on the Lead board.
+The rows are the `TOOLKIT` comments on the Lead board. Each row is followed as recorded; a row not yet recorded is first tried once and then recorded on the Lead board.
 
 ## Create a thread
 

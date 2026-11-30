@@ -38,6 +38,8 @@ Dispatch, advise and unblock according to the run.
 Report where managers stand and who must act next.
 
 **Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; in the `packets` option each plan's Codex-app manager opens a **new ChatGPT chat for each task** ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)). You still answer for the lane, and the plan's manager runs its reviews ([review workstream](manager/review.md)).
+
+**Your lane brief is your master document.** Read it when you start or resume, and at every check-in. Each ruling you make that covers more than one unit, and each change in a plan's state, reaches the brief's Standing rulings or its Plans table in the same PR, as current state; a ruling only on your board is not in force for the next session. Keep it by [Keep your records](../shared/workstreams/records.md), within its budget.
 1. **Deploy:** brief managers from accepted project tasks; do not invent scope.
 2. **Supervise:** at the agreed cadence, find work that is ready, moving, submitted or stalled and take the next useful action.
 3. **Unblock:** resolve routine delivery friction; escalate real technical, cross-plan or owner decisions. Raise and answer every flag by the [flags workstream](../shared/workstreams/flags.md): send back what the sender could decide, and fix the guidance that made it necessary. Improve the brief or skill when the same question recurs, rather than adding supervision overhead.

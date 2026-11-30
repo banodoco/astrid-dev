@@ -35,6 +35,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [run a timing in a separate session](shared/workstreams/measurement.md)
 - [Review and merge a pull request](shared/workstreams/merge.md)
 - [Plan a new Astrid project](shared/workstreams/plan.md)
+- [Keep your records](shared/workstreams/records.md)
 - [Release qualification](shared/workstreams/release-qualification.md)
 - [Astrid development release](shared/workstreams/release.md)
 - [Start a session](shared/workstreams/start-session.md)
