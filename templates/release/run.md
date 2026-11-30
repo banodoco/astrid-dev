@@ -8,7 +8,7 @@ One or two sentences: where the release stands, and the next thing that matters.
 
 ### Boards
 
-Every project's board is the astrid-dev issue titled `board: release NN ...` ([rules](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)); [list them](https://github.com/banodoco/astrid-dev/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22board%3A+release+NN%22).
+Every Lead, orchestrator, manager and the Qualifier has its own board, an astrid-dev issue titled `board: release NN lead`, `board: lane <lane>`, `board: lane <lane> plan <P>`, `board: release NN plan <P>` or `board: release NN qualification` ([rules](../../agent/shared/run-contract.md#coordination-boards-and-check-ins), item 1); [list the release's](https://github.com/banodoco/astrid-dev/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22board%3A+release+NN%22).
 
 ### Timeline to publish: <day DD Mon, HH:MM UTC>
 

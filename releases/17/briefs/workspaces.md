@@ -4,7 +4,7 @@
 **Releases:** 17
 **State:** running; started 30 November 2026. Ships as soon as ready, ahead of the rest of Release 17 (owner, 30 November).
 **Go:** given on 30 November 2026 by the owner in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo): "You're basically acting as the orchestrator… and then you're going to share me the two messages we should send… to spin them up". Later the same day the owner asked for a separate orchestrator session: "can you share the instructions for the orchestrator as well, who's going to be orchestrating both of these?" Covers Plans 113 and 114 to their completion, within Owner only below.
-**Orchestrator:** route S, Claude, mailbox `workspaces-orchestrator`; a fresh session launched from [Launch](#launch), which records its session ID here in its first progress PR. The planning session `session_011EzfW1Lc24EARJQsmbgNfo` wrote this brief and opened the boards.
+**Orchestrator:** route S, Claude, sign-off `workspaces-orchestrator`; a fresh session launched from [Launch](#launch), which records its session ID here in its first progress PR. The planning session `session_011EzfW1Lc24EARJQsmbgNfo` wrote this brief and opened the boards.
 **Reviewer:** each plan's manager starts one per review by the [review workstream](../../../agent/roles/manager/review.md): a fresh ChatGPT chat in Pro mode
 **Board:** [`board: lane workspaces`](https://github.com/banodoco/astrid-dev/issues/2357), the orchestrator's board, opened on 30 November. Each manager has its own: [`board: lane workspaces plan 113`](https://github.com/banodoco/astrid-dev/issues/2359) and [`board: lane workspaces plan 114`](https://github.com/banodoco/astrid-dev/issues/2360).
 
@@ -35,7 +35,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
 - **Start.** Open `board: lane workspaces` first, then post one STATUS. Then:
   - check this session's Codex login once (`codex exec --skip-git-repo-check -s read-only 'Reply ok.'`);
   - confirm banodoco/otto is reachable with push access;
-  - post each plan's manager launch on the board as `LAUNCH <manager name>` ([start messages](#start-messages)) and give it to the owner to paste into a new Codex-app thread on their computer, with Chrome signed in to the owner's ChatGPT account.
+  - post each plan's manager launch on that manager's board as `LAUNCH <manager name>` ([start messages](#start-messages)) and give it to the owner to paste into a new Codex-app thread on their computer, with Chrome signed in to the owner's ChatGPT account.
 
   Post each check as one STATUS line, passed or failed.
 - **Dispatch.** Each plan's manager runs [its plan's ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md): one fresh chat per Ready task, in the task's route mode (N High, X Extra High, S Pro). At most two chats per plan at once. The two plans run in parallel from the start.
@@ -52,7 +52,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
   - **Otto:** each card lands by PR to banodoco/otto `main` once its proof passes, merged by the orchestrator.
   - **astrid-dev:** the orchestrator merges task branches into `project/114-dev-declares-its-structure-once`, and `tasks.md` progress PRs to `main` on a passing check. The project branch lands by PR to `main` after RS1, R and full CI.
   - **Release 17's record** pins the Otto tag and the astrid-dev commit this lane ships.
-- **Check-ins.** Hourly. Each manager posts a signed STATUS on the lane board, ending `Signed: r17-p<PP>-manager`, and reads its own board by cursor. The orchestrator reads the lane board by cursor, writes to each manager on that manager's board, acts, and posts one STATUS of 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts). Each check starts by pulling astrid-dev `main`, so this brief and both `tasks.md` files are current.
+- **Check-ins.** Hourly. Each manager posts a signed STATUS on its own board, ending `Signed: r17-p<PP>-manager`, and reads that board by cursor. The orchestrator reads the lane board and both manager boards by cursor, writes to each manager on that manager's board, acts, and posts one STATUS on the lane board, of 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts). Each check starts by pulling astrid-dev `main`, so this brief and both `tasks.md` files are current.
 
 ## Roles
 
@@ -62,7 +62,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
   - hand over, resume and replace managers;
   - post on boards;
   - file friction as `meta` issues.
-- **Managers:** a Codex-app manager per plan on the owner's computer, `r17-p113-manager` (board [#2359](https://github.com/banodoco/astrid-dev/issues/2359)) and `r17-p114-manager` (board [#2360](https://github.com/banodoco/astrid-dev/issues/2360)). Each opens, resumes and replaces its plan's ChatGPT chats, writes each task's start message, relays to the orchestrator, and runs its plan's reviews. Managers never merge or run proof.
+- **Managers:** a Codex-app manager per plan on the owner's computer, `r17-p113-manager` (board [#2359](https://github.com/banodoco/astrid-dev/issues/2359)) and `r17-p114-manager` (board [#2360](https://github.com/banodoco/astrid-dev/issues/2360)). Each opens, resumes and replaces its plan's ChatGPT chats, writes each task's start message, posts its STATUS on its own board and replies to the orchestrator on the lane board, and runs its plan's reviews. Managers never merge or run proof.
 - **Reviewer:** started by each plan's manager, one per review ([review workstream](../../../agent/roles/manager/review.md)).
 - **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run): managers ask the orchestrator; the orchestrator asks the owner.
 - **Owner:** see [Owner only](#owner-only).

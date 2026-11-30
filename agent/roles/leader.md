@@ -70,7 +70,7 @@ A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for
 - needs a quiet machine: measure in a [separate session](../shared/workstreams/measurement.md);
 - would put a third manager on one machine at once.
 
-**Start a fresh session at a landing** once a lane's session has used about half its context; a long session loses its early decisions. Never hand over mid-plan.
+**Start a fresh session at a landing** once a lane's session has used about half its context; a long session loses its early decisions. Never hand over mid-plan ([start-session step 10](../shared/workstreams/start-session.md#procedure)).
 
 **Count lanes by the owner's attention.** Each is a conversation they follow and answer. Lanes share CI runners, so stagger their release-branch runs.
 

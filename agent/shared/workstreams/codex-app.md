@@ -33,7 +33,7 @@ The toolkit table in [releases/16/run.md](../../../releases/16/run.md) lists the
 Create a session from the Codex app, at the owner's explicit request. Otherwise the owner pastes the `LAUNCH` line into a new thread.
 
 1. Take the launch for the session from [start a session](start-session.md#procedure)'s launch table, with its board already open.
-2. Call `create_thread` with `title`, `model` (the recorded example is `gpt-6.1-terra`), `target={type:projectless}`, and the launch as the `prompt`.
+2. Call `create_thread` with `title`, `model` set to the session's route, bound to its Codex model in the [routing table](../run-contract.md#routing-and-bindings), `target={type:projectless}`, and the launch as the `prompt`.
 
 Record the session ID the call returns on your own board.
 

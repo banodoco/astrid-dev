@@ -54,5 +54,5 @@ Repository: banodoco/<repo>. Review <base sha>...<head sha> (branch <branch>).
 Promised: plans/<PP>-<slug>/plan.md (outcome and Completion) and the rows of plans/<PP>-<slug>/tasks.md this review covers: <rows>. Their evidence: <links to the posted proofs>.
 Check the end state against what was promised: each Completion item and task claim the code does not meet; any test weakened, deleted, skipped or changed outside its card; any change outside the cards' Scope; anything that could lose work, break an install or update, or report ready when it is not; anything claimed but not checked here.
 Run the focused proofs if you can: <commands>. Say what you ran and the counts, or why you could not.
-Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Post it on <board>, signed <plan>-reviewer, then stop.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Post it on <your manager's board URL>, to: <manager name>, signed <plan>-reviewer, then stop.
 ```

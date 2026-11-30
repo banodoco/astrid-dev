@@ -8,7 +8,7 @@ Release 17 is a draft with no release manager yet. One lane runs ahead of the re
 
 ### Boards
 
-Every project's board is the astrid-dev issue titled `board: release 17 ...` or `board: lane ...` ([rules](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)).
+Every Lead, orchestrator, manager and the Qualifier has its own board, an astrid-dev issue titled `board: release 17 lead`, `board: lane <lane>`, `board: lane <lane> plan <P>`, `board: release 17 plan <P>` or `board: release 17 qualification` ([rules](../../agent/shared/run-contract.md#coordination-boards-and-check-ins), item 1).
 
 ### Lanes
 

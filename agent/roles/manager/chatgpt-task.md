@@ -46,7 +46,7 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 
 0. **Check your mode** against your task's route ([ChatGPT session modes](../../shared/run-contract.md#chatgpt-session-modes)). If it differs, say so in your first STATUS.
 1. **Receive.**
-   - Read the board for messages to you, and read it again on every resume and before finishing ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)).
+   - You have no board of your own: read and post on your manager's board, `to:` your manager. Read it for posts `to:` you, and read it again on every resume and before finishing ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)).
    - Read the start message and the task's `tasks.md` rows on astrid-dev `main`.
    - Confirm the scope, proof, dependencies, repository, base, limits and authorization.
    - The start message is the owner's; the brief bounds it, and its Standing rulings bind you ([run contract](../../shared/run-contract.md#who-answers-for-a-run)).
@@ -57,7 +57,7 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
    - **Tests.** Change test setup and assertions only as the [run contract](../../shared/run-contract.md#checks-and-failure-repair) allows.
    - **Pins.** Put any pin change in its own commit and name it in STATUS; pins are not yours to approve.
    - **Pauses.** Before any pause, push work in progress and post STATUS.
-3. **Submit and stop.** When code and tests are pushed, post `READY-PROOF <repo> <branch> <sha> <tests run with the run id> claims left: <none, or the list>` on the board, `to:` your manager, with the task ID and the adjacent edits; then stop. It is not Done. A fix round is a resume with the findings, never a held BLOCKED. Your manager may instead start a replacement chat for the same task.
+3. **Submit and stop.** When code and tests are pushed, post `READY-PROOF <repo> <branch> <sha> <tests run with the run id> claims left: <none, or the list>` on your manager's board, `to:` your manager, with the task ID and the adjacent edits; then stop. It is not Done. A fix round is a resume with the findings, never a held BLOCKED. Your manager may instead start a replacement chat for the same task.
 4. **If blocked**, post `BLOCKED` with the failure, what you tried and the action needed, and carry on with independent work.
 
 **Do not merge, update `tasks.md` or claim the plan is finished:** those belong to whoever your brief names. A row the plan lacks goes in STATUS as a proposal.
