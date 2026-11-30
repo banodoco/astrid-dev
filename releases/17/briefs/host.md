@@ -18,21 +18,23 @@ Guard and characterize the execution host, then make a measured extraction witho
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [13 execution host refactor](../../../plans/13-execution-host-refactor/plan.md) | 17 | Mapping and behaviour-pinning tests only now on owner go; first measured move after Release 16 cut. | Plan `release/17/plan-13` in each affected repository; not yet cut, base `release/16/main`. |
-| [83 execution host in modules](../../../plans/83-execution-host-in-modules/plan.md) | 17 | After Plan 13 lands and the owner accepts its EX-3 re-estimate. | Plan `release/17/plan-83` in each affected repository; not yet cut, base `release/16/main`. |
+| [13 execution host refactor](../../../plans/13-execution-host-refactor/plan.md) | 17 | Refreshed map and characterization tests alongside Plan 83, per the owner's partial-completion ruling; subject to the owner's decisions below. | Plan `release/17/plan-13` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [83 execution host in modules](../../../plans/83-execution-host-in-modules/plan.md) | 17 | EX-4 → EX-5 and EX-6 → EX-7 as two tracks; EX-8 after Plan 38 custody rows 38-12/13; EX-9 after RS2. Start subject to the owner's decisions below. | Plan `release/17/plan-83` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+
+On the owner's go on this brief and acceptance of EX-3's re-estimate (30–43 days), split into sibling modules now, preserving the `-m` entry point, patched lookups, class identity and source-closure measurement; Plan 38's and Plan 66's functions are reserved until they land in Release 16 ([Shared execution host ruling](../../17.md#rulings)).
 
 ## Queue
 
 Execution units are in [Plan 13](../../../plans/13-execution-host-refactor/tasks.md), [Plan 83](../../../plans/83-execution-host-in-modules/tasks.md). Card missing units before dispatch; do not change a test or check to make it pass.
 
-Plan 13’s Release 15 slice landed: the map and characterization, growth guard, first leaf extraction and EX-3 estimate, with eight review repairs. It reduced the host from 18,888 to 18,446 lines; exact plan-head full CI was cancelled. Only a small part is done: write the remaining Release 17 rows before dispatch, refresh the map and safety net, then measure the next move. Do not repeat the landed extraction; remaining modular decomposition is Plan 83.
+Plan 13’s Release 15 slice landed: the map and characterization, growth guard, first leaf extraction and EX-3 estimate, with eight review repairs. It reduced the host from 18,888 to 18,446 lines; exact plan-head full CI was cancelled. Only a small part is done: write the remaining Release 17 rows before dispatch, refresh the map and safety net alongside the next measured move. Do not repeat the landed extraction; remaining modular decomposition is Plan 83.
 
 ## How it runs
 
 **Option:** hosted. The lane holds execution-host landing order and pins with Plan 38. Hosted fits the bounded extraction cards once the reopened work is carded.
 
 - **Start.** Open the lane board and post STATUS after the owner's go; verify bases, joins and available shared capacity.
-- **Dispatch.** Follow the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings); at most two units in flight per plan, first unit alone. Card missing work before dispatch.
+- **Dispatch.** Follow the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings); first unit alone, then two extraction writers and one characterization writer, with one writer per shared function. Card missing work before dispatch.
 - **Proof.** Managers prove tasks on the merged tree; the orchestrator runs full plan proof on the appropriate hosted or owner-provided machine. Preserve all existing assertions.
 - **Reviews.** Managers run the review stops and final reviews named in each plan's queue, preserving any consumed rounds and reviewed candidate.
 - **Merges.** Managers merge tasks to plan branches; the orchestrator accepts finished plans and opens their PRs for the Lead. No Release 17 landing until its branch exists.
@@ -48,7 +50,7 @@ Plan 13’s Release 15 slice landed: the map and characterization, growth guard,
 
 ## Standing rulings
 
-- **Early work:** After this brief's go, work independent of unfinished Release 16 work may start. Until `release/17/main` exists, cut task and plan branches from `release/16/main`; merge `release/17/main` in when cut and repeat focused proof before landing (owner, 30 Nov 2026).
+- **Early work:** Follow the [release rulings](../../17.md#rulings) for bases, capacity and continued branches. (Lead, 30 Nov 2026)
 
 ## Context
 
@@ -57,14 +59,14 @@ Plan 13’s Release 15 slice landed: the map and characterization, growth guard,
 
 ## Cut line and coordination
 
-- **Never slips:** Plan 13’s first measured extraction.
-- **Slips first:** Plan 83 beyond its measured seam.
-- **Other lanes:** Plan 66 custody repair and Plan 38-06/38-07 touch the host in Release 16. Make no move before its cut; coordinate later landing order and pins with dependable and the Lead.
-- **CI:** Stagger with H3, host, dependable and green; at most two Agent CI runs across releases. Release 16’s critical path takes priority for CI, the Chrome lease and real machines until its cut.
+- **Never slips:** Plan 83 EX-4, the next measured extraction.
+- **Slips first:** Plan 83 beyond EX-7.
+- **Other lanes:** Plan 66's custody merge (Agent `8ed2842a`) changed `_run_task_impl`. Coordinate with hardening and the Lead under the [Shared execution host ruling](../../17.md#rulings); host-orchestrator keeps the function reservation list on its board.
+- **CI:** Follow the [Early work ruling](../../17.md#rulings); Release 16 takes shared capacity first.
 
 ## Owner only
 
-- Owner go for mapping and behavior-pinning tests before Release 17 opens; Plan 83 starts only after the owner accepts the EX-3 re-estimate.
+- If the owner accepts EX-3's re-estimate and advances the start from Release 17 opening, the work above starts on this brief's go. Plan 13's plan.md start remains as written until the owner rules.
 - Scope or completion changes, spending, access, machines, credentials and publication. Bring release-level landing order and pins to the Lead.
 
 ## Launch
