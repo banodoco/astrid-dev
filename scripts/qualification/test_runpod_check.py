@@ -16,7 +16,11 @@ TASK_ID = '05ce5f2f02b2402e88896985077c9cc6'
 PROJECT_ID = 'c' * 32
 PROVIDER_ENV = ('runpod_api_base_url', 'runpod_endpoint_base_url', 'http_proxy', 'https_proxy',
                 'all_proxy', 'no_proxy', 'requests_ca_bundle', 'curl_ca_bundle', 'ssl_cert_file',
-                'ssl_cert_dir')
+                'ssl_cert_dir', 'node_extra_ca_certs')
+PLATFORM_CA = '/root/.ccr/ca-bundle.crt'
+PLATFORM_PROXY = 'http://127.0.0.1:3128'
+PLATFORM_TRANSPORT = dict(HTTPS_PROXY=PLATFORM_PROXY, NO_PROXY='localhost,127.0.0.1', SSL_CERT_FILE=PLATFORM_CA,
+                          REQUESTS_CA_BUNDLE=PLATFORM_CA, NODE_EXTRA_CA_CERTS=PLATFORM_CA)
 
 FAKE_AGENT_HOST = '''\
 from contextlib import nullcontext
@@ -172,6 +176,7 @@ import os
 from pathlib import Path
 import runpy
 import socket
+import ssl
 import sys
 
 def reject_network(*args, **kwargs):
@@ -182,6 +187,17 @@ socket.socket.connect_ex = reject_network
 
 import httpx
 import requests
+
+create_default_context = ssl.create_default_context
+
+def offline_context(*args, **kwargs):
+    # The intercepted HTTPX client still constructs an SSL context. Use the
+    # default test host trust store if the platform bundle is unavailable.
+    if kwargs.get('cafile') == '/root/.ccr/ca-bundle.crt' and not Path(kwargs['cafile']).is_file():
+        del kwargs['cafile']
+    return create_default_context(*args, **kwargs)
+
+ssl.create_default_context = offline_context
 
 def record(request):
     with Path(os.environ["STATE"]).open("a") as calls:
@@ -593,6 +609,81 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
         self.assertNotEqual(0, result.returncode)
         self.assertEqual([], json.loads(self.state.read_text())['calls'])
 
+    def test_platform_transport_allows_live_actions(self):
+        self.env.update(PLATFORM_TRANSPORT)
+        for action, calls in (
+            (('census',), [['census']]),
+            (('absent', 'pod-1'), [['census']]),
+            (('terminate', 'pod-1', '--yes'), [['terminate', 'pod-1'], ['census']]),
+        ):
+            with self.subTest(action=action):
+                self.write_state()
+                result = self.invoke(*action, '--go')
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual(calls, json.loads(self.state.read_text())['calls'])
+
+    def test_census_receipt_records_only_approved_transport_details(self):
+        self.env.update(PLATFORM_TRANSPORT, NO_PROXY=f'localhost,{SECRET}.invalid')
+        self.write_state()
+        census = self.invoke('census', '--go')
+        self.assertEqual(0, census.returncode, census.stderr)
+        expected = {
+            'https_proxy': PLATFORM_PROXY,
+            'ca_variables': ['SSL_CERT_FILE', 'REQUESTS_CA_BUNDLE', 'NODE_EXTRA_CA_CERTS'],
+            'no_proxy_other_hosts': True,
+        }
+        self.assertEqual(expected, json.loads(census.stdout)['transport'])
+        (self.root / 'census-before.json').write_text(census.stdout)
+        destination = self.root / 'receipt'
+        receipt = self.invoke_receipt(self.root, destination, attested=False)
+        self.assertEqual(0, receipt.returncode, receipt.stderr)
+        saved = (destination / 'receipt.json').read_text()
+        self.assertNotIn(SECRET, saved)
+        self.assertEqual(expected, json.loads(saved)['census_before_transport'])
+
+    def test_unapproved_settings_cannot_override_platform_transport(self):
+        self.env.update(PLATFORM_TRANSPORT)
+        for name, value in (
+            ('HTTPS_PROXY', 'http://localhost:3128'),
+            ('HTTPS_PROXY', 'https://127.0.0.1:3128'),
+            ('HTTPS_PROXY', 'http://127.0.0.1'),
+            ('HTTPS_PROXY', 'http://127.0.0.1:0'),
+            ('HTTPS_PROXY', 'http://127.0.0.1:65536'),
+            ('HTTPS_PROXY', f'http://{SECRET}@127.0.0.1:3128'),
+            ('HTTPS_PROXY', 'http://127.0.0.1:3128/other'),
+            ('HTTPS_PROXY', 'http://127.0.0.1:3128?other'),
+            ('HTTPS_PROXY', 'http://127.0.0.1:3128#other'),
+            ('HTTP_PROXY', PLATFORM_PROXY),
+            ('http_proxy', PLATFORM_PROXY),
+            ('https_proxy', PLATFORM_PROXY),
+            ('ALL_PROXY', PLATFORM_PROXY),
+            ('all_proxy', PLATFORM_PROXY),
+            ('NO_PROXY', 'api.runpod.io'),
+            ('NO_PROXY', 'api.runpod.ai'),
+            ('NO_PROXY', 'other.runpod.io'),
+            ('NO_PROXY', 'other.runpod.ai'),
+            ('NO_PROXY', 'example-443.proxy.runpod.net'),
+            ('no_proxy', 'api.runpod.ai'),
+            ('NO_PROXY', '*'),
+            ('SSL_CERT_FILE', '/root/.ccr/./ca-bundle.crt'),
+            ('REQUESTS_CA_BUNDLE', '/root/.ccr/./ca-bundle.crt'),
+            ('NODE_EXTRA_CA_CERTS', '/root/.ccr/./ca-bundle.crt'),
+            ('CURL_CA_BUNDLE', PLATFORM_CA),
+            ('SSL_CERT_DIR', '/root/.ccr'),
+        ):
+            with self.subTest(name=name, value=value):
+                self.write_state()
+                self.env[name] = value
+                try:
+                    result = self.invoke('terminate', 'pod-1', '--yes', '--go')
+                finally:
+                    self.env.pop(name)
+                    self.env.update(PLATFORM_TRANSPORT)
+                self.assertEqual(2, result.returncode)
+                self.assertEqual('', result.stdout)
+                self.assertEqual('UNAPPROVED_PROVIDER_ENDPOINT\n', result.stderr)
+                self.assertEqual([], json.loads(self.state.read_text())['calls'])
+
     def test_live_override_rejection_uses_fixed_diagnostic_before_provider_transports(self):
         lifecycle = SCRIPT.resolve().parents[3] / 'runpod-lifecycle-pinned' / 'src'
         env = dict(self.env, PYTHONPATH=str(lifecycle))
@@ -610,21 +701,25 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
         actions = (('census',), ('absent', 'pod-1'), ('terminate', 'pod-1', '--yes'))
         canonical = dict(env, RUNPOD_API_BASE_URL='https://api.runpod.io',
                          RUNPOD_ENDPOINT_BASE_URL='https://api.runpod.ai/v2')
-        result = subprocess.run([*command, *actions[-1], '--go'], cwd=transport_cwd,
-                                env=canonical, capture_output=True, text=True, timeout=30)
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual(
-            ['DELETE https://api.runpod.io/v2/pods/pod-1', 'POST https://api.runpod.io/graphql'],
-            self.state.read_text().splitlines(),
-        )
-        self.state.unlink()
+        for transport in ({}, PLATFORM_TRANSPORT):
+            with self.subTest(platform_transport=bool(transport)):
+                result = subprocess.run([*command, *actions[-1], '--go'], cwd=transport_cwd,
+                                        env=dict(canonical, **transport), capture_output=True, text=True, timeout=30)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual(
+                    ['DELETE https://api.runpod.io/v2/pods/pod-1', 'POST https://api.runpod.io/graphql'],
+                    self.state.read_text().splitlines(),
+                )
+                self.state.unlink()
 
         for name in PROVIDER_ENV:
             variables = (name.upper(),) if name.startswith('runpod_') else (name, name.upper())
             for variable in variables:
+                value = (f'{SECRET}.invalid,.runpod.io' if variable == 'NO_PROXY'
+                         else f'https://{SECRET}.invalid')
                 for action in actions:
                     with self.subTest(variable=variable, action=action):
-                        overridden = dict(env, **{variable: f'https://{SECRET}.invalid'})
+                        overridden = dict(env, **{variable: value})
                         result = subprocess.run([*command, *action, '--go'], cwd=transport_cwd,
                                                 env=overridden, capture_output=True, text=True, timeout=30)
                         self.assertEqual(2, result.returncode)

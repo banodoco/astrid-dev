@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+from urllib.request import proxy_bypass_environment
 
 ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 POD_FIELDS = ("id", "name", "state", "status", "desiredStatus", "cost", "cost_usd", "hourly_usd", "costPerHr", "cost_per_hour")
@@ -34,17 +35,44 @@ TOKEN = re.compile(r"(?i)rpa_[A-Za-z0-9_-]+|[A-Za-z0-9_-]{24,}")
 PROVIDER_ENDPOINTS = {"RUNPOD_API_BASE_URL": "https://api.runpod.io",
                       "RUNPOD_ENDPOINT_BASE_URL": "https://api.runpod.ai/v2"}
 TRANSPORT_OVERRIDES = ("http_proxy", "https_proxy", "all_proxy", "no_proxy",
-                       "requests_ca_bundle", "curl_ca_bundle", "ssl_cert_file", "ssl_cert_dir")
+                       "requests_ca_bundle", "curl_ca_bundle", "ssl_cert_file", "ssl_cert_dir",
+                       "node_extra_ca_certs")
+PLATFORM_CA = "/root/.ccr/ca-bundle.crt"
+PLATFORM_CA_VARS = ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS")
 
 
 def approved_provider_environment(environ=None):
-    # Requests and HTTPX inherit proxy and CA settings. Refuse them rather than
-    # silently sending a credential along an operator-unverified route.
     environ = os.environ if environ is None else environ
-    return (all(name not in environ or environ[name] == default
-                for name, default in PROVIDER_ENDPOINTS.items())
-            and not any(environ.get(name) for var in TRANSPORT_OVERRIDES
-                        for name in (var, var.upper())))
+    if any(name in environ and environ[name] != default
+           for name, default in PROVIDER_ENDPOINTS.items()):
+        return False
+    allowed = {"HTTPS_PROXY", "NO_PROXY", *PLATFORM_CA_VARS}
+    for var in TRANSPORT_OVERRIDES:
+        for name in (var, var.upper()):
+            if environ.get(name) and name not in allowed:
+                return False
+    proxy = environ.get("HTTPS_PROXY", "")
+    if proxy:
+        match = re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})", proxy)
+        if not match or not 1 <= int(match.group(1)) <= 65535:
+            return False
+    if any(environ.get(name) and environ[name] != PLATFORM_CA for name in PLATFORM_CA_VARS):
+        return False
+    no_proxy = environ.get("NO_PROXY", "")
+    if no_proxy and (any(domain in no_proxy.lower() for domain in ("runpod.io", "runpod.ai", "runpod.net")) or any(
+            proxy_bypass_environment(host, {"no": no_proxy})
+            for host in ("runpod.io", "api.runpod.io", "runpod.ai", "api.runpod.ai",
+                         "runpod.net", "example-443.proxy.runpod.net"))):
+        return False
+    return True
+
+
+def transport_record(environ):
+    # Only the validated, non-secret settings are recorded; unrelated NO_PROXY
+    # entries can contain private hostnames and are represented by presence only.
+    return {"https_proxy": environ.get("HTTPS_PROXY") or None,
+            "ca_variables": [name for name in PLATFORM_CA_VARS if environ.get(name)],
+            "no_proxy_other_hosts": bool(environ.get("NO_PROXY"))}
 
 
 def identity(value, *, operation=False):
@@ -359,6 +387,17 @@ def receipt(source, destination, key):
                 row = receipt_row(name, obj)
             else:
                 row = pods_from(obj["pods"])
+                transport = obj.get("transport")
+                if isinstance(transport, dict):
+                    proxy = transport.get("https_proxy")
+                    ca = transport.get("ca_variables")
+                    no_proxy = transport.get("no_proxy_other_hosts")
+                    if ((proxy is None or (isinstance(proxy, str) and
+                         approved_provider_environment({"HTTPS_PROXY": proxy}))) and
+                        isinstance(ca, list) and all(v in PLATFORM_CA_VARS for v in ca) and
+                        type(no_proxy) is bool):
+                        result[name + "_transport"] = {"https_proxy": proxy, "ca_variables": ca,
+                                                      "no_proxy_other_hosts": no_proxy}
         except (ValueError, KeyError, RecursionError):
             steps[name] = "invalid"
             continue
@@ -455,7 +494,8 @@ def main():
                 api.terminate_pod(args.pod_id, key)
             pods = pods_from(api.list_pods(key), attested=args.command == "census" and args.owner_attests_same_credential)
         if args.command == "census":
-            print(json.dumps({"pods": safe(pods, key), "warning": WARNING}))
+            print(json.dumps({"pods": safe(pods, key), "warning": WARNING,
+                              "transport": transport_record(os.environ)}))
             return 0
         present = any(p["id"] == args.pod_id for p in pods)
         print(json.dumps({"status": "PRESENT" if present else "ABSENT_FROM_LISTING", "warning": WARNING}))
