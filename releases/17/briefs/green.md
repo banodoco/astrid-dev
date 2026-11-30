@@ -24,6 +24,8 @@ Runtime, App and Agent main are green by cause and stay green; recorded boundari
 
 ## Queue
 
+First unit, R17-0: apply [the reconciliation](../evidence/reconciliation/2026-11-30-green.md) — re-base each plan and rewrite its stale cards in `tasks.md` before dispatching others.
+
 Execution units are in [Plan 39](../../../plans/39-green-mains/tasks.md), [Plan 91](../../../plans/91-agent-main-green/tasks.md), [Plan 50](../../../plans/50-recorded-boundaries/tasks.md). Card missing units before dispatch; do not change a test or check to make it pass.
 
 ## How it runs

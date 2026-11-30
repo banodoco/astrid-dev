@@ -27,6 +27,8 @@ Safe install, update and save journeys preserve lived-in state and refuse harm. 
 
 ## Queue
 
+First unit, R17-0: apply [the reconciliation](../evidence/reconciliation/2026-11-30-hardening.md) — re-base each plan and rewrite its stale cards in `tasks.md` before dispatching others.
+
 Execution units are in [Plan 90](../../../plans/90-workflow-setup-exact-plan/tasks.md), [Plan 63](../../../plans/63-dependable-saving/tasks.md), [Plan 04](../../../plans/04-concurrent-edits/tasks.md), [Plan 09](../../../plans/09-install-and-update-confidence/tasks.md), [Plan 30](../../../plans/30-update-everywhere/tasks.md), [Plan 10](../../../plans/10-pinokio-qualification/tasks.md). Card missing units before dispatch; do not change a test or check to make it pass.
 
 ## How it runs
