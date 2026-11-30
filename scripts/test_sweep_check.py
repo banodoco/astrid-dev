@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import io
+import hashlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -35,7 +36,7 @@ class SweepCheckTest(unittest.TestCase):
         self.config = self.root / "settings.toml"
         self.config.write_text('[toy]\nrunner = "pytest"\nmapping = "python"\nboundary = []\n[toy.env]\nPYTHONPATH = "{checkout}"\n')
         self.args = argparse.Namespace(repo="toy", worktree=self.branch, base=self.base, release=self.release,
-                                       check=["checks/test_check.py::test_fix"], runtime_for_worktree=None,
+                                       check=["checks/test_check.py::test_fix"], keep="yes", runtime_for_worktree=None,
                                        runtime_for_release=None, out=None)
 
     def git(self, *args):
@@ -74,6 +75,56 @@ class SweepCheckTest(unittest.TestCase):
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
         self.assertIn("Pre-existing failures | tests/test_value.py", out)
+
+    def test_fix_explains_collection_error(self):
+        self.write("astrid/value.py", "value = 1\ndef added(): return 1\n")
+        self.write("checks/test_check.py", "from astrid.value import added\ndef test_fix(): assert added() == 1\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "add function")
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("red (collection: ImportError: cannot import name 'added'", out)
+
+    def test_unrelated_collection_error_is_gap(self):
+        self.write("checks/test_check.py", "import runpod_lifecycle\ndef test_fix(): pass\n")
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("ModuleNotFoundError", out)
+        self.assertIn("Narrow on branch | not completed", out)
+
+    def test_remove_new_proof_and_rerun_narrow(self):
+        self.args.keep = "no"
+        path = self.branch / "checks/test_check.py"
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(path.exists())
+        self.assertIn(digest, out)
+        self.assertIn("deletion left uncommitted", out)
+        self.assertIn("checks/test_check.py::test_fix: base fail; branch pass", out)
+        self.assertIn("Narrow on branch | 1 passed", out)
+
+    def test_existing_check_never_deleted(self):
+        self.args.keep = "no"
+        self.args.check = ["tests/test_value.py::test_value"]
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.branch / "tests/test_value.py").exists())
+        self.assertIn("nothing to delete", out)
+
+    def test_failed_proof_does_not_delete(self):
+        self.args.keep = "no"
+        self.write("checks/test_check.py", "def test_fix(): assert True\n")
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertTrue((self.branch / "checks/test_check.py").exists())
+
+    def test_branch_only_narrow_test(self):
+        self.write("tests/test_value_extra.py", "def test_extra(): assert False\n")
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("regressions found", out)
+        self.assertIn("1 absent", out)
 
     def test_worktree_removed_on_error(self):
         self.args.check = ["tests/missing.py"]
