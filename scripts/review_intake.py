@@ -16,6 +16,7 @@ from contribution_api import (
     plan_text, changed_files, ensure_review_label, project_plan_folder,
     project_plan_path, request,
 )
+from project_contract import project_number
 from records import project_fields
 from workspace import get_workspace
 
@@ -68,7 +69,7 @@ def classify(pr: dict, repo: str, main_plan: str | None, files: list[dict]) -> s
     if route == "completion":
         if changes.get(plan_path) != "modified":
             return None
-        if [m[1] for m in COMPLETION.finditer(pr.get("body") or "")] != [folder.split("-", 1)[0]]:
+        if [m[1] for m in COMPLETION.finditer(pr.get("body") or "")] != [project_number(plan_path)]:
             return None
     return route
 

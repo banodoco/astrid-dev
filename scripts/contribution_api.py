@@ -8,19 +8,17 @@ import urllib.parse
 import urllib.request
 import urllib.error
 
+import workspace
+
 
 def project_plan_path(folder: str) -> str:
     """Trusted declaration's repository-relative project record path."""
-    # The issue-label workflow also imports this transport without Otto today.
-    # Load workspace settings only for consumers that need project paths.
-    from workspace import get_workspace
-    return (get_workspace().relative_path("projects") / folder / "plan.md").as_posix()
+    return (workspace.get_workspace().relative_path("projects") / folder / "plan.md").as_posix()
 
 
 def project_plan_folder(path: str, *, flags: int = 0) -> str | None:
     """Match exactly one configured pack folder and its plan, not a lookalike."""
-    from workspace import get_workspace
-    settings = get_workspace()
+    settings = workspace.get_workspace()
     root = re.escape(settings.relative_path("projects").as_posix())
     match = re.fullmatch(root + r"/([^/\\\r\n]+)/plan\.md", path, flags)
     if not match or match[1] in {".", ".."}:
