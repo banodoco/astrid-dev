@@ -202,3 +202,29 @@ What remains of a warm call (11 s): about 6.1–7.2 s queued before the executor
 **I19b (lazy lease, Sol, `5fa733dc`):** the lease is now taken only on the first Remotion miss. Its isolated saving is about 0.4 s; live, the queue went from 6.7–7.8 s to 6.1–7.2 s. **The ~6.5 s queue is mostly something other than the lease.** It needs a trace (next item, I19d, route N): host claim, `_child_environment`'s pre-launch `_validated_runtime` (`generic_host.py:10074`, flagged by Sol), worker start, and executor setup.
 
 The first call after a restart still queues ~30 s. That is cold host attachment and the first worker; Plan 92's resident host and #2345 own it.
+
+
+## I19d: the visualize queue, located (30 November 2026)
+
+Three Codex Luna hunters worked on it. T1 traced live with full access and restored the Runtime; T2 mapped the host side and T3 the client side, read only. Their reports are `/home/user/r16/sweep/w1/codex/w3/T{1,2,3}.out.txt`, and the instrumentation is `instrumentation-v6.patch`. T1's warm call (9.0 s wall, one fresh FFmpeg frame, zero Remotion requests) sums to its wall time:
+
+| Stage | Seconds | Home |
+| --- | ---: | --- |
+| Client pre-admission: discovery (5 passes, the first about 1.0 s) and a capability registry load (about 1.2 s) | 2.14 | four extra passes: **I19c2, now**; first pass: Plan 82 RA-0b; registry: located by I19g |
+| Task creation and admission | 0.40 | necessary |
+| Host claim (about three attempts), preparation, materialization | 1.02 | Plan 55 LS-7 |
+| **`_validated_runtime`: Remotion readiness checked before launch, then unused** | **2.65** | **I19e, now** |
+| Worker process start; the worker imports the whole host module | 0.44 | **I19f, now** (about 0.25 s); the rest #2345 |
+| Executor setup before the build | 1.03 | **I19g, now**: spans, then a fix |
+| Capture, compose, validation | 0.77 | necessary |
+| Client noticing the end (1 s poll) | 0.53 | Plan 55 LS-7 |
+
+Before the request, every command also spends 0.91–1.11 s on the launcher connection and 0.41–0.46 s on host attachment, both Plan 92 GS-1. Evidence notes were added to LS-7, US-6, RA-0b and GS-1, and a comment to #2345.
+
+**Wave 3 dispatched:**
+- I19e: Terra, route X;
+- I19f: Luna, N;
+- I19g: Luna, N, the live owner;
+- I19c2: Luna, N.
+
+All are cut from `31a26229`. Predicted, if all land: a warm new frame in about 4–5 s.
