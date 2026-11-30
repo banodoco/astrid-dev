@@ -691,7 +691,21 @@ def _project_delivery(context: Context) -> list[str]:
     return []
 
 
+def _workspace_roots(context):
+    """Report absent or empty authored record roots without assuming their names."""
+    errors = []
+    for name in ("projects", "releases", "vision"):
+        relative = _SETTINGS.relative_path(name)
+        folder = context.root / relative
+        if not folder.is_dir():
+            errors.append(f"{relative.as_posix()}: missing directory")
+        elif not any(folder.iterdir()):
+            errors.append(f"{relative.as_posix()}: empty directory")
+    return errors
+
+
 REGISTRY: tuple[Check, ...] = (
+    Check('workspace-roots', 'always', 'Require nonempty authored record roots', _workspace_roots),
     Check('plan-catalog', 'always', 'Parse the plan catalog', _catalog),
     Check('run-start-structure', 'always', 'Validate new or edited outside-lane Run start declarations', _run_start_structure),
     Check('unique-project-numbers', 'always', 'Require unique project numbers', _unique_project_numbers),

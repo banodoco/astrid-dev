@@ -6,8 +6,18 @@ from pathlib import Path
 import subprocess
 import sys
 
-import checks
 from otto.checks import list_registry, run_registry
+from otto.ids import LocatedError
+
+try:
+    import checks
+except LocatedError as exc:
+    # The declaration is loaded while importing the checks. A missing required
+    # directory must be a diagnostic even before the check parser exists.
+    if __name__ == "__main__" and sys.argv[1:2] == ["check"]:
+        print(f"ERROR workspace: {exc}")
+        raise SystemExit(1) from None
+    raise
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -246,7 +256,7 @@ def main(argv=None, *, root=ROOT, registry=None):
     context = checks.Context(Path(root), args.base, args.event, args.body_file)
     if not args.base and not checks._ledger_git_root(Path(root)):
         print("WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable", file=sys.stderr)
-    return run_registry(context, entries, ordered=False)
+    return run_registry(context, entries, ordered=True)
 
 
 if __name__ == "__main__":

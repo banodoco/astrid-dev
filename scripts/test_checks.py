@@ -2,7 +2,9 @@
 import contextlib
 import io
 import json
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -68,6 +70,37 @@ class ContractTests(unittest.TestCase):
 
 
 class RegisteredRuleTests(unittest.TestCase):
+    def test_empty_and_missing_workspace_reports_without_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            golden._copy_tree(root)
+            for name in ("plans", "releases", "vision"):
+                shutil.rmtree(root / name)
+                (root / name).mkdir()
+            # Keep the declared nested root so the registry itself runs.
+            (root / "vision/gaps").mkdir()
+
+            def run():
+                result = subprocess.run(
+                    [sys.executable, str(root / "scripts/astrid_dev.py"), "check"],
+                    cwd=root, text=True, capture_output=True)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, output)
+                self.assertNotIn("Traceback", output)
+                return output
+
+            output = run()
+            self.assertIn("ERROR workspace-roots: plans: empty directory", output)
+            self.assertIn("ERROR workspace-roots: releases: empty directory", output)
+            self.assertIn("vision/README.md: missing Markdown source", output)
+
+            # A missing declared directory fails during declaration loading,
+            # before the checks are assembled.
+            shutil.rmtree(root / "vision")
+            output = run()
+            self.assertIn("ERROR workspace:", output)
+            self.assertIn("must name a directory", output)
+
     def test_generated_views_is_a_pr_check(self):
         entry = next(entry for entry in checks.REGISTRY if entry.id == "generated-views")
         self.assertEqual(entry.trigger, "pr")
