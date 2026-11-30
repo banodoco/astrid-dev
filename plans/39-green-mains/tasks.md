@@ -33,7 +33,7 @@ About 1,100 of the Runtime's 1,469 failing rows are setup errors, so RT-1 and RT
 
 ## How work is proved
 
-Plan 39 runs as Plan 91 does ([releases/16/run.md](../../releases/16/run.md)). Packet sessions have no network and run no hosted test. Each packet posts `READY-PROOF <repo> <PR> <head> <selectors>`, and the orchestrator runs the proof.
+Plan 39 runs as Plan 91 does ([releases/16/run.md](../../releases/16.md)). Packet sessions have no network and run no hosted test. Each packet posts `READY-PROOF <repo> <PR> <head> <selectors>`, and the orchestrator runs the proof.
 
 1. **The card's check, run by the orchestrator.**
    - **Runtime:** the card's pull request into `release/16/plan-39` runs the full CI, because `ci.yml`'s `pull_request` trigger has no branch filter. A Nightly card's proof is a `nightly.yml` dispatch with the `tests` input that GM-3 adds.
