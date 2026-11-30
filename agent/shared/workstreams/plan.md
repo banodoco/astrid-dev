@@ -67,6 +67,7 @@ Each step below earns its cost only under its condition; skip it otherwise. Each
 |---|---|
 | Map current behaviour with parallel N helpers, one read-only area each | the behaviour spans several repositories or areas, or no one planning knows it |
 | Sort the problems with [Triage](triage.md) | the request starts from symptoms (bugs, confusing UI) rather than a new capability |
+| Use the `speed` template, run by the [speed workstream](../../roles/manager/speed.md): name the action to time, its fixture and a budget | the request is that something a person does is too slow |
 | Consult the advisor as the critic (required in these cases), briefed to build as little as possible and to verify claims in code | the plan touches a cross-repository contract, a user-visible flow, release, security or data, changes astrid-dev's own checks, bots or workflows, or exceeds about five days |
 | Phase it: a first phase with most of the value, later phases committed, estimates per phase | the estimate exceeds about ten days or value is uneven across tasks |
 | Ambiguity pass by N helpers per task group, resolving from code and listing only real owner decisions | other agents will execute the tasks, or any task is X, S or T |

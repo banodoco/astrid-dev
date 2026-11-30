@@ -103,7 +103,7 @@ Everything decided "later" goes on the board's **Later** list as it happens: the
 - **A follow-up plan.** Something that needs its own outcome, budget and stages is planned through [Plan](../../shared/workstreams/plan.md).
 - **Discussion with the owner.** A choice only the owner can make goes in the plan's completion report, and is raised at the release's go.
 
-An entry is never dropped silently. Record each one's disposition and link on the list.
+Route each entry by the [follow-up workstream](../../shared/workstreams/follow-up.md), which looks for an existing project first. An entry is never dropped silently. Record each one's disposition and link on the list.
 
 ## Stop
 

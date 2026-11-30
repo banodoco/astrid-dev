@@ -13,6 +13,8 @@ skill: true
 | --- | --- |
 | Bug, small fix, docs or maintenance | [Issue](../docs/contribution-workflow.md#issues) and focused PR. [Bug fixing](shared/workstreams/bugfix.md) handles incidents; [Iterate](shared/workstreams/iterate.md) handles scoped repairs |
 | Many open bugs or frictions to work through, such as a release's issue list | [Triage](shared/workstreams/triage.md) sorts them into a [sweep plan](shared/glossary.md) and cause notes |
+| Something a person does is too slow | A [speed plan](shared/glossary.md): name the action, its fixture and a budget, then [Plan](shared/workstreams/plan.md) it with the speed template |
+| A finding a running plan should not fix itself | [Follow-up](shared/workstreams/follow-up.md): an existing project, an issue, a new project, or now with the owner |
 | Noticed something, or have a question | [Issues](../docs/contribution-workflow.md#issues): file it, search first |
 | Assigned one bounded task as a worker | [Worker](roles/worker.md): follow the task card and invoke [Iterate](shared/workstreams/iterate.md) for code |
 | Task in a claimed project | Existing [plan, inputs and tasks](../docs/project-format.md); inherit accepted decisions and permissions |
