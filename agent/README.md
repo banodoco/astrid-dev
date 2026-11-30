@@ -11,7 +11,7 @@ This directory holds the authored Markdown-first agent instructions: the one sou
 - [The pipeline](shared/pipeline.md): how work moves from a gap to a published release, who does what at each level, and how branches and pull requests are used. Read it first.
 - [Start](start.md) routes requests to an existing contribution, procedure, or accountable role.
 - [Roles](roles/) define a continuing identity and its authority. Each role is a single file: Leader, Orchestrator, Manager, Worker.
-- Role-specific workstreams live in the sibling folder of their role file (for example manager/chatgpt-packet.md). They inherit that role's authority and are usually loaded through it.
+- Role-specific workstreams live in the sibling folder of their role file (for example manager/chatgpt-task.md). They inherit that role's authority and are usually loaded through it.
 - [Shared workstreams](shared/workstreams/) are independently callable procedures available to roles permitted by the active assignment.
 - [Shared run policy](shared/run-contract.md), [glossary](shared/glossary.md) and [domain map](shared/domains.md) are referenced sources, not another role.
 - **Two kinds of document, and nothing else:** roles and workstreams. A script, template or brief that belongs to one lives in a folder with the same name beside it (for example `shared/workstreams/codex-in-claude-cloud/` next to `codex-in-claude-cloud.md`, and `shared/run-contract/` next to `run-contract.md`). The `rule-homes` check enforces this.

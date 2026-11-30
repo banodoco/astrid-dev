@@ -28,7 +28,7 @@ This is the one home for how a plan's reviews run. The [plan workstream](../../s
 
 ## Who
 
-- **The plan's manager runs its reviews,** in every delivery mode: a whole-project manager, a lane's plan manager, or a ChatGPT dispatcher. Where a plan has no manager, its accountable agent does. The Lead and the orchestrator do not review a plan; the orchestrator acts only on a blocking finding left after the last round.
+- **The plan's manager runs its reviews,** in every delivery mode: a whole-project manager, a lane's plan manager, or a plan's ChatGPT manager. Where a plan has no manager, its accountable agent does. The Lead and the orchestrator do not review a plan; the orchestrator acts only on a blocking finding left after the last round.
 - **The reviewer** is a fresh session that wrote none of the plan's code, on the high-judgment route: ChatGPT Pro, Codex Astra or Claude Opus ([routes](../../shared/run-contract.md#routing-and-bindings), [ChatGPT modes](../../shared/run-contract.md#chatgpt-session-modes)). One session per round. It reads; it never edits, merges or widens scope.
 
 ## Steps

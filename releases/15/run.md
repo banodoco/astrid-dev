@@ -94,7 +94,7 @@ Added 23 November 2026 at the owner's request. The Lead rewrites this section at
 
 ### Authority
 
-On 23 November 2026 the owner, in an orchestrating session (`session_011EzfW4BJ221kXBNRB4xQcG`), asked for Plan 56 to be set up for the [fresh ChatGPT packet workstream](../../agent/roles/orchestrator/multi-manager-dispatch.md).
+On 23 November 2026 the owner, in an orchestrating session (`session_011EzfW4BJ221kXBNRB4xQcG`), asked for Plan 56 to be set up for the [fresh ChatGPT packet workstream](../../agent/roles/manager/chatgpt-chats.md).
 
 - **Accountable agent** for Plan 56: `session_011EzfW2ePdUMAHRAcAm3nur`, acting for the Release 15 Lead (`session_011EzfW1gtAhRQwk8pgJMzhG`); there is no separate plan manager. It writes and orders packets, reviews packet PRs, merges accepted ones into `release/15/plan-56`, merges `release/15/main` into it, keeps `tasks.md` current, runs the review stops (RS1 after WS-7b and LE-2b, and R, up to two rounds) with Codex Astra, and may move the Agent's VibeComfy pin on `release/15/plan-56` with `scripts/vibecomfy_pin.py`. It confirms the landing gate before anything goes into `release/15/main`, and gives hosted CI slots.
 - **Sessions in use (23 November 2026):** the Release 15 Lead is `session_011EzfW1gtAhRQwk8pgJMzhG`. Plan 56's accountable agent, delegated by the owner, is `session_011EzfW2ePdUMAHRAcAm3nur`. On mailbox #1757 only, it posts under the name `r15-lead`, and the Orchestrator addresses it so. The Orchestrator is the Codex session `01a20a4e-a34d-7a51-ab59-536b6cfa6869`, posting as `r15-orchestrator-1`. On the owner's override, the Orchestrator dispatched P56-01 at 21:44 UTC, before this board reached `main`.
@@ -111,7 +111,7 @@ On 23 November 2026 the owner, in an orchestrating session (`session_011EzfW4BJ2
 3. **RS1 and R are commissioned by the Lead,** each by Codex Astra.
 4. **The Plan 56 bases include `release/15/main` of both repositories** (the owner, 23 November 2026, through the Orchestrator); the Lead records each base's head and ancestry in `releases/15.md` Branches.
 5. **A packet's dependants wait only for the cards they depend on,** not for the whole packet (Lead, 23 November 2026).
-6. **Proof runs where the network is.** Packet sessions end with `READY-PROOF` ([workstream](../../agent/roles/manager/chatgpt-packet.md)). The Lead runs the Agent proofs, the VibeComfy fast suite by id, and the requalification of integrated heads; the Orchestrator may run VibeComfy focused proofs on the owner's computer (Lead, 23 November 2026).
+6. **Proof runs where the network is.** Packet sessions end with `READY-PROOF` ([workstream](../../agent/roles/manager/chatgpt-task.md)). The Lead runs the Agent proofs, the VibeComfy fast suite by id, and the requalification of integrated heads; the Orchestrator may run VibeComfy focused proofs on the owner's computer (Lead, 23 November 2026).
 7. **Hosted CI.** VibeComfy's `ci` runs no unit tests (astrid-dev #1768), so the Lead's local fast suite, compared by id, replaces it (baseline at `c0e910ca`: 758 passed, 9 failed, 9 skipped). Agent `ci.yml` does not trigger on `release/*/plan-*`; the Lead dispatches it on `release/15/plan-56` after each batch and compares it by id with `agent-ci-baseline-8807f820` (Lead, 23 November 2026).
 8. **Batch integration.** The Lead merges accepted VibeComfy PRs with `--no-ff`, tests the integrated tree, pushes that exact tree, and adds one cumulative Agent pin per batch (Lead, 23 November 2026).
 9. **Code-quality audit before every packet merge:** duplication across repos, silent fallbacks, broad `except`, hard-coded cases, test-only seams, dead or duplicate paths. A silent fallback, or a second code path left as an end state, is must-fix (mailbox a0bb99b6; follow-ups in astrid-dev #1772).
@@ -134,13 +134,13 @@ On 23 November 2026 the owner, in an orchestrating session (`session_011EzfW4BJ2
 | Orchestrator | `r15-orchestrator-1` | `01a20a4e-a34d-7a51-ab59-536b6cfa6869` (Codex) | 7114811678 |
 | Packet session | `r15-<packet>-<n>`, for example `r15-P56-01-1` | from the Orchestrator's STATUS | — |
 
-Cadence and time limits: [multi-manager dispatch](../../agent/roles/orchestrator/multi-manager-dispatch.md) and the [liveness rule](../../agent/shared/run-contract.md#coordination-boards-and-check-ins).
+Cadence and time limits: [multi-manager dispatch](../../agent/roles/manager/chatgpt-chats.md) and the [liveness rule](../../agent/shared/run-contract.md#coordination-boards-and-check-ins).
 
 ### When a session goes quiet
 
 A branch, not a chat, shows health ([liveness](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)). Work that has not moved is blocked by the work or the environment: fix an environment cause where it lives, or bring the owner the exact step, and never dispatch into the same wall again.
 
-- **A packet session:** resumed and replaced as in the [dispatch workstream](../../agent/roles/orchestrator/multi-manager-dispatch.md); the replacement is `r15-<packet>-<n+1>`.
+- **A packet session:** resumed and replaced as in the [dispatch workstream](../../agent/roles/manager/chatgpt-chats.md); the replacement is `r15-<packet>-<n+1>`.
 - **The Orchestrator** quiet: the Lead checks its scheduled task and nudges it; at 3 hours the owner is told and starts a fresh one from the board.
 - **The Lead** quiet: the Orchestrator keeps its running packets going, starts nothing needing a ruling and tells the owner; at 6 hours the owner hands the role to a standby Lead (none named: see Waiting on the owner), under the same mailbox name `r15-lead`, after ruling out a quiet Lead.
 - **A Review** unanswered for 4 hours: the Orchestrator sends the Lead a REQUEST and tells the owner.
@@ -218,7 +218,7 @@ If a check fails, say which manual step the owner must do instead of promising a
 Added 23 November 2026 at the owner's request. It works like [Plan 56 dispatch](#plan-56-dispatch) above, with these names:
 
 - **Orchestrator:** each plan's Claude lane session. It takes the Lead's part of the [packet workstream](../../agent/roles/leader/lane-orchestrators.md) for its own plan: it writes packets, reviews them, merges them into its plan branch, runs the live proofs and requests the landing gate.
-- **Manager:** a separate session that starts and minds a fresh ChatGPT session for each packet. It takes the Orchestrator's part of [multi-manager dispatch](../../agent/roles/orchestrator/multi-manager-dispatch.md), with its plan's orchestrator as "the Lead".
+- **Manager:** a separate session that starts and minds a fresh ChatGPT session for each packet. It takes the Orchestrator's part of [multi-manager dispatch](../../agent/roles/manager/chatgpt-chats.md), with its plan's orchestrator as "the Lead".
 - **Release 15 Lead:** above both, in `session_011EzfW1gtAhRQwk8pgJMzhG`, posting as `r15-release-lead`. Packets live in [packets/](packets/), and each plan's `tasks.md` stays the record of progress.
 
 ### Authority
@@ -301,7 +301,7 @@ Plan branches: `release/15/plan-82` in astrid-agent, astrid-runtime and VibeComf
 
 ### Rulings for Plan 82
 
-The packet and dispatch rules from Plans 56, 87 and 89 are in the [Lead's packet workstream](../../agent/roles/leader/lane-orchestrators.md) and [dispatch](../../agent/roles/orchestrator/multi-manager-dispatch.md#every-hour). Plan-specific: split RA-2 (S) into the prepared-template contract and key, the approval compile split, then the 53-template differential. RA-0a and every installed timing are the lane's.
+The packet and dispatch rules from Plans 56, 87 and 89 are in the [Lead's packet workstream](../../agent/roles/leader/lane-orchestrators.md) and [dispatch](../../agent/roles/manager/chatgpt-chats.md#every-hour). Plan-specific: split RA-2 (S) into the prepared-template contract and key, the approval compile split, then the 53-template differential. RA-0a and every installed timing are the lane's.
 
 **Order:** RA-6 first (it gates every cache); RA-1b in parallel; RA-0b after RA-6, RA-0a and Plan 87's RN-4 on `release/15/main` (until then RA-0b may be built against RN-4's commit on `release/15/plan-87`, cherry-picked under the standing rulings); the RA-2 packets after RA-6; R last, in the lane.
 

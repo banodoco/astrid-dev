@@ -13,7 +13,7 @@ LANE_TEMPLATE = Path("templates/release/lane.md")
 README = Path("agent/README.md")
 # Each of these lane-brief bullets states a shared rule; the template must link its home.
 LANE_SECTIONS = ("Start.", "Dispatch.", "Proof.", "Reviews.", "Merges.", "Check-ins.",
-                 "Orchestrator:", "Manager or packet sessions:", "Reviewer:", "Advisor:")
+                 "Orchestrator:", "Manager or chat sessions:", "Reviewer:", "Advisor:")
 LINK = re.compile(r"\]\([^)]+\)")
 
 
