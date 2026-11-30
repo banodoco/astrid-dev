@@ -47,9 +47,9 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 ## Standing rulings
 
-Dated and append-only; this is the one home for this lane's rulings. Each entry gives its date and who ruled.
+This lane's decisions in force, current state only: when a ruling changes, rewrite its bullet and update who and when; delete a ruling that is done or expired. One bullet each, as `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`.
 
-- <date> (<who ruled>): <ruling>, with its reason and link.
+- **<topic>:** <ruling> (<who>, <D Mon YYYY>, <post link or id>)
 
 ## Context
 

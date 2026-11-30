@@ -69,7 +69,7 @@ RELEASE_PLAN_LINK = re.compile(r'\[Plan (\d+)\]\(\.\./plans/([0-9]{2,}-[a-z0-9-]
 RELEASE_PLAN_LINE = re.compile(
     r'^- \[Plan (\d+)\]\(\.\./plans/([0-9]{2,}-[a-z0-9-]+)/plan\.md\) [—-] (\S.*)$'
 )
-RELEASE_BRIEF_SECTIONS = ("Highlight", "Intent", "Approach", "Included plans", "Publication")
+RELEASE_BRIEF_SECTIONS = ("Highlight", "Intent", "Included plans", "Publication")
 
 
 ISSUE_START = "<!-- release-issues:start -->"

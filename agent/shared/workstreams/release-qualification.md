@@ -14,7 +14,7 @@ By the freeze, a one-page verdict on whether the candidate meets the release's b
 
 ## Inputs
 
-The brief, `run.md`, the served release's runs and heads, each plan's proof.
+The release's master page (Lanes, Timeline, Rulings), the served release's runs and heads, each plan's proof.
 
 ## Procedure
 

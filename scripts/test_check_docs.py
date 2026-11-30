@@ -272,10 +272,10 @@ class StrategyTests(unittest.TestCase):
         self.assertTrue(any('Final Issues block must be frozen' in e for e in release_errors('13.md', final)))
 
     def test_release_requires_sections_and_plans(self):
-        bad = self.RELEASE.replace('## Approach', '## Notes').replace(
+        bad = self.RELEASE.replace('## Intent', '## Notes').replace(
             '[Plan 40](../plans/40-machine-lifetime-controls/plan.md)', 'Plan 40')
         errors = release_errors('13.md', bad)
-        self.assertTrue(any('Approach' in e for e in errors))
+        self.assertTrue(any('Intent' in e for e in errors))
         self.assertTrue(any('Included plans' in e for e in errors))
 
     def test_draft_without_plans_and_strict_plan_bullets(self):
@@ -292,7 +292,7 @@ class StrategyTests(unittest.TestCase):
         errors = release_errors('13.md', bad)
         self.assertTrue(any('Kind duplicated' in e for e in errors))
         self.assertTrue(any('Kind empty' in e for e in errors))
-        self.assertTrue(any('Approach' in e for e in errors))
+        self.assertTrue(any('Intent' in e for e in errors))
 
     def test_draft_needs_no_pins_but_final_does(self):
         self.assertEqual(release_errors('13.md', self.RELEASE), [])
