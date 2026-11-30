@@ -46,6 +46,10 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **sweep plan:** a plan whose items are known fixes, each with a check that fails first, run a few at a time from one `items.md` board by the [sweep workstream](../roles/manager/sweep.md); [Triage](workstreams/triage.md) builds it.
 
+**speed plan:** a loop plan for something too slow: one timed action (the meter) against a budget, traced each round until every second has a named home, with each cost fixed here, routed to its owner or recorded as necessary, from one `costs.md` board run by the [speed workstream](../roles/manager/speed.md).
+
+**follow-up:** a finding a running plan does not fix itself; the [follow-up workstream](workstreams/follow-up.md) routes it to an existing project, an issue, a new project, or work done now with the owner's agreement.
+
 **cause note:** an `idea` issue naming one deeper cause behind several issues ([Triage](workstreams/triage.md) step 4).
 
 **project pack:** `plans/<NN-name>/`: `plan.md`, `inputs.md`, `tasks.md`.

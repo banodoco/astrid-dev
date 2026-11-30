@@ -55,12 +55,9 @@ Each attempt leaves a record the next one starts from. An item that takes more t
 
 **Read the attempts before escalating.** Compare the records. When successive attempts change different places, or each attempt's **Next** points at a different layer, the item is not one fix. Decide which kind it is:
 - **Layered.** Each change moved the check further, and the layers stack in one order. Split the item into ordered sub-items (`I17a`, `I17b`, …). Each has its own check and lands in order, and the parent's check stays as the target.
-- **A cause.** The changes do not converge: fixing one place moves the failure somewhere else, or the same fact turns out to be decided in several places. Stop escalating, and send the item to triage as a cause note with the attempt record as its evidence.
+- **A cause.** The changes do not converge: fixing one place moves the failure somewhere else, or the same fact turns out to be decided in several places. Stop escalating and route the cause using the attempt record as evidence.
 
-**Now, later, or a plan of its own.** A new sub-item or cause needs a decision about when it happens. Record the decision and its reason in the attempt record:
-- **Now:** it blocks the item's check, the evidence to fix it is fresh, and it fits in the sweep's time before the freeze.
-- **Later:** it does not block the check, or it waits on another plan. File it, with its evidence, as an issue labelled `release:<next>`.
-- **Its own plan:** it needs its own outcome, budget and stages. A sign is that profiling shows the time is spread across many repeated small costs, not one fault; [Plan 54](../../../plans/54-warm-latency/plan.md) is the model. Use [Plan](../../shared/workstreams/plan.md) for it, with the attempt record as its evidence.
+**Route new sub-items and causes** by the [follow-up workstream](../../shared/workstreams/follow-up.md). Record the decision and its reason in the attempt record; work done now must fit before the freeze.
 
 **Measure overhead before fixing it.** Take a stage-by-stage trace of the whole user action, from the command to the result, and count the repeated work in each stage: reads, hashes, copies, probes and round trips. Use the [measurement workstream](../../shared/workstreams/measurement.md) for clean timings. Fix the largest stage first, with a CPU or count proof as Plan 54 does.
 
@@ -85,22 +82,24 @@ The manager writes or checks each section from the worker's report and the check
 2. **Red first.** Run each item's check on the plan branch's current base and record the failure. A check that cannot be made to fail sends its item back to triage: either the check is wrong, or the problem is not real.
 3. **Fix** each item as an ordinary [Iterate](../../shared/workstreams/iterate.md) task, starting at its route and [escalating](#escalate-dont-repeat) on failure. A fix that grows into a contract change, or adds another special case, stops, and its item goes back to triage as a possible cause.
 4. **Verify together.** Merge the wave's fixes into the plan branch, in a batch, as [release step 4](../../shared/workstreams/release.md#how-a-release-runs) lands tasks. Then run the wave's checks there, plus earlier checks whose scope the wave touched. A failure sends its item back to `fixing`.
+
+   **Narrow per item, one wide comparison per wave.** A worker runs its fixed-check, the tests of the modules it changed, and the repository's boundary and contract tests (for astrid-agent, `tests/core/rendering/test_production_callers.py`, for example); it does not run the whole suite. The manager runs one wider comparison per wave, on the integrated plan branch, and CI runs the full suite on the plan PR.
+
+   **Regressions are judged against the release branch.** Compare that comparison's results with the same tests on `release/<NN>/main`, never with an earlier commit of the plan branch or a task branch. A failure present on the plan branch but absent on the release branch is a regression from this plan, even when every task's own comparison called it pre-existing.
+
+   **Test in CI's environment.** Install what CI installs (for astrid-agent, the `dev` extra: `pip install -e '.[dev]'`) and set its variables (for example `ASTRID_RUNTIME_CHECKOUT`). A collection error, such as a missing module, is a gap in coverage to close before the comparison counts. Before the first wave, run the release branch once and record its failures: that is the only list a worker may call pre-existing.
+
 5. **Record the wave** in `items.md`: its items, base, red and green results, and reclassifications. Then refill.
 
 The plan branch lands in `release/<NN>/main` by [release steps 5–6](../../shared/workstreams/release.md#how-a-release-runs), unless the owner chose per-item fix branches. Close each issue with its check's red and green results once the fix is on the release branch.
 
 ## The later list
 
-Everything decided "later" goes on the board's **Later** list as it happens: the item or cause, its evidence, and why it waited. The list is closed out when the plan finishes, before the plan PR. Each entry goes one of three ways:
-- **An issue.** A bounded fix with a known check is filed in the next release, with its check and evidence.
-- **A follow-up plan.** Something that needs its own outcome, budget and stages is planned through [Plan](../../shared/workstreams/plan.md).
-- **Discussion with the owner.** A choice only the owner can make goes in the plan's completion report, and is raised at the release's go.
-
-An entry is never dropped silently. Record each one's disposition and link on the list.
+Record each later item or cause, its evidence and why it waited on the board as it happens. Before the plan PR, route each entry by the [follow-up workstream](../../shared/workstreams/follow-up.md) and record its disposition and link.
 
 ## Stop
 
-- **Freeze.** Stop dispatching at the release's freeze. Open items become issues labelled `release:<next>`, for the next release's sweep. A sweep does not gate qualification.
+- **Freeze.** Stop dispatching at the release's freeze. Route open items by the [follow-up workstream](../../shared/workstreams/follow-up.md). A sweep does not gate qualification.
 - **Ask the owner** when:
   - two waves in a row verify nothing;
   - three items in one cluster bounce back from verification, because that cluster is a cause;
