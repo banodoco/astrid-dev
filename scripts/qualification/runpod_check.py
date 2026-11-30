@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import datetime
+import hashlib
 import io
 import json
 import logging
@@ -86,6 +87,18 @@ def approved_provider_environment(environ=None, approved_route=None):
     return True
 
 
+def approved_ca_environment(environ, approved_hash, root=Path("/")):
+    """Require the same owner-approved file for Requests and HTTPX."""
+    if not re.fullmatch(r"[0-9a-f]{64}", approved_hash or ""):
+        return False
+    if any(environ.get(name) != PLATFORM_CA for name in ("REQUESTS_CA_BUNDLE", "SSL_CERT_FILE")):
+        return False
+    try:
+        return hashlib.sha256((root / PLATFORM_CA.lstrip("/")).read_bytes()).hexdigest() == approved_hash
+    except OSError:
+        return False
+
+
 def transport_record(environ, approved_route):
     # Only the validated, non-secret settings are recorded; unrelated NO_PROXY
     # entries can contain private hostnames and are represented by presence only.
@@ -130,6 +143,21 @@ def handoff(obj):
         except ValueError:
             pass
     return row
+
+
+def policy_checks(preferences):
+    valid = False
+    sufficient = False
+    try:
+        from astrid.packs.runpod.target_selection import RunPodPreferences
+        if isinstance(preferences, dict) and all(preferences.get(k) for k in
+                ("provider_account_ref", "image", "gpu_types", "budget_cap_usd")):
+            policy = RunPodPreferences.from_mapping(preferences)
+            valid = True
+            sufficient = policy.budget_cap_usd >= 1
+    except Exception:
+        pass
+    return {"policy_valid": valid, "claim_cap_within_saved_ceiling": sufficient}
 
 
 def capture(kind, stream, destination, root=None, realm=None, requirements=None):
@@ -198,7 +226,10 @@ def capture(kind, stream, destination, root=None, realm=None, requirements=None)
             preferences = obj.get("preferences")
             if not isinstance(preferences, dict):
                 raise ValueError
-            effective_ref = preferences.get("credential_ref") or "env:RUNPOD_API_KEY"
+            effective_ref = preferences.get("credential_ref")
+            if effective_ref is None:
+                effective_ref = "env:RUNPOD_API_KEY"
+            row.update(policy_checks(preferences))
             row.update(data_root_matches=(store.get("data_root") == root),
                        realm_matches=(store.get("realm") == realm),
                        credential_ref_matches=(effective_ref == "env:RUNPOD_API_KEY"))
@@ -469,9 +500,20 @@ def main():
     p.add_argument("--expect-data-root")
     p.add_argument("--expect-realm")
     p.add_argument("--expect-requirements", type=Path)
+    sub.add_parser("saved-policy", allow_abbrev=False)
     p = sub.add_parser("frozen-requirements", allow_abbrev=False)
     p.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.command == "saved-policy":
+        try:
+            with quiet_dependency():
+                from astrid.core.generation import settings
+                checks = policy_checks(settings.machine_policy("runpod"))
+            print(json.dumps(checks, sort_keys=True))
+            return 0 if all(checks.values()) else 2
+        except Exception:
+            print("SAVED_POLICY_ERROR", file=sys.stderr)
+            return 2
     if args.command == "frozen-requirements":
         try:
             frozen_requirements(args.output)
@@ -508,7 +550,7 @@ def main():
     if os.environ.get("SSLKEYLOGFILE"):
         print("SSLKEYLOGFILE_FORBIDDEN", file=sys.stderr)
         return 2
-    if not approved_provider_environment():
+    if not approved_provider_environment() or not approved_ca_environment(os.environ, os.environ.get("QUALIFIER_APPROVED_CA_SHA256")):
         print("UNAPPROVED_PROVIDER_ENDPOINT", file=sys.stderr)
         return 2
     if not key:

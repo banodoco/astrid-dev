@@ -1,5 +1,6 @@
 """Offline tests for the read-only/cleanup RunPod qualification helper."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shlex
@@ -203,10 +204,9 @@ try:
     import urllib3
 except (ModuleNotFoundError, PackageNotFoundError):
     sys.exit(77)
-assert installed_versions == locked_versions, (installed_versions, locked_versions)
-assert httpx.__version__ == locked_versions['httpx']
-assert requests.__version__ == locked_versions['requests']
-assert urllib3.__version__ == locked_versions['urllib3']
+if (installed_versions != locked_versions or httpx.__version__ != locked_versions['httpx']
+        or requests.__version__ != locked_versions['requests'] or urllib3.__version__ != locked_versions['urllib3']):
+    raise RuntimeError('locked transport versions differ')
 
 create_default_context = ssl.create_default_context
 
@@ -222,7 +222,8 @@ ssl.create_default_context = offline_context
 def record(request):
     with Path(os.environ["STATE"]).open("a") as calls:
         calls.write(request.method + " " + str(request.url) + "\\n")
-    assert request.headers["Authorization"] == "Bearer " + os.environ["RUNPOD_API_KEY"]
+    if request.headers.get("Authorization") != "Bearer " + os.environ["RUNPOD_API_KEY"]:
+        raise RuntimeError("bearer header mismatch")
 
 def send_graphql(self, request, **kwargs):
     record(request)
@@ -254,9 +255,11 @@ class RunpodCheckTest(unittest.TestCase):
         self.state = self.root / 'state.json'
         self.env = {name: value for name, value in os.environ.items()
                     if name.lower() not in PROVIDER_ENV and not name.lower().endswith('_proxy')}
-        paths = [str(self.root), *filter(None, os.environ.get('PYTHONPATH', '').split(os.pathsep))]
+        paths = [str(self.root), str(SCRIPT.resolve().parents[3] / 'astrid-agent'), *filter(None, os.environ.get('PYTHONPATH', '').split(os.pathsep))]
         self.env.update(PYTHONPATH=os.pathsep.join(paths), STATE=str(self.state), RUNPOD_API_KEY=SECRET,
-                        PYTHONDONTWRITEBYTECODE='1', QUALIFIER_APPROVED_ROUTE='DIRECT')
+                        PYTHONDONTWRITEBYTECODE='1', QUALIFIER_APPROVED_ROUTE='DIRECT',
+                        SSL_CERT_FILE=PLATFORM_CA, REQUESTS_CA_BUNDLE=PLATFORM_CA,
+                        QUALIFIER_APPROVED_CA_SHA256=hashlib.sha256(Path(PLATFORM_CA).read_bytes()).hexdigest())
 
     def invoke(self, *args, with_key=True):
         env = self.env.copy()
@@ -610,7 +613,7 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
         self.assertNotIn(host_key, bad.read_text() + result.stdout + result.stderr)
 
     def test_capture_checks_effective_setup_credential_reference(self):
-        cases = (({}, True), ({'credential_ref': ''}, True),
+        cases = (({}, True), ({'credential_ref': ''}, False),
                  ({'credential_ref': 'env:RUNPOD_API_KEY'}, True),
                  ({'credential_ref': 'env:ALTERNATE_FIXTURE_KEY'}, False))
         for index, (preferences, matches) in enumerate(cases):
@@ -624,9 +627,88 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
                                         capture_output=True, text=True, env=self.env)
                 self.assertEqual(0, result.returncode, result.stderr)
                 expected = {'data_root_matches': True, 'realm_matches': True,
-                            'credential_ref_matches': matches, 'diagnostic': 'FREE_TEXT_OMITTED'}
+                            'credential_ref_matches': matches, 'policy_valid': False,
+                            'claim_cap_within_saved_ceiling': False, 'diagnostic': 'FREE_TEXT_OMITTED'}
                 self.assertEqual(expected, json.loads(path.read_text()))
                 self.assertEqual(expected, json.loads(result.stdout))
+
+    def test_saved_policy_uses_real_agent_validation_and_formatter(self):
+        base = {'provider_account_ref': 'account-a', 'gpu_types': ['GPU'],
+                'image': 'worker@sha256:' + 'a' * 64, 'budget_cap_usd': 1}
+        cases = [({}, False, False), (dict(base), True, True),
+                 (dict(base, credential_ref=''), False, False),
+                 (dict(base, credential_ref='env:RUNPOD_API_KEY'), True, True),
+                 (dict(base, budget_cap_usd=0.25), True, False),
+                 (dict(base, unsupported='hidden-by-formatter'), False, False)]
+        runner = r"""
+import json, os, runpy, socket, sys
+socket.socket.connect = lambda *a, **k: (_ for _ in ()).throw(AssertionError('socket used'))
+socket.socket.connect_ex = socket.socket.connect
+from astrid.core.generation import settings
+from astrid.core.machines_cli import _setup_show
+settings.machine_policy = lambda *a, **k: json.loads(os.environ['TEST_POLICY'])
+if os.environ['TEST_KIND'] == 'formatter':
+ _setup_show(as_json=True, location=lambda: {'data_root': '/runtime', 'realm': 'realm-1'})
+else:
+ sys.argv = [os.environ['TEST_SCRIPT'], 'saved-policy']
+ runpy.run_path(os.environ['TEST_SCRIPT'], run_name='__main__')
+"""
+        for index, (policy, valid, sufficient) in enumerate(cases):
+            with self.subTest(policy=policy):
+                env = dict(self.env, TEST_POLICY=json.dumps(policy), TEST_SCRIPT=str(SCRIPT.resolve()), TEST_KIND='policy')
+                env['PYTHONPATH'] = str(SCRIPT.resolve().parents[3] / 'runpod-lifecycle-pinned' / 'src') + os.pathsep + env['PYTHONPATH']
+                result = subprocess.run([sys.executable, '-c', runner], env=env, capture_output=True, text=True)
+                self.assertEqual(0 if valid and sufficient else 2, result.returncode, result.stderr)
+                self.assertEqual({'policy_valid': valid, 'claim_cap_within_saved_ceiling': sufficient}, json.loads(result.stdout))
+                env['TEST_KIND'] = 'formatter'
+                formatted = subprocess.run([sys.executable, '-c', runner], env=env, capture_output=True, text=True)
+                self.assertEqual(0, formatted.returncode, formatted.stderr)
+                capture = subprocess.run([sys.executable, str(SCRIPT), 'capture', 'setup', '--output',
+                    str(self.root / f'formatted-{index}.json'), '--expect-data-root', '/runtime', '--expect-realm', 'realm-1'],
+                    input=formatted.stdout, env=env, capture_output=True, text=True)
+                self.assertEqual(0, capture.returncode, capture.stderr)
+                projected = json.loads(capture.stdout)
+                self.assertEqual(policy.get('credential_ref') in (None, 'env:RUNPOD_API_KEY'), projected['credential_ref_matches'])
+
+    def test_optimized_transport_child_rejects_mismatched_versions(self):
+        code = "import importlib.metadata; importlib.metadata.version = lambda name: 'wrong'; exec(" + repr(INTERCEPT_PROVIDER_HTTP) + ")"
+        env = dict(self.env, PYTHONOPTIMIZE='1')
+        result = subprocess.run([sys.executable, '-c', code, str(SCRIPT.resolve())],
+                                cwd=self.root, env=env, capture_output=True, text=True)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('locked transport versions differ', result.stderr)
+        self.assertFalse(self.state.exists())
+
+    def test_locked_clients_use_approved_bundle_without_sockets(self):
+        import httpx
+        import requests
+        import ssl
+        from unittest.mock import patch
+        calls = []
+        real_context = ssl.create_default_context
+        def context(*args, **kwargs):
+            calls.append(kwargs.get('cafile'))
+            return real_context(*args, **kwargs)
+        with patch.dict(os.environ, self.env, clear=True), patch.object(ssl, 'create_default_context', side_effect=context):
+            with patch('socket.socket.connect', side_effect=AssertionError('socket used')):
+                settings = requests.Session().merge_environment_settings('https://api.runpod.io/graphql', {}, None, None, None)
+                with httpx.Client(trust_env=True):
+                    pass
+        self.assertEqual(PLATFORM_CA, settings['verify'])
+        self.assertIn(PLATFORM_CA, calls)
+
+    def test_ca_gate_rejects_missing_bundle_and_wrong_hash_before_transport(self):
+        self.write_state()
+        for change in ({'SSL_CERT_FILE': ''}, {'REQUESTS_CA_BUNDLE': ''},
+                       {'QUALIFIER_APPROVED_CA_SHA256': '0' * 64}):
+            with self.subTest(change=change):
+                old = self.env.copy()
+                self.env.update(change)
+                result = self.invoke('census', '--go')
+                self.env = old
+                self.assertEqual(2, result.returncode)
+                self.assertEqual('UNAPPROVED_PROVIDER_ENDPOINT\n', result.stderr)
+                self.assertEqual([], json.loads(self.state.read_text())['calls'])
 
     def test_capture_rejects_credentials_and_invalid_operation_ids(self):
         identities = {'id': HOST_KEY, 'lease': HELPER_KEY, 'operation_id': 'lease-1'}
@@ -789,12 +871,14 @@ sys.modules['astrid.sdk.host_bootstrap'] = module
 orig_bytes = pathlib.Path.read_bytes
 def read_bytes(path):
  if str(path) == '/proc/123/environ': return os.environ['TEST_HOST'].encode().replace(b'|', b'\x00')
+ if str(path) == '/proc/123/root/root/.ccr/ca-bundle.crt': return orig_bytes(pathlib.Path('/root/.ccr/ca-bundle.crt'))
  return orig_bytes(path)
 pathlib.Path.read_bytes = read_bytes
 exec(os.environ['TEST_PROBE'])
 '''
-        host = 'HTTPS_PROXY=' + PLATFORM_PROXY
+        host = 'HTTPS_PROXY=' + PLATFORM_PROXY + '|SSL_CERT_FILE=' + PLATFORM_CA + '|REQUESTS_CA_BUNDLE=' + PLATFORM_CA
         cases = (({}, {}, host, 'PROVIDER_ENDPOINT_OK', 0),
+                 ({}, {}, 'HTTPS_PROXY=' + PLATFORM_PROXY, 'PROVIDER_ENDPOINT_FAILED', 2),
                  ({}, {'SSLKEYLOGFILE': '/tmp/keylog'}, host, 'SSLKEYLOGFILE_FORBIDDEN', 2),
                  ({'SSLKEYLOGFILE': '/tmp/keylog'}, {'SSLKEYLOGFILE': ''}, host, 'SSLKEYLOGFILE_FORBIDDEN', 2),
                  ({}, {}, host + '|SSLKEYLOGFILE=/tmp/keylog', 'SSLKEYLOGFILE_FORBIDDEN', 2),
@@ -842,7 +926,7 @@ exec(os.environ['TEST_PROBE'])
         self.env.update(HTTPS_PROXY='', https_proxy='', NO_PROXY='')
         result = self.invoke('census', '--go')
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual({'https_proxy': None, 'ca_variables': [], 'no_proxy_other_hosts': False},
+        self.assertEqual({'https_proxy': None, 'ca_variables': ['SSL_CERT_FILE', 'REQUESTS_CA_BUNDLE'], 'no_proxy_other_hosts': False},
                          json.loads(result.stdout)['transport'])
         self.assertEqual([['census']], json.loads(self.state.read_text())['calls'])
 
