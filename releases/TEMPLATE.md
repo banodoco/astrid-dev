@@ -29,6 +29,20 @@ Delete this paragraph once the list is written; only plan bullets or `None yet` 
 
 Short bullets: what never slips, and what moves first if the release is late.
 
+## Order
+
+The cross-lane start order and gates: which lane or plan starts when, and what each waits for in another lane or release. Each lane brief's Plans and order holds the order within the lane.
+
+## Check-ins
+
+| Depth | Every | Additions for this release / lane | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | none | <end condition> |
+| Zoom-out | 6 h | none | <end condition> |
+| Deep | 24 h | none | <end condition> |
+
+Defaults and steps: [check-in](../agent/shared/workstreams/check-in.md). Write only what this release/lane adds; the scheduled task's prompt is the one-line pointer there.
+
 ## Lanes
 
 | Lane | Plans | Brief | Board | Orchestrator |

@@ -30,15 +30,7 @@ The governing idea: **judge each session against what its own role should be doi
 
 The hourly check-in keeps work moving; these two step back from it.
 
-- **Zoom-out, every 6 hours** (about 15 minutes, no helpers):
-  1. Run `python3 scripts/boards.py health <N> --hours 6`.
-  2. Answer three questions in a post of 10 lines or fewer on the Lead board, headed `ZOOM`:
-     - What has not moved in 6 hours, and what does it wait on?
-     - Is there one cause above it ([step 6](#steps))?
-     - What one change would unblock the most?
-  3. Give that summary to one fresh high-judgment session ([routes](../../shared/run-contract.md#routing-and-bindings)) that wrote none of the run, and ask for its own direction. Fold in what it sees that you didn't.
-  4. Route what it finds the same day: a ruling, a correction, or a doc fix.
-- **Deep audit, every 24 hours:** steps 1 to 7 below, over the last day, with the zoom-outs' posts as input.
+Follow [check-in](../../shared/workstreams/check-in.md) for the zoom-out and scheduling. The deep audit uses steps 1 to 7 below, over the last day, with the zoom-outs' posts as input.
 
 ## Steps
 

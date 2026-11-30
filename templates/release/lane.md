@@ -35,7 +35,17 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 - **Proof.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager proves each task on the merged tree, and the accountable agent runs the plan's full proof when the plan is ready. <Only this lane's choices: where the proof runs (which machine or host).>
 - **Reviews.** As the [review workstream](../../agent/roles/manager/review.md) says: each plan's manager runs its reviews and farms out the findings; which cards need one is set by the plan, never by route ([run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries)). <Only this lane's list: the review rows that gate a plan.>
 - **Merges.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager merges tasks into plan branches; the orchestrator accepts each finished plan and opens its PR into `release/<N>/main` for the Lead to merge. <Only this lane's choices: the order plans land in.>
-- **Check-ins.** As the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins) says: one STATUS per check-in, on the board it names. <Only this lane's choices: the cadence, if not hourly, and any times.>
+
+- **Check-ins.** Follow [check-in](../../agent/shared/workstreams/check-in.md) and this brief’s Check-ins section.
+
+## Check-ins
+
+| Depth | Every | Additions for this release / lane | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | none | <end condition> |
+| Zoom-out | 6 h | none | <end condition; opt in in Additions if needed> |
+
+Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md). Write only what this release/lane adds; the scheduled task's prompt is the one-line pointer there.
 
 ## Roles
 
