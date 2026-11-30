@@ -81,7 +81,39 @@ Each part starts when what it depends on stops moving:
 - **Phase 0**, any time after: each repository's previous-release reference set (it never changes), and the journeys whose inputs are stable, such as update and rollback from the previous release. Dry-run them on each landing.
 - **When a plan's PR into the release branch opens:** that plan's row, written against its completion list, and run when it lands. A check written against code still moving is rewritten later.
 - **The freeze** is the cut minus the time for a full Phase 1, one fix and a re-run; the Lead sets it from that, not from the calendar.
-- **Phase 1**, on the frozen candidate: everything, timing-sensitive journeys twice, then the one-page verdict.
+- **Phase 1**, on the frozen candidate: everything, timing-sensitive journeys twice, then the one-page verdict. Run the [install and update harness](#install-and-update-harness) twice.
+
+
+## Install and update harness
+
+The Agent [installed update journey](https://github.com/banodoco/astrid-agent/blob/release/16/q-update-harness/docs/qualification/update-rollback-leg.md) <!-- verify after landing --> starts with a fresh install of the served release, saves a project, and uses Update now to reach the candidate. While the candidate is live it saves the project, then forces a worker-scoped health failure. The update worker's own records must show that its candidate health check failed and the product's rollback ran. The restored App, Agent and Runtime identities must match the served installation; the restored App must reopen the candidate-saved project with its comparable projection intact. An old-Runtime edit and a distinct successful re-update complete the journey. Each stage is gated by receipts; missing evidence, cleanup or the final lifecycle gate fails closed. This Linux installed journey does not prove other platforms or a different tuple, and offline tests or partial stages do not prove a hosted pass.
+
+In Phase 0, dry-run the workflow on an interim aligned tuple to catch wiring and venue problems; that result is diagnostic. In Phase 1 the previous release is the served release and the frozen candidate is the candidate; run the row twice for timing. The Qualifier dispatches one run at a time in a free CI slot. A later release re-runs this same row with new inputs; the Qualifier adds nothing new for it.
+
+Use full, fetchable commit SHAs and hashes from the release records, not inferred pins. The served manifest supplies the old Agent and Runtime pins; independently capture the served App build identity. The old launcher and stopped-path inputs are shared journey provenance: this direct leg exercises neither Pinokio launch nor the separate stopped path. <!-- verify after landing -->
+
+| Input | Where the value comes from |
+| --- | --- |
+| `served_release` | The published previous release number in its served manifest and observed Runtime identity. |
+| `served_app_sha` | The independently observed served App build commit, checked against the built App and exported manifest. |
+| `old_launcher_ref` | The previous release's recorded launcher commit. |
+| `stopped_path_agent_ref` | The recorded Agent commit selected for the separate stopped path in the shared journey inputs. |
+| `candidate` | The frozen release record: full `agent`, `app`, `runtime`, `pinokio` SHAs; `manifest_sha256` from the candidate manifest bytes; `artifacts` SHA-256 hashes from its `public/install`, `public/install.sh`, and `public/install.ps1` bootstrap artifacts. For Phase 0 use the corresponding interim tuple and rendered artifacts. |
+
+<!-- verify after landing -->
+Select the single job using the reviewed, fetchable workflow ref: <!-- verify after landing -->
+
+```sh
+candidate='{"agent":"<AGENT_SHA>","app":"<APP_SHA>","runtime":"<RUNTIME_SHA>","pinokio":"<PINOKIO_SHA>","manifest_sha256":"<MANIFEST_SHA256>","artifacts":{"public/install":"<INSTALL_SHA256>","public/install.sh":"<INSTALL_SH_SHA256>","public/install.ps1":"<INSTALL_PS1_SHA256>"}}'
+gh workflow run journey.yml -R banodoco/astrid-agent --ref '<FETCHABLE_WORKFLOW_REF>' -f update_rollback_only=true -f served_release='<SERVED_RELEASE>' -f served_app_sha='<SERVED_APP_SHA>' -f candidate="$candidate" -f old_launcher_ref='<OLD_LAUNCHER_SHA>' -f stopped_path_agent_ref='<STOPPED_PATH_AGENT_SHA>'
+```
+<!-- verify after landing -->
+
+Read `report.json` in the `update-rollback-receipts` artifact, including failed and skipped-dependent stages, and the `complete-receipt.json`, stage evidence and final lifecycle gate. <!-- verify after landing --> The stages are `admission`, `fixture`, `before_projection`, `baseline`, `update`, `candidate_save`, `candidate_projection`, `failure`, `rollback`, `rollback_projection`, `old_edit`, `reupdate`, and `final_projection`. <!-- verify after landing --> The native rejection witness and matching worker verification traceback identify the forced candidate health failure; the linked request, job and transaction and observed journal phases establish the product's recovery path. Inspect the sequence `stopping`, `switched`, `recovering`, `rollback_selected`, `rolled_back`; the gate specifically requires `switched`, `rollback_selected` and `rolled_back` observed in that order. Restored identity evidence establishes the versions; the reopened revision and projection comparison establish preservation of the candidate-saved project, subject to recorded exclusions. Check the distinct re-update and final projection too. See the Agent's [forced receipt order](https://github.com/banodoco/astrid-agent/blob/release/16/q-update-harness/docs/qualification/update-forced-order.md) and [failure injection](https://github.com/banodoco/astrid-agent/blob/release/16/q-update-harness/docs/qualification/update-hosted-failure-injection.md) for the evidence contract. <!-- verify after landing -->
+
+Triage the first failed gate as harness, product, or venue before changing it. Installed manifest bytes can differ from served bytes because the installer sorts serialization: bind the raw served bytes and pins before comparing the installed form. A runner without ffmpeg can fail fixture setup, while system ffmpeg can leak into the install and fail tool provenance; prepare media first and isolate host tools. A dry run of the workflow's own steps catches wiring regressions that component tests miss. A missing `last-run.json` is expected on this update-worker path when the candidate bootstrap cannot write it under the protected program root; use the linked worker and journal evidence, not an invented receipt. The candidate save and projection must fit inside the candidate health window. None of these diagnoses turns missing evidence into a pass.
+
+Delete interim-tuple branches after their diagnostic use. The workflow's `always()` step cleans up the worker fault and hosted intercept even on failure; check its outcome. <!-- verify after landing -->
 
 ## Autonomy
 
