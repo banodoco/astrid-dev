@@ -17,7 +17,7 @@ The reviews of a delivered plan follow [review](../../roles/manager/review.md), 
 
 ## Outcome
 
-One report, on `main` in the owning plan's or release's `evidence/` folder, with a verdict of **ACCEPT** or **HOLD** and every finding listed.
+One report, in the owning plan's or release's `evidence/` folder, with a verdict of **ACCEPT** or **HOLD** and every finding listed.
 
 ## Inputs
 
@@ -49,8 +49,8 @@ One report, on `main` in the owning plan's or release's `evidence/` folder, with
 - the smallest change that fixes it;
 - whether it blocks.
 
-**After.** The requester records each finding as changed, declined with a reason, or left to the owner, and lands the report ([Land](land.md)). A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.
+**After.** The requester records each finding as changed, declined with a reason, or left to the owner, and lands the report ([Land](land.md)). For a plan not yet on `main`, the report goes into its scope pull request, under the plan's `evidence/` folder. A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.
 
 ## Completion
 
-The report is on `main` with its verdict. Every finding has a recorded outcome. The owner sees the verdict before deciding.
+The report is on `main`, or in the plan's scope pull request, with its verdict. Every finding has a recorded outcome. The owner sees the verdict before deciding.

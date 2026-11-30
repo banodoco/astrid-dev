@@ -18,7 +18,7 @@ For every release, before any of its plans start. The **incoming Lead** owns it 
 - The served release, and the newest unpublished one.
 - The page's **Carried in** table.
 - Open issues labelled `release:<N>`, and friction logs from real runs.
-- Open astrid-dev pull requests.
+- Open pull requests in astrid-dev and in every repository the release touches.
 - The [plans catalog](../../../plans/index.md) and the [gaps](../../../vision/README.md).
 - Any pre-scoping already on `main`.
 
