@@ -6,7 +6,7 @@
 
 **Scope decision:** Accepted — On 30 November 2026 the owner asked, in this [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo), for a project whose end state is that "we can clone the astrid-dev template in one step, and things function as it does, with everything captured inside of there". They see cloning Dev as the sign that everything else is right: "if we've done that, that probably means that we've done a lot of other stuff". They asked whether the `plans`/`projects` naming is "a canary in a coal mine" for wider hardcoding, which the audits below answer.
 
-**Prior art:** All read on 30 November 2026 against astrid-dev `main` at `acd5dca7` and Otto `v0.1.0` (`0f908d14`), by six read-only `N` audits and three hands-on experiments in scratch copies; the claims below were spot-checked in the code.
+**Prior art:** All read on 30 November 2026 against astrid-dev `main` at `acd5dca7` ([otto.toml](../../otto.toml), [scripts](../../scripts/)) and Otto `v0.1.0` (commit 0f908d140aeee491bf5f5985725ec4fda03891b2, [contract](https://github.com/banodoco/otto/blob/v0.1.0/docs/contract.md)), by read-only `N` audits and hands-on experiments in scratch copies; the claims below were spot-checked in the code.
 
 - **Clone and strip** (scratch copy of Dev, Astrid projects, releases, vision and run sheets removed):
   - The unmodified copy is green once skills are built.
@@ -89,7 +89,7 @@ Rejected:
 - moving boards, mailboxes and contribution automation into Otto now, before a second workspace asks;
 - new `otto.toml` tables for labels, branches and CI names.
 
-**Challenge:** Two independent reviews on 30 November 2026, with the owner's direction between them.
+**Challenge:** Reviewed — three independent reviews on 30 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo), with the owner's direction between them.
 
 - **A high-judgment critic** checked 20 of the cited claims in the code (all held) and made 16 findings. Those that survive the restructure are applied:
   - Plan 98 overlaps, so it is absorbed;
