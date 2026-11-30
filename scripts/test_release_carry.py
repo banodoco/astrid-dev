@@ -124,6 +124,29 @@ class RepoTest(unittest.TestCase):
         self.page(17, [self.line("03", "03-c", "(from Release 17, owner, 28 Nov 2026) moved")])
         self.assertIn("own release", rc.errors(self.root)[0])
 
+    def test_whole_plan_continue_ref_is_shown(self):
+        self.fixture()
+        self.page(17, [self.line("03", "03-c", "(from Release 16, owner, 28 Nov 2026; continue release/16/plan-03 4a2bad18) moved")])
+        self.assertEqual(rc.errors(self.root), [])
+        self.assertIn("| owner, 28 Nov 2026 | release/16/plan-03 4a2bad18 |", rc.report(self.root, 17))
+
+    def test_rows_line_may_sit_in_next_release_while_source_is_open(self):
+        self.fixture()
+        self.page(17, [self.line("01", "01-a", "(rows from Release 16: A-1, A-2) rest of it")])
+        self.assertEqual(rc.errors(self.root), [])
+        self.assertEqual(rc.homes(self.root)["01-a"], [16])
+
+    def test_rows_line_with_another_claim_or_bad_shape(self):
+        self.fixture()
+        self.page(18, [self.line("01", "01-a", "(from Release 16, owner, 28 Nov 2026) whole")])
+        self.page(17, [self.line("01", "01-a", "(rows from Release 16: A-1) rest")])
+        self.assertTrue(any("may carry no other claim" in e for e in rc.errors(self.root)))
+        (self.root / "releases" / "18.md").unlink()
+        self.page(17, [self.line("01", "01-a", "(rows from Release 16: Z-9) rest")])
+        self.assertIn("rows Z-9 are not in", rc.errors(self.root)[0])
+        self.page(17, [self.line("01", "01-a", "(rows from Release 16) rest")])
+        self.assertIn("is incomplete", rc.errors(self.root)[0])
+
     def test_stale_section_is_a_view_error(self):
         import views
         self.fixture()

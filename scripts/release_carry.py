@@ -5,7 +5,10 @@ Two record shapes share one grammar (`who` is owner, Lead or a role; the date re
     row moves    Progress cell in plans/<plan>/tasks.md starts
                  `Release <M> (<who>, <date>[; continue <ref>]) — <state>`
     plan moves   the plan line on the receiving release page reads
-                 `- [Plan N](../plans/<folder>/plan.md) — (from Release <M>, <who>, <date>) <summary>`
+                 `- [Plan N](../plans/<folder>/plan.md) — (from Release <M>, <who>, <date>[; continue <ref>]) <summary>`
+    rows picked up  when release M opens after release N is published, the plan line reads
+                 `- [Plan N](../plans/<folder>/plan.md) — (rows from Release <N>: <ids>) <summary>`
+                 It is not a home: it may sit in M while N is still open, if the plan has no other claim.
 
 A plan belongs to the open release page that links it. A row belongs to its plan's release unless its
 Progress cell carries a row marker. Regenerate with `python3 scripts/astrid_dev.py sync`; enforce with the
@@ -32,7 +35,9 @@ MARKER = re.compile(rf"^{PREFIX}Release (\d+) \(([^,;()]+), ({DATE})(?:; continu
 PLAN_LINE = re.compile(r"^- \[Plan (\d+)\]\(\.\./plans/([0-9]{2,}-[a-z0-9-]+)/plan\.md\) [—-] (.*)$")
 PLAN_LINK = re.compile(r"\(\.\./plans/(\d+-[a-z0-9-]+)/plan\.md\)")
 FROM_LOOSE = re.compile(r"^\(from Release (\d+)")
-FROM_LINE = re.compile(rf"^\(from Release (\d+), ([^,;()]+), ({DATE})\) (\S.*)$")
+FROM_LINE = re.compile(rf"^\(from Release (\d+), ([^,;()]+), ({DATE})(?:; continue ([^()]+?))?\) (\S.*)$")
+ROWS_LOOSE = re.compile(r"^\(rows from Release\b")
+ROWS_LINE = re.compile(r"^\(rows from Release (\d+): ([^()]+?)\) (\S.*)$")
 
 FIX = ('write "Release <M> (<who>, <D Mon YYYY>[; continue <ref>]) — <state>", '
        'or "proposed: Release <M> if <condition>" for a conditional move')
@@ -96,8 +101,10 @@ def homes(root: Path) -> dict[str, list[int]]:
     """Plan folder -> the open release pages that link it."""
     out: dict[str, list[int]] = {}
     for n, text in open_pages(root).items():
+        picked = {f for _, f, summary in plan_lines(text) if ROWS_LOOSE.match(summary)}
         for folder in plan_folders(text):
-            out.setdefault(folder, []).append(n)
+            if folder not in picked:
+                out.setdefault(folder, []).append(n)
     return out
 
 
@@ -143,19 +150,22 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
             entry["state"][row] = state.strip()
     for n, text in open_pages(root).items():
         for number, folder, summary in plan_lines(text):
+            if ROWS_LOOSE.match(summary):
+                problems.extend(_picked_up(root, home, n, number, folder, summary))
+                continue
             if not FROM_LOOSE.match(summary):
                 continue
             where = f"releases/{n}.md: Plan {number}"
             hit = FROM_LINE.match(summary)
             if not hit:
                 problems.append(f"{where}: the \"(from Release ...)\" note has no who and date; "
-                                f"write \"(from Release <M>, <who>, <D Mon YYYY>) <summary>\"")
+                                f"write \"(from Release <M>, <who>, <D Mon YYYY>[; continue <ref>]) <summary>\"")
                 continue
-            source, who, date, rest = hit.groups()
+            source, who, date, cont, rest = hit.groups()
             if int(source) == n:
                 problems.append(f"{where}: \"(from Release {n}\" names the page's own release; remove the note")
                 continue
-            entry = _entry(folder, None, n, [int(source)], who.strip(), date, {}, {"": rest})
+            entry = _entry(folder, None, n, [int(source)], who.strip(), date, {"": (cont or "").strip()}, {"": rest})
             entry["whole"] = True
             found[(folder, n, "plan", date)] = entry
     for folder, owners in sorted(home.items()):
@@ -164,6 +174,29 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
                             f"from {len(owners)} unpublished releases; keep it in the receiving one with a "
                             f"\"(from Release <M>, <who>, <date>)\" plan line")
     return list(found.values()), problems
+
+
+def _picked_up(root: Path, home: dict[str, list[int]], n: int, number: str, folder: str, summary: str) -> list[str]:
+    """Problems with one "(rows from Release <N>: <ids>)" plan line of release page n."""
+    where = f"releases/{n}.md: Plan {number}"
+    hit = ROWS_LINE.match(summary)
+    if not hit:
+        return [f"{where}: the \"(rows from Release ...)\" note is incomplete; "
+                f"write \"(rows from Release <N>: <ids>) <summary>\""]
+    source, ids = int(hit.group(1)), re.split(r"[,\s]+", hit.group(2).strip())
+    if source == n:
+        return [f"{where}: \"(rows from Release {n}\" names the page's own release; remove the note"]
+    problems = []
+    others = [m for m in home.get(folder, []) if m != source]
+    if others:
+        problems.append(f"{where}: lists rows from Release {source} but is also linked from "
+                        f"{', '.join(f'releases/{m}.md' for m in others)}; a picked-up plan may carry no other claim")
+    tasks = root / "plans" / folder / "tasks.md"
+    known = plan_rows(tasks) if tasks.exists() else {}
+    missing = [i for i in ids if i not in known]
+    if missing:
+        problems.append(f"{where}: rows {', '.join(missing)} are not in plans/{folder}/tasks.md")
+    return problems
 
 
 def errors(root: Path) -> list[str]:
@@ -183,7 +216,7 @@ def _line(entry: dict, side: str) -> str:
     link = f"[Plan {number}](../plans/{folder}/plan.md)"
     other = f"Release {entry['to']}" if side == "deferred" else ", ".join(f"Release {n}" for n in entry["from"]) or "unlisted"
     if entry["rows"] is None:
-        rows, cont, state = "whole plan", "—", _short(entry["state"][""])
+        rows, cont, state = "whole plan", entry["cont"].get("") or "—", _short(entry["state"][""])
     else:
         rows = ", ".join(f"`{r}`" for r in entry["rows"])
         refs = [f"`{r}`: {entry['cont'][r]}" for r in entry["rows"] if entry["cont"][r]]
