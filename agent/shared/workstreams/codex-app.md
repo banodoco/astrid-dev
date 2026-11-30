@@ -14,7 +14,7 @@ A Codex thread, hourly automation or named ChatGPT chat created or resumed exact
 
 ## Inputs
 
-The manager brief text, the plan board URL, the packet's route mode, the recorded conversation URL and any owner-authorized resume message.
+The manager brief text, the plan board URL, the task's route mode, the recorded conversation URL and any owner-authorized resume message.
 
 ## Procedure
 
@@ -43,7 +43,7 @@ Record the session ID the call returns on the Lead board.
 Schedule the hourly check:
 
 1. Call `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, a `name`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, and `status=ACTIVE`.
-2. Set the prompt. A Lead uses the Lead loop prompt, pointing to its board and `run.md`. A dispatcher on the [ChatGPT chat route](../../roles/orchestrator/multi-manager-dispatch.md#start) uses: "Check-in for `<name>`: follow the Every hour steps of agent/roles/orchestrator/multi-manager-dispatch.md for Plan `<PP>` under `<brief path>`, reading board #`<n>` from your cursor."
+2. Set the prompt. A Lead uses the Lead loop prompt, pointing to its board and `run.md`. A ChatGPT plan manager ([run a plan's ChatGPT chats](../../roles/manager/chatgpt-chats.md#start)) uses: "Check-in for `<name>`: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan `<PP>` under `<brief path>`, reading board #`<n>` from your cursor."
 
 `destination=thread` is required. The recorded example runs at :17 each hour.
 
@@ -52,10 +52,10 @@ Schedule the hourly check:
 Open a new chat in Chrome and name it:
 
 1. Open a new Chrome tab at `https://chatgpt.com/` and select **Chat**.
-2. Open **Select ChatGPT model** and choose the packet's route mode: N **High**, X **Extra High**, S **Pro** (only High is recorded: the power slider's arrow keys).
-3. Paste the filled packet brief and send it.
+2. Open **Select ChatGPT model** and choose the task's route mode: N **High**, X **Extra High**, S **Pro** (only High is recorded: the power slider's arrow keys).
+3. Paste the filled task start message and send it.
 4. Open **Home** and find the new chat under **Recents**.
-5. Choose **Chat actions > Rename**, enter the packet chat name, and press Return.
+5. Choose **Chat actions > Rename**, enter the chat's name, and press Return.
 
 ## Resume a ChatGPT chat
 

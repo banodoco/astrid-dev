@@ -32,7 +32,7 @@ Choose this when the orchestrator and plan managers work in **different Codex Cl
 2. Give each session the plan/task links, exact proof, branches, limits and its manager/advisor roles. Follow [Manage](../manager.md) inside the accountable manager session.
 3. Follow the agreed check-in cadence to reconcile GitHub evidence and recover stalled sessions ([Waiting and recovery](#waiting-and-recovery)); a GitHub comment or timer alone **cannot wake** an idle Codex Cloud chat. Do not promise unattended progress without a verified resume mechanism.
 
-When a Release Lead has prepared multiple packet briefs, combine this environment workstream with [multi-manager dispatch](multi-manager-dispatch.md). The dispatch board and packet files still live under the release, not in GitHub issue bodies.
+When a Release Lead has prepared multiple packet briefs, combine this environment workstream with [run a plan's ChatGPT chats](../manager/chatgpt-chats.md). The board and any packet files still live under the release, not in GitHub issue bodies.
 
 Each task has its own workspace: local files, processes and the Claude-hosted runner's mailboxes are not shared. Prefer built-in subagent messaging when both agents are in the same task. A published environment supplies a common setup, not a shared live filesystem.
 

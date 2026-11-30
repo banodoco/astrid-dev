@@ -44,7 +44,7 @@ Enter through [astrid-dev](../start.md). A **worker** owns a bounded assignment,
 3. Verify the change using the task's focused checks (a subagent leaves them to its creator, who runs them on its commit); commit your work and report the exact SHA, and the task branch if you are a worker session, with results, failures and what remains uncertain. Escalate real blockers to the assigning manager and continue independent authorized work. Return the way [start-session step 7](../shared/workstreams/start-session.md#procedure) says: what you push or hand back, BLOCKED for a file outside Scope, and no check-in.
 4. Stop at the assigned boundary; the manager or Lead handles integration, canonical task progress and decisions beyond the packet.
 
-Workers need no extra workstream merely to change tool or environment; the chosen workstream and task brief supply that detail. A fresh ChatGPT **packet manager** instead follows [Manage's packet workstream](manager/chatgpt-packet.md).
+Workers need no extra workstream merely to change tool or environment; the chosen workstream and task brief supply that detail. A fresh ChatGPT chat instead follows [do one task in a ChatGPT chat](manager/chatgpt-task.md).
 
 ## Shared workstreams
 
