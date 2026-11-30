@@ -12,13 +12,14 @@ This page lets a new session take over Plan 112 and run it to the end. It was wr
   - visualize (I19): a new composed frame went from about 50 s to about 9 s;
   - two regression fixes (I16b, I17e);
   - the latest `release/16/main`, merged in.
-- **Next:** the remaining small fixes, in four rolling slots. The owner chose on 30 November 2026 to do them all in Release 16. The board's Items table holds every one, with its fix area, fixed-check and Kept decision.
+- **Also landed on 30 November (the first slot of the small fixes):** F1 (#1413), F2 (#1503), F3 (#1504) and F4 (#1234), each proved with `sweep-check`; astrid-agent's plan branch head is `2c998310`. The owner then stopped the run so the session could be handed over: F5 onward are not started.
+- **Next:** the remaining small fixes (F5 onward), in four rolling slots. The owner chose on 30 November 2026 to do them all in Release 16. The board's Items table holds every one, with its fix area, fixed-check and Kept decision.
 - **Freeze:** Thursday 3 December 2026, 09:00 Europe/Berlin. Stop dispatching then and route what is open, as the [sweep workstream](../../agent/roles/manager/sweep.md) says.
 - **Nothing reaches `release/16/main`** until the plan PRs, which the Release 16 Lead merges.
 
 | Repository | Plan branch | Head at handoff |
 | --- | --- | --- |
-| astrid-agent | `release/16/plan-112` | `be2a58d7` |
+| astrid-agent | `release/16/plan-112` | `2c998310` |
 | astrid-runtime | `release/16/plan-112` | `e9c5fd3` |
 | astrid-app | `release/16/plan-112` | `9b66ffab` |
 
@@ -117,6 +118,12 @@ Each item on the board, taken in order, becomes one slot:
    - add the Plan 79 evidence note;
    - label anything still open `release:17`, for the Release 17 Lead's sweep.
 5. Mark the plan done, through a progress PR to astrid-dev `main`.
+
+## Lessons from the first slot (F1–F4)
+
+- **Narrow means narrow.** `sweep-check` once ran every test file that imports the changed module, which took 8 minutes on a bootstrap file. It now runs only the check, the same-named test files and the boundary test. The wide comparison before the plan PR is where everything else runs.
+- **Errors shared with `release/16/main` do not block.** Setup errors (for example the missing `vibecomfy` module) that also occur on the release branch count as pre-existing.
+- **Comparison is per test file.** A file that already fails on `release/16/main` hides a new failure in the same file: read the worker's own run of that file.
 
 ## Lessons from waves 1–3
 

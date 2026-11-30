@@ -79,6 +79,14 @@ class SweepCheckTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("Pre-existing failures | tests/test_value.py", out)
 
+    def test_preexisting_setup_error_is_not_a_block(self):
+        broken = "import astrid_sweep_check_missing_module\ndef test_value(): pass\n"
+        self.write("tests/test_value.py", broken)
+        self.write("tests/test_value.py", broken, self.release)
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("Pre-existing failures | tests/test_value.py", out)
+
     def test_fix_explains_collection_error(self):
         self.write("astrid/value.py", "value = 1\ndef added(): return 1\n")
         self.write("checks/test_check.py", "from astrid.value import added\ndef test_fix(): assert added() == 1\n")

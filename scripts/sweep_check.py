@@ -44,12 +44,6 @@ def mapped_tests(checkout, changed, settings):
         path = Path(name)
         if mapping == "python" and name.startswith("astrid/") and path.suffix == ".py":
             tests.update(str(p.relative_to(checkout)) for p in (checkout / "tests").glob(f"**/test_{path.stem}*.py"))
-            module = name[:-3].replace("/", ".")
-            parent, _, leaf = module.rpartition(".")
-            pattern = re.compile(rf"\b(?:import\s+{re.escape(module)}\b|from\s+{re.escape(module)}\b|from\s+{re.escape(parent)}\s+import\s+[^\n]*\b{re.escape(leaf)}\b)")
-            for test in (checkout / "tests").glob("**/test_*.py"):
-                if pattern.search(test.read_text(encoding="utf-8")):
-                    tests.add(str(test.relative_to(checkout)))
         elif mapping == "typescript" and name.startswith("src/") and path.suffix in (".ts", ".tsx"):
             for pattern in (f"{path.stem}.test.ts", f"{path.stem}.test.tsx", f"{path.stem}.*.test.tsx"):
                 tests.update(str(p.relative_to(checkout)) for p in (checkout / path.parent).glob(pattern))
@@ -97,7 +91,7 @@ def explained_collection(output, definitions):
     return "; ".join(f"{kind}: {message}" for kind, message in lines)
 
 
-def run_test(checkout, test, settings, runtime, definitions=None):
+def run_test(checkout, test, settings, runtime, definitions=None, strict=True):
     env = os.environ.copy()
     env.update({k: v.format(checkout=checkout, runtime=runtime or "") for k, v in settings.get("env", {}).items()})
     runner = settings["runner"]
@@ -116,8 +110,12 @@ def run_test(checkout, test, settings, runtime, definitions=None):
             return f"red (collection: {explanation})"
     # pytest distinguishes failed tests (1) from collection/infrastructure errors (>1).
     if result.returncode not in (0, 1):
+        if not strict:
+            return False
         raise ValueError(f"{test} could not run in {checkout} (exit {result.returncode}):\n{result.stdout[-3000:]}")
     if runner == "pytest" and ("ERROR collecting" in result.stdout or "ERROR at setup" in result.stdout):
+        if not strict:
+            return False
         raise ValueError(f"{test} has collection or setup errors in {checkout}:\n{result.stdout[-3000:]}")
     return result.returncode == 0
 
@@ -178,8 +176,8 @@ def run(args):
         tests = mapped_tests(branch, changed, settings)
         branch_results, release_results = {}, {}
         for test in tests:
-            branch_results[test] = run_test(branch, test, settings, runtime_branch)
-            release_results[test] = (run_test(release, test, settings, runtime_release)
+            branch_results[test] = run_test(branch, test, settings, runtime_branch, strict=False)
+            release_results[test] = (run_test(release, test, settings, runtime_release, strict=False)
                                      if test.startswith("<") or (release / test).is_file() else None)
         regressions = [t for t in tests if not branch_results[t] and release_results[t] is not False]
         preexisting = [t for t in tests if not branch_results[t] and release_results[t] is False]
