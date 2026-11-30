@@ -19,7 +19,7 @@ def eligibility_reason(draft, author_association, labels, body, changed_paths, f
     if draft:
         return "draft pull request"
     if author_association not in {"OWNER", "MEMBER", "COLLABORATOR"}:
-        return "author is not an owner, member or collaborator"
+        return "author lacks verified repository write access"
     if "hold" in labels:
         return "hold label"
     if "Owner decision needed" in (body or ""):
