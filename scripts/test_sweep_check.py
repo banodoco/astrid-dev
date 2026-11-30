@@ -5,12 +5,15 @@ import hashlib
 from pathlib import Path
 import subprocess
 import tempfile
+import importlib.util
 import unittest
 from unittest.mock import patch
 
 import sweep_check as sc
 
 
+# These cases drive real pytest runs on toy repositories; CI's documentation job has no pytest.
+@unittest.skipUnless(importlib.util.find_spec("pytest"), "pytest is not installed")
 class SweepCheckTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
