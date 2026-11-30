@@ -86,7 +86,7 @@ class SweepCheckTest(unittest.TestCase):
         self.assertIn("red (collection: ImportError: cannot import name 'added'", out)
 
     def test_unrelated_collection_error_is_gap(self):
-        self.write("checks/test_check.py", "import runpod_lifecycle\ndef test_fix(): pass\n")
+        self.write("checks/test_check.py", "import astrid_sweep_check_missing_module\ndef test_fix(): pass\n")
         code, out = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn("ModuleNotFoundError", out)

@@ -1,6 +1,6 @@
 # What's next — Release 16 friction sweep
 
-[Plan](plan.md) · [Board](items.md) · [Inputs](inputs.md)
+[Plan](plan.md) · [Board](items.md) · [Inputs](inputs.md) · [Handoff](handoff.md)
 
 **Status:** the owner put the run on hold on 30 November 2026, after I17b attempt 2: "lets hold off on any further work after this fix attempt … but do measure it and make plans for whats next". Nothing below is dispatched. Each part waits for the owner to resume it. Everything planned here sits on `release/16/plan-112`, or on its own task branch, and nothing has reached `release/16/main`.
 
