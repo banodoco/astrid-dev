@@ -65,7 +65,7 @@ Open, each with a recommendation:
 - **D2 Versions:** Releases 1–15 show as `0.0.1`–`0.0.15` and Release 16 as `0.1.0`; "an earlier version" stays the fallback. This answers open decision 4 (yes).
 - **D3 Required floor:** carry the published floor, Release 15, with Release 15's reason.
 - **D4 Approver:** the owner only. This answers open decision 2. The login is `peteromallet` (29 Nov, the Lead, from the repositories' history: the owner's account, which publishes App `main`). Limit: the dependable orchestrator on the owner's computer also posts as `peteromallet`, so the check proves the account approved, not that a person did. Only the owner approves the Final PR; no agent using her account may.
-- **Before publication:** Release 15 updates to Release 16 through Update now on Linux, then rolls back. This is row 3 of the [Release 16 qualification bar](../../releases/16/qualification.md), not a Plan 31 unit.
+- **Before publication:** Release 15 updates to Release 16 through Update now on Linux, then rolls back. This is row 3 of the [Release 16 qualification bar](../115-release-16-qualification/checks.md), not a Plan 31 unit.
 - **Early start:** R16-31-1 and R16-31-2, which change astrid-dev only, start now in a chat of their own, outside the four-plan limit.
 
 ## Source identities
