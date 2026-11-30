@@ -4,6 +4,7 @@ Two record shapes share one grammar (`who` is owner, Lead or a role; the date re
 
     row moves    Progress cell in plans/<plan>/tasks.md starts
                  `Release <M> (<who>, <date>[; continue <ref>]) — <state>`
+                 <ref> is a branch and SHA, a PR, or `fresh` (nothing to resume; shown "fresh start")
     plan moves   the plan line on the receiving release page reads
                  `- [Plan N](../plans/<folder>/plan.md) — (from Release <M>, <who>, <date>[; continue <ref>]) <summary>`
     rows picked up  when release M opens after release N is published, the plan line reads
@@ -38,6 +39,13 @@ FROM_LOOSE = re.compile(r"^\(from Release (\d+)")
 FROM_LINE = re.compile(rf"^\(from Release (\d+), ([^,;()]+), ({DATE})(?:; continue ([^()]+?))?\) (\S.*)$")
 ROWS_LOOSE = re.compile(r"^\(rows from Release\b")
 ROWS_LINE = re.compile(r"^\(rows from Release (\d+): ([^()]+?)\) (\S.*)$")
+
+FRESH = "fresh"  # `; continue fresh`: checked, nothing to resume; rendered "fresh start". A missing continue is "—", not yet checked.
+
+def _cont(ref: str) -> str:
+    ref = (ref or "").strip()
+    return "fresh start" if ref == FRESH else ref
+
 
 FIX = ('write "Release <M> (<who>, <D Mon YYYY>[; continue <ref>]) — <state>", '
        'or "proposed: Release <M> if <condition>" for a conditional move')
@@ -146,7 +154,7 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
             key = (folder, target, who.strip(), date)
             entry = found.setdefault(key, _entry(folder, [], target, own, who.strip(), date, {}, {}))
             entry["rows"].append(row)
-            entry["cont"][row] = (cont or "").strip()
+            entry["cont"][row] = (cont or "").strip()  # rendered through _cont
             entry["state"][row] = state.strip()
     for n, text in open_pages(root).items():
         for number, folder, summary in plan_lines(text):
@@ -216,10 +224,10 @@ def _line(entry: dict, side: str) -> str:
     link = f"[Plan {number}](../plans/{folder}/plan.md)"
     other = f"Release {entry['to']}" if side == "deferred" else ", ".join(f"Release {n}" for n in entry["from"]) or "unlisted"
     if entry["rows"] is None:
-        rows, cont, state = "whole plan", entry["cont"].get("") or "—", _short(entry["state"][""])
+        rows, cont, state = "whole plan", _cont(entry["cont"].get("")) or "—", _short(entry["state"][""])
     else:
         rows = ", ".join(f"`{r}`" for r in entry["rows"])
-        refs = [f"`{r}`: {entry['cont'][r]}" for r in entry["rows"] if entry["cont"][r]]
+        refs = [f"`{r}`: {_cont(entry['cont'][r])}" for r in entry["rows"] if entry["cont"][r]]
         cont = "; ".join(refs) or "—"
         if len({entry["state"][r] for r in entry["rows"]}) == 1:
             state = _short(entry["state"][entry["rows"][0]])
