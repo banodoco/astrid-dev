@@ -135,3 +135,11 @@ Each lesson below is now in the workstream; they are listed here so you recognis
 - **Run narrow tests per item, and one wide comparison** after about four merges. Four full suites at once on four cores stalled everything.
 - **Give each new worktree its environment links** before the worker starts, or the worker may stop on a missing dependency.
 - **Codex has usage limits.** If workers stop with a limit error, save their partial work as a commit on their branch and resume when the limit resets.
+
+## Lessons from the second slot (F5 onward)
+
+- **Commit before `sweep-check`.** It builds its narrow run (same-named test files and the boundary test) from the committed diff, `base...HEAD`. Run on an uncommitted tree, the diff is empty and the narrow run covers only the boundary file, yet the verdict still says `ready`. The first verdicts of this slot (F5, F8, F9, F10, F13, F14) were run that way. The worker brief now says to commit first, to amend and run again after any change, and to list the files the narrow run covered. Read that list at every check-in.
+- **A same-named file may not exist.** A changed module whose tests live in a differently named file (for example `_delete_commands.py` and `test_recipe_clip_delete.py`) gets no mapped test. Name the file that guards it as an extra `--check`, or run it by hand.
+- **A file that already fails on `release/16/main` hides new failures inside it.** Compare per test id, not per file (`env/baseline-diff.py`), for the files an item touches.
+- **Read the issue's repository.** The board's "(astrid-app)" says where the fix goes, not where the issue is. Both #930 and #1433 are astrid-dev issues.
+- **An item can stop on purpose.** A fix that needs a contract change (F15) stops and is reclassified. A check that cannot start in this container (F11: the kernel has no `/proc/net/tcp6`) becomes `needs-env`.
