@@ -77,9 +77,9 @@ class RepoTest(unittest.TestCase):
         sixteen, seventeen = rc.report(self.root, 16), rc.report(self.root, 17)
         self.assertIn("| [Plan 01](../plans/01-a/plan.md) | `A-1` | Release 17 | owner, 30 Nov 2026 | `A-1`: astrid-agent#688 | half done |", sixteen)
         self.assertIn("whole plan | Release 17 | owner, 28 Nov 2026", sixteen)
-        self.assertIn("| Release 16 |", seventeen.split("**Carried in:**")[1])
-        self.assertIn("Plan 03", seventeen.split("**Carried in:**")[1])
-        self.assertTrue(seventeen.split("**Carried in:**")[0].strip().endswith("None."))
+        self.assertIn("| Release 16 |", seventeen.split("**Moved in:**")[1])
+        self.assertIn("Plan 03", seventeen.split("**Moved in:**")[1])
+        self.assertTrue(seventeen.split("**Moved in:**")[0].strip().endswith("None."))
         self.assertEqual(rc.errors(self.root), [])
 
     def test_regeneration_is_idempotent(self):

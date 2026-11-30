@@ -326,7 +326,7 @@ def agent_index_errors(root: Path, blocks: tuple[_OttoView, ...] | None = None) 
 
 
 def release_carry_views(root: Path) -> tuple[_OttoView, ...]:
-    """One Carried-section view per unpublished release page; published pages are never regenerated."""
+    """One Moved-in-and-out view per unpublished release page; published pages are never regenerated."""
     import release_carry
     try:
         numbers = sorted(release_carry.open_pages(root))

@@ -128,5 +128,5 @@ If scheduling or resume is unverified, name the manual nudges.
 ## When the manager stops
 
 - **Resume.** Only the owner can wake a Codex-app manager: they open its thread and tell it to check the board.
-- **Replace.** The orchestrator hands over the same launch again, naming the last STATUS and each open chat with its branch head. The owner stops the old thread and its automation and pastes the launch into a new thread. The new manager reads the board from the old cursor.
+- **Replace.** The orchestrator [hands over](../../shared/workstreams/hand-over.md#another-session) with the same launch again, and the HANDOVER names each open chat with its branch head. The owner stops the old thread and its automation and pastes the launch into a new thread. The new manager reads the board from the old cursor.
 - **Fallback.** A manager that stalls after one replacement has its next tasks moved as the [run contract](../../shared/run-contract.md#coordination-boards-and-check-ins), item 8, says.
