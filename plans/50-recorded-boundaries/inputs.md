@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner asked on 12 Nov that "the updated plan is on main" after asking whether this structural work was set for the next release and captured as a project. That records the plan; it is not a choice of end state or of release placement. Next: the owner decides D1.
+**Scope decision:** Accepted — Release 17 scope as recorded in D1 (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). The owner asked on 12 Nov that "the updated plan is on main" after asking whether this structural work was set for the next release and captured as a project; that recorded the plan before the Release 17 decision.
 
 **Prior art:**
 - [structural-runpod-design.md](../../releases/13/structural-runpod-design.md) (12 Nov, 01:45 UTC) is the design this plan completes.
@@ -35,7 +35,7 @@ Alternatives considered:
 
 Recorded RunPod shapes, plus the real Runtime in a runnable journey, is the smallest approach that ties tests to real shapes.
 
-**Challenge:** Required (a cross-repository contract). An independent critic (Codex Astra, 12 Nov; read-only, checked claims against the Agent, Runtime and in-flight diffs) returned ACCEPT WITH CHANGES.
+**Challenge:** Reviewed — recorded in [References](./inputs.md#references): required for a cross-repository contract; an independent critic (Codex Astra, 12 Nov; read-only, checked claims against the Agent, Runtime and in-flight diffs) returned ACCEPT WITH CHANGES.
 - **Accepted:**
   - fold the terminal-state contract into the matrix's expected-outcome table; it adds no semantics;
   - drop the silent-loop lint (a separate enforcement project);
@@ -57,17 +57,16 @@ Recorded RunPod shapes, plus the real Runtime in a runnable journey, is the smal
 
 **Review rounds:** Recommend one round at the end (S route): the matrix pins user-visible end states across two repositories. No review stop: no new contract is designed here.
 
-**Run start:** Pending — prepared brief releases/17/briefs/green.md; the owner's go pending
+**Run start:** Lane [green](../../releases/17/briefs/green.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 
 - **D1. Placement.**
   - Options:
     - **(a)** The whole plan inside Release 13, before its gate. About 4–5 worker-days; the candidate slips.
-    - **(b)** Inside Release 13: RB-1 (the journey runs) plus minimal regressions on the existing fixtures for the 12 Nov bugs, the converted spec fixtures already on the cli-wait branch, and an empty-log publication case, about a day. Strict replay, the ratchet and the full matrix (RB-2 to RB-4) follow after Release 13.
+    - **(b)** RB-1 (the journey on the offline CPU harness) plus minimal regressions in Release 17; RB-2 to RB-4 (strict replay, ratchet, full matrix) follow, moving to Release 18 first if time is short.
     - **(c)** All after Release 13.
-  - **Recommendation: (b).** The 12 Nov bugs would have been caught by the journey alone.
-  - Pending.
+  - **Decided, refreshed for Release 17 (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):** option (b)'s shape. The 12 Nov bugs would have been caught by the journey alone.
 - **D2. Release 13 follow-ups (13 Nov).** Add RB-5 to RB-13 to this plan as the post-Release-13 work, and mark the "real pod agent and no-op CPU engine" follow-up superseded.
   - Options: **(a)** accept as written; **(b)** accept the dry-pod rows only and keep the lease rows with the machines plan; **(c)** decline.
   - **Recommendation: (a).** The rows are copied from two plans that already name their scope and proof.

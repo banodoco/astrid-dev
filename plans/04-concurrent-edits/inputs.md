@@ -4,7 +4,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Pending — prepared brief releases/17/briefs/hardening.md; the owner's go pending
+**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
 
 ## Starting code and branch policy
 
