@@ -325,7 +325,18 @@ def agent_index_errors(root: Path, blocks: tuple[_OttoView, ...] | None = None) 
         return [f"agent indexes: {exc}"]
 
 
+def release_carry_views(root: Path) -> tuple[_OttoView, ...]:
+    """One Carried-section view per unpublished release page; published pages are never regenerated."""
+    import release_carry
+    try:
+        numbers = sorted(release_carry.open_pages(root))
+    except OSError:
+        return ()
+    return tuple(View(f"release-carry-{n}", ("releases/*.md", "plans/*/tasks.md"), f"releases/{n}.md",
+                      lambda root, n=n: release_carry.page(root, n), "release-carry") for n in numbers)
+
+
 def views_for(root: Path) -> tuple[tuple[_OttoView, ...], list[str]]:
     """The declared views plus the shared-block copies found under `root`, and any block errors."""
     found, errors = block_views(root)
-    return tuple(VIEWS) + found, [*errors, *agent_index_errors(root, found)]
+    return tuple(VIEWS) + found + release_carry_views(root), [*errors, *agent_index_errors(root, found)]

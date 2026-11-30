@@ -98,6 +98,16 @@ def _release_documents(context):
     return errors
 
 
+def _release_carry(context):
+    """Move records follow the grammar, and every open release page's Carried section is current."""
+    import release_carry
+    import views
+    errors = release_carry.errors(context.root)
+    for view in views.release_carry_views(context.root):
+        errors.extend(views._otto_views.check_view(view, context.root, hint="run python3 scripts/astrid_dev.py sync", generic=True))
+    return errors
+
+
 def _active_plans_in_releases(context):
     from check_docs import read
     from records import active_plan_errors, project_fields, release_brief
@@ -693,6 +703,7 @@ REGISTRY: tuple[Check, ...] = (
     Check('run-start-structure', 'always', 'Validate new or edited outside-lane Run start declarations', _run_start_structure),
     Check('unique-project-numbers', 'always', 'Require unique project numbers', _unique_project_numbers),
     Check('release-documents', 'always', 'Validate release documents', _release_documents),
+    Check('release-carry', 'always', 'Validate release move records and the generated Carried sections', _release_carry),
     Check('active-plans-in-releases', 'always', 'Require every active plan in an unpublished release brief', _active_plans_in_releases),
     Check('lane-briefs', 'always', 'Validate lane briefs: shape, plans, releases, active lanes and Run start pointers', _lane_briefs),
     Check('strategy-consistency', 'always', 'Validate strategy structure and release kinds', _strategy_consistency),
