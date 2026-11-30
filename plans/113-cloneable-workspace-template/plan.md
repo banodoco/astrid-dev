@@ -10,7 +10,7 @@
 
 **Estimate:** About 9.5 engineering days (8–12), to be re-estimated after the first-hour handoff (TP-7): the first working slice (TP-1 to TP-7), about 6.5; the agent-test runner in Otto, about 1.5; final acceptance, about 0.5; reviews, about 1. The owner's time for the Marketing stand-up is budgeted separately.
 
-**Waiting on:** the owner's go for a run; for TP-9, the owner's go for the Otto release and for resuming [Plan 96](../96-astrid-marketing-organisation/plan.md) ([D6](inputs.md#owner-decisions), [D9](inputs.md#owner-decisions)).
+**Waiting on:** the owner's go on the [workspaces lane brief](../../releases/17/briefs/workspaces.md); for TP-9, the Otto release and resuming [Plan 96](../96-astrid-marketing-organisation/plan.md), both Owner only there.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

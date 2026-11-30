@@ -55,12 +55,12 @@ Rejected:
 
 **Review rounds:** Recommended: one review stop (RS1, at most one round) after the workspace module and the scripts moving onto it, because the guard, the rename and the adoption tasks build on that contract; and a final review (R, at most one round). Next: the owner confirms.
 
-**Run start:** Pending — No run is authorized. Next: the owner starts a run with its own manager, and the fields are recorded here.
+**Run start:** Lane [workspaces](../../releases/17/briefs/workspaces.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 
 - **D1 The unit of work is called `projects`.** Decided 30 November 2026: in the planning session, "projects is probably like the right name across the board… plans just capture something that's within a project", and "maybe it makes sense that it's… still custom, for different people". Choice: Dev's folder becomes `projects/`, renameable in config; the file inside each project stays `plan.md` (the owner left this to the planner: "I'll let you be the judge").
-- **D2 When the folder is renamed.** Recommendation, given to the owner on 30 November: right after the guard (DD-4) and RS1, as one change at a moment with no lane run in flight, announced on the boards beforehand, with a `plans/README.md` pointer and frozen history left unedited. Next: the plan's manager agrees the window with the owner.
+- **D2 When the folder is renamed.** Decided 30 November 2026: the owner accepted the recommendation ("And I agree with all your recommendations"). Right after the guard (DD-4) and RS1, as one change at a moment with no lane run in flight, announced on the open lane boards a day ahead, with a `plans/README.md` pointer and frozen history left unedited. The exact window is confirmed with the owner, as the lane brief's Owner only lists.
 - **D3 Plan 98.** Decided 30 November 2026: ("I'm happy to… absorb 98 into this"): Plan 98 is cancelled and absorbed into DD-5.
 - **D4 The agent-test baseline.** Decided 30 November 2026: with Plan 109's closure, [Round 8](../../agent-tests/runs/2026-11-30-z-otto-frozen-head-round8.md) is the baseline DD-8 must match.
 

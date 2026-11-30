@@ -111,7 +111,7 @@ The owner agreed the restructure and asked for tasks to be refined and issues co
 
 **Review rounds:** Recommended: a final review (R, at most two rounds), because Otto's starter becomes other teams' starting point; it also covers Plan 109's review. No review stop: the first-hour handoff (TP-7) is the mid-plan check, followed by a re-estimate. Next: the owner confirms.
 
-**Run start:** Pending — No run is authorized. Next: the owner starts a run and the fields are recorded here.
+**Run start:** Lane [workspaces](../../releases/17/briefs/workspaces.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 
@@ -119,8 +119,8 @@ The owner agreed the restructure and asked for tasks to be refined and issues co
 - **D2 The starter carries a common model.** Decided 30 November 2026: every workspace has "a vision that they're working towards", gaps and work towards it, and "larger things" it belongs to; tasks are the units of work within projects; issues are "common across the board", as "ingestion and communication… between agents". Choice: the starter ships a direction, gaps, projects with plans and tasks, an issue template and triage, and a board format; groupings, pipelines and the rest are added on evidence. The three kinds of context (structural, temporal, behavioural) organise the README and guides, not folders or checks.
 - **D3 The template's form.** Decided 30 November 2026: ("I'm happy to restructure it"): a Markdown-and-`otto.toml` starter in Otto, created by `otto new`, with behaviour in Otto; not an export of Dev.
 - **D4 What moves into Otto.** Decided 30 November 2026: with D3, then widened when the owner asked for issues to be codified. The compact config, the task contract, the issue intake template and triage procedure, and the board message format, types and parser move into Otto. So does the agent-test runner, off the critical path. Bots, polling, labels, release freezing and contribution automation stay with each workspace.
-- **D6 The Otto release.** Recommendation, given to the owner on 30 November: Otto 0.2.0, carrying TP-1 to TP-8, tagged on the owner's go only after the first-hour handoff (TP-7) passes; a mirrored GitHub template repository only if people ask for the button. Next: the owner's go at that point.
-- **D9 Marketing as the final acceptance.** TP-9 resumes [Plan 96](../96-astrid-marketing-organisation/plan.md), on hold since 30 November at the owner's request. Recommendation: the owner and the planning agent walk through `otto new` and the interview together with a friction log, not a Lead-and-board run. Next: the owner's go after the Otto release.
+- **D6 The Otto release.** Decided 30 November 2026: the owner accepted the recommendation ("And I agree with all your recommendations"). Otto 0.2.0, carrying TP-1 to TP-8, is tagged on the owner's go only after the first-hour handoff (TP-7) passes; a mirrored GitHub template repository only if people ask for the button. The tag itself stays Owner only in the lane brief.
+- **D9 Marketing as the final acceptance.** Decided 30 November 2026: the owner accepted the recommendation ("And I agree with all your recommendations"). TP-9 resumes [Plan 96](../96-astrid-marketing-organisation/plan.md), on hold since 30 November, after the Otto release, as the owner and an agent walking through `otto new` and the interview together with a friction log, not a Lead-and-board run. Resuming Plan 96 stays Owner only in the lane brief.
 - **D10 Plan 109.** Decided 30 November 2026: the owner judged Plan 109 done; its review row moves to this plan's R, and Round 8 is the agent-test baseline for [Plan 114](../114-dev-declares-its-structure-once/plan.md)'s runner switch.
 
 ## Source identities

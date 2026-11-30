@@ -1,0 +1,125 @@
+# Lane brief — workspaces
+
+**Lane:** workspaces
+**Releases:** 17
+**State:** prepared; written on 30 November 2026 for the owner's go. Ships as soon as ready, ahead of the rest of Release 17 (owner, 30 November).
+**Go:** Pending
+**Orchestrator:** route S, Claude; session recorded here at its first progress PR
+**Reviewer:** each plan's manager starts one per review by the [review workstream](../../../agent/roles/manager/review.md): a fresh ChatGPT chat in Pro mode
+**Board:** `board: lane workspaces`, opened by the orchestrator at start and linked here in its first progress PR
+
+This is the one home for how the workspaces lane runs. **Precedence:** for this lane, this brief wins over the orchestrator skill wherever they differ. The [run contract](../../../agent/shared/run-contract.md)'s safety, proof and permission rules win over this brief. Branches, merges and pull requests follow [the pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests), except where the Merges line below says otherwise.
+
+## Outcome
+
+Two plans, one orchestrator, a Codex manager each.
+
+- **[Plan 113](../../../plans/113-cloneable-workspace-template/plan.md)** ships an Otto release in which `otto new` starts a workspace that a person and an agent can use within an hour. It carries a compact `otto.toml`, the stand-up interview, issues as intake and communication, the task contract, and the agent-test runner. It ends with the owner standing up Astrid Marketing on it.
+- **[Plan 114](../../../plans/114-dev-declares-its-structure-once/plan.md)** makes astrid-dev read its structure from `otto.toml` through one module. It renames `plans/` to `projects/` and adopts Otto's issue vocabulary, task reader and runner.
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [113 Cloneable workspace template](../../../plans/113-cloneable-workspace-template/plan.md) | 17 | Now: TP-1, then TP-4 and TP-5 in parallel | banodoco/otto: one task branch per card, each landing by PR to `main` (Otto has no release branches) |
+| [114 Dev declares its structure once](../../../plans/114-dev-declares-its-structure-once/plan.md) | 17 | Now: DD-1; DD-6 to DD-8 when Plan 113's TP-4, TP-5 and TP-8 are in an Otto release | banodoco/astrid-dev: `project/114-dev-declares-its-structure-once` cut from `main`, task branches `task/114/DD-1` and so on from it, landing by PR to `main` |
+
+## Queue
+
+Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-workspace-template/tasks.md) and [Plan 114](../../../plans/114-dev-declares-its-structure-once/tasks.md).
+
+## How it runs
+
+**Option:** packets
+
+- **Start.** Open `board: lane workspaces` first, then post one STATUS. Then:
+  - check this session's Codex login once (`codex exec --skip-git-repo-check -s read-only 'Reply ok.'`);
+  - confirm banodoco/otto is reachable with push access;
+  - hand the owner each plan's manager launch ([start messages](#start-messages)) to paste into a new Codex-app thread on their computer, with Chrome signed in to the owner's ChatGPT account.
+
+  Post each check as one STATUS line, passed or failed.
+- **Dispatch.** Each plan's manager runs [its plan's ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md): one fresh chat per Ready task, in the task's route mode (N High, X Extra High, S Pro). At most two chats per plan at once. The two plans run in parallel from the start.
+  - **Otto CLI.** TP-2, TP-8 and TP-3 all change `otto/cli.py` or `otto/starter/`, so they merge in that order.
+  - **Plan 114's first card.** DD-1 runs alone; DD-2a to DD-2c then run in parallel.
+- **Proof.** Each chat proves its card by the card's focused proof and posts `READY-PROOF <repo> <branch> <sha> <tests>`. The orchestrator re-runs the focused proof on the merged tree in its own session before merging. For Otto that is `python3 -m unittest discover -s tests`; for astrid-dev, the card's command and `python3 scripts/astrid_dev.py check`.
+- **Reviews.** These rows need a review's ACCEPT:
+  - Plan 114's RS1, which must clear before DD-5 or DD-6;
+  - each plan's final R row;
+  - Plan 113's R, which also covers Plan 109's review.
+
+  Each plan's manager runs its reviews and farms out the findings. The orchestrator records the kept rows in a progress PR.
+- **Merges.** Owner ruling, 30 November: this lane ships as soon as ready, ahead of the rest of Release 17, so it does not use `release/17/main`.
+  - **Otto:** each card lands by PR to banodoco/otto `main` once its proof passes, merged by the orchestrator.
+  - **astrid-dev:** the orchestrator merges task branches into `project/114-dev-declares-its-structure-once`, and `tasks.md` progress PRs to `main` on a passing check. The project branch lands by PR to `main` after RS1, R and full CI.
+  - **Release 17's record** pins the Otto tag and the astrid-dev commit this lane ships.
+- **Check-ins.** Hourly. Each manager posts a signed STATUS on the lane board, ending `Signed: r17-p<PP>-manager`. The orchestrator reads the board by cursor, acts, and posts one STATUS of 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts). Each check starts by pulling astrid-dev `main`, so this brief and both `tasks.md` files are current.
+
+## Roles
+
+- **Orchestrator:** accountable for both plans in this lane. It answers to the owner; Release 17 has no Lead yet, and this lane needs none because it lands on `main`. It signs its comments `workspaces-orchestrator`. It may:
+  - merge cards into Otto `main` and Plan 114's project branch on passing proof;
+  - merge its own progress and evidence PRs;
+  - hand over, resume and replace managers;
+  - post on boards;
+  - file friction as `meta` issues.
+- **Managers:** a Codex-app manager per plan on the owner's computer, `r17-p113-manager` and `r17-p114-manager`. Each opens, resumes and replaces its plan's ChatGPT chats, writes each task's start message, relays to the orchestrator, and runs its plan's reviews. Managers never merge or run proof.
+- **Reviewer:** started by each plan's manager, one per review ([review workstream](../../../agent/roles/manager/review.md)).
+- **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run): managers ask the orchestrator; the orchestrator asks the owner.
+- **Owner:** see [Owner only](#owner-only).
+
+## Standing rulings
+
+Dated and append-only; this is the one home for this lane's rulings.
+
+- 30 Nov 2026 (owner, in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo)):
+  - Plans 113 and 114 run as separate projects, "driven by the same orchestrator, but have their own manager", each manager a Codex manager on ChatGPT.
+  - The lane sits in Release 17 and ships "as soon as it's ready".
+  - The owner accepted the planner's recommendations on the open decisions: Plan 114's D2 and Plan 113's D6 and D9.
+
+## Context
+
+- **Decisions and their reasons:** each plan's `inputs.md` Owner decisions: [Plan 113](../../../plans/113-cloneable-workspace-template/inputs.md#owner-decisions), [Plan 114](../../../plans/114-dev-declares-its-structure-once/inputs.md#owner-decisions).
+- **Skills:**
+  - [run a plan's ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md) and [do one task](../../../agent/roles/manager/chatgpt-task.md), for managers and chats;
+  - the [improve workstream](../../../agent/shared/workstreams/improve.md), for Plan 114's changes to astrid-dev's own checks;
+  - Otto's own `README.md` and `docs/contract.md`, for Plan 113.
+
+## Cut line and coordination
+
+- **Never slips:**
+  - Plan 113 through the first-hour handoff (TP-7);
+  - Plan 114 through the guard and its review (DD-4, RS1).
+- **Slips first:**
+  - Plan 114's DD-8 (the runner switch);
+  - Plan 113's TP-9 (Marketing), which waits on the owner's go anyway.
+- **Other lanes:** Release 16's `h3` and `dependable` lanes do not touch Otto. Plan 114 changes astrid-dev scripts that [Plan 108](../../../plans/108-lane-briefs/plan.md), [Plan 111](../../../plans/111-outside-lane-run-start/plan.md) and [Plan 31](../../../plans/31-releases-from-astrid-dev/plan.md) also touch (`scripts/records.py`, `checks.py`, `astrid_dev.py`, `run_prepare.py`, `release_status.py`). Before each DD-2 card starts, the orchestrator checks those plans for open branches on the same functions. It agrees the order with that plan's session, or with the owner if there is none.
+- **The rename (DD-5)** lands at a moment with no lane run in flight, announced on every open lane board a day ahead (Plan 114's D2).
+- **CI:** astrid-dev's documentation job is shared with every lane; the Otto CI is this lane's alone.
+
+## Owner only
+
+- The Otto release tag (Plan 113's D6), after TP-7 passes.
+- Resuming [Plan 96](../../../plans/96-astrid-marketing-organisation/plan.md) for TP-9 (Plan 113's D9).
+- The window for the `plans/` to `projects/` rename (Plan 114's D2).
+- Merging Plan 114's project branch into astrid-dev `main`.
+- Any scope or completion change, any change to another lane's brief, and anything paid.
+
+## Start messages
+
+**Manager launch** (the owner pastes it into a new Codex-app thread, one per plan; replace `<PP>` with 113 or 114):
+
+```text
+Follow the astrid-dev-manager skill and its run-a-plan's-ChatGPT-chats page (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). You are r17-p<PP>-manager for Plan <PP> in the workspaces lane: releases/17/briefs/workspaces.md on banodoco/astrid-dev main. Read the brief and plans/<PP>-*/tasks.md, then post on board: lane workspaces, to: workspaces-orchestrator.
+```
+
+## Launch
+
+The owner sends this one line to a new orchestrator session:
+
+```text
+Follow the astrid-dev-orchestrator skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is releases/17/briefs/workspaces.md on banodoco/astrid-dev main. Created by session session_011EzfW1Lc24EARJQsmbgNfo, signing planning-session.
+```
+
+## Status
+
+Read `python3 scripts/astrid_dev.py release status 17` and this lane's board. Do not keep a second copy here.
