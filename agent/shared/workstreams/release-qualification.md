@@ -81,7 +81,37 @@ Each part starts when what it depends on stops moving:
 - **Phase 0**, any time after: each repository's previous-release reference set (it never changes), and the journeys whose inputs are stable, such as update and rollback from the previous release. Dry-run them on each landing.
 - **When a plan's PR into the release branch opens:** that plan's row, written against its completion list, and run when it lands. A check written against code still moving is rewritten later.
 - **The freeze** is the cut minus the time for a full Phase 1, one fix and a re-run; the Lead sets it from that, not from the calendar.
-- **Phase 1**, on the frozen candidate: everything, timing-sensitive journeys twice, then the one-page verdict.
+- **Phase 1**, on the frozen candidate: everything, timing-sensitive journeys twice, then the one-page verdict. Run the [install and update harness](#install-and-update-harness) twice.
+
+
+## Install and update harness
+
+The Agent [installed update journey](https://github.com/banodoco/astrid-agent/blob/release/16/main/docs/qualification/update-rollback-leg.md) starts with a fresh install of the served release, saves a project, and uses Update now to reach the candidate. While the candidate is live it saves the project, then forces a worker-scoped health failure. The update worker's own records must show that its candidate health check failed and the product's rollback ran. The restored App, Agent and Runtime identities must match the served installation; the restored App must reopen the candidate-saved project with its comparable projection intact. An old-Runtime edit and a distinct successful re-update complete the journey. Each stage is gated by receipts; missing evidence, cleanup or the final lifecycle gate fails closed. This Linux installed journey does not prove other platforms or a different tuple, and offline tests or partial stages do not prove a hosted pass.
+
+In Phase 0, dry-run the workflow on an interim aligned tuple to catch wiring and venue problems; that result is diagnostic. In Phase 1 the previous release is the served release and the frozen candidate is the candidate; run the row twice for timing. The Qualifier dispatches one run at a time in a free CI slot. A later release re-runs this same row with new inputs; the Qualifier adds nothing new for it.
+
+Use full, fetchable commit SHAs and hashes from the release records, not inferred pins. The served manifest supplies the old Agent and Runtime pins; independently capture the served App build identity. The old launcher and stopped-path inputs are shared journey provenance: this direct leg exercises neither Pinokio launch nor the separate stopped path.
+
+| Input | Where the value comes from |
+| --- | --- |
+| `served_release` | The published previous release number in its served manifest and observed Runtime identity. |
+| `served_app_sha` | The independently observed served App build commit, checked against the built App and exported manifest. |
+| `old_launcher_ref` | The previous release's recorded launcher commit. |
+| `stopped_path_agent_ref` | The recorded Agent commit selected for the separate stopped path in the shared journey inputs. |
+| `candidate` | The frozen release record: full `agent`, `app`, `runtime`, `pinokio` SHAs; `manifest_sha256` from the candidate manifest bytes; `artifacts` SHA-256 hashes from its `public/install`, `public/install.sh`, and `public/install.ps1` bootstrap artifacts. For Phase 0 use the corresponding interim tuple and rendered artifacts. |
+
+Select the single job in [journey.yml](https://github.com/banodoco/astrid-agent/blob/release/16/main/.github/workflows/journey.yml), using the reviewed, fetchable workflow ref. Its hosted driver is [journey_hosted_update.py](https://github.com/banodoco/astrid-agent/blob/release/16/main/scripts/journey_hosted_update.py):
+
+```sh
+candidate='{"agent":"<AGENT_SHA>","app":"<APP_SHA>","runtime":"<RUNTIME_SHA>","pinokio":"<PINOKIO_SHA>","manifest_sha256":"<MANIFEST_SHA256>","artifacts":{"public/install":"<INSTALL_SHA256>","public/install.sh":"<INSTALL_SH_SHA256>","public/install.ps1":"<INSTALL_PS1_SHA256>"}}'
+gh workflow run journey.yml -R banodoco/astrid-agent --ref '<FETCHABLE_WORKFLOW_REF>' -f update_rollback_only=true -f served_release='<SERVED_RELEASE>' -f served_app_sha='<SERVED_APP_SHA>' -f candidate="$candidate" -f old_launcher_ref='<OLD_LAUNCHER_SHA>' -f stopped_path_agent_ref='<STOPPED_PATH_AGENT_SHA>'
+```
+
+Read `update-attempt/report.json` in the `update-rollback-receipts` artifact for status, cleanup, receipt validation and failed or skipped stages. Its stages are `admission`, `fixture`, `before_projection`, `baseline`, `update`, `candidate_save`, `candidate_projection`, `failure`, `rollback`, `rollback_projection`, `old_edit`, `reupdate` and `final_projection`. Inspect `complete-receipt.json` and `receipt-validation.json` (`errors` must be empty), the stage evidence and the workflow's final lifecycle gate. In `failure/`, check the linked request, job and transaction, `journal-phases/`, worker verification traceback and restored identity; `fault/reject.log` is the native refusal witness. The required observed phase order is `switched`, `rollback_selected`, `rolled_back`. Compare the reopened candidate-saved revision and projection, subject to recorded exclusions, then check the old edit, distinct re-update and final projection. The `update` and `failure` stages describe the same forced operation. See [forced receipt order](https://github.com/banodoco/astrid-agent/blob/release/16/main/docs/qualification/update-forced-order.md) and [failure injection](https://github.com/banodoco/astrid-agent/blob/release/16/main/docs/qualification/update-hosted-failure-injection.md).
+
+Triage the first failed gate as harness, product, or venue. The workflow prepares fixture media before installation and removes host ffmpeg to preserve tool provenance; its `always()` step cleans up the worker fault and hosted intercept. Check cleanup and delete interim-tuple branches after diagnostic use.
+
+The [PR's hosted evidence](https://github.com/banodoco/astrid-agent/pull/708) uses an interim tuple, not the frozen candidate, and exercises only served release 15, the required floor; older served releases remain untested. The Lead accepted the replacement of `last-run.json` with linked worker, transaction, traceback, refusal and printed-outcome evidence as a claim left. The legacy `post_update_identity` field in `report.json` remains `not-run`; receipt validation covers identity.
 
 ## Autonomy
 
