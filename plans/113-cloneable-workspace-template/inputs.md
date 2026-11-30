@@ -19,6 +19,15 @@
   - Renaming the workspace and namespace keeps checks green, but 35 lines in 13 generated skills still say `astrid-dev`.
   - Renaming record kind `project` or `release`, or relation `addresses`, fails at adapter load, because `scripts/otto_dev.py` and `scripts/relationships.py` name them literally.
   - Renaming pipeline `delivery` passes every check but breaks `project_delivery.py`'s query (`otto_dev.py:287-288`), which no check traverses.
+- **Path mutations** (one setting per copy; folder moved and live links rewritten):
+  - Otto loads every changed `[paths]` setting cleanly; Dev's code breaks on four of six.
+  - `releases` → 54 Dev check errors, from `checks.py:88` and `records.py:213`.
+  - `vision` → `sync` crashes at `export_public_vision.py:85`, and 89 plans fail the `vision/gaps` regex in `project_contract.py:7`.
+  - `agent` → `otto list` aborts in the adapter; 249 unit failures and errors, from `views.py:153-155,216,249`.
+  - `templates` → a traceback at `checks.py:502`.
+  - `pipelines` passes every check while `otto_dev.py:289` fails; only the unit suite sees it.
+  - `skills_output` passes, but `.gitignore` is a second hardcoded home.
+  - Frozen history (`docs/ledger`, `docs/handoffs`) holds links that cannot be rewritten, so any folder move needs pinned-revision links there, as Plan 98 planned.
 - **Config reading:** of the non-test scripts, only `agent_documents.py` loads the workspace config, and `relationships.py` reads only `record_kinds`. No script reads `[paths]`, `[ids]` or `[views].marker_prefix`.
 - **Literal copies:**
   - About 243 path literals across 37 scripts, about 99 of them `plans`.
