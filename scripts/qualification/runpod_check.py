@@ -31,6 +31,20 @@ DIAGNOSTIC = "FREE_TEXT_OMITTED"
 PROMPT = "A small red lighthouse on a rocky coast at sunrise."
 OPERATION = re.compile(r"[0-9a-f]{32}\Z")
 TOKEN = re.compile(r"(?i)rpa_[A-Za-z0-9_-]+|[A-Za-z0-9_-]{24,}")
+PROVIDER_ENDPOINTS = {"RUNPOD_API_BASE_URL": "https://api.runpod.io",
+                      "RUNPOD_ENDPOINT_BASE_URL": "https://api.runpod.ai/v2"}
+TRANSPORT_OVERRIDES = ("http_proxy", "https_proxy", "all_proxy", "no_proxy",
+                       "requests_ca_bundle", "curl_ca_bundle", "ssl_cert_file", "ssl_cert_dir")
+
+
+def approved_provider_environment(environ=None):
+    # Requests and HTTPX inherit proxy and CA settings. Refuse them rather than
+    # silently sending a credential along an operator-unverified route.
+    environ = os.environ if environ is None else environ
+    return (all(name not in environ or environ[name] == default
+                for name, default in PROVIDER_ENDPOINTS.items())
+            and not any(environ.get(name) for var in TRANSPORT_OVERRIDES
+                        for name in (var, var.upper())))
 
 
 def identity(value, *, operation=False):
@@ -111,15 +125,16 @@ def capture(kind, stream, destination, root=None, realm=None, requirements=None)
             slots = obj.get("slots")
             if not isinstance(slots, list) or any(not isinstance(s, dict) for s in slots):
                 raise ValueError
+            placement = obj.get("placement")
+            resolved = isinstance(placement, dict) and isinstance(placement.get("resolved"), dict)
             matching = [s for s in slots if s.get("kind") == "image" and s.get("mode") == "t2i"]
             row["image_t2i"] = [{"selected_z_image": s.get("entry") == "z-image",
-                                  "ready": s.get("ready") if type(s.get("ready")) is bool else None,
+                                  "ready": s.get("ready") if resolved and type(s.get("ready")) is bool else None,
                                   "z_image_offered": s.get("entry") == "z-image" or any(
                                       isinstance(o, dict) and o.get("entry") == "z-image"
                                       for o in (s.get("others") if isinstance(s.get("others"), list) else []))}
                                  for s in matching]
-            placement = obj.get("placement")
-            row["placement_resolved"] = isinstance(placement, dict) and isinstance(placement.get("resolved"), dict)
+            row["placement_resolved"] = resolved
         elif kind == "doctor":
             diagnostic = obj.get("diagnostic") or {}
             facts = diagnostic.get("facts") or {} if isinstance(diagnostic, dict) else {}
@@ -128,7 +143,7 @@ def capture(kind, stream, destination, root=None, realm=None, requirements=None)
         elif kind == "project":
             data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
             project = data.get("project") if isinstance(data.get("project"), dict) else {}
-            row.update(ok=obj.get("ok") is True, project_matches=bool(root) and project.get("id") == root)
+            row.update(ok=obj.get("ok") is True, project_matches=bool(root) and project.get("project_id") == root)
         elif kind == "setup":
             store = obj.get("runtime_user_app_state")
             if not isinstance(store, dict):
@@ -219,7 +234,7 @@ def pods_from(value, *, attested=False):
         if not attested:
             row = {k: v for k, v in row.items() if k != "name" and
                    (k == "id" or type(v) in (int, float) or
-                    (k in ("state", "status", "desiredStatus") and v in ("RUNNING", "EXITED", "STOPPED", "CREATED", "TERMINATED", "PENDING")))}
+                    (k in ("state", "status", "desiredStatus") and v in ("RUNNING", "EXITED", "STOPPED", "CREATED", "TERMINATED", "PENDING", "PROVISIONING", "STARTING")))}
         result.append(row)
     if len({p["id"] for p in result}) != len(result):
         raise ValueError
@@ -427,6 +442,9 @@ def main():
     if not args.go:
         print(json.dumps({"status": "DRY_RUN", "warning": WARNING}))
         return 0
+    if not approved_provider_environment():
+        print("UNAPPROVED_PROVIDER_ENDPOINT", file=sys.stderr)
+        return 2
     if not key:
         print("KEY_REQUIRED", file=sys.stderr)
         return 2

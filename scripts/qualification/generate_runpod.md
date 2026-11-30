@@ -5,7 +5,70 @@ This is a procedure for the Qualifier at Release 16 freeze, after the owner auth
 ## Freeze and authorization, before any claim
 
 1. Set `ASTRID_BIN` to the verified installed executable, `ASTRID_PYTHON` to the interpreter that executable uses, and create a fresh private attempt directory before saving any preflight output: `umask 077; EVIDENCE=$(mktemp -d)`; verify it exists and is empty. Never reuse it. Verify and record the exact frozen Agent, Runtime, VibeComfy, App and lifecycle revisions, Runtime schema and served manifest digests, and installed binaries/packages against the owner's tuple. The inspected Agent was `b9e7ea4b9b6b0fb39a42dfd6c70b8e31986d8578`; its lifecycle pin is `9f88ef7640bc664f697112d966ecefa123d44340`. These are review references, not a substitute for the freeze tuple. The focused test `python3 -m unittest scripts/qualification/test_runpod_check.py -v` must exercise the real Agent serializer and frozen requirements derivation; if it reports `Frozen requirements check skipped: pinned VibeComfy unavailable`, provide the matching pinned VibeComfy and rerun; if it reports `Agent serializer check skipped: sibling astrid-agent checkout unavailable`, provide the matching sibling checkout and rerun before relying on that proof. Check the installed claim, release and generation help through the projections below, and confirm the Python interpreter imports the exact lifecycle package and has callable `api.list_pods` and `api.terminate_pod`. Stop if any identity or interface differs or cannot be established.
-   Identify the installed `astrid` executable and the Python interpreter it actually uses; all commands below must use that same installation and intended Runtime host. With that interpreter run:
+   Identify the installed `astrid` executable and the Python interpreter it actually uses. From the executable's trusted program root, verify its `current` pointer and selected `versions/<current>/version.json` record. The launcher overlays the record's `env` on the shell environment. In both places, reject any nonblank value for `ASTRID_TIMELINE_EVAL_ENDPOINT`, `ASTRID_TIMELINE_EVAL_CREDENTIAL`, `ASTRID_TIMELINE_EVAL_REALM_ID`, `ASTRID_TIMELINE_EVAL_ACTOR_ID`, `ASTRID_PREPARED_CONNECTION` or `ASTRID_RUNTIME_CREDENTIAL` **before any Agent client command below**. Inspect the record privately and check only presence in the shell, without printing the values. Set `EXPECTED_SUPPORT_ROOT` and `EXPECTED_DOOR_PORT` to the recorded `ASTRID_RUNTIME_DATA_ROOT` and `ASTRID_RUNTIME_DOOR_PORT`, verified against the authorized host configuration. Verify that the intended Runtime's live discovery and health agree on its instance and that discovery matches the intended realm, realm root and door. Set `EXPECTED_REALM_ROOT`, `EXPECTED_RUNTIME_INSTANCE` and `EXPECTED_RUNTIME_ENDPOINT` from those independently verified non-secret values. Use this same installation and Runtime throughout. Stop if the launcher selection, shell routing, or live Runtime identity changes.
+
+   In Bash run the shell override check:
+
+   ```sh
+   for setting in ASTRID_TIMELINE_EVAL_ENDPOINT ASTRID_TIMELINE_EVAL_CREDENTIAL \
+     ASTRID_TIMELINE_EVAL_REALM_ID ASTRID_TIMELINE_EVAL_ACTOR_ID \
+     ASTRID_PREPARED_CONNECTION ASTRID_RUNTIME_CREDENTIAL; do
+     if [[ ${!setting-} == *[![:space:]]* ]]; then
+       printf '%s\n' LAUNCHER_OVERRIDE_PRESENT
+       break
+     fi
+   done
+   ```
+
+   Stop on `LAUNCHER_OVERRIDE_PRESENT`. Check the effective provider route on the authorized Agent host before any command that can send a provider credential. Set `ASTRID_VERSION_RECORD` to the absolute path of the verified launcher record above. Run this read-only check from the trusted qualification checkout on the Linux host serving `runpod.claim`. It checks the launcher overlay and the environment of the live pack host bound to the verified Runtime, without contacting RunPod. Also verify that the persistent service configuration and its environment files select that same route and that the pinned host provider code uses the checked environment without a route override. Review only the relevant settings, without printing environment dumps or credentials. Require `PROVIDER_ENDPOINT_OK` and exit 0. Stop if the effective route or live process identity cannot be verified. Repeat this check immediately before the attended sequence and stop if the host, configuration, or environment changes.
+
+   ```sh
+   "$ASTRID_PYTHON" -I -c 'import contextlib, io, json, os, runpy, sys
+from pathlib import Path
+try:
+ with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+  from astrid.sdk.host_bootstrap import PACK_HOST_ACTOR, _host_birth_identity
+  checks = runpy.run_path("scripts/qualification/runpod_check.py")
+  approved_provider_environment = checks["approved_provider_environment"]
+  record, support, instance, endpoint = sys.argv[1:]
+  launch_env = os.environ | json.loads(Path(record).read_text(encoding="utf-8"))["env"]
+  if not approved_provider_environment(launch_env):
+   raise ValueError()
+  state_path = Path(support) / "generic-host.json"
+  ready_path = Path(support) / "generic-host.ready.json"
+  state = json.loads(state_path.read_text(encoding="utf-8"))
+  ready = json.loads(ready_path.read_text(encoding="utf-8"))
+  pid = state["pid"]
+  birth = state["process_birth_id"]
+  expected = {"support_root": support, "runtime_instance_id": instance, "endpoint": endpoint,
+              "executor_id": PACK_HOST_ACTOR, "pid": pid, "process_birth_id": birth}
+  if (type(pid) is not int or pid <= 0 or not birth or ready.get("status") != "ready"
+      or not isinstance(ready.get("ready_capabilities"), list) or "runpod.claim" not in ready["ready_capabilities"]
+      or any(state.get(key) != value or ready.get(key) != value for key, value in expected.items())
+      or _host_birth_identity(pid) != birth):
+   raise ValueError()
+  names = set(checks["PROVIDER_ENDPOINTS"])
+  names.update(name for var in checks["TRANSPORT_OVERRIDES"] for name in (var, var.upper()))
+  keys = {name.encode() for name in names}
+  host_env = {}
+  entries = (Path("/proc") / str(pid) / "environ").read_bytes().split(b"\x00")
+  if not any(entries):
+   raise ValueError()
+  for entry in entries:
+   key, sep, value = entry.partition(b"=")
+   if sep and key in keys:
+    name = key.decode()
+    if name in host_env:
+     raise ValueError()
+    host_env[name] = value.decode()
+  if not approved_provider_environment(host_env) or _host_birth_identity(pid) != birth:
+   raise ValueError()
+ print("PROVIDER_ENDPOINT_OK")
+except Exception: print("PROVIDER_ENDPOINT_FAILED"); sys.exit(2)' \
+     "$ASTRID_VERSION_RECORD" "$EXPECTED_SUPPORT_ROOT" "$EXPECTED_RUNTIME_INSTANCE" "$EXPECTED_RUNTIME_ENDPOINT" 2>/dev/null
+   ```
+
+   Once the override and provider endpoint checks pass, run:
 
    ```sh
    "$ASTRID_PYTHON" -c 'import contextlib, io, sys
@@ -14,7 +77,8 @@ try:
   import astrid, vibecomfy, runpod_lifecycle
   from runpod_lifecycle import api
   from astrid.packs.runpod.managed_sources import _installed_manifest_path, _pins
-  assert _installed_manifest_path().is_file() and _pins() and callable(api.list_pods) and callable(api.terminate_pod)
+  if not (_installed_manifest_path().is_file() and _pins() and callable(api.list_pods) and callable(api.terminate_pod)):
+   raise ValueError()
  print("IMPORTS_AND_CALLABLES_OK")
 except Exception: print("IMPORTS_AND_CALLABLES_FAILED"); sys.exit(2)' 2>/dev/null
    "$ASTRID_BIN" machines claim --help 2>/dev/null | "$ASTRID_PYTHON" scripts/qualification/runpod_check.py capture help-claim --output "$EVIDENCE/help-claim.json"
@@ -42,7 +106,7 @@ except Exception: print("IMPORTS_AND_CALLABLES_FAILED"); sys.exit(2)' 2>/dev/nul
 
    Require `IMPORTS_AND_CALLABLES_OK`, both statuses zero and `flags_present: true` for each help projection, and independently verify that the installed manifest pins match the owner tuple; independently compare installed package provenance, Runtime schema and served manifest digests with that tuple. `_pins()` checks manifest consistency, not what is installed. Require both statuses zero for every pipeline, doctor `ok: true` and `runtime_ready: true` for the intended host/Runtime, relevant host services active, both setup pipeline statuses zero and `data_root_matches` and `realm_matches` true; inspect the expected non-secret settings through trusted configuration without displaying credential references; require `project_matches: true` against the independently known project ID on that same Runtime, and `live_count: 0` journal leases (including releasing or unresolved leases). Check the actual Runtime host and its data-root/port configuration; stop on errors, mismatches or ambiguity. An empty journal can also result from a locator or journal failure; it does not replace the owner's provider-console inventory. After claim, run the post-claim inventory pipeline below and require both statuses zero and exactly one live lease with the returned ID and lease, price, release time and expected active/idle state; otherwise skip generation and reconcile custody with the owner.
 
-2. Run and inspect the projection; require both statuses zero and an `image_t2i` row with `z_image_offered: true`. `ready` describes the selected default on its selected placement, not remote RunPod readiness; a false or null value requires investigation. Fixed diagnostics omit all reasons.
+2. Run and inspect the projection. Require both statuses zero and an `image_t2i` row with `z_image_offered: true` for catalog membership. Interpret its `ready` value only with `placement_resolved: true`. Unresolved placement or a false or null `ready` requires investigation. The readiness evidence applies to the selected default on its resolved placement. Fixed diagnostics omit all reasons.
 
    ```sh
    "$ASTRID_BIN" generate defaults --json 2>/dev/null | "$ASTRID_PYTHON" scripts/qualification/runpod_check.py capture defaults --output "$EVIDENCE/defaults.json"
@@ -51,20 +115,52 @@ except Exception: print("IMPORTS_AND_CALLABLES_FAILED"); sys.exit(2)' 2>/dev/nul
 
    Choose an available entry and supported mode from the installed catalog. Proposed entry is `z-image`, mode `t2i`, prompt `A small red lighthouse on a rocky coast at sunrise.` Verify the installed entry, mode and requirements and a nonblank prompt. Arrange exclusive use of the Agent host and RunPod account from the pre-check through final reconciliation. `--placement runpod` selects a kind, not an explicit pod ID; if exclusivity or the retained machine identity cannot be established, stop.
 
-   Before claim, check both local admission gates on the same intended Runtime. Reject these launcher overrides if nonblank: `ASTRID_TIMELINE_EVAL_ENDPOINT`, `ASTRID_TIMELINE_EVAL_CREDENTIAL`, `ASTRID_TIMELINE_EVAL_REALM_ID`, `ASTRID_TIMELINE_EVAL_ACTOR_ID`, `ASTRID_PREPARED_CONNECTION`, `ASTRID_RUNTIME_CREDENTIAL`. The check uses the existing Runtime and never starts it. Require `PREFLIGHT_OK` and exit 0; it checks the Agent's selected ready `runpod.claim` capability and the Runtime data volume's free-space floor plus the Agent's 64 MiB release reserve. Stop on any refusal.
+   Before claim, repeat the launcher override checks and run both admission gates on the verified Runtime host. Pass the launcher's recorded root and port into the interpreter, and bind the measured realm root and SDK connection to the independently verified Runtime instance. The check uses the existing Runtime. Require `PREFLIGHT_OK` and exit 0 for the Agent's selected ready `runpod.claim` capability and the Runtime data volume's free-space floor plus the Agent's 64 MiB release reserve. Stop on any refusal.
 
    ```sh
-   "$ASTRID_PYTHON" -c 'import contextlib,io,os,sys
+   "$ASTRID_PYTHON" -I -c 'import contextlib, io, json, os, shutil, sys
+from pathlib import Path
 try:
  with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+  record, support, port, realm, instance, endpoint = sys.argv[1:]
+  if not all((support, port, realm, instance, endpoint)):
+   raise ValueError()
+  selected = Path(record).resolve(strict=True)
+  launch_env = json.loads(selected.read_text(encoding="utf-8"))["env"]
+  if launch_env["ASTRID_RUNTIME_DATA_ROOT"] != support or launch_env["ASTRID_RUNTIME_DOOR_PORT"] != port:
+   raise ValueError()
+  os.environ.update({str(key): str(value) for key, value in launch_env.items()})
+  os.environ["ASTRID_INSTALL_PROGRAM_ROOT"] = str(selected.parents[2])
+  from astrid.core.machines_cli import _RELEASE_STORAGE_MARGIN_BYTES, _runtime_storage_root
+  from astrid.runtime_cli import RuntimeCLI
   from astrid.sdk import AstridClient
   from astrid.sdk.generation import _require_runpod_claim_host
-  from astrid.core.machines_cli import _assert_release_storage_reserve
-  if any(os.environ.get(k, "").strip() for k in ("ASTRID_TIMELINE_EVAL_ENDPOINT", "ASTRID_TIMELINE_EVAL_CREDENTIAL", "ASTRID_TIMELINE_EVAL_REALM_ID", "ASTRID_TIMELINE_EVAL_ACTOR_ID", "ASTRID_PREPARED_CONNECTION", "ASTRID_RUNTIME_CREDENTIAL")): raise ValueError()
-  _assert_release_storage_reserve()
-  with AstridClient.open_existing_from_launcher() as client: _require_runpod_claim_host(client)
+  from astrid.sdk.storage_root import resolve_runtime_data_root
+  from runtime_protocol.storage import free_disk_floor_bytes
+  support_root = resolve_runtime_data_root()
+  if not Path(support).is_absolute() or support_root != Path(support).resolve(strict=True):
+   raise ValueError()
+  observed = RuntimeCLI().observe("status", support_root=support_root, timeout=5.0)
+  if not observed.ok:
+   raise ValueError()
+  discovery = observed.data["discovery"]
+  root = _runtime_storage_root()
+  if (not Path(realm).is_absolute() or root.resolve(strict=True) != Path(realm).resolve(strict=True)
+      or discovery["realm_root"] != str(root) or discovery["runtime_instance_id"] != instance
+      or discovery["endpoint"] != endpoint or observed.data["health"]["runtime_instance_id"] != instance):
+   raise ValueError()
+  with AstridClient.open_existing_from_launcher() as client:
+   if client.endpoint != endpoint or client.health()["runtime_instance_id"] != instance:
+    raise ValueError()
+   if shutil.disk_usage(root).free < free_disk_floor_bytes() + _RELEASE_STORAGE_MARGIN_BYTES:
+    raise ValueError()
+   _require_runpod_claim_host(client)
+   if client.health()["runtime_instance_id"] != instance:
+    raise ValueError()
  print("PREFLIGHT_OK")
-except Exception: print("PREFLIGHT_FAILED"); sys.exit(2)' 2>/dev/null
+except Exception: print("PREFLIGHT_FAILED"); sys.exit(2)' \
+     "$ASTRID_VERSION_RECORD" "$EXPECTED_SUPPORT_ROOT" "$EXPECTED_DOOR_PORT" "$EXPECTED_REALM_ROOT" \
+     "$EXPECTED_RUNTIME_INSTANCE" "$EXPECTED_RUNTIME_ENDPOINT" 2>/dev/null
    ```
 
    Prepare the expected declarations on a separate offline freeze source environment containing the verified frozen Agent and its pinned VibeComfy, with no credentials or custom workflow/catalog overrides. From a clean trusted working directory use that environment's verified interpreter to run:
