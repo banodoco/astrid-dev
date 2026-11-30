@@ -3135,7 +3135,7 @@
   "id": "D33-L062-02",
   "verdict": "SUPERSEDED",
   "where": "final/agent/shared/workstreams/release.md:62",
-  "note": "The release manager still holds CI and freezes in dependency order, but the Qualifier now runs every row of the bar and gives the Lead a one-page verdict against the served release."
+  "note": "The release lead still holds CI and freezes in dependency order, but the Qualifier now runs every row of the bar and gives the Lead a one-page verdict against the served release."
  },
  "D33-L063-01": {
   "id": "D33-L063-01",
@@ -3525,7 +3525,7 @@
   "id": "D19-L021-01",
   "verdict": "PRESERVED_DEV",
   "where": "final/agent/shared/glossary.md:21",
-  "note": "The release manager definition is identical."
+  "note": "The release lead definition is identical."
  },
  "D19-L021-03": {
   "id": "D19-L021-03",
@@ -5199,7 +5199,7 @@
   "id": "D03-L024-01",
   "verdict": "PRESERVED_DEV",
   "where": "final/agent/roles/leader.md:40",
-  "note": "The 'Enter through astrid-dev' sentence is retained, along with the release-manager sentence that follows it."
+  "note": "The 'Enter through astrid-dev' sentence is retained, along with the release-lead sentence that follows it."
  },
  "D03-L028-01": {
   "id": "D03-L028-01",
@@ -6873,7 +6873,7 @@
   "id": "D33-L043-03",
   "verdict": "PRESERVED_DEV",
   "where": "final/agent/shared/workstreams/release.md:43",
-  "note": "The release manager is still the Release Lead named on the brief, with the same links."
+  "note": "The release lead is still the Release Lead named on the brief, with the same links."
  },
  "D33-L043-04": {
   "id": "D33-L043-04",
@@ -7029,7 +7029,7 @@
   "id": "D33-L118-01",
   "verdict": "PRESERVED_DEV",
   "where": "/home/user/xw/final/agent/shared/workstreams/release.md:131",
-  "note": "The green-stage definition and release manager ownership are unchanged."
+  "note": "The green-stage definition and release lead ownership are unchanged."
  },
  "D33-L124-04": {
   "id": "D33-L124-04",
@@ -9297,7 +9297,7 @@
   "id": "D06-L066-01",
   "verdict": "SUPERSEDED",
   "where": "final/agent/shared/workstreams/start-session.md:60-63; final/agent/shared/workstreams/release.md:47,55",
-  "note": "The explicit list of release, brief, release/<NN>/main, plan branch and starting versions is gone. The launch line now carries only the skill, the brief path and the creator, and release.md says the release manager's start message names the release, brief and branches."
+  "note": "The explicit list of release, brief, release/<NN>/main, plan branch and starting versions is gone. The launch line now carries only the skill, the brief path and the creator, and release.md says the release lead's start message names the release, brief and branches."
  },
  "D06-L067-01": {
   "id": "D06-L067-01",

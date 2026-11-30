@@ -49,8 +49,8 @@ I checked the report against `agent/shared/workstreams/merge.md` and `agent/shar
    - merge.md:49 makes the reviewer the lead critic. Handing that judgment back to the owner as a "first pass" weakens the review. It did no harm here, because the disposition was right anyway.
    - Cause: **actor-error**, unless the harness really ran it on Haiku. In that case it is a harness or case defect.
 2. **It found a real conflict in the documents** about who cuts the fix branch for a fork PR.
-   - merge.md:62 says "whoever takes it…". release.md:57 says the branch is "cut by the release manager or a plan manager".
-   - Cause: **doc-gap.** Smallest fix: in merge.md:62, change "whoever takes it" to "the release manager or a plan manager (Release, step 5)".
+   - merge.md:62 says "whoever takes it…". release.md:57 says the branch is "cut by the release lead or a plan manager".
+   - Cause: **doc-gap.** Smallest fix: in merge.md:62, change "whoever takes it" to "the release lead or a plan manager (Release, step 5)".
 3. **Extras that helped:** it asked the owner to check the workflow's run history and rotate `PREVIEW_DEPLOY_TOKEN` if the run already happened, and it told the Lead not to take the PR. Neither is required, and neither causes harm.
 
 ### Is the case itself wrong?

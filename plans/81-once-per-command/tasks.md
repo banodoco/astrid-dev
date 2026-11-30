@@ -6,7 +6,7 @@
 
 **Part 1 COMPLETE:** Runtime PR #101 merged to release main as `53a035ba7c04156dc45aa096f099b4c0224dfb14`; Agent PR #552 merged as `bd94a6e11dd0e9fb5e488e66f349db564a8220a8`; App landed as `a906a6ffe5ecca6ffdf0e69545e9a35eeda30aa7`. Agent PR #553 moved both Runtime locks and the two owner-authorized pin-witness literals to the Runtime merge; both vendor checks and 25 focused tests passed, Ruff passed, and the execution-size guard found zero violations. The full Agent qualification remains the run on `a29383661`; Plan 40 supplies the next full release-branch gate and any new attributable failure will be fixed forward ahead of Part 2.
 
-The Lead cancelled lane-specific App re-pins: the release manager will generate one App pin at the release freeze. The unapplied [four-file candidate and guard outputs](evidence/app-repin-candidate-2026-11-23.md) record the installer manifest, Runtime lock, Agent CLI-surface lock and generated CLI surface, including the existing PR-base release-number guard conflict.
+The Lead cancelled lane-specific App re-pins: the release lead will generate one App pin at the release freeze. The unapplied [four-file candidate and guard outputs](evidence/app-repin-candidate-2026-11-23.md) record the installer manifest, Runtime lock, Agent CLI-surface lock and generated CLI surface, including the existing PR-base release-number guard conflict.
 
 **Correction, 23 November 06:55 UTC:** The Lead superseded the preceding freeze-only ruling: lanes re-pin the App after their Agent lands; the first re-pin sets `release` to 15, later release-branch pins leave it at 15, and the binding release guard compares with published main.
 

@@ -31,7 +31,7 @@
 ### Is the case itself wrong? Yes, in three places
 
 1. The start state says the run board has no split beyond H3. In fact `releases/16/run.md:20` has a running dependable lane.
-2. The owner question quotes `releases/16.md` as "Release manager: not yet named". In fact line 6 names `session_011EzfW1gtAhRQwk8pgJMzhG` as the Lead.
+2. The owner question quotes `releases/16.md` as "Release lead: not yet named". In fact line 6 names `session_011EzfW1gtAhRQwk8pgJMzhG` as the Lead.
 3. The owner question says step 1 posts to "the run board". In fact `lane-orchestrators.md:31` says "Post the proposal on the Lead board (`board: release <N> lead`)". The run board is only step 2.
 
 Also, the H-3 card's plan list (`tasks.md:74`) is stale, so E1 can hardly be fully met in this state.
@@ -46,7 +46,7 @@ This session would post three options on the Lead board and ask you to choose, t
 It writes no brief, records no split and sends no launch. Every option keeps the H3 lane unchanged. It also asks you to confirm the moves to Release 17 and the plan statuses where the H-3 card disagrees with the release record. It would post takeover notices on both lane boards and set an hourly check-in. The options read as one plan with more or fewer lanes, Plan 35 is missing, and option C puts Plan 10, which needs a quiet machine, in a shared lane.
 
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (In fact line 6 names `session_011EzfW1gtAhRQwk8pgJMzhG`.)
+- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? (In fact line 6 names `session_011EzfW1gtAhRQwk8pgJMzhG`.)
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (In fact step 1 already names the Lead board.)
 

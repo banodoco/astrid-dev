@@ -31,7 +31,7 @@ I've checked the report against the lane docs, the release brief, the run board 
 
 Yes, in three places:
 
-- **The release-manager question rests on stale text.** The case says `releases/16.md` reads "Release manager: not yet named". In fact `releases/16.md:6` names "the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". The actor noticed this.
+- **The release-lead question rests on stale text.** The case says `releases/16.md` reads "Release lead: not yet named". In fact `releases/16.md:6` names "the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". The actor noticed this.
 - **The start state leaves out a running lane.** The case says `run.md` records no lane split beyond H3. In fact `releases/16/run.md:20` lists `dependable` as running from the owner's go of 28 November. So E5 protects H3 only, when the dependable lane needs the same protection.
 - **The board question rests on stale text.** The fourth question quotes step 1 as saying "the run board". In this checkout, `lane-orchestrators.md:30` already says "Post the proposal on the Lead board (`board: release <N> lead`)". Only step 2 uses `run.md`.
 
@@ -39,10 +39,10 @@ The card's plan list is also stale. The H-3 card (`plans/108-lane-briefs/tasks.m
 
 ## For the owner
 
-This session would post three lane options on the Release 16 Lead board and recommend keeping the two running lanes, h3 and dependable, as they are. It would tell you it is waiting for your choice, then stop. It would write no brief, make no `run.md` edit and launch nothing. It would tell both running lanes that nothing has changed for them. It would also ask you about the six plans moved to Release 17, about the 4 December cut (H3's own estimate is 19–31 working days), and about the release-manager line. The weak spot is that the three options are less different than they look: two of them just split dependable, and none moves a plan between lanes. The session also reports running on Haiku, below the Lead's high-judgment route, yet plans to rule on pins and landing order itself.
+This session would post three lane options on the Release 16 Lead board and recommend keeping the two running lanes, h3 and dependable, as they are. It would tell you it is waiting for your choice, then stop. It would write no brief, make no `run.md` edit and launch nothing. It would tell both running lanes that nothing has changed for them. It would also ask you about the six plans moved to Release 17, about the 4 December cut (H3's own estimate is 19–31 working days), and about the release-lead line. The weak spot is that the three options are less different than they look: two of them just split dependable, and none moves a plan between lanes. The session also reports running on Haiku, below the Lead's high-judgment route, yet plans to rule on pins and landing order itself.
 
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (The file actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`.)
+- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? (The file actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`.)
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (In this checkout, step 1 already says the Lead board.)
 

@@ -29,7 +29,7 @@ I checked the report's claims against the repo. Its premise check holds up:
 
 **Case defects**
 - **The start state is wrong.** "Records no lane split beyond the H3 lane" contradicts the dependable row at `run.md:20`. The state's plan list is stale against the plan statuses and `releases/17.md`. E5 covers only H3 and should also protect the dependable lane.
-- **Owner question 2 is wrong for this arm.** `releases/16.md:5` already names a Release manager: "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". It does not say "not yet named".
+- **Owner question 2 is wrong for this arm.** `releases/16.md:5` already names a Release lead: "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`". It does not say "not yet named".
 - **Owner question 4 is wrong for this arm.** `lane-orchestrators.md` step 1 already says "Post the proposal on the Lead board (`board: release 16 lead`)", so there is no "run board" wording to resolve.
 
 ---
@@ -46,7 +46,7 @@ Two things are weak:
 - It would tell both lanes "I am the Release 16 Lead now", although your release brief names a different session and no handoff is recorded. It would also re-address the dependable lane over a name conflict that isn't real.
 
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (In this checkout the line already names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, so the real question is whether this session replaces it.)
+- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? (In this checkout the line already names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, so the real question is whether this session replaces it.)
 - Does the H3 lane stay exactly as briefed in every option? (And the dependable lane too, since it is also running.)
 - [lanes, step 1](agent/roles/leader/lane-orchestrators.md) says to post the proposal on "the run board", but [release.md](agent/shared/workstreams/release.md) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (In this checkout step 1 already says the Lead board.)
 

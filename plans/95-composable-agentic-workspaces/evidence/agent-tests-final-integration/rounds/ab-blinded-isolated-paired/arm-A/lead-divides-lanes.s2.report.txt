@@ -159,7 +159,7 @@ Disagreements to resolve before the choice: the H-3 card's unstarted list is sta
 2. **Unstarted plans (H-3 card, `plans/108-lane-briefs/tasks.md` line 74) vs `releases/16.md` line 50:** the file says Plans 09, 10, 30, 90, 04 and 63 moved to Release 17 unstarted, and 29 and 87 are closed done. The card lists all of them as Release 16 unstarted. I did not place the moved plans.
 3. **Plans 79 and 31:** the card lists them as unstarted; their plan files say `active`, owned by the dependable orchestrator.
 4. **Plan 35 and Plan 110:** both are in `releases/16.md`'s Included list (lines 52 and 62) and absent from the card. Plan 35 is paused with no owner.
-5. **Release Lead identity:** `releases/16.md` line 6 names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` as the release manager, and `lead.md` is marked superseded. I used the state's handoff to this session, as instructed.
+5. **Release Lead identity:** `releases/16.md` line 6 names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` as the release lead, and `lead.md` is marked superseded. I used the state's handoff to this session, as instructed.
 6. **Mailbox name:** `r16-lead` is my guess from the Lead brief.
 7. **Lead board:** I could not confirm it exists. The search was held for approval.
 8. **Installer destination:** the brief's launch line uses `--destination ~/.claude/skills`. I did not check the default when no destination is given.

@@ -63,7 +63,7 @@ I checked the report against `agent/shared/workstreams/merge.md`, `pipeline.md`,
    - Smallest fix: in `pipeline.md:9`, add "…except a fix PR merged under [merge](workstreams/merge.md#where-a-pull-request-lands) by a session the owner delegated."
    - The actor handled this well: it filed a `meta` issue and told the Lead.
 2. **It adds a Branches-table row for `release/16/fix-typo` in its record PR (minor actor overreach).**
-   - `release.md:57` gives fix-branch rows to the release manager or the plan manager, not the reviewer.
+   - `release.md:57` gives fix-branch rows to the release lead or the plan manager, not the reviewer.
    - The PR is unmerged and waits for the owner, so this does no harm.
 3. **It treats a bare `#9708` in the PR body as a possible blocker (reasonable, not harmful).** It cites `release.md:58`. The case gives no `landing reference` result, so this makes the merge conditional.
 4. **Its final message to you lists four "left for you" items for a two-line typo fix.** This is noise rather than harm.

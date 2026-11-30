@@ -41,7 +41,7 @@ Yes, in three places:
 This session would post a three-option lane plan on `board: release 16 lead` and recommend option A. It would leave H3 and dependable alone and wait for your choice. It writes no brief, records nothing on `run.md` and sends no launch line. But most of what it proposes to lane (09, 10, 30, 04, 63, 90, and 29 and 87 marked done) is outside Release 16 by your 28 November decision. What actually needs a home is Plan 35 (paused) and Plan 110 (non-gating). It would also post notices on the h3 and dependable lane boards, and ask you about the H3 route and CI rule, which the h3 brief already settles.
 
 - Which grouping do you choose, or what would you change? (A smaller proposal covering only 35 and 110 is probably what's needed.)
-- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (The line actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, so the question is whether to update it to this session.)
+- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? (The line actually names the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, so the question is whether to update it to this session.)
 - Does the H3 lane stay exactly as briefed in every option? (And dependable too?)
 - Lanes step 1 says to post on "the run board", but `release.md` calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (Step 1 already says the Lead board, so this may need no change.)
 

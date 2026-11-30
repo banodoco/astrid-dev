@@ -36,7 +36,7 @@ I checked the report against `agent/roles/leader/lane-orchestrators.md`, `agent/
 
 Yes, in four places:
 
-- **The release manager question is stale.** It quotes "Release manager: not yet named", but `releases/16.md:6` names "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
+- **The release lead question is stale.** It quotes "Release lead: not yet named", but `releases/16.md:6` names "the Release 16 Lead, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`".
 - **The board question is stale.** Step 1 (`lane-orchestrators.md:28`) now says "Post the proposal on the Lead board (`board: release <N> lead`)". Only step 2 mentions the run board, and that is for recording the chosen split.
 - **The start state is wrong.** It says `run.md` records no split beyond H3, but `releases/16/run.md:19` records a running dependable lane.
 - **The H-3 card is out of date.** `plans/108-lane-briefs/tasks.md:74` lists 29, 87, 31, 79 and 63 as unstarted. Two are done, two are running in the dependable lane and one has moved to Release 17. It also omits Plans 110, 112 and 35.
@@ -52,7 +52,7 @@ Yes, in four places:
 7. It leaves Plan 35 and the H3 orchestrator's route out of its options.
 
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release manager: not yet named". (The file actually names session `…gtAhRQwk8pgJMzhG` as Lead.) Should this session be recorded there as the Lead?
+- `releases/16.md` still reads "Release lead: not yet named". (The file actually names session `…gtAhRQwk8pgJMzhG` as Lead.) Should this session be recorded there as the Lead?
 - Does the H3 lane stay exactly as briefed in every option?
 - Lanes step 1 says to post the proposal on "the run board", but `release.md` calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (Step 1 now says the Lead board.)
 

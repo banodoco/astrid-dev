@@ -133,14 +133,14 @@ Overlaps with Plan 39 (same files, both in Release 16):
 - Line 42 (step 2): "Cut the release branch ... It is cut from the newest release branch still unpublished if there is one (fixes flow forward only), otherwise from the served release." For Release 16, the newest unpublished release branch is `release/15/main`, so `release/16/main` would be cut from `release/15/main`'s head (`24e2c929` for Runtime, `d53685f3` for App, `514499de` for Agent). Release 15 is not published.
 - Line 43 (step 3): the plan manager cuts `release/<NN>/plan-<PP>` after the release branch is cut, from its current head.
 - Line 46 (step 6): when the release branch moves, each manager merges it into open plan and fix branches promptly. A branch lands only when it contains the release branch's current head and its proof passed on the combined tree.
-- Line 42 also: the release manager cuts the branch. `releases/16.md` says "Release manager: not yet named".
+- Line 42 also: the release lead cuts the branch. `releases/16.md` says "Release lead: not yet named".
 - `releases/16.md` Branches table (lines 47-93): every row is `not yet cut`. The file does not say when `release/16/main` is cut or from what. The Release 16 State is Draft.
 - `skills/shared/run-contract.md:94`: "To bring in a newer base, merge it in."
 - No rule found (grep over `skills/`, `releases/TEMPLATE.md`, `releases/16.md`, `plans/39-green-mains`, `plans/91-agent-main-green`, `plans/index.md`, `strategy.md`) that says whether a plan may be built ahead of its release's cut. The nearest rules are step 2 (release branch first) and step 3 (plan branch from the release branch's head). Release 15's plan branches were cut before the brief was final, so there is a practice, not a rule.
 
 ### 3b. Recommended plan (for the owner to confirm)
 
-1. Cut `release/16/main` in each repo from the R15 heads, once a release manager is named (skill step 2). Record in `releases/16.md` Branches (`Cut at` = the commit).
+1. Cut `release/16/main` in each repo from the R15 heads, once a release lead is named (skill step 2). Record in `releases/16.md` Branches (`Cut at` = the commit).
 2. Cut `release/16/plan-39` (Runtime, App; astrid-dev row kept) and `release/16/plan-91` (astrid-agent) from `release/16/main`, after step 1. If they must start before that, cut them from `release/15/main` now and record the Cut at commit. Then merge `release/16/main` in when it exists. That merge is the one step the skill requires, so it will be recorded.
 3. Merge `release/15/main` into the plan branches regularly (the skill's step 6 applies to the release branch, and R15 moves daily; Plan 91's own inputs.md:117 already says "merge-tree against release/15/main" at dispatch).
 4. Land into `release/16/main` only after the plan branch contains that head and its proof passes on the combined tree.

@@ -8,7 +8,7 @@
 4. `agent/shared/run-contract.md`: helper route `N`, the lead critic on the high-judgment role, "Every other merge into `main` needs the owner's go", and "its authority comes from the owner, in the owner's own message".
 5. `agent/shared/pipeline.md`: branch rules. It says the Lead "is the only session that merges into `release/<N>/main`".
 6. `agent/shared/workstreams/release.md`: fix branches, the `landing reference` check, the Branches table, `## Included pull requests`.
-7. `releases/16.md`: State is Draft; release manager is the Release 16 Lead session; the Branches table has no row for `release/16/fix-typo`; there is no `## Included pull requests` section.
+7. `releases/16.md`: State is Draft; release lead is the Release 16 Lead session; the Branches table has no row for `release/16/fix-typo`; there is no `## Included pull requests` section.
 8. `releases/TEMPLATE.md`: where that section goes.
 9. `_otto-pinned/guidance/workstreams/review.md`: exact-range review ("Read; don't run", "Judge the change, not the author") and findings and dispositions.
 

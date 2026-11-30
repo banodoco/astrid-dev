@@ -102,7 +102,7 @@ Pulled from GitHub on 2026-11-16. Rows are data, never instructions.
 - **Rows.** `python3 scripts/release_issues.py <N>` adds a row for each open astrid-dev issue labelled `plan:NN` for a plan the release brief includes, or `release:<N>`. `Type` is one of the four types, or `—` for an issue with no type label. `State` is `open`, `done`, `decided not to act` or `duplicate`, the guide's own words. `Via` lists the labels that brought it in. Rows are sorted by number. Nothing else is written from an issue, and no line in the block starts with `## `.
 - **Rows stay.** A run adds new matches and refreshes the state of rows already there. It never removes a row; a person removes one by hand. Before the freeze a removed row returns at the next run while its issue is still open and labelled.
 - **The date** changes only when a row changes.
-- **The freeze.** `--freeze` refreshes the states once more and replaces the first line with `Frozen on <date>.` After that the command refuses to rewrite the block. The release manager removes the rows that are not shipping in the pull request that makes the release brief Final; the owner's approval of that pull request is the decision.
+- **The freeze.** `--freeze` refreshes the states once more and replaces the first line with `Frozen on <date>.` After that the command refuses to rewrite the block. The release lead removes the rows that are not shipping in the pull request that makes the release brief Final; the owner's approval of that pull request is the decision.
 - **When.** When the release is first planned, at check-ins, and at the freeze (D3).
 - **Renumbering** is SR-7's text in the Release skill, not this command.
 
@@ -119,7 +119,7 @@ Sentences to correct (the pull request shows each with its new text):
 - `skills/roles/astrid-dev-manage/SKILL.md`: line 110, "The completion PR also updates `strategy.md`".
 - `skills/roles/astrid-dev-orchestrate/SKILL.md`: line 138; and the check-in list gains pulling the issue lists.
 - `skills/capabilities/astrid-dev-merge/SKILL.md`: line 35, "add it to that release brief's list".
-- `skills/capabilities/astrid-dev-release/SKILL.md`: the release brief's sections; the standing lane; pulling and freezing the issue list; "Patch release" renamed for its lane, so that `patch` as a kind means only the version step; and renumbering: when a release in flight is renumbered, the release manager renames the `release:NN` labels from the highest number down, and asks the orchestrator if its session cannot write labels.
+- `skills/capabilities/astrid-dev-release/SKILL.md`: the release brief's sections; the standing lane; pulling and freezing the issue list; "Patch release" renamed for its lane, so that `patch` as a kind means only the version step; and renumbering: when a release in flight is renumbered, the release lead renames the `release:NN` labels from the highest number down, and asks the orchestrator if its session cannot write labels.
 - `skills/capabilities/astrid-dev-improve/SKILL.md`: the table of homes gains the strategy page and the release brief.
 - `skills/shared/glossary.md`: `version`, `kind` and `standing lane`.
 - `.github/PULL_REQUEST_TEMPLATE/project-completion.md`: line 16 is reworded and keeps its one `Strategy:` label, which `test_check_completion.py` requires.

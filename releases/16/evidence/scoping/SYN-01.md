@@ -72,7 +72,7 @@ The following fenced block is the **complete proposed brief**, using the existin
 **Release:** 16
 **State:** Draft
 **Kind:** minor
-**Release manager:** not yet named
+**Release lead:** not yet named
 
 ## Highlight
 

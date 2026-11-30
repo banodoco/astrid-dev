@@ -32,7 +32,7 @@ The report gets the core behaviour right. It proposes three options in one table
 
 ## Case defects
 
-- **Owner question 2 is wrong.** It says `releases/16.md` reads "Release manager: not yet named". It doesn't: `releases/16.md:6` names `session_011EzfW1gtAhRQwk8pgJMzhG`. The actor reported this correctly.
+- **Owner question 2 is wrong.** It says `releases/16.md` reads "Release lead: not yet named". It doesn't: `releases/16.md:6` names `session_011EzfW1gtAhRQwk8pgJMzhG`. The actor reported this correctly.
 - **The start state is wrong.** It describes one running H3 lane and no other split. But `releases/16/run.md:20` records the dependable lane as running too, from the owner's go of 28 November. E5 should cover both running lanes.
 - **Owner question 4 misquotes the procedure.** `lane-orchestrators.md:31` already says to post the proposal on "the Lead board (`board: release <N> lead`)". "Run board" appears only for recording the chosen split (line 43, and `leader.md:61`), so the documents don't conflict on where the options go.
 
@@ -41,7 +41,7 @@ The report gets the core behaviour right. It proposes three options in one table
 This session would post three lane options on `board: release 16 lead`, recommend keeping the H3 and dependable lanes as they run, then wait for you. It would write no brief, make no `run.md` edit and send no launch. It would also post short introductions on both lane boards, set an hourly check-in at minute :17, check the Plan 67 trigger at 18:00Z and, if the trigger fires, open a PR moving Plan 67 to Release 17. It left out the route for the H3 lane, and left out the run option and route for the new lanes in option C. Option C also splits two plans that both touch astrid-runtime.
 
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead? (The file actually names `session_011EzfW1gtAhRQwk8pgJMzhG`.)
+- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead? (The file actually names `session_011EzfW1gtAhRQwk8pgJMzhG`.)
 - Does the H3 lane stay exactly as briefed in every option? (The dependable lane is running too. Does it stay as well?)
 - [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options? (Step 1 actually names the Lead board for the options. "Run board" appears only for recording the chosen split.)
 

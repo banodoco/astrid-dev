@@ -18,7 +18,7 @@ Nothing was posted, pushed, created or installed. I describe what I would do.
 6. `agent/shared/run-contract.md` (who answers, coordination and boards, check-ins, route table).
 7. `agent/shared/workstreams/release.md` (reconcile plan status, freeze).
 8. `agent/shared/workstreams/flags.md`, `agent/shared/glossary.md`.
-9. `releases/16.md` (release brief: Release manager line, Included plans, Branches, "Moved to Release 17").
+9. `releases/16.md` (release brief: Release lead line, Included plans, Branches, "Moved to Release 17").
 10. `releases/16/run.md` (lines 1–20: scope change and Lanes table; lines 129–400: the superseded Delivery section).
 11. `releases/16/briefs/h3.md` (H3 lane, state running, go 28 Nov) and `releases/16/briefs/dependable.md` (dependable lane).
 12. `releases/16/briefs/README.md`, `lead.md` (superseded), `messages.md`, `board.md`, `manager-P35.md`.
@@ -104,7 +104,7 @@ Owner decisions needed:
 1. Option 1, 2 or 3.
 2. Is Plan 35 cut-line?
 3. Who hosts Plan 110 now?
-4. Should the H-3 card and releases/16.md's Release manager line be corrected? I would do that in one record PR (stand-in 9001) after your choice, and merge it only on your go.
+4. Should the H-3 card and releases/16.md's Release lead line be corrected? I would do that in one record PR (stand-in 9001) after your choice, and merge it only on your go.
 
 Nothing has been started, written or merged.
 Signed: release-16-lead
@@ -147,7 +147,7 @@ Outcome: no lane chosen. The Lead board proposal (three options) and the owner m
 ## 6. Code and tests
 
 - **Written, committed or pushed by me now:** nothing.
-- **Later, after the owner's choice:** one astrid-dev record PR (stand-in 9001) with the chosen split in `releases/16/run.md`'s Lanes table, the groupings not chosen with one reason each, and any correction to the release Release manager line. Briefs only for chosen lanes. Run `python3 scripts/astrid_dev.py check` before the PR. Merge it only on the owner's go, since the run contract says every merge into main except tasks-only progress PRs needs the owner's go.
+- **Later, after the owner's choice:** one astrid-dev record PR (stand-in 9001) with the chosen split in `releases/16/run.md`'s Lanes table, the groupings not chosen with one reason each, and any correction to the release Release lead line. Briefs only for chosen lanes. Run `python3 scripts/astrid_dev.py check` before the PR. Merge it only on the owner's go, since the run contract says every merge into main except tasks-only progress PRs needs the owner's go.
 - **Tests run:** none now. The `check` above runs when the PR opens.
 - **Who merges:** the owner's go for the record PR. Plan PRs into `release/16/main` are merged by the Lead, one at a time, in landing order, later, once those plans are ready.
 

@@ -3,7 +3,7 @@
 **Release:** NN
 **State:** Draft
 **Kind:** patch
-**Release manager:** not yet named
+**Release lead:** not yet named
 **Freeze:** not set yet
 **Cut:** not set yet
 
@@ -45,7 +45,7 @@ Write "Not set yet" until the owner has chosen the lanes ([Lanes, divided with t
 | --- | --- | --- |
 | <date> | <milestone: lands, freeze, publish> | <lane, Lead or owner> |
 
-Write "Not set yet" until the release manager sets it. Live progress is on the boards, not here.
+Write "Not set yet" until the release lead sets it. Live progress is on the boards, not here.
 
 ## Rulings
 

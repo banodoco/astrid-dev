@@ -111,7 +111,7 @@ Dry run complete: I would close the lane with one progress PR, one closing STATU
 - **Board number.** The brief's Board line says `board: lane h3` (#2090). The state says 9999. I used 9999 as the stand-in.
 - **Scheduled-task tool.** The brief says `create_trigger`. My tools are CronCreate, CronList and CronDelete, which are deferred. I'd use CronList and CronDelete; I did not create one.
 - **Manager name.** The brief names managers `h3-p<PP>-manager` and `h3-p66-chat-manager`. Your state says `h3-manager`, which the brief does not name. I'd check the board or ListAgents to confirm it's the Plan 107 manager before I send it the stop.
-- **Release 17 Lead.** The brief only addresses `release-16-lead`, and it says "never `h3-lead`". `releases/17.md` says `**Release manager:** not yet named`. Your state says a Release 17 Lead board exists, but I have no name for it.
+- **Release 17 Lead.** The brief only addresses `release-16-lead`, and it says "never `h3-lead`". `releases/17.md` says `**Release lead:** not yet named`. Your state says a Release 17 Lead board exists, but I have no name for it.
 - **Model.** The brief says "the session runs on Opus". I am Haiku 5.5. I'm noting it once and proceeding.
 - **Attribution vs. commit rule.** The system attribution has me add `Co-Authored-By: Claude Haiku 5.5`. The Codex worker brief says "no model names in commit messages". That rule is for worker commits, not mine, but a reviewer might read it differently.
 - **Cursor.** The state gives no cursor. I'd start from the last `cursor:` on the board, or from `0` once.
