@@ -85,6 +85,25 @@ class CatalogTests(unittest.TestCase):
             (root / 'README.md').write_text('[ok](plans/) and [missing](absent.md)\n')
             self.assertEqual(len(local_links(root, Path('README.md'))), 1)
 
+    def test_frozen_ledger_links_are_exempt_but_live_links_are_checked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / 'docs/ledger'
+            archive.mkdir(parents=True)
+            archived = Path('docs/ledger/2026-11-08-example.md')
+            live = Path('docs/live.md')
+            (root / archived).write_text('[retired](missing.md)\n', encoding='utf-8')
+            (root / live).write_text('[retired](missing.md)\n', encoding='utf-8')
+            self.assertEqual(local_links(root, archived), [])
+            self.assertEqual(local_links(root, live), [
+                'docs/live.md: missing link target missing.md'])
+
+    def test_missing_markdown_source_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertEqual(local_links(root, Path('README.md')), [
+                'README.md: missing Markdown source'])
+
     def test_obsolete_project_paths_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
