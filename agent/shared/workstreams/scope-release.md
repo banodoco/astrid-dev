@@ -16,7 +16,7 @@ For every release, before any of its plans start. The **incoming Lead** owns it 
 ## Inputs
 
 - The served release, and the newest unpublished one.
-- The page's **Carried in** table.
+- The page's **Moved in** table.
 - Open issues labelled `release:<N>`, and friction logs from real runs.
 - Open pull requests in astrid-dev and in every repository the release touches.
 - The [plans catalog](../../../plans/index.md) and the [gaps](../../../vision/README.md).
@@ -25,7 +25,7 @@ For every release, before any of its plans start. The **incoming Lead** owns it 
 ## Procedure
 
 1. **Start from what users have.** Name the served release and the newest unpublished one. Write in a few sentences what this release should give users that they don't have now. That is the page's Intent.
-2. **Collect what is already asked for.** Run the [pick-up steps](records.md#carry-work-between-releases) on the Carried in table. Run [Triage](triage.md) on the release's open issues and frictions. Sort open pull requests as in [take stock of open pull requests](release.md#take-stock-of-open-pull-requests). A finding that doesn't belong in this release goes through [Follow-up](follow-up.md).
+2. **Collect what is already asked for.** Run the [pick-up steps](move-to-release.md#pick-up-work-in-the-next-release) on the Moved in table. Run [Triage](triage.md) on the release's open issues and frictions. Sort open pull requests as in [take stock of open pull requests](release.md#take-stock-of-open-pull-requests). A finding that doesn't belong in this release goes through [Follow-up](follow-up.md).
 3. **Check each candidate plan against the source.** Is it still needed? What is already done, and what can be cut? Aim for the smallest release that gives the Intent. Prefer extending an existing plan to adding one ([Plan](plan.md) for anything new).
 4. **Research what the records can't answer.** Give bounded questions to helpers on the [run contract's routes](../run-contract.md#routing-and-bindings). A question that needs an independent, strong read goes to a [research chat](../../roles/manager/chatgpt-chats.md#research-and-review-chats). Every report lands on `main` under `releases/<N>/evidence/scoping/` ([Land](land.md)). Scoping reads; it changes no product code.
 5. **Order the work.** Name the real dependencies, the shared writers, the critical path, and what can run in parallel. Don't serialise work just to make room for a refactor. The lane grouping follows from this order ([lanes](../../roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).

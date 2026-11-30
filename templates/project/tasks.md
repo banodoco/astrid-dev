@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Inputs](inputs.md)
 
-This file is the manager's master document ([Keep your records](../../agent/shared/workstreams/records.md)): each Progress cell is current state plus ids, at most 600 characters, with narrative in the post it cites. A draft can use a short outline with unknowns. Before dispatch, every task needs one bounded outcome, its input and deliverable, dependencies, a suitable route, and focused proof given as the exact command a worker runs. Name source identity where one task consumes another project's output. Reuse the prior-art and source identities in [inputs.md](inputs.md); don't repeat them.
+This file is the manager's master document ([manager](../../agent/roles/manager.md)): each Progress cell is current state plus ids, at most 600 characters, with narrative in the post it cites. A draft can use a short outline with unknowns. Before dispatch, every task needs one bounded outcome, its input and deliverable, dependencies, a suitable route, and focused proof given as the exact command a worker runs. Name source identity where one task consumes another project's output. Reuse the prior-art and source identities in [inputs.md](inputs.md); don't repeat them.
 
 **Task ids:** one short prefix for the project and a number (`AB-1`, `AB-2`, …). **Critical path:** the ordered ids that bound the finish. **Test inventory:** the existing test files this plan affects.
 
