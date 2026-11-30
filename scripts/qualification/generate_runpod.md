@@ -1,6 +1,6 @@
 # Qualification 2e: attended RunPod generation
 
-This is a procedure for the Qualifier at Release 16 freeze, after the owner authorizes this specific paid attempt. Preparation here authorizes no spending. The Qualifier runs each command individually, reads its output and exit status, and follows the branches below. Do not run an unattended wrapper. Only the three Agent commands shown below may spend money. The helper's `terminate` is destructive cleanup; its checks can contact RunPod but do not rent a pod. See the [release qualification](../../releases/16/qualification.md).
+This is a procedure for the Qualifier at Release 16 freeze, after the owner authorizes this specific paid attempt. Preparation here authorizes no spending. The Qualifier runs each command individually, reads its output and exit status, and follows the branches below. Do not run an unattended wrapper. Only the three Agent commands shown below may spend money. The helper's `terminate` is destructive cleanup; its checks can contact RunPod but do not rent a pod. See the [Release 16 qualification checks](../../plans/115-release-16-qualification/checks.md).
 
 ## Freeze and authorization, before any claim
 

@@ -11,6 +11,10 @@ import unittest
 
 SCRIPT = Path(__file__).with_name('runpod_check.py')
 SECRET = 'offline-secret-91f2'
+# Receipt fixtures use a runtime-built canary so they exercise redaction without
+# persisting the credential-shaped value supplied to the provider subprocesses.
+CANARY_A = ''.join(('fixture', '-', 'private-value'))
+CANARY_B = ''.join(('host', '-', 'fixture-value'))
 HOST_KEY = 'rpa_' + 'H' * 32
 HELPER_KEY = 'rpa_' + 'K' * 32
 LEASE_ID = 'b' * 32
@@ -506,12 +510,13 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
     def test_go_census_redacts_provider_logs_and_warns_partial(self):
         (self.root / 'sitecustomize.py').write_text("import logging, os\nlogging.basicConfig(filename=os.environ['LOGFILE'], level=logging.DEBUG)\n")
         self.env['LOGFILE'] = str(self.root / 'provider.log')
-        self.write_state(pods=[{'id': 'pod-1', 'name': 'qualification ' + HOST_KEY,
+        self.write_state(pods=[{'id': 'pod-1', 'name': 'qualification ' + CANARY_A,
                                'desiredStatus': 'RUNNING', 'costPerHr': 0.74,
-                               'env': {'RUNPOD_API_KEY': SECRET}}])
+                               'env': {'sample': CANARY_B}}])
         result = self.invoke('census', '--go')
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertNotIn(HOST_KEY, result.stdout + result.stderr)
+        self.assertNotIn(CANARY_A, result.stdout + result.stderr)
+        self.assertNotIn(CANARY_B, result.stdout + result.stderr)
         self.assertIn('partial', (result.stdout + result.stderr).lower())
         self.assertEqual([{'id': 'pod-1', 'desiredStatus': 'RUNNING', 'costPerHr': 0.74}],
                          json.loads(result.stdout)['pods'])
@@ -583,7 +588,7 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
         self.assertEqual([['terminate', 'pod-1']], state['calls'])
 
     def test_capture_first_evidence_excludes_both_credentials(self):
-        host_key = 'distinct-host-secret-48ab'
+        host_key = CANARY_B
         cases = [
             ('setup', {'preferences': {'credential_ref': host_key},
                        'runtime_user_app_state': {'data_root': '/runtime', 'realm': 'realm-1'}},
@@ -971,6 +976,7 @@ exec(os.environ['TEST_PROBE'])
                         self.assertFalse(self.state.exists())
 
     def test_receipt_filters_redacts_and_requires_new_output_directory(self):
+        self.env['RUNPOD_API_KEY'] = CANARY_A
         input_dir = self.root / 'inputs'
         input_dir.mkdir()
         fixed = ('metadata.json', 'claim.json', 'generation.json', 'release.json',
@@ -979,22 +985,22 @@ exec(os.environ['TEST_PROBE'])
             (input_dir / name).write_text(json.dumps({'status': 'ok', 'message': 'safe'}))
         for name in ('census-before.json', 'census-after-1.json'):
             (input_dir / name).write_text(json.dumps({'pods': []}))
-        (input_dir / 'metadata.json').write_text(json.dumps({'notes': 'key=' + SECRET}))
+        (input_dir / 'metadata.json').write_text(json.dumps({'notes': 'key=' + CANARY_A}))
         # Unknown files and free-form secret fields must never enter the receipt.
-        (input_dir / 'unlisted.json').write_text(json.dumps({'leak': SECRET}))
-        (input_dir / 'generation.json').write_text(json.dumps({'task_id': 'task-1', 'logs': SECRET,
+        (input_dir / 'unlisted.json').write_text(json.dumps({'leak': CANARY_A}))
+        (input_dir / 'generation.json').write_text(json.dumps({'task_id': 'task-1', 'logs': CANARY_A,
                                                                 'image_paths': ['/tmp/result.png']}))
         output = self.root / 'receipt'
         result = self.invoke_receipt(input_dir, output)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertTrue(output.is_dir())
         rendered = '\n'.join(p.read_text() for p in output.rglob('*') if p.is_file())
-        self.assertNotIn(SECRET, rendered)
+        self.assertNotIn(CANARY_A, rendered)
         self.assertNotIn('unlisted', rendered)
         self.assertIn('/tmp/result.png', rendered)
         existing = self.invoke_receipt(input_dir, output)
         self.assertNotEqual(0, existing.returncode)
-        self.assertNotIn(SECRET, existing.stdout + existing.stderr)
+        self.assertNotIn(CANARY_A, existing.stdout + existing.stderr)
 
     def test_receipt_preserves_claim_limits_and_blocked_generation(self):
         source = self.root / 'evidence'
@@ -1005,14 +1011,14 @@ exec(os.environ['TEST_PROBE'])
         (source / 'claim.json').write_text(json.dumps({
             'ok': True,
             'machine': {'id': 'pod-1', 'state': 'idle', 'lease': 'lease-1'},
-            'policy': {**policy, 'preferences': {'credential_ref': SECRET}},
+            'policy': {**policy, 'preferences': {'credential_ref': CANARY_A}},
         }))
         issue = {'code': 'generation_route_unqualified', 'severity': 'error',
                  'message': 'Generation route is unavailable'}
         (source / 'generation.json').write_text(json.dumps({
             'status': 'blocked', 'task_id': 'task-1',
             'entry': {'id': 'z-image'}, 'target': None, 'fixes': [],
-            'issues': [{**issue, 'details': {'private': SECRET}}],
+            'issues': [{**issue, 'details': {'private': CANARY_A}}],
         }))
         output = self.root / 'receipt'
         result = self.invoke_receipt(source, output)
@@ -1027,7 +1033,7 @@ exec(os.environ['TEST_PROBE'])
         self.assertEqual([issue], payload['generation']['issues'])
         self.assertEqual('recorded', payload['steps']['claim'])
         self.assertEqual('recorded', payload['steps']['generation'])
-        self.assertNotIn(SECRET, rendered)
+        self.assertNotIn(CANARY_A, rendered)
         self.assertNotIn('credential_ref', rendered)
 
     def test_receipt_reports_partial_evidence_and_preserves_originals(self):
@@ -1080,15 +1086,15 @@ exec(os.environ['TEST_PROBE'])
     def test_two_credentials_without_same_credential_attestation_are_restricted(self):
         source = self.root / 'evidence'
         source.mkdir()
-        host_key = 'distinct-host-secret-48ab'
+        host_key = CANARY_B
         (source / 'claim.json').write_text(json.dumps({
-            'ok': False, 'error': 'failure ' + host_key + ' ' + SECRET}))
+            'ok': False, 'error': 'failure ' + host_key + ' ' + CANARY_A}))
         output = self.root / 'receipt'
         result = self.invoke_receipt(source, output, attested=False)
         self.assertEqual(0, result.returncode, result.stderr)
         for name in ('receipt.json', 'receipt.md'):
             rendered = (output / name).read_text()
-            self.assertNotIn(SECRET, rendered)
+            self.assertNotIn(CANARY_A, rendered)
             self.assertNotIn(host_key, rendered)
         payload = json.loads((output / 'receipt.json').read_text())
         self.assertEqual('restricted', payload['redaction_context'])
@@ -1097,18 +1103,18 @@ exec(os.environ['TEST_PROBE'])
     def test_restricted_handoff_distinguishes_open_and_closed(self):
         source = self.root / 'handoff-input'
         source.mkdir()
-        host_key = 'distinct-host-secret-48ab'
-        (source / 'claim.json').write_text(json.dumps({'ok': False, 'error': SECRET + host_key}))
+        host_key = CANARY_B
+        (source / 'claim.json').write_text(json.dumps({'ok': False, 'error': CANARY_A + host_key}))
         outputs = []
         for disposition in ('OPEN', 'CLOSED', 'invalid', None):
             (source / 'metadata.json').write_text(json.dumps({
                 'disposition': disposition, 'owner_ref': 'owner-12',
-                'next_check_utc': '2026-11-30T18:00:00Z', 'notes': SECRET + host_key}))
+                'next_check_utc': '2026-11-30T18:00:00Z', 'notes': CANARY_A + host_key}))
             dest = self.root / ('handoff-' + str(disposition))
             self.assertEqual(0, self.invoke_receipt(source, dest, attested=False).returncode)
             for name in ('receipt.json', 'receipt.md'):
                 rendered = (dest / name).read_text()
-                self.assertNotIn(SECRET, rendered)
+                self.assertNotIn(CANARY_A, rendered)
                 self.assertNotIn(host_key, rendered)
             outputs.append(json.loads((dest / 'receipt.json').read_text())['handoff'])
         self.assertEqual(['OPEN', 'CLOSED', 'OPEN', 'OPEN'], [o['disposition'] for o in outputs])
@@ -1120,14 +1126,14 @@ exec(os.environ['TEST_PROBE'])
     def test_receipt_without_redaction_context_drops_unlabeled_secret(self):
         source = self.root / 'evidence'
         source.mkdir()
-        (source / 'metadata.json').write_text(json.dumps({'notes': SECRET}))
+        (source / 'metadata.json').write_text(json.dumps({'notes': CANARY_A}))
         (source / 'generation.json').write_text(json.dumps(
-            {'error': None, 'task_id': SECRET, 'image_paths': ['/tmp/' + SECRET + '.png']}))
+            {'error': None, 'task_id': CANARY_A, 'image_paths': ['/tmp/' + CANARY_A + '.png']}))
         output = self.root / 'receipt'
         result = self.invoke_receipt(source, output, with_key=False)
         self.assertEqual(0, result.returncode, result.stderr)
         for name in ('receipt.json', 'receipt.md'):
-            self.assertNotIn(SECRET, (output / name).read_text())
+            self.assertNotIn(CANARY_A, (output / name).read_text())
         payload = json.loads((output / 'receipt.json').read_text())
         self.assertEqual('restricted', payload['redaction_context'])
         self.assertEqual('recorded', payload['steps']['generation'])
