@@ -55,10 +55,10 @@ def search_boards(title: str, pattern: re.Pattern) -> list[dict]:
 
 
 def find_boards(release: str, root: Path = ROOT) -> list[dict]:
-    """Open release boards (`board: release <N> ...`) and, for each lane brief listing <N>, its `board: lane <lane>`."""
+    """Open release boards (`board: release <N> ...`) and, for each lane brief listing <N>, its `board: lane <lane>` and its managers' `board: lane <lane> plan <P>`."""
     found = search_boards(f"board: release {release}", re.compile(rf"^board: release {re.escape(release)}( .+)?$"))
     for lane in lane_names(release, root):
-        found += search_boards(f"board: lane {lane}", re.compile(rf"^board: lane {re.escape(lane)}$"))
+        found += search_boards(f"board: lane {lane}", re.compile(rf"^board: lane {re.escape(lane)}( plan \S+)?$"))
     unique = {i["number"]: i for i in found}
     return sorted(unique.values(), key=lambda i: i["number"])
 

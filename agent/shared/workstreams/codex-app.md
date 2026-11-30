@@ -26,17 +26,16 @@ The session ID or chat name is recorded on the Lead board and the result is chec
 
 **Environment:** the Codex app and ChatGPT on the web, driven from a Lead or manager session. The steps below are the ones recorded in the `TOOLKIT` comments on the Lead board ([banodoco/astrid-dev#2030](https://github.com/banodoco/astrid-dev/issues/2030)). For Codex Cloud chats, use [separate Codex Cloud sessions](../../roles/orchestrator/codex-cloud-sessions.md) instead.
 
-The toolkit table in [releases/16/run.md](../../../releases/16/run.md) lists these rows. Each row is followed as recorded; a row not yet recorded is first tried once and then recorded on the Lead board.
+The rows are the `TOOLKIT` comments on the Lead board. Each row is followed as recorded; a row not yet recorded is first tried once and then recorded on the Lead board.
 
 ## Create a thread
 
-Create a manager session and send it its brief. In a lane, the owner pastes the three-part `LAUNCH` line into a new thread instead ([start-session](start-session.md#procedure)).
+Create a session from the Codex app, at the owner's explicit request. Otherwise the owner pastes the `LAUNCH` line into a new thread.
 
-1. Read the manager brief (for example `manager-P93.md`, from the command table's file row) and copy its text block.
-2. Replace only `{BOARD}` with the plan board URL. Leave the rest of the text unchanged.
-3. Call `create_thread` with `title`, `model` (the recorded example is `gpt-6.1-terra`), `target={type:projectless}`, and the filled text as the `prompt`.
+1. Take the launch for the session from [start a session](start-session.md#procedure)'s launch table, with its board already open.
+2. Call `create_thread` with `title`, `model` set to the session's route, bound to its Codex model in the [routing table](../run-contract.md#routing-and-bindings), `target={type:projectless}`, and the launch as the `prompt`.
 
-Record the session ID the call returns on the Lead board.
+Record the session ID the call returns on your own board.
 
 ## Hourly automation
 

@@ -30,6 +30,8 @@ def read(root: Path, path: Path) -> str:
 
 def local_links(root: Path, path: Path) -> list[str]:
     """Check paths, not GitHub-generated anchor fragments or external URLs."""
+    if path.parts[:2] == ('docs', 'ledger'):
+        return []  # frozen entries cannot be repaired when a document they cite is retired
     text = read(root, path)
     text = re.sub(r'(?ms)^\s*```.*?^\s*```[^\n]*$', '', text)
     missing = []

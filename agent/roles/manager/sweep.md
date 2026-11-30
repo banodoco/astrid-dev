@@ -59,7 +59,7 @@ Each attempt leaves a record the next one starts from. An item that takes more t
 
 **Now, later, or a plan of its own.** A new sub-item or cause needs a decision about when it happens. Record the decision and its reason in the attempt record:
 - **Now:** it blocks the item's check, the evidence to fix it is fresh, and it fits in the sweep's time before the freeze.
-- **Later:** it does not block the check, or it waits on another plan. File it, with its evidence, as an issue in the next release.
+- **Later:** it does not block the check, or it waits on another plan. File it, with its evidence, as an issue labelled `release:<next>`.
 - **Its own plan:** it needs its own outcome, budget and stages. A sign is that profiling shows the time is spread across many repeated small costs, not one fault; [Plan 54](../../../plans/54-warm-latency/plan.md) is the model. Use [Plan](../../shared/workstreams/plan.md) for it, with the attempt record as its evidence.
 
 **Measure overhead before fixing it.** Take a stage-by-stage trace of the whole user action, from the command to the result, and count the repeated work in each stage: reads, hashes, copies, probes and round trips. Use the [measurement workstream](../../shared/workstreams/measurement.md) for clean timings. Fix the largest stage first, with a CPU or count proof as Plan 54 does.
@@ -107,7 +107,7 @@ An entry is never dropped silently. Record each one's disposition and link on th
 
 ## Stop
 
-- **Freeze.** Stop dispatching at the release's freeze. Open items move to the next release's sweep. A sweep does not gate qualification.
+- **Freeze.** Stop dispatching at the release's freeze. Open items become issues labelled `release:<next>`, for the next release's sweep. A sweep does not gate qualification.
 - **Ask the owner** when:
   - two waves in a row verify nothing;
   - three items in one cluster bounce back from verification, because that cluster is a cause;

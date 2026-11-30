@@ -22,7 +22,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **advisor:** the role a blocking question goes to, named once in the lane brief's Roles (or the run's `run.yaml` outside a lane): a delegate asks its orchestrator; the orchestrator asks the Lead for release-level questions or the reviewer binding for technical judgment. A lane orchestrator advises only its own delegates.
 
-**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; on a lane's ChatGPT route it runs the plan's chats ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)), and each chat does **one task in one session** ([do one task](../roles/manager/chatgpt-task.md)) without owning the plan.
+**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; in a lane's `packets` option it runs the plan's chats ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)), and each chat does **one task in one session** ([do one task](../roles/manager/chatgpt-task.md)) without owning the plan.
 
 **Codex manager:** a Codex process managing its own sub-agents, hosted in a Claude session or a Codex Cloud chat; never the default.
 
@@ -128,6 +128,8 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **kind:** a release’s declared version step: `patch`, `minor` or `major`; an absent declaration defaults to `patch`.
 
-**lane:** the set of plans one orchestrator session runs and answers for, possibly across releases, with one brief at `releases/<N>/briefs/<lane>.md`. Its plans' `Run start` lines point to that brief, and it has one board.
+**lane:** the set of plans one orchestrator session runs and answers for, possibly across releases, with one brief at `releases/<N>/briefs/<lane>.md`. Its plans' `Run start` lines point to that brief. Its orchestrator has the lane board, and each plan's manager its own ([boards](run-contract.md#coordination-boards-and-check-ins)).
+
+**mailbox:** a session's board, the one astrid-dev issue where messages to it and its hourly STATUS go ([boards](run-contract.md#coordination-boards-and-check-ins)). Workers, chats and reviewers have none and use their creator's.
 
 **standing lane:** an ordinary lane whose Plans table grows during the release, carrying fixes and small plans that arise from actual usage and user reports, alongside its theme.

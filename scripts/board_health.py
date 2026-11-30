@@ -198,35 +198,12 @@ def closed_line(ctx: Context) -> list[Finding]:
             for p in ctx.posts if p.type == "MERGED" and p.at >= ctx.closed_since and not re.search(r"(?mi)^\s*closed:", p.body)]
 
 
-TASK_ID = re.compile(r"^\|\s*([A-Za-z0-9][A-Za-z0-9.]*(?:-[A-Za-z0-9.]+)*)\b")
-MOVED = re.compile(r"^(?:\[[ x~]\]\s*)?Release (\d+)\b")
-
-
-def plan_rows(path: Path) -> dict[str, tuple[str, str]]:
-    """Task id -> (Depends cell, Progress cell) for every table in a tasks.md that has both columns."""
-    rows: dict[str, tuple[str, str]] = {}
-    dep = prog = None
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.startswith("|"):
-            dep = prog = None
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if any(c.startswith("Depends") for c in cells) and "Progress" in cells:
-            dep = next(i for i, c in enumerate(cells) if c.startswith("Depends"))
-            prog = cells.index("Progress")
-            continue
-        if dep is None or set(line) <= set("|- :") or len(cells) <= max(dep, prog):
-            continue
-        hit = TASK_ID.match(line)
-        if hit:
-            rows.setdefault(hit.group(1), (cells[dep], cells[prog]))
-    return rows
+from release_carry import MOVED, TASK_ID, plan_folders, plan_rows
 
 
 def included_plans(root: Path, release: str) -> list[Path]:
     text = (root / "releases" / f"{release}.md").read_text(encoding="utf-8")
-    names = sorted(set(re.findall(r"\(\.\./plans/(\d+-[a-z0-9-]+)/plan\.md\)", text)))
-    return [root / "plans" / n / "tasks.md" for n in names if (root / "plans" / n / "tasks.md").exists()]
+    return [root / "plans" / n / "tasks.md" for n in plan_folders(text) if (root / "plans" / n / "tasks.md").exists()]
 
 
 def moved_dependency(ctx: Context) -> list[Finding]:

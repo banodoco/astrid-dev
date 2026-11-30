@@ -36,6 +36,8 @@ A session that waits on a prompt nobody sees is a stalled run. Before any work s
 
 ## One-time setup in the session
 
+This is the host step of [start-session](start-session.md); follow its steps for the brief, board and check-in.
+
 1. **Install:** `npm i -g @openai/codex` if `codex` is missing.
 2. **Sign in with the owner's ChatGPT account:** run `codex login --device-auth` and post the link and code it prints in your own reply, where the owner can see them; tell the orchestrator they are waiting. The code expires in minutes, so ask when the owner is present, and again if it lapses. Don't ask for an OpenAI API key, and never read or copy `~/.codex`. Each container needs its own sign-in.
 3. **Check which model IDs this sign-in accepts:** run `codex exec -m <id> -s read-only --skip-git-repo-check 'Reply ok.'`. A ChatGPT sign-in refuses some IDs that exist elsewhere, and IDs can carry a minor version (such as `<family>-6.1-<tier>`), so check OpenAI's current Codex model list before concluding a tier is unavailable.
@@ -78,7 +80,7 @@ Use this when a Claude manager session keeps managing (briefing, checking diffs,
 
 Everything from here to the end of this section applies only when you have chosen a Codex manager.
 
-- **Start it with one line.** Its start message names the lane brief whose Roles and Merges grant it, and the plan's `tasks.md`; it restates neither. The lane brief holds the plan, branches, timing and limits; [`manager-brief.md`](codex-in-claude-cloud/manager-brief.md), which the manager reads from the checkout, holds the mechanics every Codex manager shares: the workspace layout, route-to-model lines, the rules that differ under Codex (which cloud-session rules of the manage skill don't apply, and what stands in for them, are in its [Hard rules](codex-in-claude-cloud/manager-brief.md#hard-rules)) and what to report. Codex takes its authority only from its starting prompt: a mailbox note can't later grant it merge rights or change its role. A prompt that forbids integrating ("never push to a release branch") makes Codex a worker, and you end up relaying every branch. To change a running Codex's role, have it checkpoint (push work in progress, write a handover entry, end `DONE`) and start a fresh manager run from the handover.
+- **Start it with the launch line.** Its start message is the manager row of [start-session's launch table](start-session.md#procedure): the three parts, naming the lane brief whose Roles and Merges grant it and the plan's `tasks.md`, plus the runner's finish line ([below](#start-a-run)). It restates neither file. The lane brief holds the plan, branches, timing and limits; [`manager-brief.md`](codex-in-claude-cloud/manager-brief.md), which the manager reads from the checkout, holds the mechanics every Codex manager shares: the workspace layout, route-to-model lines, the rules that differ under Codex (which cloud-session rules of the manage skill don't apply, and what stands in for them, are in its [Hard rules](codex-in-claude-cloud/manager-brief.md#hard-rules)) and what to report. Codex takes its authority only from its starting prompt: a board or doorbell note can't later grant it merge rights or change its role. A prompt that forbids integrating ("never push to a release branch") makes Codex a worker, and you end up relaying every branch. To change a running Codex's role, have it checkpoint (push work in progress, write a handover entry, end `DONE`) and start a fresh manager run from the handover.
 - **You host it.** Codex can't keep itself alive, wake itself, reach the owner or run a model outside Codex; you hold all of those. Say "my run" and "my Codex manager". The hosting session answers for the run ([who answers for a run](../run-contract.md#who-answers-for-a-run)); Codex's own reviewer sub-agent reviews, and a Codex manager integrates its own work under the authority in its lane brief. At every check-in, without waiting for the mailbox:
   - **Compare `tasks.md` and the plan branch with the last check-in.** If nothing moved, read `codex.log` for why and send one next action through `to-codex.md`.
   - **Start every task Codex can't run** (a route bound to a Claude model, including a Claude Opus reviewer a manager asks for) as soon as its inputs have landed, or Codex writes `READY: <task id>` to the mailbox; don't wait to be asked.
@@ -88,11 +90,13 @@ Everything from here to the end of this section applies only when you have chose
 
 ### Start a run
 
+This is the host step of [start-session](start-session.md); follow its steps for the brief, board and check-in.
+
 ```bash
 CODEX_EFFORT=medium setsid nohup agent/shared/workstreams/codex-in-claude-cloud/codex-runner.sh <workdir> <prompt.md> <run-dir> 6 <model-id> >/dev/null 2>&1 </dev/null &
 ```
 
-- **`<prompt.md>`** is the one-line start message above, with the finish line below.
+- **`<prompt.md>`** is the start message: the manager row of [start-session's launch table](start-session.md#procedure) (three parts), with the finish line below.
 - **`<workdir>`** is where Codex works. For a manager, make it a folder of partial clones (`git clone --filter=blob:none`) of the repositories the plan touches, plus `run/`. Codex can write only there and in `/tmp`. The runner passes `--skip-git-repo-check`, because that folder isn't itself a repository.
 - **`CODEX_EFFORT`** sets the reasoning effort (`low`, `medium` or `high`). **`CODEX_MAX_THREADS`** sets the cap on open sub-agent threads; the runner defaults it to the CPU count (at least 6), as the worker rule above sets it, and Codex may give the manager no tool to close a finished sub-agent. Lower it only when several runs share the machine. Tell the manager to keep a slot free for its reviewer.
 - **Keys:** Codex sees only PATH, HOME and the proxy and certificate variables. Add a key it needs by name, for example `CODEX_PASS_ENV=RUNPOD_API_KEY`. With that key passed, the runner also logs the RunPod balance and pod list to `money.log` every 5 minutes, and never logs the key.
@@ -136,11 +140,11 @@ Auto mode refuses Claude's own edits to its settings file ("Self-Modification"),
 
 ### Mailbox
 
-**The mailbox is only a doorbell.** The runner resumes Codex when `to-codex.md` grows, and a board comment doesn't wake it, so nothing is decided or instructed only in either place. The board carries the content, under the [run contract's coordination rules](../run-contract.md#coordination-boards-and-check-ins):
+**The run folder's files are only a doorbell.** The runner resumes Codex when `to-codex.md` grows, and a board comment doesn't wake it, so nothing is decided or instructed only in either place. The boards carry the content, under the [run contract's coordination rules](../run-contract.md#coordination-boards-and-check-ins):
 
-- Post your STATUS, DECISIONs, answers, reviewer verdicts and ready-plan messages on the lane board, once each, addressed to the manager (`to: <its name>`). Have the manager post its milestones, questions and READY-PROOF or BLOCKED on the board, addressed to you. A ruling stays in its one home (the brief's Standing rulings); the board message links it.
-- After each board post, append one line to the other side's mailbox file: `board: <comment link>`.
-- If a manager can't post on the board, tell the owner and let it write the full note in the mailbox until fixed. A reviewer that can't reach astrid-dev messages you; post its verdict verbatim on the board and say you did.
+- Post your STATUS on your own board, the lane board. Post DECISIONs, answers, reviewer verdicts and ready-plan messages to the manager on the manager's board, once each. Have the manager post its STATUS and milestones on its own board, and its questions, READY-PROOF or BLOCKED to you on yours. A ruling stays in its one home (the brief's Standing rulings); the board message links it.
+- After each board post, append one line to the other side's doorbell file: `board: <comment link>`.
+- If a manager can't post on a board, tell the owner and let it write the full note in its doorbell file until fixed. A reviewer that can't reach astrid-dev messages you; post its verdict verbatim on its creator's board and say you did.
 - Carry what the lane or Lead needs into your hourly STATUS.
 
 | File | Who writes | Use |

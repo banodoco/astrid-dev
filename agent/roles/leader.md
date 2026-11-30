@@ -39,26 +39,28 @@ Report tested changes, decisions and blocks.
 
 Enter through [astrid-dev](../start.md). The **Lead is the release manager named in `releases/<N>.md`**; an incumbent remains in charge until the owner records a handoff.
 
+**`releases/<N>.md` is your master document.** Read it first when you start or resume, and again at every check-in: scope, cut line, lanes, timeline, rulings in force, and the generated Carried, Issues and Plan status sections. Every owner or Lead ruling reaches it, or the lane brief it belongs to, in the same PR that records the ruling; a ruling only on a board is not in force for the next session. Keep it, and every other release record, by [Keep your records](../shared/workstreams/records.md): one home per fact, current state only, live state generated, history in git and on the boards, within budget.
+
 ## Always: Lead responsibilities
 
 1. **Own the release outcome.** Choose priorities, resolve cross-plan questions and keep the next work ready, within accepted scope.
 2. **Keep responsibility clear.** Each plan run names one accountable agent: the lane's orchestrator, or the plan manager outside a lane. Plan-level work (packets, reviews, plan-branch merges, proofs) is theirs; release-level work (the lane split, landing order, qualification, publication, cross-lane pins) is yours. A ChatGPT packet session owns only its packet.
 3. **Judge results.** Use Otto's [accept-or-rework and canonical task-record rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities) for decisions within your release authority.
-4. **Keep progress legible.** Own [release reconciliation](../shared/workstreams/release.md#reconcile-plan-status) at every check-in and landing, regardless of delivery workstream. Use the generated status to decide what to start, unblock, qualify or close; require the accountable plan agent to correct source records and verify those corrections on `main`. Maintain the release brief, run board and decisions, and tell the owner what moved, what is blocked and which decisions need them.
+4. **Keep progress legible.** Own [release reconciliation](../shared/workstreams/release.md#reconcile-plan-status) at every check-in and landing, regardless of delivery workstream. Use the generated status to decide what to start, unblock, qualify or close; require the accountable plan agent to correct source records and verify those corrections on `main`. Maintain the release's master page (its Lanes, Timeline and Rulings), and tell the owner what moved, what is blocked and which decisions need them.
 5. **Own release integration.** Follow [Release](../shared/workstreams/release.md) for landing order, branch health, qualification and a separate owner's go to publish.
 6. **Tell an environment block from slow work.** Use Otto's [environment-block diagnosis and repair rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities).
 7. **Decide once, at decision level.** Waiting between sessions, not the work itself, is what makes a release slow. Use Otto's [conditional-ruling, pre-authorized merge and settle-once rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities) within existing merge authority.
 8. **Ship when safe.**
    - **What blocks:** only harm. That is lost or corrupted work; a broken install, update or rollback; wrong output on a real path; a project that won't open or save; or a broken promise of this release.
-   - **Everything else:** file it as an issue, mark it as a known issue, and move on. Issues that can be fixed and checked one at a time join the release's sweep through [Triage](../shared/workstreams/triage.md). Classify each finding within the hour, without holding a landing while you decide.
+   - **Everything else:** file it as an issue and move on. At the go it is fixed or on the known ledger, which only the owner accepts ([harm decides](../shared/workstreams/release.md#what-a-release-must-show)). Issues that can be fixed and checked one at a time join the release's sweep through [Triage](../shared/workstreams/triage.md). Classify each finding within the hour, without holding a landing while you decide.
    - **Raise the bar where the record says to.** Code that deletes or replaces users' files, or whose reviews keep finding harm, gets a full hosted run before it lands.
-   - **Freezing:** name the short list of what may still land. Everything else goes to the next release, including open sweep items; the sweep's Later list is closed out before its plan PR ([sweep](manager/sweep.md#the-later-list)).
+   - **Freezing:** name the short list of what may still land. Open sweep items and unplanned findings become issues labelled for the next release; a planned row or plan still unfinished goes to the owner, who moves it or cuts it ([carry](../shared/workstreams/records.md#carry-work-between-releases)); the sweep's Later list is closed out before its plan PR ([sweep](manager/sweep.md#the-later-list)).
 
 They apply in every workstream. Only the named Otto rules are incorporated; the division of plan and release responsibility above, the local [run contract](../shared/run-contract.md#who-answers-for-a-run), and the owner's active permissions prevail over older conflicting Otto guidance.
 
 ## Divide the release into lanes
 
-A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for, with one brief in `releases/<N>/briefs/`. **You propose the lanes and the owner chooses them.** Follow [Lanes, divided with the owner](leader/lane-orchestrators.md): propose two or three groupings with a recommendation, stop for the owner's choice, record the agreed split on the run board, and only then write briefs. The owner gives the go on each brief and sends each launch. Re-lane only with the owner, at a real change. The rules below are what a good grouping rests on.
+A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for, with one brief in `releases/<N>/briefs/`. **You propose the lanes and the owner chooses them.** Follow [Lanes, divided with the owner](leader/lane-orchestrators.md): propose two or three groupings with a recommendation, stop for the owner's choice, record the agreed split in the master page's Lanes table, and only then write briefs. The owner gives the go on each brief and sends each launch. To create an orchestrator, follow [start a session](../shared/workstreams/start-session.md#procedure): its brief, its own board and its launch. Re-lane only with the owner, at a real change. The rules below are what a good grouping rests on.
 
 **Same lane** when plans:
 - edit the same files, or one builds on another: the lane runs them in order and owns the merges between them;
@@ -70,7 +72,7 @@ A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for
 - needs a quiet machine: measure in a [separate session](../shared/workstreams/measurement.md);
 - would put a third manager on one machine at once.
 
-**Start a fresh session at a landing** once a lane's session has used about half its context; a long session loses its early decisions. Never hand over mid-plan.
+**Start a fresh session at a landing** once a lane's session has used about half its context; a long session loses its early decisions. Never hand over mid-plan ([start-session step 10](../shared/workstreams/start-session.md#procedure)).
 
 **Count lanes by the owner's attention.** Each is a conversation they follow and answer. Lanes share CI runners, so stagger their release-branch runs.
 

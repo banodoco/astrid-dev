@@ -22,6 +22,7 @@ skill: true
 | Planning a new project | [Planner](shared/workstreams/plan.md): define the accepted scope and tasks |
 | Leading release delivery, including setting up a Codex orchestrator to farm tasks out to ChatGPT managers | [Lead](roles/leader.md): select the [lane workstream](roles/leader/lane-orchestrators.md) when applicable |
 | Supervising managers or dispatching work sessions | [Orchestrate](roles/orchestrator.md): keep manager runs and handoffs moving, advise and check in |
+| Creating an orchestrator, manager or worker session | [Start a session](shared/workstreams/start-session.md): its brief, its own board and its launch |
 | Running one accepted project | [Manage](roles/manager.md); ask the advisor ([Orchestrate](roles/orchestrator.md)) for a genuine blocker or consequential choice |
 | Someone else's pull request, usually an outside contributor's | [Merge](shared/workstreams/merge.md): a lead critic and a few cheap helpers review it, then merge it, send it back or bring it to the owner |
 | Test results: is a candidate worse than its baseline, or why is a `main` red | [Get to green](shared/workstreams/green.md): measure completely, then gate on no new failures or retire old red by cause |

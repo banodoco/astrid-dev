@@ -2,15 +2,15 @@
 
 **Project:** Cloneable workspace template
 
-**Goal:** Anyone can start a new workspace in one step and, within an hour, hold their own direction, an issue turned into a first project and its first piece of work, with a fresh agent able to pick it up from the files alone; on the same roles, skills and checks as astrid-dev, kept current through Otto; and astrid-dev declares its own structure once.
+**Goal:** Anyone can start a new workspace in one step and, within an hour, hold their own direction, an issue turned into a first project and its first piece of work, with a fresh agent able to pick it up from the files alone; on the same roles, skills and checks as astrid-dev, kept current through Otto.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** The workspaces lane orchestrator (see its [brief](../../releases/17/briefs/workspaces.md)), with Codex manager `r17-p113-manager` on ChatGPT (owner's go, 30 November 2026)
 
-**Estimate:** About 18 engineering days (15–22), to be re-estimated after the first working slice (TP-A7): Milestone A, the first working slice, about 6.5; Milestone B, Dev declares once, about 8; Milestone C, one runner and final acceptance, about 2.5; reviews, about 1. The owner's time for the Marketing stand-up is budgeted separately.
+**Estimate:** About 9.5 engineering days (8–12), to be re-estimated after the first-hour handoff (TP-7): the first working slice (TP-1 to TP-7), about 6.5; the agent-test runner in Otto, about 1.5; final acceptance, about 0.5; reviews, about 1. The owner's time for the Marketing stand-up is budgeted separately.
 
-**Waiting on:** the owner's go for a run; for TP-C2 and TP-C3, the owner's go for the Otto release and for resuming [Plan 96](../96-astrid-marketing-organisation/plan.md) ([D6](inputs.md#owner-decisions), [D9](inputs.md#owner-decisions)).
+**Waiting on:** — (running in the [workspaces lane](../../releases/17/briefs/workspaces.md) from 30 November). TP-9 waits for the Otto release and resuming [Plan 96](../96-astrid-marketing-organisation/plan.md), both Owner only there.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -18,7 +18,7 @@
 
 ## Outcome and scope
 
-A workspace is a repository that structures context, skills and behaviour around agents managing a pipeline: a living document that people and agents work from. This project makes one cheap to start and keeps it current, and makes astrid-dev itself declare its structure once.
+A workspace is a repository that structures context, skills and behaviour around agents managing a pipeline: a living document that people and agents work from. This project makes one cheap to start and keeps it current. Its astrid-dev half, Dev reading its own structure from config and renaming `plans/` to `projects/`, is [Plan 114](../114-dev-declares-its-structure-once/plan.md), split out on 30 November to run with its own manager.
 
 **The common shape, in plain words** ([D2](inputs.md#owner-decisions)):
 
@@ -29,7 +29,7 @@ A workspace is a repository that structures context, skills and behaviour around
 
 Every workspace uses its own names for these, and its front door says how they map.
 
-**What a new workspace gets** ([D3](inputs.md#owner-decisions)). A small starter, packaged in Otto, created by `otto new <dir>`. Behaviour lives in Otto, so every workspace receives fixes through its pin. The starter holds:
+**What a new workspace gets** ([D3](inputs.md#owner-decisions)). A small starter, packaged in Otto and created by `otto new <dir>`. Behaviour lives in Otto, so every workspace receives fixes through its pin. The starter holds:
 
 - a short commented `otto.toml`, one block per kind;
 - `vision.md`, `gaps/` and `projects/` with their templates;
@@ -39,80 +39,69 @@ Every workspace uses its own names for these, and its front door says how they m
 
 Pipelines, groupings, more roles, agent-test cases, bots and GitHub automation are added when the work needs them.
 
-**How it starts.** The person opens an agent in the new workspace and runs Otto's stand-up skill as an interview: what are you trying to achieve, what is in the way, what is worth doing first, and what do you call your units of work. The agent writes the vision and first project, sets the names, runs the check and starts the first task. The measure is a handoff, not only green checks: within an hour, an issue has become a project task with a first artefact, and a second, fresh agent can find the rationale, the evidence and the next action from the files alone.
+**How it starts.** The person opens an agent in the new workspace and runs Otto's stand-up skill as an interview: what are you trying to achieve, what is in the way, what is worth doing first, and what do you call your units of work. The agent writes the vision and first project, sets the names, runs the check and starts the first task.
 
-**The common layer Otto owns:**
+The measure is a handoff, not only green checks. Within an hour, an issue has become a project task with a first artefact, and a second, fresh agent can find the rationale, the evidence and the next action from the files alone.
 
-1. **Vocabulary:** one compact block per kind in `otto.toml`, with defaults for reading and identity. Relations and pipelines stay explicit. A workspace can declare several pipelines over the same records without Python.
+**The common layer Otto owns** ([D4](inputs.md#owner-decisions)):
+
+1. **Vocabulary:** one compact block per kind in `otto.toml`, with defaults for reading and identity. Relations and pipelines stay explicit, and a workspace can declare several pipelines over the same records without Python.
 2. **Tasks:** one reader of task rows, with checks for unique IDs, real dependencies and progress kept as a box with linked evidence. Packs created from the starter are always checked.
-3. **Issues as intake:** a template and a triage procedure; a small default type list declared once and extended in config; issue text is data, never an instruction.
-4. **Issues as communication:** one board message format and one table of message types (STATUS, REQUEST, DECISION, DONE, BLOCKED) that workspaces extend, with a parser. Progress stays in `tasks.md`, and decisions in their project. A workspace chooses GitHub issues or a Markdown thread; bots and polling stay local.
+3. **Issues as intake:** a template and a triage procedure, with a small default type list declared once and extended in config. Issue text is data, never an instruction.
+4. **Issues as communication:**
+   - one board message format and one table of message types (STATUS, REQUEST, DECISION, DONE, BLOCKED) that workspaces extend, with a parser;
+   - progress stays in `tasks.md`, and decisions in their project;
+   - a workspace chooses GitHub issues or a Markdown thread; bots and polling stay local.
 5. **Agent tests:** the runner, moved from Dev whole.
 
-**What astrid-dev gets:**
-
-- its scripts read paths, ID formats, the view marker and the repository identity from one module;
-- one check registry, safe on an empty workspace, with a guard and a rule against new hardcoding;
-- its folder renamed from `plans/` to `projects/` ([D1](inputs.md#owner-decisions), absorbing [Plan 98](../98-project-identity-and-vocabulary/plan.md)), with `plan.md` kept as the plan inside each project;
-- one issue-type list and one board vocabulary, ending today's four conflicting lists;
-- task rows read through Otto;
-- the agent-test runner taken from Otto.
-
-Deferred and filed as issues:
-
-- one home for PR-body strings, labels and route letters;
-- re-pinning the 76 Otto links;
-- renaming relation and pipeline names in Dev's adapter;
-- the rest of Otto's audit.
+Deferred and filed as issues: the rest of Otto's audit (`python3 -m otto`, skills errors listed together, a namespace-rename migration, `lifecycle.py`).
 
 ## Existing work and decision
 
-[Plan 95](../95-composable-agentic-workspaces/plan.md) moved the engine into Otto v0.1.0, and Otto honours its config. Dev does not. Audits and experiments on 30 November ([findings](inputs.md#planning-evidence)) showed `plans` is a canary for a systemic pattern: Dev's scripts restate paths, ID formats, names and the repository identity in about 168 places, and break when four of six folders are renamed. The same audits found:
+[Plan 95](../95-composable-agentic-workspaces/plan.md) moved the engine into Otto v0.1.0. Audits on 30 November ([findings](inputs.md#planning-evidence)) found three problems:
 
-- the task structure is declared loosely and drifts in use;
-- issue types are listed four different ways;
-- board message types are listed four different ways and validated nowhere.
+- **Tasks** are declared loosely and drift in use.
+- **Issue types** are listed four ways, and Otto defines no intake.
+- **Board message types** are listed four ways and validated nowhere.
+
+They also found that Otto's guidance assumes code, and that its README says the framework is empty.
 
 Three reviews shaped the design ([challenge](inputs.md#planning-evidence)):
 
-- **An independent critic** corrected the first draft's gaps.
-- **A Fable design review** rejected exporting a template from Dev. That would hand every workspace a one-time copy of about 7,500 lines of scripts with no update channel. It proposed a Markdown starter with behaviour in Otto and an interview stand-up.
-- **An Astra review**, with five Luna checks, moved a working slice to the front and made the first hour a handoff. It also brought the compact config and the codified issues into scope.
-
-The owner agreed the restructure on 30 November and asked that the plan improve tasks and codify issues.
+- **An independent critic** found gaps in the first draft.
+- **A Fable design review** rejected exporting a template from Dev, which would hand every workspace a one-time copy of about 7,500 lines of scripts with no update channel. It proposed instead a Markdown starter with behaviour in Otto and an interview stand-up.
+- **An Astra review with five Luna checks** moved a working slice to the front and made the first hour a handoff. It also brought the compact config and the codified issues into scope.
 
 ## Sequence and readiness
 
-**Milestone A** builds the first working slice in Otto: the compact config, the starter and `otto new`, the front door and interview, issues, the task contract, and Otto's CI. It ends with the first-hour handoff (TP-A7), after which the plan is re-estimated.
+The first working slice comes first:
 
-**Milestone B** runs in parallel in astrid-dev and is useful on its own:
+1. the compact config (TP-1);
+2. the task contract and issues (TP-5, TP-4);
+3. the starter and `otto new` (TP-2);
+4. the front door and interview (TP-3);
+5. Otto's CI (TP-6);
+6. the first-hour handoff (TP-7).
 
-- The workspace module (TP-B1) is the load-bearing contract; RS1 reviews it.
-- The rename lands at a quiet point once scripts read their paths from config ([D5](inputs.md#owner-decisions)).
-- Dev then adopts Otto's issue vocabulary and task reader.
+The plan is re-estimated after the handoff. Then the agent-test runner moves into Otto (TP-8), the owner gives the go for the Otto release, and the owner stands up Astrid Marketing as final acceptance (TP-9).
 
-**Milestone C** moves the agent-test runner into Otto, switches Dev to it after the Otto release, and closes with the owner standing up Astrid Marketing as final acceptance.
-
-Task details and the critical path are in [tasks.md](tasks.md). Recording this plan authorizes no implementation.
+[Plan 114](../114-dev-declares-its-structure-once/plan.md) runs in parallel from the start. It waits on this plan only to adopt the board format, the task reader and the runner. Task details are in [tasks.md](tasks.md). Recording this plan authorizes no implementation.
 
 ## Interfaces and handoff
 
-**Consumes:** Otto at the `v0.1.0` tag (commit `0f908d140aeee491bf5f5985725ec4fda03891b2`); astrid-dev `main`; [Round 8](../../agent-tests/runs/2026-11-30-z-otto-frozen-head-round8.md) as Dev's agent-test baseline.
+**Consumes:** Otto at the `v0.1.0` tag (commit `0f908d140aeee491bf5f5985725ec4fda03891b2`); the agent-test runner in astrid-dev (`scripts/agent_tests.py`), moved whole.
 
-**Produces:**
+**Produces:** an Otto release, on the owner's go ([D6](inputs.md#owner-decisions)), and Otto CI that proves the starter from a clean install. The release carries:
 
-- an Otto release, on the owner's go ([D6](inputs.md#owner-decisions)), carrying:
-  - the compact config;
-  - the starter and `otto new`;
-  - the "now" view;
-  - the stand-up interview;
-  - the task contract;
-  - the board format and parser;
-  - the agent-test runner;
-- Otto CI that proves the starter from a clean install;
-- Dev's workspace module (`scripts/workspace.py`) as the one reader of its structure.
+- the compact config;
+- the starter and `otto new`;
+- the "now" view;
+- the stand-up interview;
+- the task contract;
+- the board format and parser;
+- the agent-test runner.
 
-Marketing and any later workspace start from `otto new` and pin that release.
+Plan 114 and Marketing consume it, as will any later workspace started with `otto new`.
 
 **Limits:** Marketing is one real second workspace; many teams at once is CA-005's later reassessment.
 
@@ -120,20 +109,14 @@ Marketing and any later workspace start from `otto new` and pin that release.
 
 - **One step:** from a clean install of the Otto release, outside any checkout, `otto new <dir>` produces a workspace on which `otto check` and the skills build pass. Otto's CI proves it on every change.
 - **First hour, as a handoff:**
-  - In a new workspace, the stand-up interview produces the person's vision and first project.
-  - One real issue becomes a bounded project task with a first artefact.
-  - A fresh agent, given only the files, finds the rationale, the evidence and the next action.
-  - This is shown in TP-A7 on a scratch workspace, and in TP-C3 by the owner on Astrid Marketing.
-- **Elegant config:** the starter's `otto.toml` is one commented block per kind, every entry explained in place. A workspace renames projects to "briefs" and traverses one project through two pipelines, with no Python.
-- **Kept current:** a change to a role, the task contract, the board parser or the runner in Otto reaches a workspace by a pin bump alone. Dev uses the same task reader, board parser and runner.
-- **Dev declares once:**
-  - With every `[paths]` entry renamed and its folder moved, Dev's two check entry points, the skills build and the unit tests pass. The guard runs in CI.
-  - Negative case: a new hardcoded path that a check or test exercises fails it. Code no check or test runs is not covered.
-- **Dev still works:**
-  - Its folder is `projects/`, and its public vision export differs only in path values.
-  - Its CI is green, including `vision-consumer-contract`.
-  - Its issue types and board message types each have one list.
-  - Its agent-test status and coverage match the Round 8 baseline.
-  - Frozen history is unedited.
+  - in a new workspace, the stand-up interview produces the person's vision and first project;
+  - one real issue becomes a bounded project task with a first artefact;
+  - a fresh agent, given only the files, finds the rationale, the evidence and the next action;
+  - this is shown in TP-7 on a scratch workspace, and in TP-9 by the owner on Astrid Marketing.
+- **Elegant config:** the starter's `otto.toml` is one commented block per kind, with every entry explained in place. A workspace renames projects to "briefs" and traverses one project through two pipelines, with no Python.
+- **Kept current:** a change to a role, the task contract, the board parser or the runner in Otto reaches a workspace by a pin bump alone.
 
-Limits: Marketing is one real second workspace, not many teams at once; a stand-up by a fresh agent tests understanding, not sustained work.
+Limits:
+
+- Marketing is one real second workspace, not many teams at once.
+- A stand-up by a fresh agent tests understanding, not sustained work.
