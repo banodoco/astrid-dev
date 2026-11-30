@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Pending — prepared brief releases/17/briefs/dependable.md; the owner's go pending
+
 ## Starting code
 
 The source plan records `pre-main` as the intended base and destination for each repository. These are historical rules, not verified live refs. Freeze each current head at IU-0. No full base or donor SHAs were recorded in the source plan; record them at start. The exact Plan 08 verified heads and reusable donor commits must be recovered from its existing run evidence. Do not treat the R1 stand-in update as proof of a real released-version migration.

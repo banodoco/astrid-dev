@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Pending — prepared brief releases/17/briefs/dependable.md; the owner's go pending
+
 ## Starting code
 
 These are historical observations from the source audit recorded 4 Nov 2026, not live execution bases. Re-resolve all identities at PIN-0.

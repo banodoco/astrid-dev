@@ -18,7 +18,7 @@
 
 **Review rounds:** Pending — recommended: RS1 after the plan and approval contract, plus two final rounds; cross-repository security work. Next: the owner confirms.
 
-**Run start:** Pending — No run is authorized. Next: when the owner starts a run, record the date, the phase or tasks it covers, the accountable session, what it may do without asking, what still needs the owner's go, and the advisor session.
+**Run start:** Pending — prepared brief releases/17/briefs/dependable.md; the owner's go pending
 
 ## Owner decisions
 

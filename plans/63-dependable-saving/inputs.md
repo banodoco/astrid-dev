@@ -50,7 +50,7 @@ Alternatives rejected: **the first draft's wider form** (an independent check cu
 
 **Review rounds:** Recommended: one (R0, at the end, before any publishing task), because the plan changes the save path of all three repositories. A review stop after CC-4 and CC-5b was considered and not recommended: the model test is the proof of those two, and R0 reads it. Pending the owner's agreement.
 
-**Run start:** Pending — no run is authorized. Moved to Release 17 by the owner on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG), before it started ("I'm not very confident in it"). Next: the owner reads the plan and its `Release 16 slice` check in [tasks.md](tasks.md) and says go.
+**Run start:** Pending — prepared brief releases/17/briefs/dependable.md; the owner's go pending
 
 ### What Release 14 already ships
 
