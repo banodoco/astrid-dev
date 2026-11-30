@@ -119,3 +119,41 @@ Capture costs about 35 s whether it draws 1 frame or 20, so the cost is Remotion
 - Expected result: a composed frame of this film in a few seconds instead of about 50.
 
 The wider proposal still stands: route visualize windows by the render rule (`core/rendering/routing.py`), so that layered clips and overlays are also drawn by FFmpeg. That change builds on I19.
+
+## Visualize: where the time goes, and the plan to make it small (30 November 2026)
+
+Four Codex Luna hunters worked on this. V1 ran a live trace with full access, then restored the Runtime. V2, V3 and V4 read the code and timed pieces locally. Their reports are `/home/user/r16/sweep/w1/codex/viz-v{1,2,3,4}.out.txt`, and V1's trace is `/home/user/r16/sweep/w1/viz-trace/cli.jsonl`. The manager split V1's queue window from that trace.
+
+**A warm composed frame of the real film (`--at 44`), traced live: 58.3 s.**
+
+| Stage | Seconds | What runs | Needed for a frame FFmpeg can draw? |
+| --- | ---: | --- | --- |
+| CLI preflight | 3.2 | five pack-discovery passes before the request (`cli_visualize.py:1034`) | One pass at most |
+| Admission, claim, materialization | about 1.4 | task submit, claim RPC (0.4 s), materializing 12 managed media (0.24 s) | Yes |
+| Remotion lease and worker start | about 8.7 | the host takes a Remotion renderer lease for **every** `rendering.timeline_visualize` task before the worker launches (`generic_host.py:10626`), then starts the worker | **No.** Only frames sent to Remotion need it |
+| Executor setup | 1.0 | `execute_filmstrip` before the pack build | Partly |
+| Capture | 39.7 | one Remotion worker request for one frame. The frame grab planned nothing (I19) | **No** |
+| Compose, output checks, fetch | about 1.9 | compose 0.86 s; validation; the client polls once a second | Mostly |
+
+Inside the Remotion request, the bundle is rebuilt on every call: the worker deletes it and runs `remotion bundle --bundle-cache=false` (`remotion/src/astrid-frame-worker.mjs:208`, `323`). Two bundles timed locally took 13 s and 12 s. The browser is already kept warm (about 1 s to launch). `selectComposition` and `renderFrames` run once per call, and there is no fixed sleep. The remaining ~27 s inside the request is not split yet.
+
+**A cache hit still takes 15.7 s** (0.46 s capture and 8.8 s queued). That is the fixed overhead the trace shows, with nothing to draw.
+
+**The raw floor:** ffmpeg draws one 1280×720 frame from a film source in 0.53 s, and 11 or 20 frames in parallel in under 0.5 s (V4). `--mode inputs` takes 2.6 s end to end.
+
+### The plan, in order
+
+Each item has a fixed-check that fails today. Predicted times are for a warm composed frame of this film.
+
+| Item | Change | Route | Saves | Fixed-check |
+| --- | --- | --- | ---: | --- |
+| **V-a (I19)** | `plan_frame_grab` resolves managed media through the host's materialized object map and root, which the host already passes to the worker (`generic_host.py:9148`). It checks the path is a regular file under that root, with its digest, and never reads the CAS directly. It returns a reason code for each fallback (no single clip, transition, structure, theme, missing asset, grab failed) instead of a silent `None` | X | ~39 s | `ffmpeg_frame_grabs.fresh ≥ 1` and zero Remotion requests on a managed-media project. PSNR ≥ 45 dB against the render |
+| **V-b** | Take the Remotion lease only when the frame plan has Remotion misses. The host plans eligibility from the admitted snapshot before launch, or the worker asks for a lease on demand | X, maybe S (the lease is handed over as an fd at launch) | ~7 s | An all-FFmpeg visualize task acquires no renderer lease, and its queue is under 2 s |
+| **V-c** | One pack discovery for the visualize command. Find why the gateway scope from `c20c73da` does not cover this path | N | ~2.5 s | One discovery pass per visualize command |
+| **V-d** | The client follows the task by event or adaptive polling, not a fixed 1 s poll | N | ~0.5 s | Fetch starts within 100 ms of the task ending |
+| **V-e** | For frames that still need Remotion: a bundle cached by a source digest that includes the generated registries and staged assets, then a split of the remaining ~27 s | X, then S | ~12 s, then more | A second Remotion visualize with an unchanged source runs no `remotion bundle` |
+| **V-f** | Draw any timeline the FFmpeg backend accepts: overlays, text, a static two-track overlay. Use the backend's own filter graph (`resolve_render_command_inputs`, `_asset_input_argv`, `build_filter_graph` in `ffmpeg/command.py:176`), trimmed to the frame or window, with `-frames:v`. Route by `core/rendering/routing.py`, as render does | X | Remotion for most frames | Parity of at least 45 dB on fixtures with layers and text |
+
+**Prediction:** V-a alone brings a warm composed frame from about 58 s to about 18 s. V-a with V-b and V-c bring it to about 5 s. With V-d it is about 4 s, against a floor of 2–3 s. A frame that truly needs Remotion drops from about 52 s to about 40 s with V-e's bundle cache, before the rest of that request is split.
+
+**Not proposed:** reading the CAS directly from the client, or skipping Runtime admission. V4 found both would bypass the host's authorization, digest verification and attempt custody, and the provenance of the frame cache depends on them.
