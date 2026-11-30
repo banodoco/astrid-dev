@@ -1,42 +1,38 @@
-# Qualification item 2d — one real `astrid generate` on a GPU (prepared, not run)
+# Qualification item 2e — one real `astrid generate` on a GPU
 
-**Run only on the owner's go and her named budget** (relayed by the Lead). The Qualifier does not spend. This is the Release 14 recipe ([publication-checklist §D](../../releases/14/evidence/publication-checklist.md)) with the Release 15 differences marked. The Qualifier's part is to have every field below ready, so the run is one command after the go.
+**BLOCKED, prepared only.** The owner has ruled that the Qualifier runs one RunPod generation on the frozen candidate, on her explicit go and named budget of a few dollars at most, and releases the pod immediately. No paid run is authorized by this preparation. The [Release 16 bar](../../releases/16/qualification.md) and [Release 14 receipt](../../releases/14/evidence/publication-checklist.md) apply.
 
-## Before any paid command (no cost)
+The [preparation script](generate_runpod.py) is deliberately fail-closed. `python3 scripts/qualification/generate_runpod.py --dry-run` prints an offline plan. Even with `--go` and `RUNPOD_API_KEY`, it refuses to execute: the Agent's `astrid machines --json` reads its local lease journal, not a full account pod census, so it cannot detect all foreign pods or prove the account empty afterward. An unknown allocation may lack a pod ID and be absent from the journal. Do not use the script as a paid-run wrapper until the Agent exposes a reliable account census through an authorized interface, the wrapper is completed and tested, and the frozen Agent is checked again. Do not interpret an empty journal as a census.
 
-1. Frozen SHAs recorded: Agent, Runtime, VibeComfy, App, pinned runpod-lifecycle; Runtime schema digest; served manifest digest. The installed tuple must equal them (`astrid --version`, the install manifest).
-2. `astrid generate defaults --json` → choose the smallest supported **image** entry; do not assume an entry id. `astrid generate image --help` → confirm the flags below still exist on this build.
-3. Credential and account access by a non-paid check (the runpod-lifecycle skill's account check); record the result without any secret.
-4. Balance and remaining approved budget, privately. Pod census (`astrid machines`, the pinned lifecycle): every pod id and state, foreign pods included. **If a foreign pod exists, leave it alone and stop.**
-5. Choose absolute caps so worst-case preparation, execution and teardown fit the allowance.
+## Changes since Release 15
 
-## The command (parameters filled from steps 2 to 5)
+The Agent at `b9e7ea4b9b6b0fb39a42dfd6c70b8e31986d8578` has `generate defaults` and image parsers in source. Offline installed `astrid generate image --help` succeeded; `astrid generate defaults --json` was blocked by a missing Runtime installer source profile in the isolated home. The generate command no longer accepts the recipe's rental controls: `--gpu`, `--max-hourly-usd`, `--max-usd`, `--preparation-seconds`, `--execution-seconds`, `--idle-seconds`, or `--consent paid`. `--entry` and `--placement runpod` remain. Generation consent is for `user_env` or `code=<token>`; paid consent belongs to a separate `astrid machines claim`. A claim supports `--gpu`, `--max-hourly-usd`, `--max-usd`, `--deadline`, `--for`, `--no-wait-for-capacity` and `--consent paid`. The old command must not be used.
 
-```bash
-astrid generate image --entry "$SUPPORTED_IMAGE_ENTRY" --placement runpod \
-  --gpu "RTX 4090" --max-hourly-usd "$APPROVED_HOURLY_CAP" \
-  --max-usd "$SAFE_JOB_CAP" --preparation-seconds "$PREP_LIMIT" \
-  --execution-seconds "$EXEC_LIMIT" --idle-seconds "$IDLE_LIMIT" --consent paid
-```
+Claim creates a pod through the Agent's pinned lifecycle package; generation uses that claimed machine. A successful job or a verified failed job may leave it warm and billing. The caller must request immediate release by the exact owned machine ID. Release is reconciled by the Agent; an uncertain create or cleanup can leave custody unresolved and a pod potentially billing. Keep the owning host running and escalate unresolved custody; never release a foreign pod. The provider deadline and pod watchdog are safeguards, not proof of termination or a guaranteed invoice cap. `astrid machines` is a local journal and its estimated cost is not measured spend.
 
-Release 15 also owes a **speed reading** for the same install: run `astrid generate image` once more against an already-warm managed install (or the owner's GPU) with `time`, and report the wall clock against the "about 3 s" target. That is Tier 2 and does not block.
+`z-image` text-to-image is a plausible small candidate: its catalog requires only a prompt and its local template is Z-Image Turbo. The built-in default has higher-priority `qwen-image-2.1-turbo`; default does not mean smallest. Relative model size and VRAM requirements are not established by the checked-in catalog. Confirm entry, model assets, fit, setup and generation on the frozen installed candidate before claiming.
 
-## Receipt (real evidence only), saved to `evidence/qualification-<sha8>/generate/receipt.md`
+## Proposed limits, pending verification
+
+Use a single RTX 4090 (24 GB nominal VRAM), the pinned lifecycle's default GPU, subject to a verified fit and live offer. This is a candidate, not a proven minimum or cheapest suitable GPU. Propose an hourly ceiling of $1, `--max-usd 3`, a 60-minute absolute deadline, 30-minute initial idle retention, and one capacity observation (`--no-wait-for-capacity`). Plan roughly 40 minutes for cold preparation, 10 for execution and 10 for cleanup; these are unmeasured planning allowances, not supported phase flags or promises. At the ceiling, 60 minutes estimates $1 of GPU time; the $3 machine cap allows margin and is not a guaranteed provider invoice limit. Storage, billing granularity, delayed termination, availability and current rates are unverified. The pinned lifecycle README names the 4090 but gives no suitable GPU prices, so no cheapest-price estimate can be derived from it.
+
+## At the freeze, after the blocker is fixed
+
+1. Record and verify installed Agent, Runtime, VibeComfy, App and lifecycle frozen SHAs, Runtime schema digest and served manifest digest; verify the owner's go names this tuple and budget. The owner supplies `RUNPOD_API_KEY` through the credential flow and says go. Do not store or print it.
+2. On the installed candidate, run `astrid generate defaults --json` and `astrid generate image --help`; verify the entry, machine claim, GPU, caps and output. Check account access and balance without disclosing secrets. Obtain a complete account census through the resolved authorized interface. If any foreign pod is present or custody is uncertain, leave it untouched and stop.
+3. Run the completed wrapper once. It must claim once with fresh paid consent and limits, run one image generation, release the exact owned pod immediately in a finally path, and obtain a full after-census. Verify release and investigate any unknown allocation; never retry a potentially successful create. A usable image and confirmed absence of our pod are required.
+4. Save `receipt.md` and `receipt.json` under `releases/16/evidence/qualification-<agent-sha8>/generate/`. Open and judge the output; record actual account spend, not just the journal estimate. Mark unknowns and failures honestly; no real run has happened yet.
+
+## Receipt (real evidence only)
 
 | Field | Value |
 | --- | --- |
-| Frozen SHAs, schema digest, manifest digest | |
-| Run owner, authorization link, spend ceiling, balance before | |
-| Credential and account access check (no secrets) | |
-| Full pod census before | |
-| Chosen entry, GPU, the exact command | |
-| Job id, output URI and digest; the output opened and judged usable | |
-| First failure reason, if any; receipt path and cleanup | |
-| Stop and terminate acknowledgements; **full pod census after (must be empty of ours)** | |
-| Balance after, measured spend, remaining cap | |
-
-A usable image **and** an account pod census after teardown with none of ours are both necessary. If custody of a pod is uncertain, release what is ours and mark the row BLOCKED; a wrapper's success is not sufficient. Use the `runpod-lifecycle` package only; no raw RunPod API or SDK.
-
-## On the owner's machine instead
-
-If she prefers her own GPU: the same `astrid generate image --entry "$SUPPORTED_IMAGE_ENTRY"` with the default local placement on her installed Release 15 candidate, `time`d, output opened by her. That needs her machine and her go; the Qualifier requests nothing there.
+| Frozen SHAs, schema digest, manifest digest | Pending |
+| Run owner, authorization link, spend ceiling, balance before | Pending |
+| Credential and account access check (no secrets) | Pending |
+| Full pod census before | Pending |
+| Chosen entry, GPU, the exact command | Pending |
+| Job id, output URI and digest; output opened and judged usable | Pending |
+| First failure reason, if any; receipt path and cleanup | Pending |
+| Stop and terminate acknowledgements; full pod census after | Pending |
+| Balance after, measured spend, remaining cap | Pending |
