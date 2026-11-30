@@ -1,12 +1,12 @@
 ---
-description: Run a plan's ChatGPT chats as its Codex-app manager: one fresh ChatGPT web chat per task in the task's route mode, then the plan's reviews in ChatGPT Pro, under a lane brief's packets option.
+description: Run ChatGPT web chats from the Codex app: a plan's task chats and reviews under a lane brief's packets option, and report-only research and review chats for scoping and sense checks.
 ---
 
 # run a plan's ChatGPT chats
 
 ## When to use
 
-When a lane brief's How it runs names the `packets` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](chatgpt-task.md), which its start message names.
+For a report-only research or review chat, see [research and review chats](#research-and-review-chats). Everything else on this page applies when a lane brief's How it runs names the `packets` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](chatgpt-task.md), which its start message names.
 
 ## Outcome
 
@@ -130,3 +130,26 @@ If scheduling or resume is unverified, name the manual nudges.
 - **Resume.** Only the owner can wake a Codex-app manager: they open its thread and tell it to check the board.
 - **Replace.** The orchestrator hands over the same launch again, naming the last STATUS and each open chat with its branch head. The owner stops the old thread and its automation and pastes the launch into a new thread. The new manager reads the board from the old cursor.
 - **Fallback.** A manager that stalls after one replacement has its next tasks moved as the [run contract](../../shared/run-contract.md#coordination-boards-and-check-ins), item 8, says.
+
+## Research and review chats
+
+A research or review chat explores or judges; it writes no code. Open one when work needs an independent, strong read:
+- a question while [scoping a release](../../shared/workstreams/scope-release.md);
+- the reviewer for a [sense check](../../shared/workstreams/sense-check.md);
+- a cause's options in [Triage](../../shared/workstreams/triage.md).
+
+Whoever owns that work opens it, from the Codex app as in [codex-app.md](../../shared/workstreams/codex-app.md#open-and-name-a-chatgpt-chat). No lane brief or `packets` option is needed.
+
+- **The rules for every chat apply,** except the cap. Use the brief's cap if there is a brief; otherwise use the number the owner gives. Research runs in X Extra High, and a review runs in S Pro.
+- **The chat reads.** It changes no product code and no record except its one report.
+- **The report lands on `main`.** The chat commits the report at the path in its start message, under the owning plan's or release's `evidence/` folder, on a branch `report/<id>` cut from `main`. It pushes, posts `READY-REPORT <branch> <sha> <path>`, and stops. It opens no pull request.
+- **You land it.** Read the report back at that SHA. Then open a pull request, ready for review rather than a draft, that adds only that file. It merges automatically once its checks pass ([Land](../../shared/workstreams/land.md)). Report decisions the owner must make separately; they never keep the report off `main`.
+
+Start message, sent as the chat's first message:
+
+```text
+You are <chat name>, a report-only <research|review> chat for <plan or release>, opened by <your name>. Follow the research and review chats section of agent/roles/manager/chatgpt-chats.md in banodoco/astrid-dev.
+Question: <one paragraph>. Read: <commit links to the proposal, baseline and evidence>. For a review, follow agent/shared/workstreams/sense-check.md and return ACCEPT or HOLD with numbered findings.
+Write one report at <path under evidence/>, commit it on report/<id> cut from banodoco/astrid-dev main at <sha>, and push. Change nothing else, and open no pull request.
+Board: <your board URL>. Post READY-REPORT <branch> <sha> <path>, or BLOCKED <what you need>, then stop.
+```

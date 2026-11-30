@@ -36,7 +36,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **lead (task lead):** the agent doing an individual task itself, delegating helper work; distinct from the release lead.
 
-**reviewer:** a fresh high-judgment session, independent of the author, read-only, on an exact commit range, started by the plan's manager ([review](../roles/manager/review.md)).
+**reviewer:** a fresh high-judgment session, independent of the author, read-only, on an exact commit range, started by the plan's manager ([review](../roles/manager/review.md)) or, for a [sense check](workstreams/sense-check.md), by whoever owns the proposal.
 
 **project:** work with its own owner, priority and completion proof.
 

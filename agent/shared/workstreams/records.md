@@ -115,5 +115,3 @@ The check passes, and your master document answers the Outcome's questions. Ever
 
 - This page doesn't change scope. Scope is the owner's.
 - Each level keeps only its own document. The Lead doesn't edit a plan's Progress cells, except a carry marker that records an owner ruling.
-</content>
-</invoke>

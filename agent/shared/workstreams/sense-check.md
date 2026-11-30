@@ -1,0 +1,56 @@
+---
+description: Get an independent judgment on a proposed plan, release scope, cause or order before the owner decides, returned as ACCEPT or HOLD with every finding numbered and marked blocking or not.
+skill: true
+---
+
+# Sense check a proposal
+
+## When to use
+
+Before the owner decides something consequential:
+- a plan's scope, where [Plan](plan.md) requires a critique;
+- a release's scope ([Scope release](scope-release.md), step 6);
+- a cause's options in [Triage](triage.md);
+- a running release's bottlenecks, order and scope ([lanes](../../roles/leader/lane-orchestrators.md)).
+
+The reviews of a delivered plan follow [review](../../roles/manager/review.md), not this page.
+
+## Outcome
+
+One report, on `main` in the owning plan's or release's `evidence/` folder, with a verdict of **ACCEPT** or **HOLD** and every finding listed.
+
+## Inputs
+
+- The goal, and the proposal at an exact commit.
+- The baseline it changes.
+- The original evidence, related issues and plans, and earlier reviews.
+
+## Procedure
+
+**Who.** Whoever owns the proposal starts the check: the planner, the incoming Lead, or the triage owner. The **reviewer** is a fresh high-judgment session that wrote none of the proposal, on the `plan_judgment` binding ([run contract](../run-contract.md#routing-and-bindings)). It can be a subagent, or a [review chat](../../roles/manager/chatgpt-chats.md#research-and-review-chats). It reads; it never edits, approves or executes.
+
+**The request** names:
+- the kind of check and the question;
+- commit links to the proposal and its baseline;
+- the evidence to read;
+- the path the report lands at.
+
+**The reviewer asks:**
+- **Necessity:** what is still unsolved? Would reuse, a bounded fix or no change do?
+- **Ownership:** does an existing plan, path or authority already cover it?
+- **Simplicity:** what could disappear? Does each new process, migration or test earn its cost?
+- **Experience and cost:** will creators and weaker agents understand the choices, the failures and the recovery?
+- **Correctness:** is a failure, concurrency, consent, compatibility or recovery case missing?
+- **Sequencing:** are the dependencies real, and is there a better order?
+
+**The verdict** uses the same words as a plan review. The reviewer returns **ACCEPT** when nothing blocks; non-blocking findings may still be listed. It returns **HOLD** when at least one finding blocks. It lists every finding it can find, not just the first. Each finding is numbered and gives:
+- what is wrong, with the file and line or the commit;
+- the impact;
+- the smallest change that fixes it;
+- whether it blocks.
+
+**After.** The requester records each finding as changed, declined with a reason, or left to the owner, and lands the report ([Land](land.md)). A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.
+
+## Completion
+
+The report is on `main` with its verdict. Every finding has a recorded outcome. The owner sees the verdict before deciding.
