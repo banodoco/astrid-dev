@@ -11,19 +11,23 @@ import subprocess
 from pathlib import Path
 
 from check_docs import ROOT
-from gap_relationships import VISION, gap_metadata, parse_gap_relationships
-from records import PLACEHOLDERS_GAP
+from gap_relationships import gap_metadata, parse_gap_relationships
+from workspace import get_workspace
+from records import PLACEHOLDERS_GAP, GAPS, VISION as VISION_PATH, GAP_ID, PROJECT_ID, GOAL_ID
+
+VISION = get_workspace().paths["vision"]
 from otto.git import git_result, git_show
 from otto.markdown import (field_match, is_placeholder, matching_sections, read_text,
                            section_by_heading as record_section, section_after_match)
 
-GAP_PATH = re.compile(r"^(?:visions|vision)/gaps/([A-Z]{1,3}-\d{3})-[a-z0-9-]+\.md$")
+# Historical visions/gaps remains a recognized base path, never a current root.
+GAP_PATH = re.compile(rf"^(?:{re.escape(GAPS)}|visions/gaps|vision/gaps)/({GAP_ID})-[a-z0-9-]+\.md$")
 SECTION = re.compile(
-    r"^#{2,3}\s+Gap boundary assessment\s*[—:-]\s*([A-Z]{1,3}-\d{3})\s*$",
+    rf"^#{{2,3}}\s+Gap boundary assessment\s*[—:-]\s*({GAP_ID})\s*$",
     re.I | re.M,
 )
 LINK = re.compile(r"https?://[^\s)]+|(?<![\da-f])[0-9a-f]{40}(?![\da-f])", re.I)
-ALTERNATIVE = re.compile(r"\b(?:[A-Z]{1,3}-\d{3}|Plan\s+\d{2}|project|none)\b", re.I)
+ALTERNATIVE = re.compile(rf"\b(?:{GAP_ID}|Plan\s+{PROJECT_ID}|project|none)\b", re.I)
 
 
 def section(text: str, title: str) -> str:
@@ -111,7 +115,7 @@ def affected_gaps(base: str, root: Path) -> set[str]:
     requires one boundary review per affected ID.
     """
     git(root, "cat-file", "-e", f"{base}^{{commit}}")
-    listing = git(root, "ls-tree", "-r", "--name-only", base, "--", "visions/gaps", "vision/gaps")
+    listing = git(root, "ls-tree", "-r", "--name-only", base, "--", *dict.fromkeys(("visions/gaps", "vision/gaps", GAPS)))
     old_paths: dict[str, str] = {}
     for path in listing.stdout.splitlines():
         match = GAP_PATH.fullmatch(path)
@@ -122,7 +126,7 @@ def affected_gaps(base: str, root: Path) -> set[str]:
             old_paths[gap_id] = path
 
     new_paths: dict[str, str] = {}
-    for file in sorted((root / "vision/gaps").glob("*.md")):
+    for file in sorted((root / GAPS).glob("*.md")):
         path = file.relative_to(root).as_posix()
         match = GAP_PATH.fullmatch(path)
         if match:
@@ -140,7 +144,7 @@ def affected_gaps(base: str, root: Path) -> set[str]:
         if Path(old_path).name != Path(new_path).name:
             required.add(gap_id)
             continue
-        if needs_boundary_review(before_file(root, base, old_path), after_file(root, new_path), root / "vision"):
+        if needs_boundary_review(before_file(root, base, old_path), after_file(root, new_path), root / VISION_PATH):
             required.add(gap_id)
     return required
 
@@ -177,10 +181,12 @@ def assess_boundary(
     # explicitly defend any secondary ones. When a gap still exists, compare
     # the PR prose against its source metadata rather than only checking prose.
     relationships = {}
+    # Pre-aspiration receipts used element-only references. Retain their
+    # historical shape; current goal identities come from the declaration.
+    goal_ref = rf"(?:{GOAL_ID}|(?:pillar|principle):[a-z0-9-]+)"
     for field in ("Primary connection", "Supporting connections"):
         match = field_match(
-            text, field, value_pattern=r"(None|(?:(?:pillar|principle):[a-z0-9-]+(?:/[a-z0-9-]+)?"
-              r"(?:,\s*(?:pillar|principle):[a-z0-9-]+(?:/[a-z0-9-]+)?)*))"
+            text, field, value_pattern=rf"(None|{goal_ref}(?:,\s*{goal_ref})*)"
               r"\s+[—:-]\s*(.+)", flags=re.I | re.M,
         )
         if not match or not has_real_reason(match.group(2)):

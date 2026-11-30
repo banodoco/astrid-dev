@@ -8,7 +8,10 @@ from check_project_planning import LABELS as PLANNING_LABELS
 from otto.markdown import headings, ordered_heading_error, read_text
 from project_contract import PLAN_FOLDER
 from otto.git import git_result
-from records import PROJECT_FIELDS
+from records import PROJECT_FIELDS, PROJECTS
+from workspace import get_workspace
+
+PACK_TEMPLATES = get_workspace().relative_path("pack_templates").as_posix()
 
 
 def _headings(text: str) -> list[str]:
@@ -34,9 +37,9 @@ def _first_table_header(text: str) -> list[str] | None:
 
 def template_shape(root: Path) -> dict[str, object]:
     """Read the ordered declarations from the three project templates."""
-    plan = read_text(Path(root), Path("templates/project/plan.md"))
-    inputs = read_text(Path(root), Path("templates/project/inputs.md"))
-    tasks = read_text(Path(root), Path("templates/project/tasks.md"))
+    plan = read_text(Path(root), Path(f"{PACK_TEMPLATES}/plan.md"))
+    inputs = read_text(Path(root), Path(f"{PACK_TEMPLATES}/inputs.md"))
+    tasks = read_text(Path(root), Path(f"{PACK_TEMPLATES}/tasks.md"))
     return {
         "task_header": _first_table_header(tasks),
         "plan_headings": _headings(plan),
@@ -52,14 +55,14 @@ def _ordered_error(actual: list[str], expected: list[str]) -> str | None:
 def shape_errors(folder: str, shape: dict[str, object], root: Path) -> list[str]:
     """Report template shape faults not already owned by another check."""
     root = Path(root)
-    pack = root / "plans" / folder
+    pack = root / PROJECTS / folder
     errors: list[str] = []
 
     for name, key in (("plan.md", "plan_headings"), ("inputs.md", "inputs_headings")):
         path = pack / name
         if not path.is_file():
             continue  # plan-files owns missing pack files
-        text = read_text(root, Path("plans") / folder / name)
+        text = read_text(root, Path(PROJECTS) / folder / name)
         if name == "plan.md":
             header = text.split("## ", 1)[0]
             if any(not re.search(r"^\*\*" + re.escape(field) + r":\*\*\s*.+$", header, re.M)
@@ -71,11 +74,11 @@ def shape_errors(folder: str, shape: dict[str, object], root: Path) -> list[str]
         actual = _headings(text)
         message = _ordered_error(actual, required)
         if message:
-            errors.append(f"plans/{folder}/{name}: {message}. templates/project/{name} declares the shape of a new pack.")
+            errors.append(f"{PROJECTS}/{folder}/{name}: {message}. {PACK_TEMPLATES}/{name} declares the shape of a new pack.")
 
     inputs_path = pack / "inputs.md"
     if inputs_path.is_file():
-        inputs = read_text(root, Path("plans") / folder / "inputs.md")
+        inputs = read_text(root, Path(PROJECTS) / folder / "inputs.md")
         if re.search(r"^## Planning evidence\s*$", inputs, re.M):
             expected_labels = shape["input_labels"]
             uncovered = [label for label in expected_labels if label not in PLANNING_LABELS]
@@ -89,17 +92,17 @@ def shape_errors(folder: str, shape: dict[str, object], root: Path) -> list[str]
                         message = f"label '**{label}:**' under '## Planning evidence' is out of order; move it to where the template puts it"
                     else:
                         message = f"missing label '**{label}:**' under '## Planning evidence'; add it where the template puts it"
-                    errors.append(f"plans/{folder}/inputs.md: {message}. templates/project/inputs.md declares the shape of a new pack.")
+                    errors.append(f"{PROJECTS}/{folder}/inputs.md: {message}. {PACK_TEMPLATES}/inputs.md declares the shape of a new pack.")
                     break
 
     tasks_path = pack / "tasks.md"
     if tasks_path.is_file():
-        header = _first_table_header(read_text(root, Path("plans") / folder / "tasks.md"))
+        header = _first_table_header(read_text(root, Path(PROJECTS) / folder / "tasks.md"))
         expected_header = shape["task_header"]
         if header is None:
-            errors.append(f"plans/{folder}/tasks.md: no task table; start the file's first table with the template's header row. templates/project/tasks.md declares the shape of a new pack.")
+            errors.append(f"{PROJECTS}/{folder}/tasks.md: no task table; start the file's first table with the template's header row. {PACK_TEMPLATES}/tasks.md declares the shape of a new pack.")
         elif header != expected_header:
-            errors.append(f"plans/{folder}/tasks.md: the first table's header row differs from the template's; copy it exactly. templates/project/tasks.md declares the shape of a new pack.")
+            errors.append(f"{PROJECTS}/{folder}/tasks.md: the first table's header row differs from the template's; copy it exactly. {PACK_TEMPLATES}/tasks.md declares the shape of a new pack.")
 
     return errors
 
@@ -144,10 +147,10 @@ def new_packs(base: str, root: Path) -> list[str]:
             return subprocess.run(["git", *args], cwd=root, env=env, text=True,
                                   capture_output=True, check=False)
 
-        added = run("add", "-A", "--", "plans/")
+        added = run("add", "-A", "--", PROJECTS + "/")
         if added.returncode:
             raise ValueError(f"can't snapshot project changes: {added.stderr.strip()}")
-        changed = run("diff", "--cached", "-M20%", "--name-status", "-z", base, "--", "plans/")
+        changed = run("diff", "--cached", "-M20%", "--name-status", "-z", base, "--", PROJECTS + "/")
         if changed.returncode:
             raise ValueError(f"can't compare project changes: {changed.stderr.strip()}")
 
@@ -160,12 +163,11 @@ def new_packs(base: str, root: Path) -> list[str]:
             break
         source = Path(next(fields))
         destination = Path(next(fields)) if status.startswith(("R", "C")) else source
-        if destination.parts[:1] != ("plans",) or len(destination.parts) != 3:
+        if not destination.is_relative_to(PROJECTS) or len(destination.relative_to(PROJECTS).parts) != 2:
             continue
         if destination.name == "plan.md" and status != "D":
             candidates.add(destination.parent.name)
-        if (status.startswith("R") and len(source.parts) == 3
-                and source.parts[0] == "plans" and source.name in pack_files
+        if (status.startswith("R") and source.is_relative_to(PROJECTS) and len(source.relative_to(PROJECTS).parts) == 2 and source.name in pack_files
                 and destination.name in pack_files and source.parent != destination.parent
                 and not (root / source.parent).exists()):
             prior = git_result(root, "cat-file", "-e", f"{base}:{source.parent}/plan.md")
@@ -174,9 +176,9 @@ def new_packs(base: str, root: Path) -> list[str]:
 
     new = set()
     for folder in candidates - renamed:
-        if not PLAN_FOLDER.fullmatch(folder) or not (root / "plans" / folder / "plan.md").is_file():
+        if not PLAN_FOLDER.fullmatch(folder) or not (root / PROJECTS / folder / "plan.md").is_file():
             continue
-        prior = git_result(root, "cat-file", "-e", f"{base}:plans/{folder}/plan.md")
+        prior = git_result(root, "cat-file", "-e", f"{base}:{PROJECTS}/{folder}/plan.md")
         if prior.returncode:
             new.add(folder)
     return sorted(new)

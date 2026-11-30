@@ -9,5 +9,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Generated from canonical agent Markdown; never commit these packages.
+# Generated skill entry points are never authored, including under renamed output roots.
+SKILL.md
+# Legacy/default generated directory (Git ignore syntax cannot expand otto.toml).
 .generated/
