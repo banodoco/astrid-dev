@@ -9,7 +9,7 @@
 **Prior art:**
 - An inventory of all release folders found eight hand-written dispatch notes with the same ten fields (for example [releases/15/run.md](../../releases/15/run.md) and [releases/16/run.md](../../releases/16/run.md)).
 - The existing lane concept and brief location are in [agent/roles/leader.md](../../agent/roles/leader.md) and [agent/shared/workstreams/release.md](../../agent/shared/workstreams/release.md).
-- There is no lane template in [templates/release/](../../templates/release/run.md).
+- There is no lane template in `templates/release/` (then holding only `run.md`).
 - Nothing in [scripts/checks.py](../../scripts/checks.py) reads run boards, briefs or packets.
 - Details and the eleven contradictions: [research/design.md](research/design.md).
 

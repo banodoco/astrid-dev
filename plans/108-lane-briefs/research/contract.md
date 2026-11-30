@@ -26,7 +26,7 @@ Each rung has one template, one writer and one ready-to-start check:
 
 | Rung | Template | Writer | Ready-to-start check |
 | --- | --- | --- | --- |
-| Release brief | [releases/TEMPLATE.md](../../../releases/TEMPLATE.md), with its run board from [templates/release/run.md](../../../templates/release/run.md) | The Lead (whoever starts the release) | `python3 scripts/astrid_dev.py check` passes, and the owner's go is recorded (each plan joins by a PR the owner approves) |
+| Release brief | [releases/TEMPLATE.md](../../../releases/TEMPLATE.md), with its run board from `templates/release/run.md` (retired 30 Nov 2026; the master page replaces it) | The Lead (whoever starts the release) | `python3 scripts/astrid_dev.py check` passes, and the owner's go is recorded (each plan joins by a PR the owner approves) |
 | Lane brief | [templates/release/lane.md](../../../templates/release/lane.md) | The Lead, with the owner | The L-7 `lane-briefs` check passes; State `prepared` until the go; `**Go:**` recorded and State `running` before the launch is sent |
 | Plan | [templates/project/plan.md](../../../templates/project/plan.md) and [inputs.md](../../../templates/project/inputs.md) | The plan's author | The plan and inputs checks in `astrid_dev.py check` pass, and `inputs.md` has its `Run start` line (in a lane, the pointer to the brief) |
 | Task card | A row of the execution-units table in [templates/project/tasks.md](../../../templates/project/tasks.md) | The plan's manager (in a lane, the orchestrator) | Its dependencies are merged and its card fields are complete: one bounded outcome, route, dependencies, scope and focused proof |

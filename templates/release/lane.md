@@ -8,7 +8,7 @@
 **Reviewer:** each plan's manager starts one per review, by the [review workstream](../../agent/roles/manager/review.md); name the high-judgment route for this lane's tools
 **Board:** `board: lane <lane>`, linked once opened
 
-This is the one home for how the <lane> lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
+This brief is the orchestrator's master document ([Keep your records](../../agent/shared/workstreams/records.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the <lane> lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
 
 ## Outcome
 
@@ -47,9 +47,9 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 ## Standing rulings
 
-Dated and append-only; this is the one home for this lane's rulings. Each entry gives its date and who ruled.
+This lane's decisions in force, current state only: when a ruling changes, rewrite its bullet and update who and when; delete a ruling that is done or expired. One bullet each, as `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`.
 
-- <date> (<who ruled>): <ruling>, with its reason and link.
+- **<topic>:** <ruling> (<who>, <D Mon YYYY>, <post link or id>)
 
 ## Context
 
