@@ -159,3 +159,21 @@ Each item has a fixed-check that fails today. Predicted times are for a warm com
 **Prediction:** V-a alone brings a warm composed frame from about 58 s to about 18 s. V-a with V-b and V-c bring it to about 5 s. With V-d it is about 4 s, against a floor of 2–3 s. A frame that truly needs Remotion drops from about 52 s to about 40 s with V-e's bundle cache, before the rest of that request is split.
 
 **Not proposed:** reading the CAS directly from the client, or skipping Runtime admission. V4 found both would bypass the host's authorization, digest verification and attempt custody, and the provenance of the frame cache depends on them.
+
+## The remaining render overhead against existing plans (30 November 2026)
+
+This maps each cost from the attempt-6 trace (a 17.8 s warm render) to the plan that already owns it, where one does. A cost a plan owns is handed to that plan with this evidence; Plan 112 does not fix it. The routes are N, X and S.
+
+| Cost (s) | Existing plan and task | State of that task | Home | Route |
+| --- | --- | --- | --- | --- |
+| Runtime launcher connection, 1.18 | Plan 81 US-3 (cheaper source proof); Plan 92 GS-1 (thin client and resident host) | US-3 done. Its record says the launcher connection is still 1.0–1.1 s afterwards. GS-1 queued | **General: Plan 92** | S |
+| First client pack discovery, about 1.0 | Plan 82 RA-0b (shipped-pack caches across commands, predicted about 1.0 s); Plan 92 GS-3 (own and project packs) | RA-0b open; Plan 82 paused | **General: Plan 82** | X |
+| Host claim wait 0.45, and the client polling until it sees the end 1.26 | Plan 55 LS-7 (the Runtime hand-off, so neither side polls) | First half merged on `release/14/plan-55` (Runtime #58, Agent #384), but it is **not in the Release 16 code**; Plan 55 is paused | **General: Plan 55**, a re-port to the current lines | X–S |
+| Client work with no span, about 1.2, plus 36 Runtime calls (0.37) | Plan 81 US-6 (a timeline command reads each thing once) | Deferred by the owner; partly landed | **Here first:** add spans to see what it is (N), then hand it to Plan 81 or fix it here | N, then X |
+| A Python process per stage: action 0.46, support 1.30, render 0.50 | Plan 55 LS-8 (resident sessions, a capability for packs) | Done | **Here:** run support inside the render child (X). Resident renderer work through LS-8 is its own plan later (S) | X |
+| Render service setup, 0.96 | none | — | **Here:** a span, then a fix | N, then X |
+| Audio encode, 6.5 | none | — | **Here, an owner choice:** encoder or setting | N |
+| Visualize V-a, V-b, V-d to V-f | none | — | **Here** | V-a X; V-b X–S; V-d N; V-e X then S; V-f X |
+| Visualize V-c (five discoveries in one command) | Plan 81 (once per command) | done for the render path in `c20c73da` | **Here**, if it is a missing command scope | N |
+
+Already done elsewhere, and not to be repeated here: Plan 81 US-3 (source hashing), US-4 (entry and registries once per command), RA-1b (lazy imports) and LS-8 (resident sessions).
