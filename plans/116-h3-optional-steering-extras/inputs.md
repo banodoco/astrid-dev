@@ -10,7 +10,7 @@
 
 **Approach:** keep the cards as they were and give them their own manager, branch and cut-off. Alternatives: keep one plan with two managers (rejected by the owner: a plan has one manager), or fold the extras into Plan 67's single manager and queue them behind default NKD (rejected: it serialises work that does not overlap).
 
-**Challenge:** The consequence is organisational, not architectural: the cards and their proofs do not change. The risk is a collision between the two plans on shared functions (`install_group`, `rollback_group`), which the function reservations on the H3 board already prevent; 67-U8 is the sole writer of `install_group` until its READY-PROOF.
+**Challenge:** Not needed — the cards, their sources and their proofs are Plan 67's, moved unchanged; only the manager, branch and cut-off change, so a separate simplification review would add nothing. The one risk, two plans writing the same functions (`install_group`, `rollback_group`), is prevented by the function reservations on the H3 board: 67-U8 is the sole writer of `install_group` until its READY-PROOF.
 
 **Proof and limits:** each card's own focused proof, CPU only, as in Plan 67. No live GPU proof is claimed. The cut-off is Wed 2 Dec 2026, 18:00Z (owner).
 
