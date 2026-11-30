@@ -14,7 +14,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **contributor:** a person or agent changing astrid-dev.
 
-**orchestrator:** a standing session dispatching and supervising managers. In fresh-packet dispatch it has a new ChatGPT manager session per packet started (by the owner pasting, or by itself where an owner-signed-in route exists), owns liveness and handoffs, and in a lane's packets option it proves and merges into plan branches itself, while each plan's manager runs its reviews ([run contract](run-contract.md#who-answers-for-a-run)).
+**orchestrator:** a standing session dispatching and supervising managers. In a lane's `packets` option it hands over each plan's Codex-app manager launch and owns liveness and handoffs. The manager opens the ChatGPT chats and runs the plan's reviews; whoever the brief names merges into plan branches ([run contract](run-contract.md#who-answers-for-a-run)).
 
 **release lead:** the agent leading delivery across all plans of a release; the release manager named in the release brief.
 
@@ -22,7 +22,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **advisor:** the role a blocking question goes to, named once in the lane brief's Roles (or the run's `run.yaml` outside a lane): a delegate asks its orchestrator; the orchestrator asks the Lead for release-level questions or the reviewer binding for technical judgment. A lane orchestrator advises only its own delegates.
 
-**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; in the fresh ChatGPT packet workstream it implements **one packet in one session**, submitting PRs/proof without owning the plan.
+**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; on a lane's ChatGPT route it runs the plan's chats ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)), and each chat does **one task in one session** ([do one task](../roles/manager/chatgpt-task.md)) without owning the plan.
 
 **Codex manager:** a Codex process managing its own sub-agents, hosted in a Claude session or a Codex Cloud chat; never the default.
 
@@ -44,6 +44,10 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **loop plan:** a plan whose end state is known but whose tasks come from each round's live measurement; its `tasks.md` has a few setup cards and one standing loop card, run by the [live-loop workstream](../roles/manager/live-loop.md).
 
+**sweep plan:** a plan whose items are known fixes, each with a check that fails first, run a few at a time from one `items.md` board by the [sweep workstream](../roles/manager/sweep.md); [Triage](workstreams/triage.md) builds it.
+
+**cause note:** an `idea` issue naming one deeper cause behind several issues ([Triage](workstreams/triage.md) step 4).
+
 **project pack:** `plans/<NN-name>/`: `plan.md`, `inputs.md`, `tasks.md`.
 
 **product pack:** a capability bundle in Astrid's agent repository.
@@ -52,7 +56,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **task:** one assignment in `tasks.md`; its **card** holds outcome, route, scope, dependencies and proof.
 
-**dispatch packet:** a short, bounded Markdown assignment at `releases/<N>/packets/<id>.md`, referring to one plan's canonical tasks or to release issues; at most about three human engineering days, done in one fresh ChatGPT session; not a project, issue or plan run.
+**dispatch packet** (legacy; a lane gives a chat one task instead): a short, bounded Markdown assignment at `releases/<N>/packets/<id>.md`, referring to one plan's canonical tasks or to release issues; at most about three human engineering days, done in one fresh ChatGPT session; not a project, issue or plan run.
 
 **workstream:** an outcome-driven procedure with one structural contract. A shared workstream is independently discoverable as an `astrid-dev-*` skill; a role-specific workstream is selected within its role. Neither grants authority beyond the invoking role and run.
 

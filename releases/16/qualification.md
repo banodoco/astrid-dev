@@ -82,6 +82,19 @@ Dated and append-only; the Lead answers the Qualifier's questions here.
   - **At each plan PR into `release/16/main`,** the Qualifier runs the by-id comparison of the PR's full CI against the Release 15 reference above, and checks the plan's Progress claims against the run ids they cite. It posts the result on the Lead board; the Lead merges on it.
   - **Rehearse end to end by Tuesday 1 December, 18:00Z.** Run Phase 0 ([rehearse the freeze](../../agent/shared/workstreams/release.md#rehearse-the-freeze)) on an interim aligned tuple: today's `release/16/main` heads, with the Agent and App pins aligned to Runtime `release/16/main` in scratch, and the interim manifest. Every Tier 1 row runs once, rows 3 and 4 included, so nothing runs for the first time at the freeze. The results are diagnostic. Post what failed, and what could not run and why.
   - **Build the focused-proof workflow (R16-Q-F),** by Codex workers on a `release/16/q-focused-proof` fix branch in astrid-agent, astrid-runtime and astrid-app. On a push to `task/**`, or `workflow_dispatch` with a ref, it runs only the tests named on the head commit's `Proof:` trailer (or the dispatch input) on `ubuntu-latest`, with that repository's unit-test setup. It uploads a per-test report and fails if no test ran. Each lands through the Lead as a fix PR. Then hosted Linux CI is every lane's proof venue for focused proofs.
+- 30 Nov 2026 (owner, in the Release 16 Lead's session): **the Qualifier's scope narrows to one thing, the install and update harness. When that is done, it stops.** The lanes are still landing many changes and fixes, and other qualification work would overlap them.
+  - **Build it, test it and run it on hosted CI until it works end to end:**
+    - a fresh install of the served release;
+    - a saved project;
+    - Update now to the candidate;
+    - a forced health failure that the product's own rollback recovers from, with the project intact;
+    - a re-update;
+    - every stage gated by its own receipts.
+  - **Make it general.** The served release and the candidate are inputs, never names in files (no `journey_r16_*`). Fold it into the existing `journey.yml` update leg and its driver, `journey_hosted_update.py`, rather than a parallel set. A later release re-runs the same row with new inputs.
+  - **Land it** by fix PR from a `release/16/q-<topic>` branch into astrid-agent `release/16/main`, through the Lead, with the hosted run that proves it named in the PR.
+  - **Then stop:** post one closing STATUS with what the harness proves, its last hosted run, its claims left and how to re-run it, and cancel your check-in.
+  - **Paused, not dropped, until the owner restarts qualification:** rows 1, 2, 4 (its branch stays unlanded and red on #2284) and 5, and the Tuesday rehearsal ruling above.
+  - **The by-id comparison at each plan PR returns to the Lead,** who runs it with a helper.
 
 ## When each part happens
 

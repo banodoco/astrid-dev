@@ -19,6 +19,7 @@ CS-8 joins the native features and Plan 70 CC-12. No full Plan 17 dependency (28
 | Unit | Cards | Days | Depends on | Route |
 | --- | --- | ---: | --- | --- |
 | 67-U1 Staged admission and owner dependency | CS-0 | 1–2.5 | Plan 66 RS1, CC-13a | X |
+| 67-P1 Shared provider-admission prerequisite (CS-0 slice) | CS-0 | — | None from RS1b | S |
 | 67-U2 Timed prompts and binding reports | CS-2, CS-6 | 1–1.5 | Plan 66 RS1, CC-3 | X |
 | 67-U3 ControlNet | CS-5 | 1–2 | Plan 66 RS1, CC-3 | S |
 | 67-U4 LoRA phase, or an honest refusal | CS-7 | 0.5–1 | Plan 66 RS1, CC-3 | X |
@@ -34,6 +35,8 @@ CS-8 joins the native features and Plan 70 CC-12. No full Plan 17 dependency (28
 | 67-U13 Shared and chained toolkits, worker custody | CS-9 | 1.5–2.5 | 67-U12 | S |
 | 67-U14 Combined stacking proof | CS-13 | 1.5–2.5 | 67-U13, 67-U9b; 67-U10 unless cut | S |
 | 67-R Integrated close of Plans 66, 68, 70 and 67 | R | 2–3 | all units not cut | S |
+
+**67-P1 outcome and proof** ([67-U1 source review](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7263703659); [Lead decision](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7264510649)): staged registry admission with an explicit point-owner dependency; pack-neutral host activation and projection checks; and worker custody of the exact group-installed provider, coordinated with astrid-agent#701. Use the existing registry and transaction owners; no loader, solver, wheel transport or workflow-family rewrite. Start with the P17 P1 fail-first selectors `test_install_refuses_quarantined_contribution_before_swap`, `test_install_refuses_contribution_without_owner_dependency`, and `test_staged_candidate_parse_reports_problems_without_activation`, extending `tests/core/extensions/test_registry.py` and `tests/core/pack/test_transaction.py` while retaining existing assertions. Parts 2 and 3 wait for the RS1 seam to land or proof their functions are disjoint; protected Plan 38 host and custody files require a Lead order. Each early merge requires a fresh ACCEPT.
 
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
