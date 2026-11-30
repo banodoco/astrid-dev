@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
-from urllib.request import proxy_bypass_environment
+from unittest.mock import patch
 
 ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 POD_FIELDS = ("id", "name", "state", "status", "desiredStatus", "cost", "cost_usd", "hourly_usd", "costPerHr", "cost_per_hour")
@@ -41,28 +41,40 @@ PLATFORM_CA = "/root/.ccr/ca-bundle.crt"
 PLATFORM_CA_VARS = ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS")
 
 
-def approved_provider_environment(environ=None):
+def approved_provider_environment(environ=None, approved_route=None):
+    """Resolve both locked clients' routes without creating a connection."""
     environ = os.environ if environ is None else environ
-    if any(name in environ and environ[name] != default
+    approved_route = approved_route if approved_route is not None else os.environ.get("QUALIFIER_APPROVED_ROUTE", "")
+    if approved_route != "DIRECT" and not re.fullmatch(r"http://127\.0\.0\.1:(?:[0-9]{1,5})", approved_route):
+        return False
+    if approved_route != "DIRECT" and not 1 <= int(approved_route.rsplit(":", 1)[1]) <= 65535:
+        return False
+    if environ.get("SSLKEYLOGFILE") or any(name in environ and environ[name] != default
            for name, default in PROVIDER_ENDPOINTS.items()):
         return False
     allowed = {"HTTPS_PROXY", "NO_PROXY", *PLATFORM_CA_VARS}
-    for var in TRANSPORT_OVERRIDES:
-        for name in (var, var.upper()):
-            if environ.get(name) and name not in allowed:
-                return False
-    proxy = environ.get("HTTPS_PROXY", "")
-    if proxy:
-        match = re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})", proxy)
-        if not match or not 1 <= int(match.group(1)) <= 65535:
+    for name, value in environ.items():
+        if name.lower() in TRANSPORT_OVERRIDES and name not in allowed:
+            # Even an empty alias can override an uppercase setting.
             return False
     if any(environ.get(name) and environ[name] != PLATFORM_CA for name in PLATFORM_CA_VARS):
         return False
     no_proxy = environ.get("NO_PROXY", "")
-    if no_proxy and (any(domain in no_proxy.lower() for domain in ("runpod.io", "runpod.ai", "runpod.net")) or any(
-            proxy_bypass_environment(host, {"no": no_proxy})
-            for host in ("runpod.io", "api.runpod.io", "runpod.ai", "api.runpod.ai",
-                         "runpod.net", "example-443.proxy.runpod.net"))):
+    if no_proxy and ("*" in no_proxy or any(domain in no_proxy.lower() for domain in ("runpod.io", "runpod.ai", "runpod.net"))):
+        return False
+    try:
+        import requests.utils
+        import httpx
+        from httpx._utils import URLPattern, get_environment_proxies
+        with patch.dict(os.environ, environ, clear=True):
+            patterns = sorted((URLPattern(k), v) for k, v in get_environment_proxies().items())
+            for url in ("https://api.runpod.io/graphql", "https://api.runpod.io/v2/pods", "https://api.runpod.ai/v2", "https://example-443.proxy.runpod.net"):
+                request_proxy = requests.utils.get_environ_proxies(url).get("https")
+                httpx_proxy = next((v for pattern, v in patterns if pattern.matches(httpx.URL(url))), None)
+                expected = None if approved_route == "DIRECT" else approved_route
+                if request_proxy != expected or httpx_proxy != expected:
+                    return False
+    except Exception:
         return False
     return True
 
@@ -393,7 +405,7 @@ def receipt(source, destination, key):
                     ca = transport.get("ca_variables")
                     no_proxy = transport.get("no_proxy_other_hosts")
                     if ((proxy is None or (isinstance(proxy, str) and
-                         approved_provider_environment({"HTTPS_PROXY": proxy}))) and
+                         approved_provider_environment({"HTTPS_PROXY": proxy}, proxy))) and
                         isinstance(ca, list) and all(v in PLATFORM_CA_VARS for v in ca) and
                         type(no_proxy) is bool):
                         result[name + "_transport"] = {"https_proxy": proxy, "ca_variables": ca,
@@ -481,6 +493,9 @@ def main():
     if not args.go:
         print(json.dumps({"status": "DRY_RUN", "warning": WARNING}))
         return 0
+    if os.environ.get("SSLKEYLOGFILE"):
+        print("SSLKEYLOGFILE_FORBIDDEN", file=sys.stderr)
+        return 2
     if not approved_provider_environment():
         print("UNAPPROVED_PROVIDER_ENDPOINT", file=sys.stderr)
         return 2

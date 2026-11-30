@@ -16,10 +16,10 @@ TASK_ID = '05ce5f2f02b2402e88896985077c9cc6'
 PROJECT_ID = 'c' * 32
 PROVIDER_ENV = ('runpod_api_base_url', 'runpod_endpoint_base_url', 'http_proxy', 'https_proxy',
                 'all_proxy', 'no_proxy', 'requests_ca_bundle', 'curl_ca_bundle', 'ssl_cert_file',
-                'ssl_cert_dir', 'node_extra_ca_certs')
+                'ssl_cert_dir', 'node_extra_ca_certs', 'sslkeylogfile')
 PLATFORM_CA = '/root/.ccr/ca-bundle.crt'
 PLATFORM_PROXY = 'http://127.0.0.1:3128'
-PLATFORM_TRANSPORT = dict(HTTPS_PROXY=PLATFORM_PROXY, NO_PROXY='localhost,127.0.0.1', SSL_CERT_FILE=PLATFORM_CA,
+PLATFORM_TRANSPORT = dict(QUALIFIER_APPROVED_ROUTE=PLATFORM_PROXY, HTTPS_PROXY=PLATFORM_PROXY, NO_PROXY='localhost,127.0.0.1', SSL_CERT_FILE=PLATFORM_CA,
                           REQUESTS_CA_BUNDLE=PLATFORM_CA, NODE_EXTRA_CA_CERTS=PLATFORM_CA)
 
 FAKE_AGENT_HOST = '''\
@@ -234,7 +234,7 @@ class RunpodCheckTest(unittest.TestCase):
         self.state = self.root / 'state.json'
         self.env = {name: value for name, value in os.environ.items() if name.lower() not in PROVIDER_ENV}
         self.env.update(PYTHONPATH=str(self.root), STATE=str(self.state), RUNPOD_API_KEY=SECRET,
-                        PYTHONDONTWRITEBYTECODE='1')
+                        PYTHONDONTWRITEBYTECODE='1', QUALIFIER_APPROVED_ROUTE='DIRECT')
 
     def invoke(self, *args, with_key=True):
         env = self.env.copy()
@@ -285,7 +285,6 @@ class RunpodCheckTest(unittest.TestCase):
         command = command.replace("'<absolute UTC deadline>'", "'2099-01-01T00:00:00Z'")
         command = command.replace("'<exact machine.id>'", "'pod-1'")
         command = command.replace("'<expected project id>'", f"'{expected_project}'")
-        command = command.replace('scripts/qualification/runpod_check.py', '"$HELPER_SCRIPT"')
         source_paths = [agent]
         lifecycle = agent.parent / 'runpod-lifecycle-pinned' / 'src'
         if lifecycle.is_dir():
@@ -656,6 +655,9 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
             ('HTTP_PROXY', PLATFORM_PROXY),
             ('http_proxy', PLATFORM_PROXY),
             ('https_proxy', PLATFORM_PROXY),
+            ('https_proxy', ''),
+            ('hTtPs_PrOxY', 'http://127.0.0.1:4128'),
+            ('NO_PROXY', 'localhost,*'),
             ('ALL_PROXY', PLATFORM_PROXY),
             ('all_proxy', PLATFORM_PROXY),
             ('NO_PROXY', 'api.runpod.io'),
@@ -683,6 +685,98 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
                 self.assertEqual('', result.stdout)
                 self.assertEqual('UNAPPROVED_PROVIDER_ENDPOINT\n', result.stderr)
                 self.assertEqual([], json.loads(self.state.read_text())['calls'])
+
+    def test_locked_clients_effective_routing_without_sockets(self):
+        import runpy
+        import socket
+        from unittest.mock import patch
+        import requests
+        import httpx
+        from httpx._utils import URLPattern
+        checks = runpy.run_path(str(SCRIPT))
+        url = 'https://api.runpod.io/graphql'
+        scenarios = (
+            ({'HTTPS_PROXY': PLATFORM_PROXY}, PLATFORM_PROXY, PLATFORM_PROXY, True),
+            ({}, None, None, True),
+            ({'HTTPS_PROXY': PLATFORM_PROXY, 'hTtPs_PrOxY': 'http://127.0.0.1:4128'}, 'http://127.0.0.1:4128', 'http://127.0.0.1:4128', False),
+            ({'HTTPS_PROXY': PLATFORM_PROXY, 'https_proxy': ''}, None, None, False),
+            ({'HTTPS_PROXY': PLATFORM_PROXY, 'NO_PROXY': 'localhost,*'}, PLATFORM_PROXY, None, False),
+            ({'ALL_PROXY': PLATFORM_PROXY}, PLATFORM_PROXY, PLATFORM_PROXY, False),
+        )
+        with patch.object(socket.socket, 'connect', side_effect=AssertionError('socket used')):
+            for environment, requests_expected, httpx_expected, allowed in scenarios:
+                with self.subTest(environment=environment), patch.dict(os.environ, environment, clear=True):
+                    proxies = requests.Session().merge_environment_settings(url, {}, None, None, None)['proxies']
+                    selected = proxies.get('https') or proxies.get('all')
+                    with httpx.Client(verify=False) as client:
+                        patterns = client._get_proxy_map(None, allow_env_proxies=True)
+                        selected_httpx = next((str(proxy.url).rstrip('/') if proxy else None
+                            for pattern, proxy in sorted((URLPattern(k), v) for k, v in patterns.items())
+                            if pattern.matches(httpx.URL(url))), None)
+                    self.assertEqual(requests_expected, selected)
+                    self.assertEqual(httpx_expected, selected_httpx)
+                    route = 'DIRECT' if not environment else PLATFORM_PROXY
+                    self.assertEqual(allowed, checks['approved_provider_environment'](environment, route))
+
+    def test_runbook_host_probe_rejects_overlay_and_host_keylog_and_mixed_case(self):
+        text = SCRIPT.with_name('generate_runpod.md').read_text()
+        probe = text.split("\"$ASTRID_PYTHON\" -I -c 'import contextlib, io, json, os, runpy, sys", 1)[1].split("' \\", 1)[0]
+        probe = "import contextlib, io, json, os, runpy, sys" + probe
+        runner = r'''
+import json, os, pathlib, socket, sys, types
+socket.socket.connect = lambda *a, **k: (_ for _ in ()).throw(AssertionError('socket used'))
+module = types.ModuleType('astrid.sdk.host_bootstrap')
+module.PACK_HOST_ACTOR = 'actor'
+module._host_birth_identity = lambda pid: 'birth'
+sys.modules['astrid'] = types.ModuleType('astrid')
+sys.modules['astrid.sdk'] = types.ModuleType('astrid.sdk')
+sys.modules['astrid.sdk.host_bootstrap'] = module
+state = dict(support_root='/support', runtime_instance_id='instance', endpoint='endpoint', executor_id='actor', pid=123, process_birth_id='birth')
+ready = dict(state, status='ready', ready_capabilities=['runpod.claim'])
+orig_text, orig_bytes = pathlib.Path.read_text, pathlib.Path.read_bytes
+def read_text(path, *a, **k):
+ if str(path) == '/record': return json.dumps({'env': json.loads(os.environ['TEST_OVERLAY'])})
+ if str(path) == '/support/generic-host.json': return json.dumps(state)
+ if str(path) == '/support/generic-host.ready.json': return json.dumps(ready)
+ return orig_text(path, *a, **k)
+def read_bytes(path):
+ if str(path) == '/proc/123/environ': return os.environ['TEST_HOST'].encode().replace(b'|', b'\x00')
+ return orig_bytes(path)
+pathlib.Path.read_text = read_text
+pathlib.Path.read_bytes = read_bytes
+sys.argv = ['probe', '/record', '/support', 'instance', 'endpoint']
+exec(os.environ['TEST_PROBE'])
+'''
+        cases = (({}, 'HTTPS_PROXY=' + PLATFORM_PROXY, 'PROVIDER_ENDPOINT_OK', 0),
+                 ({'SSLKEYLOGFILE': '/tmp/keylog'}, 'HTTPS_PROXY=' + PLATFORM_PROXY, 'SSLKEYLOGFILE_FORBIDDEN', 2),
+                 ({}, 'HTTPS_PROXY=' + PLATFORM_PROXY + '|SSLKEYLOGFILE=/tmp/keylog', 'SSLKEYLOGFILE_FORBIDDEN', 2),
+                 ({}, 'HTTPS_PROXY=' + PLATFORM_PROXY + '|hTtPs_PrOxY=http://127.0.0.1:4128', 'PROVIDER_ENDPOINT_FAILED', 2))
+        for overlay, host, diagnostic, code in cases:
+            with self.subTest(overlay=overlay, host=host):
+                env = dict(self.env, HELPER_SCRIPT=str(SCRIPT.resolve()), TEST_PROBE=probe,
+                           TEST_OVERLAY=json.dumps(overlay), TEST_HOST=host,
+                           QUALIFIER_APPROVED_ROUTE=PLATFORM_PROXY, HTTPS_PROXY=PLATFORM_PROXY)
+                result = subprocess.run([sys.executable, '-c', runner], env=env, cwd=self.root,
+                                        capture_output=True, text=True)
+                self.assertEqual(code, result.returncode, result.stderr)
+                self.assertEqual(diagnostic + '\n', result.stdout)
+
+    def test_keylog_and_ambiguous_routes_never_call_transport(self):
+        for overrides, diagnostic in (({'SSLKEYLOGFILE': '/tmp/forbidden'}, 'SSLKEYLOGFILE_FORBIDDEN'),
+                                      ({'QUALIFIER_APPROVED_ROUTE': PLATFORM_PROXY, 'HTTPS_PROXY': PLATFORM_PROXY, 'https_proxy': ''}, 'UNAPPROVED_PROVIDER_ENDPOINT'),
+                                      ({'QUALIFIER_APPROVED_ROUTE': PLATFORM_PROXY, 'HTTPS_PROXY': PLATFORM_PROXY, 'hTtPs_PrOxY': 'http://127.0.0.1:4128'}, 'UNAPPROVED_PROVIDER_ENDPOINT'),
+                                      ({'QUALIFIER_APPROVED_ROUTE': PLATFORM_PROXY, 'HTTPS_PROXY': PLATFORM_PROXY, 'NO_PROXY': 'localhost,*'}, 'UNAPPROVED_PROVIDER_ENDPOINT'),
+                                      ({'QUALIFIER_APPROVED_ROUTE': PLATFORM_PROXY, 'ALL_PROXY': PLATFORM_PROXY}, 'UNAPPROVED_PROVIDER_ENDPOINT'),
+                                      ({'QUALIFIER_APPROVED_ROUTE': PLATFORM_PROXY}, 'UNAPPROVED_PROVIDER_ENDPOINT')):
+            with self.subTest(overrides=overrides):
+                self.write_state()
+                self.env.update(overrides)
+                result = self.invoke('census', '--go')
+                self.assertEqual(2, result.returncode)
+                self.assertEqual(diagnostic + '\n', result.stderr)
+                self.assertEqual([], json.loads(self.state.read_text())['calls'])
+                for name in overrides: self.env.pop(name, None)
+                self.env['QUALIFIER_APPROVED_ROUTE'] = 'DIRECT'
 
     def test_live_override_rejection_uses_fixed_diagnostic_before_provider_transports(self):
         lifecycle = SCRIPT.resolve().parents[3] / 'runpod-lifecycle-pinned' / 'src'
@@ -712,7 +806,7 @@ raise SystemExit(main(['image', 'A small red lighthouse on a rocky coast at sunr
                 )
                 self.state.unlink()
 
-        for name in PROVIDER_ENV:
+        for name in (n for n in PROVIDER_ENV if n != 'sslkeylogfile'):
             variables = (name.upper(),) if name.startswith('runpod_') else (name, name.upper())
             for variable in variables:
                 value = (f'{SECRET}.invalid,.runpod.io' if variable == 'NO_PROXY'
