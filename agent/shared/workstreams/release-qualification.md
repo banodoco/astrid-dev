@@ -29,8 +29,8 @@ Every row of the plan's `checks.md` is closed by evidence and the Lead holds the
 The **Qualifier** is the manager of the release's qualification plan, a project of the `qualification` template. It reports to the release [Lead](../../roles/leader.md) and runs the plan as any [manager](../../roles/manager/whole-project.md) does, with these places:
 
 - **Start:** the Lead starts it by [start a session](start-session.md#procedure), in the launch table's Qualifier row.
-- **Board:** the plan's board ([boards](../run-contract.md#coordination-boards-and-check-ins)). Its rolling ChatGPT queue is the [rolling queue](../../roles/leader/lane-orchestrators.md#rolling-queue).
-- **Owner decisions:** the plan's `inputs.md`, under Run start, with the owner's words and dates. Its host, where it runs, is named there too.
+- **Board:** the plan's board, `board: release <N> qualification`, opened before the launch line names it ([boards](../run-contract.md#coordination-boards-and-check-ins)). Its hourly STATUS goes there, where the Lead reads it. Its rolling ChatGPT queue is the [rolling queue](../../roles/leader/lane-orchestrators.md#rolling-queue).
+- **Owner decisions:** the plan's `inputs.md`, under Run start, with the owner's words and dates. Its host (where it runs, and the workstream that sets it up) is named there and in its launch message.
 - **Progress:** `checks.md` holds each row's state and `tasks.md` the units that build the `new` rows, plus one standing task for running the checklist. Closing a unit follows [close a task](close-task.md); records follow the [run contract](../run-contract.md#coordination-boards-and-check-ins); proof follows [who proves what](../pipeline.md#who-proves-what). Who decides what is the run contract's [table](../run-contract.md#who-answers-for-a-run).
 
 The Qualifier finds, measures, records and reports. It never decides that a failure is acceptable: that is the Lead's recommendation and the owner's call.

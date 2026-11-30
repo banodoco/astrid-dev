@@ -12,7 +12,7 @@
 
 **Approach:** Reuse the seam: one board document, `checks.md`, whose headings are in the template manifest; a qualification plan's `tasks.md` holds the units that build `new` rows plus one standing task for running the checklist. The Qualifier is the plan's manager. Rejected: a standing page per release (the old form), which had no task list, no owner field and no template check.
 
-**Challenge:** Not separately reviewed — a conversion of an existing record into the template's shape, with every fact mapped to its new home; nothing was added to the bar or the rulings.
+**Challenge:** Not needed — a conversion of an existing record into the template's shape, with every fact mapped to its new home; nothing was added to the bar or the rulings.
 
 **Proof and limits:** `python3 scripts/astrid_dev.py check` accepts the pack. The Release 16 states in `checks.md` are read from the Qualifier's posts on [#2235](https://github.com/banodoco/astrid-dev/issues/2235) up to 15:36Z on 30 November 2026; the Qualifier updates them from there.
 
