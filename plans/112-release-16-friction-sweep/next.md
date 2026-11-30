@@ -94,3 +94,28 @@ The two other candidate clusters, the 64 MiB cap and the render environment, are
 2. **Resume:** land I17b attempt 2 now, after the Plan 87 trial merge, or hold it to the plan PR?
 3. **Wave 2:** start, or close Plan 112 at wave 1 and move waves 2+ to Release 17's sweep? The freeze is 3 December at 09:00 Berlin.
 4. **The pack-discovery plan:** propose it for Release 17?
+
+## Visualize on the real film (measured 30 November 2026, on `c20c73da`)
+
+Run against *Into the Minkhole*: 104 s of single media clips on one track, with no transitions and no text. Every frame meets WP4's FFmpeg frame-grab rule.
+
+| Call | Frames | Wall | Queued | Capture | Engine |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `--at 10 --mode composed`, first call | 1 | 89.2 s | 48.0 s | 30.7 s | Remotion |
+| `--at 40 --mode composed` | 1 | 51.8 s | 11.7 s | 34.8 s | Remotion |
+| `--at 10 --mode inputs` | — | 2.6 s | — | — | none (source frames) |
+| `--view contact` | 11 | 54.9 s | 12.5 s | 37.0 s | Remotion |
+| `--view filmstrip --range 20..30` | 20 | 52.0 s | 11.4 s | 34.6 s | Remotion |
+| `--view motion --range 20..24` | 9 | 51.7 s | 10.9 s | 36.1 s | Remotion |
+
+**Finding: WP4's FFmpeg frame grab never fires on a Runtime project.** The visualize registry holds managed media (`media_id: sha256:…`) with no `file` field. `plan_frame_grab` (`timeline_visualize/ffmpeg_frame_grab.py:51`) resolves the source through the FFmpeg backend's `_asset_path` (`ffmpeg/support.py:617`), which raises "has no local source file". Its `except` returns `None`, so every frame falls back to Remotion without saying why. Render does not hit this, because the host materializes inputs before the renderer runs. WP4's tests used fixture registries with local `file` paths.
+
+Capture costs about 35 s whether it draws 1 frame or 20, so the cost is Remotion's fixed startup, not drawing. Queueing adds about 11 s when warm.
+
+**Proposed item, I19: visualize grabs managed media with FFmpeg.** Route X.
+- Resolve managed media in `plan_frame_grab` the way the host's materialization does, by `media_id` from the object store.
+- Record a reason whenever a frame falls back to Remotion, instead of returning a silent `None`.
+- Fixed-check: on a Runtime project whose media are managed, `--at` in composed mode reports `ffmpeg_frame_grabs.fresh ≥ 1` and no Remotion lease; it is red on `c20c73da`. The parity check is WP4's: at least 45 dB PSNR against the rendered frame.
+- Expected result: a composed frame of this film in a few seconds instead of about 50.
+
+The wider proposal still stands: route visualize windows by the render rule (`core/rendering/routing.py`), so that layered clips and overlays are also drawn by FFmpeg. That change builds on I19.
