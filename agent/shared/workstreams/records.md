@@ -77,7 +77,7 @@ Only the owner moves a planned row or plan to another release. The Lead files fi
 Release <M> (<who>, <D Mon YYYY>[; continue <ref>]) — <state>
 ```
 
-`continue` names where the work resumes: a branch and SHA, or a PR. A proposal is not a move: write `proposed: Release <M> if …`, which doesn't start with `Release`.
+`continue` names where the work resumes: a branch and SHA, a PR, or `fresh` when the work has not started and there is nothing to resume (the Carried table shows "fresh start"). A missing `continue` means "not yet checked" and shows as `—`. A proposal is not a move: write `proposed: Release <M> if …`, which doesn't start with `Release`.
 
 **A whole plan moves.** Its line moves to the receiving page's plan list as `— (from Release <N>, <who>, <date>[; continue <ref>]) <sentence>`.
 
@@ -91,11 +91,11 @@ Release <M> (<who>, <D Mon YYYY>[; continue <ref>]) — <state>
 A finding, an idea or a sweep "Later" entry that is not a row becomes an issue labelled `release:<M>`.
 
 **To pick up**, when release M opens, which is after release N is published (State Final):
-1. Read its page's **Carried in** table. Until an entry is included, that table is its only record, and that is expected.
+1. Read its page's **Carried in** table. Until an entry is included, that table is its only record, and that is expected. Before release N is Final, the incoming Lead may prepare: read the table, propose lanes, and draft briefs and the cut line. Preparing includes nothing, cuts no `release/<M>/main` and starts no plan.
 2. For each entry, either include it, or ask the owner to move it on. Including adds the plan's line to M's Included plans as `— (rows from Release <N>: <ids>) <sentence>`, or for a whole plan `— (from Release <N>, …)`. A rows line may sit in M while N is still open, if the plan carries no other claim.
 3. Resume from its `continue` ref. Merge the new release branch into it, and re-run its focused proof before any new work.
 4. For every plan of the release, set its Accountable session (`plan.md` and `inputs.md` `Run start`) to a live session, or to `unassigned — release <M> Lead to assign`, when the plan is started. A plan naming a dead session is not yet started.
-5. A lane brief that says `continuing in <M>` must appear in release M's Lanes table.
+5. A lane brief that says `continuing in <M>` must appear in release M's Lanes table. A lane continuing into M gets its Release M brief written at M's open, from its Release N brief; until then its M Lanes row names the continuing orchestrator and links the N brief.
 
 **To hand over**, before release N goes Final, the outgoing Lead runs [step 12 of How a release runs](release.md#how-a-release-runs) on the next release's page.
 

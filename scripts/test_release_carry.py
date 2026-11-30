@@ -35,6 +35,8 @@ class GrammarTest(unittest.TestCase):
         for text in (MOVE, "[ ] Release 17 (Lead, 30 November 2026) — x", "[x] Release 17 (release manager, 1 Dec 2026) —  ",
                      "Release 17 (owner, 30 Nov 2026; continue task/68/68-U1 c5091cbf) — left: tests"):
             self.assertTrue(cell(text), text)
+        self.assertEqual(cell("Release 17 (owner, 30 Nov 2026; continue fresh) — x").group(4), "fresh")
+        self.assertEqual(rc._cont("fresh"), "fresh start")
         self.assertEqual(cell(MOVE).groups()[1:4], ("owner", "30 Nov 2026", "astrid-agent#688"))
 
     def test_rejects_bare_conditional_and_dateless(self):
@@ -129,6 +131,15 @@ class RepoTest(unittest.TestCase):
         self.page(17, [self.line("03", "03-c", "(from Release 16, owner, 28 Nov 2026; continue release/16/plan-03 4a2bad18) moved")])
         self.assertEqual(rc.errors(self.root), [])
         self.assertIn("| owner, 28 Nov 2026 | release/16/plan-03 4a2bad18 |", rc.report(self.root, 17))
+
+    def test_fresh_renders_as_fresh_start_and_missing_stays_dash(self):
+        self.fixture()
+        self.page(17, [self.line("03", "03-c", "(from Release 16, owner, 28 Nov 2026; continue fresh) moved"),
+                       self.line("04", "04-d", "(from Release 16, owner, 28 Nov 2026) moved")])
+        self.assertEqual(rc.errors(self.root), [])
+        out = rc.report(self.root, 17)
+        self.assertIn("| owner, 28 Nov 2026 | fresh start |", out)
+        self.assertIn("| owner, 28 Nov 2026 | — |", out)
 
     def test_rows_line_may_sit_in_next_release_while_source_is_open(self):
         self.fixture()
