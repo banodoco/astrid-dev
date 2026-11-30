@@ -49,6 +49,8 @@ The target is the whole command in at most 18 s. The command takes about 24 s; t
 
 The source is the triage of 154 open issues against `release/16/main` on 29 November 2026. Each wave re-runs its red checks at dispatch, because the issues predate the branch.
 
+On 30 November the owner chose to do every remaining small fix in Release 16. The board now holds them.
+
 | Wave | Theme | Items | Route |
 | --- | --- | --- | --- |
 | Verify and close | already fixed | #614, #637, #785, #905, #926, #958, #964, #966, #973, #1477, and #1503 (fixed by I6) | N |
