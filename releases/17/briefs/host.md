@@ -25,6 +25,8 @@ On the owner's go on this brief and acceptance of EX-3's re-estimate (30–43 da
 
 ## Queue
 
+First unit, R17-0: apply [the reconciliation](../evidence/reconciliation/2026-11-30-host.md) — re-base each plan and rewrite its stale cards in `tasks.md` before dispatching others.
+
 Execution units are in [Plan 13](../../../plans/13-execution-host-refactor/tasks.md), [Plan 83](../../../plans/83-execution-host-in-modules/tasks.md). Card missing units before dispatch; do not change a test or check to make it pass.
 
 Plan 13’s Release 15 slice landed: the map and characterization, growth guard, first leaf extraction and EX-3 estimate, with eight review repairs. It reduced the host from 18,888 to 18,446 lines; exact plan-head full CI was cancelled. Only a small part is done: write the remaining Release 17 rows before dispatch, refresh the map and safety net alongside the next measured move. Do not repeat the landed extraction; remaining modular decomposition is Plan 83.
