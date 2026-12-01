@@ -182,6 +182,32 @@ assert plan_gap_ids('**Vision gaps:** [CA-001](../../../design/gaps/CA-001-demo.
 records, links, _ = _collect_delivery(root)
 assert any(record.ref == RecordRef('release', '0') for record in records)
 assert any(edge.source == RecordRef('issue', '23') and edge.target == RecordRef('release', '0') for edge in links)
+# The independently declared gap root must carry real aspiration edges too.
+from gap_relationships import gap_metadata, parse_gap_aspirations
+from project_delivery import load_delivery
+source = Path(sys.argv[2])
+for relative in ('pillars/shared-endeavour.md', 'principles/open-by-design.md'):
+    write(settings.relative_path('vision') / relative,
+          (source / 'vision' / relative).read_text(encoding='utf-8'))
+gap_name = 'CA-005-parallel-contribution.md'
+gap_path = settings.relative_path('gaps') / gap_name
+gap = (source / 'vision/gaps' / gap_name).read_text(encoding='utf-8')
+gap = (gap.replace('](../pillars/', '](../vision/pillars/')
+          .replace('](../principles/', '](../vision/principles/')
+          .replace('](../../plans/', '](../../work/projects/'))
+write(gap_path, gap)
+ids = ['pillar:shared-endeavour/many-hands-one-clear-way-in',
+       'principle:open-by-design/open-decisions-and-working-knowledge']
+assert parse_gap_aspirations(gap_metadata(gap), root / settings.relative_path('vision')) == (ids, ids[0])
+records, links, _ = _collect_delivery(root)
+gap_ref = RecordRef('gap', 'CA-005')
+edges = [edge for edge in links if edge.source == gap_ref and edge.kind == 'measures']
+assert [(edge.target, edge.role) for edge in edges] == [
+    (RecordRef('goal', ids[0]), 'primary'), (RecordRef('goal', ids[1]), 'supporting')]
+assert all(edge.source_path == gap_path.as_posix() and edge.source_line == 3 for edge in edges)
+graph = load_delivery(root)
+assert all(edge in graph.relationships for edge in edges)
+assert not (root / 'vision/gaps').exists()
 catalog = next(view for view in VIEWS if view.name == 'plan-catalog')
 assert catalog.target == 'work/projects/index.md'
 assert catalog.marker.startswith('<!-- Alternate marker: ')
@@ -204,7 +230,7 @@ write('work/projects/115-new/plan.md', plan.replace('Example project', 'New proj
 write('work/projects/115-new/inputs.md', '## Planning evidence\\n')
 assert new_packs(base, root) == ['115-new']
 assert changed_projects(base, root) == {'115-new'}
-""", str(root / "partial")], cwd=checkout, env=env, text=True, capture_output=True)
+""", str(root / "partial"), str(source)], cwd=checkout, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 

@@ -74,7 +74,7 @@ def path_literals(path, source, paths):
 
 
 class Relocation:
-    """Rename every declared component, preserving shared parents and coincident declarations."""
+    """Rename every declared component, with gaps moved independently of vision."""
 
     def __init__(self, paths):
         self.old = {key: PurePosixPath(value) for key, value in paths.items()}
@@ -85,6 +85,9 @@ class Relocation:
         self.new = {key: self.move(path).as_posix() for key, path in self.old.items()}
 
     def move(self, path):
+        # Exercise the separate gaps declaration, not just renamed nesting.
+        if path.is_relative_to(self.old["gaps"]):
+            return PurePosixPath("dd4-outcomes") / path.relative_to(self.old["gaps"])
         for prefix in self.prefixes:
             if path.is_relative_to(prefix):
                 renamed = PurePosixPath(*("dd4-" + part for part in prefix.parts))
@@ -171,6 +174,8 @@ class RenamedPathsTests(unittest.TestCase):
     def test_renamed_copy(self):
         config = declaration(ROOT)
         relocation = Relocation(config["paths"])
+        self.assertFalse(PurePosixPath(relocation.new["gaps"]).is_relative_to(
+            PurePosixPath(relocation.new["vision"])))
         with tempfile.TemporaryDirectory(prefix="astrid-renamed-") as directory:
             copy = Path(directory).resolve() / "repo"
             copy.mkdir()
@@ -228,6 +233,24 @@ class RenamedPathsTests(unittest.TestCase):
             run(*dev, "sync")
             run(*dev, "skills", "build")
             run(*dev, "check")
+            # The full moved tree includes the actual reviewer gap. Verify
+            # ordered primary/supporting refs in the public projection, not
+            # merely that generated views and the graph can be constructed.
+            run(sys.executable, "-c", """
+import sys
+sys.path.insert(0, 'scripts')
+from export_public_vision import build
+from project_delivery import load_delivery
+from workspace import ROOT
+page = build(ROOT, '0' * 40)
+gap = next(item for item in page['gaps'] if item['id'] == 'CA-005')
+assert gap['aspiration'] == 'pillar:shared-endeavour/many-hands-one-clear-way-in'
+assert gap['supportingAspirations'] == ['principle:open-by-design/open-decisions-and-working-knowledge']
+assert gap['primaryAppliesTo'] == 'pillar:shared-endeavour'
+assert gap['appliesTo'] == ['pillar:shared-endeavour', 'principle:open-by-design']
+assert gap['githubUrl'].endswith('/dd4-outcomes/CA-005-parallel-contribution.md')
+load_delivery(ROOT)
+""")
             self.assertTrue(any((copy / relocation.new["skills_output"]).glob("*/SKILL.md")),
                             "skills build did not populate the relocated output")
             for old in relocation.old.values():
