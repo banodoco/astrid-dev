@@ -94,6 +94,12 @@ In the [tasks template](../../../templates/project/tasks.md), every task has a *
 - **Tests only at load-bearing moments,** per the [run contract's table](../run-contract.md#when-a-test-run-is-load-bearing).
 - **A test inventory and focused proofs.** `tasks.md` names the existing tests the plan affects (its test inventory) and, for each task, the exact test files that prove it. The manager's local baseline runs only these.
 - **Proofs run on inputs any session can rebuild.** A card's proof uses a generated fixture or a structure-only export (no media), never the owner's own project or media. When a real project surfaces a bug, record its shape: add a minimal reproduction to the fixture builder and file an issue, so the fix is proved and guarded on the fixture; a workaround made in the real project is the owner's to undo, not a card.
+- **A card its runner can decide alone.** Whoever runs a card should never have to ask what the plan could have settled. The plan does three things for each card:
+  - It checks every fact the card names (a command, flag, field, mode, file, anchor) against the source at its pinned revision. A finding from a review or sense check is evidence to check, not source to copy.
+  - It names the default for each judgment the card leaves open.
+  - It leaves to its runner what the [who-decides table](../run-contract.md#who-answers-for-a-run) gives the runner's level.
+
+  When a card still meets contradicting source, its runner corrects the card to keep its outcome and records the change, by the [flags workstream](flags.md#raising-a-flag).
 - **A card's proof is evidence, not a review.** Tests, a measurement, a render or a read-back; never "an independent review". Reviews live only in the `R` row and any agreed `RS` stop, and a per-card high-judgment review follows the [run contract's per-card rule](../run-contract.md#review-and-promotion-boundaries).
 - **A contract card lists what it makes untrue.** A card that changes a contract, a check's trigger or a message names every existing pinned test, fixture and oracle line the change invalidates, and says how each may change. A card whose proof is a `grep` or a list of pinned tests says "re-check against the code at dispatch", because an earlier card may have moved what it names.
 - **Checks a cloud worker can run.** Setup and checks use astrid-dev's [shared worker environment](../../../env/README.md), called by literal path. They must work in a session with only the task's repository attached:
