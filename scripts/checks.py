@@ -55,7 +55,7 @@ def _catalog(context):
     order_heading = re.search(r"^## Order\s*$", priority_text or "", re.M)
     first_order_line = (priority_text[:order_heading.start()].count("\n") + 2) if order_heading else 1
     for line_number, line in enumerate(order_section.splitlines(), first_order_line):
-        if line.strip() and not re.fullmatch(rf"- {PROJECT_COMPONENT}", line):
+        if line.strip() and not (line.startswith("- ") and PLAN_FOLDER.fullmatch(line[2:])):
             errors.append(f"{PROJECTS}/priority.md: invalid line {line_number} under ## Order; fix it to - <folder-id>")
     seen = set()
     for folder in order:
@@ -79,8 +79,9 @@ def _unique_project_numbers(context):
     plans = context.root / PROJECTS
     by_number = {}
     for folder in plans.iterdir():
-        if folder.is_dir() and (match := re.match(rf"^({PROJECT_ID})-", folder.name)):
-            by_number.setdefault(match.group(1), []).append(folder.name)
+        number, separator, _ = folder.name.partition("-")
+        if folder.is_dir() and separator and re.fullmatch(PROJECT_ID, number):
+            by_number.setdefault(number, []).append(folder.name)
     return [f"duplicate project number {number}: {', '.join(sorted(folders))}"
             for number, folders in sorted(by_number.items()) if len(folders) > 1]
 

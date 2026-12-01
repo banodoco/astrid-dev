@@ -9,16 +9,17 @@ from project_contract import plan_gap_ids, project_number
 from records import PLAN_CELL, PLACEHOLDERS_COMPLETION
 from otto.git import git_result, git_show
 from otto.markdown import field_match, is_placeholder, matching_sections, section_after_match
-from workspace import get_workspace
+from workspace import CheckedPattern, get_workspace
 
-SECTION = re.compile(
-    r"^#{2,3}\s+Completion assessment\s*[—:-]\s*Plan\s+("
-    + get_workspace().id_pattern("project") + r")\s*$", re.I | re.M,
+SECTION = CheckedPattern(
+    r"^#{2,3}\s+Completion assessment\s*[—:-]\s*Plan\s+(\S+)\s*$",
+    {1: get_workspace().id_pattern("project")}, re.I | re.M,
 )
-GAP_LINE = re.compile(
-    r"^Gap\s+(?P<gap>" + get_workspace().id_pattern("gap") + r"):\s*"
+GAP_LINE = CheckedPattern(
+    r"^Gap\s+(?P<gap>\S+):\s*"
     r"(?P<outcome>Closed|Partially evidenced|Unchanged|Needs recheck)"
-    r"\s*[—:-]\s*(?P<reason>.+)$", re.I | re.M,
+    r"\s*[—:-]\s*(?P<reason>.+)$",
+    {"gap": get_workspace().id_pattern("gap")}, re.I | re.M,
 )
 ROUTE_TOKEN = re.compile(r"(?<![\w/])[NXST](?![\w/])")
 EVIDENCE_REF = re.compile(r"https?://[^\s)]+|(?<![\da-f])[0-9a-f]{40}(?![\da-f])", re.I)

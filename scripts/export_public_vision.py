@@ -139,8 +139,9 @@ def build(root: Path, revision: str) -> dict:
     for gap_file in sorted((root / GAPS).glob("*.md")):
         path = gap_file.relative_to(root)
         contents = read(root, path)
-        match = re.match(rf"^# ({GAP_ID_PATTERN}) — (.+)$", contents, re.M)
-        if not match or not GAP_ID.fullmatch(gap_file.name) or GAP_ID.fullmatch(gap_file.name).group(1) != match.group(1):
+        match = re.match(r"^# (\S+) — (.+)$", contents, re.M)
+        if (not match or not re.fullmatch(GAP_ID_PATTERN, match[1], re.M)
+                or not GAP_ID.fullmatch(gap_file.name) or GAP_ID.fullmatch(gap_file.name).group(1) != match.group(1)):
             raise ValueError(f"{path}: invalid gap heading/name")
         gap_id, name = match.groups()
         if gap_id in seen:

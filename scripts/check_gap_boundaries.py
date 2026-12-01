@@ -12,7 +12,7 @@ from pathlib import Path
 
 from check_docs import ROOT
 from gap_relationships import gap_metadata, parse_gap_relationships
-from workspace import get_workspace
+from workspace import CheckedPattern, get_workspace
 from records import PLACEHOLDERS_GAP, GAPS, VISION as VISION_PATH, GAP_ID, PROJECT_ID, GOAL_ID
 
 VISION = get_workspace().paths["vision"]
@@ -21,13 +21,17 @@ from otto.markdown import (field_match, is_placeholder, matching_sections, read_
                            section_by_heading as record_section, section_after_match)
 
 # Historical visions/gaps remains a recognized base path, never a current root.
-GAP_PATH = re.compile(rf"^(?:{re.escape(GAPS)}|visions/gaps|vision/gaps)/({GAP_ID})-[a-z0-9-]+\.md$")
-SECTION = re.compile(
-    rf"^#{{2,3}}\s+Gap boundary assessment\s*[—:-]\s*({GAP_ID})\s*$",
-    re.I | re.M,
+GAP_PATH = CheckedPattern(
+    rf"^(?:{re.escape(GAPS)}|visions/gaps|vision/gaps)/([^/\s-]+-\d+)-[a-z0-9-]+\.md$",
+    {1: GAP_ID})
+SECTION = CheckedPattern(
+    r"^#{2,3}\s+Gap boundary assessment\s*[—:-]\s*(\S+)\s*$",
+    {1: GAP_ID}, re.I | re.M,
 )
 LINK = re.compile(r"https?://[^\s)]+|(?<![\da-f])[0-9a-f]{40}(?![\da-f])", re.I)
-ALTERNATIVE = re.compile(rf"\b(?:{GAP_ID}|Plan\s+{PROJECT_ID}|project|none)\b", re.I)
+ALTERNATIVE = CheckedPattern(
+    r"\b(?:project|none|(?P<gap>[A-Za-z]+-\d+)|Plan\s+(?P<project>\d+))\b",
+    {"gap": GAP_ID, "project": PROJECT_ID}, re.I)
 
 
 def section(text: str, title: str) -> str:
@@ -183,13 +187,18 @@ def assess_boundary(
     relationships = {}
     # Pre-aspiration receipts used element-only references. Retain their
     # historical shape; current goal identities come from the declaration.
-    goal_ref = rf"(?:{GOAL_ID}|(?:pillar|principle):[a-z0-9-]+)"
+    goal_ref = r"[^,\s]+"
+    legacy_ref = r"(?:pillar|principle):[a-z0-9-]+"
     for field in ("Primary connection", "Supporting connections"):
         match = field_match(
             text, field, value_pattern=rf"(None|{goal_ref}(?:,\s*{goal_ref})*)"
               r"\s+[—:-]\s*(.+)", flags=re.I | re.M,
         )
-        if not match or not has_real_reason(match.group(2)):
+        valid_refs = match and (match[1].casefold() == "none" or all(
+            re.fullmatch(GOAL_ID, ref.strip(), re.I | re.M)
+            or re.fullmatch(legacy_ref, ref.strip(), re.I | re.M)
+            for ref in match[1].split(",")))
+        if not valid_refs or not has_real_reason(match.group(2)):
             issues.append(f"{gap_id}: {field} needs explicit links and substantive justification")
             continue
         refs = [] if match.group(1) == "None" else [x.strip() for x in match.group(1).split(",")]

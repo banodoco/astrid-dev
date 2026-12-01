@@ -201,6 +201,59 @@ class MarkdownRecordTests(unittest.TestCase):
 
 
 class ReleaseBriefTests(unittest.TestCase):
+    def test_equivalent_declared_ids_preserve_title_membership_and_issue_rows(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from records import (release_brief, release_issue_block, release_branch_errors,
+                     release_fix_issue_errors, lane_brief, LANE_PLAN_FILE,
+                     LANE_TASKS_LINK, LANE_BRIEF_PATH, _go_has_refusal)
+from release_issues import render
+from pathlib import Path
+from tempfile import TemporaryDirectory
+rows = [{"number": 23, "type": "bug", "state": "open", "via": ["plan:40", "release:0"]}]
+ledger = render(rows, "2026-11-20", True, repository="fork/workspace")
+text = ("# Release 0 — Example title\n\n**Release:** 0\n**State:** Draft\n"
+        "\n## Included plans\n- [Plan 40](../plans/40-alpha/plan.md) — A result.\n"
+        "\n## Issues\n\n" + ledger + "\n")
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    brief = release_brief(text, root=root)
+    assert (brief["number"], brief["title_number"], brief["title"]) == ("0", "0", "Example title"), brief
+    assert brief["plans"] == [{"number": "40", "folder": "40-alpha", "sentence": "A result."}], brief
+    assert brief["plan_links"] == [("40", "40-alpha")]
+    assert brief["issues"] == rows
+    block = release_issue_block(text, root=root)
+    assert render(block["rows"], block["date"], block["frozen"], repository="fork/workspace") == ledger
+    for bad in (text.replace("fork/workspace", "other/workspace"),
+                text.replace("/issues/23", "/issues/24"),
+                text.replace("#23", "#0").replace("/issues/23", "/issues/0"),
+                text.replace("plan:40", "plan:4"), text.replace("release:0", "release:x")):
+        try:
+            release_issue_block(bad, root=root)
+        except ValueError as exc:
+            assert "invalid row" in str(exc), exc
+        else:
+            raise AssertionError(bad)
+    assert release_brief(text.replace("# Release 0", "# Release x"), root=root)["title_number"] is None
+    branches = ("\n## Branches\n\n| Repository | Branch | Role | Cut at | State |\n"
+                "| --- | --- | --- | --- | --- |\n"
+                "| astrid-dev | " + chr(96) + "release/0/main" + chr(96) + " | release | not yet cut | open |\n"
+                "| astrid-dev | " + chr(96) + "release/0/plan-40" + chr(96) + " | plan 40 | not yet cut | open |\n"
+                "| astrid-dev | " + chr(96) + "release/0/bug" + chr(96) + " | fix #23 | not yet cut | open |\n")
+    assert release_branch_errors(branches, "0", ["40"]) == []
+    assert release_fix_issue_errors(text + branches, "0", root=root) == []
+    assert release_branch_errors(branches.replace("fix #23", "fix #0"), "0", ["40"])
+    assert release_fix_issue_errors(text + branches.replace("fix #23", "fix #24"), "0", root=root)
+assert lane_brief("**Lane:** work\n**Releases:** 16, continuing in 17\n",
+                  "releases/16/briefs/work.md")["releases"] == [16, 17]
+assert LANE_BRIEF_PATH.fullmatch("releases/16/briefs/work.md")
+assert not LANE_BRIEF_PATH.fullmatch("releases/x/briefs/work.md")
+assert LANE_PLAN_FILE.fullmatch("plans/40-alpha/plan.md")
+assert LANE_TASKS_LINK.search("[Tasks](../../../plans/40-alpha/tasks.md)")
+assert not _go_has_refusal("Go ahead. Do not start Plan 41.", "plans/40-alpha/inputs.md")
+assert _go_has_refusal("Do not start Plan 40.", "plans/40-alpha/inputs.md")
+""")
+
     def test_release_zero_and_fork_ledger_round_trip(self):
         from records import release_issue_block
         with tempfile.TemporaryDirectory() as directory:

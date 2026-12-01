@@ -70,10 +70,15 @@ def about_labels(body: str, root: Path = ROOT) -> list[str]:
     # The executing trusted checkout owns the declaration. A partial source
     # tree supplied by the caller need not contain its own otto.toml.
     settings = get_workspace()
-    plan_id = re.compile(r"\bPlan\s+(" + settings.id_pattern("project") + r")\b", re.I | re.A)
-    gap_id = re.compile(r"\b(" + settings.id_pattern("gap") + r")\b", re.A)
     known = {"plan": _known_ids(settings, root, "project"),
              "gap": _known_ids(settings, root, "gap")}
+    # Known identities have already passed Otto's isolated path/ID checks.
+    # Match escaped complete IDs, never embed their declaration expressions.
+    def alternatives(ids):
+        return "|".join(re.escape(ident) for ident in sorted(ids, key=lambda x: (-len(x), x))) or r"(?!)"
+
+    plan_id = re.compile(r"\bPlan\s+(" + alternatives(known["plan"]) + r")\b", re.I | re.A)
+    gap_id = re.compile(r"\b(" + alternatives(known["gap"]) + r")\b", re.A)
     for section in sections:
         found = [("plan", m[1]) for m in plan_id.finditer(section)]
         found += [("gap", m[1]) for m in gap_id.finditer(section)]

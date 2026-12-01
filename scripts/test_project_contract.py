@@ -3,6 +3,28 @@ import unittest
 from project_contract import plan_gap_ids, project_number
 
 class ProjectContractTests(unittest.TestCase):
+    def test_equivalent_declared_ids_preserve_project_gap_roles_and_hrefs(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from project_contract import plan_gap_links, project_number
+text = ("**Vision gaps:** [Execution](../../vision/gaps/F-003-creative-execution.md) "
+        "(primary); [Control](../../vision/gaps/F-002-safe-user-control.md) (supporting).\n")
+assert project_number("plans/114-alpha/plan.md") == "114"
+assert plan_gap_links(text) == [
+    ("F-003", "primary", "../../vision/gaps/F-003-creative-execution.md"),
+    ("F-002", "supporting", "../../vision/gaps/F-002-safe-user-control.md")]
+for bad in (text.replace("F-003", "F-03").replace("F-002", "F-02"),
+            text.replace("../../vision/gaps/", "../../other/gaps/"),
+            text.replace("F-002", "F-003"),
+            text.replace("(primary)", "(supporting)")):
+    try:
+        plan_gap_links(bad)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(bad)
+""")
+
     def test_gap_links_and_enabler(self):
         text = ("**Vision gaps:** [Execution](../../vision/gaps/F-003-creative-execution.md) "
                 "(primary); [Control](../../vision/gaps/F-002-safe-user-control.md) (supporting).\n")

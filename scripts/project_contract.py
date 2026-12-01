@@ -5,10 +5,12 @@ import re
 from pathlib import Path
 
 from records import PROJECT_COMPONENT, PROJECTS, GAPS, GAP_ID
+from workspace import CheckedPattern
 
 PLAN_FOLDER = re.compile(PROJECT_COMPONENT)
 _GAP_LINK_ROOT = re.escape(posixpath.relpath(GAPS, PROJECTS + "/__pack__"))
-GAP_LINK = re.compile(rf"\]\({_GAP_LINK_ROOT}/({GAP_ID})-[^)]+\.md\)")
+GAP_LINK = CheckedPattern(
+    rf"\]\({_GAP_LINK_ROOT}/([^/\s)-]+-\d+)-[^)]+\.md\)", {1: GAP_ID})
 VISION_GAPS = re.compile(r"^\*\*Vision gaps:\*\*\s*(.+)$", re.M)
 VISION_ROLE = re.compile(r"^\*\*Vision role:\*\*\s*(.+)$", re.M)
 VISION_ENABLER_ROLE = re.compile(

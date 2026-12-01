@@ -85,8 +85,9 @@ def plan_folders(text: str) -> list[str]:
     relative = posixpath.relpath(settings.relative_path("projects").as_posix(),
                                 settings.relative_path("releases").as_posix())
     component = settings.id_pattern("project", component=True)
-    pattern = re.compile(rf"\({re.escape(relative)}/(?P<folder>{component})/plan\.md\)")
-    return sorted({match.group("folder") for match in pattern.finditer(body)})
+    pattern = re.compile(rf"\({re.escape(relative)}/(?P<folder>[^/)\s]+)/plan\.md\)")
+    return sorted({match["folder"] for match in pattern.finditer(body)
+                   if re.fullmatch(component, match["folder"])})
 
 
 def release_state(text: str) -> str | None:
