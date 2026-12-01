@@ -108,16 +108,16 @@ class RegisteredRuleTests(unittest.TestCase):
             guide = root / "docs/dd3-policy-guide.md"
             guide.write_text("# Guide\n\n## Present\n", encoding="utf-8")
             authored = root / "docs/dd3-policy-live.md"
-            frozen = root / "docs/handoffs/dd3-policy-frozen.md"
-            frozen.parent.mkdir(parents=True, exist_ok=True)
             authored.write_text("[file](absent.md)\n[heading](dd3-policy-guide.md#absent)\n",
                                 encoding="utf-8")
-            frozen.write_text("[file](absent.md)\n[heading](../dd3-policy-guide.md#absent)\n",
-                              encoding="utf-8")
+            for folder in ("handoffs", "ledger"):
+                frozen = root / "docs" / folder / "dd3-policy-frozen.md"
+                frozen.parent.mkdir(parents=True, exist_ok=True)
+                frozen.write_text("[file](absent.md)\n[heading](../dd3-policy-guide.md#absent)\n",
+                                  encoding="utf-8")
             # Exercise the actual generic registrations on the copy, with no
             # Dev wrapper or substituted check registry. A required source
             # disappears while its declared root remains present.
-            (root / "vision/README.md").unlink()
             result = subprocess.run([sys.executable, "-c", """
 import json
 from pathlib import Path
@@ -127,10 +127,15 @@ root = Path.cwd()
 workspace = load_workspace(root, validate_registrations=False)
 entries = {entry.id: entry for entry in workspace_registry(workspace)}
 context = Context(root)
+skills_missing = entries["skill-packages-current"].run(context)
+workspace.paths["skills_output"].mkdir(parents=True)
+skills_empty = entries["skill-packages-current"].run(context)
+(root / "vision/README.md").unlink()
 print(json.dumps({
     "links": entries["markdown-links"].run(context),
     "anchors": entries["link-anchors"].run(context),
-    "skills": entries["skill-packages-current"].run(context),
+    "skills_missing": skills_missing,
+    "skills_empty": skills_empty,
     "triggers": {key: entries[key].trigger for key in ("generated-views", "pack-shape")},
 }))
 """], cwd=root, text=True, capture_output=True)
@@ -142,9 +147,11 @@ print(json.dumps({
                 "docs/dd3-policy-live.md: link to docs/dd3-policy-guide.md#absent matches no heading in that file; "
                 "point the link at a heading that exists", actual["anchors"])
             for key in ("links", "anchors"):
-                self.assertFalse(any(line.startswith("docs/handoffs/dd3-policy-frozen.md:")
-                                     for line in actual[key]), actual[key])
-            self.assertEqual(actual["skills"], [])
+                for folder in ("handoffs", "ledger"):
+                    self.assertFalse(any(line.startswith(f"docs/{folder}/dd3-policy-frozen.md:")
+                                         for line in actual[key]), actual[key])
+            self.assertEqual(actual["skills_missing"], [])
+            self.assertTrue(actual["skills_empty"], "existing empty skill output must not pass")
             self.assertEqual(actual["triggers"], {"generated-views": "pr", "pack-shape": "pr"})
 
     def test_generated_views_is_a_pr_check(self):
