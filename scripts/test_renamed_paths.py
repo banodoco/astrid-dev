@@ -74,7 +74,7 @@ def path_literals(path, source, paths):
 
 
 class Relocation:
-    """Rename every declared component, preserving shared parents and aliases."""
+    """Rename every declared component, preserving shared parents and coincident declarations."""
 
     def __init__(self, paths):
         self.old = {key: PurePosixPath(value) for key, value in paths.items()}
@@ -230,6 +230,9 @@ class RenamedPathsTests(unittest.TestCase):
             run(*dev, "check")
             self.assertTrue(any((copy / relocation.new["skills_output"]).glob("*/SKILL.md")),
                             "skills build did not populate the relocated output")
+            for old in relocation.old.values():
+                self.assertFalse((copy / old).exists() or (copy / old).is_symlink(),
+                                 f"command recreated the original root: {old}")
             # D6: Otto check joins this test after TP-10's frozen-history policy
             # is released and pinned. Do not silently run a reduced Otto registry.
 

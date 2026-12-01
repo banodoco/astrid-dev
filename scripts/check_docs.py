@@ -33,7 +33,7 @@ def read(root: Path, path: Path) -> str:
 
 def local_links(root: Path, path: Path) -> list[str]:
     """Apply Otto's link engine with Dev's frozen-history and source policy."""
-    if path.parts[:2] == ('docs', 'ledger'):
+    if path.parts[:2] in (('docs', 'ledger'), ('docs', 'handoffs')):
         return []  # frozen entries cannot be repaired when a document they cite is retired
     try:
         return _otto_local_links(root, path)
