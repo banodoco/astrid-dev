@@ -218,11 +218,11 @@ class ProjectCatalogContractTests(unittest.TestCase):
             Records.write(root, "01-alpha", Records.plan(Status="active"))
             Records.write(root, "02-beta", Records.plan(Status="queued"))
             for name, rows, rounds in (
-                    ("01-alpha", "| RS1 Review stop after the contract | S | a | read-only | x | [ ] |\n"
+                    ("01-alpha", "| RS1 Review stop after the contract | S | a | read-only | x | [ ]; rounds used: 0 of 1 |\n"
                                  "| RS1.1 A finding row | N | a | b | c | [ ] |\n"
-                                 "| R `tests/x.py` | n | o |\n| R Final review (at most 2 rounds) | S | b | r | x | [ ] |\n",
+                                 "| R `tests/x.py` | n | o |\n| R Final review (at most 2 rounds) | S | b | r | x | [ ]; rounds used: 0 of 2 |\n",
                      "**Review rounds:** Recommend 1. Next: the owner confirms.\n"),
-                    ("02-beta", "| R Final review | S | b | r | x | [ ] |\n", "**Review rounds:** Pending\n")):
+                    ("02-beta", "| R Final review | S | b | r | x | [ ]; rounds used: 0 of 1 |\n", "**Review rounds:** Pending\n")):
                 (root / "plans" / name / "tasks.md").write_text(rows, encoding="utf-8")
                 (root / "plans" / name / "inputs.md").write_text(rounds, encoding="utf-8")
             errors = entry.run(checks.Context(root))
@@ -231,7 +231,7 @@ class ProjectCatalogContractTests(unittest.TestCase):
             self.assertIn("review row RS1 states no maximum", errors[0])
             self.assertIn("plans/01-alpha/inputs.md", errors[1])
             self.assertIn("not agreed", errors[1])
-            (root / "plans/01-alpha/tasks.md").write_text("| RS1 Review stop (at most 1 round) | S |\n| R Final (at most two rounds) | S |\n", encoding="utf-8")
+            (root / "plans/01-alpha/tasks.md").write_text("| RS1 Review stop (at most 1 round) | S | rounds used: 0 of 1 |\n| R Final (at most two rounds) | S | rounds used: 0 of 2 |\n", encoding="utf-8")
             (root / "plans/01-alpha/inputs.md").write_text("**Review rounds:** One round. Agreed by the Lead.\n", encoding="utf-8")
             self.assertEqual(entry.run(checks.Context(root)), [])
             (root / "plans/01-alpha/tasks.md").write_text(
@@ -244,6 +244,14 @@ class ProjectCatalogContractTests(unittest.TestCase):
             (root / "plans/01-alpha/tasks.md").write_text(
                 "| R Final review (at most 2 rounds) | S | b | r | rounds used: 2 of 2 |\n", encoding="utf-8")
             self.assertEqual(entry.run(checks.Context(root)), [])
+            (root / "plans/01-alpha/tasks.md").write_text(
+                "| RS1 Review stop (at most 1 round) | S | a | b | [ ] |\n"
+                "| R Final review (at most 2 rounds) | S | b | r | [x] done |\n"
+                "| R `tests/x.py` | n | o |\n| RS1.1 A finding row | N | a | b | c | [ ] |\n", encoding="utf-8")
+            errors = entry.run(checks.Context(root))
+            self.assertEqual(len(errors), 2, errors)
+            self.assertIn("review row RS1 has no 'rounds used: <k> of <n>'", errors[0])
+            self.assertIn("review row R has no 'rounds used: <k> of <n>'", errors[1])
 
     def test_active_plan_numbers_are_the_whole_folder_prefix(self):
         from test_records import ProjectRecordTests as Records
