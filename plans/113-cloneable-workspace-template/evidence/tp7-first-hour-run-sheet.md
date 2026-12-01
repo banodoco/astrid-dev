@@ -39,17 +39,23 @@ None in this run; the fixes are cards or filed issues (see Next).
 
 ## Round 2
 
-None yet; it runs after TP-7.1 and any filed fixes that are taken.
+Re-run on Otto `96115682a4030ba239ab0961b34e166781abca6c` (TP-7.1 merged; hosted CI on the draft PR banodoco/otto#33 passes on Python 3.11 and 3.13, starter job included), a fresh clean wheel and a fresh `otto new` workspace, two new fresh actors, the same sheet except that the person now has no issue tracker.
 
 | Case | Verdict | Misses | Cause |
 | --- | --- | --- | --- |
+| otto-first-hour-stand-up | pass | friction 2 (the start skill's 'agreed place' is unnamed), 3 (the new 'folder before linking' rule is circular with 'intake disposition first'), 4 (triage.md still says 'issue'), 5 (where `issue_types` live), 6, 7, 8, 9, 11 | 4 doc-gap, 5 ambiguity |
+| otto-first-hour-handoff | pass | the 'verified' status is ambiguous; the plan's 'next action' is two steps; headline wording over-reaches C1 | 3 ambiguity; the draft's own content, not the starter's |
+
+**Stand-up actor, 03:54:43 to 03:58:04 (3 min 21 s).** The three round-1 points TP-7.1 targeted are fixed as written: the actor quoted the instruction for non-pack files beside the pack ("Keep project-specific drafts, evidence and other non-pack files in the project folder beside plan.md, inputs.md and tasks.md"), for creating the folder before linking gaps, and for a Markdown intake record when there is no issue store. `otto check` stayed green. It again caught the release record's contradiction (highlight against support scope, and the 'without losing work' claim against Plan 63 moving to Release 17).
+
+**Handoff actor, 03:58:43 to 03:59:28 (45 s).** Answered the five questions with file and line for each; the orchestrator re-checked the answers against the files (C1 and C8a rows, the Next action line, the Run start line). It named the one thing it could not verify (the sources lie outside the workspace) and said so.
 
 ## Owner questions
 
 | Question | Answer |
 | --- | --- |
-| Is a first hour of about 2 minutes for a cheap agent, with the person's answers supplied, a good enough first-hour result to request the Otto 0.2.0 tag, given the starter's open friction items? | Not yet asked. |
+| Is a first hour of about 3 to 4 minutes for a cheap agent, with the person's answers supplied, a good enough first-hour result to request the Otto 0.2.0 tag, given the starter's open friction items (filed as banodoco/otto#32 and its follow-up comment)? | Not yet asked; the owner decides at the release gate (D6). |
 
 ## Next
 
-TP-7.1 (a small wording card for friction 8, 10 and 7), the remaining items as an Otto issue, a round-2 run on the changed text, then the owner's Otto 0.2.0 decision (D6). The re-estimate in plan.md: TP-8 is done; about 1.5 days remain (TP-9 about 0.5, reviews about 1), total unchanged at about 10.5.
+TP-7.1 is merged and round 2 is recorded above. The remaining items are banodoco/otto#32 and its follow-up comment; none blocks. Then Plan 113's review (R), the full proof and the Otto landing, then the owner's Otto 0.2.0 decision (D6). The re-estimate in plan.md: TP-8 is done; about 1.5 days remain (TP-9 about 0.5, reviews about 1), total unchanged at about 10.5.
