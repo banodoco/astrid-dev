@@ -9,4 +9,4 @@ Initial verdict: **HOLD** on local proposal `85f9f08dcc882d8412979e241b6113a6ae9
 | 3. **Nonblocking.** Installing the Astrid shim before the Otto release would break the dependency order. | Changed. BD-3 is Otto transport and fixtures only; BD-4 installs the consumer with its Otto pin. |
 | 4. **Nonblocking.** Initializing at first STATUS could skip messages that arrived after launch. | Changed. Capture a pre-launch watermark and confirm without resetting. BD-4 and completion cover that interval. |
 
-Fresh re-check pending; this record describes scope review only.
+Final verdict: **ACCEPT**. A fresh Astra reviewer checked only these four resolutions at `8ebdc529e5787ab6335de21f9f9848bbcf8b1080`, based on Astrid-dev `441520e30778d1fc1da570bdfa0126c2b097398f`, and confirmed all four findings were closed. This is a scope review; the implementation and live host qualification remain queued.
