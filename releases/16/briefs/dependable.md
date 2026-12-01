@@ -2,8 +2,8 @@
 
 **Lane:** dependable
 **Releases:** 16
-**State:** running; Plan 93 base landed, with Desktop evidence before and after publication, Plan 94 landed, Plan 38 Agent blocked, Plan 79 App landed and Agent PR ready, Plan 31 waits for the freeze tuple (Thu 3 Dec 2026, 08:00Z)
-**Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026.
+**State:** running; Plan 93 base landed, with Desktop evidence before and after publication, Plan 94 landed, Plan 38 Agent blocked, Plan 79 App and Agent landed, Plan 90 starts reconciliation, Plan 31 waits for the freeze tuple (Thu 3 Dec 2026, 08:00Z)
+**Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026. The owner added Plan 90 on [1 December](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069).
 **Orchestrator:** Codex app chat `Set up dependable orchestrator` on the owner's computer, route S (Sol), mailbox `dependable-orchestrator` (owner, 28 Nov 2026)
 **Reviewer:** started by each plan's manager, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
 **Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2086), this lane's one message board.
@@ -22,17 +22,18 @@ By the cut, Plans 93, 94, 38 and 79 are in `release/16/main` with their CPU and 
 | [94 Dependable environment setup and recovery](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 16 | Landed in Agent `release/16/main`; closed for Release 16 | astrid-agent `release/16/plan-94` |
 | [38 One process identity](../../../plans/38-one-process-identity/plan.md) | 16 | Runtime landed. Agent adoption is blocked at 38-06. [Cut-line checkpoint](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7296596188) Tue Dec 1 at 10:00Z | astrid-runtime and astrid-agent `release/16/plan-38` |
 | [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 16 | [App #418](https://github.com/banodoco/astrid-app/pull/418) landed. [Agent #714](https://github.com/banodoco/astrid-agent/pull/714) awaits the Lead gate. LM-6 and LM-R run on the frozen tuple | astrid-runtime, astrid-agent and astrid-app `release/16/plan-79`, cut from `release/16/main` |
+| [90 Workflow set-up exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 16 | R16-90-0 reconciliation first. Unlanded cards continue in Release 17 | Agent, Runtime and VibeComfy `release/16/plan-90` |
 | [31 Releases from astrid-dev](../../../plans/31-releases-from-astrid-dev/plan.md) | 16 | The freeze tuple: R16-31-6 on it, then R16-31-R; R16-31-G is the Lead's | astrid-dev and astrid-app `release/16/plan-31` |
 
 ## Queue
 
-Each plan's `tasks.md` is the queue, in order: [Plan 93](../../../plans/93-comfyui-desktop-and-existing-environments/tasks.md), [Plan 94](../../../plans/94-dependable-environment-setup-and-recovery/tasks.md), [Plan 38](../../../plans/38-one-process-identity/tasks.md), [Plan 79](../../../plans/79-local-media-any-size/tasks.md), [Plan 31](../../../plans/31-releases-from-astrid-dev/tasks.md) (its `Release 16 slice` only). Rows marked `blocked:` or `Release 17` are not dispatched.
+Each plan's `tasks.md` is the queue, in order: [Plan 93](../../../plans/93-comfyui-desktop-and-existing-environments/tasks.md), [Plan 94](../../../plans/94-dependable-environment-setup-and-recovery/tasks.md), [Plan 38](../../../plans/38-one-process-identity/tasks.md), [Plan 79](../../../plans/79-local-media-any-size/tasks.md), [Plan 90](../../../plans/90-workflow-setup-exact-plan/tasks.md), [Plan 31](../../../plans/31-releases-from-astrid-dev/tasks.md) (its `Release 16 slice` only). Rows marked `blocked:` or `Release 17` are not dispatched.
 
 ## How it runs
 
 **Option:** packets
 
-Per plan one Codex-app manager (`r16-p38-manager`, `r16-p79-manager`, `r16-p31-manager`) runs its [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md); the orchestrator proves and merges.
+Per plan one Codex-app manager (`r16-p38-manager`, `r16-p79-manager`, `r16-p31-manager`, `r16-p90-manager`) runs its [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md); the orchestrator proves and merges.
 
 - **Start.** As the [start-session workstream](../../../agent/shared/workstreams/start-session.md#procedure) says. Read the lane board from the first post and continue from the last STATUS. Each check starts with `git pull --ff-only` on astrid-dev `main`, and `skills install` again if `agent/` changed, so this brief and every `tasks.md` are current.
 - **Dispatch.** One chat per active plan, a fresh chat per new unit from the [chat start message](#start-messages), in its route's mode (N High, X Extra High, S Pro for authors); a unit already in a chat continues there. Two units never write the same function at once.
@@ -48,6 +49,7 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 
 | Role | Cadence, Europe/Berlin | End condition |
 | --- | --- | --- |
+| Plan 90 manager | Every 30 minutes at :05 and :35 | Plan complete or owner stops it. Continues with the plan into Release 17 |
 | Plan 38 manager | Every 30 minutes at :10 and :40 | Plan complete or owner stops it |
 | Plan 79 manager | Every 30 minutes at :15 and :45 | Plan complete or owner stops it |
 | Plan 31 manager | Every 30 minutes at :20 and :50 | Plan complete or owner stops it |
@@ -61,6 +63,7 @@ The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence.
 
 - **Orchestrator:** accountable for every plan in this lane; answers to the owner and hands each ready plan to the Release 16 Lead. It may cut and merge plan branches, dispatch, resume and replace chats and reviewers, and post on boards. Signs `dependable-orchestrator`.
 - **Managers:** open, resume and replace their plan's chats, write each unit's start message, relay to the orchestrator, run their plan's reviews. They never merge or run proof.
+- **Plan 90 manager:** `r16-p90-manager`, Codex Terra at `xhigh` (owner, 1 Dec 2026), on [Plan 90 board #2449](https://github.com/banodoco/astrid-dev/issues/2449). It opens ChatGPT author and reviewer chats in the shared Chrome lease order. [Lead routing](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297267289)
 - **Owner:** see [Owner only](#owner-only).
 
 ## Standing rulings

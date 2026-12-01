@@ -18,7 +18,7 @@
 
 **Review rounds:** Pending — recommended: RS1 after the plan and approval contract, plus two final rounds; cross-repository security work. Next: the owner confirms.
 
-**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. Release 16 (owner, 1 Dec 2026: "Get it queued ASAP … via chatgpt"; [#2086 7297204069](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069), [7297267289](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297267289)). One Codex manager; ChatGPT task chats for workers.
 
 ## Owner decisions
 

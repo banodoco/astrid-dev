@@ -22,6 +22,18 @@
 
 Every task that changes a command also updates the `astrid generate` skill section that [Plan 56 WS-6](../56-workflow-setup/tasks.md) creates (`astrid/packs/generation/docs/SKILL.md`), so the skill matches the path at each step. Every contract card: re-check against the code at dispatch. Fixtures (SAM API JSON, recorded `git ls-remote` and registry answers, a fake runner) go inline in the cards.
 
+## Release 16 run — 1 December 2026
+
+Owner, 1 Dec 2026: Plan 90 is in Release 16 and continuing. Work starts from **R16-90-0**, the reconciliation unit written as R17-0 in [the hardening reconciliation](../../releases/17/evidence/reconciliation/2026-11-30-hardening.md#plan-90): re-base Agent, Runtime and VibeComfy on `release/16/main`, map Plan 56 residuals and current readiness, specify WS-4 and selectors, card the P32/P35 joins, and keep Plan 56's D1/D6/D7/D8/D12 consent distinctions.
+
+| Order | Cards | Target |
+| --- | --- | --- |
+| 1 | R16-90-0 reconciliation | first |
+| 2 | WS-2, RS1, WS-9, WS-3, WS-17 (the core chain) | Release 16 slot, Wed 2 Dec 22:00Z |
+| 3 | WS-4, WS-12, WS-16 (waits on Plan 32 F4), TR-1 (needs Plan 35 trust), UP-1 | continue in Release 17 on the same branch |
+
+Branches: `release/16/plan-90` cut from each repository's `release/16/main`. A card lands only when complete, reviewed and clean by the Lead's by-id gate; nothing is cut short for the date.
+
 ## Proposed Release 16 reconciliation — 25 November 2026
 
 Draft pending independent review and owner scope agreement; preserve existing task progress and accepted decisions. Source: [SYN-01 original](https://github.com/banodoco/astrid-dev/blob/4259785be40565ba940ecb076ca8c9889742d7cf/releases/16/evidence/scoping/SYN-01.md).

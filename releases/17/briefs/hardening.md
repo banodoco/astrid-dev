@@ -18,7 +18,6 @@ Safe install, update and save journeys preserve lived-in state and refuse harm. 
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [90 workflow setup exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 17 | WS-2 now on this brief’s go; builds on published Release 15 Plan 56. | Plan `release/17/plan-90` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | DS-1, DS-2, DS-3 and DS-4 start together on this brief's go; DS-3/4 share one outcome fixture with one writer. DS-6 after DS-3; DS-5 after DS-1/2/3. Follow the [Save path ruling](../../17.md#rulings). | Plan `release/17/plan-63` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | Map CE-FINAL selectors now on this brief’s go; final verdict after retained Release 17 rows and the installed tuple. | Plan `release/17/plan-04` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [09 install and update confidence](../../../plans/09-install-and-update-confidence/plan.md) | 17 | IU-0/IU-1 now on this brief’s go; custody-dependent units after 38-06/38-07 merge to `release/16/main`. | Plan `release/17/plan-09` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
@@ -29,7 +28,7 @@ Safe install, update and save journeys preserve lived-in state and refuse harm. 
 
 First unit, R17-0: apply [the reconciliation](../evidence/reconciliation/2026-11-30-hardening.md) — re-base each plan and rewrite its stale cards in `tasks.md` before dispatching others.
 
-Execution units are in [Plan 90](../../../plans/90-workflow-setup-exact-plan/tasks.md), [Plan 63](../../../plans/63-dependable-saving/tasks.md), [Plan 04](../../../plans/04-concurrent-edits/tasks.md), [Plan 09](../../../plans/09-install-and-update-confidence/tasks.md), [Plan 30](../../../plans/30-update-everywhere/tasks.md), [Plan 10](../../../plans/10-pinokio-qualification/tasks.md). Card missing units before dispatch; do not change a test or check to make it pass.
+Execution units are in [Plan 63](../../../plans/63-dependable-saving/tasks.md), [Plan 04](../../../plans/04-concurrent-edits/tasks.md), [Plan 09](../../../plans/09-install-and-update-confidence/tasks.md), [Plan 30](../../../plans/30-update-everywhere/tasks.md), [Plan 10](../../../plans/10-pinokio-qualification/tasks.md). Card missing units before dispatch; do not change a test or check to make it pass.
 
 ## How it runs
 
@@ -65,7 +64,7 @@ Execution units are in [Plan 90](../../../plans/90-workflow-setup-exact-plan/tas
 ## Cut line and coordination
 
 - **Never slips:** No harm on supported install, update and save journeys.
-- **Slips first:** Plan 10’s six OS/mode witnesses beyond Linux, then Plan 90.
+- **Slips first:** Plan 10’s six OS/mode witnesses beyond Linux. (Plan 90 moved to Release 16, owner, 1 Dec 2026; its unlanded cards return here at Release 16's close.)
 - **Other lanes:** Plans 09, 30 and 10 coordinate custody work with Plan 38; Plan 63 precedes 04 on shared save semantics. Resume each carried row from its `continue` ref in the release’s Moved in table; use the hand-over workstream at cut.
 - **CI:** Follow the [Early work ruling](../../17.md#rulings); Release 16 takes shared capacity first.
 
