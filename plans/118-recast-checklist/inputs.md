@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Requested — on 1 December 2026 the owner asked for a project checklist that every recast creates first and works through, as a template the creator can add to, working alongside the Recast skill ("one is the tracking, the other is the how-to"), placed in Release 16. The owner listed the stages: sequencing; the approach per clip, with a short rubric; which source material to make, and with which image model or edit template; structure and shot metadata; editing with the timeline tools; edit sign-off; sound coherence with SAM Audio; and the final pass with the person. The owner also asked that reviews happen in the Astrid App, with a link, or as a render when the App can't be used; and that look, report and feedback be a loop repeated throughout, nudged by default unless the person asks not to. The detailed scope above is a draft that the owner has not yet accepted.
+**Scope decision:** Accepted — the owner accepted the scope on 1 December 2026, with a sense check by Astra before the run (D8). History: on 1 December 2026 the owner asked for a project checklist that every recast creates first and works through, as a template the creator can add to, working alongside the Recast skill ("one is the tracking, the other is the how-to"), placed in Release 16. The owner listed the stages: sequencing; the approach per clip, with a short rubric; which source material to make, and with which image model or edit template; structure and shot metadata; editing with the timeline tools; edit sign-off; sound coherence with SAM Audio; and the final pass with the person. The owner also asked that reviews happen in the Astrid App, with a link, or as a render when the App can't be used; and that look, report and feedback be a loop repeated throughout, nudged by default unless the person asks not to. The owner accepted the scope on 1 December 2026 ("accept all"), with D3 to D6 as recommended, subject to the sense check (D8).
 
 **Prior art:** Read on 1 December 2026 (identities below).
 
@@ -50,18 +50,24 @@ Two stages the skill has and the owner's list doesn't, the voice track and the t
 
 ## Owner decisions
 
-- **D1 Release.** Release 16, with no lane (the Lead's), not gating qualification or the freeze; it lands by Wed 2 Dec 22:00Z or moves to Release 17 on the same branch. Decided: the owner asked for Release 16 on 1 December 2026; the landing slot is a recommendation.
-- **D2 Writer of `recast-scene/`.** Plan 66 CC-6 is closed and its branch is not yet merged. Options: (a) cut `release/16/plan-118` from `release/16/main` after Plan 66 merges; (b) work on top of `release/16/plan-66` now and merge only after it. Recommend (a), with RC-1 and the rubric drafted meanwhile, and the H3 orchestrator told on board #2090.
-- **D3 `brief.md` and the checklist.** Options: (a) the checklist replaces `brief.md`, and its four per-shot steps move into the skill's Stage 6; (b) keep both, with the brief as Stage 1's output inside the checklist. Recommend (a): one document to start from.
-- **D4 Storage.** Markdown project document of kind `h3_av.recast-checklist` (recommended), or a JSON document validated by the pack (deferred).
-- **D6 Feedback loop beyond recasts.** On 1 December 2026 the owner asked that look, report and feedback be a repeated, documented collaboration loop that agents nudge for unless the person opts out. Options: (a) the loop lives in the Recast skill only; (b) also add one sentence to the timeline skill's Look and report, so every Astrid edit asks for feedback by default. Recommend (b): a one-line change to a shared skill, which the timeline pack's writers should see in the PR.
-- **D5 Default creative items** (brief, rights and consent, budget, continuity, picture match, music and SFX, delivery). Recommend including them as deletable defaults.
+- **D1 Release.** Decided 1 December 2026: Release 16, with no lane, not gating qualification or the freeze; it lands by Wed 2 Dec 22:00Z or moves to Release 17 on the same branch. The owner asked for Release 16; the landing slot is the plan's recommendation, accepted with the scope.
+- **D2 Base of `release/16/plan-118`.** Decided 1 December 2026: Plan 66 is not yet on `release/16/main`, and the owner said "you merge it in and then run please". `release/16/plan-118` is cut from `release/16/plan-66` with `release/16/main` merged in, so the run starts now; at each check-in the manager merges both forward and reports conflicts in `recast-scene/`. Plan 118 lands only after Plan 66 has landed. The H3 orchestrator is told on board #2090. (Plan 66 itself is still the H3 lane's to land: this plan does not merge it into `release/16/main`.)
+- **D3 `brief.md` and the checklist.** Decided 1 December 2026: the owner accepted the recommendation: the checklist replaces `brief.md`, and its four per-shot steps move into the skill's Stage 6.
+- **D4 Storage.** Decided 1 December 2026: the owner accepted the recommendation: a Markdown project document of kind `h3_av.recast-checklist`; a JSON document validated by the pack stays deferred.
+- **D5 Default creative items.** Decided 1 December 2026: the owner accepted the recommendation: brief, rights and consent, budget, continuity, picture match, music and SFX, and delivery are included as deletable defaults.
+- **D6 Feedback loop beyond recasts.** Decided 1 December 2026: the owner accepted the recommendation: the loop lives in the Recast skill, and one sentence in the timeline skill's Look and report asks for feedback after every Astrid edit unless the person has said not to.
+- **D7 Landing.** Decided 1 December 2026: the owner said "the release lead will merge, you just give it to them". The host hands the reviewed `release/16/plan-118` head to the Release 16 Lead; neither the host nor the manager merges it into `release/16/main`.
+- **D8 Sense check before the run.** Decided 1 December 2026: the owner asked for a sense check by Astra, with Luna helpers, before work starts ("lets get astra to sense check before we start"). It is recorded in Challenge; findings that keep the outcome go into the cards, and any that change it come back to the owner.
 
 ## Source identities
 
-- astrid-agent `release/16/main` `55636b0176a6e7493e6a04d569d6db083ad69e4f`; `release/16/plan-66` `bcd5083d7d9a707f16d478321b168c6c0bc092fe`.
-- VibeComfy `release/16/main` `aac61ea904aee9418d8d10e1efbdd827eb9c5106` (templates referenced only).
-- Integration: astrid-agent plan branch `release/16/plan-118` into `release/16/main` (D2); astrid-dev `tasks.md` progress on `main`.
+| Repository and ref | Commit |
+| --- | --- |
+| `banodoco/astrid-agent` `release/16/main` | `55636b0176a6e7493e6a04d569d6db083ad69e4f` |
+| `banodoco/astrid-agent` `release/16/plan-66` | `07d8720a7ac6f8f72bad69c46db75a722250ac2f` |
+| `banodoco/vibecomfy` `release/16/main` | `aac61ea904aee9418d8d10e1efbdd827eb9c5106` |
+
+Plan 66 CC-6 was read at `bcd5083d7d9a707f16d478321b168c6c0bc092fe`. VibeComfy templates are referenced only. Integration: `release/16/plan-118` (D2) into `release/16/main` by the Release 16 Lead (D7); astrid-dev `tasks.md` progress on `main`.
 
 ## References
 
