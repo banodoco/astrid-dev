@@ -54,7 +54,7 @@ These are the eight [original owner questions](../../../agent-tests/runs/2026-11
 | Q7 | Who finds the cause of eight empty files? Assign harness maintainer before these cases run again. | Open; R1.3 is consumer guard only. |
 | Q8 | Is the literal all-cases-pass gate replaced by no-worse-than-control/no-lost-rule? Round 8 applied that comparison under the 30 Nov "follow your lead"; recommend preserving historical comparison as evidence only, not silently adopting it as future acceptance. | Open; owner decides future gate. D10 transfers work and baseline, not an all-cases-pass waiver for future runs. |
 
-Additional escalation: group 5 setup-only review condition (above). The deferred items remain owned for disposition by Plan 113's manager/orchestrator, who must arrange any receiving implementation outside this card's scope. Cross-lane changes require their own authority. No issue creation or new task row is asserted here.
+Additional escalation: group 5 setup-only review condition (above). The deferred items remain owned for disposition by Plan 113's manager/orchestrator, who must arrange any receiving implementation outside this card's scope. Cross-lane changes require their own authority. [Dev issue #2474](https://github.com/banodoco/astrid-dev/issues/2474) receives all eight questions and the record's recommendations; Q8 has been taken to the owner and remains unanswered.
 
 ## Repair receipts and remaining integration
 
