@@ -98,7 +98,7 @@ Decide this once per run, separately from its tasks' routes. Judge it by what th
 - **Pick the lowest route that fits,** and say why in one line. If two rows fit, take the higher.
 - **An N manager needs a complete plan:** every card names its scope, its proof files and every file its acceptance text touches. Otherwise the run needs an X manager.
 - **A manager below a task's route still dispatches it,** to a worker on that task's route, and doesn't do or judge it itself. Name the sub-agent or session for each T task and each review in the plan.
-- **Record the choice** in the lane brief's How it runs (outside a lane, on the `Run start` line), and the model under `roles.manager` in `run.yaml`.
+- **Record the choice** in the lane brief's How it runs (outside a lane, on the `Run start` line), and the model under `roles.manager` in `run.yaml`. The manager's model is always Codex Luna or Terra ([manager model](../shared/run-contract.md#cheapest-model-first)).
 - **Don't swap managers mid-run:** the new one loses the run's context. Escalate hard failures to stronger workers or to you; if its questions show the route was too low, raise it for the next run or phase.
 
 The run contract defines the routes and the model each one uses; this is its copy, for the routes you assign:
