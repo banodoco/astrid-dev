@@ -622,6 +622,48 @@ class CanonicalAgentGateTests(unittest.TestCase):
             package.write_text("# Derived\n\n[bad](missing.md)\n", encoding="utf-8")
             self.assertEqual(checks._markdown_links(context), baseline)
 
+    def test_relocated_generated_skill_links_and_headings_are_not_authored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            golden._copy_tree(root)
+            output = "relocated/skills"
+            declaration = root / "otto.toml"
+            text = declaration.read_text(encoding="utf-8")
+            old = 'skills_output = ".generated/skills"'
+            self.assertIn(old, text)
+            declaration.write_text(text.replace(old, f'skills_output = "{output}"'),
+                                   encoding="utf-8")
+            guide = root / "docs/rs1-3-guide.md"
+            guide.write_text("# Guide\n\n## Present\n", encoding="utf-8")
+            generated = f"{output}/example/SKILL.md"
+            authored = "relocated/authored/example/SKILL.md"
+            broken = ("[file](missing.md)\n\n"
+                      "[heading](../../../docs/rs1-3-guide.md#missing)\n")
+            for relative in (generated, authored):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(broken, encoding="utf-8")
+
+            # The declaration is loaded once per checkout/process. Import the
+            # copied scripts, not this process's default workspace settings.
+            probe = subprocess.run(
+                [sys.executable, "-c",
+                 "import json, checks; from pathlib import Path; "
+                 "context = checks.Context(Path.cwd().parent); "
+                 "print(json.dumps([checks.SKILLS_OUTPUT.as_posix(), "
+                 "checks._markdown_links(context), checks._link_anchors(context)]))"],
+                cwd=root / "scripts", text=True, capture_output=True)
+            self.assertEqual(probe.returncode, 0, probe.stdout + probe.stderr)
+            actual_output, links, anchors = json.loads(probe.stdout)
+            self.assertEqual(actual_output, output)
+            self.assertEqual([line for line in links if line.startswith(generated + ":")], [])
+            self.assertEqual([line for line in anchors if line.startswith(generated + ":")], [])
+            self.assertIn(f"{authored}: missing link target missing.md", links)
+            self.assertIn(
+                f"{authored}: link to docs/rs1-3-guide.md#missing matches no heading in that file; "
+                "point the link at a heading that exists", anchors)
+
+
 class RetiredAgentSourcesTests(unittest.TestCase):
     def test_restored_authored_skills_or_sync_script_is_refused(self):
         from unittest.mock import patch
