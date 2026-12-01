@@ -2,6 +2,8 @@
 
 This guide covers the repository's standard-library check registry, generated views, project record, and Markdown-first agent documents. Examples are from PM-3 (`20ccde8`, `3e39d01`) and PM-6a/6b (`45ea4e0`, `cae89a9`). Start from the real implementation and tests in [`checks.py`](../scripts/checks.py), [`views.py`](../scripts/views.py), and [`records.py`](../scripts/records.py).
 
+Scripts read the workspace's structure from [`scripts/workspace.py`](../scripts/workspace.py), never from literal paths.
+
 ## Add a check
 
 A check is a `checks.Check` with a one-line id, trigger (`always` or `pr`), description, and callable accepting `checks.Context` and returning error strings. Implement the rule, then add its `Check(...)` to `checks.REGISTRY`. The smallest PM-3 registration diff added one entry, alongside the `_generated_views` rule:

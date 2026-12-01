@@ -11,6 +11,16 @@ from pathlib import Path
 import re
 import subprocess
 
+from workspace import get_workspace
+
+_SETTINGS = get_workspace()
+_AGENT = _SETTINGS.relative_path("agent").as_posix()
+_PROJECTS = _SETTINGS.relative_path("projects").as_posix()
+_RELEASES = _SETTINGS.relative_path("releases").as_posix()
+_VISION = _SETTINGS.relative_path("vision").as_posix()
+_TEMPLATE_LIBRARY = _SETTINGS.relative_path("templates").parent.as_posix()
+_PACK_TEMPLATES = _SETTINGS.relative_path("pack_templates").as_posix()
+
 SELF_PATHS = frozenset({"scripts/agent_reference_inventory.py", "scripts/test_agent_reference_inventory.py"})
 TEXT_SUFFIXES = frozenset({".md", ".py", ".sh", ".yml", ".yaml", ".json", ".toml", ".txt", ".ini"})
 OLD_REFERENCE = re.compile(
@@ -32,24 +42,24 @@ def tracked_paths(root: Path) -> list[str]:
 
 
 def scope_for(path: str) -> str:
-    if path.startswith(("docs/handoffs/", "docs/ledger/", "docs/proposals/", "releases/")) and (
+    if path.startswith(("docs/handoffs/", "docs/ledger/", "docs/proposals/", _RELEASES + "/")) and (
         path.startswith(("docs/handoffs/", "docs/ledger/", "docs/proposals/"))
         or "/evidence/" in path
     ):
         return "historical-evidence"
-    if path.startswith("plans/") and ("/evidence/" in path or "/handoffs/" in path or path.endswith("/handoff.md")):
+    if path.startswith(_PROJECTS + "/") and ("/evidence/" in path or "/handoffs/" in path or path.endswith("/handoff.md")):
         return "historical-evidence"
     if path.startswith("skills/"):
         return "current-authority"
-    if path.startswith("agent/"):
+    if path.startswith(_AGENT + "/"):
         return "staged-agent"
-    if path.startswith("plans/"):
+    if path.startswith(_PROJECTS + "/"):
         return "plan-owner-review"
-    if path.startswith("releases/"):
+    if path.startswith(_RELEASES + "/"):
         return "release-lead-review"
     if path.startswith(("scripts/test_", "scripts/fixtures/", "env/tests/")):
         return "pinned-test-or-fixture"
-    if path.startswith(("scripts/", ".github/", "env/", "templates/", "docs/", "vision/")) or path in (
+    if path.startswith(("scripts/", ".github/", "env/", _TEMPLATE_LIBRARY + "/", _PACK_TEMPLATES + "/", "docs/", _VISION + "/")) or path in (
         "README.md", "CONTRIBUTING.md", "strategy.md", "sync.sh"
     ):
         return "active-consumer"
@@ -64,27 +74,27 @@ def mapped_target(match: str, kind: str) -> str | None:
         return None  # sync.sh and the sync subcommand have different purposes
     path = match.rstrip(".,;:")
     fixed = {
-        "skills/astrid-dev/SKILL.md": "agent/start.md",
-        "skills/astrid-dev/references/domains.md": "agent/shared/domains.md",
-        "skills/shared/run-contract.md": "agent/shared/run-contract.md",
-        "skills/shared/glossary.md": "agent/shared/glossary.md",
-        "skills/shared/templates/run.yaml": "agent/shared/run-contract/run.yaml",
-        "skills/shared/templates/decisions-ledger.md": "agent/shared/run-contract/decisions-ledger.md",
-        "skills/shared/workstreams/astrid-dev-release/references/sources.md": "agent/shared/workstreams/release/sources.md",
-        "skills/roles/astrid-dev-plan": "agent/shared/workstreams/plan.md",
-        "skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud.md": "agent/shared/workstreams/codex-in-claude-cloud.md",
-        "skills/roles/astrid-dev-lead/workstreams/multi-manager-release.md": "agent/roles/leader/lane-orchestrators.md",
+        "skills/astrid-dev/SKILL.md": f"{_AGENT}/start.md",
+        "skills/astrid-dev/references/domains.md": f"{_AGENT}/shared/domains.md",
+        "skills/shared/run-contract.md": f"{_AGENT}/shared/run-contract.md",
+        "skills/shared/glossary.md": f"{_AGENT}/shared/glossary.md",
+        "skills/shared/templates/run.yaml": f"{_AGENT}/shared/run-contract/run.yaml",
+        "skills/shared/templates/decisions-ledger.md": f"{_AGENT}/shared/run-contract/decisions-ledger.md",
+        "skills/shared/workstreams/astrid-dev-release/references/sources.md": f"{_AGENT}/shared/workstreams/release/sources.md",
+        "skills/roles/astrid-dev-plan": f"{_AGENT}/shared/workstreams/plan.md",
+        "skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud.md": f"{_AGENT}/shared/workstreams/codex-in-claude-cloud.md",
+        "skills/roles/astrid-dev-lead/workstreams/multi-manager-release.md": f"{_AGENT}/roles/leader/lane-orchestrators.md",
     }
     if path in fixed:
         return fixed[path]
     role = re.fullmatch(r"skills/roles/astrid-dev-(lead|manage|orchestrate|worker)/SKILL\.md", path)
     if role:
-        return f"agent/roles/{ROLE_PATHS[role[1]]}.md"
+        return f"{_AGENT}/roles/{ROLE_PATHS[role[1]]}.md"
     role_workstream = re.fullmatch(
         r"skills/roles/astrid-dev-(lead|manage|orchestrate)/workstreams/([a-z0-9-]+\.md)", path
     )
     if role_workstream:
-        return f"agent/roles/{ROLE_PATHS[role_workstream[1]]}/{role_workstream[2]}"
+        return f"{_AGENT}/roles/{ROLE_PATHS[role_workstream[1]]}/{role_workstream[2]}"
     cloud = re.fullmatch(
         r"skills/roles/astrid-dev-orchestrate/workstreams/(codex-cloud|codex-in-claude-cloud)/([A-Za-z0-9_.-]+)",
         path,
@@ -93,16 +103,16 @@ def mapped_target(match: str, kind: str) -> str | None:
         kind, name = cloud[1], cloud[2]
         if kind == "codex-cloud":
             if name == "README.md":
-                return "agent/roles/orchestrator/codex-cloud-sessions.md"
+                return f"{_AGENT}/roles/orchestrator/codex-cloud-sessions.md"
             if name == "inbox.py":
-                return "agent/shared/run-contract/inbox.py"
-            return f"agent/roles/orchestrator/codex-cloud-sessions/{name}"
+                return f"{_AGENT}/shared/run-contract/inbox.py"
+            return f"{_AGENT}/roles/orchestrator/codex-cloud-sessions/{name}"
         if name == "README.md":
-            return "agent/shared/workstreams/codex-in-claude-cloud.md"
-        return f"agent/shared/workstreams/codex-in-claude-cloud/{name}"
+            return f"{_AGENT}/shared/workstreams/codex-in-claude-cloud.md"
+        return f"{_AGENT}/shared/workstreams/codex-in-claude-cloud/{name}"
     stream = re.fullmatch(r"skills/(?:shared/workstreams|capabilities)/astrid-dev-([a-z0-9-]+)(?:/SKILL\.md)?", path)
     if stream and stream[1] in SHARED_NAMES:
-        return f"agent/shared/workstreams/{stream[1]}.md"
+        return f"{_AGENT}/shared/workstreams/{stream[1]}.md"
     return None
 
 

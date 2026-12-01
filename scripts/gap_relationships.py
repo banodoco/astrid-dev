@@ -10,12 +10,13 @@ from pathlib import Path
 
 from otto.markdown import markdown_heading_anchors
 from vision_subject import parse_subject
+from workspace import get_workspace
 
 ENTRY = re.compile(
     r"\[([^\]\n]+)\]\((\.\./(?:pillars|principles)/[a-z0-9-]+\.md)#([^()\s]+)\)"
     r"\s+\((primary|supporting)\)"
 )
-VISION = Path(__file__).resolve().parents[1] / "vision"
+VISION = get_workspace().paths["vision"]
 
 
 def gap_metadata(text: str) -> str:
