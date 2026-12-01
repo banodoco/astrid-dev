@@ -2,7 +2,7 @@
 
 **Lane:** dependable
 **Releases:** 16
-**State:** running; Plan 93 base landed, with Desktop evidence before and after publication, Plan 94 landed, Plans 38 and 79 in flight, Plan 31 waits for the freeze tuple (Thu 3 Dec 2026, 08:00Z)
+**State:** running; Plan 93 base landed, with Desktop evidence before and after publication, Plan 94 landed, Plan 38 Agent blocked, Plan 79 App landed and Agent PR ready, Plan 31 waits for the freeze tuple (Thu 3 Dec 2026, 08:00Z)
 **Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026.
 **Orchestrator:** Codex app chat `Set up dependable orchestrator` on the owner's computer, route S (Sol), mailbox `dependable-orchestrator` (owner, 28 Nov 2026)
 **Reviewer:** started by each plan's manager, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
@@ -20,8 +20,8 @@ By the cut, Plans 93, 94, 38 and 79 are in `release/16/main` with their CPU and 
 | --- | --- | --- | --- |
 | [93 ComfyUI Desktop and existing environments](../../../plans/93-comfyui-desktop-and-existing-environments/plan.md) | 16 | Base landed in Agent `release/16/main`; Desktop worker and App evidence before the cut, Windows witnesses after publication | astrid-agent and astrid-app `release/16/plan-93` |
 | [94 Dependable environment setup and recovery](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 16 | Landed in Agent `release/16/main`; closed for Release 16 | astrid-agent `release/16/plan-94` |
-| [38 One process identity](../../../plans/38-one-process-identity/plan.md) | 16 | Now: the Runtime half landed; the Agent half (38-05 to 38-07, 38-09, then 38-11) in `tasks.md` order | astrid-runtime and astrid-agent `release/16/plan-38` |
-| [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 16 | Now: the rows `tasks.md` leaves open, LM-6 and LM-R last | astrid-runtime, astrid-agent and astrid-app `release/16/plan-79`, cut from `release/16/main` |
+| [38 One process identity](../../../plans/38-one-process-identity/plan.md) | 16 | Runtime landed. Agent adoption is blocked at 38-06. [Cut-line checkpoint](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7296596188) Tue Dec 1 at 10:00Z | astrid-runtime and astrid-agent `release/16/plan-38` |
+| [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 16 | [App #418](https://github.com/banodoco/astrid-app/pull/418) landed. [Agent #714](https://github.com/banodoco/astrid-agent/pull/714) awaits the Lead gate. LM-6 and LM-R run on the frozen tuple | astrid-runtime, astrid-agent and astrid-app `release/16/plan-79`, cut from `release/16/main` |
 | [31 Releases from astrid-dev](../../../plans/31-releases-from-astrid-dev/plan.md) | 16 | The freeze tuple: R16-31-6 on it, then R16-31-R; R16-31-G is the Lead's | astrid-dev and astrid-app `release/16/plan-31` |
 
 ## Queue
