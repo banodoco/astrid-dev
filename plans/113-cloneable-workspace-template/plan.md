@@ -10,7 +10,7 @@
 
 **Estimate:** About 10.5 engineering days (9–13), to be re-estimated after the first-hour handoff (TP-7): the first working slice (TP-1 to TP-7), about 6.5; the agent-test runner in Otto, about 1.5; the registry policy seam (TP-10), about 1; final acceptance, about 0.5; reviews, about 1. The owner's time for the Marketing stand-up is budgeted separately. Re-estimated after the first-hour handoff (TP-7, 1 December 2026, [run sheet](evidence/tp7-first-hour-run-sheet.md)): TP-8 is done; the total stayed about 10.5. As of the Otto code landing, both reviews are closed; TP-9 (about 0.5 day, plus owner time) remains.
 
-**Waiting on:** The owner's Otto release and tag decision; TP-9 then waits for the owner's go to resume [Plan 96](../96-astrid-marketing-organisation/plan.md). All other tasks and both review rounds are complete; the Otto code landed in [PR #33](https://github.com/banodoco/otto/pull/33), without a tag or release.
+**Waiting on:** The owner's go for TP-9, the Marketing stand-up in [Plan 96](../96-astrid-marketing-organisation/plan.md). All other tasks and both review rounds are complete; Otto code landed in [PR #33](https://github.com/banodoco/otto/pull/33), and [v0.2.0](https://github.com/banodoco/otto/tree/v0.2.0) is tagged after the version bump in [PR #34](https://github.com/banodoco/otto/pull/34).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
