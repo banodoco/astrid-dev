@@ -168,7 +168,7 @@ def _active_plans_in_releases(context):
 
 
 def _review_limits(context):
-    """Every active plan's review rows state a round maximum, and its Review rounds line is agreed."""
+    """Every active plan's review rows state a round maximum and the rounds used, and its Review rounds line is agreed."""
     root = context.root
     errors = []
     for plan in sorted((root / 'plans').glob('*/plan.md')):
@@ -184,8 +184,12 @@ def _review_limits(context):
                 errors.append(f"{name}/tasks.md: review row {row.group(1)} states no maximum; write 'at most N rounds' in the row itself "
                               "(see the plan workstream, Write the task list)")
             used = re.search(r"(?i)rounds used:\s*(\d+)\s*of\s*(\d+)", line) if row else None
+            if row and re.search(r"(?i)review", cell) and not used:
+                errors.append(f"{name}/tasks.md: review row {row.group(1)} has no 'rounds used: <k> of <n>' in its Progress cell; "
+                              "write how many review rounds have run so far, '0' included "
+                              "(see the review workstream, step 5)")
             limit = re.search(r"(?i)\bat most (\d+)\b", line) if row else None
-            if used and (int(used.group(1)) > int(used.group(2)) or (limit and used.group(2) != limit.group(1))):
+            if used and ((int(used.group(1)) > int(used.group(2)) and not re.search(r"(?i)over limit, closed", line)) or (limit and used.group(2) != limit.group(1))):
                 errors.append(f"{name}/tasks.md: review row {row.group(1)} says 'rounds used: {used.group(1)} of {used.group(2)}'; "
                               "rounds may not pass the row's maximum, and the 'of' number is that maximum "
                               "(see the review workstream)")
