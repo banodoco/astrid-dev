@@ -6,16 +6,17 @@
 **Go:** given on 30 November 2026 by the owner in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo): "You're basically acting as the orchestrator… and then you're going to share me the two messages we should send… to spin them up". Later the same day the owner asked for a separate orchestrator session: "can you share the instructions for the orchestrator as well, who's going to be orchestrating both of these?" Covers Plans 113 and 114 to their completion, within Owner only below.
 **Orchestrator:** route S, Claude, sign-off `workspaces-orchestrator`; a fresh session launched from [Launch](#launch), which records its session ID here in its first progress PR. The planning session `session_011EzfW1Lc24EARJQsmbgNfo` wrote this brief and opened the boards.
 **Reviewer:** each plan's manager starts one per review by the [review workstream](../../../agent/roles/manager/review.md): a fresh ChatGPT chat in Pro mode
-**Board:** [`board: lane workspaces`](https://github.com/banodoco/astrid-dev/issues/2357), the orchestrator's board, opened on 30 November. Each manager has its own: [`board: lane workspaces plan 113`](https://github.com/banodoco/astrid-dev/issues/2359) and [`board: lane workspaces plan 114`](https://github.com/banodoco/astrid-dev/issues/2360).
+**Board:** [`board: lane workspaces`](https://github.com/banodoco/astrid-dev/issues/2357), the orchestrator's board, opened on 30 November. Each manager has its own: [`board: lane workspaces plan 113`](https://github.com/banodoco/astrid-dev/issues/2359), [`board: lane workspaces plan 114`](https://github.com/banodoco/astrid-dev/issues/2360) and [`board: lane workspaces plan 117`](https://github.com/banodoco/astrid-dev/issues/2498).
 
 This is the one home for how the workspaces lane runs. **Precedence:** for this lane, this brief wins over the orchestrator skill wherever they differ. The [run contract](../../../agent/shared/run-contract.md)'s safety, proof and permission rules win over this brief. Branches, merges and pull requests follow [the pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests), except where the Merges line below says otherwise.
 
 ## Outcome
 
-Two plans, one orchestrator, a Codex manager each.
+Three plans, one orchestrator, a Codex manager each.
 
 - **[Plan 113](../../../plans/113-cloneable-workspace-template/plan.md)** ships an Otto release in which `otto new` starts a workspace that a person and an agent can use within an hour. It carries a compact `otto.toml`, the stand-up interview, issues as intake and communication, the task contract, and the agent-test runner. It ends with the owner standing up Astrid Marketing on it.
 - **[Plan 114](../../../plans/114-dev-declares-its-structure-once/plan.md)** makes astrid-dev read its structure from `otto.toml` through one module. It renames `plans/` to `projects/` and adopts Otto's issue vocabulary, task reader and runner.
+- **[Plan 117](../../../plans/117-workflow-cli/plan.md)** adds a generic transition registry to Otto (validate through guards, act through idempotent effects, `--dry-run`, a receipt) and has astrid-dev declare its plan, task, review and move checkpoints on it, so a manager or worker can start a project or claim a task in the documented format with one command. Added by the owner on 1 December 2026.
 
 ## Plans and order
 
@@ -23,10 +24,11 @@ Two plans, one orchestrator, a Codex manager each.
 | --- | --- | --- | --- |
 | [113 Cloneable workspace template](../../../plans/113-cloneable-workspace-template/plan.md) | 17 | Now: TP-1, then TP-4 and TP-5 in parallel | banodoco/otto: plan branch `project/113-cloneable-workspace-template` cut from `main`, one task branch per card from it, merged into it by the manager; the plan branch lands on Otto `main` by PR, at TP-7 (for the owner's tag) and at the end |
 | [114 Dev declares its structure once](../../../plans/114-dev-declares-its-structure-once/plan.md) | 17 | Now: DD-1; DD-6 to DD-8 when Plan 113's TP-4, TP-5 and TP-8 are in an Otto release | banodoco/astrid-dev: `project/114-dev-declares-its-structure-once` cut from `main`, task branches `task/114/DD-1` and so on from it, landing by PR to `main` |
+| [117 Workflow transitions](../../../plans/117-workflow-cli/plan.md) | 17 | Now: WF-1, then WF-2; the astrid-dev cards (WF-3 to WF-6) after RS1, the Otto release and Plan 114 landing on `main` | banodoco/otto: plan branch `project/117-workflow-cli` cut from `main`, task branches from it, merged into it by the manager, landing on Otto `main` by PR; banodoco/astrid-dev: `release/17/plan-117` as Release 17's record names it, task branches `task/117/WF-n`, a PR into `release/17/main` that the Release 17 Lead merges |
 
 ## Queue
 
-Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-workspace-template/tasks.md) and [Plan 114](../../../plans/114-dev-declares-its-structure-once/tasks.md).
+Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-workspace-template/tasks.md) [Plan 114](../../../plans/114-dev-declares-its-structure-once/tasks.md) and [Plan 117](../../../plans/117-workflow-cli/tasks.md).
 
 ## How it runs
 
@@ -53,7 +55,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
   - **Landing:** the orchestrator lands a ready plan by PR after its full proof. Otto's plan branch goes to Otto `main` at TP-7, so the owner can tag, and again at the end. Plan 114's project branch goes to astrid-dev `main` after RS1, R and full CI, with the owner's go (Owner only).
   - **Progress PRs:** `tasks.md`-only progress PRs merge to `main` on a passing check.
   - **Release 17's record** pins the Otto tag and the astrid-dev commit this lane ships.
-- **Check-ins.** Every 30 minutes (owner, 30 November): the orchestrator and both managers each set a 30-minute check-in, because a ready plan waits for the orchestrator's full proof, and a manager's next card waits for its own merge. The signed STATUS stays one an hour. Each manager posts a signed STATUS on its own board, ending `Signed: r17-p<PP>-manager`, and reads that board by cursor. The orchestrator reads the lane board and both manager boards by cursor, writes to each manager on that manager's board, acts, and posts one STATUS on the lane board, of 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts). Each check starts by pulling astrid-dev `main`, so this brief and both `tasks.md` files are current.
+- **Check-ins.** Every 30 minutes (owner, 30 November): the orchestrator and all three managers each set a 30-minute check-in, because a ready plan waits for the orchestrator's full proof, and a manager's next card waits for its own merge. The signed STATUS stays one an hour. Each manager posts a signed STATUS on its own board, ending `Signed: r17-p<PP>-manager`, and reads that board by cursor. The orchestrator reads the lane board and both manager boards by cursor, writes to each manager on that manager's board, acts, and posts one STATUS on the lane board, of 10 lines or fewer: units merged, in flight, blocked with cause, next, `acted on:`, `cursor:` and the [`flags:` line](../../../agent/shared/workstreams/flags.md#counts). Each check starts by pulling astrid-dev `main`, so this brief and both `tasks.md` files are current.
 
 ## Roles
 
@@ -64,7 +66,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
   - hand over, resume and replace managers;
   - post on boards;
   - file friction as `meta` issues.
-- **Managers:** a Codex-app manager per plan on the owner's computer, `r17-p113-manager` (board [#2359](https://github.com/banodoco/astrid-dev/issues/2359)) and `r17-p114-manager` (board [#2360](https://github.com/banodoco/astrid-dev/issues/2360)). Each opens, resumes and replaces its plan's ChatGPT chats, writes each task's start message, posts its STATUS on its own board and replies to the orchestrator on the lane board, merges each task into its plan branch, runs its plan's reviews and reports the plan ready. Managers merge no plan into `main`.
+- **Managers:** a Codex-app manager per plan on the owner's computer, `r17-p113-manager` (board [#2359](https://github.com/banodoco/astrid-dev/issues/2359)) `r17-p114-manager` (board [#2360](https://github.com/banodoco/astrid-dev/issues/2360)) and `r17-p117-manager` (board [#2498](https://github.com/banodoco/astrid-dev/issues/2498); Codex Terra at High effort, the owner's choice). Each opens, resumes and replaces its plan's ChatGPT chats, writes each task's start message, posts its STATUS on its own board and replies to the orchestrator on the lane board, merges each task into its plan branch, runs its plan's reviews and reports the plan ready. Managers merge no plan into `main`.
 - **Reviewer:** started by each plan's manager, one per review ([review workstream](../../../agent/roles/manager/review.md)).
 - **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run): managers ask the orchestrator; the orchestrator asks the owner.
 - **Owner:** see [Owner only](#owner-only).
@@ -76,7 +78,8 @@ Dated and append-only; this is the one home for this lane's rulings.
 - 30 Nov 2026 (owner, in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo)):
   - Plans 113 and 114 run as separate projects, "driven by the same orchestrator, but have their own manager", each manager a Codex manager on ChatGPT.
   - The lane sits in Release 17 and ships "as soon as it's ready".
-  - Check-ins run every 30 minutes, for the orchestrator and both managers; the STATUS stays hourly.
+  - Check-ins run every 30 minutes, for the orchestrator and all three managers; the STATUS stays hourly.
+  - 1 Dec 2026 (owner): Plan 117 joins the lane under its own Codex manager, `r17-p117-manager`, Terra at High effort, "driven to completion" by this orchestrator. Its Otto work lands on Otto `main` like Plan 113's; its astrid-dev work follows Release 17's record (`release/17/plan-117`, the Lead merges into `release/17/main`).
   - The owner accepted the planner's recommendations on the open decisions: Plan 114's D2 and Plan 113's D6 and D9.
 
 ## Context
@@ -101,7 +104,7 @@ Dated and append-only; this is the one home for this lane's rulings.
 
 ## Owner only
 
-- The Otto release tag (Plan 113's D6), after TP-7 passes.
+- The Otto release tag (Plan 113's D6), after TP-7 passes, and the later Otto tag that carries Plan 117's engine (WF-1 and WF-2).
 - Resuming [Plan 96](../../../plans/96-astrid-marketing-organisation/plan.md) for TP-9 (Plan 113's D9).
 - The window for the `plans/` to `projects/` rename (Plan 114's D2).
 - Merging Plan 114's project branch into astrid-dev `main`.
@@ -117,6 +120,10 @@ You are r17-p113-manager, the ChatGPT manager for Plan 113 in the workspaces lan
 
 ```text
 You are r17-p114-manager, the ChatGPT manager for Plan 114 in the workspaces lane; sign comments r17-p114-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/17/briefs/workspaces.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session session_011EzfW1Lc24EARJQsmbgNfo, signing workspaces-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/2360; your orchestrator's board: https://github.com/banodoco/astrid-dev/issues/2357. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. First: create your hourly automation, read the board, and post one STATUS.
+```
+
+```text
+You are r17-p117-manager, the ChatGPT manager for Plan 117 in the workspaces lane; sign comments r17-p117-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/17/briefs/workspaces.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session session_011EzfW1Lc24EARJQsmbgNfo, signing workspaces-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/2498; your orchestrator's board: https://github.com/banodoco/astrid-dev/issues/2357. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. First: create your hourly automation, read the board, and post one STATUS.
 ```
 
 ## Launch
