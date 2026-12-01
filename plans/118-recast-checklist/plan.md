@@ -4,9 +4,9 @@
 
 **Goal:** A creator and their agent recast a scene from a checklist they create at the start and tick off together, with the Recast skill as its how-to: every stage from sequencing to the final mix has a place, an owner gate and a pointer to the tool that does it.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned — the Release 16 Lead to assign; requested by the owner on 1 December 2026
+**Owner:** session `session_011EzfVz36HWvaAAYCWA8ow8` (`p118-host`), hosting the Codex manager `p118-manager-1`; requested by the owner on 1 December 2026
 
 **Estimate:** About 2.5 to 3 engineering days after the sense check: skeleton 0.25, template 0.25, start, loop and gates 0.5, stages 1–3 0.5, stages 4–6 0.5, stages 7–10 0.25, join and cold read 0.25, the two end reviews with their fixes 0.5. The owner's proving run is separate and not counted.
 
