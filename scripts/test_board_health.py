@@ -121,6 +121,33 @@ class RecordsTest(unittest.TestCase):
                 self.assertEqual(bh.included_plans(root, "16"), [tasks])
                 self.assertEqual(release_carry.plan_folders("[Plan 38](../work/38-x/plan.md)"), ["38-x"])
 
+    def test_task_readers_keep_legacy_columns_and_use_otto_ids(self):
+        path = self.root / "plans" / "38-x" / "tasks.md"
+        path.write_text(
+            "| Task / outcome | Route | Depends | Progress |\n"
+            "| --- | --- | --- | --- |\n"
+            "| **38-01** First | S | none | Release 17 |\n"
+            "| `38-02` Second | X | 38-01 | [ ] |\n\n"
+            "| Unit | Route | Progress |\n"
+            "| --- | --- | --- |\n"
+            "| 38-01 Duplicate | N | [x] |\n\n"
+            "| Unit | Route |\n"
+            "| --- | --- |\n"
+            "| U4 Route-only | N |\n\n"
+            "```md\n"
+            "| Task / outcome | Route | Depends on | Progress |\n"
+            "| --- | --- | --- | --- |\n"
+            "| FAKE Fenced | S | none | [ ] |\n"
+            "```\n", encoding="utf-8")
+        self.assertEqual(bh.routes(self.root, "16"), {
+            "38-01": "S", "38-38-01": "S", "38-02": "X", "38-38-02": "X",
+            "U4": "N", "38-U4": "N",
+        })
+        self.assertEqual(bh.plan_rows(path), {
+            "38-01": ("none", "Release 17"),
+            "38-02": ("38-01", "[ ]"),
+        })
+
     def test_moved_dependency_direct_and_through_another_row(self):
         found = bh.moved_dependency(ctx([], self.root))
         self.assertEqual(sorted(f.subject for f in found), ["38-x 38-07", "38-x 38-RS"])

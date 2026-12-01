@@ -7,6 +7,7 @@ from otto.lifecycle import names
 from workspace import get_workspace
 from records import is_lane_brief, lane_brief, project_fields, release_brief
 from otto.markdown import section_by_heading as section, split_table_row
+from otto.templates import _tables, read_task_rows
 
 START = "<!-- release-status:start -->"
 END = "<!-- release-status:end -->"
@@ -24,28 +25,33 @@ def progress(text):
     counts = {"ticked": 0, "open": 0, "other": 0}
     pending = []
     found = False
-    in_table = False
-    for line in text.splitlines():
-        if not line.strip().startswith("|"):
-            in_table = False
+    rows = {row.line: row for row in read_task_rows(text)}
+    # The shared reader also recognizes Unit and other Progress tables.
+    # Its pinned table metadata preserves this report's narrower selection
+    # and distinguishes an empty readable table from no task table.
+    for header, _, cells_by_line in _tables(text):
+        if header[0] != "Task / outcome" or header[-1] != "Progress":
             continue
-        cells = split_table_row(line)
-        if cells and cells[0] == "Task / outcome" and cells[-1] == "Progress":
-            found = in_table = True
-            continue
-        if not in_table or not cells or all(re.fullmatch(r":?-+:?", c) for c in cells):
-            continue
-        item = cells[0].strip("*").split()
-        task = item[0].strip("*\x60") if item else "unnamed row"
-        state = cells[-1]
-        if re.match(r"^\[[xX]\](?:\s|$)", state):
-            counts["ticked"] += 1
-        elif re.match(r"^\[ \](?:\s|$)", state):
-            counts["open"] += 1
-            pending.append(task)
-        else:
-            counts["other"] += 1
-            pending.append(task)
+        found = True
+        for line, cells in cells_by_line:
+            row = rows.get(line)
+            if row is None:
+                continue
+            # Non-ID descriptive rows still count. Keep their old display
+            # label, but never treat it as an Otto task identity.
+            label = cells[0].strip("*").split() if row.task_id is None else []
+            task = row.task_id or (label[0].strip("*\x60") if label else "unnamed row")
+            # Legacy task tables can contain literal/escaped pipes in prose
+            # or commands. Keep the final-cell counting rule for those rows.
+            state = row.progress if row.well_formed else cells[-1]
+            if re.match(r"^\[[xX]\](?:\s|$)", state):
+                counts["ticked"] += 1
+            elif re.match(r"^\[ \](?:\s|$)", state):
+                counts["open"] += 1
+                pending.append(task)
+            else:
+                counts["other"] += 1
+                pending.append(task)
     return counts if found else None, pending
 
 
