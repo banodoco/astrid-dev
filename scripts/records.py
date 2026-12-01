@@ -123,6 +123,9 @@ def issue_row_pattern(root: Path | None = None) -> CheckedPattern:
     if repository is None:
         return CheckedPattern(r"(?!)")  # No invented authority for nonempty ledgers.
     via = r"(?:plan|release):[^,\s|]+"
+    # The writer uses the same validated Otto vocabulary. The em dash is
+    # a ledger's untyped sentinel, not an issue type.
+    types = "|".join(map(re.escape, (*get_workspace().config.issue_types, "—")))
 
     def valid_routes(match: re.Match[str]) -> bool:
         for label in match[4].split(", "):
@@ -133,7 +136,7 @@ def issue_row_pattern(root: Path | None = None) -> CheckedPattern:
 
     return CheckedPattern(
         rf"^\| \[#(\d+)\]\(https://github\.com/{re.escape(repository)}/issues/\1\) "
-        r"\| (observation|bug|question|idea|—) \| (open|done|decided not to act|duplicate) "
+        rf"\| ({types}) \| (open|done|decided not to act|duplicate) "
         rf"\| ({via}(?:, {via})*) \|$", {1: ISSUE_ID}, check=valid_routes
     )
 

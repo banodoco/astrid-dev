@@ -15,8 +15,6 @@ from workspace import get_workspace
 from records import (ISSUE_START, ISSUE_END, ISSUE_HEADER, ISSUE_RULE,
                      release_brief, release_issue_block, source_repository)
 
-TYPES = {"observation", "bug", "question", "idea"}
-
 
 def planning_repository(root: Path | None = None) -> str:
     identity = source_repository(root)
@@ -38,7 +36,7 @@ def issue_key(issue: object) -> tuple[int, set[str]]:
 
 def issue_data(issue: object) -> tuple[int, str, str, set[str]]:
     n, names = issue_key(issue)
-    types = names & TYPES
+    types = names & get_workspace().config.issue_types.keys()
     if len(types) > 1:
         raise ValueError(f"issue #{n} has more than one type label ({', '.join(sorted(types))}); leave one")
     kind = next(iter(types), "—")
