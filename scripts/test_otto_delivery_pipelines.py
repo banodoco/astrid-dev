@@ -70,7 +70,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
         self.assertEqual(workspace.config.views.hint, "run python3 scripts/astrid_dev.py sync")
         self.assertEqual([entry.id for entry in checks.REGISTRY], [
             "plan-catalog", "run-start-structure", "unique-project-numbers", "release-documents", "release-carry",
-            "active-plans-in-releases", "lane-briefs", "strategy-consistency",
+            "active-plans-in-releases", "review-limits", "lane-briefs", "strategy-consistency",
             "catalog-paths", "gap-structure", "plan-files", "subjects",
             "obsolete-sources", "canonical-principles", "obsolete-templates",
             "agent-tests", "ledger", "rule-homes", "markdown-links", "link-anchors",
