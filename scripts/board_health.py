@@ -80,11 +80,14 @@ def parse(comment: dict, board: int) -> Post:
         legacy_no_id = False
         if separator:
             header = text[:separator.start()]
-            header, count = re.subn(r"(?m)^message_id:[ \t]*(?=\r?$)",
-                                    "message_id: legacy-no-id", header)
-            if count == 1:
-                legacy_no_id = True
-                text = header + text[separator.start():]
+            # The compatibility case predates paired session routing. Do not
+            # repair a modern session mailbox's missing required identity.
+            if not re.search(r"(?m)^(?:from_session|to_session):", header):
+                header, count = re.subn(r"(?m)^message_id:[ \t]*(?=\r?$)",
+                                        "message_id: legacy-no-id", header)
+                if count == 1:
+                    legacy_no_id = True
+                    text = header + text[separator.start():]
         try:
             message = parse_message(text, extra_types=config.board_type_extensions)
         except BoardFormatError:

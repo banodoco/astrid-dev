@@ -53,9 +53,12 @@ class ParseTest(unittest.TestCase):
 
     def test_invalid_mailbox_is_unclassified_not_legacy(self):
         wire = mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "STATUS someone-manager", "m-1")
+        session_wire = wire.replace("from: h3-p66-manager\n", "from: h3-p66-manager\nfrom_session: session-a\n", 1)
+        session_wire = session_wire.replace("to: h3-orchestrator\n", "to: h3-orchestrator\nto_session: session-b\n", 1)
         for invalid in (wire.replace("type: REQUEST", "type: UNKNOWN-PROOF"),
                         wire.replace("type: REQUEST", "type: REQUEST\ntype: STATUS"),
-                        wire.replace("reply_to: none\n", "")):
+                        wire.replace("reply_to: none\n", ""),
+                        session_wire.replace("message_id: m-1", "message_id: ")):
             with self.subTest(invalid=invalid):
                 post = bh.parse(c(1, 5, invalid), 1)
                 self.assertEqual((post.sender, post.to, post.type, post.message_id, post.reply_to),
