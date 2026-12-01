@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
-# Keep-alive and restarter for Codex runs in a Claude Code cloud session. It replaces codex-watch.sh.
+# Keep-alive and restarter for Codex runs in a Claude Code cloud session.
 # Run with the Bash tool's run_in_background (timeout 7200000), and re-arm it at EVERY check-in:
 #   codex-hold.sh <run-dir> [<run-dir> ...]
 # It keeps the session busy for up to ~55 minutes (HOLD_SECONDS), and every 30 s, for each run, it:
 #   - restarts the runner if its process is gone while the run is unfinished (a container worker
 #     restart kills every process, the runner included); the runner resumes the same Codex session;
-#   - exits to wake the orchestrator when Codex writes to to-orchestrator.md, or when a run reaches
-#     done, blocked, gave-up or waiting.
+#   - exits to wake the host when the run board (named in <run-dir>/board, written by the runner) has a
+#     new post addressed to the host, printing it, or when a run reaches done, blocked, gave-up or waiting.
+#     <run-dir>/host.cursor records the last board post it printed, so nothing is shown twice or missed
+#     between re-arms. The board is the only channel; nothing is exchanged through files.
 # A worker restart kills this script too. Only the server-side scheduled check-in survives a
 # restart, so that check-in must start this script again.
 HERE=$(cd "$(dirname "$0")" && pwd)
 end=$(( $(date +%s) + ${HOLD_SECONDS:-3300} ))
-declare -A seen restarts first
-for RUN in "$@"; do seen[$RUN]=$(wc -c < "$RUN/to-orchestrator.md" 2>/dev/null || echo 0); first[$RUN]=$(cat "$RUN/status" 2>/dev/null); done
+declare -A restarts first
+for RUN in "$@"; do first[$RUN]=$(cat "$RUN/status" 2>/dev/null)
+  # First arm: start from the board as it is now.
+  if [ ! -s "$RUN/host.cursor" ] && read -r REPO ISSUE HOST ME < "$RUN/board" 2>/dev/null; then
+    "$HERE/board-read.sh" new "$REPO" "$ISSUE" 0 "$HOST" | sed -n 's/^CURSOR //p' | tail -1 > "$RUN/host.cursor"
+  fi
+done
 while [ "$(date +%s)" -lt "$end" ]; do
   for RUN in "$@"; do
     s=$(cat "$RUN/status" 2>/dev/null)
@@ -21,12 +28,15 @@ while [ "$(date +%s)" -lt "$end" ]; do
       done|blocked|gave-up|waiting)
         echo "RUN $RUN STATUS=$s"; tail -n 40 "$RUN/result.md" 2>/dev/null; exit 0 ;;
     esac; fi
-    now=$(wc -c < "$RUN/to-orchestrator.md" 2>/dev/null || echo 0)
-    if [ "$now" -gt "${seen[$RUN]}" ]; then
-      echo "MESSAGE FROM CODEX ($RUN):"; tail -c +$(( ${seen[$RUN]} + 1 )) "$RUN/to-orchestrator.md"; echo "STATUS=$s"; exit 0
+    if read -r REPO ISSUE HOST ME < "$RUN/board" 2>/dev/null; then
+      new=$("$HERE/board-read.sh" new "$REPO" "$ISSUE" "$(cat "$RUN/host.cursor" 2>/dev/null || echo 0)" "$HOST" 2>/dev/null)
+      if [ -n "$new" ]; then
+        printf '%s\n' "$new" | sed -n 's/^CURSOR //p' | tail -1 > "$RUN/host.cursor"
+        echo "BOARD POST FOR $HOST ($RUN):"; printf '%s\n' "$new"; echo "STATUS=$s"; exit 0
+      fi
     fi
     pid=$(cat "$RUN/runner.pid" 2>/dev/null)
-    # A waiting runner must also be alive: it is what resumes Codex when to-codex.md gets a reply.
+    # A waiting runner must also be alive: it is what resumes Codex when the host replies on the board.
     if { [ "$s" = running ] || [ "$s" = waiting ]; } && [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null && [ -f "$RUN/runner.args" ]; then
       restarts[$RUN]=$(( ${restarts[$RUN]:-0} + 1 ))
       if [ "${restarts[$RUN]}" -gt 3 ]; then echo "RESTART FAILED ($RUN): runner keeps dying; see codex.log"; exit 4; fi

@@ -8,7 +8,7 @@
 # unfinished (status running or waiting) and its runner process is gone. It allows at most
 # 3 restarts per run per daemon life. A flock makes a second copy exit at once.
 # It wakes nobody: scheduled check-ins (send_later) remain the wake-up path, and codex-hold.sh
-# remains the in-turn waiter that exits on mailbox messages.
+# remains the in-turn waiter that exits on board posts to the host.
 HERE=$(cd "$(dirname "$0")" && pwd)
 RUNS=${CODEX_RUNS:-$HOME/codex/runs.txt}
 LOCK=${CODEX_DAEMON_LOCK:-/tmp/codex-hold-daemon.lock}
