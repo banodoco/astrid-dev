@@ -67,6 +67,8 @@ Two stages the skill has and the owner's list doesn't, the voice track and the t
 | `banodoco/astrid-agent` `release/16/main` | `55636b0176a6e7493e6a04d569d6db083ad69e4f` |
 | `banodoco/astrid-agent` `release/16/plan-66` | `07d8720a7ac6f8f72bad69c46db75a722250ac2f` |
 | `banodoco/vibecomfy` `release/16/main` | `aac61ea904aee9418d8d10e1efbdd827eb9c5106` |
+| `banodoco/astrid-dev` `main` (Plan SHA, the merge of #2497) | `fe064bc31c5b5617335d67c1d9828964cfd698fb` |
+| `banodoco/astrid-agent` `release/16/plan-118` (plan base) | `bbb50015c67b90f462737f99e323c7864259f0f8` |
 
 Plan 66 CC-6 was read at `bcd5083d7d9a707f16d478321b168c6c0bc092fe`. VibeComfy templates are referenced only. Integration: `release/16/plan-118` (D2) into `release/16/main` by the Release 16 Lead (D7); astrid-dev `tasks.md` progress on `main`.
 
