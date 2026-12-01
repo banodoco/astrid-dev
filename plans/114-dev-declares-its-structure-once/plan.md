@@ -61,8 +61,8 @@ This is the astrid-dev half of what began as one project with [Plan 113](../113-
 
 ## Completion
 
-- **Renamed paths pass:** with every `[paths]` entry renamed and its folder moved, Dev's two check entry points, the skills build and the unit tests pass. The guard runs in CI.
-- **Negative case:** a literal `"plans"` put back into a script that a check or test exercises makes the guard fail. Code no check or test runs is not covered.
+- **Renamed paths pass:** with every `[paths]` entry renamed and its folder moved, Dev's two check entry points and the skills build pass on the renamed copy, and `otto check` too once Otto's registry policy (TP-10) is pinned; a scan finds no script that spells a declared path as a literal. The guard runs in CI.
+- **Negative case:** a literal `"plans"` put back into any script makes the scan fail, including code no check or test runs.
 - **Old links still resolve:** Dev's folder is `projects/`. The public vision export differs only in path values, `vision-consumer-contract` passes, and frozen history is unedited.
 - **One list each:** every issue template's type is in the one type list. Every board message type Dev uses is declared once.
 - **No regression:** agent-test `status` and `coverage` through Otto's runner match the Round 8 baseline.
