@@ -52,7 +52,7 @@ Reconciled against agent `release/16/plan-93` (head `82ade46b3`) and `release/16
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
 | PACK-B direct motion source (agent) | N | none | astrid-agent | see Plan 67 | [x] #700 `82ade46b3` (plan-93 only) |
-| PACK-DELIVERY #701 installed release defaults to canonical group authority (Plan 67's 67-U12 waits for it) | N | PACK-B | astrid-agent, 49 files | see Plan 67 | blocked: open; its two "Fresh Windows install" CI checks fail (head `32d2512b`); Lead accepted source only after an independent review |
+| PACK-DELIVERY #701 installed release defaults to canonical group authority (Plan 67's 67-U12 waits for it) | N | PACK-B | astrid-agent, 49 files | see Plan 67 | [x] Linux follow-up [Agent #712](https://github.com/banodoco/astrid-agent/pull/712) landed at `de377ea4`. [Lead gate](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7306440758) reports zero new Linux failing IDs, six earlier failures fixed and Darwin/Windows outside this proof. Original #701 remains open. |
 | PACK-C direct source (app) #413 | N | PACK-B | astrid-app (plan-93 branch) | see Plan 67 | [ ] open and clean; browser proof unmet (Chromium download 403) |
 
 The four Desktop rows below returned to Release 16 on 30 November. The installed-Desktop witnesses use a tester. The suites and App copy can proceed in the worker environment.
