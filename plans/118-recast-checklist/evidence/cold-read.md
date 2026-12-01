@@ -1,6 +1,6 @@
 # Plan 118 RC-7 cold read
 
-Candidate `4eaa7e0cc56ebb2d49fca6671e548540a175c77c`; isolated real Runtime and CPU rendering. This transcript records the successful bounded cycle 1 recheck. Earlier failed sessions and the repairs are recorded on run board comments 7314806977, 7315109516, 7315787111 and 7316107280; the source logs remain in the run folder. The overview explicitly reported an uncertified capture; the agent could not listen to rendered audio. No GPU or paid service was used.
+Candidate `4eaa7e0cc56ebb2d49fca6671e548540a175c77c`; isolated real Runtime and CPU rendering. This transcript records the bounded cycle 1 recheck: session 2 reopened the same document, recorded the answer once and rendered, but session 1 also wrote the creator's brief in a scene-question row and a Project-specific row, which the manager judged a failed cycle (run board 7316637951). Cycle 2 failed the same way (7316917199). The owner then narrowed the bar (D10 in `inputs.md`). Earlier failed sessions and the repairs are recorded on run board comments 7314806977, 7315109516, 7315787111 and 7316107280; the source logs remain in the run folder. The overview explicitly reported an uncertified capture; the agent could not listen to rendered audio. No GPU or paid service was used.
 
 ## Session 1
 
