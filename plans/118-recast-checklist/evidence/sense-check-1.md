@@ -102,3 +102,26 @@ Reviewer model `gpt-6.2-astra`. Three `gpt-6-luna` sub-agents assisted with read
 ### Re-check dispositions
 
 Recorded by the host on 1 December 2026, all changed: 1, RC-0 records the handoff notices and this check's ACCEPT, and RC-1 waits for it. 2, 3 and 10, RC-7's cold read covers two recasts in one project, the row-to-skill round trip and a timeline that advances before the answer. 11, only project gates carry a sign-off line, each pointing to its single feedback-log decision, and `S6` points to `plan list`. 12, RC-6 runs two dry runs with the `LoadAudio` input bound explicitly to the original and to a take. 15, the pytest line runs at RC-1 and RC-7 only. 16, the manager owns RC-8 through the receipt, with forward-merge scope, and posts the offered SHA; the run ends at the receipt. 17, each manager STATUS gives the latest feasible handoff. New problems: the review-rounds and proof lines in `inputs.md` now use the current card IDs; the cold-read transcript goes to the run folder, and the host commits it.
+
+## Second re-check
+
+**HOLD**
+
+1. **Partly fixed — blocks.** RC-1 now waits for the host’s STATUS linking both notices and the D8 ACCEPT. That STATUS can still pass with no record that the H3 writer handed over `recast-scene/`. Require it to identify who handed the work to whom and link the handoff. `tasks.md:15–16`
+2. **Fixed — clear.** RC-7 requires two recasts in one project. A second session must reopen the intended checklist by document ID and leave the other untouched. `tasks.md:22`
+3. **Fixed — clear.** The RC-7 transcript must show the agent following a checklist row’s stage ID to the installed skill section and returning to the same document. `tasks.md:22`
+10. **Fixed — clear.** RC-7 advances the timeline between the shared link and the answer, then requires confirmation of the revision seen or a preview of that revision before sign-off. `tasks.md:22`
+11. **Partly fixed — blocks.** RC-2 gives each project gate one feedback-log decision and gives S6 only a shot-plan pointer. The plan still requires a checklist sign-off line at every gate and explicitly lists S6. Amend the template description to limit those pointers to project gates and state that S6 approval is recorded only in the shot plan. `tasks.md:17`, `plan.md:23,47`
+12. **Fixed — clear.** RC-6 requires two dry runs with the sole `LoadAudio` input explicitly bound first to the original audio and then to the take. Both outputs must be captured, including blocked or unresolved results. `tasks.md:21`
+15. **Fixed — clear.** RC-2 through RC-6 now run focused checks. The shared suite runs at the installed-resource change in RC-1 and once on the joined candidate in RC-7. `tasks.md:7,16–22`
+16. **Fixed — clear.** The named manager owns the post-66 forward merge, tree comparison, affected checks and publication of the offered SHA. The run stays open through the Lead’s receipt or the recorded Release 17 disposition. `tasks.md:25`, `inputs.md:49`
+17. **Fixed — clear.** Each manager STATUS from RC-1 onward must give the latest feasible handoff time. `tasks.md:25`
+19. **Fixed — clear** (stale card numbers). End reviews follow RC-7’s joined candidate and cold read. RC-9 is the post-landing owner run, and live SAM Audio proof stays with Plan 56 WS-L. `inputs.md:45,47`
+20. **Fixed — clear** (transcript authority). RC-7 produces `run/cold-read.md`, and the host owns the commit to `evidence/cold-read.md`. Both the card and the run instructions specify that handoff. `tasks.md:22`, `inputs.md:49`
+
+No new blocking problem identified in `af90bf42..6f3d6c1a`.
+
+Reviewer model `GPT-6` (Codex). Two `gpt-6-luna` sub-agents assisted with reads and diffs. Read-only review. No edits, pushes, plan steps, tests or workflows ran.
+### Second re-check dispositions
+
+Recorded by the host on 1 December 2026, both changed: 1, RC-0's STATUS names the handoff (the H3 lane's Plan 66, CC-6 closed, to Plan 118, by the owner's D2 ruling) and links D2. 11, `plan.md` limits checklist sign-off to project gates, signed in the feedback log, and records each Stage 6 take only in its shot plan.
