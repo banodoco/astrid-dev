@@ -155,19 +155,17 @@ def routes(root: Path, release: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for path in included_plans(root, release):
         number = path.parent.name.split("-")[0]
-        col = None
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.startswith("|"):
-                col = None
+        text = path.read_text(encoding="utf-8")
+        rows = {row.line: row for row in read_task_rows(text)}
+        for header, _, cells_by_line in _tables(text):
+            if "Route" not in header:
                 continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if "Route" in cells:
-                col = cells.index("Route")
-                continue
-            hit = TASK_ID.match(line)
-            if col is not None and hit and len(cells) > col:
-                out.setdefault(hit.group(1), cells[col])
-                out.setdefault(f"{number}-{hit.group(1)}", cells[col])
+            col = header.index("Route")
+            for line, cells in cells_by_line:
+                row = rows.get(line)
+                if row is not None and row.task_id is not None and len(cells) > col:
+                    out.setdefault(row.task_id, row.route)
+                    out.setdefault(f"{number}-{row.task_id}", row.route)
     return out
 
 
@@ -200,7 +198,36 @@ def closed_line(ctx: Context) -> list[Finding]:
             for p in ctx.posts if p.type == "MERGED" and p.at >= ctx.closed_since and not re.search(r"(?mi)^\s*closed:", p.body)]
 
 
-from release_carry import MOVED, TASK_ID, plan_folders, plan_rows
+# Otto 0.2.0's TaskRow does not expose its source header. Reuse its
+# table metadata for the report-specific column selection, not a local parser.
+from otto.templates import _tables, read_task_rows
+from release_carry import MOVED, plan_folders
+
+
+def plan_rows(path: Path) -> dict[str, tuple[str, str]]:
+    """Task ID -> (dependency text, Progress), keeping the first authored row.
+
+    Otto owns row identity and Markdown table parsing. The table metadata
+    preserves the older Depends column spelling and Progress-only selection.
+    """
+    text = path.read_text(encoding="utf-8")
+    rows = {row.line: row for row in read_task_rows(text)}
+    out: dict[str, tuple[str, str]] = {}
+    for header, _, cells_by_line in _tables(text):
+        if "Progress" not in header:
+            continue
+        prog = header.index("Progress")
+        dep = next((i for i, name in enumerate(header) if name.startswith("Depends")), None)
+        for line, cells in cells_by_line:
+            row = rows.get(line)
+            if row is None or row.task_id is None or len(cells) <= prog:
+                continue
+            # Legacy tables can name this column "Depends" instead of "Depends on".
+            depends = row.depends_on
+            if dep is not None and header[dep] != "Depends on" and dep < len(cells):
+                depends = cells[dep]
+            out.setdefault(row.task_id, (depends, row.progress))
+    return out
 
 
 def included_plans(root: Path, release: str) -> list[Path]:

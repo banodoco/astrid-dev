@@ -71,6 +71,30 @@ class ReleaseStatusTests(unittest.TestCase):
         self.assertEqual(progress(TASKS), ({"ticked": 1, "open": 1, "other": 1}, ["T2", "T3"]))
         self.assertEqual(progress("no table"), (None, []))
 
+    def test_progress_uses_otto_rows_with_legacy_final_cell_counts(self):
+        text = (
+            "| Task / outcome | Route | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- |\n"
+            "| T1 example | N | `grep a\\|b` | [X] evidence |\n"
+            "| **T2** example | X | proof | [ ] pending |\n\n"
+            "| Task / outcome | Progress |\n"
+            "| --- | --- |\n"
+            "| T2 duplicate | Release 16 |\n"
+            "| Build: descriptive row | pending |\n\n"
+            "| Unit | Progress |\n"
+            "| --- | --- |\n"
+            "| U1 not a report card | [x] |\n\n"
+            "```md\n"
+            "| Task / outcome | Progress |\n"
+            "| --- | --- |\n"
+            "| FAKE fenced | [ ] |\n"
+            "```\n"
+        )
+        self.assertEqual(progress(text),
+                         ({"ticked": 1, "open": 1, "other": 2}, ["T2", "T2", "Build:"]))
+        self.assertEqual(progress("| Task / outcome | Progress |\n| --- | --- |\n"),
+                         ({"ticked": 0, "open": 0, "other": 0}, []))
+
     def test_queued_merged_and_partial_work_are_not_done(self):
         body = report(self.root, 15, BRIEF)
         self.assertIn("queued | Unassigned | 1 / 1 / 1 | merged", body)
