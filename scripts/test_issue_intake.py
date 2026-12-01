@@ -90,6 +90,20 @@ class TitleTests(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertIsNone(type_label(title))
 
+    def test_one_vocabulary_contains_every_issue_template(self):
+        from workspace import get_workspace
+
+        directory = ROOT / ".github" / "ISSUE_TEMPLATE"
+        forms = {path.stem for path in directory.iterdir()
+                 if path.is_file() and path.suffix in {".yml", ".yaml", ".md"}
+                 and path.stem != "config"}
+        self.assertTrue(forms)
+        self.assertEqual(set(TYPES), forms)
+        self.assertEqual(set(get_workspace().config.issue_types), forms)
+        for word in forms:
+            with self.subTest(word=word):
+                self.assertEqual(type_label(f"{word}: a report"), word)
+
     def test_type_words_match_the_forms(self):
         forms = {t: ROOT / ".github" / "ISSUE_TEMPLATE" / f"{t}.yml" for t in TYPES}
         for word, path in forms.items():

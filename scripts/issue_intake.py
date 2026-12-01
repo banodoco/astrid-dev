@@ -20,8 +20,9 @@ from otto.ids import identity_from_path, LocatedError
 import contribution_api as api
 from workspace import ROOT, WorkspaceSettings, get_workspace
 
-TYPES = ("observation", "bug", "question", "idea", "usertest", "meta")
-TYPE_TITLE = re.compile(r"^\s*(?:(" + "|".join(TYPES) + r")\s*:|\[(bug)\])", re.I)
+# Trusted checkout declaration, resolved once by workspace through Otto.
+TYPES = tuple(get_workspace().config.issue_types)
+TYPE_TITLE = re.compile(r"^\s*(?:(" + "|".join(map(re.escape, TYPES)) + r")\s*:|\[(bug)\])", re.I)
 # The section ends at the next heading, a line that is only "---" (the footer a session's
 # GitHub access appends), or the end of the body.
 ABOUT = re.compile(r"^###[ \t]+About[ \t]*\n(.*?)(?=^#{1,6}[ \t]|^---[ \t]*$|\Z)", re.I | re.M | re.S)

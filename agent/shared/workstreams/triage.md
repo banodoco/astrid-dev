@@ -25,7 +25,7 @@ Collect the release's issues, scout each one cheaply, group the results by cause
 
 A sweep pack, or new rows on an existing one, that a manager can run without re-reading the issues. Cause notes are filed. Owner questions are listed in `inputs.md`.
 
-Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). Terms follow the [glossary](../glossary.md).
+Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). Terms follow the [glossary](../glossary.md). Use [Otto's intake triage](https://github.com/banodoco/otto/blob/3518cfada9c412b762cca59939adad81da3b2213/otto/starter/agent/triage.md) for the shared type, authority, disposition and project-link rules. The steps below apply them to Dev's release sweeps; Dev's existing release routing and permission rules still apply.
 
 ## Steps
 
