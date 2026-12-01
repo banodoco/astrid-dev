@@ -1,0 +1,67 @@
+# Inputs — Recast checklist
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Requested — on 1 December 2026 the owner asked for a project checklist that every recast creates first and works through, as a template the creator can add to, working alongside the Recast skill ("one is the tracking, the other is the how-to"), placed in Release 16. The owner listed the stages: sequencing; the approach per clip, with a short rubric; which source material to make, and with which image model or edit template; structure and shot metadata; editing with the timeline tools; edit sign-off; sound coherence with SAM Audio; and the final pass with the person. The owner also asked that reviews happen in the Astrid App, with a link, or as a render when the App can't be used. The detailed scope above is a draft that the owner has not yet accepted.
+
+**Prior art:** Read on 1 December 2026 (identities below).
+
+- **Recast skill on `release/16/main`** (astrid-agent `55636b01`): a long staged guide. Stage 1 is the script and low-fidelity cut, with an owner gate. Stage 2 maps the cut. Stage 3 is the method table `V LC LM R M E K` with "use when" and rules of thumb. Stage 4 is the voice track, gated before any picture. Stage 5 is the picture passes, with per-take approval in the shot plan. Stage 5b is SAM Audio separation, never run on a GPU. Stage 6 is assemble and review. A worked example closes it.
+- **Recast skill on `release/16/plan-66`** (astrid-agent `bcd5083d`, CC-6 closed by `fd1db374`; commits `e5c428da`, `6cbde865`, `b3146db3`): rewritten to about 40 lines of judgment. It adds `recast-scene/brief.md`, a scene brief with a four-step loop per shot, and points request-building at installed recipes (`h3:continuation`, `h3:character-swap`, `h3:fixed-audio-redub`, `h3:shot-fixed-audio-redub` and others).
+- **Shot plans** (`timeline/docs/shots/SKILL.md#shot-plans`, unchanged on both branches): `metadata.plan` per shot, with `method` limited to `V LC LM R M E K`, `status` (`planned`, `in_progress`, `take_ready`, `approved`), inputs and takes. `plan list` reports `unplanned`, `invalid` and `not_approved`. Line 80 links to `recast-scene/SKILL.md#stage-3---shot-list-pick-a-method-for-each-shot`.
+- **Project documents** (`docs/guides/preferences-and-documents.md`, `docs/packs/data-storage.md`): Runtime-owned, versioned and typed by kind, with conflict-safe `checkout`/`checkin`. Packs may own a stable kind. No project-level checklist, milestone or sign-off concept exists anywhere in astrid-agent; `astrid tasks` is the generation job queue.
+- **astrid-dev task lists** (`templates/project/tasks.md`): a table with progress `[ ]`, `[x]`, `[~]`. The checklist borrows that look and none of its tooling.
+- **Tools for the stages:** VibeComfy `release/16/main` (`aac61ea9`) ships `edit/qwen_image_edit`, `edit/qwen_image_2_1_turbo_edit`, `edit/flux2_klein_{4b,9b}_image_edit_{base,distilled}`, `image/qwen_image_2512`, `image/qwen_image_2_1_turbo`, `image/flux2_klein_*_t2i` and `audio/qwen3_tts_voice_clone`. The generation pack declares `generate_image` and `generate_image_edit`. `astrid generate workflow FILE --placement … --inputs-json …` runs any ComfyUI graph, with a `--dry-run --json` readiness report (generation skill, "Run a ComfyUI workflow file"). The timeline skill builds the editor link (`https://astrid.haus/tools/video-editor?project=…&timeline=…`) and renders only on request.
+
+### Sense check against the Recast skill
+
+| Owner's stage | `release/16/main` skill | After Plan 66 CC-6 | This plan |
+| --- | --- | --- | --- |
+| Sequencing | Stages 1–2 | One sentence in the brief | Stages 1–2, gate restored |
+| Approach per clip, with a rubric | Stage 3 table | Recipe list only; codes undefined | Stage 3, rubric restored and extended, mapped to recipes |
+| Source material (image model, Qwen edit) | Mentioned in passing (lens composite) | Absent | Stage 4, new |
+| Structure and shot metadata | Shot plans through stages 2–6 | Kept | Kept; checklist points at `plan list` |
+| — (not in the owner's list) | Stage 4, voice first, gated | Absent | Stage 5, gate restored |
+| — (not in the owner's list) | Stage 5 takes | Brief steps 2–4 | Stage 6 |
+| Edit with the timeline tools | Stage 6, three lines | One sentence | Stage 7 |
+| Edit sign-off | Absent (per-take only) | Absent | Stage 7 gate |
+| Sound coherence (SAM Audio) | Stage 5b, unproven, before the edit | Absent; workflow file orphaned | Stage 8, after edit lock |
+| Final pass | "Render only when asked" | One sentence | Stage 9 gate |
+| Project checklist | Absent | `brief.md` (per scene and per shot, no tracking) | Stage 0 and template |
+
+Two stages the skill has and the owner's list doesn't, the voice track and the takes, stay in. Plan 66's rewrite also leaves two concrete defects that this plan fixes: method codes the schema still requires but no skill defines, and the shots skill's dead anchor.
+
+**Approach:** Markdown template plus a project document, linked to and from the skill. Alternatives considered:
+
+- A JSON checklist validated by the pack, or gates enforced at generation. Rejected for now: real code, tests and a contract during a freeze week, for a process not yet proven.
+- Per-shot rows in the checklist. Rejected: they would duplicate shot plans.
+- An astrid-dev or Otto task mechanism (Plan 117's transitions). Rejected: that serves the development process, not a creator's project.
+- Only restoring the old long skill. Rejected: it undoes Plan 66's recipe direction and still has no tracking.
+
+**Challenge:** No independent critique. The project is bounded documentation and the owner's proving run (RC-7) is the real test. The risk is overlap with the H3 lane's files (D2).
+
+**Proof and limits:** See [Completion](plan.md#completion). Pack tests and a workflow dry run prove links and admission, not creative quality or model behaviour. SAM Audio, the image-edit routes and voice-first by long recording stay unproven until RC-7.
+
+**Review rounds:** Pending — recommend none: the work is documentation-only, and the owner's proving run reviews it. Next: the owner confirms.
+
+**Run start:** Pending — no run is authorized. Next: the owner gives the go and the Lead names the accountable session.
+
+## Owner decisions
+
+- **D1 Release.** Release 16, with no lane (the Lead's), not gating qualification or the freeze; it lands by Wed 2 Dec 22:00Z or moves to Release 17 on the same branch. Decided: the owner asked for Release 16 on 1 December 2026; the landing slot is a recommendation.
+- **D2 Writer of `recast-scene/`.** Plan 66 CC-6 is closed and its branch is not yet merged. Options: (a) cut `release/16/plan-118` from `release/16/main` after Plan 66 merges; (b) work on top of `release/16/plan-66` now and merge only after it. Recommend (a), with RC-1 and the rubric drafted meanwhile, and the H3 orchestrator told on board #2090.
+- **D3 `brief.md` and the checklist.** Options: (a) the checklist replaces `brief.md`, and its four per-shot steps move into the skill's Stage 6; (b) keep both, with the brief as Stage 1's output inside the checklist. Recommend (a): one document to start from.
+- **D4 Storage.** Markdown project document of kind `h3_av.recast-checklist` (recommended), or a JSON document validated by the pack (deferred).
+- **D5 Default creative items** (brief, rights and consent, budget, continuity, picture match, music and SFX, delivery). Recommend including them as deletable defaults.
+
+## Source identities
+
+- astrid-agent `release/16/main` `55636b0176a6e7493e6a04d569d6db083ad69e4f`; `release/16/plan-66` `bcd5083d7d9a707f16d478321b168c6c0bc092fe`.
+- VibeComfy `release/16/main` `aac61ea904aee9418d8d10e1efbdd827eb9c5106` (templates referenced only).
+- Integration: astrid-agent plan branch `release/16/plan-118` into `release/16/main` (D2); astrid-dev `tasks.md` progress on `main`.
+
+## References
+
+- [Release 16](../../releases/16.md), [H3 lane brief](../../releases/16/briefs/h3.md), [Plan 66 CC-6 detail](../66-h3-composable-core/tasks.md#cc-6-detail).
