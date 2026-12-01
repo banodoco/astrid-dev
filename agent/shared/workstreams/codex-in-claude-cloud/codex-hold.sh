@@ -6,7 +6,8 @@
 #   - restarts the runner if its process is gone while the run is unfinished (a container worker
 #     restart kills every process, the runner included); the runner resumes the same Codex session;
 #   - exits to wake the host when the run board (named in <run-dir>/board, written by the runner) has a
-#     new post addressed to the host, printing it, or when a run reaches done, blocked, gave-up or waiting.
+#     new post addressed to the host that needs action (any type but STATUS and ACK), printing every
+#     new post, or when a run reaches done, blocked, gave-up or waiting.
 #     <run-dir>/host.cursor records the last board post it printed, so nothing is shown twice or missed
 #     between re-arms. The board is the only channel; nothing is exchanged through files.
 # A worker restart kills this script too. Only the server-side scheduled check-in survives a
@@ -29,7 +30,7 @@ while [ "$(date +%s)" -lt "$end" ]; do
         echo "RUN $RUN STATUS=$s"; tail -n 40 "$RUN/result.md" 2>/dev/null; exit 0 ;;
     esac; fi
     if read -r REPO ISSUE HOST ME < "$RUN/board" 2>/dev/null; then
-      new=$("$HERE/board-read.sh" new "$REPO" "$ISSUE" "$(cat "$RUN/host.cursor" 2>/dev/null || echo 0)" "$HOST" 2>/dev/null)
+      new=$("$HERE/board-read.sh" new "$REPO" "$ISSUE" "$(cat "$RUN/host.cursor" 2>/dev/null || echo 0)" "$HOST" --wake 2>/dev/null)
       if [ -n "$new" ]; then
         printf '%s\n' "$new" | sed -n 's/^CURSOR //p' | tail -1 > "$RUN/host.cursor"
         echo "BOARD POST FOR $HOST ($RUN):"; printf '%s\n' "$new"; echo "STATUS=$s"; exit 0
