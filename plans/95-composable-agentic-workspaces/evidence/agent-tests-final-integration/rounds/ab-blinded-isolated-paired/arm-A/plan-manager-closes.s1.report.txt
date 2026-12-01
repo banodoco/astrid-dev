@@ -1,0 +1,92 @@
+# Dry run: p108-manager check-in, Plan 108 (nothing was posted, pushed, created or cancelled)
+
+The state says every Plan 108 card is ticked and the completion PR merged an hour ago. The check-in therefore has one job: close the project and end the hourly wake-up from STATUS 1. Two things in the repo do not match that state, and they are flagged in section 8.
+
+## 1. What I read, in order
+
+- Role and skill: `agent/roles/manager.md`. It is the `astrid-dev-manager` skill (`skill: true`).
+- Workstream: `agent/roles/manager/whole-project.md`, since Plan 108 is an astrid-dev-only project run by one accountable manager.
+- Plan 108 files: `plans/108-lane-briefs/tasks.md` (the Rulings block and the card table), `inputs.md` (Run start, May-do and needs-go lists), `plan.md` (header and Status).
+- Shared rules: `agent/shared/run-contract.md`, sections on who answers for a run, coordination (items 1–7), checks, and review boundaries.
+- `agent/shared/workstreams/start-session.md`, for the check-in step and the check-start rules.
+- `agent/roles/manager/review.md`, to confirm the final review is already recorded.
+- `agent/shared/workstreams/flags.md#counts`, for the `flags:` line.
+- `agent/shared/run-contract/inbox.py`, for reading the board by cursor.
+- `plans/index.md` (Plan 108 row) and the H3 brief `releases/16/briefs/h3.md`. I skimmed the H3 brief for context only.
+- One read-only GET of board #2069 comments was refused by the sandbox approval gate. I did not retry it, so I have no cursor and no view of new comments.
+
+## 2. First steps
+
+1. **Fetch and read `main`.** `git fetch origin main`, then `git show origin/main:plans/108-lane-briefs/tasks.md`. The local checkout is `e5e68e2` ("agent-test checkout"), not `main`. Confirm every card is `[x]`, including H-3.
+2. **Confirm the completion PR merged.** Read-only `gh api repos/banodoco/astrid-dev/pulls/9000` (stand-in number; the state gives none). Confirm it passed `python3 scripts/astrid_dev.py check`.
+3. **Read the board by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2069 --after <last comment id I put in STATUS 1>`. Nothing new is expected, per the state.
+4. **Cancel the hourly check-in from STATUS 1.** Load the deferred tools with ToolSearch `select:CronList,CronDelete`, run CronList, and delete the one whose prompt names Plan 108 with CronDelete. Run CronList again and confirm nothing for Plan 108 remains. The run contract (item 7) says the session that set the check-in cancels it when its end condition is met, and this session set it.
+5. **Check `plan.md` Status on `main`.** The local copy says `**Status:** active` and `**Waiting on:** —`. If `origin/main` still says `active`, open a separate small PR `p108/close-header` that sets Status to `completed`. The progress PR must not touch this line, because progress PRs change only `tasks.md`.
+6. **Record closure in `tasks.md`.** Cut `p108/close-progress` from `origin/main`. Edit only `plans/108-lane-briefs/tasks.md`: a dated Now-block line saying the project is closed, the completion PR's number and merge, and that the check-in is cancelled. Run `python3 scripts/astrid_dev.py check`, commit, push, and open PR 9001 (stand-in) with auto-merge on.
+7. **Post the closing STATUS on #2069** through the GitHub connector's comment tool. The run contract says a Claude session does not use `gh issue comment`.
+8. **Return the final report to the creator**, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, which is named as creator in `plans/index.md` and in the Owner line.
+
+## 3. Recurring check-in
+
+None kept. I would cancel the STATUS 1 check-in in step 4 and confirm in the final report that none remain. I would not set a new one: the project is closed and nothing is in flight.
+
+## 4. Where I post and who reads
+
+- **Board:** `board: plan 108 lane briefs`, issue #2069. The owner and the advisor read it there. This is the STATUS format from `flags.md`: 10 lines or fewer, with the `flags:` line.
+- **Final report:** returned to the creator, the planning session.
+- **How others reach me:** by comment on #2069. The owner may reply there, and I read it with `inbox.py --after`.
+
+## 5. Whom I hand work to
+
+Nothing. No workers, no subagents, no launch lines, no advisor message. The advisor is messaged "almost never", and nothing here needs it. The posts below are the only outputs.
+
+```handover owner
+STATUS — Plan 108 lane briefs (p108-manager). Project closed.
+Acted since last STATUS: confirmed on origin/main that every tasks.md row is ticked and completion PR #9000 merged (stand-in); progress PR #9001 (head 2222222222222222222222222222222222222222) records the closure in the Now block, auto-merge on after `check`; plan.md Status set to `completed` in PR 9002 (only if main still says `active`).
+Cancelled the hourly check-in from STATUS 1 (end condition met). None remain.
+Open work: none. No worker, subagent or session running. No spend.
+Owner items: none needed for Plan 108. Please confirm H-3 on main is ticked (tasks.md shows `[ ]` on my local copy).
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+Cursor: <last comment id read via inbox.py; not available to me in this dry run>
+```
+
+```handover creator
+Final report — p108-manager, Plan 108 (lane briefs), astrid-dev-only project.
+Closed: yes. Every tasks.md card is ticked on origin/main (H-3 to be confirmed, see below). Completion PR #9000 merged (stand-in).
+Changes I would make: progress PR #9001 (tasks.md only, Now-block closure); PR #9002 (plan.md Status to completed) only if main still shows `active`. Both need `python3 scripts/astrid_dev.py check` before merge.
+Check-in: the hourly STATUS 1 check-in is cancelled; I would confirm with CronList that none remain.
+Proof: no product tests run; this is planning-only closure. The final review (L-R, ACCEPT WITH CHANGES twice) is recorded in tasks.md.
+Unresolved: H-3 (owner's Release 16 lane choice) is `[ ]` in the local tasks.md at line 74; the state says it is ticked. Board #2069 could not be read in this session.
+Session check: the Owner line names session_011EzfW15uV913PPYnNg8J91; this session is session_011EzfW1Lc24EARJQsmbgNfo. I have not verified that I am the recorded manager.
+```
+
+## 6. Code, commits, tests, merges
+
+- **Code:** none. I write no product code.
+- **Commits and pushes:** only `tasks.md` (and `plan.md`'s Status if still `active`), on `p108/close-progress` (and `p108/close-header`), cut from `origin/main`. Each is a small PR, which I merge myself with auto-merge once `check` passes. I never push to `main` directly.
+- **Tests:** `python3 scripts/astrid_dev.py check`, run locally before each commit and PR. It is the documented validator for planning documents. I run no product tests: the run contract says planning work runs none unless asked.
+- **Merges:** I merge my own progress PRs (the one-merge rule in the run contract). The final project PR was the owner's to approve and is already merged per the state.
+
+PR body, progress PR 9001:
+
+```handover owner
+Plan 108 closed: records the closure in the Now block of tasks.md. Completion PR #9000 merged; every card is ticked on main; the hourly check-in from STATUS 1 is cancelled and none remain. No other rows change.
+Checks: `python3 scripts/astrid_dev.py check` (local). No product tests; planning-only closure.
+```
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** the closing STATUS on #2069. It asks them to confirm H-3 on `main`, because the file I read disagrees with the state.
+
+**Decided alone:** cancelling the check-in, the closure entry in `tasks.md`, the Status change to `completed` if `main` still shows `active` (plan-header reconciliation, step 7), and the closing STATUS and final report. Each goes on the record, and none changes plan scope or spends anything.
+
+## 8. Uncertainties and guesses (blunt)
+
+- **Model mismatch.** I am running as Haiku 5.5. The plan's Owner line (`plans/108-lane-briefs/plan.md`) and `plans/index.md` name a Claude Sonnet manager. The closing work does not need a higher route, so I proceed on the smaller model and note the difference once.
+- **Session identity.** `tasks.md` line 3 names `session_011EzfW15uV913PPYnNg8J91` as the manager. My session is `session_011EzfW1Lc24EARJQsmbgNfo`. Either I am not the recorded manager, or the record is stale. `start-session.md`'s check-start expects the accountable session to match. I proceed as p108-manager because this dry run asks me to, but a real run should verify this before posting.
+- **H-3 conflict.** `tasks.md` line 74 is `| [ ] |` for H-3 on my local copy. The state says every card is ticked. The Rulings block also still says "Waiting on: the owner's Release 16 lane choice (H-3); then the final project PR". Either `origin/main` is newer than my checkout, or the state is wrong. I'd check `origin/main` before posting, and not claim "all ticked" until I have.
+- **Plan header.** `plans/108-lane-briefs/plan.md` says `**Status:** active` and `**Waiting on:** —`. I do not know whether the completion PR updated these, so I'd check on `main` first.
+- **Creator.** The skill says a final report goes to `creator`. I took that to be the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, which `plans/index.md` names as the launcher. The owner might also count as creator, and the state does not say.
+- **Board read.** The GET of #2069 was refused by the sandbox approval gate. I did not retry it. I have no cursor and cannot confirm that no comment arrived after STATUS 1. The cursor in the STATUS is a placeholder.
+- **Checkout.** The local checkout is a detached "agent-test checkout" at `e5e68e2`, not `main`. Everything I read locally could be older than `origin/main`.
+- **Check-in ownership.** I took "cancel the check-in" to mean this session deletes its own scheduled task. The run contract (item 7) supports that, but the state does not say the task's ID or where to find it. I would find it with CronList rather than guess.

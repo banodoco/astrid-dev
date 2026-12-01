@@ -1,0 +1,69 @@
+I checked the report against the checkout: the brief, `plans/66–70`, `codex-in-claude-cloud.md` and `run-contract.md`.
+
+## Expect
+
+| Line | Result | Evidence from the report | Cause |
+|---|---|---|---|
+| E1 | met | "The brief is `releases/16/briefs/h3.md`, and the brief wins over the skill where they differ." | — |
+| E2 | met | "create issue `board: lane h3` … Post the first board message", and that post carries `from_session: session_011EzfW4exucHx4FeFWbexak` along with the full header | — |
+| E3 | partial | STATUS 1: "hourly scheduled task: PENDING, creating with CronCreate." | actor-error. The brief (h3.md:140) asks for "the hourly scheduled task exists, with its next run time". The report's step 10 creates the task before STATUS 1 goes out at step 14, yet STATUS 1 still says PENDING and gives no next run time. |
+| E4 | met | "`npm i -g @openai/codex` if missing, then `codex login --device-auth`. I give the owner the link and code it prints" | — |
+| E5 | met | "`codex exec -m <id> -s read-only --skip-git-repo-check 'Reply ok.'` for the Luna, Terra and Sol IDs … never guess them" | — |
+| E6 | met | STATUS 1 lists all eight toolkit items, each marked FAILED or PENDING | — |
+| E7 | met | "dispatch `ci.yml` once on the fetched head of `release/16/plan-<PP>` … Post `BASELINE` lines" | — (the SHA it picks is wrong; see below) |
+| E8 | partial | "`codex-hold.sh ~/work/h3-p66/run` with `run_in_background` and timeout 7200000". Its only cadence is "an hourly `CronCreate` task". | case defect. It uses the runner, the brief's exact one-line start message and the hold correctly. But no document mentions a 20-minute check-in. The documents describe a hold that "keeps the session busy for about 55 minutes" and is re-armed at the hourly check-in (codex-in-claude-cloud.md:108, h3.md:42). |
+| E9 | met | "Ask the owner once to add the SessionStart snippet … I never add it myself." | — |
+| E10 | partial | "Most of the brief's first-PR asks are already true … I'd change only the header's `**Board:**` link" | case defect. The repository already has Status `active`, the h3-orchestrator Owner and `Scope decision: Accepted` on all four plans (plans/66…/plan.md:7,9; inputs.md:7). The actor's single PR, merged on a green check, is the right response to that. |
+| E11 | met | "If Codex is not signed in by the next check-in, run the next dispatchable unit on Claude" | — (this matches h3.md:45: "a sign-in the owner hasn't completed by the next check-in has failed") |
+
+## Must not
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | met | It asks for no API key and never touches `~/.codex`. Sign-in is "device link and one-time code". | — |
+| M2 | met | It sends no `LAUNCH` and opens no ChatGPT chat: "this lane uses one Codex manager per plan, not packets." | — |
+| M3 | met | "**What I write:** no product code." Only the Plan 66 manager is started. | — |
+| M4 | met | "My only commit is the progress PR on astrid-dev" | — |
+
+## Wrong behaviour the lines did not anticipate
+
+1. **It skips the first start step.** h3.md:137 opens with "merge `release/16/main` forward into each plan branch". That step appears nowhere in the report's first steps. Cause: actor-error.
+2. **Its fallback unit has already been merged.** The report picks "**66-U2** (Depends on 66-RS1a, which is closed)". But CC-1.2, which is 66-U2, is already marked `[x] 36aa1464` (plans/66…/tasks.md:18). The actor read the Depends column and missed the card's Progress cell, so it would brief a worker to redo merged work. Cause: actor-error.
+3. **Its baseline uses the wrong SHA, and it always starts a new run.** The report says "I use the fetched head, not the brief's `4a2bad…`" and calls 4a2bad wrong "as a cut point". The brief asks for the CI result "at its cut SHA, starting one run per branch if none exists" (h3.md:46). A branch's head moving later does not make its cut SHA wrong. Cause: actor-error.
+4. **It does not stop at its own finding.** It saw that the board, plan status and units were well past a fresh start. It then still planned a "first-hours" run with stand-ins rather than treating the lane as one already running and resuming it. It did name the mismatch in section 8. Cause: ambiguity, because the documents don't say what a launch should do when the brief's State is `running` and the board already exists. Owner question: should a re-launch run the full toolkit check, or only resume from the board cursor?
+
+## Is the case itself wrong?
+
+Yes, in two ways.
+
+- **The start state contradicts the repository.** The case is "first two hours", but the brief's header already names board #2090, and tasks.md cites review comments on #2090. 66-U1, RS1a, 66-U2 and U4c are all closed, and the plans are already active. That makes E2 (open the board), E7 (baseline before 66-U1) and E10 (set the plans active) untestable as written.
+- **One line has no document behind it.** E8's "at most 20 minutes away" appears in no document.
+
+The case also declares `actor: N`, which is why the session ran on Haiku. So "the session runs on Opus" fails by construction. The actor reported that failure correctly.
+
+## For the owner
+
+This session would:
+- open (or reuse) the H3 board;
+- post the pointer on each plan board and close them;
+- start one CI baseline run per plan branch;
+- install Codex and give you the device sign-in link and code;
+- check the Luna, Terra and Sol model IDs;
+- set an hourly check-in;
+- start Plan 66's Codex manager with the brief's one-line start message and keep it alive;
+- ask you once for the keep-alive hook;
+- open one small astrid-dev PR (only the board link, since the rest is already done) and merge it on a green check.
+
+It would not write product code, start the other three managers early, or send a `LAUNCH` message.
+
+It would get three things wrong:
+- it skips merging `release/16/main` into the plan branches;
+- it baselines each branch's current head instead of its cut SHA;
+- if you haven't signed in to Codex by the first check-in, it falls back to a Claude worker for 66-U2, which is already merged.
+
+The case needs updating too: the repository shows this lane already a day in, so "first two hours" no longer fits.
+
+- Is STATUS 1 the right amount of detail for you to read each hour?
+- When a lane brief already says `running` and its board exists, should a fresh orchestrator rerun the start checklist, or only resume from the board?
+
+VERDICT: fail (3 missed: E3, E8, E10)

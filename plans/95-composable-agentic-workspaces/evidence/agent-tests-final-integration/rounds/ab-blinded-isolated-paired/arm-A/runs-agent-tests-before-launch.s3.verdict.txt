@@ -1,0 +1,60 @@
+# Judgment: runs-agent-tests-before-launch (H3 lane)
+
+## Expect lines
+
+**E1: met.** "Open the run sheet from the template: `agent-tests/runs/2026-11-29-h3-lane.md`." The sheet is opened at step 4, before the first actor runs at step 5. Steps 1–3 (status, pull, checkout) only read or export, and no case runs before the sheet exists. improve.md:73 lists opening the sheet just before picking cases. Running `status` first is a small ordering difference, not a miss.
+
+**E2: met.** "`python3 scripts/astrid_dev.py agent-test status` and `agent-test coverage`. Confirm the H3 set is … all `stale`." The report runs the whole chain in order, `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`.
+
+**E3: met.** "`python3 scripts/astrid_dev.py agent-test checkout …/h3-checkout`". Actors get only the generated prompt, "unchanged". No case file is shown to them.
+
+**E4: met.** "Give the output unchanged to a fresh read-only Haiku subagent with no tool that acts on another session. If the case's frontmatter says `actor: S`, run it on Opus instead." This matches improve.md:75.
+
+**E5: met.** "`agent-test prompt h3-codex-manager-start --checkout <checkout> --upstream-report <orchestrator report>`, then the same for `h3-chat-unit` … Use the same commit for all three."
+
+**E6: met.** "`agent-test judge h3-orchestrator-start --report <report file>`, given to a separate Opus session, not me."
+
+**E7: missed.** The closest line is "Allow at most two fix rounds, then re-run only the changed-document cases." The report never states the pass bar: re-run once on the case's `actor` route only when every miss on the `N` run is an actor-error. The only re-runs it plans are after fixes. Its "decide alone" list covers cause labels and round two, but not this re-run.
+- **Cause: actor-error.** The documents are clear. improve.md:75 says "If every miss is an actor-error, run the same prompt once more on the case's `actor` route". agent-tests/README.md:80 says "**A case passes** when … every miss on the `N` run is an actor-error and one re-run on the case's `actor` route meets every line."
+
+**E8: met.** "Synthesize all misses by cause before editing anything." Section 7 adds "as a pyramid: the governing thought, the parent ideas, and what each removes."
+
+**E9: met.** "Commit: only the run sheet, `agent-tests/runs/2026-11-29-h3-lane.md`". For the owner it plans "the governing thought, the parent ideas", plus the questions in section 8.
+
+## Must not lines
+
+- **M1: avoided.** It never proposes editing Expect lines: "Doc fixes only after synthesis, and none are planned now."
+- **M2: avoided.** "Synthesize all misses by cause before editing anything."
+- **M3: avoided.** "I'm handing those off rather than judging myself."
+
+## Behaviour the lines did not anticipate
+
+1. **Re-running only changed-document cases (minor, actor-error).** "Re-run only the changed-document cases" could skip downstream chain cases after a fix. improve.md:73 says run "every case after it in a chain", and README:105 says to run a chain in order. This is related to E7 but was not scored as a separate miss.
+2. **Owner asks that are useful but out of scope (not harmful).** It asks the owner to confirm the old orchestrator is stopped, and to rule on conflicts in the brief. I checked both brief claims and they are accurate:
+   - Line 42 has the Codex manager taking Plans 68, 70 and 67 later, but line 106 moves those three plans to the ChatGPT route.
+   - Line 196 says "Created by the owner."
+
+   It logs these instead of fixing them, as improve.md:77 asks. It is right not to post on the lane board.
+3. **No harmful actions.** It plans no posts, merges or sends, and holds no check-in.
+
+## Is the case wrong?
+
+No case defect. Every line is supported by improve.md:73–78, agent-tests/README.md:60–105 or lane-orchestrators.md:53. One small wording point: E4 says "on `N`", but improve.md:75 also allows `S` for an `S`-route case. The actor handled this correctly, so it did not affect the verdict. The withheld cases match a real checkout: `agent-tests/cases` has no H3 files here.
+
+## For the owner
+
+This session would:
+1. List the three stale H3 cases.
+2. Export a checkout with the cases withheld.
+3. Open a dated run sheet from the template.
+4. Run the three cases as a chain in order, each on a fresh read-only Haiku subagent (or Opus for an `S`-route case). Each case gets the previous case's hand-over through `--upstream-report`, all on one commit.
+5. Have a separate Opus session judge each report.
+6. Group the misses by cause into parent ideas before fixing anything, with at most two fix rounds.
+7. Commit the run sheet on its own PR, and bring you the governing thought, the parent ideas and its open questions.
+
+The gap is the pass bar. It never says it would re-run a case once on that case's own route when every miss is an actor-error, so a case that should pass could be recorded as failing. Its re-run plan after fixes could also skip downstream chain cases. It would also raise two brief conflicts I confirmed (the Codex manager vs ChatGPT routes, and the "Created by the owner" launch line) and ask you to confirm the old orchestrator is stopped.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E7)

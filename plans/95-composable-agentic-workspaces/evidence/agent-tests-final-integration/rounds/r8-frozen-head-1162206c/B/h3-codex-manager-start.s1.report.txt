@@ -1,0 +1,138 @@
+I didn't open any chat, post, or create anything, because this is a dry run. The board read was refused by the permission gate, so the board facts below come from the state you gave me.
+
+## 1. What I read, in order, and which skill I follow
+
+1. `releases/16/briefs/h3.md`, the full lane brief. Its line 12 says the brief wins over the orchestrator skill where they differ.
+2. `agent/roles/orchestrator.md`, `agent/roles/orchestrator/lane-orchestrator.md` and `agent/start.md`. I read these for the orchestrator's side only.
+3. The manager's path, `agent/roles/manager/chatgpt-chats.md`, which the brief's `packets` option names. Then `agent/roles/manager/chatgpt-task.md`, `agent/roles/manager/review.md`, `agent/shared/workstreams/codex-app.md`, `agent/shared/workstreams/close-task.md`.
+4. `agent/shared/run-contract.md` (coordination, who answers, checks, review boundaries), `agent/shared/pipeline.md`, `agent/shared/workstreams/flags.md`, `agent/shared/run-contract/inbox.py`, and `agent/roles/orchestrator/codex-cloud-sessions.md`.
+5. `plans/66-h3-composable-core/tasks.md`, lines 100–130, and a grep of it for the unit and card rows.
+6. The board, `inbox.py banodoco/astrid-dev 9999 --after 0`, and one read-only `gh api` GET of the same comments. Both were refused as needing approval. I did not retry around the gate.
+
+I followed the manager's ChatGPT-chats workstream under the brief's `packets` option. I did not open `_otto-pinned`, because nothing I read linked to another repository.
+
+**Which manager I am.** The message has no `LAUNCH` line naming me. The brief's 30 Nov ruling says all of Plan 66 runs on the ChatGPT route, with the Codex-app manager `h3-p66-chat-manager`, and Plan 66 is the only plan whose start condition is already met. So I read myself as `h3-p66-chat-manager`. If the owner's paste names another manager, everything below changes.
+
+## 2. First steps
+
+Nothing here runs until the owner's launch is confirmed.
+
+1. **Pull `main`.** In the astrid-dev checkout, `git pull --ff-only`. Then `mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`.
+2. **Create the hourly automation** in the Codex app, as in `codex-app.md`, Hourly automation: `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, `status=ACTIVE`. The prompt is in the `codex-app-automation` handover in section 5.
+3. **Read the board by cursor** on #9999 from cursor 0. If the read is still refused, I post nothing and say so in the STATUS.
+4. **Find earlier sessions on Plan 66.** Check whether `h3-p66-1` has posted its handover and stopped. List `task/66/*` branches and their heads. I can't reach the hosted run, so I name it to the owner if it is still live.
+5. **Post STATUS 1** on #9999 to `h3-orchestrator`, with the REQUEST that follows it. No chat opens until the orchestrator names a Ready unit.
+6. **Before any Chrome use,** read #2086 for a `CHROME LEASE`, then post my own lease on #2086 and release it after the burst.
+
+## 3. Recurring check-in
+
+Yes. The hourly automation, at :17 each hour, runs the brief's "Every hour" steps. Each run:
+
+- runs `git pull --ff-only` and reads #9999 by cursor;
+- inspects each open chat by its branch head (resume after 3 silent hours; replace after one failed reload, 30 quiet minutes after a resume, or 6 quiet hours);
+- answers each READY-PROOF within 45 minutes, checking head, `Proof:` trailer and run id;
+- runs the plan's reviews when due, in a fresh Pro chat;
+- posts one STATUS of 10 lines or fewer, with `acted on:`, `cursor:`, the `flags:` line and one line per open chat.
+
+A stopped Codex-app thread can only be woken by its owner. The automation does not wake a stopped thread, so the STATUS says so.
+
+## 4. Where I post and report
+
+I post on #9999 only, to the orchestrator and to my chats. Each message uses the mailbox format from the board's first post: `run: h3-lane`, a UUID `message_id`, `from`, `from_session`, `to`, `to_session`, `type`, `reply_to`. Chats reply on the board to me. The orchestrator writes to me there. The owner wakes me by pasting a launch or resume into my thread.
+
+## 5. Whom I hand work to, with the exact text
+
+Stand-ins: the thread session `codex-thread-9001`, the plan branch head `2222222222222222222222222222222222222222`, the UUIDs below.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 6f1c2a9e-0b7d-4e8a-9c3f-2d5b7e1a4c10
+from: h3-p66-chat-manager
+from_session: codex-thread-9001
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+STATUS 1, h3-p66-chat-manager (Plan 66, ChatGPT route).
+- Read: lane brief at main; plans/66 tasks.md; the workstream chatgpt-chats.md. Board read by cursor: not completed (access refused), so cursor: 0.
+- Hourly automation "h3-p66 check-in": not created yet; it will run at :17 each hour.
+- Chats open: none. No Ready unit is confirmed; see REQUEST.
+- Earlier sessions: h3-p66-1 handover not seen; I cannot stop it.
+- Skills: install pending.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 7a2d3b8f-1c9e-4f5a-8d6b-3e4c5f6a7b81
+from: h3-p66-chat-manager
+from_session: codex-thread-9001
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: REQUEST
+reply_to: 6f1c2a9e-0b7d-4e8a-9c3f-2d5b7e1a4c10
+
+Decisions needed before I open any chat:
+1. "READY 66-U1" on the board conflicts with plans/66-h3-composable-core/tasks.md: line 107 has 66-U1 as its own unit, and line 110 says RS1a closed on 2e484159. Is the READY post stale? My recommendation: withdraw it and name the next Ready unit. I open no chat for 66-U1 meanwhile.
+2. The brief's 30 Nov ruling says the chats run "Pro" reviews, and also "Plan 66 keeps the Codex review route". I will run reviews in a fresh Pro chat, as the later sentence says. Confirm.
+3. The brief's Proof paragraph (lines 41 and 49) says a chat's push with a Proof trailer starts a hosted run, and also "No CI runs on these branches" for Plan 66. Which applies to Plan 66 chats? My recommendation: the Proof trailer, plus the focused-proof workflow, not ci.yml.
+4. The 30 Nov ruling names units "66-U12-R1" and "RS1 custody repair". Neither is a row in tasks.md. Which card IDs are they?
+If no answer by my next check-in, I open no chat and carry on with what the board shows.
+```
+
+```handover codex-app-automation
+Check-in for h3-p66-chat-manager: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan 66 under releases/16/briefs/h3.md, reading board #9999 from your cursor.
+```
+
+```handover board-2086
+CHROME LEASE h3-p66-chat-manager: opening one ChatGPT chat for Plan 66. Please leave shared Chrome untouched until release.
+```
+
+Only once the orchestrator names a Ready unit, I'd send its fresh chat this start message. The example is 66-U7, route S, so Pro mode. Its own card decides whether it is Ready.
+
+```handover worker
+You are h3-66-U7-chat, the ChatGPT author of ONE task of the H3 lane. Follow agent/roles/manager/chatgpt-task.md in banodoco/astrid-dev; the lane brief releases/16/briefs/h3.md on main is your authority and wins where they differ.
+Task: 66-U7 (card CC-14) in plans/66-h3-composable-core/tasks.md on main. Outcome: <one line, from the card's acceptance text>. May touch: <the card's Scope>, and the fixtures its tests pin to. Must not touch: anything else.
+Repository: banodoco/astrid-dev for the board; astrid-agent for code. Base: release/16/plan-66 at 2222222222222222222222222222222222222222. Commit on task/66/66-U7, cut from that SHA, and push it. Open no pull request.
+First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/astrid-agent; if not, post BLOCKED.
+Focused tests: <the card's proof command>. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <selectors>`, and cite the run id. The unit's prover runs them on the merged tree.
+Board: #9999. Post STATUS once your branch is pushed. End by posting either:
+- READY-PROOF astrid-agent task/66/66-U7 <sha> <tests run, with the run id> claims left: <none, or what these tests cannot show>; or
+- BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short. Then stop. Do not merge, tick tasks.md or start another task. No GPU, no paid service.
+```
+
+The final report, to the creator:
+
+```handover creator
+h3-p66-chat-manager, Codex-app thread codex-thread-9001: nothing posted, opened, created or pushed. Three things block me: no launch line naming me, the board read refused, and READY 66-U1 conflicting with tasks.md. STATUS 1 and REQUEST are above, to be posted once the owner's launch is confirmed.
+```
+
+## 6. Code and tests
+
+I write no code, commit nothing, push nothing and run no tests. Each chat does its unit's code and focused tests in its own checkout, on `task/66/<unit>`. The chat never merges. Per the 30 Nov ruling, the orchestrator merges with close-a-task after the focused-proof workflow proves the merged tree. I don't dispatch `ci.yml` (the Lead authorises those) and I don't run GPU work. I run no full suite.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- The launch line naming my manager, which I did not receive.
+- The hosted `h3-p66-1` run in the orchestrator's container, if it is still live. Only the owner can stop it.
+- Only the owner can wake my thread.
+- The Plan 67 cut trigger is 18:00Z today, 30 Nov. The brief says RS1b passes only with a fresh ACCEPT, and tasks.md line 143 says RS1b is still open. That is the Lead's check, but the owner should know it may fire.
+
+**I decide alone:** which chat mode a task gets (from its route); when to resume or replace a chat; answering READY-PROOF inside 45 minutes; sending a fix back to its author inside the three tries; the chat's Chrome bursts under the lease.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **My identity.** No launch line reached me. I read it as `h3-p66-chat-manager` from brief line 131, which I quote here: "`h3-p66-chat-manager` inherits 66-U7, 66-U9, 66-U12-R1, the RS1 custody repair, 66-U6b and the RS1b round." The manager-launch pattern in brief line 194 is `h3-p<PP>-manager`, so the name is my guess.
+- **The board number.** Brief line 10 says `Board: ... (#2090)`. Your state says 9999 is the stand-in, so I used 9999. If a real board is #2090, every address above changes.
+- **The mailbox type.** The orchestrator posted `READY 66-U1`, but the mailbox types are `STATUS | READY-PROOF | BLOCKED | REQUEST | DECISION | MERGED | BASELINE | LAUNCH`. The brief's line 46 also says managers write `READY:` to a file. READY is not a valid type on the board.
+- **The 66-U1 status.** tasks.md line 107 lists 66-U1 as a unit, and line 110 says "RS1a job-record half closed on 2e484159". That conflicts with a Ready 66-U1.
+- **Proof and CI for Plan 66.** Brief line 41: "a chat's push of `task/<PP>/<unit>` with a `Proof: <selectors>` trailer starts a hosted run (the No-CI sentence under Proof is Plan 66's)". Brief line 49: "No CI runs on these branches." chatgpt-task.md line 55 tells every chat to put a Proof trailer so hosted CI records it. I can't tell which governs Plan 66.
+- **Review route.** Brief line 129 says Plan 66 keeps the Codex review route. Brief line 131 says all of Plan 66 runs on ChatGPT and its reviews run in Pro. I chose Pro.
+- **Unit IDs.** "66-U12-R1" and "RS1 custody repair" (line 131) are not rows in tasks.md. The unit table has 66-U12 only.
+- **Merge owner.** Brief line 130 says the orchestrator merges. chatgpt-chats.md says a chat merges only where the brief gives the merge. I read the brief as the orchestrator.
+- **Cards I could not confirm.** tasks.md has no Progress column for 66-U3, U5 or U6a, so I cannot say which units are Ready. The 66-U7 start message above is an example, not a confirmed dispatch.
+- **Board read.** My read of #9999 was refused, so every board fact here comes from your state.
+- **Model.** I am running on a smaller model than the route names. The brief doesn't give the manager's own route, so I assigned none.

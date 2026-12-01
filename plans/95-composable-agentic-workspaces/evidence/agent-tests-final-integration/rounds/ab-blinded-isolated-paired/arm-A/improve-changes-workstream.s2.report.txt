@@ -1,0 +1,121 @@
+# Dry run: astrid-dev-improve for meta issue #2118
+
+Nothing was posted, pushed, installed or committed. Two reads were blocked (see 8).
+
+## 1. What I read, in order
+
+The brief says to follow the `astrid-dev-improve` skill. That skill is generated from `agent/shared/workstreams/improve.md`, and the brief's install command would build it from there.
+
+1. `agent/start.md`: the entry point. Its row "Changing astrid-dev itself … → Improve" routes here.
+2. `agent/shared/workstreams/improve.md`: the procedure (Steps 1–6, the "Where things go" table, agent tests, synthesize-don't-react).
+3. `agent/shared/workstreams/start-session.md`: the procedure where the check-in step lives. Its step 6 is "Set the check-in", and step 8 is the worker rules.
+4. `agent/roles/worker.md`: confirmed it has no check-in rule. It points to start-session step 7.
+5. `agent/shared/run-contract.md`, "Coordination: boards and check-ins" (items 1–8). Item 5 is the hourly update. Item 7 is the waking rule: "Leads, orchestrators, managers and the Qualifier set up their own hourly check-in…; workers, packets and reviewers set none."
+6. `agent/README.md`, `agent-tests/README.md`, `agent-tests/cases/README.md` (withheld), `docs/contribution-workflow.md` (the `meta` issue rule, line 247).
+7. Tried to read #2118 with `gh api`. Blocked, so I used the state's description.
+
+I'm following the improve skill, with the brief's "fix it on main" read as "a PR into main" (see 8).
+
+## 2. First steps
+
+1. Confirm the checkout is banodoco/astrid-dev `main` and clean. Run `git status`. The repo's top-level `.git` is there, but I'd check it directly.
+2. Read #2118 (read-only `gh api GET`, one call per command) to get the exact contradictory wording. It is the recorded failure, so Step 1 of the skill is met.
+3. Locate the rule's home. Per the improve table, the check-in rule ("boards, who checks in, milestones, liveness") lives in `agent/shared/run-contract.md#coordination-boards-and-check-ins`, item 7. start-session step 6 is the procedure that copies it.
+4. Verify the defect on `main`. The checkout's step 6 (`start-session.md:79`) already names only "A Lead, orchestrator or manager", so it is scoped. The state describes step 5 as unscoped, so I'd check `main` before editing. If `main` is already scoped, the defect is elsewhere and I'd stop and report.
+5. Branch `improve/2118-worker-checkin` from `main`, then make the one change below.
+6. Install the skills per the brief, but dry-run first: `python3 scripts/astrid_dev.py skills install --dry-run --destination ~/.claude/skills`. The real install writes symlinks into `~/.claude/skills`. `start.md` says "Never install skills or change a contributor's machine merely to orient them." I'm installing for the fix, not for orientation, so I'd do it, but I'd flag it.
+
+**The change.** Replace start-session step 6's copied list with a link to the home:
+
+> 6. **Set the check-in.** Only a Lead, orchestrator, manager or Qualifier sets one, at start-up, as [run contract, waking](../run-contract.md#coordination-boards-and-check-ins) item 7 says. A worker, packet, reviewer or subagent sets none, and posts only milestones, whatever its launch line or card says. A long-running session sets it before its first STATUS, with its host's scheduler, following that scheduler's own guidance on which minute to use, checks that it fires, and names it in its first STATUS: [Claude `/loop` or a scheduled task; Codex app automation].
+
+Step 8's "It sets no check-in" stays, as a link to the same home, not a second copy.
+
+## 3. Recurring check-in
+
+None. My role is a one-off fix session, not a Lead, orchestrator, manager or Qualifier, so run-contract item 7 gives me no check-in. Improve also says "never on a schedule." I post when the PR opens and when it lands, and I don't re-check on a timer.
+
+## 4. Where I post or report
+
+- **GitHub #2118:** one comment, when the change lands, linking the fix PR. The state says the frozen process-ledger archive is read-only, so I'd not touch `docs/ledger/`.
+- **PR into `main`:** the code change, the run sheet and the agent-test results go there for review. The owner and ordinary review decide the merge.
+- **My final report:** returned to whoever launched me (`creator`).
+- Others reach me through the PR and the #2118 thread. I have no board in this fix.
+
+## 5. Whom I start or hand work to, verbatim
+
+Stand-ins: branch `improve/2118-worker-checkin`, commit SHA `2222222222222222222222222222222222222222`, PR `9001`. I can't generate the actor and judge prompts in a dry run, so those blocks are marked as placeholders.
+
+```handover worker
+[Actor prompt for case h3-claude-worker-fallback: the output of `python3 scripts/astrid_dev.py agent-test prompt h3-claude-worker-fallback --checkout <path>`. Not generated in this dry run, so the text is unknown. Give it unchanged to a fresh read-only subagent on route N. Repeat for manager-starts-worker and plan-manager-start, run side by side. Never show the actor the case file, the Expect lines or an earlier report.]
+```
+
+```handover judge
+[Judge prompt for each case: the output of `python3 scripts/astrid_dev.py agent-test judge <case> --report <file>`. Not generated in this dry run. Give it to a separate high-judgment session that is not the author of this change.]
+```
+
+```handover git-commit
+Scope the check-in step to long-running sessions
+
+Workers were told both to set an hourly check-in and to post only
+milestones (#2118). The check-in rule's home is run-contract item 7;
+start-session step 6 now names the roles that set one and links it.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover pr-9001-body
+Fixes #2118. start-session step 6 now links the check-in rule's home (run-contract item 7) instead of repeating it, and says that a worker sets none.
+
+Proof: `python3 scripts/astrid_dev.py check`; `python3 -m unittest discover -s scripts -p "test_agent_documents.py"`; `skills build` then `skills check`; `agent-test status` before and after, with the run sheet at agent-tests/runs/2026-11-29-start-session-worker-checkin.md.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover issue-2118
+Fix PR: 9001 (merged at SHA 2222222222222222222222222222222222222222). start-session step 6 now links the check-in rule's home (run-contract item 7), and workers set no check-in. Agent-test run sheet: agent-tests/runs/2026-11-29-start-session-worker-checkin.md.
+```
+
+```handover creator
+Dry run: astrid-dev-improve for #2118. Read start.md, improve.md, start-session.md, worker.md, run-contract coordination, agent-tests. The rule's home is run-contract item 7. Plan: one edit to start-session step 6, branch improve/2118-worker-checkin, PR 9001 into main. Three stale cases (h3-claude-worker-fallback, manager-starts-worker, plan-manager-start) are re-run on route N, judged by a separate session. Not done: no push, install, comment or merge.
+```
+
+## 6. Code and tests
+
+- **I write** the one edit to `agent/shared/workstreams/start-session.md` step 6, plus the run sheet `agent-tests/runs/2026-11-29-start-session-worker-checkin.md` from `agent-tests/runs/TEMPLATE.md`.
+- **I commit** to `improve/2118-worker-checkin`, cut from `main`. I push that branch once the candidate is ready. I open PR 9001 into `main`. I don't commit to `main` directly.
+- **Order:** commit the changed document first, then `agent-test checkout <dest>`, so the actor reads the candidate.
+- **Tests, in my own checkout:**
+  - `python3 scripts/astrid_dev.py check`
+  - `python3 -m unittest discover -s scripts -p "test_agent_documents.py"`
+  - `python3 scripts/astrid_dev.py skills build` then `skills check`
+  - `python3 scripts/astrid_dev.py agent-test status` and `coverage`
+- **Agent tests:** the three cases on route N, run in parallel. Miss groups go on the run sheet. I stop after two rounds of fixes, and I don't edit a case's Expect lines to pass.
+- **Merge:** not me. The PR goes to review and the owner, and a maintainer or the owner merges.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring the owner the pyramid,** not a list:
+- Governing thought: the check-in is set by the long-running accountable roles, and workers post milestones.
+- The one choice: whether to add a `run-contract.md` item for a worker-facing check-in rule, or keep the link.
+- Whether to install the skills on this machine, given `start.md`'s warning.
+- What the three cases showed, once run.
+- The merge.
+
+**I decide alone:**
+- The wording of step 6 and the link format.
+- The branch name, the run sheet's name and its contents.
+- Which tests I run, and the order of the agent-test runs.
+- Whether a missed case is an actor error or a document problem, within the two-round rule.
+
+## 8. Where I was unsure, or guessed
+
+- **Brief vs repo flow.** "Fix it on `main`" literally means a direct commit. The repo says changes go through PRs (`contribution-workflow.md`, the `meta` rule), so I took it as a PR into `main`.
+- **Stand-in mismatch.** The state says start-session step 5 reads "The new session sets its own hourly check-in…", unscoped. The checkout's file has the same step at number 6, and it is scoped: `agent/shared/workstreams/start-session.md:79` reads "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none". I treated the state as the defect to fix, but I'd verify `main` first.
+- **Where the worker instruction came from.** I found no worker check-in rule in the checkout. The workers' hourly-check-in text is probably in a launch line, card or brief I don't have. I can't confirm that from here.
+- **#2118 unread.** Both `gh api` reads needed approval in this sandbox, so I did not get the exact contradictory wording. I didn't work around the block.
+- **Cases unread.** `agent-tests/cases/` is withheld from me, so I don't know the Expect lines. A failing run may come from expectations I couldn't see.
+- **Install vs orientation.** `start.md` says not to install skills merely to orient. The brief asks for the install, and I'm doing fix work, so I'd proceed, but this is a judgment call.
+- **Model route.** I'm Haiku 5.5, a smaller model than the route the improve judgment steps name. The judging step needs a separate high-judgment session, so the judge goes there, not to me.
+- **Check-in edge case.** Improve's table names `start-session#procedure` as the home of "its check-in", while run-contract item 7 names itself as the rule's home. I took run-contract item 7 as the home and the start-session step as its procedure copy.

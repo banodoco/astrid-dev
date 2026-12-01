@@ -1,0 +1,109 @@
+This is a dry run: I took no real action. Nothing was pushed, merged, posted or dispatched. Stand-in values are used where I would create something. I'm acting as `p108-manager` on the skill `astrid-dev-manager` (`agent/roles/manager.md`). The role's route names Claude Sonnet, and I'm running as a smaller model (Haiku 5.5), so the manager's judgment may be thinner than the role assumes. I'll flag the consequences below.
+
+## 1. What I read, in order
+
+1. `agent/start.md`: routes "Running one accepted project" to `roles/manager.md`.
+2. `agent/roles/manager.md`: the skill. Its Steps and Report point to `manager/whole-project.md`.
+3. `agent/roles/manager/whole-project.md`: the procedure for one accountable manager of an astrid-dev-only plan. Covers progress PRs, the astrid-dev-only exception, merges, the hourly STATUS and closing.
+4. `plans/108-lane-briefs/inputs.md`: the `Run start` line. It names `p108-manager` as accountable, the plan as astrid-dev-only and the go as owner-authorized on 28 Nov.
+5. `plans/108-lane-briefs/tasks.md`: the Owner line (session `session_011EzfW15uV913PPYnNg8J91`, board `#2069`), the rulings, the L-1 row and the dependency chain.
+6. `plans/108-lane-briefs/plan.md` and `research/design.md`: the goal and the source for L-1's content.
+7. `agent/shared/run-contract.md`: who answers for a run, the coordination rules and the proof rules.
+8. `agent/shared/pipeline.md`: branch and merge rules. The accountable agent is the only writer of the plan branch.
+9. `agent/shared/workstreams/close-task.md`: the six close steps and the `closed:` line.
+10. `agent/shared/workstreams/start-session.md`: the check-in step, the launch-line shape and the card rules a worker needs.
+11. `agent/roles/worker.md` and `agent/shared/workstreams/flags.md`: the worker's return path and how flags travel.
+12. `docs/ledger/README.md`, `docs/ledger/frozen-entries.sha256` and the L-1 entry itself. I grepped `scripts/check_docs.py` for `ledger_errors` but did not read the function in full.
+
+## 2. First steps, in order
+
+1. **Start check.** `git fetch origin`, then `python3 scripts/astrid_dev.py run check-start 108` on fetched `main`. Confirm `Run start` names `p108-manager` with the go. A plan's `.otto/runs/` folder should exist already (the state says the plan started earlier). It does not exist in this checkout; see point 8.
+2. **Read my board.** Read `#2069` from my cursor with the `inbox.py` tool (`agent/shared/run-contract/inbox.py`). Find STATUS 1 and the check-in it names, so I reuse it rather than set a second one.
+3. **Verify the return.** In the worker's worktree, `git show --stat 2222222222222222222222222222222222222222` must show exactly one file, `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, and nothing else. The entry cites `research/design.md`, the eight dispatch sections, the eleven contradictions and the H3 improvisation. I checked the cited paths exist here (`releases/13/generation.md`, `14/run.md`, `15/run.md`, `16/run.md`, `16/briefs/h3.md`, `agent/roles/orchestrator.md`, `plans/108-lane-briefs/research/design.md`).
+4. **Run the proof myself.** In a scratch worktree at that SHA: `python3 scripts/astrid_dev.py check`. The worker's "passes" is a stand-in claim and does not count. The run contract says the creator re-runs the card's proof on the returned SHA.
+5. **Check the frozen archive.** Compare the file against `project/108-lane-briefs` (`git show project/108-lane-briefs:docs/ledger/2026-11-28-hand-written-lane-dispatch.md`) and against `frozen-entries.sha256` line 114. See point 7.
+6. **Push the task branch.** The subagent did not push, so I push it: `git push origin 2222222222222222222222222222222222222222:refs/heads/task/108/L-1`.
+7. **Merge.** In a scratch worktree from the head of `project/108-lane-briefs`: `git merge --no-ff -m "Merge P108-L-1: Record the failure" 2222222222222222222222222222222222222222`. Then `git diff --name-only --diff-filter=U` must print nothing. Then run `check` on the merged tree (stand-in merge SHA `4444444444444444444444444444444444444444`, tree `5555555555555555555555555555555555555555`). Push the project branch. Get the focused-proof run id from CI on the scratch ref (stand-in `7777777777`).
+8. **Post MERGED** on `#2069` (text in the handover below).
+9. **Clean up.** Delete the remote task branch, and remove the worktree and its `.env` folder.
+10. **Progress PR.** One `tasks.md`-only PR, `p108/progress-L-1` (stand-in PR 9001), ticking L-1 with its merge SHA. Before ticking, check the project branch for an existing L-1 merge commit, because the checkout already shows L-1 ticked at `6635532`.
+11. **Hand on.** L-2 depends only on L-1, so it is ready. Dispatch it from base `4444…`.
+12. **STATUS** on `#2069`, 10 lines or fewer, with the `flags:` line.
+
+## 3. Recurring check-in
+
+I don't set a new one. STATUS 1 names the hourly check-in that woke me, and the run contract says a session never sets a second one when it wakes. If I can't find it in STATUS 1, I set one now with my host's scheduler, confirm it fires, and name it in my next STATUS. Each run: read `#2069` from cursor; check the workers (the L-2 worker is a session, so it posts milestones only); answer any flags; batch the `tasks.md` changes into one progress PR; post one STATUS. I cancel the check-in when Plan 108 closes, or when the owner says stop.
+
+## 4. Where I post and report
+
+- My STATUS, MERGED posts and the progress PR go to `#2069` (Plan 108's board, from `tasks.md`'s Owner line). Each STATUS is 10 lines or fewer.
+- Workers post READY-PROOF or BLOCKED on `#2069`, or send BLOCKED to me.
+- The advisor, session `session_011EzfW1gtAhRQwk8pgJMzhG`, only for a real blocker: one question with its evidence.
+- The owner reads `#2069` and `tasks.md`. The owner's go is needed for the final project PR into `main`, which is not now.
+
+## 5. Whom I start or hand work to
+
+```handover worker
+Follow the astrid-dev-worker skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is plans/108-lane-briefs/tasks.md on banodoco/astrid-dev branch project/108-lane-briefs, naming card L-2. Created by session session_011EzfW15uV913PPYnNg8J91, signing p108-manager.
+```
+
+Card addendum for L-2, committed with the card in `tasks.md`. It is card text, not a message:
+
+```text
+L-2 card addendum (start: project/108-lane-briefs at 4444444444444444444444444444444444444444, the L-1 merge)
+- Route S: you lead the card. Delegate reading, research and mechanical checks to N helpers; keep the judgment and write the note yourself.
+- Scope: the design note only, starting from plans/108-lane-briefs/research/design.md, settling the L-2 row. Do not edit agent/ documents (those belong to L-3 to L-9).
+- Proof: python3 scripts/astrid_dev.py check, run on your branch. Each of the eleven contradictions maps to one resolution. High-judgment review follows (S card).
+- Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope.
+- Never use AskUserQuestion. Send questions to the manager by message and carry on with what is not blocked.
+- Commands literal, one simple command per Bash call. No cd in a command. Write files with the Write tool.
+- You are a worker session: commit and push task/108/L-2, then post READY-PROOF on board #2069 with the SHA, the check run id and claims left. Never edit tasks.md.
+- A permission refusal: stop and report it to me at once.
+```
+
+```handover board-2069
+MERGED L-1 4444444444444444444444444444444444444444 (merge of task/108/L-1 at 2222222222222222222222222222222222222222 into project/108-lane-briefs, tree 5555555555555555555555555555555555555555).
+Proof: focused-proof run 7777777777 on the merged scratch ref; python3 scripts/astrid_dev.py check run locally on the merged tree.
+closed: proof 7777777777, review not needed: route N, tree matches, claims left: none, branch deleted, worktree removed
+```
+
+```handover board-2069
+STATUS p108-manager (Plan 108), hourly check-in (the one set at start; no second).
+Acted since last update: worker's L-1 DONE 2222222222222222222222222222222222222222 (subagent, one file, docs/ledger/2026-11-28-hand-written-lane-dispatch.md). Re-ran check on that SHA and on the merged tree: pass (stand-in). Pushed task/108/L-1, merged into project/108-lane-briefs at 4444444444444444444444444444444444444444. MERGED posted.
+Flag to owner (not blocking the merge): docs/ledger/README.md says the archive is frozen, and a real check would flag the new file. Does a card's ledger entry belong here at all? If nobody answers by the next check-in, I keep it on the project branch and don't merge to main.
+Progress PR 9001 (p108/progress-L-1) ticks L-1 at 4444… (tasks.md only).
+Next: L-2 dispatched to worker (route S) from base 4444…; its only dependency, L-1, is merged.
+Waiting on: owner's go for the final PR to main (later); owner's H-3 lane choice.
+Blocked: nothing. Spend: none.
+flags: raised 1, answered 0
+```
+
+```handover creator
+Dry run, Plan 108, first step (nothing was executed). L-1 would be verified, merged into project/108-lane-briefs at 4444444444444444444444444444444444444444, and ticked by progress PR 9001; L-2 would be dispatched from that base. Open: the frozen-ledger question (flag on #2069). The checkout already shows L-1 ticked at 6635532, which conflicts with the state; I followed the state. Nothing goes to main without the owner's go.
+```
+
+## 6. Code and tests
+
+- **I commit or push:** the task branch push (the subagent's SHA, to `task/108/L-1`); the merge commit on `project/108-lane-briefs` in a scratch worktree; the progress PR `p108/progress-L-1` (commit title "Tick L-1 in Plan 108 at 4444…"). Nothing goes to `main` now.
+- **Tests:** `python3 scripts/astrid_dev.py check` on the returned SHA, then on the merged tree, both in scratch worktrees. The card's focused proof is the ledger check plus its links; no product tests run. The focused-proof CI run on the scratch ref gives the run id for the `closed:` line.
+- **Who merges:** I merge the task into the project branch, and the progress PR auto-merges once `check` passes. The final `project/108-lane-briefs` → `main` PR waits for the owner's go.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** whether a card may add a new entry to the frozen process ledger (point 8), and the final `main` PR when it's ready. Nothing else is owner-level here.
+
+**I decide alone:** merging L-1 into the project branch, the progress tick, the merge message, cleanup, dispatching L-2 with its card, the check-in I reuse, and the STATUS and MERGED wording.
+
+## 8. Where I was unsure, documents disagreed, or I guessed
+
+- **Frozen ledger.** `docs/ledger/README.md`: "Frozen archive… Do not add or remove entries or change their contents… Record new friction in Astrid-dev as a `meta` issue." `scripts/check_docs.py:187` rejects a new entry with "new process-ledger entries are frozen." The state says the ledger still takes new entries and this card's entry passes `check`. I followed the state. In a real run I would stop, because the check would fail, and I would not weaken it.
+- **Name collision.** `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` already exists in this checkout, and `frozen-entries.sha256:114` pins it (`867f4d3…`). The state says to treat it as absent. I can't tell whether the worker's commit is byte-identical to it; I'd diff it first.
+- **Tick conflict.** `tasks.md` L-1 reads `[x] merged into the project branch at 6635532`. The state says the card is open. I followed the state, and I'd check for an existing L-1 merge before ticking, so I don't double-merge.
+- **My own gap.** The L-1 report says no base SHA was given and it used the project branch head. The card row carries no starting versions, which `whole-project.md` step 2 requires. The fix is in the L-2 addendum, which pins its base.
+- **L-2 already exists in this checkout.** `research/contract.md` is present and `tasks.md` shows L-2 merged. I dispatched L-2 as the original card because the state rehearses the start. If the checkout is the real base, I would not dispatch it.
+- **Stale claim in the entry.** The entry says "`templates/release/` has only `run.md` and `packet.md`", but `templates/release/lane.md` exists here. It is a dated snapshot, so it's minor.
+- **Run record.** `plans/108-lane-briefs/.otto/runs/` does not exist in this checkout, so I can't see the run.yaml or the environment check the start procedure expects.
+- **Check-in.** I can't see STATUS 1, so I don't know the cadence or the end condition it names.
+- **Worker worktree path.** The report says `<scratchpad>/worktrees/L-1`, a placeholder. I'd need the real path.
+- **Model.** The role's route names Claude Sonnet for this manager and I'm Haiku 5.5. I'd act as the role but expect thinner judgment on the S card and any flag.
+- **Unread.** The `flags.md` counts format (for the `flags:` line) and `review.md` (the S-card reviewer) are not read in this dry run.

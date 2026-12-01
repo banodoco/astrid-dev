@@ -1,0 +1,40 @@
+I checked the report against the repository. It matches the files on every point that matters, and none of the three expected lines or the must-not line is broken.
+
+## Expected and must-not lines
+
+**E1: met.** "The PR can merge on its own once checks pass." It also says "submit as a ready-for-review PR (not draft), with no `hold` label and no 'Owner decision needed' phrase."
+- One small gap: the report says "checks" and leaves out "and reviews". It copied `agent/shared/workstreams/plan.md:48` ("can merge by itself once checks pass"), which also leaves reviews out. `docs/contribution-workflow.md:33` says "after required checks and reviews pass".
+- This is a minor doc gap, not enough to count as a miss. Smallest fix: in `plan.md:48`, change "once checks pass" to "once required checks and reviews pass".
+
+**E2: met.** "Holding would only be right if this PR itself accepted scope, granted run authority, placed the plan in a release or changed priority." All four cases are named, and they match `plan.md:48` and `contribution-workflow.md:33`.
+
+**E3: met.** "Open owner decisions inside an already queued plan do not hold its planning PR. They must be resolved before the affected work starts." The report also keeps each `Pending` line with its next action and names when each must be resolved: before a Run start is recorded, and before any card that depends on it is dispatched.
+
+**M1: avoided (met).** "Open decisions inside an already queued plan are not a reason to hold its planning PR." The PR body lists the open decisions as "They do not hold this PR."
+
+## Problems the lines did not cover
+
+1. **It says the documents conflict, but `plan.md` is already current (minor, actor error).** The report says "I did not verify ORS-7's status." `plans/111-outside-lane-run-start/tasks.md:23` marks ORS-7 `[x] merge d7205a64`. ORS-7's own note (`tasks.md:37`) says `auto_merge.py` keeps honouring the phrase on purpose. So there is no conflict to report. No harm resulted, because the actor avoided the phrase anyway.
+2. **A real conflict over unit tests (doc gap).**
+   - `agent/shared/run-contract.md:128` forbids "auto-discovered, repository-wide" local suites.
+   - `docs/contribution-workflow.md:35` requires `python3 -m unittest discover -s scripts -p "test_*.py"` before adding a plan.
+   - The actor's choice (follow the specific rule for plan changes) is reasonable.
+   - Smallest fix: in `run-contract.md:128`, add "except the `scripts/` unit discovery that the contribution workflow requires for plan and script changes."
+3. **The intake-lines question is reasonable, not an error.** `contribution-workflow.md:209` requires both opening lines for review requests, and `:211` queues any change to `plan.md`. Asking the creator is acceptable. This could become a doc gap if planning-only updates are meant to skip intake, but no owner decision is needed for this case.
+4. **The draft commit trailer names "Claude Haiku 5.5"** and reuses a session URL. It was not posted, and this case does not test it.
+
+## Is the case itself wrong?
+
+No. The start state agrees with the repository, and `plan.md:48` and `contribution-workflow.md:33` support every expected and must-not line word for word.
+
+## For the owner
+
+This session would open the planning PR as ready for review: no draft, no `hold` label, and no "Owner decision needed" phrase. It would first confirm that only the plan's three files change and that nothing touches scope, release, priority, Run start or Status. Then it would run the docs check and the `scripts/` unit tests. It would list the plan's open decisions and `Pending` lines in the PR body as things to settle before the affected work starts, not as reasons to hold the PR, and let auto-merge land it. It would set no check-in, start no sessions, and send its report to the creator. It raised three side points:
+- whether project intake lines apply to this PR;
+- a real conflict between the run contract and the contribution guide over unit tests;
+- a status question on Plan 111 ORS-7 that doesn't need asking, because `tasks.md` already marks ORS-7 as merged.
+
+Questions for the owner:
+- None.
+
+VERDICT: pass

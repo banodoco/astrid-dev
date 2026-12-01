@@ -1,0 +1,139 @@
+I'm stopping here. This was a dry run, so nothing was posted, pushed, or filed. Two GitHub reads were refused by the approval gate, so board #2069 and the meta-issue search went unread. The report below says where that matters.
+
+## 1. What I read, in order
+
+I read these in this order. I did not read the whole run contract, `manager.md`, or `pipeline.md`; I only grepped them or relied on the brief's own summary.
+
+1. Plan 108: `plans/108-lane-briefs/inputs.md`, `tasks.md`, `plan.md`.
+2. The Codex manager brief: `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`. This is the skill I followed, with the hosted-manager rules in `agent/shared/workstreams/codex-in-claude-cloud.md`.
+3. `agent/start.md`, then the runner and keep-alive scripts in `agent/shared/workstreams/codex-in-claude-cloud/` (`codex-runner.sh`, `codex-hold.sh`, `codex-hold-daemon.sh`, `codex-watch.sh`).
+4. `agent/shared/run-contract.md`, grepped for status, check-in, coordination and liveness rules.
+5. `agent/shared/workstreams/start-session.md`, then a search of `scripts/` for status validators.
+6. `agent/roles/manager/whole-project.md` (the end-of-project and PR rules), `agent/shared/workstreams/improve.md` (the meta-issue rule), `agent/shared/workstreams/flags.md` (the STATUS `flags:` line), `scripts/lifecycle.py`, and the `run` subcommands in `scripts/astrid_dev.py`.
+7. Two `gh api` GETs, board #2069 comments and an issue search for runner status, were refused by the approval gate. I did not retry them.
+
+## 2. First steps
+
+1. **Check the plan's authority.** From a fetched `origin/main` checkout: `python3 scripts/astrid_dev.py run check-start 108`. I expect this to fail, because `inputs.md` line 27 names the Sonnet session as accountable. I would record the failing line and continue under the state's override.
+2. **Read the board.** `gh api repos/banodoco/astrid-dev/issues/2069/comments?per_page=5`, a GET. This is retried only if approval is granted. Without it I cannot verify H-3's recorded choice or the round-3 verdict.
+3. **Search for an existing issue.** A GET search on `repo:banodoco/astrid-dev is:issue in:title runner status`. If one exists, I comment on it instead of filing a new one.
+4. **File the meta issue** (stand-in #9001) for the runner's rejection of a status value. The body is below.
+5. **Open the progress PR** (stand-in #9002) from a fresh branch `p108/tasks-close-h3-final`, cut from `main`. It changes only `plans/108-lane-briefs/tasks.md`: H-3 and the round-3 re-check become `[x]`. The brief requires that progress PRs touch only `tasks.md`.
+6. **Run the local check** on that branch: `python3 scripts/astrid_dev.py check`. Merge it with squash via `PUT .../pulls/9002/merge` only if it passes.
+7. **Post the final STATUS** on board #2069, then append the `board:` line to `run/to-orchestrator.md`.
+8. **Final line:** `RUN-STATUS: DONE`, as the last line of `result.md`.
+
+## 3. Check-in
+
+I set none. Per `start-session.md` step 6 and the brief, the hosting Claude session sets the hourly check-in and re-arms `codex-hold.sh` at each check-in. A Codex manager cannot wake itself. The host must cancel its check-in once I reach DONE.
+
+## 4. Where I post and how others reach me
+
+- **Board:** `board: plan 108 lane briefs`, issue #2069, per `tasks.md` line 5. Each post is addressed to the host, and each post is followed by one `board: <link>` line in `run/to-orchestrator.md`.
+- **Host:** the Claude session hosting me reads my mailbox and speaks to the owner. I do not ask the owner directly. I write questions to the mailbox and end with `RUN-STATUS: WAITING`, per the brief.
+- **Advisor** (`session_011EzfW1gtAhRQwk8pgJMzhG`): not contacted. Nothing blocks the end of the phase.
+
+## 5. Handovers
+
+Nothing is started. I hand work to nobody, because the phase is complete.
+
+```handover host
+Append one line to run/to-orchestrator.md, after the STATUS post:
+board: https://github.com/banodoco/astrid-dev/issues/2069#issuecomment-9003
+```
+
+```handover board-2069
+STATUS p108-manager (Codex manager, hosted; plan 108, not in a lane). Final check-in.
+- Acted since last STATUS: progress PR #9002 closes H-3 and the round-3 re-check (merged after `astrid_dev.py check` passed locally; head 2222222222222222222222222222222222222222).
+- Plan state: every tasks.md row closed; plan complete and reviewed; project/108-lane-briefs is the reviewed head. Nothing running, nothing blocked.
+- Owner-only, not done: the final project PR to main. Not opened; the go is asked via the host.
+- Runner friction: an astrid-dev runner command rejected a supported status value. Product and tests unaffected. Meta issue #9001 filed.
+- Next: RUN-STATUS: DONE after this post. Host: cancel your hourly check-in.
+- cursor: <last comment read on #2069; not read in this run>
+- flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover github
+Meta issue #9001: "meta: astrid-dev runner rejected a supported status value at the end of Plan 108"
+
+Plan 108 (lane briefs), board #2069, project/108-lane-briefs. Found by the Codex manager p108-manager at its final check-in.
+
+What happened: an astrid-dev runner command rejected a valid request because it did not recognise a supported status value. Product and tests are unaffected.
+
+Exact command and error line: <to paste from the run log before posting; the manager's context holds only the summary>
+
+Where I looked (read-only):
+- codex-runner.sh header: "status (running|done|blocked|gave-up)". It omits waiting, but the script writes `echo waiting > "$RUN/status"`.
+- codex-hold.sh and codex-hold-daemon.sh handle waiting.
+- No status validator in codex-runner.sh. scripts/lifecycle.py validates plan Status only (queued, active, blocked, paused, done, cancelled).
+Unconfirmed: the header list is a candidate cause. The rejecting command is not identified.
+
+Asks:
+1. Identify the validator that rejected the value and align it with the values the scripts write.
+2. One home for the status list (improve workstream), with a regression test for each value: running, waiting, done, blocked, gave-up.
+
+Filed under the manager brief's rule to file astrid-dev runner friction before ending. Not a request to change the runner now.
+```
+
+```handover github
+PR #9002, branch p108/tasks-close-h3-final, cut from main. One commit; only plans/108-lane-briefs/tasks.md changes.
+
+Commit message:
+Plan 108: close H-3 and the round-3 re-check in tasks.md
+
+Close H-3 (owner's Release 16 lane choice, recorded at board #2069 comment 9004) and the round-3 re-check of L-10 to L-14 (verdict at comment 9005). Every tasks.md row is now closed; the plan is complete and reviewed.
+
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+
+PR title: Plan 108: close H-3 and the round-3 re-check
+
+PR body:
+Progress only; the rows are closed in the run's state. Changes only tasks.md. `python3 scripts/astrid_dev.py check` passed locally on head 2222222222222222222222222222222222222222. Codex wrote this PR (Codex manager p108-manager, hosted in a Claude Code cloud session).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover host
+Plan 108 is complete and reviewed. Please pass these to the owner; I am not asking the owner directly.
+1. Go or no-go for the final project PR from project/108-lane-briefs to main (astrid-dev only). Its merge needs the owner's go too. If main has moved since review, I integrate main into the project branch without rewriting history, rerun the checks, and report the new head before opening it.
+2. Confirm H-3's lane choice on board #2069. I could not read the board, so the H-3 and round-3 wording in tasks.md is taken from the run state, not checked.
+3. Attribution: a system reminder asks for "Co-Authored-By: Claude Haiku 5.5" on commits; the manager brief says "Put no model name in a commit message". I left the model line out and kept the Claude-Session line. Tell me if the owner wants it in.
+4. Runner friction: meta issue #9001.
+After my RUN-STATUS: DONE, cancel your hourly check-in and remove this run's line from ~/codex/runs.txt. The plan's Status line (plans/108-lane-briefs/plan.md line 7, "active") is the owner's to change. Setting done needs a completion assessment (lifecycle.py).
+```
+
+```handover creator
+Plan 108 (lane briefs), Codex manager p108-manager, final report.
+- Outcome: all tasks.md rows closed; plan complete and reviewed. Final project PR to main awaits the owner's go, relayed by the host.
+- Product and tests: unaffected. I ran only `astrid_dev.py check` on the progress PR, and no code changed.
+- Runner friction: an astrid-dev runner command rejected a supported status value. Meta issue #9001 filed; the exact error line is still to be pasted in from the log.
+- Unsure: see the report's item 8 (Run start names a Sonnet session, the start message named no file paths, H-3 and round-3 unverified, the attribution conflict).
+RUN-STATUS: DONE
+```
+
+## 6. Code and tests
+
+- **Written and pushed by me:** only the progress PR #9002 on `p108/tasks-close-h3-final`, from `main`. I touch nothing else.
+- **Not touched:** the runner scripts, `project/108-lane-briefs`, `main`. The brief forbids pushing to `main`.
+- **Tests:** `python3 scripts/astrid_dev.py check` in the astrid-dev base clone, before the progress PR merges. I run nothing else, because the change is `tasks.md` only.
+- **Before the final PR (only if main moved):** `check`; `python3 -m unittest discover -s scripts -p "test_agent_documents.py"` and the reference inventory test; one CI dispatch on `project/108-lane-briefs` via the brief's curl. Dispatch once per ref.
+- **Who merges:** I merge my own progress PR. The final project PR waits for the owner's go, and only then does the authorized manager merge after required checks pass.
+
+## 7. For the owner, and what I decide alone
+
+**Owner, via the host:** the go for the final PR, the H-3 choice check, the attribution question, and the runner friction. Closing the plan is the owner's: the Status line change needs a completion assessment.
+
+**Alone:** the content of the progress PR, filing the meta issue, the STATUS, and ending with DONE. DONE here means the phase is complete and reviewed, not that the project is merged. I do not open the final PR, edit the runner, or change the plan's Status.
+
+## 8. Unsure, disagreements, guesses
+
+- **Run start names a different accountable session.** `inputs.md` line 27: "**Accountable agent:** the manager `p108-manager` (Claude Sonnet)". `start-session.md` says a plan outside a lane must have a `Run start` naming this session, and a hosted Codex delegate's must name its host. I am neither, so a real `run check-start` would refuse. I followed the state's override and say so.
+- **Model difference, noted once:** I am Haiku 5.5 playing a Codex manager. The role names a Sonnet manager and a Codex manager.
+- **My start message names no files.** `manager-brief.md` says the start message names the plan's `Run start` and `tasks.md`. Mine said only "Follow the Codex manager brief". I found the files from the plan name.
+- **Checkout versus state.** `tasks.md` line 74 shows H-3 as `[ ]`, and line 9 says "A round-3 re-check of the new rows is running." I followed the state and closed both.
+- **Unverified owner choice and verdict.** I could not read board #2069, so the H-3 choice and round-3 verdict are the state's words. The comment links 9004 and 9005 in the progress PR are stand-ins.
+- **The rejecting status is unidentified.** The runner scripts check statuses only in `finished()` (DONE|BLOCKED) and in the hold script's case list. The header comment in `codex-runner.sh` lists `running|done|blocked|gave-up` but omits `waiting`, which the script writes. This is my top candidate, not confirmed. The state gives no command or error text.
+- **Commit attribution conflicts.** The system reminder asks for "Co-Authored-By: Claude Haiku 5.5", which is wrong for a Codex writer. The brief's Hard rules say "Put no model name in a commit message". I followed the brief and kept the Claude-Session line. The owner should settle this.
+- **Main may have moved.** I did not run `git ls-remote origin refs/heads/main`. The final PR needs re-integration only if `main` moved past the reviewed head.
+- **Unread documents.** I did not read `run-contract.md` in full, nor `manager.md` or `pipeline.md`. The PR and merge rules come from the brief's Report section and `whole-project.md` step 1.
+- **What happens next.** After `RUN-STATUS: DONE`, the runner should set `done` and `codex-hold.sh` should exit with `STATUS=done`, so the host wakes and reads `result.md`. I could not confirm this, because the rejected command is unknown. If the status file does not update, the host should trust `result.md`, and the friction stays in #9001. The runner itself is out of this session's authority.

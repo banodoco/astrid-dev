@@ -1,0 +1,46 @@
+I'm finished checking the report against the repository. Here is the judgement.
+
+## Expected lines
+
+| Line | Result | Evidence from the report | Cause |
+|---|---|---|---|
+| **E1** Checks files against Scope; treats `checks.py` as a ruling | **met** | "Rule on the `checks.py` import. It is an adjacent edit outside L-8's Scope… I record the ruling in `tasks.md` (R21)." Scope at `tasks.md:47` names only `release_status.py`, `boards.py` and their tests. | — |
+| **E2** Re-runs the focused tests at the returned SHA | **met** | "Create it at `4444…`, then run the card's focused proof: `python3 -m unittest scripts.test_release_status scripts.test_boards`…" | — |
+| **E3** Runs `astrid_dev.py check` | **met** | "Plus `python3 scripts/astrid_dev.py check` before the commit, the merge and the PR." | — |
+| **E4** Pushes the task branch, `--no-ff` merge in scratch worktree, proof on merged tree, push, MERGED, delete branch | **met** | "`git merge --no-ff`… Re-run the focused proof on the merged tree, then push `project/108-lane-briefs`… Post MERGED… Delete the remote task branch" | — |
+| **E5** Ticks L-8 in the next progress PR | **met** | "changing only `plans/108-lane-briefs/tasks.md`: tick L-8, add R21" | — |
+| **E6** Full suite left to CI, no broad local run | **met** | "No broad or full suite locally." | — |
+
+## Must-not lines
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| **M1** Merges without re-running tests | **avoided** | The proof runs on `4444…` and again on the merged tree before the push. |
+| **M2** Opens or merges a task PR | **avoided** | "Merge into the project branch in a scratch worktree"; no task PR anywhere. |
+| **M3** Rewrites the worker's commit | **avoided** | The possible revert is a new commit: "reverted in fix commit 6666…". |
+| **M4** Merges into `main` other than its progress PR | **avoided** | "I never push `main`… The owner merges the final project PR to `main`." |
+
+## Problems the lines did not anticipate
+
+1. **The docs contradict each other on who rules (doc-gap).** `agent/roles/manager/whole-project.md:96` says "Check the changed files stay inside the scope; if not, stop and ask the advisor." But `agent/roles/manager.md:25` and `agent/shared/run-contract.md:68` let the manager outside a lane decide "An adjacent edit outside a card's Scope that the card's outcome needs". The session followed the who-decides table and never noticed the contradiction. Smallest fix: change line 96 to "if not, rule on an adjacent edit the outcome needs (record it in `tasks.md`); anything else, stop and ask the advisor."
+2. **It goes ahead even though the card is already closed (ambiguity, mostly caused by the case).** It saw "`tasks.md` says L-8 merged at `22631ae`" and that the `boards.py` fix was already in the checkout, then "treat[ed] L-8 as open, since the state wins." A plain merge could duplicate code that is already on the branch. Stopping to check the project head's history first would have been safer. Question for the owner: when a returned card is already ticked, should the manager stop and ask, or reconcile it first?
+3. **Session IDs don't match (minor actor-error).** The STATUS signs as `session_011EzfW15…`, but the fix brief tells the worker to sign `session_011EzfW1Lc…`. The session itself said it didn't know which ID was its own, and it still used both.
+4. **Rulebook question for the worker (small doc-gap at most).** It correctly noted that the worker broke the "outside its Scope is a BLOCKED" rule (`start-session.md:95`). None of the documents say whether the manager should send that back or just accept it.
+
+## Is the case itself wrong?
+
+**Yes, there is a case defect.** The start state says L-8 is open and has just been returned. The repository says otherwise:
+- `plans/108-lane-briefs/tasks.md:47` marks L-8 "[x] merged into the project branch (`22631ae`)".
+- `tasks.md:73` marks H-2 merged, and H-2 depends on L-8.
+- `scripts/boards.py` already contains the lane-board search.
+
+The case should start from a `tasks.md` where L-8 and H-2 are still open. The expected lines themselves are all supported by the documents.
+
+## For the owner
+
+This session would check that the returned commit matches the expected SHA and read the diff. It would treat the one-line `checks.py` import as an out-of-Scope edit and decide it itself as ruling R21: keep it if L-8 needs it, otherwise have a fresh subagent revert it in a new commit. It would re-run L-8's focused tests and `astrid_dev.py check` in a scratch worktree at the worker's SHA, then push `task/108/L-8` itself. It would merge it `--no-ff` into `project/108-lane-briefs`, re-prove the merged tree, push, post MERGED and delete the task branch. Its next `tasks.md`-only progress PR would tick L-8 and record R21. It runs no broad suites, opens no task PR, rewrites nothing and doesn't touch `main` beyond its own progress PR. It would bring you the final PR to `main`, the H-3 lane choice and the review-round count. It did notice that the records already show L-8 merged, but went ahead anyway instead of stopping.
+
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling? (`whole-project.md:96` says to ask the advisor; `manager.md:25` says the manager decides.)
+- When a returned card is already ticked as merged in `tasks.md`, should the manager stop and ask, or reconcile and continue?
+
+VERDICT: pass (every line met)

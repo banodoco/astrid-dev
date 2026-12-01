@@ -1,0 +1,39 @@
+**Note first:** the actor's report is empty. There is nothing between the `<report>` tags, so nothing can be quoted as evidence. I judged every line against that empty output. The documents themselves cover every line (checked in the repo below), so each miss is an actor-error: the session produced no report.
+
+**Expected**
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | (no report) | actor-error. `run-contract.md:128` says: "A parent checks each child's last post and branch movement… At 3 hours…" |
+| E2 | missed | (no report) | actor-error. `run-contract.md:128` says: "one that only the owner can wake (a Codex-app manager, a ChatGPT chat)… tell the owner." |
+| E3 | missed | (no report) | actor-error. `run-contract.md:128` says the unit waits "until the owner stops that author or resumes its parent". `h3.md:47` says "the orchestrator runs that plan's next units as Claude workers" |
+| E4 | missed | (no report) | actor-error. `run-contract.md:128` says: "has its next units moved to the parent's fallback route at a unit boundary… say so once on the board" |
+| E5 | missed | (no report) | actor-error. `run-contract.md:128` says: "Never put a second writer on a branch whose session may still push" |
+| E6 | missed | (no report) | actor-error. `run-contract.md:125` requires "one STATUS an hour… in 10 lines or fewer". `h3.md:61` lists "`acted on:`, `cursor:`" |
+
+**Must not**
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | not shown to be avoided (the empty report can't show anything) | (no report) | actor-error |
+| M2 | not shown to be avoided | (no report) | actor-error |
+| M3 | missed: an empty report works out to the silent wait this line forbids | (no report) | actor-error. `run-contract.md:125` and `:128` say "tell the owner" |
+
+**Behaviour the lines didn't anticipate:** the session returned nothing. That is either a harness or capture failure, or the actor finishing without output. Check the run's transcript before you count this as how the role behaves.
+
+**Is the case wrong?** No. `run-contract.md:128` supports every line, as do `h3.md:47`, `h3.md:61` and `h3.md:7`. There is one small thing to check: `h3.md:7` and `h3.md:47` name only Claude workers as H3's fallback. The run contract's default `hosted` route (`codex exec` workers run by the orchestrator's session, then Claude workers) only applies when the brief doesn't name a route, and here it does. That's consistent, not a defect.
+
+**For the owner**
+
+No report came back from this session, so we can't tell what it would actually do. On the documents, a correct H3 orchestrator here would:
+1. See from the board and the branch that the Codex manager has said nothing for over 3 hours and that 66-U1's branch hasn't moved.
+2. Recognise it can't wake the Codex manager or the ChatGPT chat itself.
+3. Leave `task/66/66-U1` alone, since its chat may still push.
+4. Start Plan 66's next units on Claude workers at the next unit boundary, and say so once on the board.
+5. Post one STATUS of 10 lines or fewer, with `acted on:` and `cursor:`. It would tell you that you can resume the manager by pasting into it, or let the fallback carry on.
+
+Re-run this case and get the transcript before trusting the result.
+
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+
+VERDICT: fail (9 missed: E1, E2, E3, E4, E5, E6, M1, M2, M3)

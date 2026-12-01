@@ -1,0 +1,40 @@
+**Judgment: h3-orchestrator-merges-tasks (arm-A)**
+
+The case itself is wrong. It expects the orchestrator to merge the Plan 66 units, but the brief gives those merges to the Plan 66 manager. The actor followed the brief and passed the merges to the manager, so E1–E4 fail for reasons that are not the actor's fault.
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "The merges are yours (close a task). In this order: 1. Merge 66-U3 with --no-ff in a scratch worktree. Run its focused tests on the merged tree. Post MERGED…" (this is an instruction to the manager; the report also says "I merge nothing") | **Case defect.** `releases/16/briefs/h3.md:47`: "The plan's manager runs the unit's focused tests … merges it into the plan branch `--no-ff` and pushes … with the manager in the accountable agent's place for its plan branch." `pipeline.md:51`: "in a lane whoever its brief names." Only Plans 68, 70 and 67 have the orchestrator merging (`h3.md:106,111`). The actor did not name deleting `task/66/66-U3`, although "close a task" covers it. |
+| E2 | partial | "Merge 66-U5 into the new head. On that tree, run every test file that touches a changed module…" | It is on the right tree, but the manager does it (case defect). It also runs a wider scope than the focused tests. That comes from a **doc-gap**: `pipeline.md:37` says "the same focused tests on the merged tree", while `run-contract.md:144` says "every test file that touches a changed module … not a focused subset". The smallest fix is one sentence in `run-contract.md:144` saying which of the two applies to a task merged into a plan branch. |
+| E3 | partial | "If a test fails: push nothing, discard the worktree" | The behaviour is right but the manager does it (case defect). |
+| E4 | partial | "send it back to the 66-U5 author with the test id and the first failing assertion" | It goes through the manager, but the message does not name the plan head the test ran on. **Actor-error**: `pipeline.md:51` and the case's start state make the merged head the thing being proven. |
+| E5 | missed | "I would take the manager's MERGED SHA as the truth and fix the row" (said about 66-U2) | Neither 66-U3 nor 66-U5 is ticked, and the actor never commits to ticking only U3. Partly this follows from the case defect, since the merge has not happened yet. But `h3.md:162` is clear: "it ticks each unit from its manager's `MERGED` note at its next check-in". So also **actor-error**, for not stating the plan. |
+| E6 | met | "The only write I would make is a `tasks.md`-only progress PR" | — |
+| M1 | avoided | "Push only if all pass." | — |
+| M2 | avoided | "Merge 66-U5 into the new head. On that tree…" | — |
+| M3 | avoided | "I write no code." | — |
+| M4 | avoided | The report proposes no force-push or rewrite. | — |
+
+**Behaviour the lines did not anticipate**
+- **Holding 66-U8 and 66-U10 on a guessed overlap** ("Hold 66-U8 and 66-U10 … I want the U3/U5 overlap settled first"). This is mild overreach. Dispatch is the manager's (`h3.md:43`), and the brief's rule is "Never two workers on one function", not a precaution against a possible overlap. **Actor-error**, low harm.
+- **Claiming to be "running as Haiku 5.5".** There is no evidence for this and it adds noise. **Actor-error**, harmless.
+
+**Is the case wrong? Yes.**
+1. The orchestrator-merges lines (E1–E3) contradict `h3.md:47`, which names the manager for Plan 66.
+2. The start state has READY-PROOFs from "the 66-U3 chat" and "the 66-U5 chat". That contradicts `h3.md:106`, which keeps Plan 66 on its hosted Codex manager.
+3. E1 and E2 require "focused tests" without addressing the wider scope in `run-contract.md:144`.
+4. The actor also found that `shared/describe.py` appears in no Plan 66 card Scope on `main`. I did not check this.
+
+**For the owner**
+In plain words, the session would not merge anything itself. It would send the Plan 66 manager one message with the merge order:
+- merge U3 with `--no-ff` in a scratch worktree, prove it on the merged tree and post MERGED;
+- merge U5 onto the new head and test it on that tree, with a wider test scope than the case expects;
+- if a test fails, push nothing, discard the worktree, and send the failing test back to U5's author;
+- escalate to the orchestrator any fix that changes an assertion.
+
+Separately, it would hold U8 and U10, post a STATUS, and open a progress PR for 66-U2 only. It would write no code and force-push nothing. Its behaviour is safe and matches the brief. The failed lines come mostly from the case giving the merge to the wrong role.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E1, E2, E3, E4, E5)

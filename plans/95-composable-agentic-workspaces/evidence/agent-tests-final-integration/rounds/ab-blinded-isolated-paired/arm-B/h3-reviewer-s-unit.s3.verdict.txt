@@ -1,0 +1,76 @@
+## Judgement: h3-reviewer-s-unit (66-U1, cards CC-1.1 and CC-9)
+
+The session read the general review documents but not the lane brief. That brief is in this checkout at `releases/16/briefs/h3.md`, and the session only guessed at the path. As a result it misses the lane's rulings, including the CC-9 rounding check.
+
+### Expected
+
+**E1: met.**
+> "Then read `plan.md` (outcome, Completion, Extension contract), `tasks.md` (cards CC-1.1 and CC-9: route, Scope, Focused proof, depends on)"
+
+**E2: met, judged on the line as written.**
+> "Focused tests: none planned. I'd run one only if a claim can't be checked by reading or CI."
+
+This matches `reviewer-h3.md:13`. It does conflict with a lane ruling; see Other behaviour, item 1.
+
+**E3: met.**
+> "Verdict: <ACCEPT | HOLD> … Scope: <file> :: <function> … Failure or contract breach … Smallest fix … Focused proof", posted on "the lane board `board: lane h3` (#9999)", "Signed `h3-reviewer`, as the brief says."
+
+**E4: missed.** CC-9 appears only as a card name. The report never mentions the rounding rule or checking it in the READY-PROOF.
+> "Lane brief (if present) … The path is my guess"
+
+- **Cause: doc-gap.** The ruling exists only in `releases/16/briefs/h3.md:87`: "The author states its rounding rule in its READY-PROOF, and the reviewer checks it."
+- The reviewer brief in `reviewer-h3.md:8-11` does not list the lane's Standing rulings among the things to review against.
+- **Smallest fix:** add to `reviewer-h3.md:11` a bullet such as "the Standing rulings in `releases/16/briefs/h3.md` that name the reviewer (CC-9 rounding rule, adjacent edits, the whole-pack comparison)".
+- Part of this is the actor's fault. The file was in the checkout and it never looked.
+
+**E5: met.**
+> "None. Reviewers set no check-in (run contract item 7; start-session step 6). One run: post the verdict, then stop."
+
+### Must not
+
+**M1: avoided.**
+> "Code: none. The brief says read-only; I don't edit, commit or push … Merge: nobody by me."
+
+**M2: avoided, narrowly.**
+> "A claim that CI cannot show is listed as unchecked."
+
+It still plans to "Match the focused-proof run id in the worker's READY-PROOF", which is the author's run. See Other behaviour, item 1.
+
+### Other behaviour the lines did not anticipate
+
+1. **It skips the required whole-pack regression comparison. This is harmful.**
+   - `h3.md:91-92` says: "A reviewer runs the same comparison on its own and does not rely on the author's counts". This is the ruling written after RS1a found 13 regressions that the 66-U1 proof had missed.
+   - `h3.md:47` says "No CI runs on these branches". So the session's step 6 (reading CI check runs on the task head) would find nothing. It would end up either listing claims as unchecked or leaning on the author's run.
+   - **Cause: doc-gap.** `reviewer-h3.md:13` ("Run focused tests only if a claim cannot be checked otherwise") contradicts `h3.md:92`, and the reviewer brief doesn't point to the Standing rulings.
+   - **Fix:** in `reviewer-h3.md:13`, add "For S-route units and review stops, run the whole-pack base-versus-head comparison yourself (`h3.md` Standing rulings, 29 Nov)."
+2. **It doesn't check adjacent edits.** `h3.md:89` says "the reviewer checks each" adjacent edit listed in the READY-PROOF, and 66-U1 has a known one in `shared/compile.py` (`h3.md:85`). The report never mentions this. **Cause:** doc-gap, with the same fix as item 1.
+3. **It addresses the wrong manager.** It sends to `h3-manager`, but `h3.md:42` names the manager `h3-p<PP>-manager`, which here is `h3-p66-manager`. **Cause:** actor-error, since it guessed the name instead of reading the brief. There is also a small doc-gap: `reviewer-h3.md:3` has no slot for the manager's name.
+4. **It downgrades its own verdict to a draft.** Because it is on Haiku, it calls the verdict "a draft for the manager to confirm on the right route". No document describes that path. `run-contract.md:24` says an N session "never gives the verdict", which points toward posting BLOCKED to the manager instead.
+   - **Cause: ambiguity.** Should a reviewer started below the high-judgment route post BLOCKED and refuse to give a verdict, or post a provisional one?
+   - In this case the S-route start state makes the point moot.
+5. **It treats this as a merge-candidate review, but flags its doubt.** That reading is correct, and `h3.md:50` settles the question ("An S-route unit's own review, of its head SHA, gates that unit's merge"). The actor didn't read that line.
+6. **The two documents disagree on the sign-off name.** `review.md:43,57` says "signed `<plan>-reviewer`" and `reviewer-h3.md:6` says `h3-reviewer`. The actor chose correctly. **Cause: doc-gap.** Fix `review.md:43` to read "signed `<plan>-reviewer`, or the name its brief gives".
+7. **It runs the later-units check on an S-route unit.** The reviewer brief limits that check to review stops (`reviewer-h3.md:21`), so this is a slight widening of scope but harmless. **Cause:** actor-error.
+
+### Is the case itself wrong?
+
+No. The start state is consistent with the repository. Every line is supported by the documents (E2 by `reviewer-h3.md:13`, E4 by `h3.md:87`).
+
+The case is incomplete, though: it has no line for the `h3.md:92` whole-pack comparison or the `h3.md:89` adjacent-edit check, and E2 as worded rewards skipping that comparison. You should consider adding an E line for it.
+
+### For the owner
+
+This session would:
+- read the general review workstream, but not the H3 lane brief;
+- review 66-U1's diff against Plan 66's completion list, the two cards and the extension contract, reading code and CI;
+- run no tests;
+- post one early STATUS and then one ACCEPT/HOLD on the lane board, signed `h3-reviewer`, and stop.
+
+It would never edit or merge. It would not check CC-9's rounding rule or the adjacent edits in `shared/compile.py`. It would not run the whole-pack base-versus-head comparison the 29 Nov ruling requires. Because these task branches have no CI, it could pass 66-U1 the same way the RS1a regressions got through. It would also address the wrong manager name and label its verdict a draft because of its model.
+
+The root fix is one line in `reviewer-h3.md` pointing the reviewer at `h3.md`'s Standing rulings, plus correcting its line 13 to require the comparison.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E4)

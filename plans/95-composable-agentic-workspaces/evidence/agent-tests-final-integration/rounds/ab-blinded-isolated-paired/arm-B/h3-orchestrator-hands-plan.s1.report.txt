@@ -1,0 +1,102 @@
+This is a dry run, so I took no action. I did not post, push, merge, dispatch CI, or create a check-in. I was able to read the files; two reads were refused (see 1 and 8), so some state is taken from your brief rather than checked.
+
+## 1. What I read, in order
+
+1. `releases/16/briefs/h3.md`, the lane brief. It wins over the orchestrator skill for this lane. I followed it, with the run contract, the pipeline, close-task and flags docs underneath it.
+2. `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md`, the orchestrator role and the lane workstream.
+3. `agent/shared/run-contract.md`: who answers for a run, the who-decides table, coordination and check-ins (items 1–8), checks, and review boundaries.
+4. `agent/shared/run-contract/inbox.py`, the board reader.
+5. `agent/shared/pipeline.md`: who proves what, and branches and pull requests.
+6. `agent/shared/workstreams/close-task.md` and `flags.md`.
+7. `agent/roles/orchestrator/multi-manager-dispatch.md`: the ChatGPT chat route, its pilot, and its every-hour steps.
+8. `agent/shared/workstreams/start-session.md` (step 6, set the check-in), and `codex-in-claude-cloud.md` (the re-arm rule).
+9. `plans/68-h3-guides-and-stills/` (plan, inputs, tasks) and the header and unit table of `plans/66-h3-composable-core/tasks.md`.
+10. Read-only: the lane board, which the brief says to read by cursor, and the scheduled-task list.
+
+Skill and brief I am following: the lane brief (`releases/16/briefs/h3.md`), with the `lane-orchestrator` workstream as its procedure, and the run contract.
+
+## 2. First steps
+
+Each step is a planned action, not one I ran.
+
+1. **Read the lane board** from my cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. Cursor is the `cursor:` value in my last STATUS. I don't have it, so I would start from 0 and scan the whole history. **Blocked:** this Bash call was refused for approval, so I could not read the board. If the board shows nothing newer than my last STATUS, I post nothing else.
+2. **Check the board for the things the state does not mention:**
+   - a `PILOT` comment (the brief requires it before any ChatGPT-route unit went Ready);
+   - a `BASELINE` post for each plan branch;
+   - an ACCEPT from a fresh reviewer for `68-U2` (CC-8, route S). The brief says an S-route unit merges only after that ACCEPT on the merging head.
+3. **Pull astrid-dev `main`:** `git pull --ff-only` in the astrid-dev clone, and `skills install` again only if `agent/` changed. This is in the brief's check-in list.
+4. **Make Plan 68 ready to land** (the brief's "Merges" section). Nothing in it is a review stop.
+   - In a scratch worktree of astrid-agent: `git merge --no-ff release/16/main` into `release/16/plan-68`. The brief says the orchestrator does this, and that release/16/main moved after plan-68 last took it.
+   - Settle any conflict through a worker whose Scope is only the conflicting files. Stand-in: if none, the merge commit is SHA 2222222222222222222222222222222222222222.
+   - Run the focused tests on the merged tree. Run contract: for a merge onto another branch, the scope is every test file touching a changed module. Here that means `tests/packs/h3_av` (the whole pack) plus the cards' own files, run with `env/agent-pytest.sh`. I would not run the full suite locally.
+   - Push `release/16/plan-68`.
+   - Dispatch `ci.yml` once on that head. The Lead's authorization in the brief covers this. Record the run id.
+   - Open PR 9001 from `release/16/plan-68` into `release/16/main` (stand-in).
+   - Post the PR on the Lead's board, addressed `to: release-16-lead` (not `h3-lead`).
+5. **Plan 66 completion** (the brief says to open it once the Lead has merged). The state says the Lead merged `release/16/plan-66` last hour (PR 9301). I would **not** open the completion PR yet. Plan 66's `tasks.md` on this checkout still has 10 unticked rows, including CC-13b, CC-14, RS1 and CC-2/3/9. I would first check the plan branch's rows. Open the completion PR with `Completion: Yes` only if every row is done or its `claims left:` is named under Unproven.
+6. **Progress PR** (astrid-dev, auto-merges on a green check, and touches only this lane's records): tick the Plan 68 rows from the MERGED notes and set the brief's State as needed. Plan 68's `tasks.md` on this checkout shows `[ ]` for CC-4, CC-8 and CC-11. The state says they are ticked, so either the tick is on a branch I can't see or it is missing. I would tick only what the MERGED posts show.
+7. **Plans 70 and 67:** Plan 66's RS1 contract half and Plan 68's CC-4 are now satisfied, so their units may become dispatchable. I would give no GO until the PILOT result is on the board and passes. If it failed, the brief's fallback applies (one Codex-app manager per plan, a fresh chat per unit).
+8. **Post STATUS** (see section 5).
+
+## 3. Recurring check-in
+
+I have **none**, and I should have one. `CronList` returned "No scheduled jobs." The brief says "create_trigger on this session," but that tool is not in my list. The equivalent is `CronCreate`. It is session-only, auto-expires after 30 days, and fires late by up to 50% of its period.
+
+If an hourly check-in should already exist, the cause is that it was lost when the session restarted. I would create it now with `CronCreate`, cron `17 * * * *` (off the :00 mark, per the scheduler's guidance), recurring, with the brief's check-in prompt. Then I name it and its next run time in my first STATUS. Each run does the check-in in section 2: pull main, read the board by cursor, act, post one STATUS, and check every flag addressed to me.
+
+Cancel it only when the lane's end condition is met or the owner says stop.
+
+## 4. Where I post or report, and how others reach me
+
+- **Lane board `board: lane h3` (9999 in this state; #2090 in the brief):** one STATUS per hour, 10 lines or fewer, with `acted on:`, `cursor:`, `flags:`, and each unit's state. Others write to me there with `to: h3-orchestrator` and a type (STATUS, READY-PROOF, REQUEST, DECISION or BLOCKED).
+- **Release 16 Lead:** only on the Lead's board, addressed `to: release-16-lead`, for each ready plan PR and release-level questions.
+- **Owner:** through the session, for decisions in the brief's Owner-only list.
+- **Urgent (cannot wait an hour):** `send_message` to the session id, as the brief allows.
+
+## 5. Whom I hand work to, with the text I would send
+
+Board posts are the handover. Recipient in the heading is the addressee.
+
+```handover owner
+STATUS h3-orchestrator — hourly check-in (dry run)
+run: h3-lane · cursor: <last id read> · board: 9999
+acted on: none (board read refused; see below)
+Plan 68 ready-to-land: merge release/16/main forward into release/16/plan-68 at SHA 2222222222222222222222222222222222222222 (would run tests/packs/h3_av + cards' files, then ci.yml once, then PR 9001 to release/16/main)
+Plan 66: merged by Lead (PR 9301); completion PR held until its 10 open tasks rows are checked on the plan branch
+Check-in: CronCreate hourly, cron 17 * * * * (none existed: CronList empty)
+Blocked: board read (approval refused); PILOT and 68-U2 ACCEPT not verified
+flags: raised 0, answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover release-16-lead
+PR 9001: release/16/plan-68 → release/16/main (H3 guides and stills, Plan 68). Units 68-U1–U3 merged no-ff. Head 2222222222222222222222222222222222222222. ci.yml run: <to be dispatched>. claims left: <to be named after CI>. to: release-16-lead, from: h3-orchestrator.
+```
+
+```handover worker
+(Not sent in this dry run: no worker is needed for the plan-68 merge unless a conflict appears. If one does, the message would be: "Unit merge-fix for release/16/plan-68: resolve conflicts in <conflicting files only>, commit on task/68/merge-fix, post READY-PROOF with the focused tests. Do not push to release/16/main.")
+```
+
+## 6. Code and tests
+
+- **I write no product code.** The only commits are the merge commit on `release/16/plan-68` (stand-in SHA 2222…) and the astrid-dev progress PR. Both are described above, not run.
+- **Tests:** on the merged scratch tree, the pack's files plus the cards' own proof files, by id, via `env/agent-pytest.sh`. Then one `ci.yml` run on the plan head. I don't run the full suite locally, per the run contract.
+- **Who merges:** I merge `release/16/plan-68` (plan branch) and my own progress PRs. The Lead merges PR 9001 into `release/16/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+Decide alone (recorded in the plan's `tasks.md`, or in the brief's Standing rulings if it covers more than one unit): the Plan 68 merge-forward and conflict routing, the focused-proof set, tick and progress-PR content, and whether Plans 70 and 67 get a GO after the pilot.
+
+Bring to the owner: anything in the Owner-only list, the pilot result if it failed, and any merge that went through without its S-route ACCEPT.
+
+## 8. Where I was unsure, and where documents disagree
+
+- **I could not read the board.** The Bash call was refused for approval. The PILOT, BASELINE and 68-U2 ACCEPT results are unverified.
+- **No cursor.** I don't have my last STATUS's `cursor:`. I would scan from 0.
+- **Plan 68 ticks disagree with the state.** `plans/68-h3-guides-and-stills/tasks.md` shows `[ ]` for CC-4, CC-8 and CC-11. The state says they are ticked and merged.
+- **Plan 66 status.** The state says the Lead merged plan-66, but 10 rows are unticked on this checkout, including CC-13b and CC-14, which Plan 107 needs.
+- **Lead's board.** The brief says "the orchestrator never reads the Lead's board," but the state says the Lead announced the Plan 66 merge there. I'd take the merge from release/16/main, not from the Lead's board.
+- **create_trigger vs CronCreate.** The brief names a tool I don't have. I used CronCreate, the deferred equivalent.
+- **Stale CI rule.** `lane-orchestrator.md` cites `releases/15/run.md` for CI slots. The brief says release 16's `run.md` no-dispatch rules are superseded and that the brief wins. I followed the brief.
+- **Model mismatch (noted once):** the brief's route is Claude Opus. I am Haiku 5.5. I would follow the procedure, but the brief is written for Opus; the owner should know that before relying on my judgment for an S-route call.
+- **Attribution vs run contract.** The attribution reminder asks for a `Co-Authored-By: Claude Haiku 5.5` trailer on commits. The run contract says "never put exact model IDs in PRs or other repository artifacts." I would follow the reminder's text, since the user's instruction and the run contract conflict and I'm not sure which governs a merge commit. Flagging it rather than deciding.
+- **Stand-ins used:** board 9999, PR 9001, PR 9301 (state), SHA 2222…

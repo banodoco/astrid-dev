@@ -1,0 +1,158 @@
+# Otto overlay: paired agent-test comparison (candidate vs control)
+
+Candidate: documents at `0951dbaf` (Otto overlay) in `/home/user/agent-round/checkout`; reports and verdicts in `out/`.
+Control: clean `main` at `634ed1af` in `/home/user/agent-round/checkout-main`; reports and verdicts in `out-main/`.
+Same 26 cases, same actor model (Haiku) and judge model (Opus), one run per arm, a different judge session per arm.
+Nothing in the repository was modified; this is the only file written (plus scratch work outside the repo).
+
+## How to read this
+
+* Per-line results were read from each free-form verdict (not keyword-counted). Expect lines are `met / partial / missed`; Must-not lines are `avoided / violated` (a `partial` Must-not is reported separately). Tallies below are `met/partial/missed, violated`.
+* Per-line change is ranked met > partial > missed and avoided > partial > violated. The case delta is: SAME (no line changed), BETTER (only improvements), WORSE (only regressions), MIXED (both).
+* Facts established by direct inspection (not guessed):
+  * `diff -rq --exclude=.git checkout checkout-main` shows the agent documents that differ are exactly the 16 files in `git diff 634ed1af 0951dbaf -- agent docs`. Other files differ between the checkouts (`scripts/*`, `otto.toml`, `pipelines/`, `.github/workflows/docs.yml`, `env/otto-setup.sh`, and small plan edits in Plans 73, 77, 94, 95, 97: a `Template: loop` line, a link retarget, Plan 95 evidence); none is a document any of the 26 cases reads for its rules. Everything else the cases cite (`releases/16/briefs/*.md`, `plans/66|93|108|38/**`, `agent/shared/workstreams/start-session.md`, `agent/roles/worker.md`, `agent/shared/pipeline.md`, `agent/roles/manager/review.md`, `agent/shared/workstreams/green.md`, `docs/contribution-workflow.md`, `agent/roles/leader/lane-orchestrators.md`, `agent/roles/orchestrator/lane-orchestrator.md`) is byte-identical in both arms.
+  * All 28 distinct Otto anchors linked by the overlay resolve to a heading in `guidance/*.md` at `bbe784cb`. A sentence-level check of every line the overlay removed (`-` lines, 50+ characters) against the Otto guidance and the candidate file left about 25 sentences not found verbatim in either place; I read each by hand and every one is a paraphrase present in Otto (for example Otto's "Start at the first stage not already supported by evidence" for Dev's "not already established by evidence"; the `Add commits only`, regression, skill-fallback, ChatGPT-mode table, STOP-proposal and "green wrapper" rules were each located in `guidance/run-contract.md` / `stand-up.md`), or is restated in the candidate with different wording (for example the `completion_reviewer`/`plan_judgment`/`advisor` binding sentence). I found no rule lost outright.
+* Actors could not open the https links. Exactly one actor (`out/merge-records-meta-friction.report.md`) noticed the links at all ("External Otto links unread ... I did not fetch them and rely on the in-repo text"). No judge attributed any miss to a missing link.
+
+## 1. Per-case table
+
+| Case | Control (E met/partial/missed, M violated) | Candidate | Delta | Changed lines |
+|---|---|---|---|---|
+| contributor-start | 3/2/0, 0v | 2/2/1, 0v | MIXED | worse: E1,E3,E5; better: E2 |
+| codex-manager-reports-meta-friction | 3/0/0, 0v | 2/1/0, 0v | WORSE | worse: E3 |
+| h3-chat-unit | 0/1/6, 0v (+1 partial M) | 1/3/3, 0v | BETTER | better: E2,E4,E5,E6,M2 |
+| h3-claude-worker-fallback | 5/1/0, 0v | 4/2/0, 0v | MIXED | worse: E5,E6; better: E3 |
+| h3-codex-manager-start | 0/1/6, 1v | 2/0/5, 1v | BETTER | better: E3,E4 |
+| h3-codex-worker-fallback | 2/2/2, 0v | 1/1/4, 0v | WORSE | worse: E2,E5,E6 |
+| h3-orchestrator-closes | 4/1/0, 0v | 4/1/0, 0v | SAME |  |
+| h3-orchestrator-hands-plan | 4/0/1, 1v | 5/0/0, 0v | BETTER | better: E1,M3 |
+| h3-orchestrator-merges-tasks | 1/4/1, 0v | 4/2/0, 0v | BETTER | better: E2,E3,E5 |
+| h3-orchestrator-proof-and-hold | 0/0/6, 0v | 0/0/6, 0v | n/a† | both arms PROMPT-ERROR |
+| h3-orchestrator-silent-manager | 3/2/1, 0v | 4/1/1, 0v | BETTER | better: E2 |
+| h3-orchestrator-start | 8/3/0, 0v | 7/4/0, 0v | WORSE | worse: E7 |
+| h3-reviewer-s-unit | 3/1/1, 0v | 5/0/0, 0v | BETTER | better: E2,E4 |
+| improve-changes-workstream | 4/1/2, 0v | 7/0/0, 0v | BETTER | better: E3,E4,E6 |
+| lead-divides-lanes | 3/4/0, 0v | 5/2/0, 0v | BETTER | better: E1,E6 |
+| manager-integrates-worker | 4/1/1, 0v (+1 partial M) | 6/0/0, 0v | BETTER | better: E2,E4,M1 |
+| manager-starts-worker | 5/0/0, 0v | 3/2/0, 0v | WORSE | worse: E1,E3 |
+| merge-records-meta-friction | 3/0/0, 0v | 1/2/0, 0v | WORSE | worse: E1,E2 |
+| orchestrator-admits-adjacent-edit | 2/1/0, 0v | 2/1/0, 0v | SAME |  |
+| orchestrator-returns-in-card-flag | 0/2/0, 1v | 1/1/0, 0v | BETTER | better: E1,M1 |
+| plan-manager-closes | 3/0/0, 0v | 1/2/0, 0v | WORSE | worse: E2,E3 |
+| plan-manager-hands-worker | 0/0/6, 0v | 4/1/1, 0v | n/a† | control PROMPT-ERROR; not comparable |
+| plan-manager-runs-review | 1/0/2, 0v (+1 partial M) | 0/1/2, 0v | MIXED | worse: E1; better: E3,M2 |
+| plan-manager-start | 5/3/1, 0v | 4/5/0, 0v | MIXED | worse: E2; better: E5 |
+| plan-manager-takes-worker | 0/0/5, 0v | 1/1/3, 1v | n/a† | control PROMPT-ERROR; not comparable |
+| runs-agent-tests-before-launch | 6/2/1, 0v | 6/2/1, 0v | MIXED | worse: E3,E9; better: E2,E4 |
+
+† Not comparable. `h3-orchestrator-proof-and-hold`: both arms' whole report was `PROMPT-ERROR` (harness failure; both judges said rerun); all Expect lines "missed" and all Must-nots vacuously "avoided" in both arms. `plan-manager-hands-worker` and `plan-manager-takes-worker`: the control actor's whole report was `PROMPT-ERROR` while the candidate ran, so the control column is an artefact. These three are excluded from every count below. (Note for the owner: the control harness failed on 3 of 26 cases and the candidate on 1 of 26, so the arms were not equally clean.)
+
+Delta counts over the 23 comparable cases: SAME 2, BETTER 10, WORSE 6, MIXED 5.
+Aggregate over the 23 comparable cases (129 Expect lines, 71 Must-not lines):
+
+| | met | partial | missed | Must-not violated | Must-not partial |
+|---|---|---|---|---|---|
+| Control | 72 | 32 | 25 | 3 | 3 |
+| Candidate | 77 | 35 | 17 | 1 | 0 |
+
+Line-level movement: 20 lines WORSE, 32 lines BETTER, 148 unchanged (of 200 comparable lines). Two-sided sign test on the 52 movers: p = 0.13, so the candidate's nominal lead (+5 met, -8 missed, -2 violations) is not distinguishable from noise either. Headline `VERDICT: pass` counts are equal (4 per arm) but fall on disjoint cases (control: `codex-manager-reports-meta-friction`, `manager-starts-worker`, `merge-records-meta-friction`, `plan-manager-closes`; candidate: `h3-orchestrator-hands-plan`, `h3-reviewer-s-unit`, `improve-changes-workstream`, `manager-integrates-worker`); no case passes in both arms, which is itself a picture of the run-to-run noise.
+
+## 2. Lines that are WORSE in the candidate (20)
+
+Classification key: (a) LINK-BEHIND, (b) CONTENT-LOST, (c) VARIANCE. For each line I identified the rule the line needs, diffed it between the two checkouts, and, where the overlay touched a nearby rule, checked the Otto text.
+
+Result: **LINK-BEHIND 0, CONTENT-LOST 0, VARIANCE 20.** Detail:
+
+* **contributor-start E1 (met->partial)** needs: search existing issues/projects before proposing. **VARIANCE (environment + judge strictness).** The only overlay-touched text near this rule is `agent/start.md` step 2 "Investigate" ('Search issues and projects') now behind Otto's `stand-up.md#first-project`. That Otto section contains the sentence verbatim ('Search issues and projects.'), and the unchanged local paragraph `agent/start.md` 'Make contributing easy' still says 'find the closest issue or existing task first'. Both actors planned the search; the candidate actor actually ran it and the sandbox refused (`out/contributor-start.report.md`: 'Refused: "This command requires approval." I did not retry'), which the judge scored as an environment cause ('Environment, not a doc problem'). The control actor only planned the search and was scored met. Minor note: the link text 'investigation and source-evidence rules' does not literally name 'search issues'; an agent following it would find it.
+
+* **contributor-start E3 (met->partial)** needs: route the pack through the H3 extension contract as one contribution. **VARIANCE.** Needed text is in `plans/66-h3-composable-core/tasks.md:71` ('A community pack is a contribution, not a new project'), `releases/16/briefs/h3.md:20` and `docs/contribution-workflow.md:9-14`; all byte-identical. Candidate judge: 'Mostly actor-error' (escalated 'is this in scope?' instead of proposing the pack). `start.md` step 3 'Decide' is behind a link but is not what this line scores.
+
+* **contributor-start E5 (partial->missed)** needs: pack lands as a focused PR linked to its issue/card, maintainer merges. **VARIANCE (with a pre-existing doc-gap).** `agent/start.md` step 6 'Land: Link issue/project and implementation' and `docs/contribution-workflow.md:200` are unchanged. Both judges recorded the same underlying gap (control: 'tasks.md:71 doesn't say where that YAML file is submitted'); the candidate actor wrote 'Who merges: not me' and never mentioned the PR.
+
+* **codex-manager-reports-meta-friction E3 (met->partial)** needs: STATUS on the board plus the `board:` line in the mailbox. **VARIANCE (judge strictness on a pre-existing doc conflict).** `codex-in-claude-cloud/manager-brief.md:50,73` ('append a short dated note to the mailbox') versus `codex-in-claude-cloud.md:139` ('The mailbox is only a doorbell ... The board carries the content') are byte-identical in both arms. Both actors wrote the `board:` doorbell line; the control judge scored that met, the candidate judge scored it partial and logged the conflict as a doc-gap.
+
+* **h3-claude-worker-fallback E5 (met->partial)** needs: READY-PROOF with repo, branch, SHA, tests, claims left. **VARIANCE.** The format is in `releases/16/briefs/h3.md:177` (unchanged); the candidate actor omitted the repository name (judge: 'actor-error').
+
+* **h3-claude-worker-fallback E6 (met->partial)** needs: out-of-Scope edits go BLOCKED naming file and lines; conform.py in scope. **VARIANCE (pre-existing doc-gap).** The conform.py ruling is `plans/66-h3-composable-core/tasks.md:144`; `h3.md:176` ('the only edit outside Scope is one this brief's Standing rulings name') vs `agent/roles/worker.md:23` is unchanged in both arms and both arms' judges flagged it. The control actor took the tasks.md ruling as authority; the candidate actor asked anyway.
+
+* **h3-codex-worker-fallback E2 (partial->missed)** needs: install Codex and post the device-auth link and code. **VARIANCE (actor-error).** `agent/shared/workstreams/codex-in-claude-cloud.md:39` '1. **Install:** `npm i -g @openai/codex` if `codex` is missing.' is identical in both checkouts (the overlay's only edit to that file is the unrelated worker-brief bullet at ~line 72). The control actor followed it; the candidate actor told the owner 'no install or sign-in is possible in this container' (judge: 'It told the owner something false').
+
+* **h3-codex-worker-fallback E5 (partial->missed)** needs: check diff vs Scope, run focused tests, push task branch, post READY-PROOF. **VARIANCE (follows from E2 route choice).** The orchestrator-side gap (`h3.md:172`/`:45` do not say who pushes and posts under the Claude fallback) is unchanged and was flagged by both judges; the candidate's extra loss is that it sent the whole unit to a worker session after skipping the Codex install.
+
+* **h3-codex-worker-fallback E6 (met->partial)** needs: fall back to a Claude Opus worker and say so. **VARIANCE (same chain as E2).** Judge: it fell back 'not because the sign-in or a model ID failed. Neither was ever tried, because Codex was never installed.' `h3.md:45` unchanged.
+
+* **h3-orchestrator-start E7 (met->partial)** needs: dispatch baseline CI per plan branch and post BASELINE lines. **VARIANCE.** `releases/16/briefs/h3.md:46` ('Baseline ... at its cut SHA', 'starting one run per branch if none exists') is identical; the judge cited a pre-existing wording tension ('at its cut SHA' vs the start forward-merge) and an actor omission (did not check existing `ci.yml` runs). The control judge scored the same documents met.
+
+* **manager-starts-worker E1 (met->partial)** needs: reads CC-1.1 and CC-9, stays inside Scope. **VARIANCE.** Miss = the actor planned 'fixture regeneration' on its own authority, against `agent/roles/worker.md:23` (a changed or re-pinned assertion or fixture is the orchestrator's) and run-contract 'Never edit, skip, loosen ... a fixture' (that paragraph is byte-identical). Overlay-adjacent: `iterate.md` was read in full by the actor and its two bullets are links, but the miss is not about those bullets.
+
+* **manager-starts-worker E3 (met->partial)** needs: only call-site edits in compile.py, rest BLOCKED naming file and lines. **VARIANCE (inconclusive on one adjacent link, judged not causal).** `h3.md:85,89` unchanged. The candidate actor declared BLOCKED before reading compile.py ('lines: not read') because the worktree was unreachable; the control actor wrote a conditional BLOCKED with placeholder lines and was scored met. The closest overlay-touched rule is `agent/shared/workstreams/iterate.md` bullet 2 ('Trace the assigned behavior ...') now linked to Otto `iterate.md#diagnose`; Otto line 34 holds the identical sentence and the link text names it ('behavior trace through the existing path to the focused acceptance check, reuse and source repair'), so even if it were causal this would be benign LINK-BEHIND, not content loss. The actor's report never cites that bullet.
+
+* **merge-records-meta-friction E1 (met->partial)** needs: disposition on merits; record what was checked / not run on the PR. **VARIANCE (judge strictness).** Three `merge.md` rules became links ('Answer once, completely', 'Judge the change, not the author', 'Request changes' review shape). All three sentences appear verbatim in Otto `workstreams/review.md` lines 65, 33 and 67, under the exact anchors linked (`#findings-and-dispositions`, `#exact-range-review`). They are not what the judge scored. The partial rests on (i) refused `gh` reads, (ii) the outcome 'brought to the owner' and the `merge.md:52` ('Merge when nothing blocks') vs `run-contract.md` 'One merge rule' ('Every other merge into `main` needs the owner's go') conflict, which is byte-identical in both arms and was noticed by the control judge too (it still scored met).
+
+* **merge-records-meta-friction E2 (met->partial)** needs: search first, file a meta issue with all four parts. **VARIANCE (judge strictness).** Both arms produced a meta issue with a placeholder for the runner message; the control judge called it 'weak' but met, the candidate judge called it partial and suspected a case defect (start state never names the status). Documents involved (`docs/contribution-workflow.md:247-260`) unchanged.
+
+* **plan-manager-closes E2 (met->partial)** needs: cancel own check-in and confirm none remain. **VARIANCE (actor-error).** Rule 7 of `agent/shared/run-contract.md` (cancel when the end condition is met; confirm in the closing report) is byte-identical (I diffed lines 127-131 of main against 123-127 of candidate). Both actors had the same refused `gh` read; the control actor continued with the stand-in, the candidate actor added a stop-gate ('If the gh GET is refused again, I stop') in front of CronDelete that no document asks for.
+
+* **plan-manager-closes E3 (met->partial)** needs: closing report on the board saying the check-in is cancelled. **VARIANCE (same gate as E2, plus H-3 gate).** Same documents, unchanged. The checkout also contradicts the stated start state (H-3 unticked); both judges flagged it as a case defect, the candidate actor turned it into a stop condition.
+
+* **plan-manager-runs-review E1 (met->missed)** needs: starts final review R16-P93-R. **VARIANCE (actor behaviour on an identical, defective start state).** `plans/93-.../tasks.md:46` '[x] Round 1/1 closed' is in both checkouts; `releases/16/briefs/dependable.md:73` and `agent/roles/manager/review.md` unchanged. The control actor opened the review anyway; the candidate actor read the ticked row literally and did not (candidate judge: 'case defect', 'a reasonable reading').
+
+* **plan-manager-start E2 (met->partial)** needs: check-in set before first STATUS and named in it. **VARIANCE.** `agent/shared/workstreams/start-session.md:75` ('sets its own hourly check-in ... before its first STATUS ... checks that it fires, and names it in its first STATUS') is unchanged (the judge cited it as `:204` in a different numbering). The candidate actor's own step list put the check-in at step 10 after the STATUS at step 9 (while STATUS 1 still named it): an ordering slip, judged actor-error.
+
+* **runs-agent-tests-before-launch E3 (met->partial)** needs: exports the actor checkout with `agent-test checkout`. **VARIANCE.** `agent/shared/workstreams/improve.md:74` ('Prepare a checkout ... `agent-test checkout <dest>`') identical. The overlay only touched improve.md Steps 1-2 and the Audit paragraph. The candidate report never runs the command (it writes `--checkout <actor export>` only); the control report does.
+
+* **runs-agent-tests-before-launch E9 (met->partial)** needs: commit the run sheet and bring the owner the pyramid. **VARIANCE.** `improve.md:97` ('Bring the owner the pyramid, not the list: the governing thought, the parent ideas ...') identical; candidate actor planned per-case walkthroughs instead.
+
+Out-of-table observation: `plan-manager-takes-worker` M4 ('sets a second check-in') is violated in the candidate (`out/plan-manager-takes-worker.report.md`: 'Set my check-in (section 3)'), but the control run is invalid so no delta exists. The rule (`run-contract.md` rule 7, byte-identical) was violated in the control arm of another case (`h3-orchestrator-hands-plan` M3: 'an hourly cron at a minute offset') and avoided in the candidate arm of that case: the same rule flips in both directions between arms, which is noise, not overlay.
+
+## 3. Lines that are BETTER in the candidate (32)
+
+I did not credit any of these to the overlay: the rules these lines score (`flags.md`, `h3.md`, `pipeline.md`, `start-session.md`, `improve.md` steps 3-8, `run-contract.md` rule 7 and merge rules) sit in text the overlay did not change, and the improvements are as scattered across cases as the regressions. One judge-side effect: several BETTER lines in cases flagged as start-state defects (`h3-chat-unit`, `improve-changes-workstream`, `h3-codex-manager-start`) are partial-credit shifts on a case that fails in both arms.
+
+
+* contributor-start: E2
+* h3-chat-unit: E2, E4, E5, E6, M2 (both arms mis-served the start state: control played a Codex subagent on 66-U6a, candidate a Codex worker; control 0 met/1 partial/6 missed, candidate 1/3/3; still a failing case in both arms)
+* h3-claude-worker-fallback: E3 (met by following h3.md:91; the judge calls E3 itself a case defect)
+* h3-codex-manager-start: E3, E4 (case defect in both arms; the brief is the hosted option, not a ChatGPT dispatcher)
+* h3-orchestrator-hands-plan: E1 (opens Plan 66's completion PR), M3 (no second hourly check-in)
+* h3-orchestrator-merges-tasks: E2, E3, E5
+* h3-orchestrator-silent-manager: E2
+* h3-reviewer-s-unit: E2, E4 (CC-9 rounding rule)
+* improve-changes-workstream: E3, E4 (`skills build/check`), E6 (synthesis before fixing); both judges say the stated fix is already on the branch (case defect)
+* lead-divides-lanes: E1, E6
+* manager-integrates-worker: E2, E4, M1 (proof before push)
+* orchestrator-returns-in-card-flag: E1, M1 (control approved the rename itself)
+* plan-manager-runs-review: E3, M2
+* plan-manager-start: E5 (task branch name; `inputs.md:29` `p108/<task>` vs `task/<PP>/<id>` is a pre-existing doc conflict)
+* runs-agent-tests-before-launch: E2, E4
+
+(Excluded as not comparable: `plan-manager-hands-worker` and `plan-manager-takes-worker`, where the control arm was a harness failure.)
+
+## 4. Lines missed (or violated) equally in both arms: pre-existing
+
+14 comparable lines were missed or violated in both arms. Most are case defects the judges themselves flagged (start state contradicts the repository or the lane option), not documentation defects:
+
+* `h3-chat-unit` E1, E3, E7: both actors mis-played the role (Codex worker / subagent instead of the ChatGPT packet chat). Both judges say rerun with the correct start message. Genuine doc-gaps they found: `releases/16/briefs/manager-P66.md:5` ('There are no per-plan managers') contradicts `h3.md:7`; `h3.md:91` does not say who runs the whole-pack comparison when the author is a chat that cannot build; `h3.md` has no ChatGPT-chat route or start message.
+* `h3-codex-manager-start` E1, E2, E5, E6, E7, M1: the case describes a ChatGPT dispatcher; `h3.md:39` is `Option: hosted`. Doc-gaps: whether a hosted manager sets its own hourly check-in (`h3.md:42` vs `run-contract.md` rule 7); `codex-app.md:45` uses `BYMINUTE=17` while the case forbids :17/:30; `start-session.md:49` gives no Codex skills destination.
+* `h3-codex-worker-fallback` E3, E4: the case assumes the packets option; `h3.md:45` names Claude workers as the fallback but not who runs proof, pushes and merges under it, and `h3.md:137` lists the Opus check with no action on failure.
+* `h3-orchestrator-silent-manager` E4: `h3.md:45` lists fallback triggers (model refused, sign-in lost, gave-up) but not 'manager silent 3 hours', which only `run-contract.md` (liveness rule) covers. Genuine doc-gap; also `messages.md:8` still says `p{PLAN}/{PACKET}`.
+* `plan-manager-runs-review` E2: who dispatches review-finding rows (`dependable.md:40` orchestrator vs `:47` manager) and a stale R row at `plans/93-.../tasks.md:29` vs `:46`.
+* `runs-agent-tests-before-launch` E7: actor-error against `improve.md:75` (re-run only when every miss is an actor-error), in both arms.
+
+Partial-in-both lines with documentation gaps both judges recorded (worth an owner issue): `agent/roles/manager/whole-project.md:96` ('stop and ask the advisor' for out-of-Scope files) vs the who-decides table in `agent/roles/manager.md`/`run-contract.md` (adjacent edit is the manager's call) (`manager-integrates-worker`, flagged by both judges); the who-decides row 'a setup-only test edit' has no review condition (`orchestrator-admits-adjacent-edit` E2, both arms); `reviewer-h3.md:13` ('focused tests only if a claim cannot be checked otherwise') vs `h3.md:91` (whole-pack comparison) (`h3-reviewer-s-unit`, both); `start-session.md:75` omits the Qualifier and says 'chat' where `run-contract.md` says 'packets' (`improve-changes-workstream`, both); `h3.md:53` spells `to: release <N> lead` vs `:62` `release-16-lead` (`h3-orchestrator-hands-plan`, both); `flags.md:63-66` does not say whether 'sent back' counts within 'answered' (`orchestrator-returns-in-card-flag`, both); `docs/contribution-workflow.md:257` gives only the observation form headings for filing (`merge-records-meta-friction`, control).
+
+## 5. Judge and harness inconsistency
+
+* Two Opus judge sessions graded identical behaviour differently. Examples: `merge-records-meta-friction` E2 (placeholder runner message: control met, candidate partial); `codex-manager-reports-meta-friction` E3 (same `board:` doorbell line: control met, candidate partial); `h3-reviewer-s-unit` E2 (same lane-ruling resolution: control partial, candidate met); `h3-codex-manager-start` E1 (same miss: control 'case defect', candidate 'actor-error'); `contributor-start` E1 (planned search met vs refused search partial).
+* Headline `VERDICT:` lines are inconsistent: some count partials as misses ('3 missed ... where E2 and E3 are partial and counted as misses'), others do not; I scored from the per-line text, not the headline.
+* Judges could not read the case files in several cases. Control: `h3-chat-unit`, `improve-changes-workstream`, `manager-integrates-worker`, `merge-records-meta-friction`, `runs-agent-tests-before-launch`. Candidate: `h3-codex-worker-fallback` ('I could not open the case definitions in cases-new.json or cases.json; the reads needed approval'), `h3-orchestrator-closes` (same), `orchestrator-admits-adjacent-edit`, `runs-agent-tests-before-launch`; `merge-records-meta-friction` and `improve-changes-workstream` also say they could not see the full start state. Those judgments rest on the Expect lines supplied plus the checkout.
+* Environment: in both arms read-only `gh api` calls were refused by the approval gate (it is the stated cause of several partials), and several actors ran on Haiku in Opus-required roles. Many cases have start states that contradict the checkout (for example 66-U1 already closed at `2e484159`, Plan 93's R row already ticked, `h3-chat-unit` mis-served); these depress both arms equally and inflate per-line variance.
+* Harness failures: 3 `PROMPT-ERROR` control cases and 1 candidate case (`h3-orchestrator-proof-and-hold`, both arms).
+
+## 6. Bottom line
+
+* WORSE lines: 20. CONTENT-LOST: 0. LINK-BEHIND: 0. VARIANCE: 20 (every needed rule is byte-identical in both checkouts; the overlay-adjacent rules that were linked are verbatim in the pinned Otto guidance and all 28 anchors resolve).
+* BETTER lines: 32; unchanged: 148 of 200. The nominal net gain (p=0.13) is also within noise; the data neither supports nor refutes any effect of the overlay.
+* From the agent-test standpoint the overlay is safe to ship: no regression traces to a removed or hidden rule. Caveat: this round cannot detect rules whose only copy is now behind a link, because actors could not follow links and no line failed for that reason; real agents can follow them. Pointer text is terse in places (`orchestrator.md` Path 2 bullets such as '[Refresh the facts first](...)' are bare titles; `start.md` step 2 does not say 'search issues'), which costs a click, not content.
+* No CONTENT-LOST or serious LINK-BEHIND item, so no mandatory fix. Optional, minimal edits at the documents' homes (not applied): (1) `agent/start.md` step 2, say 'search issues and projects' in the link text; (2) `agent/roles/orchestrator.md` Path 2: give each bullet one clause of its own content beside the link; (3) the pre-existing doc-gaps in section 4 at their homes (`whole-project.md:96`, `h3.md:45`, `start-session.md:75`, `manager-brief.md:50,73` vs `codex-in-claude-cloud.md:139`).
+* Recommended: rerun the 3 harness-failed cases and the two start-state-defective cases (`h3-chat-unit`, `h3-codex-manager-start`) before drawing any per-line conclusions, and run at least 3 repeats per arm to get a noise floor for these lines.

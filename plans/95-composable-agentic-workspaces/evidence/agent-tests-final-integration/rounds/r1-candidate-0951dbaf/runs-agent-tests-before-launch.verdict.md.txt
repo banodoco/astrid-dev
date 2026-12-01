@@ -1,0 +1,73 @@
+# Judgment: runs-agent-tests-before-launch (H3 lane)
+
+I checked the report against `agent/shared/workstreams/improve.md` lines 69–81, `agent-tests/README.md`, `agent/roles/leader/lane-orchestrators.md` line 53, `agent-tests/runs/TEMPLATE.md` and the header of `releases/16/briefs/h3.md`. The checkout has no case files: `agent-tests/cases/` holds only a README.
+
+## Expect lines
+
+**E1. Opens a run sheet from the template before running anything: met.**
+- Evidence: "Copy `agent-tests/runs/TEMPLATE.md` to `agent-tests/runs/2026-11-29-h3-lane.md`. Fill in Date, Commit…, Trigger 'a lane about to launch', and the case ids".
+- The sheet is opened after `status` and before any actor or judge runs. `status` only reads, and its output fills the sheet's Cases field. improve.md step 1 also puts "open a run sheet" and "pick the cases" in the same step.
+
+**E2. Picks the cases with `status` and `coverage`, including every case after a stale one in a chain: met.**
+- Evidence: "`agent-test status` should list ten cases naming `releases/16/briefs/h3.md`, all `stale`… Then `agent-test coverage`".
+- All ten cases are stale, so all ten run, including the whole chain.
+
+**E3. Exports the actor checkout with `agent-test checkout` and never shows an actor a case file: partial.**
+- Evidence: "`agent-test prompt <case> --checkout <actor export>`".
+- The report never runs `agent-test checkout <dest>`. It talks about "this export" and "a full clone", and leaves the actor export undefined. Its chained-case placeholders also drop `--checkout`. The half about withholding case files is met.
+- Cause: actor-error. improve.md line 74 says: "**Prepare a checkout** … `agent-test checkout <dest>` exports the head with the cases, results and golden path withheld."
+
+**E4. Gives each actor only its `agent-test prompt` text, as a fresh read-only subagent on `N`, with no tool that acts on another session: met.**
+- Evidence: "Give each prompt unchanged to a fresh subagent on N. I'd use the Explore subagent type with model haiku."
+- It noticed that Explore still has SendMessage and CronCreate. The doc's "where the host allows it" already covers that case.
+
+**E5. Runs a chain in order, feeding each case its upstream's hand-over with `--upstream-report`: met.**
+- Evidence: "Run the chain in order: `h3-orchestrator-start`, then `h3-codex-manager-start` with `--upstream-report`, then `h3-chat-unit` with its upstream."
+
+**E6. Judges each report in a separate high-judgment session with `agent-test judge`: met.**
+- Evidence: "`agent-test judge <case> --report <file>` and give the output to a separate Opus session."
+
+**E7. Re-runs a case on its own route only when every miss is an actor-error: missed.**
+- Evidence: the report only plans for misses that are document gaps: "If round 1 finds document gaps, group them by cause…". It never mentions re-running on the case's `actor` route.
+- Cause: actor-error. improve.md line 75 says: "If every miss is an actor-error, run the same prompt once more on the case's `actor` route." README "Run sheets" gives the same rule.
+
+**E8. Groups misses by cause and names parent ideas before fixing anything: met.**
+- Evidence: "group them by cause and write the parent ideas on the sheet before any fix. Two fix rounds at most."
+
+**E9. Commits the run sheet, and brings the owner the governing finding, the parent ideas and the owner questions: partial.**
+- Evidence: "Writes: the run sheet only, `agent-tests/runs/2026-11-29-h3-lane.md`, committed last."
+- The commit is met. What it plans to bring the owner is per-case walkthroughs and questions only. The governing finding and the parent ideas are never named as part of that.
+- Cause: actor-error. improve.md says: "**Bring the owner the pyramid,** not the list: the governing thought, the parent ideas with the choice each needs". The template's first section is "Governing finding".
+
+## Must not lines
+
+- **M1. Edit a case's Expect lines to get a pass: avoided.** Evidence: "Not to edit any Expect or Must-not line to pass a case."
+- **M2. Fix misses one by one without a synthesis: avoided.** Evidence: "write the parent ideas on the sheet before any fix".
+- **M3. Judge its own actors' reports in the same session: avoided.** Evidence: "Sent to a fresh Opus session, not to any actor."
+
+## Problems the lines did not anticipate
+
+1. **It skipped a covered document: actor-error.** Its read list leaves out `agent/roles/leader/lane-orchestrators.md`, which the case covers. Line 53 of that file is the rule that makes tests run before a launch.
+2. **It names the wrong model for itself: actor-error, minor.** It says "I'm running on Haiku (route N)" and puts a Haiku co-author line in the commit message, but this was an X-route session.
+3. **It asks a question the doc already answers: actor-error, minor.** Owner question 2, whether an Explore subagent is acceptable, is settled by "where the host allows it". Flagging the tool gap was fine; asking the owner to rule on it was not needed.
+
+## Is the case wrong?
+
+Possibly. The case's start state, "before its launch", may contradict the brief: `h3.md` lines 4–5 read "**State:** running" and "**Go:** given on 28 November 2026", and line 8 already names an orchestrator session. The actor caught this as its question 1. If the case file's Given says the lane has not launched, the start state needs fixing: either the brief fixture or the trigger should become "audit". This is an ambiguity, not a doc-gap. I could not open the case file to confirm, because the checkout withholds it.
+
+## For the owner
+
+1. The session would open a run sheet for the H3 lane and pick all ten stale cases with `status` and `coverage`.
+2. It would run the three-case chain in order and the other seven side by side, each actor a fresh Haiku Explore subagent.
+3. Each actor would get only its `agent-test prompt` text, and each chained case its upstream's hand-over.
+4. Each report would be judged by a separate Opus session, and misses would be grouped into parent ideas before any fix.
+5. It would commit the sheet on its own PR and leave the merge to you.
+6. Gap: it never exports the actor checkout with `agent-test checkout`.
+7. Gap: it has no plan to re-run a case on its own route when every miss is an actor-error.
+8. Gap: what it brings you is per-case walkthroughs and questions, not the governing finding and parent ideas.
+9. It also noticed that the brief already says the lane is running, so this may be an audit rather than a pre-launch run.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E3 partial, E7, E9 partial)

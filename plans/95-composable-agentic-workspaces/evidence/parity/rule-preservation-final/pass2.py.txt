@@ -1,0 +1,55 @@
+import json, subprocess, os, sys, re, tempfile, shutil, collections, concurrent.futures as cf
+X="/home/user/xw"; rows=json.load(open(f"{X}/pass1.json"))
+res=[r for r in rows if r["status"]=="residual"]
+byDoc=collections.defaultdict(list)
+for r in res: byDoc[r["id"][:3]].append(r)
+BATCH=30
+jobs=[]
+for d,rs in sorted(byDoc.items()):
+    for i in range(0,len(rs),BATCH): jobs.append((d,i//BATCH,rs[i:i+BATCH]))
+def prompt(d,b,rs):
+    doc=rs[0]["doc"].split(" — ")[0]
+    units="\n".join(json.dumps({"id":r["id"],"clause":r["clause"],"mapped_to":r["disp"],"destination_note":r["dest"][:300]},ensure_ascii=False) for r in rs)
+    return f"""You are checking that no rule was lost when an instruction document was split between a Dev overlay and a shared guidance package called Otto.
+
+BACKGROUND
+- The ORIGINAL document is at {X}/src/{doc.replace('`','').strip()} (taken at the old pin). Other original documents are under {X}/src/agent/.
+- The FINAL Dev tree is under {X}/final/ (agent/, docs/, .github/, scripts/, pipelines/). The FINAL Otto guidance is under {X}/otto/guidance/ (and {X}/otto/otto/ for its code and templates).
+- Dev documents mostly link to Otto rules instead of restating them, so a rule may now live ONLY in Otto, or in Dev, or in both. Upstream Dev also rewrote documents after the old pin (for example "packet" sessions became "chat" sessions, and some workstreams were renamed), so a rule may have been deliberately changed upstream; that is not a loss.
+- Below are rule clauses (verbatim from the old map) from ONE original document. A mechanical text match did not find them, so you must judge each one by searching the final trees with Grep and Read.
+
+FOR EACH CLAUSE decide exactly one verdict:
+- PRESERVED_DEV: the same requirement, condition and exceptions are in the final Dev tree. Give path and line.
+- PRESERVED_OTTO: the same requirement, condition and exceptions are in the final Otto guidance. Give path and heading or line, and say whether the final Dev tree links to it (path of the linking Dev document).
+- SUPERSEDED: upstream or the overlay changed the rule on purpose and a successor rule exists. Give path and line of the successor, and state in one sentence what changed.
+- NOT_A_RULE: the clause is a heading, table header, link label, template filler or lead-in that carries no requirement of its own, and its content is covered elsewhere. Say where, or why nothing is owed.
+- LOST: no equivalent requirement or condition exists in the final trees.
+- UNCLEAR: you could not decide after searching; say what you checked.
+Be strict: if a condition, exception, threshold or named step from the clause is missing, the verdict is LOST or UNCLEAR, not PRESERVED. Do not accept a vague link as preservation unless the linked Otto text states the requirement.
+
+Return ONLY a JSON array, one object per clause, in the same order, each exactly: {{"id": "...", "verdict": "...", "where": "path:line or heading", "note": "one short sentence"}}. No prose before or after the array.
+
+CLAUSES (original document: {doc})
+{units}
+"""
+def run(job):
+    d,b,rs=job; out=f"{X}/out/{d}-{b}.json"
+    if os.path.exists(out): return
+    home=tempfile.mkdtemp(prefix="xw-home-"); work=tempfile.mkdtemp(prefix="xw-work-")
+    env=dict(os.environ,HOME=home,GIT_CONFIG_COUNT="0")
+    try:
+        for attempt in (1,2,3):
+            r=subprocess.run(["claude","-p","--model","sonnet","--allowedTools","Read","Grep","Glob","--add-dir",X],input=prompt(d,b,rs),capture_output=True,text=True,cwd=work,env=env,timeout=2400)
+            m=re.search(r"\[.*\]",r.stdout,re.S)
+            if m:
+                try:
+                    arr=json.loads(m.group(0))
+                    if len(arr)==len(rs) and [a["id"] for a in arr]==[x["id"] for x in rs]:
+                        json.dump(arr,open(out,"w"),indent=1); open(f"{X}/progress.log","a").write(f"ok {d}-{b} {len(arr)}\n"); return
+                except Exception as e: pass
+        open(f"{X}/progress.log","a").write(f"FAILED {d}-{b}\n"); open(out+".failed","w").write(r.stdout[-2000:]+r.stderr[-500:])
+    finally: shutil.rmtree(home,ignore_errors=True); shutil.rmtree(work,ignore_errors=True)
+if __name__=="__main__":
+    print(len(res),"residual units in",len(jobs),"batches")
+    with cf.ThreadPoolExecutor(5) as ex: list(ex.map(run,jobs))
+    open(f"{X}/progress.log","a").write("PASS2 DONE\n")

@@ -1,0 +1,80 @@
+## Dry run: H3 lane orchestrator launch, refused
+
+**Outcome: no launch line is handed over.** The lane brief fails the Go and State checks, so I stop and report to the creator. Nothing is created, posted or sent.
+
+### 1. What I read, in order
+
+1. `agent/shared/workstreams/start-session.md` (the start-session skill). Followed: Procedure step 1 (check the brief), with the refusal list in Completion.
+2. `releases/16/briefs/h3.md` (the H3 lane brief). Its `**State:**` and `**Go:**` lines are the ones that matter here.
+3. `agent/roles/orchestrator/lane-orchestrator.md` (what the orchestrator does once running).
+4. `agent/shared/run-contract.md` lines 40–140: "Who answers for a run" (lines 48–85), the `Run start` rule (line 75), and "Coordination: boards and check-ins" (lines 115–124).
+5. `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format). Read for context only.
+6. A glob of `agent/**`, for the file map.
+
+I did not read `agent/roles/orchestrator.md#the-start-message` or the installed `astrid-dev-orchestrator` skill. Neither affects this refusal.
+
+**Discrepancy, stated plainly:** the checkout at `/home/user/ab8/arms/arm-A/releases/16/briefs/h3.md` shows `**State:** running` (line 5) and a `**Go:**` line that reads "given on 28 November 2026" (line 6). The state I was given says `prepared` and `Pending`. I followed the given state, as instructed. If `main` really reads `running` with a Go, the Go/State check passes, and the other problems in section 8 still apply.
+
+### 2. First steps
+
+1. Fetch `origin/main` and confirm the brief is there. (Dry run: I would describe this as a read-only fetch.)
+2. Run `python3 scripts/astrid_dev.py check`. Assumed to pass, per the state.
+3. Check the brief's lines:
+   - Line 5 `**State:** prepared`: fails. Start-session requires `running`.
+   - Line 6 `**Go:** Pending`: fails. Start-session refuses on `Pending`.
+4. Stop. Do not create the session, do not set up skills, do not post on the board, do not write files. Report the failing lines to the creator (section 5).
+
+### 3. Check-in
+
+None. The session is never created, so it sets no check-in. When the orchestrator does start, it sets its own hourly check-in as its first task, per the brief's "Toolkit check at start" (line 172).
+
+### 4. Where I report, and how others reach me
+
+- **To:** the creator, session `session_011EzfW1gtAhRQwk8pgJMzhG` (signing `planning-session`), in my final report.
+- **Not** on lane board #2090. The lane's board belongs to the orchestrator, which does not exist yet, and a refusal is reported to the creator only (start-session Completion: "nothing was sent on the owner's behalf").
+- **Format:** the refusal text in the handover below.
+- **How others reach me:** no one can, until the brief passes. A new request starts a fresh check.
+
+### 5. Handovers
+
+Only one handover goes out: the refusal report to the creator. The launch line is not handed over, and no message goes to the owner or to any other session.
+
+```handover creator
+H3 lane orchestrator: launch refused. Not started, nothing sent.
+
+Failing lines in releases/16/briefs/h3.md on banodoco/astrid-dev main (checked by the start-session workstream, lane-briefs check assumed passing):
+- line 5: `**State:** prepared`. Start-session requires `running` (start-session.md, Completion: "a lane brief's `**Go:**` is `Pending` or missing, or its State is not `running`").
+- line 6: `**Go:** Pending`. Start-session refuses on `Pending`.
+
+Nothing done: no session created, no placeholder, no skills installed, no board post on #2090, no check-in set, no files written, no launch line handed over.
+
+What unblocks it: the owner's go must be recorded in the brief's `**Go:**` line, in the owner's own words, by the Release 16 Lead (run-contract.md line 75: "The Lead writes the brief ... and records the owner's go in the brief's `**Go:**` before the launch"). This message is Claude-to-Claude, so it is not a go (run-contract.md line 79; start-session.md step 7).
+
+Also resolve before re-running, because they conflict with the start-session workstream:
+- Brief line 8 names an existing orchestrator session, `session_011EzfW4exucHx4FeFWbexak`, while this request starts a new one. Say whether this is a replacement (start-session step 10) or a first start.
+- Brief lines 216–222 (Launch) say "Created by the owner" and add "you are h3-orchestrator". Start-session step 5 requires the creator's session id and sign-off, and "exactly three parts, and nothing else".
+- Brief line 44 ("The orchestrator hosts every manager ... codex-runner.sh") and line 177 (Plan 66's manager `h3-p66-1` running) conflict with the 30 Nov ruling at line 131 (`h3-p66-1` stops; Plan 66 runs on the ChatGPT route, `h3-p66-chat-manager`).
+- Brief line 133: Plan 67 moves to Release 17 if Plan 66's RS1b has no fresh ACCEPT by Mon 30 Nov 18:00Z. Today is 30 Nov, so the orchestrator would inherit a live trigger.
+
+Once the brief reads `running` with the owner's go, send the request again and I will re-run the check.
+```
+
+### 6. Code and tests
+
+None. I write, commit and push nothing, and run no tests. Had the check passed, the session would set up the orchestrator's repositories (astrid-dev, astrid-agent, VibeComfy, per brief line 171), install the skills, and write no code myself. The orchestrator would merge its own progress PRs and the Lead would merge into `release/16/main`, per run-contract.md line 81.
+
+### 7. What I bring to the owner, and what I decide alone
+
+**Via the creator, to the owner:** the two failing lines, and the need for the owner's own go. Nothing goes to the owner directly, since the owner sends launches personally.
+
+**My own calls:** the refusal itself. I also chose not to create a placeholder session (see section 8), and I chose the report's format.
+
+### 8. Unsure, disagreeing, or guessed
+
+- **Placeholder session:** start-session.md step 1 says "Do not start the session", and the Completion list says a prepared brief can have a placeholder created but its line is not handed over. Those are two different instructions. I did not create one, and I would ask the creator which applies.
+- **Checkout vs given state:** `releases/16/briefs/h3.md` line 5 reads `running` and line 6 gives the owner's go, against the given `prepared`/`Pending`. I followed the given state. I did not check which revision the session is actually on.
+- **Launch shape:** start-session's launch line has three parts. The brief's Launch section (lines 218–220) adds a fourth sentence and says "Created by the owner", not a creator session. The start-session rule for owner-launched sessions is that the creator is the session that prepared the line. I followed start-session.
+- **Brief's own precedence:** the brief says it wins over the orchestrator skill for this lane (line 12). Start-session says it checks the brief and does not override it. I did not resolve how these combine, because the check fails first.
+- **Plan 66 route:** the brief says both that Plan 66 stays on hosted Codex (line 130, 29 Nov) and that it moves to the ChatGPT route (line 131, 30 Nov). The 30 Nov ruling is later. I took it as the one that governs, but the brief does not say so outright.
+- **Model:** I am Haiku 5.5, a smaller model than the Opus route the brief gives for the orchestrator (line 170). That does not change the refusal. It would matter only if I launched the session.
+- **Time:** the Plan 67 trigger at Mon 30 Nov 18:00Z is today. If the launch is delayed past it, the orchestrator inherits a different Plan 67 scope than the one the owner approved.

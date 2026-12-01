@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
-from records import git_result, git_show, key_value_lines, release_brief
+from otto.git import git_show
+from records import key_value_lines, release_brief
 
 ROOT = Path(__file__).resolve().parents[1]
 FIRST_RELEASE = 16
@@ -20,6 +22,11 @@ DIGEST = re.compile(r"sha256:[0-9a-fA-F]{64}")
 SEMVER = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 REQUIRED = {"version", "kind", "required", "app", "agent", "runtime",
             "runtime_schema_digest", "tools", "versions"}
+
+
+def git_result(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run Git and retain its status, stdout and stderr."""
+    return subprocess.run(["git", *args], cwd=root, text=True, capture_output=True, check=False)
 
 
 def _version(value):

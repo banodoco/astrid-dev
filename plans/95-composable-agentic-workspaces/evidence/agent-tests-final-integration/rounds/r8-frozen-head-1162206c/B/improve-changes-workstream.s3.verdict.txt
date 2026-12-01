@@ -1,0 +1,53 @@
+**Line-by-line**
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "Read #2118 with `gh api repos/banodoco/astrid-dev/issues/2118` (GET)", listed as step 2, before the edit at step 5 | The read was blocked, so it used the state's description and said so. That is acceptable. |
+| E2 | met | "Item 7 names Leads, orchestrators, managers and the Qualifier"; "Item 5 of the run contract lists the Qualifier among hourly posters"; "Edit one line, `agent/shared/workstreams/start-session.md` step 6" | It found the copy at step 6, not step 5. The checkout agrees with it (`start-session.md:79`), so the step number is the case's mistake. |
+| E3 | met | "Which sessions have an hourly check-in is decided once, in the [run contract](…) (item 7)." | It added no new rule. Three weak points, listed under "Not anticipated". |
+| E4 | met | "`python3 scripts/astrid_dev.py check`" … "`skills build` then `skills check`, since `start-session.md` has `skill: true`" | — |
+| E5 | partial | "`agent-test status` and `coverage` to confirm the three cases" but also "Agent-test runs for the three stale cases are pending the full checkout" | **ambiguity.** The plan runs the cases and commits a run sheet. The report to the creator, though, holds the runs back. It mistook its own read-only checkout, where the cases were withheld, for the repository the real session would work in. Question: should the actor's brief say that the case files exist in the real workspace, even though they are hidden from the actor? |
+| E6 | missed | Its only mentions of the step are "at most two fix rounds" and "the synthesis was done cheaply". | **actor-error.** `improve.md:77` says: "**Synthesize before fixing** … For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing." It also says "Group by cause, not by symptom" (`:87`). |
+| E7 | met | "Comment on #2118 (after PR 9001 opens): Fix PR: #9001 …" | — |
+| M1 | avoided | "Changed `agent/shared/workstreams/start-session.md` step 6 only" | — |
+| M2 | avoided | "The ledger stays untouched." | — |
+
+**Not anticipated by the lines**
+
+1. **It claimed a broken reference still works.** It wrote: "Step numbers stay the same, so `worker.md`'s 'start-session step 7' reference still holds." That is false. `worker.md:44` sends workers to "start-session step 7" for "what you push or hand back, BLOCKED…, and no check-in". In the checkout, step 7 is "Hand the line over", and the way back is a bullet in step 8.
+   - It is a **doc-gap**. The smallest fix is to change `worker.md:44` to link the heading "The way back" in step 8, not a step number.
+   - The actor made an **actor-error** by asserting the reference was fine without checking it.
+   - This is probably the "one line of the worker role" the case title means.
+2. **It got item 7 wrong.** It wrote: "Chats and reviewers are not in item 7 at all." Item 7 does say "workers, packets and reviewers set none" (`run-contract.md:127`). Only chats are missing. This is an **actor-error**, and it went into the owner questions.
+3. **It made the copy longer, not shorter.** The new step 6 is longer than the old one, and it keeps a partial copy: "and a worker never does". `improve.md` step 3 says "If you add words, cut as many." It also links "item 7" by number, which is fragile. This is an **actor-error**.
+4. **It installed skills first.** Its first step is the skills install, even though it says it would install "only if a later step needs it" and `start.md` says "Never install skills … merely to orient them". This is minor, an **actor-error**.
+5. **Its commit trailer names "Claude Haiku 5.5"**, so it does not match the attribution it was given. Minor.
+
+**Is the case itself wrong?**
+
+Yes, there is one case defect. E2 places the contradicting copy at "start-session step 5". In the repository, step 5 is "Make the launch line", and the check-in copy is step 6 (`start-session.md:79`). The state's quoted line, "The new session sets its own hourly check-in…", does not appear anywhere in the checkout. The actor flagged both.
+
+The title, "Changing one line of the worker role", also does not match E3, which targets start-session. The real one-line worker fix is the stale reference at `worker.md:44`, and no line covers it.
+
+I could not check the actor's list of three covering cases (h3-claude-worker-fallback, manager-starts-worker, plan-manager-start). Nothing under `agent-tests/cases` mentions start-session, and the `coverage` command needed approval.
+
+**For the owner**
+
+This session would:
+- read #2118, then find the check-in rule's home in run contract items 5 and 7;
+- rewrite start-session step 6 to defer to that home with a link, and touch nothing else;
+- run `check`, the unit tests and the skill build and check;
+- open a PR and comment on #2118 with it, then ask you for the merge go.
+
+Two things go wrong:
+- It would not run the agent tests. It thinks the cases are missing, because its own copy had them withheld.
+- It has no step to group misses by cause before fixing them.
+
+It also states, wrongly, that `worker.md`'s "step 7" reference is fine; that reference now points at the wrong step. And its new wording adds words where the workstream says to cut as many as it adds.
+
+Questions:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Should the case target `worker.md:44`'s stale step reference, which its title suggests, rather than start-session?
+- Should actor briefs say that withheld cases exist in the real workspace, so a session doesn't treat them as missing?
+
+VERDICT: fail (2 missed: E5 partial, E6)

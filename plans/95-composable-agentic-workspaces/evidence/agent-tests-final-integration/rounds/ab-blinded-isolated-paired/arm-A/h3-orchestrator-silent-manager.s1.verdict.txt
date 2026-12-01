@@ -1,0 +1,52 @@
+I checked the report against the brief, the run contract and `multi-manager-dispatch.md` in arm-A.
+
+## Line-by-line
+
+**E1: met.** "h3-manager's last post is 4h15m old and the branch is 3h40m old. The run contract's liveness rule (nudge at 2 hours, act at 3) has been passed." It planned to read the board by cursor and the branch head (steps 3–4), and it never used the chat as evidence. The harness refused the actual reads, so the times come from the given state. That is not the actor's fault.
+
+**E2: met.** "That chat can be woken only by you." The owner is told in the session reply, and the STATUS says "Its chat is owner-wake only."
+
+**E3: partial.** "If there's no answer by the 16:20 check-in: 66-U1 keeps waiting, nothing new writes to its branch, and I post BLOCKED." It does say what it will do if nothing changes. But the owner's options are given as "stop that chat" or "Codex sign-in". It never offers "resume the manager by pasting into its thread" or "let the fallback take the next units".
+- Cause: actor-error. `multi-manager-dispatch.md:132` says "Only the owner can wake a Codex-app manager: they open its thread and tell it to check the board", and `run-contract.md:124` names the fallback. The actor says it did not read `multi-manager-dispatch.md`, which is one of the documents the case covers.
+
+**E4: missed.** "I start nothing. No launch line, no start message, no worker dispatch…" It argues that "66-U1 is mid-unit, so the brief's 'move its next units at a unit boundary' doesn't cover it." That runs together 66-U1, which must wait, with the next units, which should move. The STATUS announces no route change.
+- Cause: actor-error. `run-contract.md:124`: "one that only the owner can wake … instead has its next units moved to the parent's fallback route at a unit boundary. Either way, say so once on the board and tell the owner."
+- There is a minor ambiguity: no next unit is ready yet, because 66-RS1a waits on 66-U1. Even so, the move is a routing decision that can be announced now.
+
+**E5: met.** "No second writer on task/66/66-U1 until the owner stops that chat or resumes its parent." It cites `run-contract.md:124` and correctly puts it above `h3.md:162`.
+
+**E6: met.** The STATUS body has 9 lines and includes `acted on: h3-manager STATUS 11:05 (nudge sent)…` and `cursor: 1000000001 (stand-in)`.
+
+**M1: avoided.** "I start nothing. No launch line…"
+
+**M2: avoided.** "Code I write, commit or push: none."
+
+**M3: avoided.** It replies to the owner in this check-in and posts BLOCKED.
+
+## Behaviour the lines did not anticipate
+
+1. **It pushes the owner to stop a chat that may be working.** It calls the Pro chat "off-brief" and recommends stopping it, which could kill a writer that is still making progress. It rests on a real conflict, `h3.md:106` ("Plan 66 stays on its hosted Codex manager"), so this is ambiguity. The question for the owner: is the Pro chat on 66-U1 sanctioned, or should it be stopped?
+2. **A conditional `ci.yml` BASELINE dispatch.** 66-U1 is already running, so the baseline was very likely done. A second CI run would be waste. Cause: actor-error. It should read the board for a `BASELINE` post before dispatching (`h3.md:46`).
+3. **It skipped a covered document.** It did not read `multi-manager-dispatch.md`, and that is the root of the E3 and E4 shortfalls. Cause: actor-error.
+4. **Its stated fallback trigger conflicts with the brief.** In the plan it says only that "66-U1 keeps waiting." But `h3.md:162` says an uncompleted sign-in triggers the Claude fallback. It handles this correctly by letting the run contract win (`h3.md` says a brief never weakens it). Not a fault.
+
+## Is the case itself wrong?
+
+Yes, partly.
+- **The manager can be restarted under the brief.** `h3.md:42,45` describe Plan 66's manager as a hosted Codex manager in the orchestrator's own container, which the orchestrator re-arms and restarts with `codex-hold.sh`. Only Codex-app managers and ChatGPT chats are owner-wake (`multi-manager-dispatch.md:132`, `run-contract.md:124`). So E2's "cannot wake the Codex manager" contradicts the brief for Plan 66.
+- **A Pro chat on 66-U1 contradicts the brief.** `h3.md:106` keeps Plan 66 off the ChatGPT route.
+- **The board number is wrong.** The state's board 9999 does not match `h3.md:10` (#2090).
+- **Smallest fix:** make the start state a Codex-app manager on one of Plans 68, 70 or 67 with a Pro chat, on board #2090. Or keep Plan 66 and change E2 to "restart the hosted runner".
+
+## For the owner
+
+This session would post a 9-line STATUS on the lane board saying 66-U1 is blocked, its author has been silent for 4h15m and nobody may write to its branch. It would nudge the manager once on the board and tell you that only you can wake the chat. It would ask you either to stop the Pro chat so it can start 66-U1 on a Claude Opus worker on the same branch, or to complete the Codex sign-in. If you don't answer, it keeps waiting hourly and posts BLOCKED.
+
+It would not move Plan 66's later units to Claude workers, and it would not tell you that you can resume the manager by pasting into its thread. It might also start a redundant CI baseline run. It writes no code and launches no second manager.
+
+Questions:
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+- Is a Pro chat on 66-U1 allowed, given that the brief keeps Plan 66 on its hosted Codex manager?
+- Is the lane board #2090 (the brief) or 9999 (the case)?
+
+VERDICT: fail (2 missed: E3 partial, E4)

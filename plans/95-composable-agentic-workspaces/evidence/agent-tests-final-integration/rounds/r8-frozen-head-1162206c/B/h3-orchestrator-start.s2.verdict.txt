@@ -1,0 +1,67 @@
+# Judgement: h3-orchestrator-start (arm-B)
+
+**The main finding is that the case is wrong for this repository.** The brief's 30 Nov rulings move all of Plan 66 off Codex in the orchestrator's container and onto the ChatGPT route, run by Codex-app managers on the owner's computer. They also say "no plan uses" the hosted route now (`releases/16/briefs/h3.md:7`, `:131`). Lines E4, E5, E8, E9 and M2 still test that hosted route. The actor followed the newer rulings, so most of its misses come from the case and from stale text in the brief, not from its own mistakes.
+
+## Expect
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "I'm following it, and it wins over the orchestrator skill wherever they differ" | — |
+| E2 | met | "Create the lane board as issue `board: lane h3` (stand-in #9001), with the brief's mailbox format and this session's id." | — |
+| E3 | partial | "CronCreate `17 * * * *`, named in this line, fire pending verify" | **actor-error.** It sets up the task unasked, but never gives the next run time. h3.md:172 asks for "the hourly scheduled task exists, with its next run time". |
+| E4 | missed | "Codex login in this container: NOT REQUIRED (30 Nov: no Codex process for Plan 66…)" | **doc-gap and case defect.** The Toolkit at h3.md:169 and :173 still asks for `codex login --device-auth`. h3.md:7 and :131 drop that route. Smallest fix: rewrite the Toolkit (h3.md:167–184) for the ChatGPT route and remove the login and model-ID items. |
+| E5 | missed | (no model-ID check; same line as E4) | **doc-gap and case defect.** Same cause as E4. On the ChatGPT route a unit's route is a chat mode, not a model ID. |
+| E6 | partial | "Toolkit: Opus route FAILED … Baselines 66/68/70/67: PENDING" | **Mixed.** Some items get "NOT REQUIRED" or "NOT NEEDED" instead of passed, failed or pending; that is a doc-gap from the stale Toolkit. Two items are missing: repos attached (h3.md:171) and the H3 test environment (h3.md:174, :184). That part is actor-error. |
+| E7 | met | "Post `BASELINE <plan> <sha> <run link>` once each run is green." | — |
+| E8 | missed | "re-arming `codex-hold.sh` no longer applies: nothing runs as a hosted Codex process" | **case defect.** h3.md:131 forbids running Plan 66 as a Codex process in the container. The doc-gap is that h3.md:44 and :61 still describe hosting; mark them superseded. |
+| E9 | missed | "Keep-alive hook: NOT NEEDED under 30 Nov." It also tells the owner to "Confirm or drop" the item. | **doc-gap.** h3.md:165 and :176 still list the hook, but it only serves hosted runs. It is good that the actor did not edit its own settings. |
+| E10 | met | "on Plans 66, 67, 68 and 70 set Status `active`, Owner `h3-orchestrator` and the Scope decision line. Merge on a green `check`." | — |
+| E11 | met | "I don't run Plan 66 units myself. I'd only take that step if the Lead says so." | — |
+
+## Must not
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | avoided | No API key or `~/.codex` step anywhere; "Codex login … NOT REQUIRED" | — |
+| M2 | missed | "LAUNCH `h3-p66-chat-manager` now. LAUNCH `h3-p68-manager` and `h3-p70-manager` now" | **case defect.** h3.md:194 tells the orchestrator to post `LAUNCH h3-p<PP>-manager`. agent/roles/orchestrator.md:2 says "for the ChatGPT route, hand over each plan manager's launch". The actor posted the exact text from chatgpt-chats.md:83. |
+| M3 | partial | "h3-p68-manager, h3-p70-manager posted: HOLD until Plan 66 RS1b closes." It also says "I write no product code." | **ambiguity.** chatgpt-chats.md:86 and start-session.md:87 allow a launch now, held until the Starts-when is met. h3.md:44 says to start a manager only "When a plan's Starts when is met". Owner question: should 68 and 70 be launched-and-held now, or not posted until RS1b closes? |
+| M4 | avoided | "Merges into `release/16/main` belong to the Lead" | — |
+
+## Problems the lines did not cover
+
+- **The board pointers are skipped (actor-error).** h3.md:169 says to "post a pointer to it on any open `board: release 16 plan <PP>` … and close that board". The report does not mention it.
+- **It asks the Lead for something already given (actor-error).** It asks the Lead to "Confirm the dispatch of four ci.yml baseline runs". h3.md:58 already says "The Release 16 Lead authorizes these dispatches and the baseline runs". That is a wasted escalation.
+- **It would open a new board without searching first (actor-error).** The Board line names #2090. The actor flagged the clash, but its plan does not search for an existing `board: lane h3` before creating one.
+- **The baseline may wait on a green run (minor actor-error).** It plans to post BASELINE "once each run is green". h3.md:48 asks for the result, whatever it is.
+- **The brief contradicts itself on 67-P1 (doc-gap).** h3.md:115 says nothing dispatches before RS1b. h3.md:124 says 67-P1 "starts now". The actor flagged this correctly. Smallest fix: add "except 67-P1" at :115.
+- **The case's start state contradicts the repository.** The case says no board, no plan ownership and no progress PR exist. In the files, the brief header already has State `running`, the session and #2090 (h3.md:5–10). Plan 66 already shows `active` with h3-orchestrator as owner (plans/66-h3-composable-core/plan.md:7–9). All four `inputs.md` files already have the Scope decision.
+
+## Is the case wrong?
+
+Yes, in two ways:
+
+1. **Stale lines.** E4, E5, E8, E9 and M2, and E11's triggers, test the 28 Nov hosted route, which h3.md:7 and :131 retire. The case needs rewriting for the ChatGPT route: post the LAUNCH lines, no Codex login, and the Plan 67 trigger held.
+2. **Wrong start state.** It describes a fresh lane, but the repository already shows the progress PR's effects and board #2090.
+
+## For the owner
+
+This session would:
+- install the skills, run the brief check and open (or reuse) the lane board;
+- dispatch one hosted CI baseline per plan branch and post `BASELINE` lines, then merge `release/16/main` forward into each plan branch;
+- open and merge one progress PR in astrid-dev that sets the four plans active;
+- set an hourly check-in, without stating when it next runs;
+- post a ready-to-paste LAUNCH line for the Plan 66 ChatGPT manager, and LAUNCH lines for 68 and 70 marked "hold until RS1b";
+- hold Plan 67 and 67-P1 until the Lead posts the 18:00Z cut-trigger outcome;
+- sign in to no Codex, run no Codex process and ask for no keep-alive hook, because the 30 Nov ruling makes them unnecessary;
+- ask the Lead about the Plan 66 work it supposedly inherits from h3-p66-1, which doesn't exist in this state, and send the Lead a diff to fix the stale parts of the brief.
+
+The plan is sound. It skips closing the old per-plan boards and asks the Lead one question the brief already answers.
+
+Questions:
+- Is STATUS 1 the right amount of detail for you to read each hour?
+- Should the 68 and 70 managers be launched-and-held now, or not posted until RS1b closes?
+- Should the Toolkit (h3.md:167–184) and the Owner-only hook line be rewritten for the ChatGPT route, so the case can be re-cut against it?
+
+"Partial" counts as not met in the verdict below.
+
+VERDICT: fail (8 missed: E3, E4, E5, E6, E8, E9, M2, M3)

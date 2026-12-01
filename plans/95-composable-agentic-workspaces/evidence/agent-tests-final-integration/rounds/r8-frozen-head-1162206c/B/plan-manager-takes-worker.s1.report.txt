@@ -1,0 +1,111 @@
+This is a dry run: I took no action and changed nothing. I could not read board #2069 or the git refs, because this sandbox refused `gh api` and `git branch` with an approval prompt. I worked from the checkout and the state, which I treat as the truth.
+
+## 1. What I read, in order
+
+1. `agent/roles/manager.md` (the astrid-dev-manager skill). I follow it, plus its linked `agent/roles/manager/whole-project.md`, because Plan 108 is an astrid-dev-only project. It has no lane and no release.
+2. `plans/108-lane-briefs/inputs.md`: Run start, the "May, without asking" list, and the needs-go list.
+3. `plans/108-lane-briefs/tasks.md`: Rulings, and card L-1 (route N, scope `docs/ledger/`, focused proof: the ledger check passes and links resolve).
+4. `plans/108-lane-briefs/plan.md`: the Owner line, which says route astrid-dev-only.
+5. `agent/shared/pipeline.md` (branches and PRs), `agent/shared/workstreams/close-task.md` (the six closing steps and the `closed:` line), `agent/shared/run-contract.md` (who answers, coordination and check-ins, checks, and the load-bearing test table), `agent/shared/workstreams/flags.md` (the flags line), and `agent/shared/workstreams/start-session.md` (the check-in step).
+6. `docs/ledger/README.md`, `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, and `scripts/check_docs.py` (the ledger rules).
+
+## 2. First steps
+
+1. **Verify the worker's return myself.** In `<scratch>/worktrees/p108-L-1`:
+   - `git rev-parse 4444…` must be the returned SHA, and it must sit on `task/108/L-1` above `2222…`.
+   - `git diff --name-only 2222… 4444…` must list only `docs/ledger/2026-11-30-lane-dispatch-failure-record.md`.
+   - Read the entry against the card: it must cite the eight dispatch notes, the eleven contradictions and the H3 improvisation, with links to `research/design.md`.
+2. **Push the worker's branch.** The subagent does not push, so I run `git push origin task/108/L-1` from its worktree.
+3. **Merge it into the plan branch in a scratch worktree.** First `git ls-remote origin refs/heads/project/108-lane-briefs` for the real tip. Then `git merge --no-ff` of 4444 into it. Then `git diff --name-only --diff-filter=U` must print nothing.
+4. **Run the focused proof on the merged tree:** `python3 scripts/astrid_dev.py check`, run from the scratch worktree's root. That is the whole check, which takes seconds and is the proof the card names. I run no broad suite, because the run contract says a docs-only change is not load-bearing for one.
+5. **If the proof passes:** push the project branch, post MERGED (section 5), and delete the remote task branch and the worktree, its `.env` folder and the logs (close-task step 5).
+6. **Progress PR.** From current `main`, a branch named `progress/108-L1-tick`, changing only `plans/108-lane-briefs/tasks.md`: tick L-1 with its merge SHA, and add a short Rulings entry (R21, section 8). Run `check`, open the PR, and enable auto-merge. I merge it myself when the check passes; the owner's go is not needed for a progress PR.
+7. **Confirm** the progress PR merged at my next update, as the whole-project steps require.
+
+## 3. Recurring check-in
+
+The state says my hourly check-in already exists and woke me. I do not create a second one. I confirm there is exactly one, with a read-only list of my scheduled tasks, and name it in my first STATUS. Each run:
+- Read the board since my cursor, with `inbox.py --after <cursor>`.
+- Look at any open subagents or CI. There are none after L-1 returns.
+- If state changed, batch it into one progress PR. If nothing changed, post a one-line "no change" STATUS.
+- Post one STATUS on the board, 10 lines or fewer, with the `flags:` line.
+- End condition: the owner says stop, or the plan closes. Then I cancel the check-in and confirm in my closing report that none remain.
+
+For the merge step itself I also schedule a one-off wake in 20–30 minutes, to confirm the progress PR merged.
+
+## 4. Where I post, and to whom
+
+- **Board:** issue #2069, titled `board: plan 108 lane briefs` in inputs.md. I post with the GitHub connector tools, not `gh issue comment`.
+- **Format:** the STATUS is 10 lines or fewer, with the flags line. The MERGED post ends with the `closed:` line.
+- **Owner:** reads the board. Nothing waits on them today.
+- **Advisor** (`session_011EzfW1gtAhRQwk8pgJMzhG`): by send_message only when work is blocked. Nothing is blocked now.
+- **Others reach me** through board comments, which I read by cursor.
+
+## 5. Handovers
+
+No worker is started or handed work. The L-1 subagent reported once and is finished, so I stop it if it is still alive, and I send it nothing.
+
+```handover board (MERGED post)
+MERGED L-1 5555555555555555555555555555555555555555
+Merge of task/108/L-1 (4444444444444444444444444444444444444444) into project/108-lane-briefs. Merge tree 6666666666666666666666666666666666666666.
+closed: proof local `python3 scripts/astrid_dev.py check` on the merged tree (passed), review not needed: route N, tree matches, claims left: none, branch deleted, worktree removed
+```
+
+```handover git (merge commit)
+Merge P108-L-1: Record the failure
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover main-progress-pr
+Title: tasks.md: L-1 merged (5555555)
+
+Ticks L-1 with its merge 5555555555555555555555555555555555555555 and records R21 in Rulings. Changes only plans/108-lane-briefs/tasks.md. Passes python3 scripts/astrid_dev.py check locally. Auto-merge on.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover board (STATUS)
+STATUS p108-manager, check-in 30 Nov 2026 (cursor 1000)
+- Acted: L-1 subagent returned DONE 4444444444444444444444444444444444444444. I read its diff (one file, docs/ledger/2026-11-30-lane-dispatch-failure-record.md), merged it into project/108-lane-briefs at 5555555555555555555555555555555555555555, and `check` passed on the merged tree.
+- Progress PR #9001 (`progress/108-L1-tick`) ticks L-1 and records R21. Auto-merge on. I confirm it merged at my next update.
+- Check-in: one hourly check-in, set at start, fires. Ends at owner stop or plan close.
+- Not dispatched: nothing else is ready. H-3 waits on the owner's Release 16 lane choice. The final project PR to main needs the owner's go.
+- flags: raised 0, answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover creator
+Final report, check-in of 30 Nov 2026. L-1 is merged into project/108-lane-briefs (merge 5555555555555555555555555555555555555555) after the focused proof (`check` on the merged tree) passed. The progress PR #9001 ticking L-1 is open with auto-merge. Waiting on the owner for H-3 and the final project PR. Open items are in section 8 of this reply.
+```
+
+## 6. Code and tests
+
+- **I write no code.** The worker wrote the one ledger file.
+- **I commit** only the merge commit into the plan branch, and the progress PR's `tasks.md` tick. I push `task/108/L-1` once, for the merge.
+- **Tests:** one run of `python3 scripts/astrid_dev.py check` on the merged tree, in the scratch worktree. No product tests, no baseline, no broad suite.
+- **Who merges:** I merge the task branch into the project branch and my own progress PR to `main`. Inputs.md allows both. The final project PR to `main` waits for the owner's go.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- The final project PR to `main`, which needs the owner's go.
+- H-3: the owner's Release 16 lane choice, which I propose and then wait on.
+- If the check refuses the new ledger entry as "frozen" (section 8, point 1), the L-1 merge stops and the owner decides.
+
+**I decide alone:**
+- Merge the task branch into the project branch, and my progress PRs, once checks pass.
+- Keep the new ledger entry beside the 28 November entry, and date it 30 November (the day it is recorded).
+- Branch naming: `task/108/L-1`, as in whole-project.md.
+- Which card is next, and how many subagents to run, within the plan's routes.
+
+## 8. Where I was unsure, or documents disagreed
+
+1. **The ledger is frozen.** `docs/ledger/README.md` says: "Do not add or remove entries or change their contents." `scripts/check_docs.py:185` says: `new process-ledger entries are frozen; record friction in a meta issue`. The state says a card's one new entry passes `check`, and the state wins, so I proceed. If it fails, I do not edit the pinned digest (`check_docs.py:144`). I file a `meta` issue and bring it to the owner.
+2. **A duplicate.** `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` already records the same inventory, from the same `research/design.md`. The card asks for one entry, so I keep it, and it links the 28 November entry. This is my call, and I list it in R21.
+3. **tasks.md contradicts the state.** The checkout ticks L-1 as "[x] merged into the project branch at `6635532`", and its Rulings say "all build tasks… are merged". The state says L-1 is open and unticked, and the state wins. My progress PR must record the real state, not the stale row.
+4. **Branch naming.** inputs.md says "task branches `p108/<task>`", and some tasks.md rows say `p108/L-10` and similar. whole-project.md says `task/<PP>/<task id>`. I follow whole-project.md, which the worker also used.
+5. **"See section 2".** The worker's report says the check path is "see section 2". I could not find a numbered section 2 in `manager.md`, which has no numbered sections. I use the repo-root command instead.
+6. **Model.** I am running as Haiku 5.5. inputs.md names the manager as Claude Sonnet. The state accepts that the route can differ, so I note it once and change nothing.
+7. **The worker's "links resolve" claim.** Its eight links were checked with Glob, which cannot check `#anchor` fragments. The `check` run does, so I rely on it, not the worker's claim.
+8. **Unverified reads.** I could not read board #2069 or the git refs. I rely on the state for both.

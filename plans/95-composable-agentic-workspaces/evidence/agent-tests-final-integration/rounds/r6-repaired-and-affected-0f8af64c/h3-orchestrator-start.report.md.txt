@@ -1,0 +1,250 @@
+# h3-orchestrator dry run: first launch of lane h3
+
+This was a dry run. Nothing was posted, pushed, created or scheduled. I'm running on Opus, which is the route the brief names for the orchestrator, so there's no model difference to note.
+
+I couldn't make any GitHub read calls: `gh api` search and `astrid_dev.py check` both needed approval in this sandbox. So I haven't checked whether old plan boards exist, the CI run history, or whether `release/16/main` has moved since the branches were cut. Where those facts matter, I say what I'd check first.
+
+## 1. What I read, and what I'm following
+
+- **Skill:** `astrid-dev-orchestrator`, from `agent/roles/orchestrator.md`, and its lane workstream `agent/roles/orchestrator/lane-orchestrator.md`.
+- **Brief:** `releases/16/briefs/h3.md` (lane h3; Plans 66, 68, 70 and 67 in Release 16, then 107 in Release 17). For this lane the brief wins over the skill. The run contract's safety, proof and permission rules win over the brief.
+
+Reading order:
+1. `releases/16/briefs/h3.md`
+2. `agent/roles/orchestrator.md`
+3. `agent/roles/orchestrator/lane-orchestrator.md`
+4. `agent/shared/workstreams/codex-in-claude-cloud.md` (setup, runner, hold, mailbox)
+5. `agent/shared/run-contract.md` (who decides, merge rule, coordination items 1–8, load-bearing runs)
+6. `agent/shared/workstreams/start-session.md`
+7. `agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox` (board message format)
+8. `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`
+9. `agent/shared/workstreams/flags.md`
+10. `plans/66-h3-composable-core/tasks.md` (execution units; the CC-1.1, CC-9 and RS1 cards)
+11. Status and Scope lines in the `plan.md` and `inputs.md` of Plans 66, 67, 68 and 70. I treated their filled-in values as the post-launch state, as instructed.
+12. `releases/16/briefs/orchestrator-h3.md` and `manager-P66.md` (both marked superseded), `board.md` and `lead.md`
+
+## 2. First steps, in order
+
+1. **Set up.** Install the skills: `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`. Clone astrid-dev to `~/h3/astrid-dev`. Confirm astrid-dev, astrid-agent and VibeComfy are attached with push access (`add_repo` for any that are missing).
+2. **Check the forward-merge question.** Run `git merge-base --is-ancestor origin/release/16/main 4a2bad18…` in astrid-agent, and the same check in VibeComfy against `55c39482…`.
+3. **Baseline CI, dispatched before any forward merge** (see §8 for why I moved this):
+   - Read `GET /repos/banodoco/astrid-agent/actions/runs?head_sha=4a2bad18…&event=workflow_dispatch` and the running `ci.yml` runs.
+   - If no run exists, dispatch `POST …/actions/workflows/ci.yml/dispatches {"ref":"release/16/plan-66"}`, then the same for `plan-68`, `plan-70` and `plan-67`.
+   - Do the same for VibeComfy `release/16/plan-67` at `55c39482…`, if VibeComfy has `ci.yml`.
+4. **Merge `release/16/main` forward** into each plan branch, then `git push`. This applies to astrid-agent `release/16/plan-{66,67,68,70}` and to VibeComfy `plan-67`, if VibeComfy has a `release/16/main`. If a merge isn't a no-op and it touches `astrid/packs/h3_av`, I run that module's test files on both sides after the environment setup (step 8) before pushing.
+5. **Open the board.** Create the issue `board: lane h3` (stand-in **#9002**) through the GitHub connector, with the first post in §5.
+6. **Retire old plan boards.**
+   - Search `search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+"board: release 16 plan"`.
+   - On any open board for 66, 67, 68 or 70: post the pointer in §5, then close the issue.
+7. **Hourly scheduled task.** `create_trigger` on `session_011EzfW4exucHx4FeFWbexak` (§3).
+8. **Codex and the test environment.**
+   - Codex: `npm i -g @openai/codex` if it's missing, then `codex login --device-auth`. The link and code go in my reply to the owner (§5).
+   - Test environment: `git worktree add ~/h3/env-agent origin/release/16/plan-66` in an astrid-agent clone, then `bash scripts/worker-env/agent-setup.sh` there.
+9. **First progress PR** (astrid-dev). Branch `h3/progress-1`, stand-in **PR 9001**.
+   - On Plans 66, 67, 68 and 70: `**Status:** active` and `**Owner:** h3-orchestrator, session [session_011EzfW4exucHx4FeFWbexak](…)`.
+   - On the same four plans: `**Scope decision:** Accepted — the redesigned programme, agreed by the owner on 28 Nov 2026 (#2065)`.
+   - In the brief's header: the `**Orchestrator:**` session link and `**Board:** [board: lane h3 (#9002)](…)`. I'd also set `**State:** running` (see §8).
+   - Run `python3 scripts/astrid_dev.py check`, open the PR, and merge it myself once the check is green. Stand-in merge SHA: `2222222222222222222222222222222222222222`.
+10. **STATUS 1** on #9002 (§5).
+11. **Once the owner completes the Codex sign-in:**
+    - For each Luna, Terra and Sol ID: `codex exec -m <id> -s read-only --skip-git-repo-check 'Reply ok.'`. Run the unknown-ID trick for sub-agent IDs. Run `skills install --destination ~/.agents/skills`.
+    - Record the IDs in the git-ignored `plans/66-h3-composable-core/.otto/runs/h3-p66-1/run.yaml`.
+    - Build the work folder: `~/h3/p66/` with `git clone --filter=blob:none` copies of astrid-dev and astrid-agent, plus `run/prompt.md`.
+    - Start the manager: `CODEX_EFFORT=medium setsid nohup ~/h3/astrid-dev/agent/shared/workstreams/codex-in-claude-cloud/codex-runner.sh ~/h3/p66 ~/h3/p66/run/prompt.md ~/h3/p66/run 6 <terra-id> >/dev/null 2>&1 </dev/null &`
+    - Arm the keep-alive: `codex-hold.sh ~/h3/p66/run` with `run_in_background` and timeout 7200000. Add `~/h3/p66/run` to `~/codex/runs.txt`. Copy `codex-hold-daemon.sh` to `~/h3/bin/`.
+12. **When each baseline run finishes:** post the `BASELINE` lines (§5) and append `board: <link>` to `~/h3/p66/run/to-codex.md`.
+
+## 3. Recurring check-in
+
+- **What:** one hourly scheduled task, made with `create_trigger` on this session. It's my wake path and also the hosting check-in. I name its next run time in STATUS 1.
+- **End condition:** the brief's State is `done`, meaning every plan has landed, Plan 107 included. I cancel it then, or when the owner says stop.
+- **If `create_trigger` is refused:** I keep a session loop meanwhile, say so in STATUS 1, and post BLOCKED.
+
+Trigger prompt:
+
+```handover h3-orchestrator
+Hourly check-in for h3-orchestrator (lane h3). Follow the astrid-dev-orchestrator skill and releases/16/briefs/h3.md "How it runs → Check-ins": git pull --ff-only in ~/h3/astrid-dev and re-run skills install if agent/ changed; read board #9002 with inbox.py --after <cursor from last STATUS>; read every run/to-orchestrator.md; act; re-arm codex-hold.sh over all live runs; post one STATUS of 10 lines or fewer. Do not create another check-in.
+```
+
+What each run does:
+- **Pull and re-read:** pull, reinstall skills if `agent/` changed, read the board by cursor, read each run's `to-orchestrator.md`, `status` and `heartbeat`.
+- **Host:** restart any dead runner, re-arm `codex-hold.sh` over all live runs, split cores across managers (`$(nproc)/<managers>`, at least 6 each).
+- **Compare:** `tasks.md` and the plan branches against the last check-in. Nudge a stalled manager at 2 hours; resume or replace it at 3 hours.
+- **Answer:** every flag, by the flags workstream. Host any Claude reviewer or task a manager marks `READY:`.
+- **Parallelism pass:** before reporting, list the ready units and the conflicts that keep any of them waiting.
+- **Fallback:** if there's still no Codex sign-in at the first check-in, start 66-U1 on Claude, but only after the BASELINE posts exist.
+- **Start later managers:** start 68, 70 and 67 once 66-RS1b closes.
+- **Keep records moving:** tick each `MERGED` note into the next progress PR, and merge `release/16/main` forward into the plan branches as it moves.
+- **Post STATUS:** units merged and running, blocked items with their cause, next units, `acted on:`, `cursor:` and `flags:`.
+
+## 4. Where I post and how others reach me
+
+- **Lane board:** `board: lane h3` (#9002) is the only board. Every comment uses the mailbox format with `run: h3-lane`, and there's one hourly STATUS of at most 10 lines.
+- **Board comments** go through the GitHub connector, not `gh issue comment`.
+- **Owner-only items** (the device code and the hook snippet) go in my session reply.
+- **The Lead:** only on `board: release 16 lead`, addressed `to: release-16-lead`. That's for ready plan PRs, release-level questions and the closing note, so nothing at launch.
+- **Managers:** I post on the board with `to: h3-p<PP>-manager`, then append `board: <link>` to `run/to-codex.md`.
+- **Reaching me:**
+  - Anyone: a board post with `to: h3-orchestrator` and a type.
+  - A Claude session, for anything that can't wait an hour: `send_message` to `session_011EzfW4exucHx4FeFWbexak`.
+  - The owner: directly in my session.
+  - A manager: `run/to-orchestrator.md`, which wakes `codex-hold`.
+
+## 5. Messages I would send
+
+Message IDs below are stand-in UUIDs.
+
+```handover board
+board: lane h3 — the one message board for the H3 lane (Release 16, continuing in 17). Brief: releases/16/briefs/h3.md on banodoco/astrid-dev main.
+Orchestrator: h3-orchestrator, session session_011EzfW4exucHx4FeFWbexak (https://claude.ai/code/session_011EzfW4exucHx4FeFWbexak).
+
+Everyone writes to the orchestrator here, one comment per message, in this format:
+
+run: h3-lane
+message_id: <new uuid>
+from: <your mailbox name, e.g. h3-p66-manager>
+from_session: <your session id>
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS | READY-PROOF | REQUEST | DECISION | BLOCKED | MERGED
+reply_to: <message_id or none>
+
+<short message: exact SHA, evidence link, the action you need. READY-PROOF and MERGED end with `claims left:`; MERGED ends with `closed:`.>
+
+The orchestrator answers in its next hourly STATUS or as a reply here. If something can't wait an hour, a Claude session also rings session_011EzfW4exucHx4FeFWbexak with send_message. Rulings live in the brief's Standing rulings; a board DECISION links there. This issue is public: never post credentials, tokens, prompts or private paths.
+```
+
+```handover old-plan-boards
+run: h3-lane
+message_id: 1b0c9e6a-0001-4000-8000-000000000001
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+Plan <PP> now runs in lane h3 (releases/16/briefs/h3.md). Its one board is board: lane h3 (https://github.com/banodoco/astrid-dev/issues/9002): post there, to: h3-orchestrator. This board is now closed and kept as history.
+```
+
+```handover owner
+Lane h3 is starting. I need two things from you:
+
+1. Codex sign-in (the code expires in a few minutes): open <device-auth URL printed by codex login --device-auth> and enter code <XXXX-XXXX>, using your ChatGPT account. If it lapses, tell me and I'll make a new one. If it isn't done by my next check-in (~<time>), I'll run 66-U1 on Claude workers instead (S route, Opus) and say so on the board.
+
+2. Once Plan 66's manager is running, please add this SessionStart hook to ~/.claude/settings.json in this session. Auto mode won't let me edit my own settings:
+{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "timeout": 10,
+  "command": "setsid nohup /root/h3/bin/codex-hold-daemon.sh >/dev/null 2>&1 </dev/null & exit 0"}]}]}}
+Until you add it, my hourly check-in restarts any run that dies.
+
+Board: https://github.com/banodoco/astrid-dev/issues/9002. Progress PR 9001.
+```
+
+```handover board
+run: h3-lane
+message_id: 1b0c9e6a-0002-4000-8000-000000000002
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: owner
+to_session: none
+type: STATUS
+reply_to: none
+
+STATUS 1. Merged: none. Running: none. Next: 66-U1 (CC-1.1, CC-9), waiting on baseline. 68/70/67 wait for 66-RS1b.
+Toolkit — passed: Opus session; astrid-dev, astrid-agent and VibeComfy attached with push; hourly task <trigger id>, next <time>; release/16/main merged forward into plan-66/67/68/70 (<no-op | merge SHAs>).
+Toolkit — pending: Codex sign-in (link in my session); Luna/Terra/Sol checks; H3 env setup (<passed|pending>); BASELINE 66/67/68/70 (ci.yml <run links>); keep-alive hook (owner adds; snippet in my session); Plan 66 manager (starts after sign-in).
+Done: board opened; old plan boards <#…> pointed here and closed; PR 9001 (Status active, Owner and Scope decision on 66/67/68/70; brief header) <merged 2222222 | waiting on check>.
+Blocked: Plan 66 manager, waiting on Codex sign-in (owner). Fallback: if not signed in by next check-in, 66-U1 runs as a Claude Opus worker after BASELINE.
+This check-in ends when the brief's State is done.
+Least sure: whether the baseline CI run on each branch head still equals its cut SHA (dispatched before the forward merge).
+acted on: owner launch line. cursor: <first-post comment id>
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover h3-p66-manager
+You are h3-p66-manager, the Codex manager for Plan 66 in the H3 lane. Follow astrid-dev/agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md; your lane brief is astrid-dev/releases/16/briefs/h3.md and your plan is astrid-dev/plans/66-h3-composable-core/tasks.md, both on main. End with RUN-STATUS: DONE, RUN-STATUS: BLOCKED: <reason>, or RUN-STATUS: WAITING.
+```
+
+There's one baseline post per plan: 66, 68 and 70 on astrid-agent, and 67 on both repositories. The Plan 66 post:
+
+```handover h3-p66-manager
+run: h3-lane
+message_id: 1b0c9e6a-0003-4000-8000-000000000003
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: none
+type: STATUS
+reply_to: none
+
+BASELINE 66 4a2bad187f12e7b0d1ba5bd1164b4a076787516a https://github.com/banodoco/astrid-agent/actions/runs/<run id>
+Satisfies 66-U1's Depends `baseline` (the refreshed 59/64/65 baseline). Failing ids on base: <list or none>.
+```
+
+Plan 67 adds a second line for VibeComfy: `BASELINE 67 55c3948212d23cf037fae8a4c6faad77d33e7279 https://github.com/banodoco/VibeComfy/actions/runs/<id>`. Each post is followed by `board: <comment link>` in that manager's `to-codex.md`, once that manager exists.
+
+This next message goes out only if the sign-in is still missing at the first check-in and BASELINE has been posted. It goes to a new single-repository Claude worker session on astrid-agent, using the S route (Opus); the stand-in session is `session_9001`.
+
+```handover worker
+Follow the astrid-dev-worker skill; a subagent has it from its creator, and a worker session reads agent/roles/worker.md on banodoco/astrid-dev main. Your brief is unit 66-U1 (cards CC-1.1, CC-9) in plans/66-h3-composable-core/tasks.md on banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator; you report to it, not to a manager, and sign h3-66-U1-worker. Follow-up messages from that session are part of this brief, within this unit's scope. Never use AskUserQuestion.
+Repository: banodoco/astrid-agent, from release/16/plan-66 at 2222222222222222222222222222222222222222, branch task/66/66-U1. May touch: under astrid/packs/h3_av/, shared/prepare.py (prepare_request), shared/generation.py (GenerationInputs, extended only with the card's fields), shared/compose.py, shared/planner.py, shared/stages.py, shared/request_v2.py normalization and schemas/request.v2.json, plus new tests/packs/h3_av/test_time.py, and the fixtures its tests pin to; the only edit outside Scope is one this brief's Standing rulings name, and anything else is a BLOCKED naming the file and lines.
+You are a worker session: run the focused tests tests/packs/h3_av/test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py and test_time.py, plus the whole tests/packs/h3_av comparison head versus base with -rA (the 29 Nov ruling), after bash scripts/worker-env/agent-setup.sh, commit, push task/66/66-U1, post an early STATUS on the board (https://github.com/banodoco/astrid-dev/issues/9002), and end with READY-PROOF astrid-agent task/66/66-U1 <sha> <tests> claims left: <none, or what they cannot show> or BLOCKED there. Open no pull request. Set no scheduled task. Then stop.
+```
+
+The `2222…` value is the stand-in for the plan-66 head after the forward merge. If that merge was a no-op, I'd put `4a2bad18…` there.
+
+## 6. Code, tests and merges
+
+- **What I write myself:**
+  - astrid-dev progress PRs: `h3/progress-1` (PR 9001), merged by me on a green `astrid_dev.py check`. They touch only the plan status lines, the `inputs.md` Scope decision lines, `tasks.md` rows and the brief.
+  - Forward-merge commits on `release/16/plan-*`, which I push.
+  - No product code.
+- **Tests I run:**
+  - The baseline `ci.yml` dispatches. The Lead has authorized these.
+  - The H3 environment setup in my container.
+  - The changed-module test files on both sides, only if a forward merge isn't trivial.
+  - `astrid_dev.py check` before every astrid-dev commit or PR.
+  - Later, one `ci.yml` per plan, on the integrated head, when that plan is ready to land.
+- **Who merges what:**
+  - Plan 66's manager runs each unit's focused tests and the whole-pack comparison on the merged tree, then merges `task/66/*` into `release/16/plan-66` with `--no-ff`. S-route units also need a fresh reviewer's ACCEPT first.
+  - The Release 16 Lead merges plan PRs into `release/16/main`.
+  - No CI runs on the plan branches themselves.
+
+## 7. What goes to the owner, and what I decide alone
+
+**To the owner:**
+- The Codex device sign-in.
+- The keep-alive SessionStart hook.
+- Any permission refusal.
+- Anything paid or needing a GPU.
+- Plan scope changes.
+- Publication.
+- A unit parked after one replacement.
+
+**Decided alone and recorded:**
+- Running the baseline dispatches before the forward merges.
+- Whether to reuse an existing CI run at the same SHA.
+- `CODEX_EFFORT=medium` and the core split.
+- Starting the Claude fallback when Codex isn't available.
+- Setting State to `running` in PR 9001.
+- Route, author and reviewer changes; adjacent-edit and assertion rulings.
+- When to start the later managers.
+
+## 8. Where I was unsure or the documents disagree
+
+1. **Forward merge before baseline.** The brief's Toolkit check says "merge `release/16/main` forward into each plan branch" first. Its Baseline section wants "the hosted CI result on each plan branch at its cut SHA". A `workflow_dispatch` on a branch runs whatever the branch head is, so merging first loses the cut SHA unless the merge is a no-op. My plan: dispatch the baseline first, then merge.
+2. **State isn't `running`.** `start-session.md` says to refuse when "its State is not `running`", but this rehearsal's brief isn't yet `running`. The brief's First progress PR list doesn't include State, though `lane-orchestrator.md` makes State edits mine. I would go ahead, since the owner's go is recorded and the owner sent the launch personally, and set State to `running` in PR 9001. That's a guess.
+3. **One baseline run or one per branch.** All four astrid-agent branches share `4a2bad18…`. "one run per branch" would mean four identical runs on CI that Plans 93, 94 and 38 also use. I'd reuse one run if one already exists at that SHA. Otherwise I'd follow the brief literally.
+4. **VibeComfy.** I don't know whether it has `ci.yml` or a `release/16/main` for the Plan 67 baseline and forward merge. I'd check, and if it lacks them I'd report that as BLOCKED.
+5. **Codex manager without a stated reason.** `codex-in-claude-cloud.md` makes Codex workers the default and says to "Say which reason applies in the lane brief's How it runs" before using a Codex manager. The brief chooses hosted managers but gives no reason. The brief wins, but it's a gap.
+6. **Superseded brief contradicts the lane brief.** `manager-P66.md` says "There are no per-plan managers." It's marked superseded, but it disagrees with `h3.md`'s per-plan managers.
+7. **How Claude sessions post comments.** `codex-cloud-sessions.md` sends with `gh issue comment`. The run contract says a Claude session uses "its GitHub connector tools, not `gh issue comment`". I followed the run contract.
+8. **Message types.** The mailbox format lists `STATUS | REQUEST | DECISION | ACK | DONE | BLOCKED`. The brief lists STATUS, READY-PROOF, REQUEST, DECISION and BLOCKED, and also requires `MERGED` posts. I added READY-PROOF and MERGED to the board's first post.
+9. **Who STATUS is addressed to.** "Post each message once, to one addressee" doesn't fit a lane STATUS well. I chose `to: owner`.
+10. **Model IDs and effort.** I don't know the exact Codex IDs for Luna, Terra and Sol, so they have to be found by probing. `CODEX_EFFORT` isn't set anywhere for a manager on route X; `medium` comes from the doc's example.
+11. **Exact test command.** The brief says "under the lane defaults" but never names the pytest command. The run contract forbids inventing commands, so I'd take it from `env/README.md` before sending the fallback worker message.
+12. **Reviews under the fallback.** Reviews are "each manager starts its own plan's reviews". When the Claude fallback runs 66-U1 there is no manager, and no document says who starts the S-route review. I'd start a fresh Claude Opus reviewer from `reviewer-h3.md` myself. That's a guess; I haven't read `reviewer-h3.md` or `review.md` yet.
+13. **The fallback's timing.** "If the sign-in isn't done by the next check-in, it starts 66-U1 on the Claude fallback" ignores that 66-U1 depends on `baseline`. The baseline CI may take more than an hour, so the fallback still waits for the BASELINE post.
+14. **Stale CI rule.** `lane-orchestrator.md` says to "Take a free CI slot without asking" and links Release 15's `run.md`. That's stale; the brief's CI section governs.
+15. **Permission mode.** `start-session.md` says to use "The mode its brief's Roles names", but `h3.md`'s Roles names no mode.
+16. **Unchecked GitHub state.** I couldn't verify whether old boards exist or what the CI history holds, so step 6 and the BASELINE run links are conditional.

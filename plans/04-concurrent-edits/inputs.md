@@ -4,6 +4,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+
 ## Starting code and branch policy
 
 The following are retained historical donor/checkpoint commits, not live bases or proof of current target state. Repository URLs, refs, dirty state, custody, and live starting SHAs were not recorded; identify each at execution.

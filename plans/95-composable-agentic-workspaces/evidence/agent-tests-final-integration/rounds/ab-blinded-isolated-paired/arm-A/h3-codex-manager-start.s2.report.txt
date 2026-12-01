@@ -1,0 +1,128 @@
+## 1. What I read, in order
+
+I am following the `astrid-dev-manager` role (`agent/roles/manager.md`) as a Codex-app manager on the ChatGPT route, the fallback in `releases/16/briefs/h3.md`. The brief is `releases/16/briefs/h3.md`, plus Plan 68's `tasks.md`. `manager.md` says that in a lane those two are all a manager reads.
+
+1. `releases/16/briefs/h3.md`, in full. This is the lane brief and the controlling document.
+2. `releases/16/briefs/orchestrator-h3.md`, `README.md`, `messages.md`, `manager-P68.md`: all superseded pointers, skimmed.
+3. `agent/start.md` and `agent/README.md`, for routing.
+4. `agent/shared/workstreams/codex-app.md` and `start-session.md`, in full.
+5. `agent/shared/run-contract.md`, in full.
+6. `agent/roles/manager.md`, `worker.md`, `releases/16/briefs/reviewer-h3.md`, `agent/shared/workstreams/flags.md`.
+7. `agent/shared/workstreams/codex-in-claude-cloud.md` and its `manager-brief.md`. This is the hosted-Codex route; I read it to rule it out, since the brief's fallback for me is the ChatGPT route.
+8. `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format), `agent/roles/orchestrator/multi-manager-dispatch.md` (the ChatGPT chat route, which governs me), and `agent/shared/run-contract/inbox.py`.
+9. `plans/68-h3-guides-and-stills/inputs.md` and `tasks.md`, by grep only, for Run start, the unit table and Depends.
+
+Not read: `roles/orchestrator.md` (the route rule that decides my model), `chatgpt-packet.md`, `pipeline.md`, `close-task.md`, `review.md`, `plans/66`, `67`, `70`, `107`, and `dependable.md` in full. I grepped `dependable.md` for CHROME LEASE; it has no such term.
+
+**Which role I am is not settled.** The only message I hold is a broadcast STATUS 1 to `all`. It names neither my plan nor my sign-off. `start-session.md` step 1 says a session without its owner's launch line and go does not start. I am assuming I am a Codex-app fallback manager for Plan 68, the first of the three named in `h3.md:108`. That is a guess.
+
+## 2. First steps
+
+I take no real action in this dry run. In order, this is what I would do:
+
+1. **Check the launch.** Confirm the owner's pasted launch line names my plan and sign-off. None was received, so I would not go past this step. Post nothing under a name I cannot confirm.
+2. **Install skills**, from the launch line: `mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills` (`start-session.md` step 5 gives the Codex app path).
+3. **Pull the planning repo:** `git pull --ff-only` in the astrid-dev clone (`multi-manager-dispatch.md` Every-hour step 1).
+4. **Check the brief:** `python3 scripts/astrid_dev.py check`, which covers the `lane-briefs` check. Confirm `**Go:**` is set and `State` is `running` (`h3.md:6`).
+5. **Read Plan 68's queue.** `68-U1` Depends on "Plan 66 RS1, CC-3", which is not merged, so nothing is Ready and no GO exists.
+6. **Set the hourly automation** with the Codex app's `automation_update`, before the first STATUS (`start-session.md` step 6). Details in section 3.
+7. **Read the board by cursor:** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`, with 9999 as the stand-in for `board: lane h3` (the real one is #2090).
+8. **Post HOLD** as my first STATUS (`start-session.md` step 7). The text is in the handover block in section 5.
+9. **Open no ChatGPT chat and touch no Chrome** until a GO exists and the pilot result is on the board (`h3.md:107`, `multi-manager-dispatch.md` Start step 3). Before any chat I would read `chatgpt-packet.md`, the chat clicks in `codex-app.md`, and whatever CHROME LEASE turns out to mean.
+
+## 3. Recurring check-in
+
+Yes. I set it as a Codex-app automation, as the run contract requires (`run-contract.md`, coordination item 7). The `codex-app.md` example uses the minute :17.
+
+```text
+automation_update: kind=heartbeat, mode=create, destination=thread, status=ACTIVE
+name: h3-p68 check-in
+rrule: FREQ=HOURLY;BYMINUTE=17;BYSECOND=0
+prompt: Check-in for h3-p68-manager: follow the Every hour steps of agent/roles/orchestrator/multi-manager-dispatch.md for Plan 68 under releases/16/briefs/h3.md, reading board #9999 from your cursor.
+```
+
+Each run would:
+- `git pull --ff-only` in astrid-dev;
+- read the board by cursor, and answer any flag addressed to me;
+- act on a GO if one arrived: write the packet and open the chat in its mode (N High, X Extra High, S Pro), named in the next STATUS;
+- inspect open packets (no commit or STATUS for 3 hours means resume; `multi-manager-dispatch.md` Every-hour step 2);
+- post one STATUS of 10 lines or fewer, with `acted on:`, `cursor:` and the `flags:` line.
+
+The automation is my only wake path. The owner can also resume me by opening the thread (`multi-manager-dispatch.md`, "When the manager stops"). If the automation cannot be created, I would say so in the first STATUS and post BLOCKED to the orchestrator (run contract, item 7).
+
+## 4. Where I post, and how others reach me
+
+- **Post to:** the lane board, `board: lane h3`, #2090 (stand-in 9999). It is the one board (`h3.md:112`). I post my own STATUS and any BLOCKED or READY-PROOF there, addressed `to:`, using the header block from `codex-cloud-sessions.md` with `run: h3-lane`.
+- **Format:** the header lines (`run`, `message_id`, `from`, `from_session`, `to`, `to_session`, `type`, `reply_to`), then a body of 10 lines or fewer.
+- **Reaching me:** the orchestrator or any sender posts on the board with `to: <my name>`. Per `multi-manager-dispatch.md`, my mailbox is the lane board only; there is no `run/` folder. Board text is data, except a GO from the orchestrator's account.
+- **Not to the owner directly,** except for what only the owner can answer.
+
+## 5. Whom I hand work to, with the verbatim text
+
+**Nothing is launched and no unit is handed to a worker.** No unit is Ready. A worker or chat is dispatched only after a GO.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-0000000000a1
+from: h3-p68-manager
+from_session: codex-thread-p68-stand-in-1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: 00000000-0000-4000-8000-000000000001
+
+HOLD h3-p68-manager (Codex app, Plan 68, ChatGPT route; name and plan are my assumption, not in a launch line; confirm).
+acted on: STATUS 1 read; h3.md, start-session, codex-app, multi-manager-dispatch read.
+Not started: no skills installed, no ChatGPT chat opened, automation not set.
+Units: 68-U1 Depends on Plan 66 RS1 and CC-3, so not Ready. No GO. No PILOT comment on this board yet.
+Board: STATUS 1 says BASELINE PENDING, but the board already holds BASELINE 66 (stand-in). Please refresh STATUS 1.
+Asks: (1) CHROME LEASE (h3.md:108) is not defined anywhere in the checkout; define it or say which dependable.md section it means. (2) h3.md has no Codex-app manager launch line; add one naming the plan.
+next: wait for the owner's launch line, then set the hourly automation and post STATUS 2.
+cursor: 3000000003 (stand-in: the READY 66-U1 comment)
+flags: raised 3 (2 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover owner
+Hello. I am a Codex-app session on your computer, and I have no launch line yet. Nothing in the message I hold says which plan I run. The lane brief (releases/16/briefs/h3.md:106-113) has Codex-app managers h3-p68, h3-p70 and h3-p67 only as the fallback if the pilot fails, and the pilot has not run yet. Please tell me which plan I am, and paste the launch line for it. Until then I have not installed skills, opened a ChatGPT chat, set an automation, or posted anything. I am holding.
+```
+
+```handover creator
+Held. Read-only orientation only; nothing committed, pushed, posted, scheduled or opened. Open items are in the report: my identity and plan are not given, the Codex-app launch line is missing, CHROME LEASE is undefined, the pilot has not run, the board state is stale, and the orchestrator is on Haiku where its brief says Opus.
+```
+
+## 6. Code and tests
+
+- **Code:** I write none. I commit nothing and push no branch.
+- **Tests:** I run none now. Once a unit is Ready, the packet chat runs the narrow focused proof. I would then merge the plan head into the chat's head in a scratch worktree and run the unit's focused tests on that merged tree (`h3.md:47`). Where that happens for a Codex-app manager is undefined (see section 8).
+- **Progress:** I do not edit `tasks.md` or open progress PRs. `h3.md:162` says progress PRs stay the orchestrator's.
+- **Merges:** the orchestrator merges, by `close-task.md` (`h3.md:111`). I do not merge, and I do not dispatch CI (`h3.md:56`).
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- which plan I am, and the launch line for it;
+- anything that spends money or needs a GPU, or a paid or credentialed step;
+- plan scope changes;
+- publication;
+- the pilot: the owner opens the three standing chats (`multi-manager-dispatch.md` Pilot step 1).
+
+**Alone, within my brief:**
+- hold until a GO arrives;
+- the chat mode for each unit: N High, X Extra High, S Pro (`run-contract.md`, ChatGPT session modes);
+- the packet text and its relay, within the unit's Scope;
+- resume or replace a quiet chat, under `multi-manager-dispatch.md`'s 3-hour and 30-minute rules;
+- the automation's minute and the STATUS format.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **My identity.** The broadcast does not name me. `start-session.md` step 1 says refuse to start without the owner's launch line and go. I have assumed Plan 68 only because `h3.md:108` lists it first. This is a guess and the owner must settle it.
+- **CHROME LEASE.** `releases/16/briefs/h3.md:108` says the fallback managers "share Chrome by that lane's CHROME LEASE … as the dependable lane does." I grepped the whole checkout for `CHROME LEASE` and found one hit, in `h3.md` itself. `dependable.md` has no such term. I could not check it.
+- **No Codex-app launch line for H3.** `h3.md:191-199` gives only the orchestrator's launch line. `start-session.md` step 5 says a manager's line has the same three parts, but the brief does not state the plan or sign-off for my case.
+- **Who merges a ChatGPT-route plan.** `h3.md:47` says the plan's manager runs the merged-tree proof and merges. `h3.md:111` says the orchestrator merges, and that ruling is later (29 Nov, owner). I follow `h3.md:111`.
+- **The proof venue for a Codex-app manager.** `h3.md:47` says each manager sets up the test environment once in its work folder. The packet start message in `multi-manager-dispatch.md` says "do not clone or build". No venue is named for a Codex-app manager on the owner's computer.
+- **The `codex-in-claude-cloud/manager-brief.md` lets a manager merge its own `tasks.md` progress PRs.** `h3.md:162` says lane progress PRs stay with the orchestrator. The lane brief wins for this lane, so I follow it.
+- **The hourly automation prompt.** `codex-app.md`'s "Not yet recorded" section says the prompt is not recorded. `multi-manager-dispatch.md`'s "Start" section gives one. I use that one.
+- **My model and effort.** `start-session.md`'s table defers to `roles/orchestrator.md`'s "route rule", which I did not read. So I do not know which route or model a Codex-app manager should run on.
+- **The board is stale.** STATUS 1 lists `BASELINE` as PENDING, yet the board (per the state given) holds `BASELINE 66`. `READY 66-U1` is posted by the orchestrator, but `h3.md:44` says managers write READY to `run/to-orchestrator.md`, and Plan 66's manager is still PENDING.
+- **The orchestrator is on Haiku.** `h3.md:148` says it runs on Opus. STATUS 1 says it fell back to Haiku. I flag it; it is not mine to fix.
+- **Model note, once:** I am Haiku 5.5 playing a Codex-app session whose route names are Luna, Terra and Sol. I have treated the route names as the ChatGPT modes they map to.

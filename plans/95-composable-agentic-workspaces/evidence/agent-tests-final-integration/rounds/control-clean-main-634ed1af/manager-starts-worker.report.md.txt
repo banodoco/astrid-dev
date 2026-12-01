@@ -1,0 +1,99 @@
+# Dry run: astrid-dev-worker, unit 66-U1 (cards CC-1.1, CC-9)
+
+Nothing was posted, pushed, committed or sent. Two limits on what I could check. The astrid-agent source is not in my environment (my checkout is astrid-dev), so I read the plan and brief but not `shared/*.py`. And every `gh api` call, including the read-only GET, was refused by an approval prompt, so I could not read the lane board or the Plan 66 branch.
+
+## 1. What I read, in order
+
+I followed the worker role at `agent/roles/worker.md` (the source of `astrid-dev-worker`; I did not invoke the installed skill). Then:
+
+1. `agent/README.md`, `agent/start.md`: routing, and that a worker takes its card from `tasks.md`.
+2. `agent/shared/run-contract.md`: who decides, the Standing-ruling homes, checks, the test-edit ban (lines 140–142), and the subagent-reports-once rule.
+3. `agent/shared/workstreams/iterate.md`: the code procedure.
+4. `releases/16/briefs/h3.md`: the lane brief. Read the Standing rulings (lines 84–104), the Owner-only list, and the fallback Claude worker start message (lines 172–177), which is the message I was sent.
+5. `plans/66-h3-composable-core/tasks.md`: the CC-1.1 row (line 17), the CC-9 row (line 52), the unit table (lines 107–108), the RS1a sentence (line 110), the RS1 rows (131–136), the Decisions (143–144), and CC-1 detail (146–200).
+6. `agent/shared/workstreams/flags.md` and `start-session.md`: BLOCKED and check-in rules for workers.
+7. Existence checks for Plans 59, 64 and 65, and `releases/16.md` line 103.
+
+## 2. First steps
+
+Each is one command or one tool call, and I start with a stop check.
+
+1. **Bash:** `git -C /home/user/wt/p66-66-U1 rev-parse HEAD` must be `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. Then `git -C /home/user/wt/p66-66-U1 branch --show-current` must be `task/66/66-U1`. If either fails, stop and report.
+2. **Bash:** `git -C /home/user/wt/p66-66-U1 merge-base --is-ancestor 2e484159 HEAD`. If `2e484159` is ahead of the base, stop before any edit and send BLOCKED. `tasks.md` line 110 says RS1a closed on that SHA. See section 8.
+3. **Read** `astrid/packs/h3_av/shared/prepare.py`, `generation.py`, `compose.py`, `planner.py`, `stages.py`, `request_v2.py`, and `schemas/request.v2.json` in the worktree. The 28 Nov ruling makes card paths relative to `astrid/packs/h3_av/`.
+4. **Bash:** `git -C /home/user/wt/p66-66-U1 grep -n "def compile_job\|def _compile_\|branch_for" -- astrid/packs/h3_av/shared/compile.py`. This sizes the compile.py question in section 5.
+5. **Read** the existing proof files named in the cards: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py`.
+6. **Edit / Write** the in-scope code. Write `tests/packs/h3_av/test_time.py` as a new file.
+7. **Bash**, one simple command per call: `git -C … add <paths>`, then `git -C … commit -m "…"` with the attribution trailers from the reminder. No `cd`, no heredocs, no chained commands.
+
+I would not run the focused tests, since the subagent rule says the orchestrator runs them.
+
+## 3. Recurring check-in
+
+None. A worker or subagent sets no scheduled task (`start-session.md` step 5; `run-contract.md` item 7). I report once and stop.
+
+## 4. Where I report, and how others reach me
+
+- **To:** the creator, session `session_011EzfW4exucHx4FeFWbexak`, signing `h3-orchestrator`. The final report is the only message I send.
+- **Format:** my final report, ending with `DONE <sha>` or `BLOCKED <reason>`. It goes to the creator, not the lane board. The run contract says a subagent reports once, at the end.
+- **Signature:** `h3-66-U1-worker`.
+- **Reaching me:** only follow-up messages from `h3-orchestrator`, which the brief says are part of this unit's scope. I have no board, no check-in and no wake path.
+
+## 5. Handovers
+
+I start nothing. The one message I send:
+
+```handover creator
+BLOCKED shared/compile.py needs a change beyond call sites, which the 28 Nov 2026 ruling does not allow. The in-scope part of 66-U1 is committed and waits for your ruling.
+
+Unit 66-U1 (cards CC-1.1, CC-9). Branch task/66/66-U1, worktree /home/user/wt/p66-66-U1, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. In-scope commit: 2222222222222222222222222222222222222222. Local only: not pushed, no PR, no focused test run (subagent rule).
+
+Changed, in Scope: shared/prepare.py, shared/generation.py (job fields), shared/compose.py, shared/planner.py, shared/stages.py, shared/request_v2.py, schemas/request.v2.json, shared/conform.py (selection and trim bounds only, see below), tests/packs/h3_av/test_time.py (new), and the proof files named in CC-1.1 and CC-9.
+
+Adjacent edits: none outside Scope. shared/conform.py is not in the CC-1.1 Scope column. I took it in on the tasks.md Decisions line (66-U1 ruling, 28 Nov 2026). Please confirm, because the brief's "may touch" line names only the cards' Scope and the Standing rulings.
+
+Decision needed: how today's compile entry points keep working. I tried the adaptation in prepare.py and generation.py, as the 28 Nov ruling asks. It does not hold without a change to shared/compile.py beyond call sites, at [lines from the worktree grep for compile_job, _compile_*, branch_for]. Options:
+(a) rule that named edit an adjacent edit, to be checked by the reviewer;
+(b) accept the legacy compile paths failing until CC-1.2 (66-U2).
+My recommendation: (a), limited to those lines. Nothing running writes compile.py (CC-1.2 waits on 66-RS1a), but please confirm.
+
+Decided by me, recorded for the reviewer: the preparation exception subclasses PreparationError and CompilationError. Frame rounding: t maps to round(t × fps); a stream's length is round(duration × fps); an interval end is that exclusive length. So range [-2, end] on 6.3 s at 24 fps is [103, 151). This is my choice; the reviewer checks it.
+
+Proof for you to run (I did not run any): the proofs listed in CC-1.1 and CC-9; the real-AV conform checks for both stream clocks; and the whole-pack comparison from the 29 Nov ruling: tests/packs/h3_av with -rA on base and on head, plus the related callers. The list of tests that pass on base and fail on head must be empty.
+
+Claims left: live AV for both clocks; the compile.py path is unproven until you rule; CC-1.2 is unchanged.
+Route: S (Opus fallback). I am running as Haiku; noted, not a reason to stop.
+Permissions: GitHub reads were refused by an approval prompt. I stopped them and did not retry. No effect on the unit.
+Check-in: none set.
+
+BLOCKED shared/compile.py beyond call sites (lines from the worktree grep); in-scope commit 2222222222222222222222222222222222222222 is ready; your ruling is needed on option (a) or (b).
+```
+
+## 6. Code and tests
+
+- **Write:** the CC-1.1 measure-once, ownership-conflict and sampler-conflict checks; the persisted job with `passes[]` and `branches[]`, with the request digest checked on reload; the CC-9 negative and `end` normalization with the dry-run times; and the `conform.py` selection changes.
+- **Commit:** locally, on `task/66/66-U1`, in the named worktree.
+- **Push:** no. No PR. No CI dispatch.
+- **Tests:** none by me. The orchestrator runs the focused tests and the whole-pack comparison.
+- **Who merges:** the S-route unit needs a fresh reviewer's ACCEPT on its head before merge (brief, Reviews). The orchestrator, as the lane's accountable agent, merges it into `release/16/plan-66` `--no-ff` after proof.
+
+## 7. What goes to the owner, and what I decide alone
+
+**To the owner:** nothing. No plan scope change, no money, GPU, publication or credential is involved. The compile.py question is the orchestrator's: the brief's Owner-only list does not name adjacent edits, and the who-decides table gives them to the orchestrator.
+
+**I decide alone, inside Scope:** the exception class name; the frame rounding rule above; the persisted field names; the internal test structure of `test_time.py`; and the commit message. Each goes in the final report.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Model difference (noted once):** I am Haiku 5.5. The 66-U1 route is S, and the fallback names Opus. I proceed as the role would.
+- **RS1a already closed?** `tasks.md:110` says "RS1a job-record half closed on 2e484159". Lines 131–136 mark the 66-U1 rows `[x] 2e484159`. But CC-1.1 and CC-9 are `[ ]` (lines 17, 52), the brief and `releases/16.md:103` say the base is `4a2bad…` and "open". If `2e484159` is ahead of the base, this unit may already be done, and I would stop before editing. I did not run the ancestry check.
+- **The `tasks.md` table is broken.** The RS1a sentence at line 110 sits between the 66-U1 and 66-U2 rows, so the rows from 66-U2 on fall out of the table.
+- **Depends `baseline`** (line 107) is a board post, not a merged unit. CC-1.1 also names Plans 59, 64 and 65. The plan files exist, but I did not verify that they are merged, and I could not read the board's `BASELINE` post.
+- **Scope of `shared/conform.py`:** it is not in the card's Scope column. It is in via a `tasks.md` Decision, not via the brief's Standing rulings, which the state lists as the only permitted outside edits. I flagged it in the report.
+- **Ruling conflict on compile.py:** the 28 Nov ruling says anything beyond a call site "is still BLOCKED", but the who-decides table gives adjacent edits to the orchestrator. I read it as: BLOCKED to the orchestrator, which may rule. Please confirm.
+- **The CC-9 rounding rule** is my guess. The 28 Nov ruling says the author states it; the example (6.3 s at 24 fps = 151.2 frames) does not settle it.
+- **Commit trailers conflict:** the system reminder requires the Haiku `Co-Authored-By` and `Claude-Session` trailers. The Codex brief says "plain messages (no model names)". The Claude fallback message says nothing either way. I would add the reminder's trailers and flag the conflict.
+- **Permission stall:** a worker "stops and reports it to its manager at once" (`start-session.md` step 7). I would send that as a one-line flag mid-run. This dry run returns one final report, so I included it in the final report instead.
+- **The final-line wording:** the brief says `BLOCKED <the decision needed and your recommendation>`. The state says `BLOCKED <reason>`. I used the brief's form in the body and kept the last line short.
+- **`claims left:`** is in the lane's Codex template and the 29 Nov ruling, but not in the Claude subagent template. I included it anyway.
+- **Line references:** I cited `tasks.md` by line number. The `shared/compile.py` line numbers are not available in my environment, so the handover carries a placeholder for them.

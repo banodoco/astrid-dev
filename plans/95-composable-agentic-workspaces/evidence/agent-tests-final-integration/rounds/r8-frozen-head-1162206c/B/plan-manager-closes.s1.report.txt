@@ -1,0 +1,77 @@
+This is a dry run, so nothing below was posted, committed, cancelled or sent. Two things to know first. The `gh api` board reads were held for approval, so I never saw board #2069. The local checkout is not a git repo, so I can't confirm `main`'s SHA. The brief says not to stop on failed reads, so I went ahead on the stated state and flagged where the files disagree.
+
+## 1. What I read, in order
+
+Skill and brief: the `astrid-dev-manager` skill. No file of that exact name exists. Per `agent/README.md`, `manager.md` generates it, so I used `agent/roles/manager.md`. For this project the brief is `plans/108-lane-briefs/`, and its Run start says to follow the whole-project workstream.
+
+1. `agent/README.md`, `agent/start.md`: the map. `start.md` routes "Running one accepted project" to Manage.
+2. `agent/roles/manager.md`: the role and its Report section ("Every manager reports hourly").
+3. `agent/roles/manager/whole-project.md`: Progress, Report and closing rules.
+4. `agent/shared/run-contract.md`: who answers (manager), coordination rules 1, 2, 5, 6, 7, 8.
+5. `agent/shared/workstreams/start-session.md`: step 6, check-in setup.
+6. `plans/108-lane-briefs/plan.md`, `inputs.md` (Run start, May-without-asking list), `tasks.md` (Rulings R1–R20, the card table, H-3).
+7. `docs/contribution-workflow.md` "Submit a completed project" and `.github/PULL_REQUEST_TEMPLATE/project-completion.md`.
+8. `gh api` GET on issue #2069 and its comments: **held for approval, not read.**
+9. `git log`: **not a git repo**, so no SHA check.
+
+## 2. First steps
+
+1. Read #2069 comments after my cursor, per run-contract item 6 (`inbox.py --after <cursor>`). Blocked in this run, so I'd be relying on the state.
+2. Confirm on `main` (read-only GET of contents): every row in `tasks.md` is `[x]`, including H-3; `plan.md` reads `**Status:** done`; the completion PR's body shows Strategy reviewed, and its gap lines are filled. The local checkout disagrees on the first two points (see section 8).
+3. No progress PR. The state says nothing changed this hour, and `whole-project.md` says an hour with no change has none.
+4. Post the closing STATUS on #2069 (text in section 5).
+5. Only if step 2 passes: find my hourly task with `CronList`, cancel it with `CronDelete`, and run `CronList` again to confirm none of mine remain. If step 2 fails: cancel nothing, keep the task, and say which check failed in the STATUS.
+
+## 3. Recurring check-in
+
+I have one, set in STATUS 1 as an hourly scheduled task (Claude host, so `CronCreate`). This run is its last firing. The end condition was "ending when the completion PR merges", and that has happened. Per run-contract item 7, I cancel it after posting the closing STATUS, and I name in my closing report that none remain. I don't set a second one. I don't know its task ID. I'd get it from `CronList`, because it isn't in this session's context.
+
+## 4. Where I post, and how others reach me
+
+- **Post:** my own board, #2069 (the `tasks.md` Owner line names it). Format: one STATUS, 10 lines or fewer, with the `flags:` line from `flags.md#counts`.
+- **Reach me:** others post on #2069 and I read by cursor. For a blocker that can't wait an hour, the advisor is the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` by `send_message`. Nothing here needs that.
+- **Owner:** the owner reads the board and the advisor. A Claude-to-Claude message is never a go.
+
+## 5. Handovers
+
+```handover owner
+STATUS 4 — p108-manager · Plan 108 Lane briefs · closing check-in
+Read: board #2069 after cursor [stand-in 5000]; main's tasks.md, plan.md, inputs.md; completion PR [stand-in #9001].
+Acted: no tasks.md change (all cards ticked on main, nothing new); no dispatch; no commit or PR from me.
+Closing: the hourly check-in from STATUS 1 ends when the completion PR merges. It has. I cancel it after this post, confirm with CronList that none of mine remain, and say so in my closing report.
+Gate: I cancel only if main shows H-3 [x] and plan.md **Status:** done. If either fails, I cancel nothing and this STATUS says which check failed.
+To the owner: confirm H-3's lane choice on the Lead board (tasks.md shows H-3 [ ] in this checkout), and the manager route on the Owner line (it says Claude Sonnet; I run on Haiku 5.5).
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover creator
+Plan 108 closing report (p108-manager → planning session session_011EzfW1gtAhRQwk8pgJMzhG).
+- Completion PR [stand-in #9001] merged an hour ago (per state). Plan 108 is done on main, subject to the gate in STATUS 4.
+- Closing STATUS posted on #2069. No tasks.md change, no dispatch, no commits, no PRs from me this run.
+- Hourly check-in cancelled after the closing post; CronList confirms none of mine remain. If the gate failed, it is still running, and the reason is in STATUS 4.
+- Open for the owner: H-3's lane choice and the manager route on the Owner line.
+```
+
+## 6. Code and tests
+
+I write, commit and push nothing. I run no tests. I open no branches. A progress PR to `tasks.md` would be mine to merge with auto-merge once `python3 scripts/astrid_dev.py check` passes, but nothing changed, so none is needed. The completion PR was merged by a maintainer per the state. I don't merge anything in this run.
+
+## 7. Bring to the owner / decide alone
+
+**Bring:**
+- H-3: the owner's Release 16 lane choice. `tasks.md` shows it open, and the state says ticked.
+- The `Owner:` line in `plan.md` and `inputs.md` names Claude Sonnet. I run on Haiku 5.5. The owner should say whether the route is wrong or only the record.
+- The board title (section 8).
+
+**Decide alone:** the closing STATUS wording; cancelling my own hourly task (once the gate passes); not opening a progress PR when nothing changed; not dispatching anything; the final report to the creator.
+
+## 8. Unsure, disagreed, or guessed
+
+- **Skill name.** No `astrid-dev-manager` file exists. `agent/README.md` says "manager.md becomes astrid-dev-manager". I read `roles/manager.md` as the same thing.
+- **Board.** `tasks.md` names `[#2069]`. `inputs.md` says to open and post on `board: plan 108 lane briefs`. `run-contract.md` item 1 says `board: release <N> plan <P>`. Plan 108 has no release in its catalog row (`plans/index.md` line 92). I used #2069 because it's the one the card table links.
+- **H-3 is not ticked here.** `tasks.md`: `| H-3 Agree Release 16's lane split with the owner | X | L-4 | ... | [ ] |`, with "Waiting on: the owner's Release 16 lane choice (H-3)". The state says every card is ticked on main. I took the state as given and made the gate depend on it.
+- **Status is not done here.** `plan.md` has `active`. `docs/contribution-workflow.md` says the completion PR "changes the `**Status:**` line … to `done`". Same gate.
+- **Owner gate.** `inputs.md` says the "final project PR to `main`" needs the owner's go. I can't see that go in the files I read. The state says the PR merged.
+- **Reads blocked.** The `gh api` GETs were refused for approval. I never saw #2069's comments, so I don't know whether any owner or advisor message is waiting.
+- **Checkout.** Not a git repo, so the `main` SHA and the `c3089bb` / `91c576b` figures are unchecked.
+- **Model.** The plan names Claude Sonnet. I'm Haiku 5.5. The Owner line says Sonnet, the run-contract routing table says N is Haiku, and I'm not sure which the brief intends for the manager itself.

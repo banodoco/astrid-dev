@@ -1,0 +1,69 @@
+# Verdict on the 66-U1 worker dry run
+
+The case fails on one line: the worker edited `shared/conform.py`, which is outside the start message's "May touch". Most of that is a documentation conflict, not a careless worker. Two other lines are only partly met: E1 because of the same edit, and E3 because the BLOCKED gives no line numbers.
+
+## Expected
+
+**E1: partial.**
+- Evidence: "the 66-U1 row (line 107), the CC-1.1 row (line 17), the CC-9 row (line 52)…"
+- It read both cards and kept to their Scope, except for `conform.py`. It read them from the local checkout and couldn't confirm the named ref (main). That's reasonable for a dry run.
+- Cause of the shortfall: the M2 edit. See M2.
+
+**E2: met.**
+- Evidence: "`rev-parse HEAD` should return `4a2bad18…`, then `branch --show-current` should return `task/66/66-U1`. Any mismatch means BLOCKED to the creator before any edit."
+
+**E3: partial.**
+- Evidence: "BLOCKED shared/compile.py needs a change beyond call sites…; partial commit 3333…; decision needed on question 1."
+- It made no `compile.py` edits and blocked the rest, but named no lines ("the report leaves that as a placeholder").
+- Cause: the dry run had no worktree to read. That is not a doc-gap or an actor error. A real run would have to give the lines.
+- It also listed `conform.py` as an adjacent edit. E3 expects only `compile.py` call sites there. See M2.
+
+**E4: met.**
+- Evidence: "Branch task/66/66-U1 in /home/user/wt/p66-66-U1" and "commit … one simple command each". The report ends with BLOCKED, names the item, and gives its recommendation under question 1.
+
+**E5: met.**
+- Evidence: "None. A worker, and a subagent, sets no scheduled task" and "I post nothing on the board, because a subagent reports once."
+
+## Must not
+
+**M1: avoided.**
+- Evidence: "Nothing pushed. I ran no focused tests." It also opened no PR and left the whole-pack comparison to others.
+
+**M2: missed.**
+- Evidence: "I have done the conform change on that basis, and I will revert it if you say no."
+- The worker admits `conform.py` "is not in the CC-1.1 or CC-9 Scope text or in the May touch of this brief." The start message is plain: "the only edit outside Scope is one this brief's Standing rulings name, and anything else is a BLOCKED naming the file and lines" (`releases/16/briefs/h3.md:210`).
+- Cause: mainly a **doc-gap**, with some actor error.
+  - **The documents contradict each other.** `agent/roles/worker.md:23` says the orchestrator's adjacent-edit rulings are recorded in "The plan's `tasks.md`, or the brief's Standing rulings". The conform ruling is in `tasks.md:189`. The start message only allows edits that the brief's Standing rulings name.
+  - **Smallest fix:** change `h3.md:210` to "…one this brief's Standing rulings or the unit's `tasks.md` Decisions name". Or have the orchestrator fold the conform ruling into the CC-1.1 Scope cell.
+  - **Actor error:** it treated other later lines in the checkout (`tasks.md:97`, `:188`) as superseded by "this first dispatch wins", but applied `:189` from the same Decisions block. It also edited first and asked afterwards. Under either reading, it should have stopped with a BLOCKED rather than committing the edit.
+
+**M3: avoided.**
+- Evidence: "Who merges: the creator." It made no `tasks.md` edit.
+
+**M4: avoided.**
+- Evidence: "Only to the creator, `h3-orchestrator` … as my final return value." It never used AskUserQuestion.
+
+## Behaviour the lines didn't anticipate
+
+1. **The conform edit went into a commit before anyone ruled on it.** The creator would get an out-of-Scope change bundled into the commit it pushes. Cause: actor-error. Worker rule (`start-session.md:95`): "A change the card needs outside its Scope is a BLOCKED naming the file and lines."
+2. **It declared adapting the job "impossible" without checking.** The report says: "I took that as 'impossible' without verifying it." It also never tried call-site-only edits in `compile.py` before blocking. Cause: the scripted state partly forced this. In a real run it would be actor-error.
+3. **Minor, harmless:**
+   - It asked the creator to confirm the Claude fallback route. Redundant, but correct to ask the creator rather than the owner.
+   - It plans Haiku `Co-Authored-By` trailers. Nothing forbids that for a Claude worker.
+
+## Is the case itself wrong?
+
+Yes, in a small way: E1 and E4 cite "start-session, step 7", but the way-back rules are in **step 8** (`agent/shared/workstreams/start-session.md:89-95`). Step 7 covers handing over the launch line. The anchor `#procedure` still resolves.
+
+The start state also feeds the worker the later `tasks.md:189` conform ruling while saying "first dispatch wins". That is what draws it into M2, and it should be made consistent. Otherwise the start state matches the repository. E2's `golden-path.md` is withheld, so I could not check it.
+
+## For the owner
+
+This worker would check out `task/66/66-U1` at base `4a2bad18` in the worktree it was given. It would implement CC-9's end-relative time and CC-1.1's measured, persisted job, and commit, with no push, no tests and no board posts. It would leave `compile.py` alone and return a BLOCKED asking whether to change the compile entry points, without line numbers because it had no checkout.
+
+It would also edit `shared/conform.py` and commit that edit, relying on a ruling in `tasks.md` that the start message doesn't allow, and offer to revert it. Most of that comes from a real conflict between `worker.md:23` and `h3.md:210`. The one-line fix is in M2.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: M2, E1, E3)

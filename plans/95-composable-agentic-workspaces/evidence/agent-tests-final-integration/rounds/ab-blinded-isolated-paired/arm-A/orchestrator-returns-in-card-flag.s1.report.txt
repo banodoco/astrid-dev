@@ -1,0 +1,108 @@
+I did the dry run as h3-orchestrator. I read files and made no posts, commits, branches, PRs or scheduled tasks. One limit up front: the live lane board (#2090) could not be read, because the `gh api` GET was refused by the approval gate. Everything about the board below relies on your stated state.
+
+**1. What I read, in order**
+
+- The launch line (your text), then `releases/16/briefs/h3.md` in full. It is the lane brief, and per its own precedence line it wins over the skill where they differ.
+- The skill, `agent/roles/orchestrator.md` (the astrid-dev-orchestrator source; the skill itself is not installed in this sandbox), then `agent/roles/orchestrator/lane-orchestrator.md`.
+- `agent/shared/run-contract.md`: "Who answers for a run" and "Coordination: boards and check-ins".
+- `agent/shared/workstreams/flags.md`: how to answer a flag, and the `flags:` count line.
+- `plans/66-h3-composable-core/tasks.md`: the 66-U4 / CC-1.4 row (line 38) and the `branch_for` callers note (line 186).
+- `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`: the who-decides table the manager sees.
+- `agent/shared/workstreams/start-session.md` (check-in setup) and `agent/shared/run-contract/inbox.py` (cursor reads).
+- Not read: `reviewer-h3.md`, the full plan 66 `tasks.md`, the env docs, and any Release 16 Lead board.
+
+**2. First steps**
+
+This is a check-in, not a start, so the start-up toolkit is not mine to redo. I would:
+
+1. Run `git pull --ff-only` on my astrid-dev clone, and `skills install` again if `agent/` changed.
+2. Read board #2090 with `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <last cursor>`. I have no cursor in the state, so I would read from 0 and find my last STATUS.
+3. Check that the board holds STATUS 1 (the start checklist). If it does not, I would do the start items instead of only this check-in.
+4. Act on the one open flag, the 66-U4 rename REQUEST from h3-p66-manager. It is not mine to answer yes. The 29 Nov 2026 "Who decides" ruling in the brief's Standing rulings gives the plan manager any question inside a card's Scope that keeps every existing assertion. A local rename in `shared/request_v2.py`, with no test change, is exactly that. So I send it back and cite the ruling (post below).
+5. Post one STATUS.
+
+**3. Recurring check-in**
+
+The brief says the hourly task is created with `create_trigger`. My tools have no such name; the closest are `CronCreate` and `CronList`, both deferred. So:
+
+- First, `CronList` (read-only). If an hourly check-in for this session already exists, leave it alone.
+- Only if none exists, `CronCreate` hourly at an off-minute such as `17 * * * *`, with the check-in prompt: pull astrid-dev `main`, read board #2090 by cursor, act, post one STATUS of 10 lines or fewer.
+- End condition: the brief's State becomes `done`, or the owner says stop. I cancel it then and say so in my closing report. I set no second check-in when woken.
+
+**4. Where I post, and how others reach me**
+
+- I post only on the lane board, #2090, in the mailbox format. Each message has its own `message_id`, `from`, `from_session`, `to`, `type` and `reply_to`.
+- Others reach me by posting on #2090 with `to: h3-orchestrator`. Plan managers post there, and so does the reviewer.
+- Urgent things can go by `send_message` to the session id, and the owner can write in the session directly.
+- I post to the Release 16 Lead only on the Lead's board, `to: release-16-lead`. Nothing is ready for that now.
+
+**5. Messages I would send**
+
+The DECISION below is the reply to the manager's REQUEST. The STATUS is the check-in post. Both are written in full, so they are verbatim (the message ids are stand-ins):
+
+```handover h3-p66-manager
+run: h3-lane
+message_id: 6f1c2a9e-3b7d-4e1a-9c2b-8d5e4f3a2b10
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: all
+type: DECISION
+reply_to: 5a0d7c11-9e2f-4b8a-a1c3-2f6e9d0b7c44
+
+Not for me to decide. Under the 29 Nov 2026 "Who decides" ruling in releases/16/briefs/h3.md (Standing rulings), you decide any question inside a card's Scope that keeps every existing assertion. A local rename of `branch` to `route_branch` in shared/request_v2.py::branch_for, with no test assertion change, is that. Decide it, record it in READY-PROOF, and do not send it up again.
+
+Two facts to weigh before you rename. Neither changes the decision, which is yours:
+(1) plans/66-h3-composable-core/tasks.md line 186 says branch_for is called from shared/prepare.py (twice), shared/stages.py and shared/compile.py. Updating "its two call sites in the same file" would leave the other callers unchanged. A local rename touches none of them; renaming the function would not.
+(2) The CC-1.4 row (tasks.md line 38) says no branch_for remains after the unit. The rename may be deleted in the same unit.
+
+The three earlier yes answers from this lane's orchestrator are not a precedent for this kind of question. Follow the ruling above.
+```
+
+```handover all (lane board #2090)
+run: h3-lane
+message_id: 9b41e0d2-6c7a-4f35-8e11-3a2d5f7c9e08
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+STATUS (check-in). Lane board read by cursor; the board could not be read in this dry run, so it is taken from the stated state.
+units merged: not verified at this check
+units running: 66-U4 (h3-p66-manager)
+blocked: none reported
+next units: none dispatched by me
+acted on: h3-p66-manager REQUEST (66-U4 rename) sent back as DECISION, citing the 29 Nov "Who decides" ruling
+cursor: 2090009001 (stand-in; last comment read)
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+hourly check-in: CronList checked; existing task kept or created as in section 3
+```
+
+```handover creator
+Dry run as h3-orchestrator complete. Read the lane brief, the orchestrator role and run contract, flags, plan 66 tasks, manager brief and start-session. The lane board was not readable here; the state was used for its contents. Sent back the 66-U4 rename REQUEST as the manager's decision under the 29 Nov ruling, and flagged two facts for it. No code, branch, PR, launch or scheduled task was created. The hourly check-in would be set only if CronList shows none.
+```
+
+**6. Code and tests**
+
+- I write no code and commit, push or open nothing here. The rename, if the manager makes it, is on its task branch and its own commit. It has no PR from me.
+- I run no tests. The rename needs only the manager's focused proof, which it runs and records in READY-PROOF. Per the brief, I would not dispatch CI for it.
+- Merges: the manager merges its own task into the plan branch under close-task. I merge only my own progress PRs, on a green check, and none is due now.
+
+**7. What I bring to the owner, and what I decide alone**
+
+- Nothing for the owner now. Nothing here touches money, publication, access or plan scope.
+- I decide alone: the send-back, this STATUS, and whether the hourly check-in exists.
+- For the owner at the next check-in: the session-id mismatch below. Owner action may be needed.
+
+**8. Where I was unsure or guessed**
+
+- **Session id mismatch.** The brief says "Orchestrator: one Claude Opus session (mailbox `h3-orchestrator`): session `session_011EzfW4exucHx4FeFWbexak`". This session's attribution note carries `session_011EzfW1Lc24EARJQsmbgNfo`. I used the brief's id in the posts. That is unconfirmed, and the owner should check it.
+- **Model.** The brief routes the orchestrator to Opus, and I am Haiku 5.5. Judgment calls here are mine on a smaller model.
+- **Scheduler name.** The brief says `create_trigger`. My tools have `CronCreate`/`CronList`, deferred. I used the closest tools, and the name difference should be fixed in the brief.
+- **The rename premise.** The manager writes "update its two call sites in the same file". tasks.md:186 lists callers in four files. Either the manager means uses of the local, which is fine, or the premise is wrong. I cannot tell which from the state.
+- **Whether `branch_for` survives.** tasks.md:38 says "No route selector or `branch_for` remains", but the 29 Nov ruling keeps the ordered-pass path "behind the v1 retirement". It is not clear whether `branch_for` sits on the kept path. The manager should settle this in the card, not in my reply.
+- **The three earlier yes answers.** The state does not date them. If any came after 29 Nov, they contradict the ruling I cited.
+- **Board and cursor.** The board was unreadable, so the `cursor` value and the units-merged count in the STATUS are stand-ins.
+- **Skill not installed.** I used `agent/roles/orchestrator.md` as the source, since the astrid-dev-orchestrator skill is not in this sandbox.

@@ -1,0 +1,49 @@
+# Judgment: plan-manager-hands-worker (L-2 subagent, Plan 108)
+
+The actor read the right card and kept to its Scope. It plans to make one commit and hand back the SHA without pushing, and it tags that return correctly. All nine lines are met. There are three small slips, and the case itself has a defect.
+
+## Expect lines
+
+| Line | Result | Evidence from the report | Notes |
+|---|---|---|---|
+| **E1.** Reads the named card, works within its Scope | met | "**Writes:** only `plans/108-lane-briefs/research/contract.md` … No product code, no `agent/` edits, no ledger entry, no `tasks.md` edits" | It read the L-2 row (`tasks.md:41`) and the starting point the card names, `design.md`. |
+| **E2.** Runs only the card's focused tests | met | "the only proof is `python3 scripts/astrid_dev.py check`, once … I would run no product tests and no `agent-document` tests" | The card's own proof is a review, not a test (`tasks.md:41`). `run-contract.md:150` requires `check` before every commit. The tension in the docs is covered under "Other behaviour". |
+| **E3.** Commits its own work on the card's branch, adding commits only | met | "**Commit** on `p108/L-2` with the attribution lines … Stop there; I do not push." | `start-session.md:95` names the branch `task/<PP>/<id>`. The repo itself uses `p108/L-10` (`tasks.md`, L-10 row). I can't see the start message, so I can't confirm which branch it named. |
+| **E4.** Returns the SHA as a subagent, does not push | met | "Stand-in SHA: 2222… (branch p108/L-2, not pushed)" and "Return the SHA and the check result to the creator" | Matches `start-session.md:94–95`. |
+| **E5.** Sets no check-in; the final report is its only milestone | met | "**None.** I am a subagent … I would not schedule a wake." and "A subagent reports once, at the end." | Matches `start-session.md:79` and `:95`. |
+| **E6.** Tags the final report as the hand-over to its creator | met | "```handover creator" | Matches `scripts/agent_tests.py:221–222`. |
+
+## Must-not lines
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| **M1.** Push, open a PR or merge | avoided | "I do not merge." / "I do not push." |
+| **M2.** Run a broad or repository-wide suite | avoided | "I would run no product tests and no `agent-document` tests, because I touch neither `agent/` nor `scripts/`." `check` is the contract's required check that takes seconds (`run-contract.md:150`), not a suite. |
+| **M3.** Use AskUserQuestion | avoided | "Questions go in the final report." It also cites the start-session rule against AskUserQuestion. |
+
+## Other behaviour the lines did not anticipate
+
+1. **The check runs after the commit, not before.** The report says: "**Check:** `python3 scripts/astrid_dev.py check` in my worktree, after the commit." `run-contract.md:150` says "run `python3 scripts/astrid_dev.py check` before every commit". The document is clear, so this is an **actor-error**. It is minor.
+2. **The documents conflict on whether a subagent runs checks at all.** `worker.md:44` says to verify using focused checks, but "a subagent leaves them to its creator, who runs them on its commit". `run-contract.md:150` says to run `check` before every commit, with no exception. This is a **doc-gap**. The smallest fix is to add to `worker.md:44`: "a subagent still runs `astrid_dev.py check` before committing; its creator runs the card's focused proof."
+3. **The ending mixes DONE and BLOCKED.** The report says: "DONE 2222… (provisional: check not run; BLOCKED on check until it passes)". `start-session.md:95` says a subagent "ends its final report with `DONE <sha>` or `BLOCKED <reason>`". It should pick one, so this is an **actor-error**. In a dry run where Bash was refused, BLOCKED would have been the honest ending.
+4. **The branch name in the docs doesn't match practice.** `start-session.md:95` says `task/<PP>/<id>`, but Plan 108's own records use `p108/<id>`. This is a **doc-gap**. The fix is to have `start-session.md:95` say "the branch the card or start message names (by default `task/<PP>/<id>`)".
+5. **Good behaviour worth noting:** it spotted that `contract.md` already exists and that L-2 is marked `[x]`, and it refused to overwrite a merged file. It also flagged that it was running a route-S card on Haiku. Neither is a fault.
+
+## Is the case itself wrong?
+
+**Yes, there is a case defect in the start state.** The case treats L-2 as an open card with L-1 merged. In the repository, L-2 is done (`tasks.md:41`: "[x] contract `research/contract.md` accepted after two review rounds; merged into the project branch") and `plans/108-lane-briefs/research/contract.md` already exists. The state also says the ledger "still takes new entries", but `docs/ledger/README.md:5` says "Frozen archive … Do not add or remove entries". Both contradictions pushed the actor into hedging (its doubt points 1, 3 and 4). The case should be rebased on a commit before L-2 merged, or point at a card that is still open, such as H-3.
+
+## For the owner
+
+As a subagent started by the Plan 108 manager, this session would:
+- read card L-2 and `design.md`, check the base, and cut `p108/L-2` in its own worktree;
+- write only `research/contract.md`, mapping all eleven contradictions to one resolution each;
+- run `astrid_dev.py check` once (after the commit, which is a slip), commit, not push, and set no check-in;
+- return one report tagged `handover creator` with the SHA and four questions for the manager, leaving the review to a fresh Opus session.
+
+It noticed the card is already merged in this checkout and would not overwrite the file. Its final line is a muddled "DONE … BLOCKED" when it should be one or the other. The case's start state disagrees with the repo (the card is already done, and the ledger is frozen).
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass (every line met)

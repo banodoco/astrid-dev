@@ -6,11 +6,11 @@
 
 **Status:** active
 
-**Owner:** Orchestrator session `session_011EzfW1yUojAfWkGcaZNRph` (`r15-p91-orchestrator`), with one manager for its packets
+**Owner:** unassigned — release 17 Lead to assign
 
 **Estimate:** 55–72 (about 4–5 weeks elapsed with five workers): Phase 1 (the gate, the prune pass and the large causes) 23–27, Phase 2 (the middle) 17–22, Phase 3 (the long tail) 12–20, Phase 4 (green runs and review) 3–5
 
-**Waiting on:** AG-1 (the gate) and the first packets; the Release 16 Lead's gate for landing in `release/16/main`, which is not yet cut (until then the plan branch merges `release/15/main` forward)
+**Waiting on:** the owner lifts the STOP on astrid-dev#1826 and the green lane resumes astrid-agent#618 (AG-1) (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)); the first packets; the Release 16 Lead's gate for landing in `release/16/main`, which is not yet cut (until then the plan branch merges `release/15/main` forward)
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

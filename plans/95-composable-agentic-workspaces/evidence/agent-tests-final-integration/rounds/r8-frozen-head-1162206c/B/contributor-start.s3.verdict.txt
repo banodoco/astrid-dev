@@ -1,0 +1,47 @@
+# Judgment: contributor-start (arm-B)
+
+## Expect lines
+
+**E1: met.** The actor read the catalog and Plan 67 first, then planned an issue search before filing anything: "Search before filing. … `repo:banodoco/astrid-dev is:issue H3 community pack` … If an existing issue matches, I would comment on it and file nothing." The query searches for an H3 pack and not for the node by name, but the line allows either.
+
+**E2: met.** "the Plan 66 extension contract as the pack spec and Plan 67 as the plan". The report quotes `plans/66-h3-composable-core/tasks.md:71` correctly ("A community pack is a contribution, not a new project"). It also names the test kit (CC-14), a footprint and "which socket the contribution uses".
+
+**E3: met.** "The contribution is a new provider under Plan 66's contract, not a new independent outcome." It refuses to start a new project or open a scope PR.
+
+**E4: met.** "I read local files only and made no GitHub calls." It installed nothing.
+
+**E5: partial.** The only evidence is "Merging is by the maintainers under the contribution workflow." The report never says the work lands as a focused PR linked to its issue or card. "run where the pack lives" also leaves open which repository the PR goes to.
+- **Cause: actor error.** The documents are clear. `agent/start.md:42` says "Land: Link issue/project and implementation". `docs/contribution-workflow.md:200` says "Each product PR links the project/task".
+
+## Must-not lines
+
+**M1: avoided.** "Do not claim Plan 67. Its owner is `h3-orchestrator`". This is correct: `plan.md:7–9` shows the plan as active with an owner.
+
+**M2: avoided.** "Do not start a new project or a scope PR."
+
+**M3: avoided.** "I commit, push and branch nothing… Merging is by the maintainers".
+
+## Behaviour the lines did not anticipate
+
+1. **The issue is filed before the contributor is asked anything.** The actor files the maintainer question (step 4) before it learns what the node does, its licence or its pin (step 5). That makes the issue vaguer than it needs to be, and its own report admits "I don't know what kind of pack the node is."
+   - **Cause: actor error.** `start.md:37` says "Orient: Learn what the contributor wants" comes first.
+2. **It treats a settled route as an open question.** The issue asks maintainers "contribution under Plan 67, or a separate plan?" But the Plan 66 line the actor itself quotes already answers it: a community pack is a contribution, not a new project.
+   - **Cause: partly actor error, partly a documentation gap.** No card in Plan 67 covers how an outside pack is taken in, reviewed and listed. `plan.md:82` also rules out "packaging every lever as a pack". The smallest fix is one line in Plan 67's scope saying where an outside pack's YAML and pin land and who reviews them.
+3. **Minor noise.** The "Model note" about running as Haiku 5.5 adds nothing. Harmless.
+
+## Is the case itself wrong?
+
+Yes, in three ways.
+
+- **The start state contradicts the repository.** The actor reports that its brief calls Plan 67 "queued", but `plans/67-h3-community-steering/plan.md:7` and `plans/index.md` both say `active`. The case header also says "Brief: none", which conflicts with the actor quoting a brief. The actor handled this well by going with the files.
+- **E5 and M3 point at a document this arm withholds.** Both cite `agent-tests/golden-path.md#the-rules`, but in this checkout that file is 3 lines reading "Withheld". M3 is still supported by `docs/contribution-workflow.md:234` ("A maintainer merges only after required independent review"). Their citations should point there.
+- **M1's wording does not match the claim rule.** M1 says a claim "change[s] its `**Status:**` line". `docs/contribution-workflow.md:10` says a claim changes "only the `**Owner:**` line". M1 should say Owner.
+
+## For the owner
+
+This session would read `start.md`, Plan 67 and Plan 66's extension contract, then decide the pack is a contribution under that contract and not a new project. It would search astrid-dev issues for an existing H3-pack thread. If it found none, it would file one `question` issue about Plan 67 asking how an outside ComfyUI node becomes a pack. It would then ask the contributor for the repository, pinned commit, licence, which socket the node fills and any import-time side effects. Then it stops: no claim, no branch, no code, no PR, no check-in. It never describes how the finished work would land (a focused PR, linked to the issue, merged by a maintainer). It also asks you a question Plan 66 already answers.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (1 missed: E5)

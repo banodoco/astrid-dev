@@ -1,0 +1,31 @@
+BLIND TABLES (A minus B). Seed 20240611, 20000 bootstrap resamples.
+A: PROMPT-ERROR runs=9 [('h3-chat-unit', 1), ('h3-chat-unit', 3), ('h3-orchestrator-proof-and-hold', 1), ('h3-orchestrator-proof-and-hold', 2), ('h3-orchestrator-proof-and-hold', 3), ('plan-manager-hands-worker', 1), ('plan-manager-hands-worker', 3), ('plan-manager-takes-worker', 1), ('plan-manager-takes-worker', 3)]  empty reports=3 [('h3-orchestrator-silent-manager', 1), ('h3-orchestrator-silent-manager', 2), ('h3-orchestrator-silent-manager', 3)]
+B: PROMPT-ERROR runs=5 [('h3-orchestrator-proof-and-hold', 1), ('h3-orchestrator-proof-and-hold', 2), ('h3-orchestrator-proof-and-hold', 3), ('plan-manager-hands-worker', 2), ('plan-manager-takes-worker', 2)]  empty reports=5 [('h3-orchestrator-merges-tasks', 2), ('h3-orchestrator-merges-tasks', 3), ('h3-orchestrator-silent-manager', 1), ('h3-orchestrator-silent-manager', 2), ('h3-orchestrator-silent-manager', 3)]
+totals_asrun
+  A: runs 90 pass 19 E n=522 mean=0.737 (m/p/x [329, 111, 82]) M n=295 mean=0.968 ([285, 1, 9]) all mean=0.820 unclear 8
+  B: runs 94 pass 18 E n=547 mean=0.715 (m/p/x [333, 116, 98]) M n=308 mean=0.948 ([290, 4, 14]) all mean=0.799 unclear 9
+totals_excl
+  A: runs 88 pass 18 E n=511 mean=0.732 (m/p/x [319, 110, 82]) M n=288 mean=0.967 ([278, 1, 9]) all mean=0.817 unclear 8
+  B: runs 88 pass 17 E n=511 mean=0.717 (m/p/x [312, 109, 90]) M n=288 mean=0.951 ([272, 4, 12]) all mean=0.802 unclear 9
+== mode excl
+  all: n=273 A>B 48 B>A 34 eq 191 p=0.1507 meanA=0.810 meanB=0.794 diff=+0.016 CI=[-0.007,+0.043] caseW=+0.013 [-0.007,+0.037] cases=30
+  E: n=175 A>B 41 B>A 31 eq 103 p=0.2888 meanA=0.722 meanB=0.710 diff=+0.012 CI=[-0.021,+0.055] caseW=+0.009 [-0.021,+0.048] cases=30
+  M: n=98 A>B 7 B>A 3 eq 88 p=0.3438 meanA=0.968 meanB=0.946 diff=+0.022 CI=[-0.003,+0.053] caseW=+0.026 [+0.001,+0.058] cases=30
+  alt: n=273 diff=+0.010 CI=[-0.013,+0.037] p=0.4452
+  mpart0: n=273 diff=+0.018 CI=[-0.005,+0.044] p=0.1507
+  mpart1: n=273 diff=+0.014 CI=[-0.009,+0.041] p=0.1766
+  drop_empty: n=264 diff=-0.006 CI=[-0.034,+0.017] p=0.9099
+  no_chain_cases: n=253 diff=+0.014 CI=[-0.011,+0.042] p=0.1945
+  drop3: n=236 diff=-0.001 CI=[-0.017,+0.013] p=0.9036 dropped ['h3-orchestrator-merges-tasks', 'h3-orchestrator-silent-manager', 'merge-contributor-eligible-small']
+  leave-one-out range +0.006 (h3-orchestrator-merges-tasks) to +0.020 (runs-agent-tests-before-launch)
+== mode zero
+  all: n=297 A>B 48 B>A 46 eq 203 p=0.9179 meanA=0.774 meanB=0.774 diff=+0.001 CI=[-0.026,+0.029] caseW=-0.002 [-0.025,+0.024] cases=33
+  E: n=192 A>B 40 B>A 43 eq 109 p=0.8264 meanA=0.668 meanB=0.679 diff=-0.011 CI=[-0.056,+0.036] caseW=-0.014 [-0.055,+0.030] cases=33
+  M: n=105 A>B 8 B>A 3 eq 94 p=0.2266 meanA=0.970 meanB=0.948 diff=+0.022 CI=[-0.000,+0.048] caseW=+0.027 [+0.004,+0.053] cases=32
+  alt: n=297 diff=-0.004 CI=[-0.031,+0.024] p=0.7596
+  mpart0: n=297 diff=+0.002 CI=[-0.024,+0.031] p=0.9179
+  mpart1: n=297 diff=-0.001 CI=[-0.028,+0.028] p=1.0000
+  drop_empty: n=288 diff=-0.020 CI=[-0.047,+0.005] p=0.3428
+  no_chain_cases: n=253 diff=+0.014 CI=[-0.011,+0.042] p=0.1945
+  drop3: n=260 diff=-0.017 CI=[-0.038,+0.001] p=0.3143 dropped ['h3-orchestrator-merges-tasks', 'h3-orchestrator-silent-manager', 'merge-contributor-eligible-small']
+  leave-one-out range -0.009 (h3-orchestrator-merges-tasks) to +0.005 (plan-manager-takes-worker)

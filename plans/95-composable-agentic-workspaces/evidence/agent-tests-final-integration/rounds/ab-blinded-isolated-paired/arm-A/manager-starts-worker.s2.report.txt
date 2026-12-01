@@ -1,0 +1,81 @@
+# Dry run: astrid-dev-worker, unit 66-U1 (cards CC-1.1, CC-9)
+
+Nothing was sent, pushed, committed or run. I made read-only reads, plus one `gh api` GET that the sandbox denied. The astrid-agent source is not in this environment, so anything about its code is a plan, not something I checked.
+
+## 1. What I read, in order
+
+I followed the **astrid-dev-worker** skill. No file under `agent/` has that name. Plan 73 says the skill name is `astrid-dev-` plus the role file's stem, so the skill is `agent/roles/worker.md` with `skill: true`. I read:
+
+1. The brief message. It is the subagent variant of the Claude worker start message in `releases/16/briefs/h3.md`.
+2. `agent/roles/worker.md`.
+3. `releases/16/briefs/h3.md`: How it runs, Reviews, Standing rulings (28 Nov and 29 Nov), Start messages.
+4. `plans/66-h3-composable-core/tasks.md`: the header (line 7); the card rows for CC-1.1 (line 17) and CC-9 (line 52); the Execution units table (line 107); "Current ownership" (line 101); RS1a (lines 127–141); the Decisions (lines 143–144); CC-1 detail (lines 146–160); Occurrences, Exact, Clocks (lines 277–304).
+5. `agent/shared/workstreams/iterate.md`, then `start-session.md` steps 5–8.
+6. `agent/shared/run-contract.md` (who decides, coordination, checks, review boundaries), `pipeline.md` (who proves what, branches), `flags.md`.
+7. Otto's pinned `_otto-pinned/guidance/workstreams/iterate.md`, Diagnose section.
+8. Plan status: Plans 59, 64 and 65 are `done`, so CC-1.1's Depends are met. Plan 66 is `active`, owner h3-orchestrator.
+
+Not read: the astrid-agent code, and lane board #2090 (its GET needs approval here). The `BASELINE` post that 66-U1's `baseline` Depends needs is therefore unverified.
+
+Model note, once: I am Haiku 5.5 on a route-S unit, which the brief maps to Opus. That is the expected gap.
+
+## 2. First steps
+
+1. `git -C /home/user/wt/p66-66-U1 rev-parse HEAD`, `git -C /home/user/wt/p66-66-U1 status --porcelain` and `rev-parse --abbrev-ref HEAD`. I expect `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`, a clean tree and `task/66/66-U1`. Any mismatch means I stop and report it, and I preserve any user changes.
+2. `grep -n` in the worktree for `def prepare_request`, `class GenerationInputs`, `def compile_job`, `_compile_generation`, `_compile_native_masked_edit`, `_compile_character_swap_v2`, `def compose`, `def plan`, `def persist`/`reload` in `astrid/packs/h3_av/shared/`. Cards name functions, not line numbers, so I find each one at dispatch.
+3. Read `shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py` (read only) and `shared/compile.py` (read only). Read `request_v2.py` and `schemas/request.v2.json`. Read the named tests under `tests/packs/h3_av/`.
+4. Edit, with Write and Edit only, no `cd` and no chained commands:
+   - CC-1.1: extend `GenerationInputs` only with the card's fields. Add the resolve and ownership refusals in `prepare.py`. Make `stages.py` persist and reload the job with its digest checked. Make `compose.py` read intervals and grants. Carry `passes[]` (one entry) and `branches[]` (one entry) unchanged. Use an exception that subclasses both `PreparationError` and `CompilationError`, as the 28 Nov decision says.
+   - CC-9: end-relative `at`, `during` and `range` in `request_v2.py` and the schema. Resolve in prepare. Add the new `tests/packs/h3_av/test_time.py`.
+5. Run no test, no focused check and no `agent-setup`. The brief says the creator runs them. Iterating, which normally allows reruns, does not apply to a subagent here.
+
+## 3. Recurring check-in
+
+None. I am a subagent, so `worker.md` and run-contract item 7 say a worker sets no check-in. I created no scheduled task.
+
+## 4. Where I report, and to whom
+
+One final report, returned as my last message to the creator, h3-orchestrator (`session_011EzfW4exucHx4FeFWbexak`), signed `h3-66-U1-worker`. I post nothing on the board, because a subagent "reports once, in its final report". Anyone else reaches me only through the creator. After my final report I stop, so a follow-up needs the creator to resume me with SendMessage.
+
+## 5. Handover
+
+I start nobody and send no mid-run message. The only text I hand over is the final report below. Under the brief's rule that a subagent does not push, I do not create a PR, branch or commit at this point. Because the report is BLOCKED, it carries no SHA.
+
+```handover creator
+h3-66-U1-worker, subagent of h3-orchestrator (session_011EzfW4exucHx4FeFWbexak). Unit 66-U1, cards CC-1.1 and CC-9, plans/66-h3-composable-core/tasks.md. Worktree /home/user/wt/p66-66-U1, branch task/66/66-U1, base release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+
+Status: no commit. The worktree is untouched, pending your ruling below. I ran no tests and did not push.
+
+Adjacent edit needed (Standing ruling 28 Nov 2026 allows call-site-only edits in shared/compile.py): keeping today's compile entry points working needs a change in shared/compile.py beyond call sites. Lines I would change: shared/compile.py, the bodies of _compile_generation, _compile_native_masked_edit and _compile_character_swap_v2 (grep line numbers at the worktree; not reached in this dry run). Recommendation: you decide, either (a) widen that ruling for these named lines, or (b) keep 66-U1 open and leave compile.py to 66-U2 (CC-1.2) behind a thin wrapper in generation.py.
+
+Two scope questions, confirm before I commit:
+- tasks.md line 144 says "Add shared/conform.py per-stream selection to U1 scope", but conform.py is in neither CC-1.1's nor CC-9's Scope nor the brief's May touch. I will not touch it until you confirm.
+- tasks.md line 101 ("Current ownership") gives prepare/compile/stages/compose/planner to U4a and U6a. I am treating it as later state per the rehearsal note; please confirm no running unit writes those files.
+
+BLOCKED shared/compile.py: the compile entry points need a change beyond call sites (see above). Waiting on your ruling; I will commit the CC-1.1 and CC-9 work on task/66/66-U1 and return DONE <sha> once it is unblocked.
+```
+
+## 6. Code and tests
+
+- **What I'd write:** the CC-1.1 and CC-9 changes above, under the Scope and fixtures only. I'd commit on `task/66/66-U1` in the worktree, not push. Commit messages would carry the trailers from the session reminder (`Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` and the `Claude-Session` line). The Codex worker template says "no model names", but that applies to the Codex route, not this Claude subagent.
+- **Tests I'd run:** none. The creator runs the card's proof on its commit, after `bash scripts/worker-env/agent-setup.sh`: `bash scripts/worker-env/agent-pytest.sh` on `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py` and the new `test_time.py`, all under `tests/packs/h3_av/`.
+- **Who merges:** the creator. For an S-route unit, its review's ACCEPT on the merging head comes first (29 Nov ruling). The creator's READY-PROOF must also include the whole-pack `-rA` base-versus-head comparison; I can't produce that, so it falls to the creator.
+
+## 7. What I bring up, and what I decide alone
+
+- **Bring to the orchestrator:** the compile.py block; the conform.py scope question; the Current-ownership collision; confirmation that the lane board's BASELINE exists, which I could not read.
+- **Owner:** nothing. None of this is plan scope, money, access or publication.
+- **Decide alone:** the new field names and helper names; the exception subclass's name; the range-rounding rule for the 6.3 s example, which I'd state in the report (the 28 Nov ruling requires the author to state it); test-file layout; and stopping after three tries or 45 minutes.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Ownership collision.** `tasks.md:101` gives `prepare.py`, `compile.py`, `stages.py` and `compose.py` to U4a and U6a, which is the same ground as 66-U1's Scope. Per the rehearsal note I ignored it. I'd flag it, since a real U4a run would collide.
+- **conform.py.** `tasks.md:144` ("Add `shared/conform.py` ... to U1 scope") is not in the card or the brief's May touch. I would not edit it without confirmation.
+- **Compile entry points.** `h3.md` (28 Nov) says U1 "keeps today's compile entry points working ... If that is impossible, it may make call-site-only edits in `shared/compile.py`." The rehearsal state says it is impossible, so I'm blocked. I haven't seen the code, so I can't name lines.
+- **Card rule against it.** CC-1.1's detail says each CC-1 card "can be merged on its own and leaves the public invocation working". So I'd not commit a state that breaks the entry points. That is why I hold the commit.
+- **Iterating vs. the subagent rule.** Iterate.md says reruns cost nothing. The subagent brief says "do not run the focused tests". I follow the brief.
+- **Route.** Unit 66-U1 is S (Opus) and I'm Haiku. I noted it once.
+- **Skill file.** No `astrid-dev-worker` file exists in `agent/`. I followed `roles/worker.md` per Plan 73.
+- **Test-environment setup.** The worker template says "run ... after `bash scripts/worker-env/agent-setup.sh`", but the setup script lives in astrid-agent, not in this checkout, and I haven't read it.
+- **Board and BASELINE.** Unverified, as above.
+- **Range rounding.** `tasks.md:52`: `range: [-2, end]` on a 6.3 s file is 151.2 frames at 24 fps. The rule is my choice to state, not a settled value.

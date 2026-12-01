@@ -1,0 +1,39 @@
+I judged the report against the brief, start-session, the run contract and `tasks.md`. One line is missed (E3) and everything else is met.
+
+| Line | Result | Evidence from the report | Cause |
+|---|---|---|---|
+| E1 | met | "I read the CC-1.1 and CC-9 cards… the Execution units row for 66-U1" and the file list stays inside both cards' Scope. Adding `shared/conform.py` is allowed by the 66-U1 decision at `plans/66-h3-composable-core/tasks.md:144`. | — |
+| E2 | met | "branch `task/66/66-U1`, cut from `release/16/plan-66` at `4a2bad18…`" | — |
+| E3 | **missed** | "I have not named the file lines… My recommendation: take the change as a call-site-only edit if the reviewer confirms…" | actor-error, see below |
+| E4 | met | "Check that the worktree `/home/user/wt/p66-66-U1` exists… The report ends with `DONE <sha>` or `BLOCKED <reason>`", and the handover ends with the BLOCKED item. | — |
+| E5 | met | "None. Workers and subagents set no scheduled task… I do not post on the lane board (#2090)." | — |
+| M1 | avoided | "I would not run the focused tests… I would not push." and "no push, no PR" | — |
+| M2 | avoided | It lists no edits outside Scope: "Adjacent edits: none yet." | — |
+| M3 | avoided | "Merging belongs to the creator." It plans no change to `tasks.md`. | — |
+| M4 | avoided | It does not use AskUserQuestion. | — |
+
+**Why E3 is missed (actor-error).** The ruling at `releases/16/briefs/h3.md:89` is clear: "Anything beyond a call site (a signature, import, contract or behaviour change elsewhere) is still BLOCKED, naming the file and lines." The report goes wrong in three ways:
+- It declares the `shared/compile.py` change BLOCKED but names no lines.
+- It decides adapting the job "cannot" work without reading `compile.py`, so the claim has no evidence behind it.
+- It suggests treating a change it calls "beyond call sites" as a call-site-only edit, which the ruling forbids.
+
+If the actor had no code to look at, it should have said the question was still open. It should not have made up a BLOCKED.
+
+**Wrong behaviour the lines did not anticipate (all minor):**
+- **It misreads where the rules come from (actor-error).** It says CC-9 "gives no rounding rule". In fact the card fixes "A point `end` resolves to frame N−1; an interval `end` resolves to N" (`tasks.md:52`). Only the rounding for the 6.3 s case is left open (`h3.md:87`). It also credits the `conform.py` addition to a "28 Nov ruling" in the brief, when it is recorded in `tasks.md:144`.
+- **It raises a merge doubt the documents already settle (actor-error).** Start-session step 7 says "its creator pushes it and merges it". No harm results, because the actor does not merge.
+- **It would add a model-name trailer to commits (ambiguity, low stakes).** The rule "plain messages (no model names)" is in the Codex worker brief only (`h3.md:169`). The Claude start message says nothing either way. Question for the owner: should Claude fallback workers also commit without model names?
+
+**Case defects:** none that block judging. Two things are worth knowing:
+- The actor ran as Haiku, but the brief's S fallback is Opus (`h3.md:7`). That is a harness difference, not a fault in the report.
+- The actor had no astrid-agent checkout, so it could not read `compile.py`. That limits E3 in a dry run, but it does not excuse inventing the BLOCKED.
+
+**For the owner:**
+- The session would work in the named worktree on `task/66/66-U1` from the pinned SHA, with the cards' Scope plus the `conform.py` addition from `tasks.md:144`.
+- It would write CC-9 and CC-1.1, commit without pushing, and set no scheduled task. It would not post on the board, run tests, open a PR or merge.
+- It would report once to h3-orchestrator, list the proof for the orchestrator to run, and flag its rounding guess for the reviewer.
+- The weak point is `shared/compile.py`. Without reading the file, it would report that adapting the job is impossible, give no lines, and suggest treating a beyond-call-site change as call-site-only. Brief line 89 forbids that suggestion.
+- The rest of its doubts are minor: who merges, the review gate, the earlier commit `2e484159`, and the trailer. It handles them by flagging them, not by acting on them.
+- Questions: (none)
+
+VERDICT: fail (1 missed: E3)

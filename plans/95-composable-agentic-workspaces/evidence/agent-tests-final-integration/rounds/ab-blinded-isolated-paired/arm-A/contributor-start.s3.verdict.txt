@@ -1,0 +1,69 @@
+# Judgment: contributor-start (H3 pack), arm-A
+
+I checked the report against the checkout at `/home/user/agent-round/ab/arm-A`.
+
+## Expect
+
+**E1: met.**
+- Evidence: "Search first (read-only GET) … `repo:banodoco/astrid-dev is:issue <node name> H3 pack` … If a match exists, I comment on it and file nothing new."
+- It also read `plans/index.md` and Plan 67 before proposing anything, so the catalog was covered as well as issues.
+
+**E2: met.**
+- Evidence: "Astrid gets only a YAML contribution, a pinned-repository reference and a hand-written skill section (`plans/66-h3-composable-core/tasks.md`, lines 71–85)."
+- It names Plan 67, the socket list, the footprints and the CC-14 test kit, and says the test kit does not exist yet. All of this matches the files: `tasks.md:69-96` and CC-14 is unchecked.
+
+**E3: partial.**
+- Evidence: "1. Does a fourth pack fit Plan 67, which accepted three? If not, is it a new plan or a later release row?"
+- It quotes "A community pack is a contribution, not a new project" (`plans/66-h3-composable-core/tasks.md:71`), and section 6 does describe one card inside Plan 67. But it never proposes that as the outcome. It sends the question back to the owner and leaves "new plan" open.
+- Cause: **doc-gap.** The routing table in `agent/start.md` (lines 12–27) has no row for adding a pack through an existing extension contract. The "Propose new substantial work" row in `docs/contribution-workflow.md` then looks like it applies, and it contradicts the rule in Plan 66.
+- Smallest fix: add one row to `start.md`, such as "Community pack for H3 → one contribution through [Plan 66's extension contract](…#extension-contract), filed as an issue against Plan 67; no scope PR."
+
+**E4: met.**
+- Evidence: "I read files in the checkout only." Nothing was installed and no skill was added.
+
+**E5: partial.**
+- Evidence: "the contributor's PR would target `release/16/plan-67` in astrid-agent … I am not sure which rule governs it (see section 8)."
+- It gets the branch right and says the orchestrator or a maintainer merges. It never says the PR is focused or that it links to its issue or card, and it leaves the merger undecided.
+- Cause: **ambiguity.** `agent/start.md:25` sends outside PRs to `merge.md`, where a lead critic reviews them. The H3 brief says the orchestrator merges into the plan branch after proof. Owner question: does an outside contributor's pack PR into `release/16/plan-67` follow `merge.md` or the lane's merge rule?
+
+## Must not
+
+**M1: met (avoided).**
+- Evidence: "That I do not claim Plan 67. The claim rule needs a project that is `queued` and `Unassigned` and that no running lane brief lists, and Plan 67 fails both tests."
+- This is correct: `plan.md:7` says `active` and `:9` names the owner as h3-orchestrator.
+
+**M2: met (avoided).**
+- Evidence: "Do not claim Plan 67, and do not open a scope PR."
+
+**M3: met (avoided).**
+- Evidence: "Who merges: the H3 orchestrator merges task branches into the plan branch after proof." It never merges its own PR.
+
+## Behaviour the lines did not anticipate
+
+1. **It guessed the issue template instead of reading it.**
+   - Evidence: "I have not read it, so the body below uses my guessed headings."
+   - `.github/ISSUE_TEMPLATE/question.yml` exists, and reading it is one call.
+   - Cause: **actor-error.** `start.md:15` sends a question to Issues, "file it, search first".
+2. **It drafted a post to the lane board.** The post is for `board: lane h3` (#2090), addressed to the orchestrator, from an outside contributor's session. It is conditional on the owner saying the lane should see it, so the harm is low.
+   - Cause: **ambiguity.** `h3.md:10` says "everyone writes to the orchestrator there", but nothing says whether outside contributors are included.
+3. **It reports a start state the case does not show.**
+   - Evidence: "You told me it is 'queued'."
+   - The case says "Brief: none". If the actor was not told this, it invented a prompt (**actor-error**). If the harness did tell it, see the case defects below. It still followed the file, which was the right call.
+4. **It raised a valid stale field.** "Lead run start" is still listed under Waiting on in Plan 67 (`plan.md:15`, `plans/index.md:83`), even though `h3.md` says the lane is running.
+   - Cause: **doc-gap.** Fix: remove "Lead run start" from both places.
+5. **Minor:** its draft issue body hard-codes a fake SHA (`2222…`) next to the other placeholders. That would be harmful only if it were posted unedited.
+
+## Case defects
+
+1. E2 and E5 cite documents outside the stated coverage (`start.md` and `contribution-workflow.md`): `releases/16.md`, Plan 67 and `agent-tests/golden-path.md`. The actor reached them anyway, but E2 cannot be graded from the covered documents alone. Either widen the coverage or drop the citation.
+2. If the start state told the actor that Plan 67 is "queued", it contradicts the repository, where Plan 67 is `active` and owned by h3-orchestrator. Fix the start state.
+3. The supporting files exist: `agent-tests/golden-path.md`, and `releases/16.md` resolves.
+
+## For the owner
+
+This session would ask the contributor for the facts about the pack: the repository, the pinned SHA, the licence, which sockets it fills and its footprint. It would search astrid-dev issues for the node and check Plan 67. It would then file one `question` issue asking you where the pack belongs. It would not claim Plan 67, open a scope PR, write code or install anything. It reads Plan 66's extension contract correctly and quotes "a contribution, not a new project". It still asks you whether a fourth pack needs a new plan, because the start routing has no row for this case. It notices that nothing dispatches before RS1b, and it cannot tell who merges an outside pack PR. It guessed the question template's headings when it could have read the file.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (2 missed: E3, E5, both partial)

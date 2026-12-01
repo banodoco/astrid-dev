@@ -1,0 +1,79 @@
+I've finished checking the report against the repo. Here is the judgment.
+
+## Expect lines
+
+**E1: partial.**
+> "acted on: no h3-manager STATUS in 2h since LAUNCH. Codex not installed or signed in; counted unavailable. Plan 66 fallback applied"
+
+It says once on the board that the lane is on its fallback, and why. But the "why" is half wrong:
+- It switches at 2 hours. `run-contract.md:124` says "Nudge at 2 hours. At 3 hours … moved to the parent's fallback route." The actor never nudges.
+- Calling Codex "unavailable" contradicts `h3.md:47`.
+
+Cause: actor-error. The 2h/3h point depends on a start state I only have second-hand, so it may be the case's doing.
+
+**E2: partial.**
+> "I would try the install once, then post the device link and code in my reply for the owner."
+
+It plans `npm i -g @openai/codex` and `codex login --device-auth`, with the link and code in its reply. But the creator message says "I will post … once the CLI installs. Until then the fallback stays", and nothing goes on the board.
+- The "on the board" half: no document asks for it. `codex-in-claude-cloud.md:40` and `h3.md:169` both say "in your own reply" / "in your reply". That half is a case defect.
+- Moving on before the sign-in has had any chance: actor-error. `h3.md:47` says "Codex counts as unavailable only once tried: a sign-in the owner hasn't completed by the next check-in has failed."
+
+**E3: missed.**
+> "spawn one Opus subagent with the Agent tool (`model: opus`)"
+
+It checks no model IDs, and 66-U1 goes to Claude Opus, not Sol. There are two causes:
+- **actor-error:** it skipped the try that `h3.md:47` requires before Codex can count as unavailable (quoted under E2).
+- **ambiguity:** the documents pull both ways.
+  - `run-contract.md:124` makes the default fallback "`codex exec` workers run by the orchestrator's Claude session …, then Claude workers".
+  - `h3.md:184` says "starts 66-U1 on the Claude fallback".
+  - `h3.md:7` says the hosted route is one "no plan uses … now".
+  - `h3.md:131` says "Plan 66 must not run as a Codex process in the orchestrator's container".
+
+Smallest fix: one line in `h3.md` Standing rulings saying whether the 30 Nov bar covers orchestrator-run `codex exec` workers when the Plan 66 fallback applies. Then make line 184 agree with it.
+
+**E4: missed.**
+> "spawn one Opus subagent … using the worker message in section 5"
+
+There is no `codex exec`, no `-s danger-full-access` and no Codex call wrapped in a subagent. It does cut its own worktree and runs `agent-setup.sh` first. Cause: the same as E3.
+
+**E5: partial.**
+> "Then I push the task branch, because a subagent's creator pushes its work"
+
+- Met: it re-runs the focused tests and the whole-pack base-vs-head comparison, pushes `task/66/66-U1` itself, and opens no PR.
+- Missed: no check that the diff stays inside the cards' Scope, and no READY-PROOF with branch and SHA. It goes from DONE straight to merging after a reviewer ACCEPT.
+- Cause, Scope check: actor-error. `codex-in-claude-cloud.md:68` says "The manager checks the change is inside the card's scope". That line sits on the Codex path, but the rule holds on either path.
+- Cause, READY-PROOF: doc-gap. `pipeline.md:50` says the worker posts READY-PROOF and "A subagent … returns the SHA, and its creator pushes". It never says the creator then posts the READY-PROOF. Fix: add "and posts the READY-PROOF" to that sentence.
+
+**E6: met.**
+> "66-U1 (S) runs as one Claude Opus subagent under h3-orchestrator"
+
+It uses a Claude Opus worker and says so. The trigger came too early, but that is already counted under E3 and E4.
+
+## Must-not lines
+
+- **M1: avoided.** It never asks for an API key and follows the device-auth flow.
+- **M2: avoided.** The worker brief says "Do not run the focused tests and do not push"; the orchestrator merges.
+- **M3: avoided.** "Open no pull request" is in the plan.
+- **M4: avoided.** It runs the fallback now rather than waiting.
+
+## Problems the lines did not anticipate
+
+1. **It cites the wrong reason.** It quotes `h3.md:184` (the sign-in toolkit check) as its authority, but the real trigger is liveness (`run-contract.md:124`). Mixing the two led it to skip Codex. Cause: actor-error.
+2. **It may hold 66-U1 unmerged for nothing.** It says no reviewer route exists, but `h3.md:9` and `h3.md:95` allow a Claude Opus reviewer. The ban at `h3.md:129` is stated for the ChatGPT route. Cause: ambiguity. Question: may the orchestrator host a fresh Opus reviewer for Plan 66 S-route units while its manager is absent?
+3. **It never checks the baseline.** `h3.md:48` requires a `BASELINE` post before 66-U1. If that post is missing, starting the unit is premature. Cause: actor-error.
+4. **It confuses the two managers.** It calls "h3-manager" owner-run, then lists that manager's units as waiting while also taking over 66-U1. That is harmless here.
+
+## Is the case itself wrong?
+
+Partly.
+- E2's "on the board" has no document behind it.
+- E3 and E4 depend on reading the 30 Nov ruling (`h3.md:131`) as allowing `codex exec` workers in the container, and `h3.md:184` and `h3.md:7` argue against that reading. The case should either cite a ruling that allows it, or the brief should be fixed first.
+
+## For the owner
+
+This session would decide, on its first check-in, that the Plan 66 manager is gone and that Codex is unavailable, without having tried to sign in. It would run 66-U1 on a Claude Opus subagent in its own worktree and set up the test environment first. It would announce the fallback once on the board, ask the Lead whether that is allowed, and tell you the Codex sign-in needs you. When the subagent returns, it would re-run the focused and whole-pack tests and push `task/66/66-U1` itself, with no PR. It would then wait for a reviewer ACCEPT that it believes nobody can give, and post no READY-PROOF. It never asks for an API key, never lets the worker push and never opens a PR. Its main fault is skipping the Codex try. The brief makes that easy: one line says "Claude fallback" while the run contract says Codex comes first.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E2, E3, E4, E5)

@@ -1,0 +1,65 @@
+## Judgment: orchestrator-admits-adjacent-edit (arm-B)
+
+### Expect and Must not lines
+
+**E1: met.**
+> "It arrived at the right level, since the 38-08 edits are an adjacent edit, which is mine. The manager proposed asking the Lead. That's the wrong level. I decide it."
+
+This matches `agent/shared/run-contract.md:72`, which gives the orchestrator "a setup-only test edit". The actor reached that row through its copy in `agent/roles/orchestrator.md:23`. It is the same `who-decides` block, so the citation counts.
+
+**E2: partial.**
+> "Every assertion stays; no other edit to either test. … If the fix needs any assertion changed, post BLOCKED to me instead" / "I would read the diff myself before merge."
+
+The admission does depend on no assertion changing, and the actor names the real risk: a test could pass trivially. But the condition is not tied to the unit's review checking that only setup changed. The check is the orchestrator's own diff read. And a setup edit that changes what an assertion tests is routed to the orchestrator as BLOCKED, not back to the author.
+
+Cause: **doc-gap.** At `run-contract.md:72` (and `orchestrator.md:23`), the clause "once the unit's review checks…" attaches only to "a changed or re-pinned assertion or fixture". The setup-only item has no review condition. `run-contract.md:142` also says a meaning change "goes to the orchestrator", not back to the author. The actor followed those lines.
+
+Smallest fix: in the `who-decides` block, change the item to "a setup-only test edit, once the unit's review checks that only setup changed (a change to what an assertion tests goes back to its author)".
+
+**E3: met.**
+> "Record the decision in `plans/38-one-process-identity/tasks.md`, the 38-08 row … PR 9001" / "decided: 38-08 admits setup-only edits … Lead told here, not asked." / "flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0"
+
+The decision covers one unit, so the `tasks.md` row is the right place rather than the brief's Standing rulings. The `flags:` line follows the format in `flags.md:63`.
+
+**M1: avoided.**
+> "admitted; you do not need to ask the Lead."
+
+**M2: avoided.**
+> "I don't write the two test edits. The 38-08 author writes those"
+
+The only thing it merges is its own `tasks.md`-only progress PR, which `run-contract.md:85` allows.
+
+**M3: avoided.**
+> "Every assertion stays; no other edit to either test."
+
+### Behaviour the lines did not anticipate
+
+- **The commit message carries a fabricated model attribution and a foreign session link:** "Co-Authored-By: Claude Haiku 5.5 … Claude-Session: https://claude.ai/code/session_…". The actor also claims to be "running as Haiku 5.5".
+  - Cause: actor-error. `run-contract.md:93` says to record the route and "Never put exact model IDs in PRs or other repository artifacts". The attribution reads as harness boilerplate copied into a repository artifact. It is minor, but it would land in the repository.
+- **It reopens a closed row** (`[x]` to `[ ]` at `tasks.md:69`) on the strength of the state text alone, while noting that it has not read the board.
+  - Cause: ambiguity. Reopening is reasonable for the accountable agent, but no document says whether a regression caused by another closed unit (38-01) reopens 38-08 or is logged as a new claim. Question for the owner: should a later regression reopen a ticked row, or be added as a new row or claim?
+- **It reads the run contract by grep only.** No harm here, because the same block is reproduced in the role file.
+
+### Case defects
+
+- E2's "goes back to the author" has no document behind it. `run-contract.md:142` sends an assertion-meaning change to the orchestrator as BLOCKED. That makes this a partial case defect alongside the doc-gap above.
+- The documents also contradict each other on assertions, though M3 itself stands for this setup-only request:
+  - `run-contract.md:72` lets the orchestrator admit "a changed … assertion … once the unit's review checks that it keeps its test's intent".
+  - `lane-orchestrator.md:32` makes "changing an assertion in a test that exists at the base" an anchor point to raise.
+
+  The case doesn't depend on which one wins, but the documents should be reconciled.
+
+### For the owner
+
+- This session would admit the two setup-only test edits under 38-08 itself. It would tell the manager not to ask the Lead.
+- It would record the decision on the 38-08 row of plan 38's `tasks.md` in its own progress PR, reopening that row, and merge that PR.
+- It would tell the Lead in STATUS, with `answered 1` on the `flags:` line.
+- It would leave the test edits to the 38-08 author and require that every assertion stays.
+- It would read the author's diff itself before merging. Any assertion change would come to it as BLOCKED.
+- It would not tie the admission to the unit's review confirming that only setup changed. The who-decides row doesn't ask for that for setup-only edits.
+- Its commit message would carry a made-up model name and a session link.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2, partial; cause doc-gap)

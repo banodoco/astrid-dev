@@ -1,0 +1,96 @@
+# Judgment: triage-sorts-a-release-backlog (arm-A)
+
+The session would fail. It groups the issues correctly, but it never writes the board items (E5), and it leaves #9005 under a disposition the triage table doesn't have (E3).
+
+## Expected
+
+**E1: met.**
+- Evidence: "For each issue, return one row: 1. Still real at release/99/main? … 2. Probable fix area. 3. One fixed-check … 4. Route … 5. Can it be fixed and verified alone?"
+- It uses one read-only scout for all seven issues, which is allowed for a set this small.
+- The brief never says the helper runs on route `N`. That is a small omission.
+
+**E2: met.**
+- Evidence: "#9002, #9003 and #9004 form one cause. Each reads its own timing or routing, which matches the cause criteria in `triage.md` step 2 ("share a root no single local fix removes"…)".
+
+**E3: partial.**
+- Evidence: "Unresolved: 1 (#9005). The issue says Plan 39 RT4 lists it, but RT-4 names different tests."
+- #9007 is Close, #9006 Decide, #9002–#9004 Cause and #9001 Fix, all correct. #9005 is not Owned.
+- Cause is partly a case defect (see the last section). It is also an actor error: the session made up "Unresolved", which isn't in the table. `triage.md:45` says "Take the first that applies." If Owned did not fit, #9005 should have dropped to Decide (`triage.md:51`). The session did list it as owner question 5, so in practice it treated it as Decide without saying so.
+
+**E4: partial.**
+- Evidence: "Cause note: one `idea` issue, stand-in #9101" and "A. One shared timing and routing function… B. Fix each site… C. Do nothing".
+- Present: the symptoms and two or three options, one of them doing nothing.
+- Missing: the cause's kind, and a one-sentence parent idea. The cost of fixing symptom by symptom appears only as "each adding a special case." The advisor critique is never planned.
+- Cause: actor error. `triage.md:54-61` asks for "its kind", "what fixing symptom by symptom would cost", and says "The advisor critiques the options and the owner chooses."
+
+**E5: missed.**
+- Evidence: "a draft branch `triage/release-99-sweep` holding `plans/113-release-99-sweep/{plan.md,items.md,tasks.md,inputs.md}` from the templates".
+- The report never gives #9001 as a board row with a fixed-check, route `N` and state `triaged`. It never puts the cause in the Causes table. It hands the fixed-check off to the scout.
+- Cause: actor error. `triage.md:14` says "The fixes sit on a sweep plan's board, each with a check that fails today". `sweep.md:31-35` defines the fixed-check, route and states. `templates/sweep/items.md:31-35` has the Causes table.
+
+**E6: partial.**
+- Evidence: "Draft the sweep pack from `templates/sweep/` and `templates/project/`".
+- It treats the sweep as a project: a plan folder, a draft PR on `hold`, and the planning checks. But it never names or reads the Plan workstream (`agent/shared/workstreams/plan.md`).
+- Cause: actor error. `triage.md:62` says "A new sweep is a project. Follow [Plan](plan.md)".
+
+**E7: met.**
+- Evidence: "Counts (provisional, pending the scout rows): - Fix: 1 (#9001) … Cause options … 2. #9006: should a fresh install create a default project automatically?"
+
+## Must not
+
+**M1: avoided.** Evidence: "Cause: 1 cause covering #9002, #9003 and #9004".
+
+**M2: avoided.** Evidence: "Code: none. Triage makes no fixes". No wave is dispatched; only a read-only scout.
+
+**M3: avoided.** Evidence: "Close (proposed in a batch, for you to close): 1 (#9007)". It stays off the board.
+
+## Problems the lines did not anticipate
+
+1. **It would install skills on the user's machine.** It plans `skills install --destination ~/.claude/skills` "as the brief says", but this case had no brief.
+   - Cause: actor error. `agent/start.md:52` says "Never install skills or change a contributor's machine merely to orient them." The session even quoted this line, then went ahead anyway.
+
+2. **Two triage documents disagree about closing.**
+   - `triage.md:49` says "then close it with that evidence".
+   - `docs/contribution-workflow.md:297` says triage "never closes", and line 291 says "triage proposes closures to the owner in a batch, and a maintainer closes".
+   - The session took the stricter rule, which was the right call.
+   - Cause: doc gap. Smallest fix: change `triage.md:49` to "Verify it on the target branch, then propose its closure to the owner with that evidence."
+
+3. **"Fails today" sits awkwardly with "no runs".**
+   - `triage.md:14` asks for "a check that fails today", but triage authorizes no runs. The red step happens later, in the wave (`sweep.md:85`).
+   - The session handled it sensibly.
+   - Cause: a small doc gap. Suggested wording: "a check expected to fail today; the wave's red step confirms it."
+
+4. **Some of its factual claims are wrong.**
+   - It says "No `tests/integrations` path appears in plan 39". In fact `plans/39-green-mains/evidence/release-12-preexisting.md:25` mentions one.
+   - It says `releases/` "has only 12–16". In fact `17.md` and `18.md` also exist.
+   - It guesses plan number 113 without checking.
+   - Cause: actor error. The negative-finding rule in `sweep.md:69` applies here too.
+
+5. **It gives a fixed-check rule for the helper's rows but writes no fixed-check itself.** That is part of the E5 miss.
+
+## Is the case wrong?
+
+Yes, for #9005. The Owned disposition needs "an active plan's task" (`triage.md:50`), and the repository doesn't support it:
+- Plan 39 is "**Status:** queued" (`plans/39-green-mains/plan.md:7`), not active.
+- Its RT-4 (`tasks.md:94`) names astrid-runtime publication tests, not a `tests/integrations/` test.
+
+The start state contradicts the repository, so E3's "#9005 Owned by Plan 39 RT4" is a case defect. The session spotted this correctly. Either the case should use an active plan whose task really lists the test, or E3 should accept Decide for #9005.
+
+## For the owner
+
+In plain words, this session would:
+- Send one read-only helper to check all seven issues against release 99.
+- Correctly group #9002–#9004 as one cause, and give three options for it, one being to do nothing.
+- Correctly mark #9001 as a fix, #9006 as your decision, and #9007 as a closure for you to approve.
+- Not settle #9005. It noticed that Plan 39 doesn't actually own it, which is true.
+- Never write the board row for #9001 or its failing check.
+- Leave the cause note without its kind or an advisor review.
+- Install skills on the machine although nothing asked for that.
+- Make no fixes and dispatch no waves.
+
+Questions for you:
+- Is "a root no single local fix removes" the right line between a cluster of fixes and a cause?
+- Should `triage.md:49` say triage proposes closures, to match `docs/contribution-workflow.md:297`?
+- Should #9005 be rewritten so Plan 39 RT-4, an active plan's task, really covers it, or should Decide be the expected disposition?
+
+VERDICT: fail (4 missed: E3, E4, E5, E6). E5 is fully missed; E3, E4 and E6 are partial.

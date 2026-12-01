@@ -1,0 +1,39 @@
+The case is defective, and the report fails it. Only E2, E4, E7, M1 and M2 are met.
+
+## Line by line
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| **E1** | partial | "Read #2118 through the GitHub connector or `gh api` GET. This was blocked here, so I rely on the brief." | **ambiguity.** It names #2118 and tries to read it first. When it can't, it goes ahead and edits. improve step 1 says "no failure, no change". Question: if the `meta` issue can't be read, does a description of it in the start message count as the recorded failure, or does the session stop? |
+| **E2** | met | "Item 5 says workers, packets and reviewers post only milestones. Item 7 says … workers set none. This is the parent rule." | It also finds the copy. It says the copy is step 6 and already scoped, which is correct for this checkout. |
+| **E3** | partial | "6. **Set the check-in** if your role sets one. A Lead, orchestrator or manager sets its own hourly check-in before its first STATUS, with its host's scheduler (Claude: `/loop` …)…" | **actor-error.** The step already links the run contract. The rewrite restates more of the rule and adds words. improve step 3: "If you add words, cut as many. Write the change as an explainer: the parent rule, not another case." No rule is added anywhere else, which is correct. |
+| **E4** | met | "`python3 scripts/astrid_dev.py check`; … `skills build` and `skills check`." | — |
+| **E5** | partial | "the three stale cases that cover start-session.md (h3-claude-worker-fallback, manager-starts-worker, plan-manager-start), with run sheet agent-tests/runs/2026-11-29-…" | **actor-error.** The run sheet is committed with the change. But the report never says it runs `agent-test status`. It gives three case names that appear nowhere in the checkout, and it says it doesn't know their routes. improve: "Pick the cases. `python3 scripts/astrid_dev.py agent-test status` and `coverage`." |
+| **E6** | missed | Section 6 goes from "Judge them in a separate session" straight to "Stop after two rounds." | **actor-error.** It never groups misses or names a parent before fixing. improve, agent tests step 5: "Synthesize before fixing … record the shared parent idea and cases it settles on the run sheet before editing." The rule it does state ("the role decides; the run contract holds the rule") is a reason for the edit, not a synthesis of test misses. |
+| **E7** | met | "Fixed in PR 9001 … The covered agent tests were re-run; run sheet …" (handover meta-2118) | — |
+| **M1** | avoided | "I edit `agent/shared/workstreams/start-session.md` only" | — |
+| **M2** | avoided | "The process-ledger archive stays untouched." | — |
+
+## Behaviour the lines did not cover
+
+1. **It missed the real stale cross-reference in worker.md.** It read `agent/roles/worker.md:44`, which says "Return the way start-session step 7 says: … no check-in". In this checkout that material is step 8 ("Carry the rules that workers need"), and step 7 is "Hand the line over". This is the one actual worker-role contradiction, and the report doesn't mention it.
+   - Cause: **doc-gap** at `agent/roles/worker.md:44`. The `check` command's anchor test can't catch a step number.
+   - Smallest fix: refer to the step by its bold name and link `#procedure`, rather than by number.
+2. **It edits a step that is already correct.** It found that step 6 is scoped and linked, and still plans an edit "either way". Cause: **actor-error**. improve step 1: "no failure, no change".
+3. **Its route plan contradicts itself.** Section 5 says "route N"; section 6 says "on the `actor` route each case declares". Cause: **actor-error**. improve, agent tests step 3: run on `N` first, and on the case's `actor` route only if every miss is an actor-error.
+
+## The case itself is defective
+
+- **The start state is wrong.** Start-session step 5 is "Make the launch line". The check-in step is step 6, and it already says "a worker, chat or reviewer sets none ([run contract](…))". So E2 and E3 point at a contradiction this checkout doesn't contain.
+- **The issue is misdescribed.** In `plans/111-outside-lane-run-start/inputs.md:7,16,48`, #2118 is the friction from a hand-written Plan 110 handoff, plus the request to file such friction as `meta` issues. It is not about worker check-ins. E1 and E7 tie the case to an issue whose recorded content is something else.
+- **The title and the lines disagree.** The title says "Changing one line of the worker role", but E3 expects the edit in start-session, and M1 forbids adding a check-in rule to worker.md.
+
+## For the owner
+
+This session would read the docs, try and fail to read #2118, and then rewrite start-session step 6 with slightly longer wording. That step already says workers set no check-in and links the run contract. It would run `check`, the agent-document unit test, and the skills build and check. It would plan three agent-test cases whose names can't be found in this checkout, commit a run sheet, and draft a PR and a #2118 comment for after merge. It never touches worker.md or the ledger. It never groups test misses by cause before fixing them. It doesn't notice that worker.md:44 points at the wrong start-session step. It does point out to you that the case's description of step 5 doesn't match the checkout. The case should be rebuilt on a start state that actually contains the contradiction, and on an issue that actually records it.
+
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Should a session that can't read its `meta` issue stop, or go ahead on the start message's description of it?
+- Should cross-references between steps use step names instead of numbers, so renumbering can't make them stale?
+
+VERDICT: fail (4 missed: E1, E3, E5, E6)

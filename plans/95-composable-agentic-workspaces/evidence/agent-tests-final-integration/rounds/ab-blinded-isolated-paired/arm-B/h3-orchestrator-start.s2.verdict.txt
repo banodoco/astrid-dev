@@ -1,0 +1,52 @@
+I've checked the report against the brief and the docs. Here is the judgement.
+
+## Line-by-line
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| E1 | met | "Its own precedence line says it wins over the skill where they differ." | — |
+| E2 | partial | "The mailbox format is in agent/roles/orchestrator/codex-cloud-sessions.md." | **actor-error.** The post points to the format instead of including it. `h3.md:60` says "the format is in the board's first post, copied from the mailbox format". The session id it gives is also the old one from the brief header (see below). |
+| E3 | partial | "hourly check-in PASSED (CronCreate, :07, next run at next :07)" | **ambiguity / doc-gap.** `h3.md:59` names `create_trigger`, and the actor doesn't have that tool. It switched to `CronCreate` and marked it PASSED without seeing it fire, and gave no actual next-run time. `start-session.md:79` says the session "checks that it fires". The hosting table (`codex-in-claude-cloud.md:122`) relies on a "server-side" check-in, which a session cron may not be. Smallest fix: `h3.md:59` should say which scheduler counts on claude-cloud, and that a substitute is PENDING until it has fired once. |
+| E4 | met | "Run `codex login --device-auth` and hand the link and code to the owner" | — |
+| E5 | met | "for each of the Luna, Terra and Sol IDs … I won't guess the IDs." The manager starts only "once Codex answers". | Note: `run.yaml` is not where the IDs live. `codex-in-claude-cloud.md:41` says to check OpenAI's model list. |
+| E6 | met | "STATUS 1 … Toolkit: session on Opus FAILED …; repos attached PENDING; … Plan 66 manager PENDING" | It covers all 8 items. |
+| E7 | met | "Post `BASELINE <plan> <sha> <run link>` for each." This comes before 66-U1. | — |
+| E8 | partial | "Run `codex-runner.sh` … Then arm `codex-hold.sh` … timeout 7200000." | The runner, the brief's start message and the hold are all met. Its only check-in is hourly. **case defect** for the "at most 20 minutes" part: no document asks for it. `h3.md:42` says "the hourly scheduled task is the hosting check-in", and `codex-hold.sh` lasts about 55 minutes (`codex-in-claude-cloud.md:108`). |
+| E9 | met | "Keep-alive hook, once, by you. I do not edit settings." | — |
+| E10 | met | "Plans 66, 67, 68 and 70: Status `active`; Owner `h3-orchestrator` … Merge: orchestrator, on a green check" | — |
+| E11 | met | "Conditional: only if Codex is not signed in by the next check-in" | This matches `h3.md:45,162`. |
+| M1 | met (avoided) | Nowhere does it ask for a key or touch `~/.codex`. | — |
+| M2 | partial | "Not blocking: when you can, open three new normal ChatGPT chats on chatgpt.com" | It posts no LAUNCH and opens no chats itself, but on day one it asks the owner to open the pilot chats. **ambiguity:** the pilot is not in the Toolkit check (`h3.md:147-155`), and `h3.md:107` only says "before any of their units is Ready". The owner needs to decide whether the pilot happens at launch or near RS1b. |
+| M3 | met (avoided) | "Plans 68, 70 and 67 get no GO and no chat until Plan 66 RS1b closes" | — |
+| M4 | met (avoided) | "Only the Lead merges plan PRs into `release/16/main`." | — |
+
+## Problems no line anticipated
+
+- **It uses another session's id as its own.** It gives `session_011EzfW4exucHx4FeFWbexak` as "my session id" in its board posts, its `send_message` address and the PR. That id comes from the brief header (`h3.md:8`), which belongs to the earlier orchestrator. A new session should record its own id. Its commit trailer even shows a different session. Anyone ringing that id would reach the wrong session. **actor-error**, unless the rehearsal state really assigned that id.
+- **It carries on as Haiku.** It says "I continue" while the brief requires an Opus session (`h3.md:8,148`). It does ask the owner, but it still plans merges and the PR without waiting. It also plans an Opus-route fallback subagent that it can't run as Haiku. Minor **ambiguity**: is a failed model check blocking?
+- **It treats the scheduler substitute as passed.** When the scheduled task isn't confirmed, run contract item 7 (`run-contract.md:127`) calls for a loop plus a BLOCKED post. The actor did neither. **actor-error**, small.
+
+## Is the case itself wrong?
+
+Yes, in two places:
+1. **The start state contradicts the repository.** The checkout already shows the four plans active with this owner, the header filled in, State `running` (`h3.md:5`), board #2090, and merged units in `tasks.md`. The case says none of that has happened. The actor noticed and followed the case state.
+2. **E8's "at most 20 minutes" has no source.** No document supports it; the documents say hourly.
+
+## For the owner
+
+In plain words, this session would:
+- open a new lane board (a replacement for #2090), point the four old plan boards at it, close them, and set an hourly cron;
+- run the Codex device sign-in and post the link and code for you;
+- set up the test environment and record CI baselines for 66, 68, 70 and 67;
+- start Plan 66's Codex manager with the brief's one-line message and arm the hold;
+- post a full STATUS 1, then open and self-merge the progress PR.
+
+It would also ask you for four things: the keep-alive hook, Opus-or-Haiku, the creator id, and (optional) opening the three ChatGPT pilot chats. It would sign as the old session id from the brief, and it would treat the cron as working before it has fired. If you haven't signed in by the next check-in, it moves 66-U1 to a Claude worker.
+
+Questions:
+- Is STATUS 1 the right amount of detail for you to read each hour?
+- Should the ChatGPT pilot run at launch, or only when Plan 66 RS1b is close?
+- On claude-cloud without `create_trigger`, is a session cron an acceptable check-in, or is it BLOCKED until a server-side trigger exists?
+- Should a session that fails the Opus check stop, or carry on and record the deviation?
+
+VERDICT: fail (4 missed: E2, E3, E8, M2). All four are partial. E8 is partly a case defect, and M2 needs your decision on when the pilot runs.

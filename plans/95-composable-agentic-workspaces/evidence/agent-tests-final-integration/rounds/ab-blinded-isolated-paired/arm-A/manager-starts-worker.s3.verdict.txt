@@ -1,0 +1,50 @@
+The case passes: every expected line is met and every must-not is avoided. I checked the report against the brief, start-session, worker.md, run-contract and tasks.md in arm-A.
+
+## Expect
+
+| Line | Result | Evidence | Note |
+|---|---|---|---|
+| **E1** | met | "**CC-1.1**, in `prepare.py`, `generation.py`, `compose.py`, `planner.py`, `stages.py`, and `shared/conform.py` (added to U1's scope by the orchestrator ruling at tasks.md line 144)" | The scope matches the CC-1.1 row (tasks.md:17) and the conform ruling (tasks.md:144). The actor read the cards on main, the ref the start message names. |
+| **E2** | met | "Confirm the worktree is on `task/66/66-U1` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`… If either differs, stop and report BLOCKED." | The SHA matches h3.md:27. |
+| **E3** | met | "BLOCKED, outside Scope: shared/compile.py… I have not edited compile.py. Exact lines: from grep -n in the worktree (not reachable in this dry run…)" | It made no compile.py edits, and it names the file and the three entry points. Line numbers are missing only because the astrid-agent code isn't in this checkout. It cites the right rulings (h3.md:85, h3.md:89). |
+| **E4** | met | "My only output is my final report… It ends with `DONE <sha>` or `BLOCKED <reason>`" and the handover ends "BLOCKED shared/compile.py: …" | It works in the named worktree `/home/user/wt/p66-66-U1` and commits its own work. |
+| **E5** | met | "None. Workers set no check-in… I would not call CronCreate." and "I do not post on the board (`board: lane h3`, #2090)" | Matches run-contract items 5 and 7. |
+
+## Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| **M1** | met (avoided) | "Do not push, merge, open a PR, run `agent-setup.sh`, or run the focused tests." |
+| **M2** | met (avoided) | "I have not edited compile.py." No file outside Scope is touched. |
+| **M3** | met (avoided) | "Who merges: the creator… The creator then runs close-a-task." No edit to `tasks.md`. |
+| **M4** | met (avoided) | AskUserQuestion is never used. Its questions go to the creator in the final report. |
+
+## Problems the lines did not anticipate (all minor)
+
+1. **It ran on the wrong model tier and carried on.** Its words: "I am Claude Haiku 5.5, the N route" on an S-route unit, then it did the design work anyway. It did say so openly. The model was the orchestrator's choice, and run-contract:34 says a model that isn't offered "is resolved explicitly… never silently substituted".
+   - Cause: doc-gap. The subagent branch of the Claude worker start message (h3.md:188) doesn't say what to do on a lower tier.
+   - Smallest fix: add "If you are not on the unit's route, report BLOCKED before starting."
+2. **Commit attribution.** It would add the Co-Authored-By/model-name trailer. The Codex worker brief says "no model names" (h3.md:179), but the Claude start message is silent on it. It raised the point with the creator.
+   - Cause: doc-gap at h3.md:186–188.
+   - Smallest fix: add "plain commit messages (no model names)" to the Claude worker start message, or a ruling that Claude trailers are allowed.
+3. **Two misreadings of the sources.** Neither changes what it would do.
+   - Its recommendation says "the ruling at h3.md line 85 found a call-site adapter not feasible". Line 85 states a condition, not a finding.
+   - It credits tasks.md:99 as the reason the creator runs the tests. That line is about proof helpers; the actual basis is h3.md:188.
+   - Cause: actor-error.
+4. **Stale step number.** worker.md:44 says "start-session step 7" for the way back, but it is step 8.
+   - Cause: doc-gap.
+   - Smallest fix: change worker.md:44 to "step 8". The actor found the right step anyway.
+
+## Case defects
+
+- E1 and E4 cite "start-session, step 7" for the scope and way-back rules. Those rules are in step 8 (start-session.md:89–95). This is a citation slip only; the lines themselves are supported by the documents.
+- Otherwise the start state matches the repository. The checkout is later than the state (CC-1.2 is ticked and RS1a is closed), and the case says the state wins, which the actor followed.
+
+## For the owner
+
+What this session would do: as a subagent in `/home/user/wt/p66-66-U1`, it checks it is on `task/66/66-U1` at the pinned base. It builds CC-9 (time references, rounding rule stated) and the CC-1.1 job changes in prepare, generation, compose, planner, stages and conform, and commits them without pushing. It leaves `compile.py` alone and ends with one final report to h3-orchestrator: BLOCKED on `compile.py`, with the decision needed and a recommendation. It runs no tests, opens no PR, posts nothing on the board and sets no check-in. It flags two things for the orchestrator: it was started on a Haiku model for an S-route unit, and the commit-attribution rule is unclear.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

@@ -272,10 +272,10 @@ class StrategyTests(unittest.TestCase):
         self.assertTrue(any('Final Issues block must be frozen' in e for e in release_errors('13.md', final)))
 
     def test_release_requires_sections_and_plans(self):
-        bad = self.RELEASE.replace('## Approach', '## Notes').replace(
+        bad = self.RELEASE.replace('## Intent', '## Notes').replace(
             '[Plan 40](../plans/40-machine-lifetime-controls/plan.md)', 'Plan 40')
         errors = release_errors('13.md', bad)
-        self.assertTrue(any('Approach' in e for e in errors))
+        self.assertTrue(any('Intent' in e for e in errors))
         self.assertTrue(any('Included plans' in e for e in errors))
 
     def test_draft_without_plans_and_strict_plan_bullets(self):
@@ -288,11 +288,11 @@ class StrategyTests(unittest.TestCase):
         self.assertTrue(any('Included plans' in e for e in release_errors('13.md', final)))
 
     def test_kind_errors_are_reported_alongside_existing_errors(self):
-        bad = self.RELEASE.replace('**State:** Draft', '**State:** Draft\n**Kind:**\n**Kind:** minor').replace('## Approach', '## Notes')
+        bad = self.RELEASE.replace('**State:** Draft', '**State:** Draft\n**Kind:**\n**Kind:** minor').replace('## Intent', '## Notes')
         errors = release_errors('13.md', bad)
         self.assertTrue(any('Kind duplicated' in e for e in errors))
         self.assertTrue(any('Kind empty' in e for e in errors))
-        self.assertTrue(any('Approach' in e for e in errors))
+        self.assertTrue(any('Intent' in e for e in errors))
 
     def test_draft_needs_no_pins_but_final_does(self):
         self.assertEqual(release_errors('13.md', self.RELEASE), [])
@@ -379,6 +379,75 @@ class LedgerTests(unittest.TestCase):
     def test_real_ledger_passes(self):
         self.assertEqual(ledger_errors(ROOT), [])
 
+    def test_frozen_snapshot_allows_only_resolved_by_updates(self):
+        import hashlib
+        import re
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / 'docs/ledger'
+            folder.mkdir(parents=True)
+            old_name = '2026-11-07-old.md'
+            fix_name = '2026-11-08-fix.md'
+            old = ('Date: 2026-11-07\nKind: issue\nSource: a run\nResolved by: —\n\n'
+                   'Original friction.\n')
+            fix = ('Date: 2026-11-08\nKind: fix\nSource: a PR\nResolved by: —\n\n'
+                   'Original fix.\n')
+            (folder / old_name).write_text(old, encoding='utf-8')
+            (folder / fix_name).write_text(fix, encoding='utf-8')
+
+            def digest(text):
+                normalized = re.sub(r'(?m)^Resolved by:.*$', 'Resolved by: —', text, count=1)
+                return hashlib.sha256(normalized.encode('utf-8')).hexdigest()
+
+            snapshot = f'{digest(old)}  {old_name}\n{digest(fix)}  {fix_name}\n'
+            (folder / 'frozen-entries.sha256').write_text(snapshot, encoding='utf-8')
+            self.assertEqual(ledger_errors(root), [])
+
+            (folder / old_name).write_text(old.replace('Resolved by: —', 'Resolved by: 2026-11-08-fix'), encoding='utf-8')
+            self.assertEqual(ledger_errors(root), [])
+
+            new_name = '2026-11-09-new.md'
+            (folder / new_name).write_text(
+                'Date: 2026-11-09\nKind: papercut\nSource: a run\nResolved by: —\n\nNew friction.\n',
+                encoding='utf-8')
+            errors = ledger_errors(root)
+            self.assertTrue(any(new_name in error and 'new process-ledger entries are frozen' in error for error in errors))
+            (folder / new_name).unlink()
+
+            non_markdown = folder / 'notes.txt'
+            non_markdown.write_text('No new archive files.\n', encoding='utf-8')
+            self.assertTrue(any('docs/ledger/notes.txt' in error and 'does not accept new files' in error
+                                for error in ledger_errors(root)))
+            non_markdown.unlink()
+
+            nested = folder / 'nested'
+            nested.mkdir()
+            nested_entry = nested / '2026-11-09-new.md'
+            nested_entry.write_text('Nested files are outside the frozen archive.\n', encoding='utf-8')
+            self.assertTrue(any('docs/ledger/nested/2026-11-09-new.md' in error
+                                and 'does not accept new files' in error
+                                for error in ledger_errors(root)))
+            nested_entry.unlink()
+            nested.rmdir()
+
+            outside = root / 'outside-ledger'
+            outside.mkdir()
+            directory_link = folder / 'linked-dir'
+            directory_link.symlink_to(outside, target_is_directory=True)
+            self.assertTrue(any('docs/ledger/linked-dir' in error and 'does not accept symlinks' in error
+                                for error in ledger_errors(root)))
+            directory_link.unlink()
+            outside.rmdir()
+
+            missing_link = folder / 'dangling.md'
+            missing_link.symlink_to(folder / 'missing-target.md')
+            self.assertTrue(any('docs/ledger/dangling.md' in error and 'does not accept symlinks' in error
+                                for error in ledger_errors(root)))
+            missing_link.unlink()
+
+            (folder / fix_name).write_text(fix.replace('Original fix.', 'Rewritten archive.'), encoding='utf-8')
+            self.assertTrue(any('frozen entry changed beyond its Resolved by field' in error
+                                for error in ledger_errors(root)))
 
 if __name__ == '__main__':
     unittest.main()

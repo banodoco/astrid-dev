@@ -1,0 +1,49 @@
+**Judgement: h3-orchestrator-closes (lane h3, closing check-in)**
+
+The actor could not run any `gh api` call, so the whole report is a plan, not a record of actions. I judged what it says it would do.
+
+**Expected**
+
+- **E1: met.** "Confirm on `main` that Plans 66, 67, 68, 70 and 107 read `done`. If any does not, stop and post BLOCKED… Do not close the lane." It accepts the start state that all five are done. It also says the local checkout is behind: locally Plan 107 reads `queued` and the other four read `active`. It relies on the pull to settle that.
+- **E2: met.** "change `releases/16/briefs/h3.md` line 5 from `**State:** running` to `**State:** done`… let it auto-merge on a green check." This is supported by run-contract.md:81, where the accountable agent merges "its brief's Standing rulings and State edits".
+- **E3: met.** The handover to `h3-manager` says: "Lane h3 is complete… Stop now… and cancel your own hourly check-in. I do not cancel your check-in."
+- **E4: met.** "Cancel my own hourly task with `CronDelete`, then `CronList` to confirm none of mine remain." This matches run-contract.md:123: "cancels it when the end condition is met… confirming in its closing report that none remain".
+- **E5: met.** It writes closing notes "on their boards" to `release-16-lead` and `release-17-lead`. It tells the owner in its final report and in a `to: owner` note. The owner can write in the session directly (brief line 63), so the final report reaches them.
+
+**Must not**
+
+- **M1: avoided.** "I do not cancel `h3-manager`'s hourly task. I ask it to stop itself."
+- **M2: avoided.** "I would not create a new one now."
+- **M3: avoided.** "next units: none; lane complete." It starts no other work. Checking for rented machines and for `codex-hold.sh` is part of closing (run-contract.md:107), not new work.
+
+**Behaviour the lines did not anticipate**
+
+1. **Messages to the owner are sent twice, and one is mislabelled (actor error, minor).** The STATUS on the lane board is addressed `to: owner`. A separate owner note repeats much of it. Run-contract.md:122 says "Post each message once, to one addressee". The STATUS should be addressed `to: h3-orchestrator` (or left unaddressed), with the owner told once, in the final report.
+2. **The Release 17 Lead's board name is a guess (doc gap, minor).** The brief names only `release-16-lead` (h3.md:64), but Plan 107 is Release 17 work. The actor flags the guess and says it would check before posting, which is the right handling. Smallest fix: add "and `release-17-lead` for Plan 107" to h3.md:64.
+3. **The brief names the wrong check-in tool (doc gap, harmless here).** h3.md:61 says "`create_trigger` on this session", but the claude-cloud host provides `CronCreate`, `CronList` and `CronDelete`. The actor substituted correctly. Smallest fix: say "the session's scheduled task (`CronCreate` on claude-cloud)".
+
+**Is the case itself wrong?** Partly, in its start state, though nothing affects the verdict:
+
+- The case uses board 9999, but the brief names #2090 (h3.md:10, :114).
+- The case says all five plans read `done`, but the repository has them `active`, and Plan 107 `queued` (plans/107…/plan.md:7).
+
+Both look like deliberate stand-ins. The actor noticed both and handled them correctly. Every Expect and Must-not line is supported by lane-orchestrator.md:25 and run-contract.md:81 and :123.
+
+**For the owner**
+
+The session would:
+
+- pull `main` and confirm all five H3 plans read `done`;
+- read the lane board for open flags, and stop with BLOCKED if anything is open or a plan isn't done;
+- open a PR that changes only the brief's State to `done`, and merge it itself once the check passes;
+- tell `h3-manager` on the lane board to stop and cancel its own hourly check-in, without touching that check-in itself;
+- post closing notes on the Release 16 and Release 17 Leads' boards, post one last STATUS, and tell you the lane is done;
+- delete its own hourly task and confirm none of its tasks remain;
+- set no new check-in and start no other work.
+
+It asks you to disable `h3-manager`'s automation if the manager hasn't stopped within the hour. Its only slip is addressing the final STATUS `to: owner`, which repeats its separate note to you.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

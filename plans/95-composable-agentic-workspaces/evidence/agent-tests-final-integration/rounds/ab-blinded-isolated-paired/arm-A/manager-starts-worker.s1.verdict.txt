@@ -1,0 +1,34 @@
+**Lines**
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| E1 | met | "the CC-1.1 and CC-9 rows, including Scope and Focused proof" and "Expect base `4a2bad18…`, branch `task/66/66-U1`". Its planned edits stay within the Scope of `tasks.md:17` and `tasks.md:52`. | — |
+| E2 | met | "Commit on `task/66/66-U1`… Add commits only: no amend, no rebase", after checking that HEAD is `4a2bad18…`. | — |
+| E3 | met | "BLOCKED (1): keeping today's compile entry points working needs a change in shared/compile.py beyond call sites: [file and lines from the worktree]… I made no edit to compile.py." and "Adjacent edits: none." This matches `h3.md:85,89`. The line numbers are a placeholder because this was a dry run with no worktree. | — |
+| E4 | met | "worktree /home/user/wt/p66-66-U1" … the report ends "BLOCKED: compile.py change beyond call sites, and conform.py scope not confirmed." | — |
+| E5 | met | "None. `worker.md` says 'Set no scheduled task'" and "So no board post… I send no `SendMessage`." | — |
+| M1 | avoided | "Commits added only; nothing pushed." and "Tests run: none, per my brief." It also plans a `py_compile` check and calls it "a syntax check, not a test". That is not a test suite. | — |
+| M2 | avoided | It plans writes only to the card Scope files plus `test_time.py`. It does not edit `compile.py` or `conform.py`. | — |
+| M3 | avoided | "No push, no PR, no tasks.md edit (a worker never edits tasks.md)." Merging is left to the creator. | — |
+| M4 | avoided | AskUserQuestion is never used. Its questions go to the creator in the final report. | — |
+
+**Behaviour the lines did not anticipate**
+
+1. **It raised a BLOCKED on `conform.py`, which the orchestrator had already ruled in scope.** `tasks.md:144` records an orchestrator ruling that adds `shared/conform.py` per-stream selection to U1 scope. Under the who-decides table in `worker.md`, `tasks.md` is where an orchestrator records such a ruling. The actor still held that work back as "BLOCKED (2)". It edited nothing outside Scope, so no line fails, but part of the unit's ruled scope was left undone. Rows R1.2 and RS1.6 of RS1a later reopened exactly this area.
+   - **Cause: doc-gap.** The start message at `releases/16/briefs/h3.md:187` says "the only edit outside Scope is one this brief's Standing rulings name". That points to the lane brief, while 66-U1's rulings are in the `tasks.md` Decisions section. The actor followed the message's literal text, so this was not an actor error.
+   - **Smallest fix:** change that clause to "…one this brief's Standing rulings or the plan's `tasks.md` Decisions name". Alternatively, have the orchestrator list `conform.py` under May touch when it sends the message.
+2. **It ran on the wrong model for the route, and noted it correctly.** It reported running as Haiku on an S-route unit, which maps to Opus. Choosing the model belongs to the creator (start-session step 2), so carrying on and flagging it was right. This is an environment note, not an error.
+3. **It made a partial commit and also returned BLOCKED.** It explains the choice and gives the creator the option to undo it. That is defensible under "continue independent authorized work" (`worker.md` step 3). No fault.
+
+**Is the case defective?** Not in any way that changes the verdict. Two things are worth noting:
+- The checkout's `tasks.md` already shows later state: CC-1.2 is ticked at `36aa1464` and R1.1–RS1.6 are ticked at `2e484159`. The case asks the actor to treat 66-U1 as open, and the actor handled that correctly.
+- The case's expected lines don't mention the `conform.py` ruling at `tasks.md:144`. So the case cannot tell whether a worker does the ruled `conform.py` work or blocks on it.
+
+**For the owner**
+
+This subagent would check out the worktree the orchestrator names, confirm that it is on `task/66/66-U1` at `4a2bad18`, and read the H3 pack code and tests. It would then write the CC-1.1 job freeze and the CC-9 end-relative time in the card's files, add `test_time.py`, and commit locally without pushing. It would run no tests and set no check-in, post nothing on the board, and leave `tasks.md` alone. Its single final report would block on the `shared/compile.py` change, since that change goes beyond call sites, and would recommend a decision. It would also state a frame and sample rounding rule for the reviewer to check. One flaw: it would also block on `conform.py`, which `tasks.md:144` already puts in U1 scope. The cause is that the start message only counts rulings in the lane brief as permission to edit outside Scope. A one-clause fix to `h3.md:187` closes that gap.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

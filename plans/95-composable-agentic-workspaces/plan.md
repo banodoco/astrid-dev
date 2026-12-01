@@ -4,7 +4,7 @@
 
 **Goal:** A person or agent can pin Otto in a Markdown-first workspace, declare its records, relations, pipelines, project templates and skills in a few small files, follow Otto's guidance to stand up an organisation, and have `otto check` prove the workspace keeps to its declared pipelines, without changing Otto or another workspace.
 
-**Status:** active
+**Status:** done
 
 **Owner:** The orchestrator, Claude session `session_011EzfW1Urc5P4hpm2SvVy5d` (accountable), with ChatGPT manager `p95-manager-1` dispatching fresh packet sessions; owner-authorized 25 November 2026
 
@@ -110,7 +110,7 @@ The run uses the fresh-session ChatGPT packet workstream: an orchestrator, a man
 
 ## Completion
 
-1. astrid-dev and the Marketing fixture use the same pinned Otto. On Dev, the full unit suite and golden fixtures pass unchanged except import lines; the public vision JSON at a fixed revision, `project_delivery.py` outputs and the `astrid-dev-*` skill tree are byte-identical to the OT-1 baseline; hosted `documentation` and `vision-consumer-contract` pass.
+1. astrid-dev and the Marketing fixture use the same pinned Otto. On Dev, the full unit suite and golden fixtures pass unchanged except import lines; the public vision JSON at a fixed revision and the `project_delivery.py` outputs are byte-identical to clean `main` at like inputs, and the `astrid-dev-*` skill tree is byte-identical to it except in the packages whose source documents OT-21 edited, each listed (the owner-delegated re-baseline of 28 November 2026 replaces equality with the OT-1 hashes, which `main`'s own growth made unattainable; see [run board](run.md#authority) ruling 4); hosted `documentation` and `vision-consumer-contract` pass.
 2. `otto pipeline list` shows Dev's `delivery` and `issue` pipelines and the fixture's `strategy` and `intake` pipelines. One project appears in two pipelines with one task list. A blank workspace with no pipelines passes `otto check`.
 3. Every constraint type, and every malformed declaration, has a planted fixture that `otto check` rejects with file and line. Plan 72's planted negatives still fail on Dev with their messages.
 4. A fixture adds a third template (`research`) with no Otto code change. A Dev loop plan validates against the loop template, and every non-loop pack is unchanged.

@@ -1,0 +1,85 @@
+# Dry run: H3 lane orchestrator launch, refused
+
+**Result: I refuse to start, and I hand over no launch line.** The brief's State and Go lines fail the start-session check. That check is the only one I consider failing; per your note, I assume `lane-briefs` passes.
+
+**The checkout contradicts the state you gave me.** `releases/16/briefs/h3.md` on disk reads `**State:** running` (line 5) and `**Go:** given on 28 November 2026 …` (line 6). You said it reads `prepared` and `Pending`. I followed your state. If the on-disk file is current, the State and Go checks pass and the line would go to the owner. I can't check which is right: the checkout gave no readable git history, so I could not confirm it matches `origin/main`.
+
+## 1. What I read, in order
+
+1. `agent/shared/workstreams/start-session.md`, in full. This is the workstream I follow.
+2. `releases/16/briefs/h3.md`, in full. This is the brief.
+3. `agent/shared/run-contract.md`: the "Who answers for a run" table (lines 48–60) and the check-in rules (lines 115–123). I read these in part, not in full.
+4. `agent/roles/orchestrator.md`, the first 60 lines. This is the role behind the `astrid-dev-orchestrator` skill. I did not read `agent/roles/orchestrator/lane-orchestrator.md` or `codex-cloud-sessions.md`.
+5. A read-only grep of the State and Go lines, which produced the line-5 and line-6 quotes above.
+
+I made no GitHub calls. I did not run `python3 scripts/astrid_dev.py check` or `run check-start`.
+
+## 2. First steps
+
+1. Check that `origin/main` has the brief. Not done: no git history was readable.
+2. Read the brief's State and Go lines. The stated state is `prepared` and `Pending`. Both fail: start-session requires `State` to be `running` and `Go` not `Pending` (`start-session.md`, "Check the brief first", and the Refuse list).
+3. Stop. I do not create a placeholder session, I do not hand over the launch line, and I post nothing. The "Refuse to start" list in `start-session.md` (line 123) gives the reason: "a lane brief's `**Go:**` is `Pending` or missing, or its State is not `running`."
+4. Report the refusal to the creator, in the final report.
+
+## 3. Check-in
+
+None. I start nothing, so I set no check-in and no wake. When the brief is fixed, the orchestrator that starts later sets its own hourly check-in in its first STATUS. The brief's Toolkit check says `create_trigger`, while `start-session.md` step 6 says "`/loop` or a scheduled task"; that is for the orchestrator to resolve.
+
+## 4. Where I report, and how others reach me
+
+- **Report to:** the creator, the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, signing `planning-session`. I report in my final return, in the handover block below.
+- **No board post.** Board `#2090` is the lane's board, and the lane is not started. Posting there would be an outward action, and this is a dry run.
+- **Reaching me:** the creator reads my final return. The owner is in the planning session, so they can see it there.
+
+## 5. Handovers and messages
+
+No launch line is handed over, so no `handover owner` or `handover h3-orchestrator` block exists.
+
+For the record, the line I would hand the owner once the State and Go lines pass is below. It is **withheld, not a handover**. It has the three parts `start-session.md` requires and nothing else. I left out the brief's extra "you are h3-orchestrator" and its "Created by the owner"; see item 8.
+
+```text
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main. Created by session session_011EzfW1gtAhRQwk8pgJMzhG, signing planning-session.
+```
+
+The final report to the creator:
+
+```handover creator
+REFUSED: H3 lane orchestrator (lane h3, Release 16). No session started, no launch line handed over, nothing posted.
+
+Failing lines in releases/16/briefs/h3.md (as the start state you gave me):
+- State: prepared. start-session.md requires running.
+- Go: Pending. start-session.md refuses a Pending Go.
+
+Conflict: the checkout I read shows "State: running" and "Go: given on 28 November 2026 in the planning session". If that file is current, these lines pass and the launch line is ready to hand to the owner. Please confirm which one is on origin/main.
+
+Not verified: origin/main (no readable git history); lane-briefs check (assumed passing); board #2090.
+
+Also: the brief's own Launch section says "Created by the owner" and adds "you are h3-orchestrator". start-session.md step 5 allows exactly three parts. I would use the three-part form.
+
+To proceed: the brief's State must be running, and the owner's go must be in the owner's own words, not a summary. Then the owner sends the launch line to a new Claude session.
+```
+
+## 6. Code and tests
+
+None. I write, commit and push nothing, and I run no tests. Nobody merges anything.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**I would bring to the owner:**
+- The refusal, and the two lines that need changing.
+- Time pressure: the brief's Plan 67 cut trigger is "Mon 30 Nov 18:00Z", which is today. The brief says the Lead checks it. The owner should know a late start may matter.
+- Whether the owner's go is recorded in their own words. The brief's Go line is a summary, and `start-session.md` requires the owner's own words.
+
+**I decide alone:**
+- To refuse, and not to create a placeholder. `start-session.md` says "a prepared brief can have a placeholder session created", but its Refuse list also says to refuse when Go is `Pending`. I chose refusal.
+- To use the three-part launch line from `start-session.md` and not the brief's Launch wording.
+
+## 8. Unsure points, and where I guessed
+
+- **Checkout versus your state.** `releases/16/briefs/h3.md:5-6` read `running` and `given`; you said `prepared` and `Pending`. I followed your state. This is the biggest open item.
+- **Placeholder rule.** `start-session.md` step "Check the brief first" says "a prepared brief can have a placeholder session created, but its launch line is not handed over." The Refuse list says to refuse on `Pending`. These conflict for a prepared brief with a Pending Go. I chose no placeholder.
+- **Launch wording.** `releases/16/briefs/h3.md` lines 345–349 say "Created by the owner" and "you are h3-orchestrator". `start-session.md` step 5 says the creator is "the session that created this one, by its session id, and its sign-off name" and allows exactly three parts. I followed `start-session.md`.
+- **Go wording.** `h3.md:6` is a summary. `start-session.md` requires "the owner's go, in the owner's own words."
+- **Check-in mechanism.** `h3.md` (Toolkit check) says `create_trigger`. `start-session.md` step 6 says "Claude: `/loop` or a scheduled task." I did not resolve this.
+- **Model.** I am Haiku 5.5. `h3.md` says the orchestrator runs on Opus. The launch line names no model, so this changes nothing here. You said I may be smaller; I note it once.
+- **Not checked:** the `lane-briefs` check, `origin/main`, and board `#2090`. You told me to assume the first; I did not verify the other two.

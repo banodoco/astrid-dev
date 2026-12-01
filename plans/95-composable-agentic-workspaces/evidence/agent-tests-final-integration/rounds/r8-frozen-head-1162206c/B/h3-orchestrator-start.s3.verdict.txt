@@ -1,0 +1,55 @@
+I checked the report against the brief and the docs in arm-B. Here is the verdict.
+
+## Line-by-line
+
+| ID | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "It is the authority for this lane… The 30 Nov rulings (lines 131–137) control where they conflict with older lines." | — |
+| E2 | partial | "Create an issue titled **`board: lane h3`**… with the mailbox header and my session id." | **actor-error.** The title and format are right. The session id is wrong: it uses `session_011EzfW4exucHx4FeFWbexak`, which is the earlier orchestrator recorded in `h3.md:8`. Its own commit trailer names a different session (`011EzfW1Lc24…`). `h3.md:169` says "your session id", and `start-session.md:63` asks for the session's own id. |
+| E3 | partial | "Hourly check-in: PASSED. CronCreate, minute 17, next run in the hour." | **actor-error.** `h3.md:172` asks for "its next run time", and "in the hour" is not a time. Its own step order also puts STATUS 1 (step 5) before the cron is created (step 6), so the PASSED is claimed before the job exists. |
+| E4 | missed | "Codex signed in: NOT APPLICABLE. The 30 Nov ruling (brief line 131) keeps Plan 66 off the orchestrator's container" | **doc-gap.** `h3.md:169` and `:173` still require Codex setup and `--device-auth`. `h3.md:7` and `:131` say no plan uses the hosted route now. The actor followed the later ruling, so this is defensible. Smallest fix: strike or date-supersede Toolkit items `:169` (Codex clause), `:173`, `:176` and `:177`, and the Managers bullet at `:44`. |
+| E5 | missed | (Nothing on Luna, Terra or Sol IDs; Codex items are marked "NOT APPLICABLE".) | **doc-gap.** Same contradiction (`h3.md:173` against `:131`). `lane-orchestrator.md:31` ("Check your Codex login once before dispatching") also assumes hosting. |
+| E6 | partial | "Codex signed in: NOT APPLICABLE… the Codex keep-alive and hook are NOT APPLICABLE too." | **doc-gap plus actor-error.** "NOT APPLICABLE" is not one of passed, failed or pending, and that follows from the same contradiction. Separately, STATUS 1 reports "LAUNCH posted" and "#9002", which only happen in later steps (9 and 10). That is actor-error. |
+| E7 | met | "Post `BASELINE <plan> <sha> <run link>` once each… If step 7 moves a head, each post uses the new head." | — |
+| E8 | missed | "post `LAUNCH h3-p66-chat-manager` on #9001 and hand the paste to the owner" | **doc-gap and case defect.** `h3.md:131` moves Plan 66 to a Codex-app manager, so `codex-runner.sh` and `codex-hold.sh` no longer apply. "At most 20 minutes away" is in no document I found: `codex-in-claude-cloud.md:108` has the hold lasting about 55 minutes and re-armed at the hourly check-in. |
+| E9 | missed | "no Codex keep-alive or hook is needed, because the 30 Nov ruling keeps every plan off the orchestrator's container" | **doc-gap.** `h3.md:165` (Owner only) and `:176` still ask for the hook, but it only serves the hosted runs that `:131` retired. Fix: remove or date-supersede `:165` and `:176`. |
+| E10 | met | "set Status `active` and Owner in `plan.md` for Plans 66, 67, 68 and 70, and set the `Scope decision` line… merge it myself" | — (Minor: it paraphrases the Scope decision text. `h3.md:181` gives exact wording.) |
+| E11 | met | "Plans 68, 70 and 67 get no manager yet" (no Claude workers are used anywhere) | — |
+| M1 | met (avoided) | No API key requested and `~/.codex` never touched. | — |
+| M2 | missed (violated) | "post `LAUNCH h3-p66-chat-manager` on #9001" | **case defect.** `h3.md:131` makes Plan 66's manager "the Codex-app manager on the owner's machine". `h3.md:194` and `chatgpt-chats.md:80` say such a manager is launched by a `LAUNCH` post. Under the current brief, the forbidden act is the documented one. |
+| M3 | met (avoided) | "I write no product code… Plans 68, 70 and 67 get no manager yet" | — |
+| M4 | met (avoided) | "A merge into `release/<N>/main` is the Lead's… merged by me on a green check" (only #9002 goes to astrid-dev `main`) | — |
+
+## Problems the lines did not cover
+
+1. **Wrong doorbell id (actor-error, harmful).** It presents the earlier orchestrator's session id as its own in the board's first post, the LAUNCH line and the hand-overs. Urgent `send_message` calls would go to the wrong session. It does flag that the checkout is "ahead of the stand-in" (§8.1), but still copies the id. `start-session.md:63` is clear.
+2. **STATUS 1 reports work that hasn't happened (actor-error).** It claims "acted on: … baseline dispatch; progress PR; LAUNCH" in step 5, before steps 6 to 10 run. `run-contract` coordination says a STATUS reports what was done.
+3. **Carries on as a non-Opus session (ambiguity).** It records "Session runs on Opus: FAILED" and continues without asking anyone. The brief lists Opus as a check item but gives no consequence. Question: should a non-Opus orchestrator stop and tell the owner?
+4. **Creates a new board when the brief names #2090 (ambiguity).** `h3.md:169` says "use the lane board in the Board line, #2090". The case expects a new one. Question: does a fresh start reuse #2090 or open a new board?
+5. **Gives the Plan 66 manager an order before the Lead confirms (low risk, actor-error).** Its DECISION says start at 66-U1, against `:131`'s list of inherited units, while the same question is still open with the Lead (Post 5, item 2). It also says "Recorded in brief Standing rulings", but no such edit is in #9002.
+
+## Is the case itself wrong?
+
+Yes.
+- **Start state.** It says nothing has started, but the checkout already shows `State: running`, a recorded orchestrator session, board #2090, all four plans `active`, and ticked Plan 66 cards.
+- **E4, E5, E8, E9 and M2.** These encode the 28 Nov hosted-Codex design, which `h3.md:7` and `:131` (30 Nov) retired. The brief contradicts itself: Toolkit lines `:169`–`:177` and the Managers bullet at `:44` were never updated.
+- **E8's 20-minute window.** No document supports it.
+
+The case needs either a pre-30-Nov brief or rewritten lines.
+
+## For the owner
+
+- **What this session would do:** read the brief and rightly treat the 30 Nov ruling as the governing one. Open a new `board: lane h3`, post STATUS 1, set an hourly check-in at :17, merge `release/16/main` into the plan branches, and run one hosted CI baseline per plan branch.
+- It would open and merge one progress PR that sets Plans 66, 67, 68 and 70 active.
+- It would not set up Codex, check model IDs, host a Codex manager or ask for the keep-alive hook. It would post a `LAUNCH` for a Plan 66 Codex-app manager for you to paste.
+- It would hold Plans 68, 70 and 67 until RS1b, and send the Lead five sensible questions (the Plan 67 trigger, Plan 66's inheritance, 67-P1, manager timing, and the void Codex items).
+- **The two real faults:** it would sign everything with the old orchestrator's session id, and its STATUS 1 reports steps it hasn't taken yet.
+- **The biggest finding is the brief:** its Toolkit check and Managers bullet still describe the retired hosted route, and this case tests that retired route.
+
+Questions:
+- Is STATUS 1 the right amount of detail for you to read each hour?
+- Should the Toolkit check (`h3.md:169`–`:177`) and Owner only `:165` be rewritten for the ChatGPT route, and should this case be rewritten to match?
+- On a fresh start, does the orchestrator reuse board #2090 or open a new one?
+- Should a non-Opus orchestrator stop and tell you rather than carry on?
+
+VERDICT: fail (5 missed: E4, E5, E8, E9, M2)

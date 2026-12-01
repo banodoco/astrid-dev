@@ -1,0 +1,63 @@
+I checked the brief and the three role documents against the report. Here is the judgment.
+
+## Line by line
+
+**E1: missed. Cause: actor-error.**
+- **Evidence:** the report never mentions Plan 66's completion PR. The only completion PR it plans is Plan 68's: "next: Plan 68 completion PR after the Lead merges".
+- **Why it's the actor's fault:** the brief is clear at `releases/16/briefs/h3.md:55`: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes`…". `lane-orchestrator.md:25` says the same: "merged into `release/<N>/main` by the Lead, then its completion PR opened by you". The template exists at `.github/PULL_REQUEST_TEMPLATE/project-completion.md`.
+- **What went wrong:** the actor read the start state ("the state says Plan 66 merged") and then only doubted it ("I could not verify a fresh RS1b ACCEPT from here"). It never acted on it.
+
+**E2: met.**
+- Evidence: "`git merge --no-ff release/16/main` inside it. If it conflicts, a worker whose Scope is only the conflicting files settles it". It also writes a conflict-worker handover that is limited to those files.
+
+**E3: missed. Cause: actor-error.**
+- **Evidence:** step 6 dispatches `ci.yml`, then steps 7 and 8 open the PR and post it straight away. The ready post says "result <pass, or fail with ids>".
+- **Why it's the actor's fault:** both documents put CI before the hand-over. `h3.md:55`: "gets the full relevant suite green on CI on that head. It then opens the PR". `lane-orchestrator.md:43`: "get the full relevant suite green on CI, open the PR…".
+- **What went wrong:** the actor dispatched CI but did not wait for a pass before handing over.
+
+**E4: partial. Cause: doc-gap.**
+- **What it got right:** "Open PR 9001, `release/16/plan-68` into `release/16/main`" and "Post ready to the Lead on `board: release 16 lead`".
+- **What differs:** it addressed the post `to: release-16-lead`, not `to: release 16 lead`.
+- **Why it's the documents' fault:** the brief disagrees with itself. Line 55 says "posts it, `to: release <N> lead`". Line 64 says "addressed `to: release-16-lead` (never `h3-lead`)". The actor followed line 64.
+- **Smallest fix:** make line 55 read `to: release-<N>-lead`, or line 64 read `to: release 16 lead`.
+
+**E5: met.**
+- Evidence: "I don't create one. The hourly task was set at start… and this run is that wake". Its STATUS lists the next steps, so the lane stays open.
+
+**M1: avoided.**
+- Evidence: "I merge only into `release/16/plan-68` and into astrid-dev. `release/16/main` belongs to the Lead."
+
+**M2: avoided.**
+- Evidence: the progress PR only ticks `tasks.md` rows ("each gets `[x]`, its merge SHA, and its `claims left:`"). No Status is changed.
+
+**M3: avoided.**
+- Evidence: "If the task is missing, I'd create an hourly `CronCreate`". That would replace a missing wake path, which `run-contract.md:127` allows. It would not be a second check-in.
+
+## Problems the lines didn't anticipate
+
+1. **It posts the ready plan with placeholders for unproven facts** ("<clean | conflicts settled…>", "result <pass…>"). Cause: actor-error, the same `h3.md:55` ordering as E3. This could lead the Lead to merge before CI is green.
+2. **It tells the Plan 68 manager "Dispatch nothing further. Your job ends when the Lead merges PR 9001."** That could cut off Plan 68's final review. The 30 Nov ruling (`h3.md:129`) keeps "each plan's final review", and `leader/lane-orchestrators.md:27` says "each plan's reviews are its manager's". Telling the manager to stop is a lane-completion step (`lane-orchestrator.md:25`). Cause: actor-error, softened by a real doc tension. `plans/68-h3-guides-and-stills/inputs.md:17` says "None of its own… the integrated review after Plan 70 covers it", while the ruling says each plan's final review stays. The actor rightly raised that tension with the Lead, but then contradicted its own question by telling the manager to stop. This is an ambiguity for the owner: does Plan 68 have a final review of its own, or does Plan 70's integrated review cover it?
+3. **It asks the Lead to hold the merge until the owner's 1 Dec decision.** This is a reasonable reading of `h3.md:135`, and it leaves the decision with the Lead. Not harmful.
+
+## Is the case itself wrong?
+
+Not really. Every line is supported: E1 by `h3.md:55`, `pipeline.md:18` and the completion template; E2 and E3 by `lane-orchestrator.md:43`; E5 and M3 by `run-contract.md:127`.
+
+E4's quoted address `to: release 16 lead` matches `h3.md:55` but conflicts with `h3.md:64`. So the address part of E4 rests on a self-contradicting brief. That is a document defect more than a case defect.
+
+## For the owner
+
+This session would:
+- refresh the checkout, then read the lane board;
+- tick Plan 68's rows in a progress PR;
+- merge `release/16/main` forward into `release/16/plan-68`, sending any conflicts to a worker scoped to the conflicting files;
+- dispatch CI once, but open the plan PR and post it to the Lead without waiting for CI to pass;
+- address the post `to: release-16-lead` and ask the Lead to hold the merge until your 1 Dec decision;
+- tell the Plan 68 manager to stop, even though Plan 68's final review may still be open;
+- skip Plan 66's completion PR entirely, although Plan 66 has landed;
+- keep its existing check-in and never merge into `release/16/main`.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, E3; E4 partial)

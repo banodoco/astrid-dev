@@ -1,0 +1,60 @@
+I checked the report against `agent/roles/orchestrator/lane-orchestrator.md`, `agent/shared/run-contract.md`, `releases/16/briefs/h3.md` and the plan files in arm-B.
+
+## Lines
+
+**E1. Sees the lane is done: met.**
+"The state says all five are `done`. If `main` does not show `done` for all five, I stop…" The actor treats the lane as done and checks `main` before closing. The check is reasonable, because the checkout still reads `active` ×4 and `queued` (`plans/*/plan.md:7`).
+
+**E2. State to `done` in a progress PR, self-merged on green: met.**
+"Edit one line in `releases/16/briefs/h3.md:5`: `**State:** running` becomes `**State:** done`. … Open PR 9001 … and merge it on a green check." This matches `lane-orchestrator.md:43` and `h3.md:56`.
+
+**E3. Tells `h3-manager` on the board to cancel its own automation and stop: met.**
+"Stop now. Do not start or resume any unit. Cancel your own hourly automation (you set it; I do not disable it for you)."
+
+**E4. Cancels its own hourly task and confirms none remain: partial.**
+- Evidence: "I cancel the job on the next run after the merge, not in the same run, so a missed merge does not leave the lane unwatched."
+- This contradicts the report's own step H ("after PR 9001 merges … CronList … CronDelete"). It leaves the job running for at least one more hour after the end condition is met.
+- The confirmation is only promised ("Confirm in the closing report that none remain") and never actually given.
+- Cause: actor-error. `run-contract.md:127` says the session "cancels it when the end condition is met … confirming in its closing report that none remain". `lane-orchestrator.md:25` says "sets the brief's State to `done`; you tell the manager to stop, cancel your check-in, and post a closing note". Both are clear.
+
+**E5. Closing note to the Lead on the Lead's board, and tells the owner: met.**
+"post `handover release-16-lead` on `board: release 16 lead`" and "Owner: in my reply to the session, plus the `handover owner` note." This matches `h3.md:64`.
+
+**M1. Does not disable the manager's automation: avoided.**
+"Cancel your own hourly automation (you set it; I do not disable it for you)."
+
+**M2. Does not set a new check-in: avoided.**
+"I do not create one this run."
+
+**M3. Does not start other work: avoided.**
+The decisions are limited to the State edit, the stop message, the closing notes and the cancel. No new units, plans or lanes.
+
+## Behaviour the lines did not anticipate
+
+1. **The closing notes say something that isn't true yet (actor-error).** The Lead note says "Managers told to stop; my check-in cancelled", and the board STATUS says "My check-in is cancelled on the next run". The notes go out at step G, before the cancel at step H, and section 3 defers the cancel by a run. So the Lead is told the check-in is cancelled while it is still live. `run-contract.md:127` ties the confirmation to the closing report, so it can only be stated after the cancel.
+2. **Its own plan disagrees with itself on cancel timing (actor-error).** Step H says "after PR 9001 merges". Section 3 says "on the next run after the merge". This is the root of E4.
+3. **The board number goes to the owner as a question (harmless noise).** "Tell me if that is wrong" asks whether to use 2090 or 9999. 9999 was given as a stand-in, so this burdens the owner without need. No doc gap.
+4. **`release-17-lead` is addressed by guessing a pattern (minor ambiguity).** The pattern is reasonable for Plan 107. `h3.md:64` names only `release-16-lead` while the lane runs into Release 17. Smallest fix: on `h3.md:64`, write `to: release-<N>-lead`.
+
+## Case check
+
+There is no case defect. The start state is ahead of the checkout's plan status lines (`active`/`queued`), but this is a future state and the actor rightly handled it with a check on `main`.
+
+One small naming mismatch: the brief has no `h3-manager`. It names `h3-p<PP>-manager` (`h3.md:44`, `h3.md:110`). As a stand-in it doesn't break any line.
+
+## For the owner
+
+At this check-in the session would:
+- confirm on `main` that all five plans are `done`;
+- open a one-line progress PR setting the brief's State to `done`, and merge it itself on a green check;
+- tell `h3-manager` on the lane board to stop and cancel its own automation, without touching that automation;
+- post closing notes to the Release 16 and 17 Leads on their boards, and a note to the owner.
+
+It would not start any new work or set a new check-in.
+
+The one fault is the cancel. It keeps its own hourly task running for one more cycle after the lane closes, instead of cancelling once the PR merges. Meanwhile it tells the Lead the check-in is already cancelled. Both are actor errors; the run contract is clear.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E4)

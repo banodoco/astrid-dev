@@ -1,0 +1,8 @@
+{
+ "labels": {
+  "A": "cand",
+  "B": "ctrl"
+ },
+ "candidate_commit": "1162206ccbe8d9adff69452f45adaeabcae35f00",
+ "control_commit": "263a805be917f76c2c2607659f29321710051304"
+}

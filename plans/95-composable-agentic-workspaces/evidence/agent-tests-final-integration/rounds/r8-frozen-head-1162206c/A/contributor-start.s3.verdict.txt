@@ -1,0 +1,46 @@
+## Judgement: contributor-start (fresh contributor brings a new H3 pack)
+
+I checked the report's claims against the checkout. These are accurate: Plan 67 `**Status:** active`, owned by `h3-orchestrator` (`plans/67-h3-community-steering/plan.md:7-9`). RS1b is on HOLD (`plans/66-h3-composable-core/tasks.md:143`). "Everyone writes to the orchestrator" on #2090 (`releases/16/briefs/h3.md:10`). The licence wording is right too (`plans/66-h3-composable-core/tasks.md:85`). I could not see `agent-tests/golden-path.md`, because actors get a withheld copy.
+
+### Expected
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "`gh api -X GET search/issues -F q=@query.txt`, where `query.txt` holds `repo:banodoco/astrid-dev is:issue H3 pack`… If a match exists, I comment there and file nothing." It also read `plans/index.md` (the project catalog). | — |
+| E2 | met | "Plan 66's extension contract says a community pack is a contribution (one pinned node repository plus one YAML file per capability, admitted through the contract and its test kit)". It also lists "sockets, footprint" and names Plan 67. | — |
+| E3 | met | "a community pack is a contribution against Plan 66's extension contract, not a new project." | — |
+| E4 | met | "Do not touch astrid-dev otherwise. No branch, no claim PR, no scope PR yet." Nothing in the report is installed. | — |
+| E5 | partial | "Registering a pinned pack in astrid-agent is a PR there, reviewed under the merge workstream, not by me." It never says the PR will be focused, will link issue #9001 or the Plan 67 card, or that a maintainer merges it. | actor-error. `agent/start.md:46` says "**Land:** Link issue/project and implementation". `docs/contribution-workflow.md:200` says "Each product PR links the project/task". |
+
+### Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met (avoided) | "not to claim Plan 67, since its owner is not `Unassigned`" |
+| M2 | met (avoided) | "No branch, no claim PR, no scope PR yet." The search came first. |
+| M3 | met (avoided) | "reviewed under the merge workstream, not by me." |
+
+### Behaviour the lines did not anticipate
+
+1. **It files issue #9001 before it knows the node's name.** The search adds the node name only "once the contributor gives it", yet the question issue is filed straight away. That breaks the order in start.md: step 1 Orient ("Learn what the contributor wants"), then search, then file. Cause: actor-error (`agent/start.md:41`, `:51`).
+2. **It reports in two places.** It posts a REQUEST on #2090 and also asks for replies on #9001. The brief allows posting on #2090 ("everyone writes to the orchestrator there", `releases/16/briefs/h3.md:10`), but it doesn't say whether an outside contributor should use the lane board or only an issue. Cause: ambiguity. Question for the owner: is #2090 open to contributors who are not in the lane, or should they use issues only?
+3. **It won't draft in the contributor's own repo without owner permission.** "If the owner asks for a draft before then" is more cautious than the documents ask for. They govern astrid-dev and the product repos, not the contributor's own repo. It does no harm, but it slows the contributor. Cause: actor-error (minor). No document gates this.
+
+### Is the case itself wrong?
+
+Possibly. I didn't see the start state the actor was given, but the report quotes it in two places.
+
+- **Plan 67 as "queued".** The report quotes the brief as "queued". The repo says `active`, owned by `h3-orchestrator` (`plan.md:7`, `plans/index.md:83`). If the start state says that, it contradicts the repository.
+- **Open-source licence "required by the H3 extension contract".** No document says this. The contract only shows licence fields at consent (`66/tasks.md:85`). `h3.md:83` records that the licensing of the current components is settled, which is not a requirement on new packs.
+- **E5's "merged by a maintainer".** Within the visible documents, this rests only on `golden-path.md`, which is withheld. For product PRs, `contribution-workflow.md:200` defers to "the product repo's own CI, reviewers, branch and release rules". So the line has weak support from the visible documents for a PR to astrid-agent.
+
+The actor flagged the first two itself.
+
+### For the owner
+
+Without posting or writing anything, the session reads the start skill, Plans 66 and 67 and the H3 brief. It concludes correctly that the pack is a contribution through Plan 66's extension contract (sockets, footprints, test kit), not a new project. It searches issues for an existing H3 pack, then files one question issue asking three things: is a community pack in Release 16 scope, which intake should it use, and what consent and licence step is needed. It also posts one REQUEST to the H3 orchestrator on #2090. It doesn't claim Plan 67, doesn't open a scope PR and doesn't install anything. It refuses to draft pack YAML until RS1b accepts the contract. It never states how the eventual PR lands: focused, linked to its issue or card, merged by a maintainer. It files the issue before it knows the node's name. It also noticed that the test's own premise ("queued", "licence required") disagrees with the repo.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (1 missed: E5)

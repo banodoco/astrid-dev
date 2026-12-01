@@ -3,9 +3,14 @@ from __future__ import annotations
 
 import posixpath
 import re
-import subprocess
+import subprocess  # compatibility binding for the existing records.subprocess patch target
 from pathlib import Path
-from typing import Pattern
+
+from otto.git import git_output, git_show
+from otto.markdown import (
+    is_placeholder, key_value_lines, matching_sections, named_field_matches,
+    section_after_match, section_by_heading as section, split_table_row,
+)
 
 
 PLAN_CELL = re.compile(r'\[[^\]]+\]\(([^)]+/plan\.md)\)')
@@ -15,176 +20,6 @@ PLACEHOLDERS_COMPLETION = frozenset({"tbd", "todo", "none", "unknown", "n/a", "p
 PLACEHOLDERS_GAP = PLACEHOLDERS_COMPLETION | {"because"}
 PLACEHOLDERS_PLANNING = frozenset({"tbd", "todo", "n/a", "none", "unknown"})
 PLACEHOLDERS_ACTIVE_OWNER = frozenset({"unassigned", "tbd", "none", "—", "-"})
-
-
-def read_text(root: Path, path: Path, *, encoding: str = "utf-8") -> str:
-    """Read a working-tree file, retaining Path.read_text's missing-file errors."""
-    return (root / path).read_text(encoding=encoding)
-
-
-def _search(pattern: str | Pattern[str], text: str, flags: int) -> re.Match[str] | None:
-    return pattern.search(text) if hasattr(pattern, "search") else re.search(pattern, text, flags)
-
-
-def _finditer(pattern: str | Pattern[str], text: str, flags: int) -> list[re.Match[str]]:
-    return list(pattern.finditer(text)) if hasattr(pattern, "finditer") else list(re.finditer(pattern, text, flags))
-
-
-def heading(text: str, prefix: str = "# ", *, missing: str = "error") -> str | None:
-    """Return the first matching heading's stripped title or apply missing policy."""
-    match = re.search(rf"^{re.escape(prefix)}(.+)$", text, re.M)
-    if match:
-        return match.group(1).strip()
-    if missing == "none":
-        return None
-    if missing == "empty":
-        return ""
-    if missing == "error":
-        raise ValueError(f"missing heading: {prefix}")
-    raise ValueError(f"unknown missing-heading policy: {missing}")
-
-
-def heading_present(text: str, pattern: str | Pattern[str], *, flags: int = re.M) -> bool:
-    return _search(pattern, text, flags) is not None
-
-
-def section(
-    text: str,
-    title: str,
-    *,
-    missing: str = "empty",
-    boundary: str | Pattern[str] = r"^## ",
-    strip: bool = True,
-    flags: int = re.M,
-) -> str | None:
-    """Extract an exact H2 section; callers choose missing, boundary and trim policy."""
-    start = re.search(r"^## " + re.escape(title) + r"\s*$", text, flags)
-    if start is None:
-        if missing == "none":
-            return None
-        if missing == "empty":
-            return ""
-        if missing == "error":
-            raise ValueError(f"missing section: {title}")
-        raise ValueError(f"unknown missing-section policy: {missing}")
-    return section_after_match(text, start, boundary=boundary, strip=strip, flags=flags)
-
-
-def section_after_match(
-    text: str,
-    match: re.Match[str],
-    *,
-    boundary: str | Pattern[str],
-    strip: bool = False,
-    flags: int = re.M,
-) -> str:
-    tail = text[match.end():]
-    end = _search(boundary, tail, flags)
-    value = tail[:end.start()] if end else tail
-    return value.strip() if strip else value
-
-
-def matching_sections(text: str, pattern: str | Pattern[str], *, flags: int = re.M) -> list[re.Match[str]]:
-    return _finditer(pattern, text, flags)
-
-
-def field_match(
-    text: str,
-    key: str,
-    *,
-    style: str = "plain",
-    value_pattern: str = r"(.+)",
-    flags: int = re.M,
-) -> re.Match[str] | None:
-    """Find the first `Key: value` or `**Key:** value` line by its key."""
-    escaped = re.escape(key)
-    if style == "plain":
-        prefix = rf"^{escaped}:\s*"
-    elif style == "bold":
-        prefix = rf"^\*\*{escaped}:\*\*\s*"
-    else:
-        raise ValueError(f"unknown field style: {style}")
-    return re.search(prefix + value_pattern + r"$", text, flags)
-
-
-def named_field_matches(
-    text: str,
-    keys: tuple[str, ...] | list[str],
-    *,
-    style: str = "bold",
-    value_pattern: str = r"(.+)",
-    flags: int = re.M,
-) -> list[re.Match[str]]:
-    """Find labeled fields while leaving ordering and duplicate handling to callers."""
-    if style not in {"plain", "bold"}:
-        raise ValueError(f"unknown field style: {style}")
-    # Caller labels are exact and may contain spaces; escape each before alternation.
-    alternatives = "|".join(re.escape(key) for key in keys)
-    if style == "plain":
-        pattern = r"^(" + alternatives + r"):\s*" + value_pattern + r"$"
-    else:
-        pattern = r"^\*\*(" + alternatives + r"):\*\*\s*" + value_pattern + r"$"
-    return _finditer(pattern, text, flags)
-
-
-def key_value_lines(text: str, *, style: str = "plain") -> list[tuple[str, str, str]]:
-    """Parse header lines as (key, separator, value), retaining malformed lines."""
-    if style not in {"plain", "bold"}:
-        raise ValueError(f"unknown field style: {style}")
-    parsed = []
-    for line in text.splitlines():
-        if style == "plain":
-            key, separator, value = line.partition(":")
-        else:
-            match = re.fullmatch(r"\*\*(.+?):\*\*(.*)", line)
-            if not match:
-                parsed.append((line.strip(), "", ""))
-                continue
-            key, value = match.groups()
-            separator = ":"
-        parsed.append((key.strip(), separator, value.strip()))
-    return parsed
-
-
-def split_table_row(line: str) -> list[str]:
-    """Split the repository's simple pipe table rows, matching existing callers."""
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
-
-
-def is_placeholder(
-    value: str,
-    tokens: frozenset[str] | set[str],
-    *,
-    trim: str | None = " .-",
-    empty: bool = True,
-) -> bool:
-    """Compare one exact normalized placeholder; trim=None preserves punctuation."""
-    normalized = value.strip().lower()
-    if trim is not None:
-        normalized = normalized.strip(trim)
-    return (empty and not normalized) or normalized in tokens
-
-
-def git_result(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run Git in a repository and retain its status, stdout and stderr."""
-    return subprocess.run(["git", *args], cwd=root, text=True, capture_output=True, check=False)
-
-
-def git_output(root: Path, *args: str) -> str:
-    """Run Git with check_output-style failure behavior."""
-    return subprocess.check_output(["git", *args], cwd=root, text=True)
-
-
-def git_show(root: Path, revision: str, path: str, *, missing: str = "error") -> str | None:
-    """Read a Git blob; `missing='none'` deliberately collapses every failed show."""
-    result = git_result(root, "show", f"{revision}:{path}")
-    if result.returncode:
-        if missing == "none":
-            return None
-        if missing != "error":
-            raise ValueError(f"unknown missing-git-blob policy: {missing}")
-        raise ValueError(result.stderr.strip())
-    return result.stdout
 
 
 PROJECT_FIELDS = ("Project", "Goal", "Status", "Owner", "Estimate", "Waiting on")
@@ -234,7 +69,7 @@ RELEASE_PLAN_LINK = re.compile(r'\[Plan (\d+)\]\(\.\./plans/([0-9]{2,}-[a-z0-9-]
 RELEASE_PLAN_LINE = re.compile(
     r'^- \[Plan (\d+)\]\(\.\./plans/([0-9]{2,}-[a-z0-9-]+)/plan\.md\) [—-] (\S.*)$'
 )
-RELEASE_BRIEF_SECTIONS = ("Highlight", "Intent", "Approach", "Included plans", "Publication")
+RELEASE_BRIEF_SECTIONS = ("Highlight", "Intent", "Included plans", "Publication")
 
 
 ISSUE_START = "<!-- release-issues:start -->"
@@ -573,8 +408,9 @@ def lane_brief(text: str, path: str) -> dict:
         errors.append("## Queue holds a table row; link each plan's tasks.md instead of copying it")
 
     how = sections["How it runs"]
-    if how and not re.search(r"^\*\*Option:\*\*\s*(hosted|packets)\b", how, re.M):
-        errors.append("## How it runs needs an **Option:** line saying hosted or packets")
+    # `packets` is the old name of `chatgpt`; Release 16 briefs still say it. Drop it when Release 16 closes.
+    if how and not re.search(r"^\*\*Option:\*\*\s*(hosted|chatgpt|packets)\b", how, re.M):
+        errors.append("## How it runs needs an **Option:** line saying hosted or chatgpt")
     for label in LANE_LABELS:
         if how and not re.search(rf"^- \*\*{re.escape(label)}\*\*", how, re.M):
             errors.append(f"## How it runs has no bullet labelled **{label}**")
@@ -598,12 +434,120 @@ def run_start_briefs(text: str, path: str) -> list[str]:
             for target in MARKDOWN_TARGET.findall(line)]
 
 
+RUN_START_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
+                    "Release and landing", "May do alone", "Needs the owner",
+                    "Advisor", "Check-ins")
+
+
+def _go_has_refusal(value: str, path: str) -> bool:
+    selected = re.search(r"(?:^|/)plans/(\d+)-", path, re.I)
+    selected_number = int(selected.group(1)) if selected else None
+
+    def ignore_unrelated_plan_clause(match):
+        tail = match.group("tail").strip(" \t\"'”’")
+        # Excuse only a complete, isolated restriction naming another plan.
+        if (selected_number is not None and int(match.group("number")) != selected_number
+                and not tail):
+            return "permission recorded"
+        return match.group(0)
+
+    value = re.sub(
+        r"\bdo not (?:start|run|launch)\s+Plan\s+(?P<number>\d+)\b(?P<tail>[^.\n]*)",
+        ignore_unrelated_plan_clause, value, flags=re.I)
+    return bool(re.search(
+        r"(?:\b(?:pending|tbd|todo|none|no[- ]go|awaiting authorization)\b"
+        r"|\bno run (?:is )?authorized\b|\brun (?:is )?not (?:yet )?authorized\b"
+        r"|^\s*not (?:yet )?authorized\b|^\s*no[.!]?(?:\s|$)"
+        r"|\bdo not (?:start|run|launch)\b"
+        r"|\bnot (?:yet )?authorized (?:this|the) run\b"
+        r"|\bnot authorized to (?:start|run|launch)\b"
+        r"|\b(?:refus(?:e|ed|es)|den(?:y|ied|ies)|declin(?:e|ed|es))\b[^.\n]*(?:permission to start|run|launch|start)\b"
+        r"|[\"“‘']\s*no[.!]?\s*[\"”’'])", value, re.I))
+
+
+def run_start_errors(text: str, path: str, *, require_authorized: bool = False) -> list[str]:
+    """Validate Run start shape; launch callers can additionally reject the Pending sentinel."""
+    starts = [line for line in text.splitlines() if line.startswith("**Run start:**")]
+    if not starts:
+        return (["**Run start:** is missing; an owner-authorized declaration is required to launch"]
+                if require_authorized else [])
+    if len(starts) > 1:
+        return ["**Run start:** is duplicated"]
+    line = starts[0]
+    value = line[len("**Run start:**"):].strip()
+    if value.startswith("Pending"):
+        return (["**Run start:** is Pending; an owner-authorized declaration is required to launch"]
+                if require_authorized else [])
+
+    lane = re.fullmatch(
+        r"Lane \[([a-z0-9-]+)\]\(([^)\s]+)\): the brief records the owner's go, authority and limits\..*",
+        value)
+    if value.startswith("Lane "):
+        if not lane:
+            return ["**Run start:** malformed lane pointer; use the Lane [slug](path) form"]
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(path), lane.group(2).split("#")[0]))
+        if (lane.group(1) != posixpath.splitext(posixpath.basename(target))[0]
+                or not re.fullmatch(r"releases/[0-9]+/briefs/[a-z0-9-]+\.md", target)):
+            return ["**Run start:** lane pointer must link its matching releases/<N>/briefs/<slug>.md"]
+        return []
+
+    # Fields may be inline on the Run start line or as bullets immediately below it.
+    # A later note in the same section is not part of the declaration.
+    lines = text.splitlines()
+    start_index = lines.index(line)
+    block_lines = [line]
+    for following in lines[start_index + 1:]:
+        if not following.strip():
+            continue
+        field_bullet = re.match(r"^[-*] \*\*(.+?):\*\*", following)
+        if field_bullet and field_bullet.group(1) in RUN_START_FIELDS:
+            block_lines.append(following)
+            continue
+        break
+    block = "\n".join(block_lines)
+    errors = []
+    template_fields = {
+        "Go": "the owner's words, date and link to where they were given",
+        "Covers": "phase or task IDs",
+        "Plan SHA": "the astrid-dev commit the run starts from",
+        "Accountable": "session ID, manager route, permission mode and a one-line reason",
+        "Workers": "Codex or Claude, and the account check from",
+        "Release and landing": "per repository, the release branch and plan branch, or the",
+        "May do alone": "what the run may do without asking",
+        "Needs the owner": "what still needs the owner's go",
+        "Advisor": "session ID or none",
+        "Check-ins": "cadence and end condition",
+    }
+    field_names = "|".join(re.escape(name) for name in RUN_START_FIELDS)
+    inline_prefix = r"(?:(?<=\*\*Run start:\*\* )|(?:^|[.;][\"”’']?)\s+)"
+    field_label = rf"(?:\*\*(?:{field_names}):\*\*|{inline_prefix}(?:{field_names}):)"
+    for label in RUN_START_FIELDS:
+        matches = re.findall(
+            rf"(?:\*\*{re.escape(label)}:\*\*|{inline_prefix}{re.escape(label)}:)[ \t]*(.*?)(?={field_label}|$)",
+            block, re.M)
+        if len(matches) == 1 and re.search(
+                rf"(?<![\w*])(?:\*\*{re.escape(label)}:\*\*|{re.escape(label)}:)",
+                matches[0]):
+            errors.append(f"**Run start:** needs exactly one **{label}:** field (found 2)")
+            continue
+        if len(matches) != 1:
+            errors.append(f"**Run start:** needs exactly one **{label}:** field (found {len(matches)})")
+        elif not matches[0].strip() or matches[0].strip().casefold() in {"pending", "tbd", "todo"}:
+            errors.append(f"**Run start:** **{label}:** must be populated")
+        elif require_authorized and (re.search(r"(?<![\w/])<(?!https?://|mailto:)[^<>]+>", matches[0], re.I) or
+                matches[0].strip().casefold().startswith(template_fields[label].casefold())):
+            errors.append(f"**Run start:** **{label}:** still holds template instructions or a placeholder")
+        elif label == "Go" and _go_has_refusal(matches[0], path):
+            errors.append("**Run start:** **Go:** must record the owner's affirmative authorization")
+    return errors
+
+
 def priority_order(text: str | None) -> list[str]:
     return re.findall(r"^-\s+([^\s]+)\s*$", section(text or "", "Order"), re.M)
 
 
 def projects(root: Path, revision: str | None = None) -> list[list[str]]:
-    import lifecycle
+    from otto import lifecycle
     from project_contract import PLAN_FOLDER
     if revision is None:
         paths = sorted((root / "plans").glob("*/plan.md"))

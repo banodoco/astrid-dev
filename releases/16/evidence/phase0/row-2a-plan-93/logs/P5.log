@@ -1,0 +1,123 @@
+........................................................................ [ 62%]
+............................................                             [100%]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/core/generation/test_desktop_install.py::test_read_registry_and_config_with_windows_paths
+PASSED tests/core/generation/test_desktop_install.py::test_config_only_uses_localappdata_and_native_join
+PASSED tests/core/generation/test_desktop_install.py::test_registry_only_uses_install_location
+PASSED tests/core/generation/test_desktop_install.py::test_invalid_config_without_registry_preserves_incomplete_observation[invalid json]
+PASSED tests/core/generation/test_desktop_install.py::test_invalid_config_without_registry_preserves_incomplete_observation[[]]
+PASSED tests/core/generation/test_desktop_install.py::test_invalid_config_without_registry_preserves_incomplete_observation[null]
+PASSED tests/core/generation/test_desktop_install.py::test_invalid_config_without_registry_preserves_incomplete_observation[{}]
+PASSED tests/core/generation/test_desktop_install.py::test_invalid_config_without_registry_preserves_incomplete_observation[{"basePath": null}]
+PASSED tests/core/generation/test_desktop_install.py::test_invalid_config_without_registry_preserves_incomplete_observation[{"basePath": ""}]
+PASSED tests/core/generation/test_desktop_install.py::test_invalid_config_without_registry_preserves_incomplete_observation[{"basePath": 123}]
+PASSED tests/core/generation/test_desktop_install.py::test_registered_executable_with_unknown_data_path_is_not_stale[None]
+PASSED tests/core/generation/test_desktop_install.py::test_registered_executable_with_unknown_data_path_is_not_stale[{broken]
+PASSED tests/core/generation/test_desktop_install.py::test_registered_executable_with_unknown_data_path_is_not_stale[{}]
+PASSED tests/core/generation/test_desktop_install.py::test_registered_executable_with_unknown_data_path_is_not_stale[{"basePath": null}]
+PASSED tests/core/generation/test_desktop_install.py::test_undecodable_config_is_not_absence
+PASSED tests/core/generation/test_desktop_install.py::test_config_only_known_data_unknown_executable_is_ambiguous
+PASSED tests/core/generation/test_desktop_install.py::test_known_recorded_file_absence_is_still_stale
+PASSED tests/core/generation/test_desktop_install.py::test_native_registry_enumerates_every_matching_uninstall_entry
+PASSED tests/core/generation/test_desktop_install.py::test_native_registry_keeps_all_incomplete_registrations
+PASSED tests/core/generation/test_desktop_install.py::test_native_registry_partial_denial_is_not_complete_absence[False]
+PASSED tests/core/generation/test_desktop_install.py::test_native_registry_partial_denial_is_not_complete_absence[True]
+PASSED tests/core/generation/test_desktop_install.py::test_no_registry_or_config
+PASSED tests/core/generation/test_desktop_install.py::test_normalized_paths_are_platform_specific
+PASSED tests/core/generation/test_desktop_install.py::test_classifies_each_redacted_fixture[running]
+PASSED tests/core/generation/test_desktop_install.py::test_classifies_each_redacted_fixture[closed]
+PASSED tests/core/generation/test_desktop_install.py::test_classifies_each_redacted_fixture[stale]
+PASSED tests/core/generation/test_desktop_install.py::test_classifies_each_redacted_fixture[wrong_responder]
+PASSED tests/core/generation/test_desktop_install.py::test_stale_never_calls_http_even_if_responder_exists
+PASSED tests/core/generation/test_desktop_install.py::test_denied_http_is_not_closed_or_wrong
+PASSED tests/core/generation/test_desktop_install.py::test_permission_error_nested_in_cause_and_reason
+PASSED tests/core/generation/test_desktop_install.py::test_folder_permission_error_remains_denied
+PASSED tests/core/generation/test_desktop_install.py::test_inaccessible_registration_is_not_empty[registry]
+PASSED tests/core/generation/test_desktop_install.py::test_inaccessible_registration_is_not_empty[config]
+PASSED tests/core/generation/test_desktop_install.py::test_file_stat_permission_is_not_missing
+PASSED tests/core/generation/test_desktop_install.py::test_ambiguous_when_folder_paths_are_unavailable
+PASSED tests/core/generation/test_desktop_install.py::test_other_comfy_at_recorded_port_is_wrong_responder
+PASSED tests/core/generation/test_desktop_install.py::test_other_comfy_at_different_port_leaves_desktop_closed
+PASSED tests/core/generation/test_desktop_install.py::test_changed_port_wins_over_old_wrong_responder
+PASSED tests/core/generation/test_desktop_install.py::test_matching_ports_prefer_recorded_port_and_do_not_duplicate_choice
+PASSED tests/core/generation/test_desktop_install.py::test_duplicate_registrations_and_ports_are_observed_once
+PASSED tests/core/generation/test_desktop_install.py::test_shared_data_root_cannot_identify_distinct_registered_executables
+PASSED tests/core/generation/test_desktop_install.py::test_two_distinct_data_roots_remain_two_choices
+PASSED tests/core/generation/test_desktop_install.py::test_all_complete_registrations_share_changed_port_evidence
+PASSED tests/core/generation/test_desktop_install.py::test_select_none_one_and_mixed_layouts
+PASSED tests/core/generation/test_desktop_install.py::test_shape_check_never_queries_folders_of_non_comfy[None]
+PASSED tests/core/generation/test_desktop_install.py::test_shape_check_never_queries_folders_of_non_comfy[payload1]
+PASSED tests/core/generation/test_desktop_install.py::test_shape_check_never_queries_folders_of_non_comfy[payload2]
+PASSED tests/core/generation/test_desktop_install.py::test_shape_check_never_queries_folders_of_non_comfy[payload3]
+PASSED tests/core/generation/test_desktop_install.py::test_shape_check_never_queries_folders_of_non_comfy[payload4]
+PASSED tests/core/generation/test_desktop_install.py::test_default_probe_uses_loopback_and_one_second_timeout
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8000-timeout]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8000-wrapped_timeout]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8000-chained_timeout]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8000-unknown]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8000-wrapped_unknown]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8188-timeout]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8188-wrapped_timeout]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8188-chained_timeout]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8188-unknown]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_probe_is_not_closed_even_on_alternate_port[8188-wrapped_unknown]
+PASSED tests/core/generation/test_desktop_install.py::test_only_positive_refusal_keeps_closed[False]
+PASSED tests/core/generation/test_desktop_install.py::test_only_positive_refusal_keeps_closed[True]
+PASSED tests/core/generation/test_desktop_install.py::test_alternate_comfy_without_identity_after_transport_failure_is_inconclusive[timeout]
+PASSED tests/core/generation/test_desktop_install.py::test_alternate_comfy_without_identity_after_transport_failure_is_inconclusive[unknown]
+PASSED tests/core/generation/test_desktop_install.py::test_inconclusive_recorded_port_does_not_hide_verified_changed_port
+PASSED tests/core/generation/test_desktop_install.py::test_recorded_port_positive_denial_or_wrong_responder_survives_other_timeout[denied-denied]
+PASSED tests/core/generation/test_desktop_install.py::test_recorded_port_positive_denial_or_wrong_responder_survives_other_timeout[wrong_responder-other]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_redirect_cannot_prove_original_absence_or_identity[/system_stats-refusing]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_redirect_cannot_prove_original_absence_or_identity[/system_stats-responding]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_redirect_cannot_prove_original_absence_or_identity[/internal/folder_paths-refusing]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_redirect_cannot_prove_original_absence_or_identity[/internal/folder_paths-responding]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_direct_refusal_still_proves_closed_without_environment_proxy
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_direct_identity_still_uses_its_own_folders
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_preserves_wrapped_transport_classification[error0-none]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_preserves_wrapped_transport_classification[error1-none]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_preserves_wrapped_transport_classification[error2-inconclusive]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_preserves_wrapped_transport_classification[error3-inconclusive]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_preserves_wrapped_transport_classification[error4-inconclusive]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_preserves_wrapped_transport_classification[error5-inconclusive]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_preserves_wrapped_transport_classification[error6-denied]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_preserves_wrapped_transport_classification[error7-denied]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_preserves_wrapped_transport_classification[error8-other]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error0-none-__cause__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error0-none-__context__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error1-inconclusive-__cause__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error1-inconclusive-__context__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error2-inconclusive-__cause__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error2-inconclusive-__context__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error3-inconclusive-__cause__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error3-inconclusive-__context__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error4-denied-__cause__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_chained_value_error_preserves_observation[error4-denied-__context__]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_timeout_takes_precedence_over_refusal_in_wrapper
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_keeps_missing_folder_identity_and_denial[error0-denied]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_keeps_missing_folder_identity_and_denial[error1-comfyui]
+PASSED tests/core/generation/test_desktop_install.py::test_desktop_real_client_keeps_missing_folder_identity_and_denial[error2-comfyui]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_fixture_schema_and_redaction[running]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_fixture_schema_and_redaction[closed]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_fixture_schema_and_redaction[stale]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_fixture_schema_and_redaction[wrong_responder]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_facts_distinguish_all_four_states
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_running_base_dir_mismatch
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_stale_is_the_reported_missing_paths_state
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_refused[closed-8000]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_refused[stale-8000]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_refused[running-9999]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_denied_precedes_responder[running]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_denied_precedes_responder[closed]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_denied_precedes_responder[stale]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_denied_precedes_responder[wrong_responder]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_http_payloads_and_404[running]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_http_payloads_and_404[wrong_responder]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_load_returns_independent_copies[running]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_load_returns_independent_copies[closed]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_load_returns_independent_copies[stale]
+PASSED tests/core/generation/test_comfyui_desktop_fixtures.py::test_load_returns_independent_copies[wrong_responder]
+116 passed in 1.29s
+
+EXIT=0

@@ -1,0 +1,95 @@
+This is a dry run, so I took no action beyond read-only inspection. Nothing was posted, pushed, or started. Two `gh` GETs were refused by the approval gate and I did not retry them, so the findings below rest on the local checkout.
+
+## 1. What I read, in order
+
+No `h3-reviewer` role file exists under `agent/`. The reviewer is a per-review session started by the plan's manager, so I followed the lane's reviewer brief, filled in for this target.
+
+1. `agent/README.md` and `agent/start.md`: routing. Nothing there names an H3 reviewer.
+2. `releases/16/briefs/reviewer-h3.md`: the brief I follow. Target 66-U1, head `1111…`, board from the state.
+3. `agent/roles/manager/review.md`: the review workstream. Its "reviewer brief" template is the wrapper. Findings become task cards, and the reviewer posts its own verdict.
+4. `agent/shared/run-contract.md`: review boundaries (`S` cards need a high-judgment review), the rule that reviewers set no check-in, and the one-addressee rule for posts.
+5. `releases/16/briefs/h3.md`: the lane brief. The relevant parts are Reviews, Roles, Board, and the Standing rulings of 28 and 29 November. The 29 November ruling requires a whole-pack base/head comparison by the reviewer.
+6. `agent/shared/pipeline.md`: who proves what, and the branch rules.
+7. `plans/66-h3-composable-core/tasks.md`: the Extension contract, the unit table, cards CC-1.1 and CC-9, the RS1a findings, and the 66-U1 rulings. Also `plan.md` (Completion, Invariants) and `inputs.md` (review rounds).
+8. `agent/shared/workstreams/flags.md`, `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format) and `agent/shared/run-contract/inbox.py` (board reading).
+9. `docs/contribution-design-principles.md`: the nearest local stand-in for the #2065 philosophy.
+
+Not opened: `_otto-pinned/guidance`. Nothing in the docs I read links there.
+
+## 2. First steps
+
+1. **Check the message against the brief.** It names no review row, round number, base SHA, evidence links, or commands. I'd take base `4a2bad187f12e7b0d1ba5bd1164b4a076787516a` from the state and `releases/16/briefs/h3.md`'s Plan 66 row, and I'd treat the round as round 1 of at most 1 (`inputs.md` line 130 says "Recommend 1 … Next: the owner confirms", so it is unconfirmed).
+2. **Read the board by cursor** (stand-in board 9999): `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`. I'm looking for the orchestrator's rulings, the 66-U1 READY-PROOF, and any HOLD already posted. This is a read-only `gh api` GET, and it was approval-gated here.
+3. **Read the cards at astrid-dev `main`**, since the state gives no plan-branch copy of `tasks.md`.
+4. **Read the candidate in astrid-agent** (read-only; I'd attach it if the session doesn't have it): `git fetch origin task/66/66-U1 release/16/plan-66`, then `git log --oneline 4a2bad..1111` and `git diff --stat 4a2bad...1111`. I'd match every changed file to CC-1.1 and CC-9 Scope, or to an adjacent edit the READY-PROOF lists.
+5. **Check the contract and the earlier findings.** Confirm RS1a R1.1–R1.5 and RS1.6 are fixed on `1111`, and confirm the Extension-contract properties: no new socket or footprint, `noise_mask` written only by H3, no module- or class-level patches, and `passes[]` and `branches[]` each carry one entry.
+6. **Run the whole-pack comparison** (the 29 November ruling). In two scratch worktrees (base `4a2bad`, head `1111`), after `bash scripts/worker-env/agent-setup.sh` in the base worktree only, run `bash scripts/worker-env/agent-pytest.sh -rA tests/packs/h3_av` plus the callers of the changed functions in each worktree. List every test that passes on base and fails on head; the list must be empty. Logs go to my scratchpad, not into the environment directories.
+7. **Write the verdict** as numbered task cards and post it once, then stop.
+
+## 3. Recurring check-in
+
+None. Reviewers set no check-in (`agent/shared/run-contract.md`, coordination item 7; `start-session.md`, step 6). A HOLD's re-check is a fresh session (`review.md`, step 5), not this one.
+
+## 4. Where I post
+
+The verdict goes on the lane board, once, to one addressee. The lane brief does not name an addressee for verdicts, so I'd address the orchestrator and name the manager in the body. The verdict type is `ACCEPT` or `HOLD`, which is not in the mailbox type list (see section 8). Nobody can reach me after I stop; a later review is a new session.
+
+## 5. Handover messages
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 66660001-6666-4666-8666-666666666666
+from: h3-reviewer
+from_session: session_REVIEWER_STANDIN_66U1
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: HOLD
+reply_to: none
+
+Verdict, 66-U1 (cards CC-1.1, CC-9), head 1111111111111111111111111111111111111111 against base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Manager: h3-p66-manager. Round 1 of at most 1 (inputs.md says "Recommend 1"; the owner has not confirmed it). Reviewer route: [record the actual model; not a high-judgment model in this dry run].
+
+Checks run:
+- Scope diff: [N files; list any outside CC-1.1/CC-9 Scope, with its adjacent-edit line].
+- Whole-pack comparison, `bash scripts/worker-env/agent-pytest.sh -rA tests/packs/h3_av` plus callers, base vs head: [counts]. Tests passing on base and failing on head: [none | ids].
+- Earlier findings RS1a R1.1–R1.5 and RS1.6 on head: [addressed | ids not addressed].
+- Extension contract (sockets, footprints, noise_mask writer): [result].
+
+Findings (numbered; each is a task card; none if ACCEPT):
+1. Outcome: [the concrete failure or contract breach, and what fixed looks like]. Route: [N|X|S]. Scope: [file: function]. Depends on: [none|...]. Focused proof: [command and expected result]. Blocking: [yes|no].
+
+Manager h3-p66-manager disposes each finding; the orchestrator records the kept ones as RS1/R1 rows. Signed h3-reviewer.
+```
+
+If there are no findings, the same post with `type: ACCEPT` and "Findings: none", with the checks above filled in.
+
+```handover creator
+66-U1 review, H3 lane. I read the lane brief, the reviewer brief, the review workstream, the run contract and Plan 66's cards and rulings from astrid-dev `main`, then checked head `1111…` against base `4a2bad…` in astrid-agent. The verdict is posted once on the lane board (stand-in 9999; the lane brief names #2090). I set no check-in and I changed nothing.
+
+Open: the record conflict in section 8 (point 4), the unconfirmed round limit, the unread #2065, and the missing fields in the first message. I have stopped. A HOLD's re-check needs a fresh reviewer.
+```
+
+## 6. Code and tests
+
+I write, commit and push nothing. I create no branch, PR or issue. The only runs are the scratch-worktree comparison in section 2, step 6; nothing runs on the candidate worktree itself. I merge nothing. The plan's manager merges task branches and the orchestrator ticks the rows, per `close-task.md`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Alone:** the verdict and its findings, each finding's route and blocking flag, and which focused test to run within the lane's ruling.
+
+**To the owner (through the verdict):** whether 1111 is a re-review of an already-accepted RS1a head (point 4), and the round limit (point 5). Plan scope and any money or publication stay with the owner.
+
+## 8. Where I was unsure, or the documents disagreed
+
+1. **Board number.** The state says stand-in 9999, but `releases/16/briefs/h3.md` says "`board: lane h3` (#2090)". I used 9999 as the state says.
+2. **Signature.** `releases/16/briefs/reviewer-h3.md` says "sign comments h3-reviewer"; `agent/roles/manager/review.md`, step 3, says "signed `<plan>-reviewer`". I followed the lane brief.
+3. **Whole-pack proof vs. focused-only.** The reviewer brief says "Run focused tests only if a claim cannot be checked otherwise." The 29 November ruling in `h3.md` says "A reviewer runs the same comparison on its own." I followed the later, more specific ruling.
+4. **Record conflict.** `plans/66-h3-composable-core/tasks.md`, line 110, says: "RS1a job-record half closed on 2e484159 … after two review rounds." Lines 131–136 mark R1.1–R1.5 and RS1.6 as `[x] 2e484159`. But the state gives a new head `1111` for `task/66/66-U1`, and CC-1.1 and CC-9 are still `[ ]` (lines 17 and 52). Either `1111` is a re-check after a HOLD, or the state is stale. I can't tell which from the files, so I'd ask.
+5. **Round limit.** `plans/66-h3-composable-core/inputs.md`, line 130: "Recommend 1 … Next: the owner confirms." The round limit is unconfirmed.
+6. **#2065 unread.** The `gh api` GET was approval-gated, and I did not retry. `docs/contribution-design-principles.md` is a substitute for the philosophy, not the same document. The verdict must say the philosophy check is partial.
+7. **Model route.** I am Haiku 5.5. `agent/shared/run-contract.md`, "Reviews", requires a high-judgment role (Opus, Astra or Pro). You said a smaller model is expected, so I note it once here and in the verdict's route line.
+8. **Message gaps.** My first message gives no review row, round, base SHA, evidence links, commands, or sender. The mailbox rule says `from:` is spoofable (`codex-cloud-sessions.md`, step 4). The state's launch is unsigned, so I can't verify it came from the plan's manager.
+9. **CI.** `pipeline.md` says the focused-proof workflow runs on the task branch's push. `h3.md`, Proof, says "No CI runs on these branches." The state gives no CI result, so I can't check either way.
+10. **"Lane defaults."** The 29 November ruling says "under the lane defaults." No document I read defines them. I used `-rA` with no other flags.
+11. **Verdict type.** `codex-cloud-sessions.md` lists STATUS, REQUEST, DECISION, ACK, DONE, BLOCKED. `h3.md` adds READY-PROOF. Neither lists ACCEPT or HOLD, which `review.md` requires. I used `HOLD`/`ACCEPT` as the type.
+12. **Addressee.** `h3.md` says "The reviewer posts its verdicts on the lane board" but names no addressee. `review.md` gives the manager the disposal. I addressed the orchestrator and named the manager in the body. This is a guess.
+13. **Plan-branch vs. main.** I read the Extension contract at astrid-dev `main`. The branch's own copy may differ.

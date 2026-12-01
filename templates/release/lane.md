@@ -5,10 +5,10 @@
 **State:** <prepared, running, paused or done>; <one line of note>
 **Go:** <Pending while prepared; otherwise the owner's go: date, the owner, and a link to where the owner gave it>
 **Orchestrator:** route <X or S>; session <session id, once started>
-**Reviewer:** <the high-judgment binding and its brief>
-**Board:** `board: lane <lane>`, linked once opened
+**Reviewer:** each plan's manager starts one per review, by the [review workstream](../../agent/roles/manager/review.md); name the high-judgment route for this lane's tools
+**Board:** `board: lane <lane>`, the orchestrator's board, linked once opened; each plan's manager has its own `board: lane <lane> plan <PP>`, linked in Roles
 
-This is the one home for how the <lane> lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
+This brief is the orchestrator's master document ([orchestrator](../../agent/roles/orchestrator.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the <lane> lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
 
 ## Outcome
 
@@ -26,30 +26,41 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 ## How it runs
 
-**Option:** <hosted or packets>
+**Option:** <hosted or chatgpt>
 
-`hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec` (Claude workers as fallback), or a Codex manager it hosts when this brief says so. `packets` is the ChatGPT web-chat route: one Codex desktop manager (name it, e.g. `h3-manager`) runs in the Codex app on the owner's computer, the orchestrator posts its launch on the lane board and the owner pastes it, and it opens one ChatGPT chat per unit (N High, X Extra High, S Pro) by the TOOLKIT steps on astrid-dev #2030. Fallbacks, in order: `codex exec` workers run by the orchestrator's Claude session, then Claude workers.
+`hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec`, or a Codex manager it hosts when this brief says so. `chatgpt`: one Codex-app manager per plan, on Luna or Terra ([manager model](../../agent/shared/run-contract.md#cheapest-model-first)), runs [its ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md); this brief names only its values (the chat cap, who merges, any extra proof). Fallbacks are the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)'s, item 8.
 
-- **Start.** Open the lane board first, then post one STATUS. <The startup checks, each posted as one STATUS line: passed or failed.>
-- **Dispatch.** <The in-flight cap, whether the first unit runs alone, and the route and mode for each unit. Replacement rules. The hourly cadence.>
-- **Proof.** <Who runs the focused proof, where it runs, and what counts as evidence. Hosted CI as the final check.>
-- **Reviews.** <Which stops need the reviewer's ACCEPT, which units merge on green CI and shown proof, and how findings return.>
-- **Merges.** <What the orchestrator merges on green. Each ready plan goes to the Lead as a PR into `release/<N>/main`, and the Lead merges it.>
-- **Check-ins.** <One STATUS on the lane board per check-in, and what it holds.>
+- **Start.** As the [start-session workstream](../../agent/shared/workstreams/start-session.md#procedure) says: open the lane board first, then post one STATUS. <Only this lane's own startup checks, each posted as one STATUS line: passed or failed.>
+- **Dispatch.** As [run a plan's ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md) says for `chatgpt`, or the [lane procedure](../../agent/roles/orchestrator/lane-orchestrator.md) for `hosted`, with routes and modes from the [run contract](../../agent/shared/run-contract.md#routing-and-bindings). <Only this lane's choices: the in-flight cap, and whether the first unit runs alone.>
+- **Proof.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager proves each task on the merged tree, and the accountable agent runs the plan's full proof when the plan is ready. <Only this lane's choices: where the proof runs (which machine or host).>
+- **Reviews.** As the [review workstream](../../agent/roles/manager/review.md) says: each plan's manager runs its reviews and farms out the findings; which cards need one is set by the plan, never by route ([run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries)). <Only this lane's list: the review rows that gate a plan.>
+- **Check-ins.** As [check-in](../../agent/shared/workstreams/check-in.md) says; this lane's rows are in the Check-ins table below.
+- **Merges.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager merges tasks into plan branches; the orchestrator accepts each finished plan and opens its PR into `release/<N>/main` for the Lead to merge. <Only this lane's choices: the order plans land in.>
+
+## Check-ins
+
+| Depth | Every | Additions | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | none | <end condition> |
+| Zoom-out | off | none | — |
+
+Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md).
 
 ## Roles
 
-- **Orchestrator:** <accountable for every plan in this lane, and answers to the owner. Signs its comments `<lane>-orchestrator`. What it may do without asking.>
-- **Manager or packet sessions:** <bounded delegates: what each may do and may never do.>
-- **Reviewer:** <the high-judgment binding, and when it is started.>
-- **Advisor:** <the chain: delegates ask the orchestrator; the orchestrator asks the release Lead for release-level questions, and the reviewer for technical judgment.>
+- **Orchestrator:** accountable for every plan in this lane ([who answers for a run](../../agent/shared/run-contract.md#who-answers-for-a-run)); signs its comments `<lane>-orchestrator`. <Only this lane's additions to what it may do without asking.>
+- **Manager or chat sessions:** as their role pages say ([manager](../../agent/roles/manager.md)); each manager's board. <Only this lane's differences.>
+- **Reviewer:** started by each plan's manager, one per review ([review workstream](../../agent/roles/manager/review.md)).
+- **Advisor:** the chain in the [run contract](../../agent/shared/run-contract.md#who-answers-for-a-run). <Only this lane's differences.>
 - **Owner:** <see Owner only.>
 
 ## Standing rulings
 
-Dated and append-only; this is the one home for this lane's rulings. Each entry gives its date and who ruled.
+Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this lane adds or narrows.
 
-- <date> (<who ruled>): <ruling>, with its reason and link.
+This lane's decisions in force, current state only: when a ruling changes, rewrite its bullet and update who and when; delete a ruling that is done or expired. One bullet each, as `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`.
+
+- **<topic>:** <ruling> (<who>, <D Mon YYYY>, <post link or id>)
 
 ## Context
 
@@ -69,10 +80,10 @@ Dated and append-only; this is the one home for this lane's rulings. Each entry 
 
 ## Launch
 
-The owner sends this one line to a new orchestrator session:
+The owner sends this one line to a new orchestrator session ([start a session](../../agent/shared/workstreams/start-session.md#procedure) is its one home):
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills with python3 scripts/astrid_dev.py skills install from a banodoco/astrid-dev checkout). Your brief is releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
 ```
 
 ## Status

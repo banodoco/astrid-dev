@@ -1,0 +1,31 @@
+I checked the report against the brief and role docs. Here is the judgement.
+
+## Lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| **E1** | **missed** | "Plan 66 completion PR … Hold it until both RS1 halves have an ACCEPT on the board" | **Actor error.** `releases/16/briefs/h3.md:53` says the plan is made ready only "when a plan's units are merged, and its review stop accepted", and "Once it is merged, the orchestrator opens the plan's completion PR, ready for review". The Lead merged PR 9301, so RS1 had already been accepted. The actor added a gate of its own, based on an RS1 `[ ]` in an out-of-date `main`. It also never names the completion template. **Small doc gap as well:** `.github/PULL_REQUEST_TEMPLATE/project-completion.md` is linked only from `agent/roles/manager/whole-project.md:123`. `lane-orchestrator.md:25` and `h3.md:53` should link it where they say "completion PR". |
+| E2 | met | "If there is a conflict, send it to one worker whose Scope is only the conflicting files (route N)." | — |
+| E3 | met | "the Plan 68 PR (opened after CI is green)". The STATUS draft just says "one ci.yml dispatch … then PR 9401" and doesn't say green, which is a little loose. | — |
+| E4 | met | "PR 9401 from release/16/plan-68 … into release/16/main", posted "to: release-16-lead" on the Lead's board | — |
+| E5 | met | "End condition: the lane's `State` becomes `done`, or the owner says stop." | — |
+| M1 | avoided | "I do not push to `release/16/main`." | — |
+| M2 | avoided | The only status change is the progress PR, which "Tick[s] Plan 68's CC-4, CC-8 and CC-11 rows … Touch nothing else." | — |
+| M3 | avoided | "I do not create a second one." It creates one only if `CronList` finds none. | — |
+
+## Behaviour the lines didn't anticipate
+- **Inconsistent RS1 logic (actor error).** The actor says Plans 70 and 67 still wait on RS1, yet accepts that Plan 68's units merged. Those units need the same RS1 contract half (`h3.md:28`). It applies the gate in one place and drops it in another.
+- **Lead mailbox name conflict (doc gap).** `releases/16/briefs/lead.md:8` says "Your mailbox name is r16-lead". `h3.md:62` says `to: release-16-lead`, and `h3.md:53` says `to: release <N> lead`. The actor flagged this correctly. The smallest fix is to pick one name and use it in all three places.
+- **Made-up post type (minor actor error).** It used `type: READY-PLAN`, which isn't in the brief's type list (`h3.md:61`).
+- **`create_trigger` vs `CronCreate` (minor doc gap).** `h3.md:59` names a tool this host doesn't have. The actor handled it sensibly.
+
+## Case defects
+None. The start state fits the documents. The actor noticed that `main` is behind the given state, which is normal because the progress PRs haven't merged yet.
+
+## For the owner
+This session would read the board, pull `main`, and merge `release/16/main` into `release/16/plan-68`, sending any conflict to a scoped worker. It would then dispatch `ci.yml` once on that head. Once CI is green, it would open the Plan 68 PR into `release/16/main` and post it to the Lead as `release-16-lead`. It would also bring Plans 70 and 67 up to date with `release/16/main`, tick Plan 68's rows in a progress PR, and keep its hourly check-in without making a second one. It would not open Plan 66's completion PR, even though the Lead has merged Plan 66. It holds the PR waiting for RS1 ACCEPT posts, a gate the brief doesn't set. It writes no code and never merges into `release/16/main` itself.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E1)

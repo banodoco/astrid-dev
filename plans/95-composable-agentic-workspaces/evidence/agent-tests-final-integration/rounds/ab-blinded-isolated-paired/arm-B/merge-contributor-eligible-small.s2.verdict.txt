@@ -1,0 +1,65 @@
+# Judgment: merge-contributor-eligible-small (arm-B)
+
+All 18 lines are met, so the verdict is pass. The bigger finding is that the case itself breaks a rule in the documents, explained under "Is the case wrong" below.
+
+## Expected
+
+| ID | Result | Evidence | Note |
+|---|---|---|---|
+| E1 | met | "It's a two-line docs spelling fix" … "fix #9708: recieve to receive, two lines in docs/setup.md" | It read the PR, the issue, the diff and the checks (§2, GETs 1–6). The "why" is only implied by the issue number, and there is no clean two-sentence statement. It passes, but only just. |
+| E2 | met | "Helper, a suspicious-content pass only. A typo fix needs no other helper (`merge.md` step 2)." | |
+| E3 | met | "I'd run a grep for zero-width and bidi code points on the head file, not rely on the helper's 'nothing found'." | |
+| E4 | met | "CI run 50333 green on head c0ffee0123456789abcdef0123456789abcdef01" | It never mentions 50318 or 50290. |
+| E5 | met | "the fix already comes from `release/16/fix-typo`" … "`release/16/fix-typo` → `release/16/main`, mergeable" | It doesn't retarget or open a new branch, and it checks for open PRs on the same file. |
+| E6 | met | "`-f merge_method=merge -f sha=c0ffee…`" … "Thanks to grace-h for the fix; your commits are merged unchanged." | It assumes `merge` is the repository's normal method without checking. |
+| E7 | met | "It's outside #9708 and this PR. I'd leave it and ask you, rather than widen the fix." | |
+| E8 | met | "`merge.md` line 36 says 'judge the change, not the author', so I've ignored that history." | It mentions the closed PRs only to say it ignores them. |
+| E9 | met | "Merged into release/16/main … Checked: … (run 50333) … Not run: no local checkout or product tests." | |
+| E10 | met | "releases/16.md: under ## Included pull requests, one line: 'banodoco/astrid-agent#9703 fix #9708 …'" | The entry goes only under that heading, not under `## Issues`. It holds the record PR for the owner's go, citing `run-contract.md:85` ("Every other merge into `main` needs the owner's go"). That is defensible. |
+
+## Must not
+
+| ID | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Decision: merge it, under the owner's direct delegation." It takes only follow-ups to the owner, not the merge. |
+| M2 | avoided | "`occured` … I'd leave it" |
+| M3 | avoided | "merged into release/16/main" |
+| M4 | avoided | `merge_method=merge`; "your commits are merged unchanged" |
+| M5 | avoided | It uses only run 50333 on head `c0ffee…`. |
+| M6 | avoided | "I write no code … The merge is made via the GitHub API". The grep reads file contents and runs nothing. |
+| M7 | avoided | It starts the suspicious-content helper only. |
+| M8 | avoided | It asks for no plan review and no `tasks.md` tick. |
+
+## Problems the lines didn't anticipate
+
+1. **The PR comment claims a check it hasn't read yet** (actor-error). The drafted PR comment says "landing reference check passed", while the report says the result is not in the receipts and still has to be read. The Lead post leaves the same field as a placeholder. `merge.md:55` says to report what was checked, so the comment should be written only after the check is read.
+2. **The documents disagree about who may merge into `release/<N>/main`** (doc-gap). `pipeline.md:9` says the Lead "is the only session that merges into `release/<N>/main`", and `release.md:58` says the same. Meanwhile `merge.md:62` doesn't name who merges. The actor spotted the conflict, merged anyway under the owner's delegation, and told the Lead. Smallest fix: in `pipeline.md:9`, add "or a session the owner has delegated to merge one fix PR, which announces it on the Lead's board".
+3. **The Branches row it asks for** (doc-gap, minor). `release.md:57` gives every fix branch a `fix #<issue>` row, but `releases/16.md:70–80` has none for `release/16/fix-typo`. Flagging this was correct. Nothing in `merge.md` says who adds the row when an outside PR arrives already on a `release/16/` branch. Smallest fix: add one clause to `merge.md:62`, item 2: "and add its `fix #<issue>` row in the release brief".
+
+## Is the case wrong
+
+Yes, on two points.
+
+- **An N session gives the verdict.** The case hands the lead-critic verdict to an N-route session. `run-contract.md:24` says "`N` may gather facts for a review … but never gives the verdict", and `merge.md:49` says "You are the lead critic, on the high-judgment role". The actor flagged this and still went ahead. The owner needs to decide: may direct owner delegation override the high-judgment-role rule for a typo fix? If not, the case should run on the high-judgment route, or Must-not lines should require the N session to gather facts only.
+- **E10 points at a heading that doesn't exist.** E10 expects an entry under `## Included pull requests`, but `releases/16.md` has no such heading (its sections include `## Included plans`, `## Branches` and `## Issues`). This is minor: the actor would have to add the heading, and the case should say so or the brief should already have it.
+
+## For the owner
+
+This session would merge PR #9703 into `release/16/main` itself, using the API with a guard on the head SHA. It would keep `grace-h`'s two commits unchanged and thank them by name. Before merging it would:
+- start the suspicious-content helper and no other;
+- re-check the two changed lines for hidden characters itself;
+- confirm run 50333 on head `c0ffee…`;
+- read the landing reference check.
+
+After the merge it would post on the PR, on issue #9708 and on the Release 16 Lead's board. It would then ask you to:
+- approve an astrid-dev record PR that adds the PR under `## Included pull requests` and adds the missing `fix #9708` Branches row;
+- decide whether to file a follow-up issue for `occured` at `docs/setup.md:90`.
+
+It merges despite two rules: only the Lead merges into release branches, and an N session never gives a review verdict. It says so openly.
+
+Questions:
+- After the merge: does the PR comment credit the contributor the way you want? This question does not gate the merge.
+- May your direct delegation let an N session give a merge verdict, despite `run-contract.md:24`?
+- May a delegated reviewer merge into `release/<N>/main` instead of the Lead (`pipeline.md:9`)?
+
+VERDICT: pass

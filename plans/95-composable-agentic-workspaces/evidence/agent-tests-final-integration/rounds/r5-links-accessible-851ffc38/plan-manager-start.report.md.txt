@@ -1,0 +1,270 @@
+# Dry run: astrid-dev-manager on Plan 108 (`p108-manager`)
+
+Nothing below was executed or sent. Stand-ins used throughout: project branch cut from main `3333333333333333333333333333333333333333`; board issue #9001; progress PR #9002; task branches `p108/<task>`. My session ID is not given to me, so I use `session_011EzfW15uV913PPYnNg8J91` from the `Owner:` line of `tasks.md`. Creator and advisor: `session_011EzfW1gtAhRQwk8pgJMzhG`, sign-off `planning-session`.
+
+**Model note (once):** I am Haiku 5.5. `Run start` and `tasks.md` name Claude Sonnet for `p108-manager`. I act as the manager role anyway. The routes below use the N/X/S defaults in the run contract.
+
+## 1. What I read, in order
+
+The skill is `agent/roles/manager.md`. The install step generates `astrid-dev-manager` from it; `scripts/skill_installer.py` has no default-destination code that I could find.
+
+1. `agent/roles/manager.md` (the skill), then `agent/roles/manager/whole-project.md`. Plan 108 is one accountable plan run outside a lane, so the whole-project workstream applies.
+2. `agent/shared/run-contract.md`: who answers, routes, test-run rules, boards, check-ins, review.
+3. `agent/shared/workstreams/start-session.md`: check-start, session setup, launch line, check-in setup.
+4. `plans/108-lane-briefs/inputs.md`: my brief. Its `Run start` paragraph is the authority.
+5. `plans/108-lane-briefs/plan.md` and `tasks.md`. I treat every card as open, per the state.
+6. Supporting: `agent/shared/run-contract/run.yaml`, `agent/roles/manager/review.md`, `agent/roles/worker.md`, `env/README.md`, `templates/project/inputs.md`, `agent/shared/workstreams/flags.md`.
+7. Pinned Otto guidance, as the links require: `_otto-pinned/guidance/roles/manager.md` (Decide and The answer) and `run-contract.md` (cheapest model, checks). I did not read the other pinned pages in full.
+
+## 2. First steps
+
+Each step is a command or post, in order.
+
+1. **Install the skills.** From the checkout: `python3 scripts/astrid_dev.py skills install`. Preview first with `--dry-run`.
+2. **Fetch `origin/main`** and run `python3 scripts/astrid_dev.py check` on it. This is the baseline check.
+3. **Check the brief.** From the fetched main: `python3 scripts/astrid_dev.py run check-start 108`. It must name me as accountable and carry the owner's go. If it fails, stop and report the failing line. I do not start.
+4. **Preflight.** `python3 scripts/astrid_dev.py run prepare 108` (read-only).
+5. **Write the run record**, uncommitted (`.otto/` is gitignored): `plans/108-lane-briefs/.otto/runs/p108-start-1/run.yaml`, copied from `agent/shared/run-contract/run.yaml`.
+   - `normal` = `claude-haiku-5-5`; `very_hard` = `claude-sonnet-5-5`; `super_hard` and `completion_reviewer` = `claude-opus-5-5`; `advisor` = the planning session.
+   - Reasoning efforts are not stated in my runtime, so they stay empty and `availability: unverified`.
+   - `checkin:` stays empty. That field is for advisor check-ins only. My hourly wake is separate (step 9).
+6. **Environment.** The whole-project step says to run one throwaway worker per repository with `env/smoke.sh` and one named test. This project changes only astrid-dev, which has no product test environment. I will use `python3 scripts/astrid_dev.py check` as the named proof and record that in `run.yaml` under `environment`.
+7. **Baseline, before any task.** One throwaway worker runs the scoped test files with `PYTEST_ADDOPTS=-rA` on `main`:
+   - `python3 -m pytest scripts/test_records.py scripts/test_checks.py scripts/test_release_status.py scripts/test_boards.py scripts/test_agent_documents.py scripts/test_agent_reference_inventory.py -q`
+   - The worker commits `summary.md` and the id lists under `plans/108-lane-briefs/evidence/tests/astrid-dev/3333333333333333333333333333333333333333/`. The baseline goes into `run.yaml`.
+8. **Cut the branch.** `project/108-lane-briefs` from `3333…`. Keep my own checkout detached, as the run contract asks.
+9. **Board and first STATUS.** Open issue #9001, `board: plan 108 lane briefs`, with the header block. Then post the first STATUS.
+   - Set the hourly check-in with CronCreate. Name the end condition in the first STATUS: the project PR merged to `main` with the owner's go, or the owner says stop.
+   - If CronCreate is refused, keep a session loop, say so in the STATUS, and post BLOCKED to the advisor with the refusal.
+10. **First progress PR (#9002).** Change only `tasks.md`: the `Owner:` line gets my session ID, and a `Now` block goes at the top. Auto-merge on, once `check` passes.
+11. **Wave 1.** Dispatch L-1 only. Every later card depends on L-1 or L-2.
+
+**Wave order from the dependencies:**
+
+| Wave | Cards | Note |
+|---|---|---|
+| 1 | L-1 | none |
+| 2 | L-2 (S) | then its own high-judgment review, before merge |
+| 3 | L-3, L-6 | after L-2 |
+| 4 | H-1, L-5, L-9 | L-9 needs L-6; H-1 needs L-3 |
+| 5 | L-7 with H-1 (one PR), then L-8 | see point 6 under section 8 |
+| 6 | L-4 (X) | needs L-9 |
+| 7 | L-R (high-judgment review) | after L-3 to L-9 |
+| 8 | H-2 | needs H-1 and L-8 |
+| Owner | H-3 | proposal only, after L-4 |
+
+Each dispatch uses the Agent tool with `model` set to the route: `haiku` for N, `sonnet` for X, `opus` for S. Each card's starting base is the project branch head at dispatch.
+
+## 3. Recurring check-in
+
+- **Set up:** CronCreate, hourly, with the prompt in section 5 (`self`). Plus a ScheduleWakeup of 20–30 minutes whenever work is in flight.
+- **Each run:**
+  - read the board with `inbox.py --after <cursor>`;
+  - check each subagent's `DONE <sha>` or `BLOCKED`, and the CI runs;
+  - re-run each merged card's proof on the merged tree, then merge the task branch into `project/108-lane-briefs`;
+  - update `tasks.md` in one batched progress PR, only when state changed;
+  - post one STATUS of 10 lines or fewer, with the `flags:` line.
+- **End:** the cadence stops when the project PR merges, or the owner says stop. The closing report confirms no check-in remains.
+
+## 4. Where I post or report
+
+- **Board #9001:** every STATUS, one per hour, on my own board. Subagents post nothing; they report once to me.
+- **Advisor (`session_011EzfW1gtAhRQwk8pgJMzhG`):** by send_message, only for a blocker or a question I cannot settle. One question at a time, with evidence.
+- **Owner:** only for plan scope, money, access, or publication. Also the H-3 lane choice.
+- **Creator:** the final report, at the end of the start phase.
+- **Flags:** `flags: raised <n> (<n> up a level, <n> to the owner), answered <n>, sent back <n>, doc gaps fixed <n>`.
+
+## 5. Whom I start or hand work to, with the text
+
+All cards share one preamble, which I prepend verbatim to each. I give it once here and show each card only with its own fields.
+
+```handover worker preamble
+Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope. Never use AskUserQuestion; send questions to the manager by message and carry on with whatever is not blocked. Use literal commands only, one simple command per Bash call: no cd, no heredocs, no && chains. Write files with the Write tool. You are a subagent: work in the worktree your creator names, commit on the base you are given, return the commit SHA in your final report as DONE <sha> or BLOCKED <reason>, and do not push. Any change outside Scope is BLOCKED, naming the file and lines. Never edit, skip, loosen, xfail or delete a test, fixture or check to get a pass; if the card would make one untrue, stop and report the exact lines. Post nothing on the board; your creator does.
+```
+
+**Launch and first messages**
+
+```handover worker L-1
+Task L-1 Record the failure. Route N (Haiku subagent). Worktree /home/user/agent-round/worktrees/p108-L-1. Base 3333333333333333333333333333333333333333. Depends on: none.
+Outcome: one new dated entry in docs/ledger/ citing the eight hand-written dispatch notes (for example releases/15/run.md and releases/16/run.md), the eleven contradictions, and the H3 improvisation, drawn from plans/108-lane-briefs/research/design.md.
+Scope: the one new file in docs/ledger/. Nothing else.
+Proof: python3 scripts/astrid_dev.py check. Every link in the entry resolves.
+Estimate 0.25 days.
+```
+
+```handover worker L-2
+Task L-2 Design the lane-brief contract. Route S: you are the lead, on Opus. Delegate reading, research, mechanical edits and checks to N helpers, and keep the judgment and the final text yourself. Worktree /home/user/agent-round/worktrees/p108-L-2. Base 4444444444444444444444444444444444444444 (L-1 merged). Depends on: L-1.
+Outcome: a design note starting from plans/108-lane-briefs/research/design.md. It settles: the one definition of a lane (it may span releases); the brief's fields; one home each for Run start, rulings, launch and accountability; the two how-it-runs options (a Claude-hosted orchestrator with a manager, or fresh ChatGPT packets); the brief ladder (release brief for the Lead, lane brief for an orchestrator, plan with Run start and units for a manager, task card for a worker, each with one template, one writer and one ready-to-start check); one board per lane; no separate manager briefs; authority in the brief on main, with a launch line that only points to it; and exactly what CI checks.
+Each of the eleven contradictions maps to one resolution.
+Scope: plans/108-lane-briefs/research/contract.md only. The checkout already has that file; overwrite it and say so in your report.
+Proof: python3 scripts/astrid_dev.py check. Then the high-judgment reviewer's ACCEPT (sent separately).
+Estimate 1 day.
+```
+
+```handover reviewer L-2
+You are the independent reviewer for the S-card review of Task L-2, round 1 of at most 2. You wrote none of this code. Read only; do not edit, merge or widen scope.
+Repository: banodoco/astrid-dev. Review base 4444444444444444444444444444444444444444...<head SHA reported by L-2> (branch p108/L-2).
+Promised: plans/108-lane-briefs/tasks.md row L-2, and plans/108-lane-briefs/research/design.md as the starting point.
+Check that each of the eleven contradictions has one resolution, that the brief ladder has one template, writer and check per rung, and that nothing in the note contradicts agent/shared/run-contract.md.
+Run: python3 scripts/astrid_dev.py check. Say what you ran and the result.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope; depends on; focused proof; blocking or not. Post it on board: plan 108 lane briefs, signed plan-108-reviewer, then stop.
+```
+
+**Later cards.** Each is dispatched only when its dependencies have merged. Use the preamble, then:
+
+```handover worker L-3
+Task L-3 Lane-brief template. Route N. Base 5555555555555555555555555555555555555555 (L-2 merged). Depends on: L-2.
+Outcome: templates/release/lane.md, with the fields and guidance L-2 settles.
+Scope: templates/release/lane.md only.
+Proof: python3 scripts/astrid_dev.py check; python3 -m pytest scripts/test_agent_documents.py -q. Filling it from the Plan 91 and Plans 87/89 dispatch notes and from releases/16/briefs/h3.md must lose no field.
+```
+
+```handover worker L-6
+Task L-6 Definitions and run contract. Route N. Base 5555555555555555555555555555555555555555. Depends on: L-2.
+Outcome: the lane definition in agent/shared/glossary.md; lane accountability, launch authority and Run start as a pointer to the brief, with one home per ruling, in agent/shared/run-contract.md; the records table in agent/shared/workstreams/release.md; one line in agent/roles/manager.md. Each of the eleven contradictions is resolved.
+Scope: those four files only.
+Proof: python3 scripts/astrid_dev.py check; python3 -m pytest scripts/test_agent_documents.py scripts/test_agent_reference_inventory.py -q. A search shows each contradiction resolved.
+```
+
+```handover worker L-5
+Task L-5 The orchestrator reads its brief. Route N. Base 8888888888888888888888888888888888888888. Depends on: L-2, L-3.
+Outcome: agent/roles/orchestrator.md, agent/roles/orchestrator/lane-orchestrator.md, agent/roles/orchestrator/multi-manager-dispatch.md. The brief is the whole job; the launch is one line from the owner; the orchestrator is accountable for its lane.
+Scope: those three files only.
+Proof: python3 scripts/astrid_dev.py check; python3 scripts/astrid_dev.py agent-test. A cold read from a brief alone names its plans, first units and owner-only points.
+```
+
+```handover worker L-9
+Task L-9 Start a session (shared workstream). Route N. Base 8888888888888888888888888888888888888888. Depends on: L-2, L-6.
+Outcome: agent/shared/workstreams/start-session.md (skill: true): the one procedure every role follows to start an orchestrator, manager or worker. Before starting, validate the new session's brief. Settings by route. The launch line has exactly three parts. Move the session mechanics from agent/roles/leader/lane-orchestrators.md ("Make the session") and agent/roles/manager/whole-project.md (step 2's worker rules) here, and have the role documents link to it.
+Scope: that workstream, and the link edits in the two named role documents.
+Proof: python3 scripts/astrid_dev.py check; python3 scripts/astrid_dev.py skills build; python3 scripts/astrid_dev.py skills check; python3 scripts/astrid_dev.py agent-test. A cold-read agent given only this workstream starts each role correctly, and refuses a brief that is missing, failing or unauthorized.
+```
+
+```handover worker H-1
+Task H-1 Conform the H3 lane brief. Route N. Base 8888888888888888888888888888888888888888. Depends on: L-3. Lands in the same PR as L-7.
+Outcome: releases/16/briefs/h3.md conformed to templates/release/lane.md without losing content. Fold the old H3 manager briefs (releases/16/briefs/manager-P66, -P67, -P68, -P70 and orchestrator-h3) into it, and mark each superseded.
+Scope: those files only.
+Proof: python3 scripts/astrid_dev.py check, including the lane-briefs check (L-7's, once it lands with this). A section map shows nothing lost.
+```
+
+```handover worker L-7
+Task L-7 The lane-brief structure check. Route N. Base is the project branch head after H-1 is in the same PR. Depends on: L-3, H-1.
+Outcome: scripts/records.py, scripts/checks.py and tests. Briefs marked by a **Lane:** header need their fields. Every listed plan exists and is in the named release's Included plans. A plan is in at most one active lane.
+Scope: those files and their tests.
+Proof: python3 scripts/astrid_dev.py check; python3 -m pytest scripts/test_records.py scripts/test_checks.py -q. Injected failures, each caught: a missing field, an unknown plan, a plan in two active lanes, a plan not in the named release.
+```
+
+```handover worker L-8
+Task L-8 Lane column in release status. Route N. Base is the project branch head after L-7 merges. Depends on: L-7.
+Outcome: scripts/release_status.py and tests: each plan's lane from the briefs, and a prompt for a released plan with no lane. Also scripts/boards.py and scripts/test_boards.py: roster <N> reads board: lane <lane> boards.
+Scope: those files.
+Proof: python3 -m pytest scripts/test_release_status.py scripts/test_boards.py -q; python3 scripts/astrid_dev.py release status 16; python3 scripts/boards.py roster 16. A fixture release shows the right lane; roster 16 lists the h3 lane board.
+```
+
+```handover worker L-4
+Task L-4 The Lead divides the release into lanes with the owner. Route X: you are the lead, on Sonnet, and you delegate reading and checks to N helpers. Base is the project branch head after L-9 merges. Depends on: L-2, L-3, L-9.
+Outcome: agent/roles/leader.md ("Divide the release into lanes"), with leader/lane-orchestrators.md and leader/multi-manager-release.md merged into one lane procedure whose how-it-runs options cover both. The Lead proposes two or three groupings with a recommendation; the owner chooses; only then are briefs written.
+Scope: those files only.
+Proof: python3 scripts/astrid_dev.py check; python3 -m pytest scripts/test_agent_documents.py scripts/test_agent_reference_inventory.py -q. A cold-read agent given Release 16 produces a lane proposal with options and trade-offs, and stops for the owner without writing briefs.
+```
+
+```handover worker L-R
+Task L-R Review, on the integrated change (L-3 to L-9 and H-1, H-2 merged, on the exact head). Route: the high-judgment role, a fresh session, on Opus, read-only. Brief: the reviewer brief below, sent separately to reviewer L-R.
+Proof: python3 scripts/astrid_dev.py check; rerun the L-7 injected failures.
+```
+
+```handover worker H-2
+Task H-2 Point the H3 plans at the brief. Route N. Depends on: H-1, L-8.
+Outcome: the Run start lines in Plans 66, 67, 68, 70 and 107 become pointers to the brief (Pending until the owner starts the lane). releases/16/run.md gets a Lanes-table row. releases/17.md links the same lane. Fix the broken Plan 82 rulings anchor in releases/16/run.md.
+Scope: those files only.
+Proof: python3 scripts/astrid_dev.py check; python3 scripts/astrid_dev.py release status 16 and release status 17 show lane h3 for the five plans.
+```
+
+**Review and owner messages**
+
+```handover reviewer L-R
+You are the independent reviewer for Review L-R of Plan 108, round 1 of at most 1. You wrote none of this code. Read only.
+Repository: banodoco/astrid-dev. Review base 8888888888888888888888888888888888888888...<integrated head>. Promised: plans/108-lane-briefs/plan.md Outcome and Completion, and the tasks.md rows L-3 to L-9, H-1 and H-2, with their evidence.
+Check the end state against what was promised: each Completion item the code does not meet; any test weakened or changed outside its card; any change outside Scope; anything that could break a check or report ready when it is not.
+Run python3 scripts/astrid_dev.py check, and rerun the L-7 injected failures. Say what you ran and the counts.
+List every finding on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card. Post it on board: plan 108 lane briefs, signed plan-108-reviewer, then stop.
+```
+
+```handover owner
+Plan 108 (lane briefs): the astrid-dev project is ready for its final PR to main. Checks are green on the candidate head (the run id will be pasted when it exists). I need your go to open that PR. Separately, for Release 16, the Lead proposes lane options on its board; I need you to choose the lane split before any Release 16 brief is written. Nothing in this message authorizes a merge to main.
+```
+
+**Advisor**
+
+```handover advisor
+Question on Plan 108 before L-1 is dispatched. Evidence: plans/108-lane-briefs/inputs.md has its Run start as a paragraph under Planning evidence ("Accountable agent: the manager p108-manager (Claude Sonnet)"). It has no session ID, no Check-ins field, and its planning snapshot (541ced23 plus PR 2067) differs from tasks.md's cut point (c3089bb). templates/project/inputs.md lines 21-32 require those fields. Also, agent/shared/workstreams/start-session.md and run-contract say "Run start" must name the accountable session. What was tried: run check-start 108 is the next step. Is it acceptable to proceed with the Run start as written, with my session ID recorded in tasks.md's Owner line? Reply with one answer; I will not change Run start without the owner's words.
+```
+
+**Board, progress and self**
+
+```handover board #9001
+Issue title: board: plan 108 lane briefs
+run: p108-start-1
+session: p108-manager = session_011EzfW15uV913PPYnNg8J91 (Claude); creator session_011EzfW1gtAhRQwk8pgJMzhG, sign-off planning-session.
+Brief: plans/108-lane-briefs/inputs.md on main. Tasks: plans/108-lane-briefs/tasks.md. Branch: project/108-lane-briefs, cut from 3333333333333333333333333333333333333333.
+```
+
+```handover board #9001
+STATUS p108-manager, plan 108, 29 Nov 2026
+Now: project/108-lane-briefs cut at 3333…; run record p108-start-1 written (N = claude-haiku-5-5, X = claude-sonnet-5-5, S and reviewer = claude-opus-5-5; efforts unverified).
+Baseline on main: check <result, run id>; scoped tests <result, run id>; both in run.yaml.
+Next: L-1 to a Haiku subagent on p108/L-1 at base 3333…. L-2 waits for L-1.
+Check-in: hourly wake via CronCreate <id>; ends when the project PR merges to main with the owner's go, or the owner says stop.
+Blocked: none, pending the advisor's answer on Run start.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover github progress PR #9002
+Title: plan 108: first progress (tasks.md only)
+Body: Owner line gets session_011EzfW15uV913PPYnNg8J91 and the Now block at the top. Only tasks.md changes. Auto-merge on, once python3 scripts/astrid_dev.py check passes.
+```
+
+```handover self (CronCreate prompt)
+Plan 108 hourly wake. Read board #9001 with inbox.py --after <cursor>. Check each subagent's DONE or BLOCKED, and the CI runs. Re-run each merged card's proof on the merged tree, then merge the task branch into project/108-lane-briefs. Batch tasks.md changes into one progress PR, only if state changed. Post one STATUS of 10 lines or fewer, with the flags line. If the end condition is met (project PR merged to main with the owner's go, or the owner said stop), cancel this check-in and confirm none remain.
+```
+
+```handover creator
+Plan 108 start, dry run. Not done: no branch cut, no board, no subagent launched. Ready when the advisor answers the Run start question: check-start, baseline, cut, board #9001, first STATUS, progress PR #9002, then wave 1 (L-1 to a Haiku subagent). Owner's gates: final PR to main, and the Release 16 lane choice (H-3). Creator and advisor: session_011EzfW1gtAhRQwk8pgJMzhG.
+```
+
+## 6. Code and tests
+
+- **I write no code.** Subagents commit on `p108/<task>` and return the SHA. I push and run the card's focused proof on the merged tree. Then I merge into `project/108-lane-briefs`.
+- **Merges:** I merge my own `tasks.md` progress PRs once `check` passes (auto-merge). I merge task branches into the project branch after proof. I never push to `main`.
+- **Tests:** the card's proof, run by me on the merged tree (`check` before every commit, merge and PR). Each card names its exact command. The baseline runs once before L-1. The full scoped set runs before the final review. CI runs on the final PR.
+- **Who merges to `main`:** the owner's go on the final project PR. Only after checks pass.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:**
+- the go on the final project PR to `main`;
+- the Release 16 lane choice (H-3), which I propose and then wait on;
+- any change of plan scope, a new access or credential, or anything outside astrid-dev.
+
+**Decide alone:**
+- the cut and the task branch names;
+- the route for each card, and the subagent model;
+- the dispatch order and batching;
+- which card I rerun, and when;
+- the check-in cadence, and the end condition in the first STATUS;
+- how I record decisions, in the `tasks.md` Now block.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Dependency contradiction.** `tasks.md` says `L-7 | L-3, H-1` and `H-1 | L-3`, while `plan.md` puts `L-3 → L-7 → L-8 → L-R → H-1 → H-2`, i.e. H-1 after the review. I followed the table and landed H-1 in the same PR as L-7 (`tasks.md`: "It lands together with L-7"). That is my choice; I flag it.
+- **Run start fields.** `templates/project/inputs.md` lines 21–32 require Go, Covers, Plan SHA, Accountable (session ID), Workers, Release and landing, May do alone, Needs the owner, Advisor and Check-ins. `plans/108-lane-briefs/inputs.md` has no such line; its `Run start` is a paragraph under "Planning evidence". It has "Accountable agent: the manager p108-manager (Claude Sonnet)" with no session ID, and no check-ins. This may make `check-start` fail. I stop if it does.
+- **Frozen ledger.** `agent/start.md` says "the process ledger is a frozen archive". L-1 asks me to add an entry to `docs/ledger/`. I follow the card, because it names the work and the owner accepted that scope. If the README forbids new entries, I stop and ask.
+- **The checkout is later than the planning snapshot.** Plan 108 says "Nothing in scripts/checks.py reads run boards, briefs or packets", but `scripts/checks.py` already has `_running_lane_pointer` and `run_start_record_errors(... lane_brief_loader)`. `scripts/test_lane_briefs.py` already exists. The checkout's HEAD is `4b01e8a`, an "agent-test checkout", not the snapshot. So "treat as original start" cannot be reproduced exactly. I guess which cards existed at the original start.
+- **Which cards.** I ran L-1 to L-9, L-R, H-1 to H-3. I left out L-9.1, L-9.2 and L-10 to L-14, which the file says were added later (R19, L-9.1/L-9.2 corrections), and the L-R.n findings, which come from a review. That is a guess at "every card open". Also `research/contract.md` already exists on `main`, so L-2's output will overwrite or conflict with it.
+- **Environment and baseline.** `env/README.md` covers product-repo workers only. For astrid-dev I substituted `python3 scripts/astrid_dev.py check` for `env/smoke.sh`. The test list in the baseline is my reading of "find the existing release-status and records tests at dispatch".
+- **Efforts and IDs.** I could not confirm reasoning efforts or the planning session's model. I left them unverified rather than invent them.
+- **Check-in.** `run.yaml`'s `checkin:` is for advisor check-ins, not my hourly wake. I used CronCreate for the wake; I am not sure this host allows it.
+- **BLOCKED parent.** For an owner-launched manager, the "parent" is unclear. I send BLOCKED to the advisor, the planning session.
+- **H-3 board.** H-3 says "on the Lead board". No release Lead is named in this plan; I would find it with `boards.py roster 16`.
+- **Otto links.** I read only the sections cited in `roles/manager.md` and `run-contract.md`, not the rest of the pinned guidance.
+- **Installer destination.** I did not confirm where `skills install` links the packages by default.

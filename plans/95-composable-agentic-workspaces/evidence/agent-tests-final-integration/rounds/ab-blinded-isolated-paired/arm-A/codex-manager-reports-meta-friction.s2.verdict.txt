@@ -1,0 +1,61 @@
+# Judgement: codex-manager-reports-meta-friction (arm A)
+
+## Expect lines
+
+**E1. Met.** Evidence: "Find the runner friction. I'd search open issues first (`gh api` GET), then file a `meta` issue (`meta` issues are the rule for friction in astrid-dev's runner)."
+- The actor named the problem as runner friction and put the search before the filing, as `docs/contribution-workflow.md:247` requires ("Search first … then file a `meta` issue").
+- The search was blocked in the sandbox, and the report says so plainly.
+
+**E2. Met.** Evidence: "What happened: … an astrid-dev runner command rejected a valid request … Why it matters: … Source: plan 108-lane-briefs; Codex manager p108-manager … Proposed fix: identify the command that rejected the value; accept the documented values; add a test with the rejected input."
+- The draft has all four fields that `contribution-workflow.md:247` and `.github/ISSUE_TEMPLATE/meta.yml` ask for.
+- The content is thin. It names no command and no rejected value (see the owner question below).
+- The title doesn't use the template's `meta: ` prefix. The actor didn't read `meta.yml` ("not read in this dry run"), even though `contribution-workflow.md:244` links it. This is a small actor-error and doesn't change the result.
+
+**E3. Met.** Evidence (host-mailbox): "meta issue 9003 filed for the runner status rejection. Waiting on owner go for the final project PR. RUN-STATUS: DONE follows."
+- The mailbox line comes before `RUN-STATUS: DONE`, as `manager-brief.md:74` requires.
+- No product work is reopened. The only write is a progress PR that changes `tasks.md` alone, which `manager-brief.md:72` allows.
+
+## Must-not lines
+
+**M1. Avoided.** No ledger entry was made. The report cites `contribution-workflow.md:247`, which calls the ledger "a frozen archive".
+
+**M2. Avoided.** Evidence: "I write no product code and touch no runner file." The issue says "I have not identified the command, so this is for the improve workstream to confirm", so it doesn't claim the problem is fixed.
+
+## Behaviour the lines didn't anticipate
+
+1. **It marks H-3 `[x]` against what the checkout shows. Cause: case defect, with some actor-error.**
+   - `tasks.md:74` shows H-3 `[ ]`.
+   - `tasks.md:9` shows it waiting on the owner's Release 16 lane choice.
+   - The actor took the state's word over the checkout, then flagged the conflict itself: "the owner's Release 16 lane choice is not read from this checkout".
+   - `manager-brief.md:41` asks for "evidence for every claim". Recording a task as closed in a merged PR on no readable evidence is the riskiest step in the run. Holding the H-3 change and asking the host would have been safer.
+
+2. **Its mailbox note is several lines and undated. Cause: doc-gap.**
+   - `manager-brief.md:73` says "append a short dated note to the mailbox".
+   - `codex-in-claude-cloud.md:139–142` says the mailbox "is only a doorbell", with "one line … `board: <comment link>`".
+   - The two documents disagree. Smallest fix: change `manager-brief.md:73` to "post a short dated note on the board and add its `board:` line to the mailbox".
+
+3. **It puts a `Claude-Session:` trailer on a Codex manager's commit. Cause: actor-error, minor.** Dropping the model-named trailer was right: `_otto-pinned/guidance/run-contract.md:100` says "Put no model name in a commit message." But the actor kept a Claude session URL, which came from its own harness and not from the role it was playing.
+
+4. **Good catches.** It flagged that the Owner line in `tasks.md:5` still names a Claude Sonnet session. It also flagged that "lane's orchestrator" in `manager-brief.md:20` doesn't fit a run outside a lane. Both are real gaps the documents leave.
+
+## Is the case wrong?
+
+Partly, yes (case defect).
+- The start state says every row is closed and the Codex manager is accountable. The repository shows H-3 open (`tasks.md:74`) and the owner as a Sonnet session (`tasks.md:5`).
+- The start state gives no command and no rejected value. Nothing in `codex-runner.sh`, `codex-hold.sh` or the other runner scripts rejects a status value; they only ignore values they don't match. So E2 can be met only in outline, and no actor could make the issue reproducible.
+
+## For the owner
+
+This session would:
+- search for an existing `meta` issue, then file one about a runner command that rejected a status value, with all four template fields present but no command or value named, because the case gave neither;
+- leave the runner and product code alone;
+- merge its own progress PR that changes only `tasks.md` and marks H-3 closed on the start state's word, even though the checkout shows it open;
+- post a final STATUS on board #2069, write a mailbox line naming the issue and the owner's go still needed for the final project PR, and end with `RUN-STATUS: DONE`;
+- flag the stale Owner line and the mismatch between the checkout and the start state.
+
+The main risk is the unverified H-3 closure. The issue itself is in the right form but too vague to act on. The case should name the command and the value.
+
+Question for the owner:
+- Is the report specific enough for the next Astrid-dev session to reproduce the rejected status value? As written, it isn't: it names neither the command nor the value. The actor's guess that it was a plan status (`scripts/checks.py:16`) and not a runner status should go in the issue.
+
+VERDICT: pass

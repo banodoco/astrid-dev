@@ -1,11 +1,10 @@
 """Registry contract for repository checks."""
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Literal
-import json
 import re
 import sys
 import subprocess
+
+from otto.checks import Check, Context, _body
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -14,9 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Documentation rules retain the legacy order and skip after a bad catalog.
 def _catalog(context):
-    import lifecycle
+    from otto import lifecycle
     from project_contract import PLAN_FOLDER
-    from records import project_fields, project_target_milestone, strategy_milestones, priority_order, section
+    from records import project_fields, project_target_milestone, strategy_milestones, priority_order
+    from otto.markdown import section_by_heading as section
     root = context.root
     errors = []
     folders = set()
@@ -77,7 +77,7 @@ def _unique_project_numbers(context):
 
 def _release_documents(context):
     from check_docs import read, release_errors
-    from records import git_show, git_result
+    from otto.git import git_show
     from release_record import FIRST_RELEASE, final_errors, final_version, change_errors
     from release_status import validate_change
     root = context.root
@@ -85,8 +85,8 @@ def _release_documents(context):
         return []
     errors = []
     release_folder = root / 'releases'
-    if not (release_folder / 'TEMPLATE.md').is_file():
-        errors.append('releases/TEMPLATE.md: missing canonical release template')
+    if not (root / 'templates/release/release.md').is_file():
+        errors.append('templates/release/release.md: missing canonical release template')
     release_docs = {p.name: read(root, p.relative_to(root))
                     for p in release_folder.glob('[0-9]*.md') if p.stem.isdigit()}
     previous_version = None
@@ -107,7 +107,8 @@ def _release_documents(context):
     if context.base:
         # Inspect the base's records, not just the files that survived in the
         # working tree. Compare bytes so even whitespace/line endings are frozen.
-        listing = git_result(root, "ls-tree", "-r", "--name-only", context.base, "--", "releases")
+        listing = subprocess.run(["git", "ls-tree", "-r", "--name-only", context.base, "--", "releases"],
+                                 cwd=root, capture_output=True, text=True, check=False)
         if listing.returncode:
             errors.append(f"releases: cannot read base records: {listing.stderr.strip()}")
         else:
@@ -124,6 +125,16 @@ def _release_documents(context):
                 after = current.read_bytes() if current.is_file() else None
                 errors.extend(f"{path}: {message}" for message in
                               change_errors(int(match.group(1)), before.stdout, after))
+    return errors
+
+
+def _release_carry(context):
+    """Move records follow the grammar, and every open release page's Moved in and out section is current."""
+    import release_carry
+    import views
+    errors = release_carry.errors(context.root)
+    for view in views.release_carry_views(context.root):
+        errors.extend(views._otto_views.check_view(view, context.root, hint="run python3 scripts/astrid_dev.py sync", generic=True))
     return errors
 
 
@@ -154,6 +165,87 @@ def _active_plans_in_releases(context):
     briefs = [release_brief(read(root, p.relative_to(root)), strict=False)
               for p in sorted((root / 'releases').glob('[0-9]*.md')) if p.stem.isdigit()]
     return [*errors, *active_plan_errors(active, briefs)]
+
+
+def _run_start_structure(context):
+    """Validate only new or edited declarations; old prose stays valid until edited."""
+    if not context.base:
+        return []
+    from records import git_show
+    root = context.root
+    errors = []
+    for inputs in sorted((root / "plans").glob("*/inputs.md")):
+        relative = inputs.relative_to(root).as_posix()
+        current = inputs.read_text(encoding="utf-8")
+        previous = git_show(root, context.base, relative, missing="none") or ""
+        def declaration(text):
+            lines = text.splitlines()
+            declarations = []
+            for start, line in enumerate(lines):
+                if not line.startswith("**Run start:**"):
+                    continue
+                content = [line]
+                for following in lines[start + 1:]:
+                    if not following.strip():
+                        continue
+                    field = re.match(r"^[-*] \*\*(.+?):\*\*", following)
+                    if field and field.group(1) in RUN_START_CHECK_FIELDS:
+                        content.append(following)
+                    else:
+                        break
+                declarations.append("\n".join(content))
+            return declarations
+        if declaration(current) == declaration(previous):
+            continue
+        if declaration(previous) and not declaration(current):
+            errors.append(f"{relative}: **Run start:** was removed; retain a declaration or Pending sentinel")
+            continue
+        errors.extend(f"{relative}: {message}" for message in run_start_record_errors(root, relative, current))
+    return errors
+
+
+RUN_START_CHECK_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
+                          "Release and landing", "May do alone", "Needs the owner",
+                          "Advisor", "Check-ins")
+
+
+def run_start_record_errors(root, inputs, text, *, require_authorized=False, pinned_lane_briefs=None, lane_brief_loader=None):
+    """Validate one selected Run start, including the lane brief it points to when applicable."""
+    from records import is_lane_brief, lane_brief, run_start_briefs, run_start_errors
+    errors = run_start_errors(text, inputs, require_authorized=require_authorized)
+    if errors or not re.search(r"(?m)^\*\*Run start:\*\*[^\S\r\n]*Lane ", text):
+        return errors
+    targets = run_start_briefs(text, inputs)
+    # The first link is the lane; established declarations can include source and task links.
+    if not targets:
+        return ["**Run start:** malformed lane pointer target"]
+    target = targets[0]
+    brief_path = root / target
+    if lane_brief_loader is not None:
+        body = lane_brief_loader(target)
+        if body is None:
+            return [f"**Run start:** lane brief does not exist in fetched origin/main: {target}"]
+    elif pinned_lane_briefs is not None:
+        if target not in pinned_lane_briefs or pinned_lane_briefs[target] is None:
+            return [f"**Run start:** lane brief does not exist in fetched origin/main: {target}"]
+        body = pinned_lane_briefs[target]
+    elif not brief_path.is_file():
+        return [f"**Run start:** lane brief does not exist: {target}"]
+    else:
+        body = brief_path.read_text(encoding="utf-8")
+    if not is_lane_brief(body):
+        return [f"**Run start:** pointer target is not a lane brief: {target}"]
+    brief = lane_brief(body, target)
+    if brief["errors"]:
+        return [f"**Run start:** pointed lane brief is malformed: {target}"]
+    if brief["lane"] != Path(target).stem:
+        return [f"**Run start:** lane header does not match brief filename: {target}"]
+    plan_folder = Path(inputs).parent.name
+    if not any(row["path"] == f"plans/{plan_folder}/plan.md" for row in brief["plans"]):
+        return [f"**Run start:** pointed lane brief does not include plans/{plan_folder}/plan.md"]
+    if require_authorized and brief["state"] != "running":
+        return [f"**Run start:** pointed lane brief must be running to launch; it is {brief['state']}"]
+    return []
 
 
 LANE_BRIEF_PATH = re.compile(r"releases/[0-9]+/briefs/[a-z0-9-]+\.md")
@@ -396,14 +488,43 @@ def _agent_tests(context):
     return validate(context.root)
 
 
+def _ledger_git_root(root):
+    """Check repository metadata without spawning Git for the history warning."""
+    try:
+        checkout = Path(root).resolve()
+        git_path = checkout / '.git'
+        if git_path.is_dir():
+            return (git_path / 'HEAD').is_file()
+        if not git_path.is_file():
+            return False
+        marker = git_path.read_text(encoding='utf-8').strip()
+        if not marker.startswith('gitdir: '):
+            return False
+        git_dir = Path(marker[8:])
+        if not git_dir.is_absolute():
+            git_dir = checkout / git_dir
+        return (git_dir.resolve() / 'HEAD').is_file()
+    except (OSError, UnicodeError, ValueError):
+        return False
+
+
 def _ledger(context):
-    from check_docs import read, ledger_errors
+    from check_docs import ledger_errors, ledger_history_errors
     root = context.root
     if not _catalog_ready(context):
         return []
     errors = []
-    errors.extend(ledger_errors(root))
+    errors.extend(ledger_errors(root, pin_snapshot=True))
+    if context.base:
+        errors.extend(ledger_history_errors(root, context.base))
+    elif _ledger_git_root(root):
+        errors.extend(ledger_history_errors(root, "HEAD"))
     return errors
+
+
+def _rule_homes(context):
+    from rule_homes import errors
+    return errors(context.root)
 
 
 def _markdown_links(context):
@@ -436,7 +557,7 @@ def _link_anchors(context):
     from check_docs import LINK, read
     root, fence = context.root, r"(?ms)^\s*```.*?^\s*```[^\n]*$"
 
-    from document_structure import markdown_heading_anchors
+    from otto.markdown import markdown_heading_anchors
 
     def anchors(relative):
         return {anchor for _, _, anchor in markdown_heading_anchors(read(root, relative))}
@@ -518,14 +639,6 @@ def _tracked_generated_skills(context):
     return errors
 
 
-def _body(context):
-    if context.body_file:
-        return context.body_file.read_text(encoding='utf-8')
-    if context.event:
-        return json.loads(context.event.read_text(encoding='utf-8')).get('pull_request', {}).get('body') or ''
-    return ''
-
-
 def _completion_impl(context):
     import check_completion as gate
     before = gate.project_statuses(context.root, context.base)
@@ -539,7 +652,7 @@ def _completion_impl(context):
 def _boundary_impl(context):
     import check_gap_boundaries as gate
     from gap_relationships import gap_metadata, parse_gap_aspirations
-    from records import read_text
+    from otto.markdown import read_text
     required = gate.affected_gaps(context.base, context.root)
     if not required:
         return []
@@ -559,7 +672,7 @@ def _boundary_impl(context):
 
 def _planning_impl(context):
     import check_project_planning as gate
-    from records import read_text
+    from otto.markdown import read_text
     names = gate.changed_projects(context.base, context.root)
     errors = []
     for name in sorted(names):
@@ -605,32 +718,6 @@ def _pack_shape(context):
         return [f"can't check new packs against the templates: {exc}; if the base revision is missing, fetch the PR base, then run the check again"]
 
 
-@dataclass(frozen=True)
-class Context:
-    root: Path
-    base: str | None = None
-    event: Path | None = None
-    body_file: Path | None = None
-
-
-@dataclass(frozen=True)
-class Check:
-    id: str
-    trigger: Literal["always", "pr"]
-    description: str
-    run: Callable[[Context], list[str]]
-
-    def __post_init__(self):
-        if not self.id or any(c.isspace() for c in self.id):
-            raise ValueError("check id must be a nonempty token")
-        if self.trigger not in ("always", "pr"):
-            raise ValueError("check trigger must be always or pr")
-        if not self.description.strip() or "\n" in self.description or "\r" in self.description:
-            raise ValueError("check description must be one nonempty line")
-        if not callable(self.run):
-            raise ValueError("check must be callable")
-
-
 def _project_delivery(context: Context) -> list[str]:
     from project_delivery import load_delivery
 
@@ -643,8 +730,10 @@ def _project_delivery(context: Context) -> list[str]:
 
 REGISTRY: tuple[Check, ...] = (
     Check('plan-catalog', 'always', 'Parse the plan catalog', _catalog),
+    Check('run-start-structure', 'always', 'Validate new or edited outside-lane Run start declarations', _run_start_structure),
     Check('unique-project-numbers', 'always', 'Require unique project numbers', _unique_project_numbers),
     Check('release-documents', 'always', 'Validate release documents', _release_documents),
+    Check('release-carry', 'always', 'Validate release move records and the generated Moved in and out sections', _release_carry),
     Check('active-plans-in-releases', 'always', 'Require every active plan in an unpublished release brief', _active_plans_in_releases),
     Check('lane-briefs', 'always', 'Validate lane briefs: shape, plans, releases, active lanes and Run start pointers', _lane_briefs),
     Check('strategy-consistency', 'always', 'Validate strategy structure and release kinds', _strategy_consistency),
@@ -657,6 +746,7 @@ REGISTRY: tuple[Check, ...] = (
     Check('obsolete-templates', 'always', 'Validate obsolete templates', _obsolete_templates),
     Check('agent-tests', 'always', 'Validate agent-test cases: fields, sections, covered files, chains and results', _agent_tests),
     Check('ledger', 'always', 'Validate ledger', _ledger),
+    Check('rule-homes', 'always', "Require templates to link each shared rule's home, not leave it blank", _rule_homes),
     Check('markdown-links', 'always', 'Validate markdown links', _markdown_links),
     Check('link-anchors', 'always', 'Validate links to headings in agent documents, templates and top-level docs', _link_anchors),
     Check('public-vision-content', 'always', 'Validate public vision source content', _public_vision),

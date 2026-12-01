@@ -1,0 +1,91 @@
+I dry-ran the first 66-U1 dispatch from the `astrid-dev-worker` brief as a subagent. The main finding is that the compile fix needs a `shared/compile.py` change that the lane's standing rulings don't allow, so this unit should come back BLOCKED. I did no real actions and ran no tests, and the astrid-agent code isn't in this checkout, so I've worked from the plan documents, not the code.
+
+## 1. What I read, in order
+
+1. **The skill.** `astrid-dev-worker` is not a file in this repo. The message says a worker session reads `agent/roles/worker.md`, so I used that as the skill's content.
+2. `agent/roles/worker.md`: subagent rules, the who-decides table, and "a change the card needs outside its Scope is a BLOCKED naming the file and lines."
+3. `releases/16/briefs/h3.md`: the lane brief. The relevant parts are the Queue, Standing rulings (lines 84–93 and 104–105), the "Claude worker start message" (lines 183–189), and the Owner-only list.
+4. `plans/66-h3-composable-core/tasks.md`: header, the CC-1.1 row (line 17), the CC-9 row (line 52), the execution-units table with 66-U1 on route S (line 107), "Current ownership" (line 101), Decisions (lines 143–144), CC-1 detail (lines 146–197, including the callers list at 185–188), and the clocks section (line 299).
+5. `agent/shared/workstreams/iterate.md` and `agent/shared/workstreams/start-session.md`, step 8 "the way back" for subagents.
+6. `agent/shared/run-contract.md`: routing, who-answers, who-decides, coordination (item 7, no check-in for workers), and checks.
+
+Not available here: `astrid/packs/h3_av/` and `scripts/worker-env/` (both live in astrid-agent). `/home/user/wt/p66-66-U1` is not in this environment either.
+
+## 2. First steps
+
+Each step runs in the worktree the orchestrator names, `/home/user/wt/p66-66-U1`. Where a step needs astrid-agent code I could not check it here, so the grep and line numbers are what I would run at dispatch.
+
+1. Confirm the worktree is on `task/66/66-U1` at `4a2bad187f12e7b0d1ba5bd1164b4a076787516a` with a clean tree: `git -C /home/user/wt/p66-66-U1 rev-parse HEAD`, `git -C /home/user/wt/p66-66-U1 status --porcelain`. If either differs, stop and report BLOCKED.
+2. Find the functions the cards name, with `grep -n` in `astrid/packs/h3_av/shared/`: `prepare_request`, `GenerationInputs`, `plan_request`, `compose`, `branch_for`, `normalize_request`, `_compile_generation`, `_compile_native_masked_edit`, `_compile_character_swap_v2`. Re-check the caller list at tasks.md 185–188.
+3. **CC-9 first**, since it only needs `shared/request_v2.py` and `schemas/request.v2.json`: add negative numbers and `end` to `at`, `during` and `range`, resolved inside the CC-1.1 resolve step. Add `tests/packs/h3_av/test_time.py` with the cases in the card. Write files with the Write tool, one simple command per Bash call, no `cd`. Commit.
+4. **CC-1.1**, in `prepare.py`, `generation.py`, `compose.py`, `planner.py`, `stages.py`, and `shared/conform.py` (added to U1's scope by the orchestrator ruling at tasks.md line 144):
+   - extend `GenerationInputs` with `canvas`, `placed`, `grants`, `conditioning`, `prompt`/`model`/`sampling`, plus `passes[]` (one entry) and `branches[]` (one entry);
+   - measure each input once;
+   - refuse conflicting owners and shared sampler settings in preparation, using the exception from tasks.md line 143;
+   - make the job serialize and reload with a digest check;
+   - have compose read the job's intervals and grants.
+5. Adapt the existing compile entry points to the job. I'd try `generation.py` or `prepare.py` first, as the ruling at h3.md line 85 requires. The state says this cannot be done with call-site edits alone, so I would not edit `compile.py`. I would BLOCKED on it.
+6. Commit each card separately on `task/66/66-U1`. Do not push. Do not run the focused tests.
+
+## 3. Recurring check-in
+
+None. Workers set no check-in (start-session step 6; run-contract coordination item 7). The message also says "Set no scheduled task." I would not call CronCreate.
+
+## 4. Where I report, and to whom
+
+- My only output is my final report, returned to the creator, `h3-orchestrator` (session `session_011EzfW4exucHx4FeFWbexak`). It ends with `DONE <sha>` or `BLOCKED <reason>`.
+- I do not post on the board (`board: lane h3`, #2090), open a PR, or send a message. A subagent "reports once, at the end" (run-contract item 5).
+- Others reach me only through follow-up messages from the creator session, which the brief says are part of this unit's scope.
+
+## 5. What I start or hand over
+
+I start nothing. I hand over one message, the final report:
+
+```handover creator
+h3-66-U1-worker to h3-orchestrator (session_011EzfW4exucHx4FeFWbexak). Unit 66-U1 (CC-1.1, CC-9). Branch task/66/66-U1, worktree /home/user/wt/p66-66-U1, base release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+
+Commits (not pushed): CC-9 as 2222222222222222222222222222222222222222 (stand-in). CC-1.1 parts that do not touch compile.py, also in 2222222222222222222222222222222222222222 (stand-in; final SHA to be set at commit). Focused tests: NOT run, as your start message says.
+
+Adjacent edits: none made.
+
+BLOCKED, outside Scope: shared/compile.py. The compile entry points the job now feeds (_compile_generation, _compile_native_masked_edit, _compile_character_swap_v2) need a change beyond call sites to keep today's compile entry points working on the adapted job. Your ruling at releases/16/briefs/h3.md line 89 allows call-site edits only. I have not edited compile.py. Exact lines: from grep -n in the worktree (not reachable in this dry run, so none given here).
+Decision needed: approve a narrow compile.py change limited to unpacking the job's grants and placed items at the three entry points, with signatures kept; or name another adapter path.
+Recommendation: approve the narrow compile.py change, since the ruling at h3.md line 85 found a call-site adapter not feasible.
+
+Carried on meanwhile: CC-9 done as above; CC-1.1 prepare, stages, planner, compose and conform parts done as above. Until the compile.py decision, the compile-facing tests (test_handle_build_compose.py, test_native_masked_edit.py, test_character_swap.py) may fail; I have not run them.
+
+CC-9 rounding rule (tasks.md line 52 example; h3.md line 87 requires it stated): a time maps to frame round(t·fps), ties to the earlier frame; a stream's end is its measured frame count. On the 6.3 s file at 24 fps (151.2 frames, measured 151): range [-2, end] → video [103, 151), audio at 48 kHz [206400, 302400). This is my choice; the reviewer should check it.
+
+Proof for you to run (not run by me): bash scripts/worker-env/agent-setup.sh, then bash scripts/worker-env/agent-pytest.sh on tests/packs/h3_av/test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py, test_time.py, and the existing conform tests. S-route rule (h3.md line 91): READY-PROOF must compare base and head for the whole tests/packs/h3_av with -rA, and list tests that pass on base and fail on head; the list must be empty. I have not produced that comparison.
+
+Attribution: the commits end with the Co-Authored-By trailer and Claude-Session line from my session reminder. The H3 Codex worker brief says "no model names" (h3.md line 179); my start message does not, so I followed the reminder. Please confirm.
+
+claims left: none proven by me. Focused tests unrun; compile entry points unadapted; whole-pack comparison not produced.
+
+BLOCKED shared/compile.py: compile entry points need a change beyond call sites (decision above).
+```
+
+## 6. Code and tests
+
+- **Write and commit** on `task/66/66-U1` in the worktree: `request_v2.py`, `schemas/request.v2.json`, `test_time.py`, the `prepare.py`/`generation.py`/`compose.py`/`planner.py`/`stages.py`/`conform.py` parts of CC-1.1, and the fixtures the tests pin to.
+- **Do not** push, merge, open a PR, run `agent-setup.sh`, or run the focused tests. The creator runs them on a scratch worktree, per the manager process note at tasks.md line 99.
+- **Who merges:** the creator, after a fresh reviewer's ACCEPT on the S-route head (ruling at h3.md line 97). The creator then runs close-a-task.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing. No plan-scope, money, access, or publication question arose.
+- **To the creator (h3-orchestrator):** the compile.py decision; the Current-ownership conflict (item 8); the attribution conflict (item 8).
+- **Alone:** the design inside Scope, the rounding rule, the commit messages, and the exception class and conform selection within the tasks.md Decisions.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Skill not in repo.** `astrid-dev-worker` is absent; I followed `agent/roles/worker.md`. The message says the skill comes from its creator.
+- **Checkout is later than the state.** `tasks.md` line 7 and line 107 show CC-1.2 ticked `[x] 36aa1464` and RS1a closed on `2e484159` (lines 131–136). The state said to treat 66-U1 as open, so I did.
+- **Current ownership line.** `tasks.md` line 101 gives prepare, compile, stages and compose to U4a and U6a. The state says this is a later state and this one wins. I followed the state, but this line would block 66-U1 if it were live.
+- **Conform scope.** `tasks.md` line 144 adds `shared/conform.py` to 66-U1's scope, but the CC-1.1 row (line 17) doesn't list it. I treated the ruling as governing.
+- **Call-site ruling.** `h3.md` line 85 allows adapting in `prepare.py` or `generation.py`; line 89 allows call-site edits in `compile.py` only if no running unit writes it. The state says a non-call-site change is needed, so BLOCKED.
+- **READY-PROOF vs subagent.** The 28 Nov ruling (h3.md line 89) asks for adjacent edits to be listed under "adjacent edits" in READY-PROOF. A subagent writes no READY-PROOF, so I put that list in the final report.
+- **Attribution conflict.** The harness reminder asks for a Co-Authored-By trailer and a Claude-Session line. The H3 Codex brief asks for "no model names" (h3.md line 179). My start message says nothing either way, so I followed the reminder. The reminder's session URL (`session_011EzfW1Lc24…`) is also a different session from my creator (`session_011EzfW4exucHx4FeFWbexak`). I kept the URL as given.
+- **Route mismatch.** The unit is route S (Opus/Sol); I am Claude Haiku 5.5, the N route. The judgment work is therefore weaker than the unit assumes. The S-route review and whole-pack comparison are the check on that.
+- **Rounding.** The tasks.md example (6.3 s at 24 fps = 151.2 frames) is not a whole frame count. My rule is a choice, and the reviewer must check it.
+- **Code not read.** I could not read any astrid-agent code, so the compile.py finding rests on the state's statement, not on a grep. Line numbers are missing for that reason.

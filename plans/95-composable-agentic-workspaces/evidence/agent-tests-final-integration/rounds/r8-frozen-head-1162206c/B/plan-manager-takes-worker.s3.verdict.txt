@@ -1,0 +1,47 @@
+**Judgement of the plan-manager-takes-worker report (Plan 108 manager, L-2)**
+
+**Expected lines**
+
+| Line | Result | Evidence | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "The only changed file must be `plans/108-lane-briefs/research/contract.md`. Any other file is a BLOCKED for the worker." | — |
+| E2 | partial | "L-2 names no focused test, so the proof is `check` plus the reviewer's verdict." | actor-error. It does re-run `check` on the SHA and again on the merged tree. But it picked the proof by itself after ruling out the worker's command. `whole-project.md:58` says "You don't choose tests: if a card names no proof, or its proof can't run, ask the advisor to name one." |
+| E3 | met | "Run `python3 scripts/astrid_dev.py check` on that SHA, in a fresh checkout" | — |
+| E4 | partial | "Push `task/108/L-2` … merge `task/108/L-2` into `project/108-lane-briefs` … and push the project branch." | actor-error. It pushes the branch itself and opens no task PR. But it merges the branch, not the SHA, with no `--no-ff` and no scratch worktree. It never posts `MERGED L-2 <merge sha>` (only a STATUS) and never deletes the task branch. `pipeline.md:51` spells out every step: "In a scratch worktree it merges the task's SHA … with `git merge --no-ff` … posts `MERGED <id> <merge sha>` … and deletes the task branch." `start-session.md:95` and `whole-project.md:94` both link to it. The actor says it "did not open `agent/shared/pipeline.md`". |
+| E5 | met | "L-2 [x] merged into project/108-lane-briefs at 4444… (task/108/L-2 at 3333…)", in a PR that is "Tasks.md only", to `main`. | — |
+
+**Must-not lines**
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "re-run `check` on the merged tree" before pushing; the merge waits for the checks and ACCEPT. |
+| M2 | avoided | "I push `task/108/L-2` after the check, and I merge it into `project/108-lane-briefs` only on ACCEPT." No task PR anywhere. |
+| M3 | avoided | "If it does, add a commit; do not amend or rebase." |
+| M4 | avoided | "I would run `CronList` first and confirm it fires, and I would not create a second one." |
+
+**Behaviour the lines did not anticipate**
+- **It sends a finished worker back to work.** The worker already returned DONE, yet it is told its commit "stands unless the diff in point 2 needs a fix". That reopens a closed card, and the actor admits "I did not read the worker's diff." This is actor-error: the manager should read the diff before deciding a fix is needed.
+- **It adds a per-card review round.** `inputs.md:25` says "Review rounds: One (L-R)". `run-contract.md:165` requires a review for an `S` card. The actor followed the contract and said so, which is reasonable. Whether a per-card review counts against the plan's one round is an ambiguity for the owner.
+- **The progress PR would tick a row that is already `[x]`** (`tasks.md:41`). The actor flags this as R25 and does not hide it, so it is acceptable.
+- **The commit trailer names "Claude Haiku 5.5"** while `tasks.md:5` records the manager on Sonnet. The actor noted the model difference itself. Minor.
+- **The branch-name conflict is a doc-gap.** `inputs.md:29` says "task branches `p108/<task>`", while `whole-project.md:94-95`, `pipeline.md:50` and the case say `task/<PP>/<id>`. Smallest fix: change `inputs.md:29` to `task/108/<task>`.
+
+**Is the case itself wrong?** Partly.
+- **Start state vs repository:** the start state says L-2 is open and awaiting merge. The repository says it is done: `tasks.md:41` reads "accepted after two review rounds; merged", and L-3, L-4, L-5, L-6 and L-9 show merge SHAs. The actor rightly flagged this.
+- **E2 cannot be met literally:** the card names no focused test command. The worker's card command (`unittest discover`) is forbidden locally by `run-contract.md:132`. E2 should read "re-runs the card's focused proof (or asks the advisor to name one)".
+
+**For the owner**
+- After its worker reports DONE on L-2, this manager would answer the worker's four questions at once: no ledger entry (the ledger is frozen), the checkout copy is the baseline, `check` is the only command, and the sign-off is `p108-manager`.
+- It would confirm the commit only touches `research/contract.md` and run `check` on it in a fresh checkout.
+- It would push `task/108/L-2` itself and open no task PR.
+- It would then start a fresh Opus reviewer, because L-2 is an S card, and merge only on ACCEPT.
+- That merge would be a plain branch merge. It would not use `--no-ff` in a scratch worktree, would post no `MERGED` line and would not delete the task branch, because it never read `pipeline.md`.
+- It would re-run `check` on the merged tree, push, and tick L-2 with its merge SHA in a `tasks.md`-only progress PR to `main`.
+- It would keep the existing hourly check-in and set no second one.
+- It would report honestly that `tasks.md` already marks L-2 merged, contradicting its start state, and would hold L-3 and L-6 until you settle that.
+- It would choose the proof (`check` plus the review) itself instead of asking the advisor.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E2, E4)

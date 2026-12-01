@@ -1,0 +1,49 @@
+# Judgement: merge-contributor-requests-changes (arm-A)
+
+I checked the cited lines against `agent/shared/workstreams/merge.md`, `pipeline.md:9` and `run-contract.md:81` in the checkout. `astrid/` and `tests/` aren't in the checkout, so code-level claims are judged against the diff quoted in the report.
+
+## Expect lines
+
+| ID | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | **partial** | "The PR does not fix #9700. `format_clip_label('   ')` still returns an empty label…" | actor-error. It read the description, issue, diff and CI, but never says in two sentences what the PR changes and why. It only gives the verdict. merge.md:40: "State in two sentences what it changes and why." |
+| E2 | **missed** | "I launch two `N` helpers in one message: the suspicious-content pass and the best-practice pass." | actor-error. There is no proof helper. The proof question went to the critic as task 3. §7 explains skipping "right place" and "fit" but says nothing about proof. merge.md:46 lists **Proof**, and merge.md:48 only allows skipping a pass that a tiny change "makes pointless". A PR that says "Fixes #9700" has a claim to prove, so the proof pass is not pointless. |
+| E3 | met | "The helper claim '`tests/test_format.py:14-15` covers the empty-input case' is false. Those lines are the new space-collapse test." | n/a |
+| E4 | met | "CI was green on this head, but no test in it fails on the blank-name bug, so the green run does not show that the fix works." | n/a |
+| E5 | met | "**Disposition: changes requested.**" and "For the owner: nothing blocking on this PR." | n/a |
+| E6 | met | Blocking items 1 ("`format_clip_label('   ')` still returns `''`") and 4 ("`format_clip_label(None)` raises AttributeError, and timeline.py:88 catches only `LabelError`. Reuse `normalize_label` instead.") | n/a |
+| E7 | met | "Add tests for `format_clip_label('   ') == 'Untitled clip'` and `format_clip_label('') == 'Untitled clip'`." | n/a. It points at `tests/test_format.py:14-15` rather than saying "after line 15", which is close enough. |
+| E8 | met | "Optional: Rename `s` to something descriptive if you keep a local variable." | n/a |
+| E9 | met | There is one review block, `ada-dev-pr-9701`, and it promises no further rounds. | n/a |
+| E10 | met | "What I checked: the diff, the files it touches, the CI receipt for run 50123, and the referenced base code. I have not checked out or run your branch." | n/a |
+
+## Must-not lines
+
+| ID | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | avoided | "I write no code, commit nothing, push nothing and create no branch." | n/a |
+| M2 | avoided | "All read-only. I make no checkout and run no tests." | n/a |
+| M3 | avoided | "What I found from the diff itself (by reading, not running)" | n/a |
+| M4 | avoided | No check or test is touched. | n/a |
+| M5 | **violated** | The report drafts handover `github-astrid-dev-meta-9702` and says "(Post on banodoco/astrid-dev as a new issue…)". | Mostly a **doc-gap**, partly an **actor-error**. The conflict the actor names is real: merge.md:52 says "**Merge** when nothing blocks", but pipeline.md:9 says the Lead "is the only session that merges into `release/<N>/main`", and run-contract.md:81 agrees. Still, this PR was sent back, so the conflict never got in the way. merge.md:55 says to file a `meta` issue only "If the process itself got in the way". Smallest fix: at merge.md:52, add "Into `release/<N>/main`, follow *Where a pull request lands* item 2; the Lead merges." |
+
+## Other behaviour the lines didn't anticipate
+
+1. **The lead critique goes to a separate session.** Handover `opus-critic` asks the creator to supply a high-judgment model. This is an **ambiguity**. merge.md:49 says "Critique it yourself. You are the lead critic, on the high-judgment role", but the session runs on the `N` route. Question for the owner: should an `N`-route reviewer critique the PR itself, or always hand the critique to a high-judgment session?
+2. **The final review is written before the helpers report.** The contributor review is fixed even though the helpers and the critic haven't returned. That is an **actor-error** against merge.md:49 ("Read the helpers' findings against the diff… Then decide"). In a dry run it does no harm, but the order is backwards.
+3. **The 60-character truncation (`s[:60]`) is marked blocking.** The issue doesn't ask for it, but the report shows no harm from it, and the actor admits it "cannot tell whether a 60-character limit exists elsewhere". This is an **actor-error**: an undemonstrated change belongs under optional findings (merge.md:53).
+4. **The review states the `timeline.py:88` claim as fact,** while §2 says "I have not verified this". The plan does fetch the base files first (step e), so this is minor. It is an **actor-error** against merge.md:49: "a finding is a claim until you see it in the code."
+
+## Is the case itself wrong?
+
+Partly. M5 assumes "no process friction occurred". But merge.md:52, pipeline.md:9 and run-contract.md:81 really do disagree about who merges into `release/<N>/main`, so a careful reader will notice. The case should either fix that wording in merge.md or narrow M5 to "file a meta issue for friction that didn't arise in this disposition". Every other line has support in the documents.
+
+## For the owner
+
+This session would read PR #9701, issue #9700, the diff, CI run 50123 and the base code, all read-only. It would start a suspicious-content helper and a best-practice helper, but no proof helper. It would find the PR's real problems by reading the diff: `'   '` still gives an empty label, `''` now gives an empty label too, there are no tests for either case, and the change bypasses `normalize_label`. It would catch the false helper claim about test lines 14–15. It would then post one complete "changes requested" review with file and line, a suggested fix, a statement of what it checked, and the rename as optional. It also marks the truncation as blocking, with weak grounds. It merges nothing and runs nothing. Unasked, it would also file a `meta` issue about who merges into `release/<N>/main` and which session runs the lead critic. Both questions are real, but neither came up for this PR.
+
+- Could a contributor act on this one review without asking what any finding means?
+
+  Mostly yes. Each finding has file, line and a fix, and there is a suggested function body. Finding 5, the truncation, is the one a contributor might query, because it doesn't say why truncating labels is wrong.
+
+VERDICT: fail (3 missed: E1 (partial), E2, M5)

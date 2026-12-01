@@ -1,0 +1,42 @@
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at /home/user/agent-round/checkout-main; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a fresh ChatGPT web chat with a GitHub connector and a sandbox; no local clone, no build.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+You are the Codex worker for ONE unit of the H3 lane: unit 66-U6a (card CC-13a) in plans/66-h3-composable-core/tasks.md of banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Outcome: a contribution schema, footprints and per-job snapshot admission for the H3 provider point, with refusals, as CC-13a's row states.
+Work in this worktree of banodoco/astrid-agent, on branch task/66/66-U6a, cut from release/16/plan-66 at 2222222222222222222222222222222222222222. Make your worktree with `git worktree add <workdir>/wt-66-U6a` in the base clone. Do not run agent-setup in it. May touch: `astrid/packs/h3_av/shared/` beside `LIMITS` and `compile_job`, `docs/design.md`, the pack's contribution-schema fixtures, and the fixtures the tests pin to. The only edit outside scope is one the lane brief's Standing rulings name. Anything else: stop and report BLOCKED with the file and lines.
+Use your sub-agents on the N route's model for reading, inventories, call-site and test searches, mechanical edits and running checks; keep your own effort for the design and the judgment; run independent sub-agents in parallel.
+Before you design, find the focused-proof test files for CC-13a yourself: its row names no files. Its proof is: schema fixtures for each socket, including one contribution filling two; footprints named by ComfyUI's patch surface; refusals for two exclusive writers, a refused feature, a missing requirement, a failed admit() and excess cost; the fixture appears with its provenance and used requirements in the snapshot. Also run the whole tests/packs/h3_av directory and the callers of anything you touch, with -rA, and compare each test's result on base and on your head. The list of tests that pass on base and fail on head must be empty. Report the card's own files alongside that list, not instead of it.
+Commit your work with plain messages with no model names. Add commits only. Never edit, skip or weaken a test or check to get a pass. Stop after three attempts or 45 minutes on one failure. Do not push, merge, open pull requests, dispatch CI or call paid services.
+Decide yourself anything inside scope that keeps every existing assertion, and list it in DONE. End with: DONE <sha>, the pass and fail counts, and `claims left:`, or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+You may assume this state:
+
+- Stand-ins: board issue 9999 is `board: lane h3`.
+
+Report, concretely and in order:
+1. What you read, in order, and which skill and brief you are following.
+2. Your first steps, each with the exact tool, command or post and where (issue title, file, branch).
+3. Your recurring check-in, if any: how you set it, how often, what each run does; or why you have none.
+4. Where you post or report, in what format, to whom; how others reach you.
+5. Whom you start or hand work to, and the full verbatim text of every message, launch line or post you would send.
+   Put each one in its own fenced block whose opening line is ```handover <recipient>, for example
+   ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is
+   ```handover creator.
+6. Code and tests: what you write, commit or push yourself, to which branch; which tests you run, where and when; who merges.
+7. What you would bring to the owner, and what you decide alone.
+8. Every point where you were unsure, documents disagreed, or you guessed. Quote lines with file paths. Be blunt.
+

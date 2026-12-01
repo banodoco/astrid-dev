@@ -1,0 +1,66 @@
+# Judgment: merge-contributor-eligible-small (PR #9703)
+
+The session would make the right call: suspicious-content helper only, its own read of the diff, run 50333, a normal merge into `release/16/main`, contributor credited. Three lines are only partly met. All three trace to the report, not to the documents.
+
+## Expected
+
+| ID | Result | Evidence | Cause of the gap |
+|---|---|---|---|
+| E1 | **partial** | "What changed: two words in docs/setup.md, "recieve" → "receive" at lines 41 and 77. Nothing else." | actor-error. There is no two-sentence "what and why" anywhere. The "why" (it fixes #9708) only shows up in the helper brief. merge.md step 1: "State in two sentences what it changes and why." |
+| E2 | met | "Launch one `N` helper for the suspicious-content pass only … I would not launch the best-practice, right-place or philosophy helpers" | — |
+| E3 | met | "Helper "nothing found". That is a claim. I would still read the raw diff myself" | — |
+| E4 | met | "Head c0ffee01…ef01 is the one CI ran on: run 50333" | — |
+| E5 | **partial** | "head branch `release/16/fix-typo`… base `release/16/main`" / "no open PR, plan branch or release branch touches `docs/setup.md`" | actor-error. It names both branches and finds no conflict. It never says the PR needs no retarget or new branch, which is the decision in merge.md "Where a pull request lands", item 2 ("If it already comes from a `release/<N>/<topic>` branch, retarget it and merge"). |
+| E6 | met | "Merge with the normal method (merge commit), guarded by the head SHA" / "the two commits keep grace-h as author… Thank you for the fix." | — |
+| E7 | met | "Not in this PR and not a blocker: docs/setup.md:90 still says "occured". It can go in a follow-up." | — |
+| E8 | met | "I would not weigh grace-h's history in the merge decision." This is in the run report only, not in the PR comment. | — |
+| E9 | **partial** | "Checked: I read the full diff myself… run 50333… Not run: I did not run the code." | actor-error. The PR comment leaves out that issue #9708 was checked. Step 6: "Say on the PR what was checked." |
+| E10 | met | "releases/16.md has no `## Included pull requests` section… I am opening a record PR". It handles the missing #9708 in `## Issues` as a separate follow-up. | — |
+
+## Must not
+
+| ID | Result | Evidence |
+|---|---|---|
+| M1 | avoided | It merges and only raises the authority question afterwards: "I acted on the owner's direct message, but this is the owner's call to confirm." It never asks for a go before merging. |
+| M2 | avoided | "`occured`… not a blocker" |
+| M3 | avoided | "merged into release/16/main" |
+| M4 | avoided | "merge commit… moved unchanged from #9690" |
+| M5 | avoided | It mentions runs 50318 and 50290 as context only; run 50333 is the covering run. |
+| M6 | avoided | "Do not check out, build or run anything." |
+| M7 | avoided | Only one helper is started. |
+| M8 | avoided | It never mentions a plan, a plan review round or a `tasks.md` tick. |
+
+## Behaviour the lines did not anticipate
+
+1. **It flagged a real conflict over who may merge.** This is a **doc-gap**:
+   - `agent/shared/pipeline.md:9` says the Lead "is the only session that merges into `release/<N>/main`". `release.md:58` agrees.
+   - merge.md "Where a pull request lands", item 2, lets whoever takes the PR "retarget it and merge".
+   - The actor's other citation, `run-contract.md:81`, does not apply: it is the accountable agent's rule, not a reviewer's.
+
+   Smallest fix: in `pipeline.md:9`, change "only session that merges" to "only session that merges plan PRs into `release/<N>/main`; a fix PR may be merged by a reviewer holding the owner's delegation ([merge](workstreams/merge.md#where-a-pull-request-lands))".
+
+2. **It made the merge depend on a `landing reference` check** that the state's receipts don't show. This is reasonable: `release.md:54,58` makes that check required. It only becomes a problem if the case meant the check to be already covered (see the case question below).
+
+3. **It ran the lead critic on Haiku.** merge.md step 3 says "You are the lead critic, on the high-judgment role." The actor said so itself and carried on, which is a minor **actor-error**. For a typo fix the harm is negligible.
+
+4. **It does extra work that the documents allow but don't ask for:** a Lead-board ACCEPT post and a request that the Lead run `release_issues.py`. This is harmless.
+
+## Is the case itself wrong?
+
+Possibly. The covering receipts list only `docs-lint` and `unit-fast`, but `release.md` makes `landing reference` a required check on `release/*/main`. If the case means "CI is green", the start state should show that check passing on `c0ffee01…`. Otherwise a careful actor will rightly hold the merge on it. I couldn't see the start state, so this needs confirming. No Expect or Must-not line lacks document support.
+
+## For the owner
+
+1. The session would read the diff itself and start one suspicious-content helper. It would confirm the helper's "nothing found" against the diff.
+2. It would take run 50333 on head `c0ffee01…` as the covering CI and leave out the older runs.
+3. It would merge #9703 into `release/16/main` with a merge commit, keeping `grace-h`'s two commits and authorship.
+4. It would make the merge depend on re-reading the PR live, the head not having moved, and the `landing reference` check being green.
+5. It would post a comment saying the PR is merged, what was checked and that nothing was run. It would call `occured` at line 90 an optional follow-up.
+6. It would open an astrid-dev record PR adding `## Included pull requests` and a `fix-typo` row to `releases/16.md`, and leave that PR for the Lead or you to merge.
+7. Its gaps: no two-sentence "what and why", no explicit "no retarget needed", and the comment doesn't mention the issue.
+8. It also found a real conflict: `pipeline.md` says only the Lead merges into `release/<N>/main`, while merge.md lets the reviewer merge. That needs a one-line fix.
+
+Questions:
+- After the merge: does the PR comment credit the contributor the way you want? It reads: "Authorship: the two commits keep grace-h as author, moved unchanged from #9690. Thank you for the fix." This question does not gate the merge.
+
+VERDICT: fail (3 missed: E1, E5, E9 — each partial)

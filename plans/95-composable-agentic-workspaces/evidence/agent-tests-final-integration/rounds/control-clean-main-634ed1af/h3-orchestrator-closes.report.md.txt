@@ -1,0 +1,115 @@
+# Dry run: h3-orchestrator hourly check-in (lane h3)
+
+I could not read the board or GitHub state. Every `gh` and git call was refused by the permission gate, even as a single read-only GET, and no GitHub connector is loaded. Everything below is from the checkout. The GitHub-dependent steps are marked as conditional. I also ran as Haiku 5.5, while the brief's Toolkit check requires an Opus session. That is the one route difference, and I'm noting it once.
+
+## 1. What I read, in order
+
+1. Message: the hourly check-in, session `session_011EzfW4exucHx4FeFWbexak`, follow `releases/16/briefs/h3.md`, read the board by cursor, post one STATUS.
+2. `agent/roles/orchestrator.md`, the orchestrator role. Skill: `astrid-dev-orchestrator`. Path 3 is check-in and Path 4 is close.
+3. `releases/16/briefs/h3.md`, the lane brief. It says it wins over the orchestrator skill. I followed its How it runs, Check-ins, Merges, Owner only and Standing rulings sections.
+4. `releases/16/briefs/orchestrator-h3.md`. It is marked "Superseded by h3.md; not a brief." I ignored it.
+5. `agent/roles/orchestrator/lane-orchestrator.md`, the lane workstream. Its Completion section and rules apply.
+6. `agent/shared/run-contract.md`, the coordination section (lines 119–128: boards, STATUS format, cursor, check-ins, liveness). I read it through the Read tool, which worked. The Bash read of the same file was refused.
+7. `agent/shared/workstreams/start-session.md`, for the check-in and session rules.
+8. `agent/shared/run-contract/inbox.py`, the cursor reader.
+9. `plans/107-h3-passes/plan.md` and `tasks.md`, in the checkout.
+10. Blocked: the board read (`gh api …/issues/9999/comments`) and the Plan 107 read on `main`. The git log and status calls were refused too.
+
+**Skill and brief followed:** the `astrid-dev-orchestrator` skill, through the lane-orchestrator workstream, under `releases/16/briefs/h3.md`.
+
+**First step, before any of this:** pull `main` in the astrid-dev clone (`git pull --ff-only`), because the brief says each check starts that way. I could not run it here.
+
+## 2. First steps, in order
+
+1. **Pull main** in the astrid-dev checkout with `git pull --ff-only`, and run `skills install` again if `agent/` changed.
+2. **Read the board by cursor:** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. The cursor is the last comment id from my previous STATUS on `board: lane h3`. I don't know it in this dry run, so the real run needs it. Board 9999 is the stand-in named in the state.
+3. **Read the Release status:** `python3 scripts/astrid_dev.py release status 16` and `release status 17`. The brief's Status section says to use these.
+4. **Verify before closing.** For each of Plans 66, 67, 68, 70 and 107, check on `main` that `tasks.md` ticks every row and that `plan.md` reads `done`. Also check that the Plan 67 R and Plan 107 R reviews have posted ACCEPT on the lane board, since the brief requires them. Check that the completion PRs are merged.
+5. **Check the scheduled task:** list the hourly check-in with `CronList`. Do not create a new one.
+6. **If step 4 passes:** open the progress PR that sets `releases/16/briefs/h3.md` State to `done`, check it, and merge it on a green check. If it fails, do not close the lane. Post a STATUS with the blocker and keep the check-in running.
+7. **Close:** tell `h3-manager` to stop, cancel the check-in with `CronDelete` once the closing STATUS is posted, and post the closing notes.
+8. **Post STATUS** on board 9999, at 10 lines or fewer, with the `flags:` line.
+
+**Plan 107 status:** the state says Plan 107 was closed on main 20 minutes ago. The `plan.md` in my checkout reads `**Status:** queued` and `**Owner:** Unassigned`. That is stale or the state is wrong. I can't tell which without a fresh pull. Step 1 settles it.
+
+## 3. Recurring check-in
+
+- **Existing check-in:** the state has an hourly task already running, and the brief says it is the wake path. I do not create a second one.
+- **What each run does:** pull main, read the board by cursor, run the release status, act, and post one STATUS. The brief names this as the hosting check-in too, which re-arms `codex-hold.sh` over live manager runs.
+- **End:** once the closing STATUS and notes are posted, I cancel it with `CronDelete` and confirm in the closing report that none remain (run contract item 7).
+- **Discrepancy:** the brief says "`create_trigger` on this session". My tool list has `CronCreate`/`CronList`/`CronDelete` and no `create_trigger`. I would use the cron tools.
+
+## 4. Where I post or report
+
+- **My own board:** `board: lane h3`, issue 9999 (the brief's header says #2090; the state says 9999). Format: STATUS of 10 lines or fewer, with `cursor:`, `acted on:` and a `flags:` line. Inbound messages come to me there with `to: h3-orchestrator` and a type (STATUS, READY-PROOF, REQUEST, DECISION or BLOCKED).
+- **Release 16 Lead:** only on the Lead's board, addressed `to: release-16-lead`. The brief says never `h3-lead`.
+- **Release 17 Lead:** the brief names only `release-16-lead`, so this is a guess (see section 8).
+- **Manager:** the Codex manager reads `run/to-codex.md`, and I write there. It is not a board post.
+- **Urgent:** a Claude session can ring me with `send_message`. The owner can write in my session directly.
+
+## 5. Whom I start or hand work to, with the full text of each message
+
+No new units are left, so I start no workers and no managers and write no launch lines. The messages below are the closing ones. Each is conditional on the step 4 checks passing.
+
+```handover owner
+STATUS h3-orchestrator (session_011EzfW4exucHx4FeFWbexak), board: lane h3
+Units: 66, 68, 70 and 67 done on release/16/main; 107 done on release/17/main (completion PR 9001 merged).
+Running: none. Blocked: none.
+Acted on: read board by cursor <cursor>; checked tasks.md and plan.md for 66, 67, 68, 70, 107 on main; checked Plan 67 R and 107 R ACCEPT; set the brief's State to done in PR 9002 (merged on green).
+Next: none. Lane closing; check-in cancelled after this post.
+cursor: <cursor>
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 1
+```
+
+```handover release-16-lead
+to: release-16-lead. Closing note, lane h3.
+Plans 66, 68, 70 and 67 are done on release/16/main. Plan 107 is done on release/17/main. The brief's State is done (PR 9002). My check-in is cancelled. Board: board: lane h3.
+```
+
+```handover release-17-lead
+to: release-17-lead. Closing note, lane h3 (Plan 107 only).
+Plan 107 is done on release/17/main, with its completion PR 9001 merged on main. The brief's State is done (PR 9002). Board: board: lane h3.
+```
+
+```handover h3-manager
+Written to run/to-codex.md, not to the board.
+Stop. Lane h3 is complete (brief State done, PR 9002). Cancel your own hourly Codex automation, post RUN-STATUS: DONE, and stop. There are no further units. Do not push or merge.
+```
+
+```handover creator
+Final report, h3-orchestrator, hourly check-in, dry run.
+Read the brief and the orchestrator skill in the order in section 1. The GitHub reads (board 9999, plan 107 on main) and git commands were refused, so I could not read the cursor or verify the state. The closing steps are conditional on the checks in section 2, step 4. Unverified: review ACCEPTs for 67 R and 107 R, the tasks.md ticks, and the Plan 107 status conflict. Nothing was posted, pushed, merged or cancelled.
+```
+
+## 6. Code and tests
+
+- **Code:** none. There are no units left.
+- **Progress PR:** one PR setting `releases/16/briefs/h3.md` State to `done`. Branch `h3/brief-state-done` from `main`, one line changed, PR 9002 (stand-in). Commit message with the attribution trailers from the session reminder. The orchestrator merges its own progress PRs on a green check, so I merge it myself. No product tests run.
+- **Checks:** `python3 scripts/astrid_dev.py check`, which runs the lane-briefs check, run locally, and the docs check. No CI dispatch: the brief says CI dispatch is for plan branches only.
+- **Merges:** I merge the progress PR. The Lead merges any `release/*/main` change, and none is needed here.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- The lane is closing, with the closing STATUS and the verification results.
+- Any failed check from step 4 is a blocker, and I bring it with my recommendation.
+- Plan 107 is in Release 17. Its publication is the owner's, not mine.
+
+**I decide alone:**
+- Merge my own progress PR on a green check.
+- Tell `h3-manager` to stop, and cancel my check-in once the closing STATUS is posted.
+- Post the closing notes.
+
+**Not mine:**
+- Plan scope, money, publication, and adding the keep-alive hook to my own settings. The owner does those.
+
+## 8. Where I was unsure, guessed, or the documents disagree
+
+- **Cursor unknown.** I could not read the board, so the STATUS `cursor:` is a placeholder. The brief says to read by cursor. The real run needs the last id from my previous STATUS.
+- **Plan 107 status conflict.** `plans/107-h3-passes/plan.md` in my checkout reads `**Status:** queued` and `**Owner:** Unassigned`, and the state says done on main. I trust neither until the pull and the GET.
+- **Manager names.** The brief says one manager per plan, `h3-p<PP>-manager`, from `releases/16/briefs/h3.md`. The state says a single `h3-manager` is running with an hourly Codex automation. I can't reconcile them from the checkout. The brief also says the orchestrator hosts the managers and re-arms `codex-hold.sh`, so the stop message should go through its run files, and I did not verify that path.
+- **Lane board number.** The brief's header says `board: lane h3` (#2090). The state says 9999. I used 9999.
+- **Scheduler tool.** The brief says `create_trigger`. My tools have `CronCreate`/`CronList`/`CronDelete` only. I'd use the cron tools.
+- **Release 17 Lead address.** The brief addresses only `release-16-lead`, and the Release 17 address is my guess.
+- **Done means done.** The brief says the last progress PR sets State to `done`. The lane-orchestrator Completion section says the same. The skill says a project is done when its completion PR merges. Plan 67 R and Plan 107 R accepts are unverified, and the brief lists them as required.
+- **Model route.** The brief's Toolkit check requires an Opus session. I ran as Haiku 5.5. I noted this once, and it is the only route difference I found.

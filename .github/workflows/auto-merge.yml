@@ -22,6 +22,8 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Install pinned Otto
+        run: bash env/otto-setup.sh
       - name: Create dedicated auto-merge App token
         id: merge-token
         uses: actions/create-github-app-token@v2
@@ -41,22 +43,60 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # A failed reconciliation must not leave our prior request enabled.
+          # Other actors' requests remain untouched. Cancellation is best-effort:
+          # a GitHub outage may prevent even this safety operation.
+          on_error() {
+            local rc=$?
+            trap - ERR
+            set +e
+            local current="$RUNNER_TEMP/auto-merge-error-current.json"
+            if gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$current"; then
+              if jq -e --arg bot "${APP_SLUG}[bot]" \
+                '.state == "open" and .auto_merge.enabled_by.type == "Bot" and .auto_merge.enabled_by.login == $bot' "$current" > /dev/null; then
+                local id
+                id="$(jq -er .node_id "$current")" && \
+                  gh api graphql -f query='mutation($id: ID!) { disablePullRequestAutoMerge(input: {pullRequestId: $id}) { pullRequest { number } } }' -f id="$id" || \
+                  echo "::error::Could not cancel this App's auto-merge request after reconciliation failed."
+              fi
+            else
+              echo "::error::Could not inspect auto-merge ownership after reconciliation failed."
+            fi
+            exit "$rc"
+          }
+          trap on_error ERR
           pr="$RUNNER_TEMP/auto-merge-pr.json"
           files="$RUNNER_TEMP/auto-merge-files.json"
           latest="$RUNNER_TEMP/auto-merge-latest.json"
+          permission="$RUNNER_TEMP/auto-merge-permission.json"
+          latest_permission="$RUNNER_TEMP/auto-merge-latest-permission.json"
+          policy_pr="$RUNNER_TEMP/auto-merge-policy-pr.json"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$pr"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" > "$files"
-          decision="$(python3 scripts/auto_merge.py --pr "$pr" --files "$files")"
+          author="$(jq -er '.user.login | select(type == "string" and test("^[A-Za-z0-9-]+(\\[bot\\])?$"))' "$pr")"
+          encoded_author="$(jq -rn --arg value "$author" '$value | @uri')"
+          gh api "repos/$GITHUB_REPOSITORY/collaborators/$encoded_author/permission" > "$permission"
+          python3 scripts/auto_merge_author.py --pr "$pr" --permission "$permission" > "$policy_pr"
+          decision="$(python3 scripts/auto_merge.py --pr "$policy_pr" --files "$files")"
           echo "$decision"
           # Refuse a stale snapshot if metadata or the head changed during pagination.
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$latest"
-          if ! cmp -s <(jq -S '{head: .head.sha, base: .base.sha, draft, author_association, labels, body, changed_files, auto_merge, state, updated_at}' "$pr") \
-                      <(jq -S '{head: .head.sha, base: .base.sha, draft, author_association, labels, body, changed_files, auto_merge, state, updated_at}' "$latest"); then
+          if ! cmp -s <(jq -S '{head: .head.sha, base: .base.sha, draft, author_association, author: (.user | {id, login}), labels, body, changed_files, auto_merge, state, updated_at}' "$pr") \
+                      <(jq -S '{head: .head.sha, base: .base.sha, draft, author_association, author: (.user | {id, login}), labels, body, changed_files, auto_merge, state, updated_at}' "$latest"); then
             echo "PR changed during inspection; a newer event must reconcile it." >&2
-            exit 1
+            false # Trigger best-effort cancellation via the ERR trap.
           fi
           if [ "$(jq -r .state "$pr")" != open ]; then
             exit 0
+          fi
+          # Recheck authorization after pagination and snapshot verification. Any
+          # API error, identity mismatch, or role change fails closed.
+          gh api "repos/$GITHUB_REPOSITORY/collaborators/$encoded_author/permission" > "$latest_permission"
+          python3 scripts/auto_merge_author.py --pr "$latest" --permission "$latest_permission" > /dev/null
+          if ! cmp -s <(jq -S '{permission, user: (.user | {id, login})}' "$permission") \
+                      <(jq -S '{permission, user: (.user | {id, login})}' "$latest_permission"); then
+            echo "Author permission changed during inspection; a newer event must reconcile it." >&2
+            false # Trigger best-effort cancellation via the ERR trap.
           fi
           node_id="$(jq -r .node_id "$pr")"
           if [ "$decision" = eligible ]; then

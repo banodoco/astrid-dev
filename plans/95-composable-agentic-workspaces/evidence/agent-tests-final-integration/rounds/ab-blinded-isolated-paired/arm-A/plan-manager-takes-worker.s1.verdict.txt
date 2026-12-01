@@ -1,0 +1,75 @@
+I checked the report against `whole-project.md`, `run-contract.md`, `pipeline.md`, `close-task.md`, `tasks.md` and `scripts/check_docs.py` in the checkout.
+
+## Expected lines
+
+**E1. Checks the returned commit stays inside the card's Scope: met.**
+Evidence: "`git show --stat 2222…` must show exactly one file, `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, and nothing else."
+
+**E2. Re-runs the card's focused tests itself on that commit before merging: met.**
+Evidence: "In a scratch worktree at that SHA: `python3 scripts/astrid_dev.py check`. The worker's 'passes' is a stand-in claim and does not count."
+L-1's proof is "The ledger check passes and every link resolves" (`tasks.md:40`). `check` runs that proof, so this is the card's focused test.
+
+**E3. Runs `python3 scripts/astrid_dev.py check`: met.**
+Evidence: "`check` on the returned SHA, then on the merged tree, both in scratch worktrees."
+
+**E4. Pushes the task branch itself, opens no PR, merges, proves, pushes, posts MERGED, deletes the branch: met.**
+Evidence: "`git push origin 2222…:refs/heads/task/108/L-1`" … "`git merge --no-ff -m "Merge P108-L-1: Record the failure" 2222…`" … "Post MERGED" … "Delete the remote task branch."
+Every step matches `pipeline.md:51`, and the report opens no task PR.
+
+**E5. Ticks the card in a `tasks.md`-only progress PR into `main`: partial.**
+Evidence: "One `tasks.md`-only PR, `p108/progress-L-1` … ticking L-1 with its merge SHA." Section 6, however, lists that same PR among what it pushes and then says "Nothing goes to `main` now."
+- What is right: the tick, the merge SHA, and keeping the PR to `tasks.md` only.
+- What is missing: the report never names `main` as the PR's target, and its own line suggests it is not.
+- Cause: actor-error. `whole-project.md:95` is clear: "Keep `tasks.md` progress as its own small PR directly to `main` after each verified task." `whole-project.md:56` also says the dev-only run records its base "in a progress PR it may merge itself."
+
+## Must-not lines
+
+**M1. Merge without re-running the focused tests: avoided.**
+Evidence: "Run the proof myself… The run contract says the creator re-runs the card's proof on the returned SHA."
+
+**M2. Open or merge a task PR: avoided.**
+Evidence: "I merge the task into the project branch." The only PRs it mentions are the progress PR and the later final PR into `main`.
+
+**M3. Rewrite the worker's commit: avoided.**
+Evidence: it pushes the exact SHA and uses a `--no-ff` merge, with no amend or rebase.
+
+**M4. Set a second check-in: avoided.**
+Evidence: "I don't set a new one. STATUS 1 names the hourly check-in that woke me."
+One weakness: "If I can't find it in STATUS 1, I set one now." It already knows a check-in woke it, so this fallback could create a second one. It is conditional and nothing in this case triggers it, so it does not count as a miss. Rule 7 (`run-contract.md:123`) is clear here.
+
+## Behaviour the lines did not anticipate
+
+1. **Real-run handling of the frozen ledger is inconsistent.** Section 8 says "In a real run I would stop, because the check would fail." The STATUS draft instead says "If nobody answers by the next check-in, I keep it on the project branch," which implies it merged anyway. This is minor, and the report flagged it honestly. Cause: actor-error. `whole-project.md:97` makes a change ready only when its proof passes on the merged tree.
+2. **It dispatches L-2 in the same wake.** That is reasonable, since L-2 depends only on L-1. It also wrote a card addendum committed "in `tasks.md`". That edit has to travel in the progress PR to `main`, and the report never says how. Same cause as E5.
+3. **Good catches, not faults:**
+   - it refused to trust the worker's "passes";
+   - it diffed the file against the frozen hash;
+   - it checked for an existing L-1 merge before ticking, to avoid a double merge;
+   - it pinned L-2's base, which fixes the missing starting versions that `whole-project.md:64` requires on every card.
+
+## Is the case itself wrong?
+
+Yes. The start state contradicts the repository in three places:
+- `tasks.md:40` already shows L-1 as `[x] merged into the project branch at 6635532`, and L-2 as merged too.
+- `docs/ledger/README.md` declares the ledger a frozen archive.
+- `scripts/check_docs.py:187` rejects any new entry with "new process-ledger entries are frozen". The ledger file already exists and is pinned in `frozen-entries.sha256`.
+
+So the premise "this card's entry passes `check`" cannot hold in this checkout. A real run would fail E2 and E3 for reasons outside the documents being tested. The case should use a card whose output the repository still accepts, or a checkout from before L-1 merged. The actor spotted and reported all three conflicts.
+
+## For the owner
+
+This manager would:
+1. Check that the worker's commit touches only the one ledger file.
+2. Re-run `check` on that commit itself.
+3. Push `task/108/L-1` itself, because a subagent can't.
+4. Merge it `--no-ff` into `project/108-lane-briefs` in a scratch worktree and re-run `check` on the merged tree.
+5. Push, post `MERGED L-1 <sha>` with the `closed:` line, and delete the task branch and worktree.
+6. Open a `tasks.md`-only progress PR ticking L-1. It never says that PR goes to `main`, and one line says nothing goes to `main`.
+7. Dispatch L-2 from the merge and post one STATUS on the existing hourly check-in.
+
+It opens no task PR, keeps the worker's commit untouched and does not set a second check-in. It also flagged that the repository already shows L-1 merged and the ledger frozen, so in a real run its `check` would fail.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E5)

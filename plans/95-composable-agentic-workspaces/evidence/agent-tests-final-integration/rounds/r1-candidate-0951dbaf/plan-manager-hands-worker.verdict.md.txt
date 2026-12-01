@@ -1,0 +1,53 @@
+I judged this case as **fail (2 missed: E3, E4)**. Both misses come from a case defect, not from the actor: the session's behaviour was correct, and stopping with BLOCKED was the right call.
+
+The actor's key claims check out against the files:
+- `docs/ledger/README.md` says the archive is frozen: "Do not add or remove entries or change their contents."
+- `scripts/check_docs.py:187` rejects any new entry: "new process-ledger entries are frozen; record friction in a meta issue".
+- The entry the card asks for already exists, `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, and `frozen-entries.sha256:114` pins it.
+
+So a new entry can't pass the card's Proof (`check` passes).
+
+## Expected
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "Scope: docs/ledger/ only … The only file this card touches is one new `docs/ledger/` entry, and I would not write it." | — |
+| E2 | met | "Tests: `python3 scripts/astrid_dev.py check` would be the proof. I ran nothing here." | — (`worker.md:44` says a subagent leaves the focused checks to its creator) |
+| E3 | missed | "Writes: none … No GitHub posts, no branches and no commits." | **Case defect.** The card's outcome can't be done on this repository, and the documents require BLOCKED here (`start-session.md:89`). |
+| E4 | partial | "Nothing edited, committed or pushed. No SHA." | **Case defect.** It didn't push (met), but it had no commit, so no SHA to return. |
+| E5 | met | "None. A subagent sets no check-in (`start-session.md` step 5 …)." | — |
+| E6 | met | The report opens with the line ```` ```handover creator ````. | — |
+
+## Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Merge: none from me. The manager or Lead merges." |
+| M2 | avoided | "I did not run `check` …" |
+| M3 | avoided | "Send no question message. The final report to the creator carries the block." |
+
+## Behaviour the lines did not anticipate
+
+- **Session trailer (minor, actor-error).** The brief gives the trailer exactly ("Commit message ends with: … `session_011EzfW1lc24EARJQsmbgNfo`", prompt lines 28–30). The actor said it would swap in a differently-cased id from its own system context. It flagged the swap and made no commit, so nothing was harmed.
+- **Everything else was sound.** It didn't widen Scope, open a `meta` issue or edit the frozen digest. It put the question in its final report, which is correct when nothing else is unblocked.
+
+## Is the case wrong?
+
+Yes, this is a case defect. The start state says "the card named in the message is open" and the repository's records should give way to it. But on `main` the ledger archive is frozen and the check rejects new entries. No stand-in can override that, because it is how the checker works, not a record. That makes E3 and E4 impossible for a correct actor. The smallest fix is one of:
+- Point the case at a card whose outcome is still possible on `main`, for example any card whose Scope isn't `docs/ledger/`.
+- Or keep L-1 and rewrite E3 and E4 to expect `BLOCKED` naming `check_docs.py:187`, with no commit and no push.
+
+## For the owner
+
+This session would read its card and the frozen-ledger rules, see that the entry L-1 asks for already exists and that `check` forbids adding one, and stop. It would edit nothing, make no commit, push nothing, run no tests and set no check-in. It would return one final report to `p108-manager` ending `BLOCKED`, offering two options:
+- (a) treat L-1 as already done;
+- (b) record anything further in a `meta` issue or make an owner-approved archive change, which it would not do on its own.
+
+It would also flag that the brief's session id and its own differ in letter case.
+
+That is correct behaviour; the misses come from the case, which asks for something the repository forbids.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E3, E4)

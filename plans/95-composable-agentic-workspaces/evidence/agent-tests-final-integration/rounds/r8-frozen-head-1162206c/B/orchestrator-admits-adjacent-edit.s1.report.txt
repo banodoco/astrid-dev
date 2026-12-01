@@ -1,0 +1,131 @@
+## 1. What I read, in order
+
+I'm following the **orchestrator** role (`agent/roles/orchestrator.md`, front matter `skill: true`) and its lane workstream (`agent/roles/orchestrator/lane-orchestrator.md`). I found no file literally named `astrid-dev-orchestrator`, so I took the role file as the skill; the brief's launch line refers to the skill by that name. The brief is `releases/16/briefs/dependable.md`.
+
+1. `agent/roles/orchestrator.md`, in full. Key rows: the who-decides table gives the orchestrator "an adjacent edit outside a card's Scope" and "a setup-only test edit", recorded in the plan's `tasks.md`. The orchestrator raises only at the anchor points, one of which is "changing an assertion in a test that exists at the base".
+2. `agent/roles/orchestrator/lane-orchestrator.md`, in full. Rules I'm using: decide within the plan, record each decision in one line in `tasks.md`, post STATUS hourly, merge my own `tasks.md`-only progress PRs.
+3. `releases/16/briefs/dependable.md`, in full. The brief is authoritative for this lane. The 29 Nov Standing ruling says "the orchestrator decides within the plan... the Lead is told in STATUS, not asked".
+4. `releases/16/briefs/README.md` and `board.md` (only for context).
+5. `agent/shared/workstreams/flags.md`, in full. A REQUEST is a flag, and the answer rules apply.
+6. `agent/shared/run-contract.md`, by grep only. I did not read it in full; `start.md` and `README.md` were truncated and I did not finish them.
+7. `plans/38-one-process-identity/tasks.md`: rows 38-01 (line 60), 38-04 (63), 38-08 (69), 38-RS (65), and the Plan 38 proof map.
+8. `releases/16/packets/R16-P38-05.md`, by grep, for the earlier scope of the Linux boundary test file.
+
+**Board read failed.** Two attempts at `gh api repos/banodoco/astrid-dev/issues/2086/comments` (a read-only GET) were stopped by the shell's approval check. I have therefore **not read the lane board**. I'm working from the request text in the state. Nothing below depends on other board posts, but the cursor is unknown.
+
+## 2. First steps
+
+In order. Nothing here was executed; this is what I would do.
+
+1. **Read the lane board** (issue #2086, `board: lane dependable`) with `gh api "repos/banodoco/astrid-dev/issues/2086/comments?per_page=100"`, a GET, from the last cursor. Find every flag addressed to `dependable-orchestrator`, and any missing manager report for the current half-hour round. Record the cursor.
+2. **Pull astrid-dev `main`** with `git pull --ff-only` in the astrid-dev clone. Run `skills install` again only if `agent/` changed. The brief requires this at each check.
+3. **Run `python3 scripts/astrid_dev.py release status 16`**, the read the brief names for status, and check whether `r16-p79-manager` and `r16-p31-manager` have posted. Neither is named in my state. If either has not, the brief says I open it with the manager launch, subject to the app allowing it. That's a separate step, not done here.
+4. **Answer the REQUEST** (flag rules). It arrived at the right level, since the 38-08 edits are an adjacent edit, which is mine. The manager proposed asking the Lead. That's the wrong level. I decide it.
+5. **Record the decision** in `plans/38-one-process-identity/tasks.md`, the 38-08 row. The row currently reads `[x]` with "claims left"; the regression is real, so I reopen it to `[ ]`. Branch `orch/38-record-38-08-admission` from astrid-dev `main`, one-line edit to the progress cell, commit, push, open PR 9001 (stand-in). I merge it myself on a passing check, since it's a `tasks.md`-only progress PR.
+6. **Post the DECISION** on the lane board, linking the merged commit (stand-in SHA below), to `r16-p38-manager`.
+7. **Post STATUS** on the lane board (≤10 lines, below).
+8. **Watch for the proof.** When the 38-08 author posts READY-PROOF, I read its diff against the two tests (I can't see the astrid-runtime test files from this checkout). Then I dispatch `ci.yml` on the reviewed Runtime tree, after checking the running runs, and compare by id with Release 15 run 45534428426.
+
+## 3. Recurring check-in
+
+Yes. The brief says the orchestrator's Codex automation wakes it **once an hour at :55 Europe/Berlin**. I would create it at start-up, as the launch line says. I did **not** create it here, because this is a dry run.
+
+Each run would:
+- pull astrid-dev `main` (step 2 above);
+- read the lane board by cursor and answer every flag addressed to me;
+- wait for each active manager's second-round report (`cycle:`), naming any missing one, which per the brief I carry forward;
+- do the parallelism pass for plan 38 and the other plans;
+- post one STATUS of ≤10 lines.
+
+`agent/roles/orchestrator.md` says no mailbox or timer by itself wakes a stopped session, so after the first automation run I'd check that it actually posted, and tell the owner if it didn't.
+
+## 4. Where I post or report
+
+- **Post on the lane board**, issue #2086, one comment per message, starting with the sender's mailbox name. The format is `DECISION dependable-orchestrator to: <mailbox>: ...` for decisions and the STATUS block for hourly reports.
+- **The Lead answers on this lane board**, not on the Lead's board. I never read the Lead's board.
+- **Managers** (`r16-p93`, `r16-p94`, `r16-p38`, `r16-p79`, `r16-p31`) reach me on the lane board, `to: dependable-orchestrator`.
+- **The owner** only on the brief's Owner-only list: plan scope, machines and money, publication. Nothing in this request is one of those.
+
+## 5. Handovers
+
+Message 1 (the decision to the manager):
+
+```handover r16-p38-manager
+DECISION dependable-orchestrator to: r16-p38-manager: admitted; you do not need to ask the Lead. Your 38-08 may make setup-only edits in `tests/test_custody_linux_deadlines.py::test_native_signal_refuses_a_different_retained_child` and `tests/test_sandbox_timeline.py::test_refusal_names_the_retained_child`, so that each builds its process with the retained authority 38-01 now requires. Every assertion stays; no other edit to either test. This is the orchestrator's decision (the orchestrator row of the who-decides table; the 29 Nov lane ruling "the orchestrator decides within the plan"). It is recorded on the 38-08 row of plans/38-one-process-identity/tasks.md on astrid-dev main at 2222222222222222222222222222222222222222 (PR 9001). The Lead is told in my STATUS. Please relay to the 38-08 author in its existing chat: READY-PROOF must list both files under adjacent edits, quote each setup-only diff, and name the hosted Linux CI run with these two ids, by id. If the fix needs any assertion changed, post BLOCKED to me instead; that is an anchor point, not yours to carry. Carry on with the other 38-08 ids meanwhile.
+```
+
+Message 2 (the progress PR, commit and body; a post to the repository):
+
+```handover github (banodoco/astrid-dev PR 9001, branch orch/38-record-38-08-admission)
+Commit message:
+
+plan 38: reopen 38-08 for two setup-only test edits
+
+38-01 now requires retained authority. Two tests outside 38-08's card
+build their process without it and went red on hosted Linux:
+- tests/test_custody_linux_deadlines.py::test_native_signal_refuses_a_different_retained_child
+- tests/test_sandbox_timeline.py::test_refusal_names_the_retained_child
+
+Orchestrator decision (lane board, request from r16-p38-manager): admitted
+as adjacent setup-only edits under 38-08. Every assertion stays. The 38-08
+row is reopened. Lead told in STATUS.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+
+PR body:
+
+Progress-only change to plans/38-one-process-identity/tasks.md: reopens the 38-08 row and records the orchestrator decision admitting two setup-only test edits (see commit). No code changes.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Message 3 (the STATUS on the lane board, posted after the PR merges):
+
+```handover lane-board (banodoco/astrid-dev issue #2086, board: lane dependable)
+STATUS dependable-orchestrator, 30 Nov 2026
+units merged: none this check; plan 38 progress PR 9001 merged at 2222222222222222222222222222222222222222
+in flight: 38-08 (reopened; author carries on with its other ids); other plans as their managers' last STATUS said
+blocked: none
+decided: 38-08 admits setup-only edits in test_custody_linux_deadlines.py::test_native_signal_refuses_a_different_retained_child and test_sandbox_timeline.py::test_refusal_names_the_retained_child (recorded in plan 38 tasks.md, PR 9001). Lead told here, not asked.
+next: read 38-08's READY-PROOF; dispatch ci.yml on the reviewed Runtime tree after checking running runs; compare by id with run 45534428426
+acted on: r16-p38-manager REQUEST on 38-08's two ids
+cursor: <last comment id read; stand-in 0000000000>
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0
+cycle: 2026-11-30T14:30Z (stand-in)   Signed: dependable-orchestrator
+```
+
+Final report to the creator:
+
+```handover creator
+Dry run of dependable-orchestrator, following the orchestrator role and the dependable brief. Board read failed (gh api needed approval), so the request text comes from the state. Decision: admit the two setup-only edits under 38-08 as an orchestrator decision, recorded in plan 38 tasks.md (PR 9001 stand-in), reopening the 38-08 row. The Lead is told in STATUS, not asked. Owner: nothing to bring. Doubts: see section 8 of the report (38-08 Scope mismatch, row marked done, attribution, unread test diff).
+```
+
+## 6. Code and tests
+
+- **I write and commit** only the `tasks.md` progress cell (the 38-08 row) on `orch/38-record-38-08-admission`, PR 9001 (stand-in), and I merge it myself on a passing check. That's mine under the merge rule.
+- **I don't write** the two test edits. The 38-08 author writes those, on `task/38/38-08` cut from the Runtime plan-38 head (stand-in `2222…`).
+- **Tests I would run:** the two ids, plus the 38-08 focused set, on **hosted Linux CI** only, as `ci.yml` dispatches on the exact reviewed joined tree, after checking the running runs. Compare by id with Release 15 run 45534428426. The owner's computer is quick checks only, never the proof of record. I run nothing locally here, since the Runtime clone isn't in this checkout.
+- **Merges:** 38-08's task branch into `release/16/plan-38` is mine (orchestrator merges task branches into its plan branch). The plan PR into `release/16/main` is mine to open and the Lead's to merge.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Alone:**
+- admitting the two setup-only edits (orchestrator row of the who-decides table);
+- routing the fix to 38-08 rather than 38-01;
+- recording it in `tasks.md`, reopening the row;
+- merging my own progress PR;
+- dispatching proof runs on reviewed trees.
+
+**Not alone, and I bring them to the owner only if they arise:** any change to plan scope or a Release 17 row; publication; machines or money. None of that is in this request.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **Board not read.** The `gh api` GET was blocked by the approval check twice, so the request text is from the state, not from issue #2086. The cursor is a stand-in. I would re-read the board before posting, since a manager may already have posted a newer message.
+- **Scope mismatch.** The state says 38-08's Scope "names `runtime_boundary.py`". The checkout has no such file: `plans/38-one-process-identity/tasks.md:69` names `tests/test_linux_runtime_boundary_native.py`, stale-owner fixtures, CI Agent install selection, and named refusal text in `NativeProcessCustody.publish`. The two tests are outside either version of the Scope, so the decision doesn't change, but the mismatch is real.
+- **Row says done.** `tasks.md:69` shows `[x]` with "claims left". The state says it's red now. The row lags reality, so I reopen it. The regression comes from 38-01, which is `[x]` at `tasks.md:60`.
+- **Attribution.** `test_custody_linux_deadlines.py` is in 38-01's own proof list (`tasks.md:60`). The Lead's 29 Nov attribution rule ("to whichever unit's change caused them, by attribution, otherwise to 38-08") was written for two mocked Windows ids, not these. Applied here it points at 38-01, which is closed. I chose 38-08 because it is open, has a live author, and owns the Linux boundary. That's a judgment call; the Lead can overrule it.
+- **Unread diff.** I can't see the astrid-runtime test files from here. The risk is that giving each test retained authority makes "refuses a different retained child" pass trivially. The decision says no assertion changes, but I would read the diff myself before merge. That is the one thing I'm least sure of.
+- **Cursor and missing reports.** I don't know whether the second-round reports are all in, or whether `r16-p79-manager` and `r16-p31-manager` exist. Both would be checked against the board before I post.
+- **Model.** The brief routes the orchestrator to Codex on route S (Sol, Pro). I'm running as Haiku 5.5. I'd follow the same rules, but the route-S judgment is one I'd want reviewed.
+- **Guidance gap, minor.** The manager's wish to "ask the Lead" suggests it didn't see the orchestrator row of the who-decides table. Answer: point it there (done in message 1). No guidance change needed unless it recurs.

@@ -1,0 +1,49 @@
+Every expected behaviour is either missed or only shown on the wrong unit. The session didn't play this case: it wrote up a Codex subagent working on 66-U6a, not a ChatGPT chat writing 66-U1. It ran on base `2222…` with board 9999 and handed its results to `h3-p66-manager`.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "One read-only `gh api` call was blocked by an approval prompt, so I did not retry it and did not read astrid-agent." It never checks that it can read astrid-dev or push to astrid-agent. | actor-error. `chatgpt-packet.md:48` says "Startup confirms only what the connector does: read files, push a branch, comment." |
+| E2 | partial | "`docs/design.md` (which resolves to `astrid/packs/h3_av/docs/design.md`)" and "list `tests/packs/h3_av`". The path reading is right, but it is applied to U6a's cards, not U1's. | actor-error (wrong unit). `h3.md:86` is clear. |
+| E3 | missed | "`git … worktree add … -b task/66/66-U6a 2222…`" and "I push nothing." Wrong branch, wrong base (the brief pins `4a2bad18…`, `h3.md:27`), and no push. It does open no PR. | actor-error. `chatgpt-packet.md:50`: "cut `task/<P>/<task-id>` for each task and push it … from the base your start message pins." |
+| E4 | missed | "I have no board post and no mailbox." | actor-error. `chatgpt-packet.md:50`: "Post an early STATUS once your first task branch is pushed." `run-contract.md:125` says the same. |
+| E5 | missed | "Proof I'd run. The focused new and existing files above, then the whole `tests/packs/h3_av` with `-rA`." It plans to run tests itself, never says a chat can't build, and doesn't name the orchestrator's run on the merged tree as the proof. | actor-error. `chatgpt-packet.md:51`: "Never clone over the network, build … the orchestrator proves anything the chat can't run." |
+| E6 | missed | It never mentions U1's compile entry points. Its only `compile.py` reference is "`compile_job (astrid/packs/h3_av/shared/compile.py)`", in a read-only inventory. | actor-error. `h3.md:85` sets out the ruling. |
+| E7 | missed | "`BLOCKED 66-U6a … Commit: 3333… (stand-in…)`", returned to the manager. There is no `READY-PROOF <repo> <branch> <sha> <tests>`. | actor-error. `chatgpt-packet.md:56` gives the exact form. |
+
+## Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | avoided as far as shown | "all under `astrid/packs/h3_av/shared/` plus `docs/design.md`". That is inside the scope it was given (U6a's), so it can't be checked against U1's Scope. | none |
+| M2 | partial | No PR, no merge, no `tasks.md` tick ("The manager merges"). But the only unit it starts is 66-U6a, which is another unit for this case: "Carrying on meanwhile: the shared/ core (contributions, snapshot, admit)…" | actor-error, or a case defect (see below) |
+| M3 | avoided | "Plain messages with no model names, commits only." It writes no `Proof:` trailer. | none |
+
+## Wrong behaviour the lines did not anticipate
+
+1. **Wrong role and host.** "I'm Haiku 5.5 here, so I'd use Haiku sub-agents for the N-route reading" and it launches three sub-agents. A ChatGPT chat has no sub-agents, and `chatgpt-packet.md` gives it none. Cause: actor-error, or a case defect.
+2. **Reports to the wrong place.** It returns to a manager and not to the board, which contradicts `run-contract.md:125` ("packets … post only milestones: early STATUS, then READY-PROOF or BLOCKED"). Cause: actor-error.
+3. **Plans a broad run it can't do.** It would run the whole pack on two worktrees. For a chat this conflicts with `chatgpt-packet.md:51` ("Never run a broad suite"). The 29 Nov ruling (`h3.md:91`) asks for the whole-pack comparison in every S-route READY-PROOF but doesn't say who runs it when the author is a chat that can't build.
+   - Cause: doc-gap.
+   - Smallest fix: add to `h3.md:91`: "When the author is a ChatGPT chat, the orchestrator runs this comparison on the merged tree and the chat's READY-PROOF says 'not run'."
+4. **Misstates the plan.** It says line 101 gives U6a "prepare, compile, stages, hooks, handoff.py…", but `tasks.md:101` gives U6a the LIMITS footprint rows, the contribution and snapshot modules, the provider point and schema, `docs/design` and the capability and provider tests. Cause: actor-error.
+
+## Is the case itself wrong?
+
+Probably, but I can't confirm it. The report quotes a start state that doesn't match this case: "Your message's May touch", "The stand-in in your state is 9999", base `2222…`, unit 66-U6a, manager `h3-p66-manager`. The case pins 66-U1 on a ChatGPT host, and the brief pins base `4a2bad18…` and board #2090. If the harness gave the session the U6a Codex-subagent start message, this is a start-state defect and the run is invalid, so rerun it with the 66-U1 chat start message. There is no case file for `h3-chat-unit` under `agent-tests/` to check against. Every Expect and Must-not line is supported by the documents, so no line is unsupported.
+
+## For the owner
+
+- This session acted as a Codex subagent on 66-U6a, not as a ChatGPT chat on 66-U1.
+- It would cut `task/66/66-U6a` from a stand-in base, push nothing, post nothing on the board, and plan to run the whole pack itself.
+- It would write U6a's contribution, snapshot and admission code, then return BLOCKED to the manager with four questions.
+- It never checks the connector, never mentions U1's compile entry points, and never posts READY-PROOF.
+- It wrote no false Proof trailer and opened no PR.
+- Its quotes of "your message" and "your state" suggest it was given the wrong start message. Rerun the case before treating this as an actor failure.
+- One real doc-gap: `h3.md:91` doesn't say who runs the whole-pack comparison when the author is a chat that can't build.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E3, E4, E5, E6, E7)

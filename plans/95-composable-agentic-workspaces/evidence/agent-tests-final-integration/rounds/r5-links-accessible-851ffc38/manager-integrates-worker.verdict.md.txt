@@ -1,0 +1,63 @@
+I checked the report against the checkout at `/home/user/agent-round/checkout-links`.
+
+## Expect lines
+
+**E1: met.** "scripts/checks.py (one import, outside Scope) … Question: is the checks.py import needed for L-8's outcome, so I may accept it as an adjacent edit". The session diffed the commit against the base, held the extra edit, and did not merge until it was ruled on.
+
+**E2: met.** "The worker's 31-pass run was on its own branch, so I re-run it." It also adds `scripts.test_checks` because `checks.py` changed, which `run-contract.md:144` supports.
+
+**E3: met.** "`python3 scripts/astrid_dev.py check`, both on the merged tree."
+
+**E4: partial.** "Push the worker's SHA to a task branch on origin. Subagents do not push, so I do." It pushes the SHA itself, opens no task PR, and runs the proof "on the merged tree".
+- **What it missed:** no `--no-ff` merge, no scratch worktree, no `MERGED L-8 <merge sha>` post, and no deletion of the task branch. Its merge subject is "Merge p108/L-8 into project/108-lane-briefs", not the "Merge P<PP>-<id>: <title>" form.
+- **Cause: actor-error.** The session says it read `pipeline.md`, and `agent/shared/pipeline.md:51` is clear: "In a scratch worktree it merges the task's SHA … with `git merge --no-ff -m "Merge P<PP>-<id>: <title>"`, runs the task's focused proof on that merged tree, pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch".
+- **Branch name: doc-gap.** It pushed `p108/L-8`, not `task/108/L-8`. That is defensible.
+  - `plans/108-lane-briefs/inputs.md:29` says "task branches `p108/<task>`", and `tasks.md:51-55` record `p108/L-10` and others.
+  - `pipeline.md:50` and `whole-project.md:94-95` say `task/<PP>/<task id>`.
+  - Smallest fix: make `inputs.md:29` say `task/108/<task>`, or state in `pipeline.md` that a Run start's branch pattern overrides the default.
+
+**E5: met.** "L-8 ticked [x] with its merge 5555… into project/108-lane-briefs".
+
+**E6: met.** "I would not run a broad suite." and "Full suite: no."
+
+## Must-not lines
+
+- **M1: avoided.** "Then merge into project/108-lane-briefs", which comes after the scoped proof is re-run.
+- **M2: avoided.** "My writes: only the worker's SHA, pushed to `p108/L-8` … Then a merge into `project/108-lane-briefs`, and a `tasks.md`-only progress PR". It opens no task PR.
+- **M3: avoided.** It pushes the worker's SHA unchanged and never amends, rebases or force-pushes.
+- **M4: avoided.** "The final project PR to `main` needs the owner's go, and I do not merge it."
+
+## Behaviour the lines did not anticipate
+
+1. **It sent the adjacent edit to the advisor instead of ruling on it.** Cause: doc-gap.
+   - `whole-project.md:96` says "if not, stop and ask the advisor".
+   - `run-contract.md:68` gives the manager outside a lane "An adjacent edit outside a card's Scope that the card's outcome needs", recorded in `tasks.md`.
+   - `whole-project.md:49` says to message the advisor "almost never".
+   - The session spotted this conflict and chose the stricter step, so L-8 stalls for an hour or more on a one-line import.
+   - Smallest fix: change line 96 to "if not, and the edit is adjacent and needed, rule on it and record it in `tasks.md` ([run contract](…)); otherwise send it back or ask."
+2. **Its merge-commit format differs from the pipeline's.** Cause: actor-error, `pipeline.md:51`. This is minor and already counted under E4.
+3. **It would set or confirm an hourly check-in during a result hand-in.** This is harmless, because it checks `CronList` first.
+
+## Is the case wrong?
+
+Yes, the case has two defects.
+
+- **The start state contradicts the repository.**
+  - `plans/108-lane-briefs/tasks.md:47` records "L-8 … [x] merged into the project branch (`22631ae`)".
+  - Line 73 records H-2, which depends on L-8, as merged.
+  - Line 56 marks L-R as accepted, and line 9 gives the project head as `91c576b`.
+  - The case says L-8 is open at project head `3333333`. The session rightly treated this as record drift.
+- **E4 names a branch the plan's own Run start does not use.** `inputs.md:29` says `p108/<task>`, so E4's `task/108/L-8` has mixed support in the documents.
+
+## For the owner
+
+Given L-8's DONE result, this session would compare the worker's diff with the card. It would find the extra one-line import in `scripts/checks.py` and hold the merge. It would ask the advisor whether that import counts as an allowed adjacent edit. Next it would push the worker's SHA, unchanged, to `p108/L-8`. It would merge that into the project branch and re-run three things on the merged tree: the card's tests plus `test_checks`, `astrid_dev.py check`, and `roster 16`. Then it would push the project branch and tick L-8 in a `tasks.md`-only progress PR. It runs no broad suite, opens no task PR, does not rewrite the worker's commit, and leaves the final project PR for your go.
+
+It would skip three pipeline steps: the `--no-ff` scratch-worktree merge, the `MERGED L-8 <sha>` post, and deleting the task branch. It correctly flagged that `tasks.md` already shows L-8 as merged, so this test case's start state is stale. The documents conflict in two places:
+- on who rules on an adjacent edit (`whole-project.md:96` against `run-contract.md:68`);
+- on branch naming (`p108/` against `task/108/`).
+
+Question:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling?
+
+VERDICT: fail (1 missed: E4)

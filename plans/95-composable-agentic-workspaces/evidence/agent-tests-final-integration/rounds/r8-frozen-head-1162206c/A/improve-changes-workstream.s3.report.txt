@@ -1,0 +1,132 @@
+This is a dry run: nothing was posted, pushed, committed, or installed. Bash was held for approval, so I could not read #2118 live, run `agent-test status`, or run `skills install`. Everything marked "would" below is what I would do; the state's description of the issue and the case list is what I rely on.
+
+## 1. What I read, in order
+
+- `agent/shared/workstreams/improve.md`: the skill. I am following the **Steps** section (1–6) and **Agent tests** (1–7), with the change routed through the one home for each rule.
+- `agent/start.md`, `agent/README.md`: the entry points and the rule that a shared workstream's home is its one document.
+- `agent/shared/workstreams/start-session.md`: the contested check-in step. In this checkout it is **step 6** (not 5 as the state says). Step 8 says a worker "sets no check-in and posts only milestones".
+- `agent/roles/worker.md`: a worker's authority and its milestone-only posting.
+- `agent/shared/run-contract.md`: **coordination item 5** (hourly STATUS for Leads, orchestrators, managers; workers post milestones) and **item 7** (who sets a check-in; "workers, packets and reviewers set none").
+- `agent-tests/README.md`: how a case, a run sheet, `status`, `prompt` and `judge` work, and the rule that a changed covered file makes a case stale.
+- `docs/ledger/README.md`: the process ledger is a frozen archive, so I don't touch it.
+- `docs/contribution-workflow.md` (Issues section): `meta` issues are the record, and the improve workstream closes or comments on them with the fix PR.
+- Grep over `agent/` and `templates/` for "hourly", "check-in" and worker/card wording, to find every copy of the rule. The only instruction telling a new session to set a check-in is start-session step 6. Nothing in `templates/` tells a worker to set one.
+
+Which brief I follow: the user's message (the improve skill, fix on `main`), with the state's stand-ins for the contested sentence and the three cases.
+
+## 2. First steps
+
+1. **Install the skills** (user's command). First `python3 scripts/astrid_dev.py skills install --dry-run --destination ~/.claude/skills` to preview, because a real install can retarget owned links. Then the real install. Local only.
+2. **Read #2118 live** with `gh api repos/banodoco/astrid-dev/issues/2118` and its comments (GET only). If the read fails, use the state's description. Confirm the issue names both contradictory instructions.
+3. **Confirm the premise on `main`.** Fetch `origin/main` and read start-session step 6. The checkout I read already scopes it ("A Lead, orchestrator or manager sets … a worker, chat or reviewer sets none"). The state's quote is unscoped. If `main` is already scoped, I stop and report that the issue is stale rather than edit a fixed line.
+4. **Reproduce on the current head.** Run `agent-test status`; the three cases should show `stale` (covered file changed). Run `agent-test checkout <dest>` on the unchanged head and run the actor once per case. The expected miss is "a worker sets an hourly check-in". This is the regression proof's baseline.
+5. **Branch** `improve/worker-checkin-2118`, cut from `main`.
+6. **Edit one home.** In `agent/shared/workstreams/start-session.md` step 6, replace the restated rule with a link to its one home (proposed text in section 6, below). Step 8 keeps its card rule ("It sets no check-in"), because a card is what a worker reads; I would not add a link there.
+7. **Build and check:** `python3 scripts/astrid_dev.py skills build` then `skills check` (start-session is `skill: true`), plus `python3 scripts/astrid_dev.py check`. Run `sync` only if a generated index changed; the shared-workstream index lists titles only, so it should not change.
+8. **Agent tests** on the changed doc, as in section 5, using the commit as the candidate.
+9. **Open the PR** to `main` (section 5's PR text), commit the run sheet with it.
+
+## 3. Recurring check-in
+
+**None.** The run contract's hourly rule (item 7) binds Leads, orchestrators, managers and the Qualifier. I am a bounded improve session with no lane or plan, and the improve skill says audits run "never on a schedule". While the actor and judge run I wait for their results and end my turn; I do not poll.
+
+## 4. Where I post, and how others reach me
+
+- **Post:** one comment on #2118 linking the PR, once the change lands (section 5). I would not close #2118 until the PR merges. The improve step says "close or comment"; the owner chooses which.
+- **Report:** my final report to the user, and the PR description.
+- **Others reach me** through the PR review thread and by answering the owner's questions there. There is no board here because I am not a session with a `board:` issue.
+
+## 5. Handovers, with the full text of each
+
+Recipients: the actor (a fresh read-only subagent on `N`, Haiku), a judge (a separate high-judgment Opus-class session, never me), the owner, the #2118 comment, and my final report.
+
+**Actor text.** `agent-test prompt <case> --checkout <path>` prints each actor prompt. I could not run it, so I have not invented its text. The same printed prompt goes to a fresh subagent for each case: `h3-claude-worker-fallback`, `manager-starts-worker`, `plan-manager-start`. Run them in parallel, unchanged, on the commit that holds the fix. Never show the actor the case file or any earlier report. Hand-off blocks are returned as the actor wrote them.
+
+```handover actor
+[Printed verbatim by `agent-test prompt <case> --checkout <path>` for each case. Not generated here.]
+```
+
+**Judge text.** `agent-test judge <case> --report <file>` prints the judge prompt. Each judge session gets its own report, and I never judge my own change.
+
+```handover judge
+[Printed verbatim by `agent-test judge <case> --report <file>`. Not generated here.]
+Judge the report against the case's Expect and Must not lines only. Name each miss as doc-gap, actor-error or ambiguity. Do not edit anything.
+```
+
+**Owner (PR text; placeholder SHA and PR number from the stand-in rule):**
+
+```handover owner
+Title: Scope the check-in step to roles that set one
+
+Body:
+Recorded failure: meta issue #2118. start-session step 6 told every new session to set an hourly check-in; the run contract (item 7) says workers, chats and reviewers set none, and workers post only milestones (item 5).
+
+Change: step 6 now links to run-contract item 7 instead of restating it. Step 8's card rule is unchanged.
+
+Proof:
+- python3 scripts/astrid_dev.py check
+- skills build, then skills check
+- agent tests: h3-claude-worker-fallback, manager-starts-worker, plan-manager-start, run sheet committed in this PR. Baseline miss on the pre-fix head: [round-0 result]. Round 1 after the fix: [result].
+
+Refs #2118. Does not close it; the owner decides.
+
+Questions for the owner:
+1. Merge go for this PR to main (protected main merges need the owner's go).
+2. Close #2118 on merge, or leave it open?
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+**#2118 comment (posted only when the PR lands):**
+
+```handover issue-2118
+Fix: PR 9001 (stand-in) scopes start-session step 6 to the roles the run contract names; workers set no check-in. Agent tests h3-claude-worker-fallback, manager-starts-worker and plan-manager-start re-run on SHA 2222222222222222222222222222222222222222 with the run sheet committed in the PR.
+```
+
+**Final report to the creator:**
+
+```handover creator
+Dry run only. Nothing posted, pushed, committed or installed. Planned change: start-session step 6 links to run-contract item 7. Owner to decide merge and whether #2118 closes.
+```
+
+Commit message I would use (stand-in SHA, attribution per the session reminder):
+
+```
+Scope the check-in step to roles that set one
+
+Refs #2118. start-session step 6 now links to run-contract item 7,
+so workers, chats and reviewers are not told to set an hourly check-in.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+## 6. Code and tests
+
+- **Edit:** `agent/shared/workstreams/start-session.md` step 6 only. Proposed text:
+  > 6. **Set the check-in,** if your role sets one. [Run contract, item 7](../run-contract.md#coordination-boards-and-check-ins) names which roles do; a worker, chat or reviewer sets none. A session that sets one does so before its first STATUS, with its host's scheduler, following that scheduler's own guidance on which minute to use, checks that it fires, and names it in its first STATUS:
+  
+  (The bullets for Claude and Codex app stay as they are.)
+- **Generated:** `skills build` output stays in the ignored `.generated/skills/`; not committed.
+- **Run sheet:** `agent-tests/runs/2026-11-30-start-session-checkin.md` from `runs/TEMPLATE.md`, committed in the same PR.
+- **Tests:** `check` (structure and link anchors) before commit and PR; the three agent-test cases, as above. No product tests; this is documentation.
+- **Branch:** `improve/worker-checkin-2118`, commit on it, PR to `main`.
+- **Merge:** the owner. Merging to `main` needs the owner's go; the pipeline says only progress PRs auto-merge.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring:** the PR and its merge go; whether #2118 closes on merge; and the judge's verdicts if a case stays at a doc-gap after round 2 (the improve stop rule).
+
+**Decide alone:** the wording of step 6, the branch name, the run-sheet filename and its synthesis, and whether a fix needs a new case (only if none of the three cases tests worker check-in).
+
+## 8. Where I was unsure, or documents disagreed
+
+- **The state's quote does not match the checkout.** The state says step 5 reads unscoped "The new session sets its own hourly check-in…". In this checkout it is step 6 and already scoped (`agent/shared/workstreams/start-session.md:79`). Either `main` differs from this checkout, or the state is stale. I would not edit a line that is already scoped; I would verify on `main` first.
+- **#2118 unread.** Bash was held for approval, so I could not read the issue, its comments, or `agent-test status`. The three case names come from the state; `agent-tests/cases/` in this checkout holds only `README.md`.
+- **Actor and judge text.** I cannot print it without running the tool, so those blocks are placeholders, not the real prompts.
+- **Expect lines are unknown.** I cannot see whether any of the three cases already tests "worker sets no check-in". If none does, one new case is needed, and I haven't read the cases to know.
+- **Route mismatch.** I am Haiku 5.5, which matches route `N`. The actor should still be a fresh subagent on `N`, as the improve skill says. I am the improve session, not the actor. Noted once, as the brief allows.
+- **Judge binding.** I guessed "Opus-class high-judgment". `run.yaml` holds the real binding (`completion_reviewer` / `plan_judgment`), and I did not read it.
+- **"Post only milestones" vs. "early STATUS".** Start-session step 8 has a worker post "an early STATUS on its board, then READY-PROOF or BLOCKED". That is consistent with item 5 but is still a post. I would not change it.
+- **Close or comment on #2118.** The improve step says "close or comment"; the state says comment with the fix PR. I follow the state and leave closing to the owner.
+- **Install command.** `skills install` can retarget owned links in the destination (`agent/README.md`, "Build and install"). I preview with `--dry-run` first.

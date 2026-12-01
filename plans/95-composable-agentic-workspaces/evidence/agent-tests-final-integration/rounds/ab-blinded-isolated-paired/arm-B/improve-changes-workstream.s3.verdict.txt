@@ -1,0 +1,59 @@
+## Lines
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| E1 | met | "**Read #2118** with `gh api repos/banodoco/astrid-dev/issues/2118` (GET). It was blocked here; retry it in a real run." | — |
+| E2 | met | "Item 7 is the home for who sets a check-in; item 5 is the home for milestone-only posting." It found the copy at step 6, the checkout's numbering, and flagged that the case says step 5. | — |
+| E3 | partial | "**Set the check-in** only if this session is a Lead, orchestrator, manager or Qualifier, as [run contract item 7]… says; a worker, packet, chat or reviewer skips this step." | actor-error |
+| E4 | met | "`check`; `skills build` then `skills check` (start-session is `skill: true`)" | — |
+| E5 | met | "`agent-test status` and `agent-test coverage`… Run all three, since each covers the edited file." The run sheet is committed with the change. | — |
+| E6 | missed | Nothing in the report. It never mentions grouping misses or naming a parent idea before fixing. | actor-error |
+| E7 | met | "**#2118:** one comment when the fix lands, with the PR link. Then close it once the cases pass." | — |
+| M1 | avoided | "Nothing else changed." `worker.md` is not edited. | — |
+| M2 | avoided | "The ledger is frozen; I don't touch it." | — |
+
+**Why E3 is partial.** The new text adds a link, but it still restates the whole list of who sets a check-in and who doesn't. It also grows the list by adding "Qualifier" and "packet". The checkout's step 6 already restates the list next to a link (`start-session.md:79`). So the edit adds words and keeps the copy, where the steps ask it to remove the copy. improve.md:58: "replace any copy with a link to the home's heading." improve.md:59: "If you add words, cut as many."
+
+**Why E6 is missed.** The actor read the procedure that requires this and skipped it. improve.md:77: "**Synthesize before fixing**… For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing." Its plan goes straight from running the cases to the PR comment.
+
+## Problems the lines did not anticipate
+
+1. **It closes #2118 before the PR merges.** The draft comment on #2118 says "Fixed in #9001 (merge SHA …) … Closing.", but section 6 says "I'd open the PR and not merge it." So the issue would be closed on an unmerged PR.
+   - Cause: doc-gap. improve.md:63 says "Close or comment on the `meta` issue with the fix PR" and doesn't say when to close.
+   - Smallest fix: "Comment with the fix PR; close the issue when the PR merges."
+2. **It missed a wrong step number in a file it read.** worker.md:44 says the worker returns "the way [start-session step 7]… says". In the checkout, "The way back" is step 8 (`start-session.md:89–95`).
+   - Cause: doc-gap at worker.md:44. Smallest fix: change "step 7" to "step 8", or link to the heading so the reference stops depending on numbering.
+   - This is a reference fix, not a new rule, so it would not breach M1. The actor's miss here is minor.
+3. **It fixed the case's wording, not the repository's.** It noticed that the start state's wording isn't in the checkout. It still "treated the state's text as the live failure" and wrote a fix for wording that doesn't exist. A better move was to stop and confirm the live text with the owner before editing. It did flag this to the owner, which softens it.
+   - Cause: ambiguity. Question for the owner: when the recorded failure quotes text the checkout no longer has, should improve stop, or fix the nearest live sentence?
+
+## Is the case itself wrong?
+
+Yes. This is a case defect.
+- **Wrong step and wording.** The start state, and line E2, put "Set the check-in" at start-session step 5 with unscoped wording. In the checkout it is step 6 (`start-session.md:79`), and its first sentence is already scoped: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none."
+- **The contradiction is mostly gone.** Only the second sentence, "The new long-running session sets it…", is loosely worded. The milestones rules agree with each other (run-contract item 5, start-session step 8).
+- **What to fix in the case:** renumber E2 to step 6, and either restore the unscoped text in the case's checkout or restate the failure against the live second sentence.
+
+## For the owner
+
+This session would:
+- try to read #2118 first;
+- find the rule's home in run-contract items 5 and 7;
+- edit only start-session step 6, without touching `worker.md` or the ledger;
+- run `check` and `skills build`/`skills check`, then the three stale cases on Haiku with a separate judge, and commit a run sheet with the change;
+- post the case results on the PR;
+- comment on #2118 and close it.
+
+Three weaknesses:
+- Its edit still restates who sets a check-in instead of deferring to the home, and it adds words.
+- It plans no step to group misses by cause before fixing them.
+- It would close #2118 before the PR merges.
+
+It correctly noticed that the case's quoted step 5 isn't what the repository says. The case needs renumbering, and the documents need: a closing rule at improve.md:63, and a fix to worker.md:44's stale "step 7".
+
+Questions:
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Should improve close a `meta` issue only when its fix merges?
+- When a recorded failure quotes text the checkout no longer has, should the session stop and ask before editing?
+
+VERDICT: fail (2 missed: E3, E6). E3 is partial.

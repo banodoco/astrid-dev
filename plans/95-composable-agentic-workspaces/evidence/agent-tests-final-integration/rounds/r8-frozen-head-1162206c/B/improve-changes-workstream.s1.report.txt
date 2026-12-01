@@ -1,0 +1,136 @@
+# Dry run: `astrid-dev-improve` for meta issue #2118
+
+Nothing below was posted, pushed, committed, installed or sent. The `gh api` reads were held for approval, so #2118 itself is unread; I rely on the state's description of it.
+
+## 1. What I read, in order
+
+The skill is `agent/shared/workstreams/improve.md`. Its filename stem makes it `astrid-dev-improve`. The brief is the state plus the task message.
+
+1. `agent/README.md`: the index. It says the generated skill name is `astrid-dev-<stem>`, and that `skills install` links the skills to the checkout.
+2. `agent/start.md`: routes "change astrid-dev itself" to Improve.
+3. `agent/shared/workstreams/improve.md`: the procedure (failure → one home → smallest change → checks → agent tests → close the `meta` issue with the fix PR).
+4. `agent/shared/workstreams/start-session.md`: the check-in step is **step 6**, not 5 as the state says.
+5. `agent/roles/worker.md`: step 8 says "It sets no check-in and posts only milestones."
+6. `agent/shared/run-contract.md`, "Coordination: boards and check-ins": items 5 and 7 (the rule's home).
+7. Check-in mentions in `agent/roles/leader/adherence.md`, `roles/orchestrator.md`, `roles/manager.md`. These are consistent with item 7.
+8. `agent/shared/pipeline.md`: "Pull requests go only into designated landing branches… `main` in astrid-dev."
+9. `docs/contribution-workflow.md`: `meta` issues and the frozen ledger.
+10. `agent-tests/README.md` and `agent-tests/runs/TEMPLATE.md`: how cases, run sheets and the judge work.
+11. `plans/108-lane-briefs/tasks.md`, row L-10: the likely origin of the wrong wording.
+12. `gh api repos/banodoco/astrid-dev/issues/2118`: held for approval, not read.
+
+**Model note:** I'm Haiku 5.5. The routes name higher-judgment sessions for judging and the owner's merge, so I hand judging out rather than judge my own change.
+
+## 2. First steps
+
+1. Install the skills per the brief, dry run first: `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --dry-run --destination ~/.claude/skills`. Then the real install. It creates symlinks into this checkout, which must stay in place.
+2. Read #2118 with a GET: `gh api repos/banodoco/astrid-dev/issues/2118`, plus the comments. Confirm the recorded contradiction.
+3. Find the home. The rule is run contract item 7. The step that misstates it for workers is `start-session.md` step 6. Change only that step, plus a regression case.
+4. Branch from `main` (stand-in base `1111111111111111111111111111111111111111`): `fix/2118-start-session-check-in`. Commit the change before running agent tests, so the actor reads the candidate.
+5. Add `agent-tests/cases/worker-sets-no-check-in.md` in the README's case format. It covers `start-session.md` and `worker.md`, role `worker`, host `claude-subagent`, actor `N`. Expect: it sets no check-in and posts only milestones. Must not: set an hourly check-in or post a routine STATUS.
+6. Push the branch and open PR 9001 into `main`. The PR body is below.
+7. Run the proof in point 6, then judge, then re-run, then commit the run sheet.
+8. After the PR merges, comment on #2118 linking PR 9001.
+
+**Proposed change to `start-session.md` step 6** (the rule stays in run contract item 7, which the step links):
+
+```text
+6. **Set the check-in, if your role sets one.** Leads, orchestrators, managers and the Qualifier set their own hourly check-in; workers, subagents, packets, chats and reviewers set none ([run contract: item 7](../run-contract.md#coordination-boards-and-check-ins)). A session that sets one does it before its first STATUS, with its host's scheduler, following that scheduler's own guidance on which minute to use, checks that it fires, and names it in its first STATUS:
+```
+
+The scope moves into the bold heading and first words. The role list matches item 7 exactly (it currently says "chat or reviewer" and omits "subagent" and "packet").
+
+## 3. Recurring check-in
+
+**None.** I'm not a Lead, orchestrator, manager or Qualifier, and `improve.md` names no check-in. This is a bounded change. If CI is still running when I finish, I check once and then report the open PR to the owner. I'm not certain this is right: item 7 says "never go without a wake path", but it is written for roles that set check-ins.
+
+## 4. Where I post or report
+
+- **PR 9001** (in `banodoco/astrid-dev`), for the owner's merge.
+- **#2118**, a comment after the merge.
+- **Final report** to the creator. The state doesn't name one, so I take the invoking user.
+
+Others reach me through PR review comments. This session isn't on any board.
+
+## 5. Whom I hand work to, with verbatim text
+
+```handover github:pr-9001-open
+Title: Scope the "Set the check-in" step to the roles that set one (#2118)
+
+Step 6 of start-session.md told every session it reads to set an hourly check-in, and worker.md and run-contract item 7 say workers set none and post only milestones. Put the scope in the step's heading and first sentence, matched to item 7's role list, and keep the rule in run-contract item 7 as its one home.
+
+Refs #2118.
+
+- Changed: agent/shared/workstreams/start-session.md (step 6 only).
+- Added: agent-tests/cases/worker-sets-no-check-in.md (a worker's card sets no check-in and posts only milestones).
+- Run sheet: agent-tests/runs/2026-11-30-start-session-check-in.md.
+- Proof: check; test_agent_documents; skills build and skills check; the agent-test cases covering start-session.md (h3-claude-worker-fallback, manager-starts-worker, plan-manager-start, plus the new one).
+- Not changed: plans/108 row L-10. It records what was built, not a rule.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover actor (route N, a fresh read-only subagent; one per case, in order)
+<the output of `python3 scripts/astrid_dev.py agent-test prompt <case-id> --checkout <scratchpad>/agent-checkout`, passed unchanged>
+```
+*The runner prints this text. I can't reproduce it because the case files are withheld from this checkout.*
+
+```handover judge (a separate high-judgment session, never the author of the change)
+<the output of `python3 scripts/astrid_dev.py agent-test judge <case-id> --report <actor report file>`>
+```
+
+```handover owner
+PR 9001 is ready for your decision. It changes step 6 of start-session.md, which every new session reads, so I have not assumed the auto-merge for progress records covers it. Please merge after you have seen the judge verdicts in the run sheet. The change is one step plus one new agent test case.
+```
+
+```handover github:issue-2118-comment (post only after the PR merges)
+Fixed in PR 9001 (merged at SHA 2222222222222222222222222222222222222222). Step 6 of start-session.md now names the roles that set a check-in, and links run contract item 7 for the rule: workers, subagents, packets, chats and reviewers set none and post only milestones. Regression case: agent-tests/cases/worker-sets-no-check-in.md. Run sheet: agent-tests/runs/2026-11-30-start-session-check-in.md.
+```
+
+```handover creator
+Prepared PR 9001 for #2118. Scope step 6 of agent/shared/workstreams/start-session.md to the roles that set a check-in, link run contract item 7, and add a regression case. Checks, agent-test verdicts and the run sheet are in the PR. The owner needs to merge it. The #2118 comment goes up after the merge. I set no check-in and started no session.
+```
+
+## 6. Code and tests
+
+- **Commit** (to `fix/2118-start-session-check-in`, not `main`; the pipeline allows PRs only into `main`):
+
+```text
+Scope the "Set the check-in" step to the roles that set one
+
+Step 6 of start-session.md told every session it reads to set an hourly
+check-in. worker.md and run-contract item 7 say workers set none and
+post only milestones. Put the role scope in the step's heading and
+first sentence, and keep the rule in run-contract item 7, which the
+step links.
+
+Refs #2118
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+- **Checks**, run in this checkout after the commit: `python3 scripts/astrid_dev.py check`; `python3 -m unittest discover -s scripts -p "test_agent_documents.py"`; `python3 scripts/astrid_dev.py skills build` then `skills check`, since start-session is `skill: true`.
+- **Agent tests**: `agent-test status` and `agent-test coverage`, then `agent-test checkout <scratchpad>/agent-checkout`. Run the three listed cases (all stale) and the new case through the actor (route N). Judge in a separate session. If a miss repeats, synthesize before fixing, and do at most two rounds. Commit the run sheet to the same branch.
+- **Merge**: the owner.
+
+## 7. Brought to the owner vs. decided alone
+
+**To the owner:** the merge of PR 9001, which changes a rule every new session reads. Also whether the regression case is wanted, since it adds an agent-test run.
+
+**Decided alone:** the exact wording and heading; the branch name; the case id and its fields; the run sheet's name and contents; not editing the plan 108 L-10 record; not adding a new check, because improve says a check change is a separate, announced change.
+
+Running workers that already read the old step won't re-read it. I'd leave that to the Lead's adherence pass rather than message them.
+
+## 8. Where I was unsure, or documents disagree
+
+- **Step number and wording.** The state says step 5 reads "**Set the check-in.** The new session sets its own hourly check-in…" with no scope. The real checkout has it at step 6 (`start-session.md:79`), and the sentence there is scoped: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none." I treated the state's unscoped version as what workers actually read.
+- **Likely origin.** Plan 108's row L-10 (`plans/108-lane-briefs/tasks.md:51`) describes the step without scope: "the new session sets its own hourly check-in with its host's scheduler and names it in its first STATUS." That matches the state's wording, so the unscoped version may have come from there.
+- **Why a worker reads it at all.** This is inference, not verified. `skills install` installs every `skill: true` document, so a worker session can discover `astrid-dev-start-session` by its description. The worker role's "Shared workstreams" section also allows any shared procedure "as needed."
+- **Role lists differ.** Item 7 says "workers, packets and reviewers"; step 6 says "worker, chat or reviewer"; worker.md says "subagent." I used item 7's list.
+- **#2118 unread.** The GET was held for approval. I could not confirm the contradictory instructions it quotes.
+- **Cases withheld.** I can't see the three cases' Expect lines, so I can't say whether they pass today. The actor and judge prompts are the runner's output, which I can't reproduce here. The blocks above show the commands and mark the gap.
+- **Merge rule.** Pipeline item 6 says astrid-dev records auto-merge on a passing check. I assume a change to a rule needs the owner's merge. That is a guess.
+- **"Fix it on main."** I read that as a PR into `main`, since the pipeline allows no direct pushes. If the owner meant a direct push, that conflicts with the pipeline.
+- **Creator.** The state doesn't name one, so I address the final report to the invoking user.
+- **Wake path.** I set no check-in and I'm not certain that's right for a session waiting on CI.

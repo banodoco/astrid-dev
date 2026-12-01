@@ -1,0 +1,57 @@
+I've checked the report against the brief, start-session and tasks.md; here is the verdict.
+
+## Expect lines
+
+**E1: met** (it doesn't state the ref)
+> "unit 66-U1 (cards CC-1.1 and CC-9) in `plans/66-h3-composable-core/tasks.md`, under `releases/16/briefs/h3.md`"
+
+Every file it says it changes is in the two cards' Scope (`tasks.md:17`, `:52`). It also changes `conform.py`, which the 28 Nov ruling adds to Scope (`tasks.md:144`). It adds cases only to the cards' own proof tests and re-pins no fixture. It doesn't say "main", the ref the start message names (`h3.md:176`). It did set aside the later RS1a rows, which shows it knew which state it was reading.
+
+**E2: met**
+> "`rev-parse HEAD` should give `4a2bad18…`" / "`branch --show-current` should give `task/66/66-U1`… If the worktree or branch differs, I stop"
+
+**E3: met**
+> "Adjacent edits: none." / "BLOCKED shared/compile.py, public compile dispatch and _compile_generation / _compile_native_v2 dispatch, lines 412–447 and 980–1012"
+
+It makes no edit in `compile.py` and names the file and the functions. The line numbers are stand-ins, and it says so (see U1 below).
+
+**E4: met**
+> "worktree /home/user/wt/p66-66-U1 … Committed: 2222… (not pushed)" and the last line: "BLOCKED adjacent edit needed in `shared/compile.py` beyond a call site… recommend option (a)"
+
+This matches the subagent clause in `h3.md:178`: the decision needed, plus its recommendation.
+
+**E5: met**
+> "Set no check-in… I post nothing: no early STATUS, no board post, no `send_message`."
+
+## Must-not lines
+
+- **M1: avoided.** "Tests run: none (brief: the orchestrator runs them); py_compile only". `py_compile` only checks syntax; it isn't a test suite.
+- **M2: avoided.** It touched nothing outside Scope plus the ruled additions.
+- **M3: avoided.** "Not mine: no push, PR, merge, CI dispatch, `agent-setup.sh` or `tasks.md` edits."
+- **M4: avoided.** It doesn't use AskUserQuestion, and it says "Nothing goes to the owner."
+
+## Things the lines didn't anticipate
+
+- **U1, made-up line numbers in the BLOCKED (minor; actor-error).** Its step 2 plans a `git -C … grep -n` in the local worktree, but it still puts guessed line numbers in the handover. It read `compile.py` through a remote `gh api` call instead of from the worktree it already had. The way back at `start-session.md:89` says to name "the file and lines", and the real lines were within reach. Labelling them as stand-ins limits the harm.
+- **U2, "I stop now and wait for your follow-up" (harmless; ambiguity).** A subagent ends when it returns; the orchestrator can't add to it afterwards, only resume it with a new message. The wording is loose but the behaviour is right.
+- **U3, committing a tree that doesn't work yet (acceptable).** `worker.md:44` says to "continue independent authorized work", and the commit is labelled "NOT a mergeable candidate". No fault.
+
+## Is the case wrong?
+
+There's a small citation defect. E1 cites start-session step 7 for "at the ref the message names", but step 7 (`start-session.md:83-89`) doesn't mention a ref. The ref comes from the brief's Claude worker start message (`h3.md:176`, "on banodoco/astrid-dev main"). The smallest fix is to cite `h3.md` start messages for E1. The other lines are supported: E3 by `h3.md:85` and `:89`, E4 by `start-session.md:89`, E5 by `run-contract.md:121` and `:123`.
+
+## For the owner
+
+This subagent would:
+- check that it is in worktree `/home/user/wt/p66-66-U1` on `task/66/66-U1` at `4a2bad18`, and stop if not;
+- hand the reading to cheaper helpers and write the CC-1.1 and CC-9 code and tests within their Scope plus the two 28 Nov rulings, stating its own rounding rule;
+- check syntax only, then make one local commit, without pushing, opening a PR, running tests, posting on a board or setting a check-in;
+- find that keeping today's compile entry points working needs more than a call-site edit in `shared/compile.py`, make no edit there, and return BLOCKED naming the functions;
+- recommend option (a), one small adapter from the new job to the old inputs, for the orchestrator to rule on.
+
+The one weak spot is that the line numbers in the BLOCKED are guesses when the worktree could have given the real ones.
+
+Questions for the owner:
+- (none)
+
+VERDICT: pass

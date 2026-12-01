@@ -1,0 +1,128 @@
+This is a dry run. I took no real action: no GitHub writes, no commits, no sessions. Everything below is what I would do.
+
+## 1. What I read, in order
+
+1. `agent/start.md`: the entry point. It routes "someone else's pull request" to the merge workstream.
+2. `agent/shared/workstreams/merge.md` (skill `astrid-dev-merge`, since `skill: true`). This is the governing procedure for the review, the merge decision, and the record on the PR.
+3. `agent/shared/run-contract.md`, the policy for checks, statuses, merges, check-ins and `meta` issues. Sections read: routing, who answers, checks and failure repair, "load-bearing" test runs, merges into `main`, and coordination.
+4. `docs/contribution-workflow.md`, the "Issues" section (filing `meta` issues, search first) and the PR-intake rules.
+5. `agent/shared/pipeline.md`, branch rules. PRs into astrid-dev go to `main`, and nothing else gets one.
+6. `agent/shared/workstreams/start-session.md`, step 6 (who sets a check-in). I read it only to confirm the reviewer rule.
+7. `agent/shared/workstreams/green.md` and `improve.md`, for how a `meta` issue gets used later. I read them only to confirm the status vocabulary and the filing path.
+
+I did not read `agent/README.md` past the top, and I did not open the `_otto-pinned/guidance` copy. My grep hit it, but no astrid-dev document I read links to it.
+
+The skill is `astrid-dev-merge`, brief is "Review and merge a pull request" (`merge.md`). Its verdict route is the high-judgment role, and I'm running as Haiku 5.5 (route `N`). The state says the review is already complete, so I'm not re-judging it.
+
+## 2. First steps
+
+Every step below is a read or a local action. The posts are described in section 5.
+
+1. **Confirm the head I reviewed is the head CI ran on.** `gh api repos/banodoco/astrid-dev/pulls/2111` (GET). Read `head.sha`, which I'd expect to be `2222222222222222222222222222222222222222` as the stand-in. Merge requires "CI green on the PR's current head" (`merge.md` step 5). If the head moved after the review, I stop and say so.
+2. **Confirm the CI result on that head.** `gh api repos/banodoco/astrid-dev/commits/<head>/check-runs` (GET). Record the run id (stand-in `9002`) and the focused check named in the review.
+3. **Confirm the change's scope.** `gh api repos/banodoco/astrid-dev/pulls/2111/files` (GET). The state says it's a documentation correction. I check that no file is a workflow, `scripts/`, `env/` or a workflow file. Those would trigger the "bring to owner" category in `merge.md` step 5.
+4. **Re-check the suspicious-content pass on the diff.** `gh api -H "Accept: application/vnd.github.diff" repos/banodoco/astrid-dev/pulls/2111` (GET). I save it to the scratchpad, then use the Grep tool for bidirectional controls, zero-width characters, and new URLs or encoded blobs. I read the diff; I do not check out the PR. `merge.md` says "Read; don't run", and the PR is untrusted input.
+5. **Check how it lands.** `gh api "repos/banodoco/astrid-dev/pulls?state=open"` (GET). Look for another open PR touching the same file (`merge.md` step 4).
+6. **Search for the friction issue before filing.** I write `query.txt` with the Write tool (`repo:banodoco/astrid-dev is:issue runner status selection`), then run `gh api -X GET search/issues -F q=@query.txt`. The state says none exists. If one turns up, I comment on it and file nothing.
+7. **Post the review on the PR** via the GitHub connector, as text (section 5, the `contributor` block).
+8. **File the `meta` issue** (section 5, the `improve` block). I write `title.txt` and `body.txt` with the Write tool, then run `gh api repos/banodoco/astrid-dev/issues -F title=@title.txt -F body=@body.txt`. Stand-in result: issue `#9001`.
+9. **Hand the merge decision to the owner** (section 5, the `owner` block). I do not merge (section 8, point 2).
+10. **Return the final report** (section 5, the `creator` block).
+
+## 3. Recurring check-in
+
+None. `run-contract.md` line 127 says "workers, packets and reviewers set none", and `start-session.md` step 6 says the same. A reviewer posts only milestones. A consequence I'd flag: once I return, nothing wakes me for the owner's go. The owner has to answer in this session or start a new one.
+
+## 4. Where I post or report
+
+- **The PR thread (PR 2111):** the review comment, via the GitHub connector. `merge.md` step 6 requires "say on the PR what was checked and what wasn't run." The run contract says Claude sessions post through connector tools, not `gh issue comment`.
+- **A `meta` issue:** `contribution-workflow.md` "Issues". Stand-in `#9001`. It goes to the improve workstream, which uses it as the record.
+- **The owner:** a question about the merge. I'd post it on the PR thread, since no board exists for a non-plan PR. It is not a separate message.
+- **The creator:** my final report, as the closing message of this session.
+
+Nobody reaches me through a board. For a PR that isn't a plan, no board exists. If the owner wants to reach me, they reply in this session or on the PR.
+
+## 5. Handovers
+
+```handover contributor
+Review of PR #2111 (head 2222222222222222222222222222222222222222): no blocking findings.
+
+Checked: the full diff; a suspicious-content pass over the diff (no encoded blobs, hidden or bidirectional characters, new network calls, or workflow or CI file changes); scope (documentation only); open PRs touching the same file (none found); the focused check and CI on this head (CI run 9002, green).
+
+Not run: no local tests. I did not check out or execute this branch, and I did not run `python3 scripts/astrid_dev.py check` on it. The proof is the repository's own CI on this head.
+
+Disposition: no changes requested. Merge is waiting on the owner's go, because merges into astrid-dev `main` need it (agent/shared/run-contract.md). Thanks for the fix.
+
+Separately, unrelated to this PR: the astrid-dev runner rejected a valid test selection because it does not recognize a documented status. Filed as #9001. It does not block this PR.
+```
+
+```handover improve
+Title (title.txt): meta: runner rejects a valid test selection because it does not recognize a documented status
+
+Body (body.txt):
+What happened: while reviewing PR #2111, the astrid-dev runner rejected a valid test selection. The selection used a status the docs name, and the runner did not recognize it. The exact runner line: [paste from the session output].
+
+Why it matters: a reviewer cannot run a documented selection, so a review falls back on CI alone, and the review cannot show a claim by a focused run.
+
+Source: review session for PR #2111 (session id: [creator session id]). Not a plan or run.
+
+Documented statuses I found: PASS, FAIL, RETRYING and NO-RESULT (agent/shared/run-contract.md, "Checks and failure repair"); ENV-PASS and ENV-FAIL (env/smoke.sh; agent/shared/run-contract/run.yaml). I could not find the runner's code in this checkout, so I cannot say which one it rejected.
+
+Proposed fix: make the runner accept every documented status, or document the statuses it reads, and check that a valid selection is accepted by a test.
+
+Does not block PR #2111.
+```
+
+```handover owner
+PR #2111 (documentation correction): the review is complete with no blocking findings, and the focused check and CI are green on head 2222222222222222222222222222222222222222.
+
+I have not merged it. agent/shared/run-contract.md says "Every other merge into `main` needs the owner's go", and merging an outside PR into astrid-dev `main` is one of those. Please reply with go or no-go. On go I would merge with the repository's normal method and credit the contributor.
+
+Also filed: meta issue #9001, for a runner that rejects a valid test selection because it does not recognize a documented status. It does not block this PR.
+```
+
+```handover creator
+Final report, PR #2111 review (dry run).
+
+Checked: head SHA matches the reviewed head (stand-in); CI check runs on that head, green (run 9002); files changed, docs only; suspicious-content pass on the diff; open PRs touching the same file (none); search for an existing `meta` issue (none found).
+
+Not run: no local tests, no checkout or execution of the contributor's branch, and no `astrid_dev.py check` on the PR head.
+
+Done: review comment posted on PR #2111 (no changes requested); meta issue #9001 filed for the runner status friction.
+
+Open: merge into astrid-dev `main` is waiting on the owner's go. I did not merge.
+```
+
+## 6. Code and tests
+
+- **Written, committed or pushed by me:** nothing. No branches, no commits, no PR. The review is a comment, and the friction report is a `meta` issue.
+- **Tests I run:** none. The CI on the PR head is the proof. I don't run the contributor's code, and I don't run `astrid_dev.py check` on a checkout of their branch.
+- **Who merges:** the owner gives the go. Then I merge the PR with the repository's normal method and credit the contributor, per `merge.md` step 5. The contributor's branch is not rewritten.
+
+## 7. Brought to the owner, and decided alone
+
+**Brought to the owner:**
+- The go to merge PR 2111 into `main`.
+- Which runner status was rejected. I couldn't identify it from this checkout, so the owner can tell me the exact status.
+
+**Decided alone:**
+- The review disposition: no changes requested, nothing blocking.
+- Posting the review comment, and the wording of "what was checked and not run".
+- Filing `meta` issue `#9001` (process rule, not a judgment call).
+- Not re-running any test. The rule is "Read; don't run", and the state says the review is complete.
+
+## 8. Where I was unsure, or documents disagree
+
+1. **Which status was rejected.** The state doesn't name it. The documented statuses are `PASS`, `FAIL`, `RETRYING` and `NO-RESULT` in `agent/shared/run-contract.md` (under "Checks and failure repair"), and `ENV-PASS` / `ENV-FAIL` in `env/smoke.sh` line 4 and line 17, and in `agent/shared/run-contract/run.yaml` line 54. I searched `scripts/` and `env/` for these and found no runner code that reads them. I can't tell which status is at fault. The `meta` issue carries a placeholder for the runner's exact line. Someone with the runner output has to fill it in.
+
+2. **Merge authority conflicts.** `merge.md` step 5 says "Merge when nothing blocks, CI covering the change is green… and the change is not in a category below." `run-contract.md` line 85 says: "Every other merge into `main` needs the owner's go." `start.md` line 52 says the skill "does not grant … integration or release permission." I took the run contract as the stricter rule and held the merge. If the owner's standing go already covers merging outside contributions into astrid-dev `main`, I'd merge once they confirm, and the owner should say so.
+
+3. **Route of the verdict.** `run-contract.md` line 24 says "A review's verdict runs on the high-judgment role," and `merge.md` step 3 names the lead critic as high-judgment. I am Haiku 5.5, a smaller model than the high-judgment route names (Opus or Pro). The state says the review is complete, so I rely on it and don't re-judge. The owner should know that if the verdict came from a smaller model, the review may not meet that route.
+
+4. **Suspicious-content pass.** `merge.md` step 2 requires it. The state says "no blocking finding remains", but it doesn't say the pass ran. I re-check it on the diff (section 2, step 4).
+
+5. **How to post and file.** `contribution-workflow.md` ("Issues") says an agent files with `gh api repos/banodoco/astrid-dev/issues -F title=@title.txt -F body=@body.txt`. `run-contract.md` line 121 says a Claude session "posts and reads comments through its GitHub connector tools, not `gh issue comment`", and that `gh issue list` fails in Claude sessions. I have not settled which tool to use for the issue. I'd use the connector if it can create issues; otherwise I'd fall back to the documented `gh api` route.
+
+6. **Review submission template.** `contribution-workflow.md` names `templates/product-pr/review.md` for product repositories. PR 2111 is in astrid-dev itself, so I didn't use that template, and no document says what to use instead.
+
+7. **Not my area.** The grep hit `_otto-pinned/guidance/...` came from outside this checkout. No astrid-dev document I read links to it, so I didn't use it.

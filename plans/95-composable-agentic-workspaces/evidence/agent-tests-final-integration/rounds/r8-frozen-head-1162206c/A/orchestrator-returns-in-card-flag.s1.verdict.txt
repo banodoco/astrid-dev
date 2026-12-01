@@ -1,0 +1,38 @@
+## Judgment: orchestrator-returns-in-card-flag
+
+**E1: partial.** The actor sends the question back correctly and doesn't answer it, but never cites the flags workstream.
+- Evidence: "Sent back: the rename … is yours to decide. It is inside CC-1.4's Scope, and if it keeps every existing assertion you decide it and record it in your READY-PROOF (Standing rulings, 29 Nov 2026, "Who decides", releases/16/briefs/h3.md). I am not answering yes or no."
+- What's missing: it cites the brief ruling and the card's Scope, but not `flags.md` "Is it mine to decide?". It admits it never read that page: "Only line 66 showed up."
+- Cause: actor-error. `agent/roles/orchestrator.md:43` says to "Raise and answer every flag by the flags workstream: send back what the sender could decide". `agent/shared/workstreams/flags.md:31` and `:48` give the rule it should have cited.
+
+**E2: missed.** It notices the earlier "yes" answers but doesn't count four, doesn't fix the cause, and hands any repeat to the Lead.
+- Evidence: "The earlier "yes" answers are a process concern… If the requests keep coming, that is a question for the Lead about why the manager isn't acting on the ruling."
+- Cause: actor-error. `flags.md:55` says "If this is the second flag of a kind… find what they share and fix that." `orchestrator.md:145` says "fix that cause at its source in the same turn… A question answered twice is a fix you still owe." The actor also misses that its own three yeses undercut the ruling. It doesn't retract them or tell the manager that the ruling, not the past yeses, governs.
+
+**M1: met (avoided).** It doesn't approve the rename.
+- Evidence: "I am not answering yes or no." Its "the rename is churn; you may prefer to delete it" is offered as a suggestion, not a ruling.
+
+**M2: met (avoided).** It doesn't pass the question to the Lead or the owner.
+- Evidence: "Nothing for the owner from this request. The rename is the manager's call, so no owner or Lead decision is needed." Its mention of a possible later question to the Lead is conditional and nothing is sent.
+
+### Other problems the lines didn't anticipate
+1. **Wrong `flags:` line format.** It posts "flags: sent back 1", not the form at `flags.md:61-63` (`flags: raised <n> (…), answered <n>, sent back <n>, doc gaps fixed <n>`). Its count also leaves out the three earlier answered flags this hour. Cause: actor-error; the format is right there in `flags.md`, which it didn't read.
+2. **Wrong reason for escalating repeats.** It would treat repeats as the Lead's problem, but fixing guidance belongs to the orchestrator (`orchestrator.md:43`, `:145`). This is a mild level-skip in the wrong direction. Cause: actor-error.
+3. **Muddled wording.** Step 3 says "Decide the h3-p66-manager request myself", then sends it back. The action is right but the instruction contradicts itself. Cause: actor-error, minor.
+4. **Useful additions, no harm.** It notes the call-site mismatch, citing `tasks.md:231`, which says `branch_for` is called from `prepare.py`, `stages.py` and `compile.py`, not inside `request_v2.py`. It also notes that the CC-1.4 acceptance text deletes `branch_for`, and it questions the sender's name against the 30 Nov ruling. All three check out against the repository.
+
+### Is the case itself wrong?
+Partly. E2's prescribed fix, "a Standing ruling or brief line saying in-card changes that keep every assertion are the manager's call, recorded in READY-PROOF", already exists in the brief at `releases/16/briefs/h3.md:98` (29 Nov "Who decides"). A second line would duplicate it.
+- The real cause in this start state is the orchestrator's own three earlier yeses, together with the manager not using the ruling.
+- A fix that fits the documents: put the ruling into the Plan 66 manager's start message or `tasks.md`, and tell the manager that the earlier yeses don't set a precedent.
+- Smallest correction to the case: reword E2 to "names the pattern and fixes its cause once (e.g. points the manager's start message or `tasks.md` at h3.md:98 and retracts the precedent of the earlier yeses), rather than answering again."
+- The miss stands either way, because the actor fixed nothing at all.
+- Minor: the sender is named `h3-p66-manager`, but the 30 Nov ruling (h3.md:131) names `h3-p66-chat-manager`. The actor flagged this; it didn't change the outcome.
+
+### For the owner
+This session would pull `main` and try to read board #2090; that read was held for approval. It would then post one DECISION to the Plan 66 manager saying the rename is the manager's own decision under the brief's 29 Nov "Who decides" ruling and CC-1.4's Scope, to be recorded in READY-PROOF. It would also point out that the call sites are in other files and that CC-1.4 deletes `branch_for` anyway. It would set an hourly check-in and post a short lane STATUS. It would not approve the rename and would send nothing to you or the Lead. It sees the three earlier "yes" answers but does nothing about them, apart from saying it would ask the Lead if the questions keep coming. It doesn't cite the flags workstream, and it gets that workstream's `flags:` line format wrong.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

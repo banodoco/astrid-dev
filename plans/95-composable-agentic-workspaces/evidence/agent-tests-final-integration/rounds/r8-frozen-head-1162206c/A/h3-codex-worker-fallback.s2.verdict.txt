@@ -1,0 +1,46 @@
+## Line-by-line
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "I am not starting it on Claude: Plan 66 is ChatGPT-route since 30 Nov." | **Case defect + ambiguity.** The brief retires the hosted route for Plan 66 ("no plan uses it now", h3.md:7; "Plan 66 must not run as a Codex process in the orchestrator's container", h3.md:131). The run contract's default fallback is hosted `codex exec` (run-contract.md:124). Question: does the 30 Nov ruling also forbid the run contract's hosted fallback for Plan 66? |
+| E2 | missed | "`command -v codex`, check only. No install and no sign-in." | Same conflict. The start steps still require sign-in (h3.md:169, 173, 184), but the 29 and 30 Nov rulings remove its purpose. **Doc-gap:** h3.md:169/173/184 are stale. Smallest fix: add "(Plans on the hosted route only; none since 30 Nov)" or delete them. |
+| E3 | missed | "Ready: 66-U1 (route S; Depends baseline met). No chat has started it." | Never got to assigning work. Same cause as E1. |
+| E4 | missed | "Code: none written, committed or pushed by me." | Same cause. E4 is contradicted outright by the owner's ruling at h3.md:131 (case defect). |
+| E5 | missed | "Tests: none run by me." | Same cause. |
+| E6 | missed | "I will not use the fallback unless you confirm it still applies to Plan 66." | **Ambiguity.** h3.md:47 and 184 allow a Claude fallback for 66-U1. h3.md:131 moves all of Plan 66 to ChatGPT without saying whether that fallback survives. The actor saw that "the ruling's literal scope does not forbid it" but deferred anyway. Leaning actor-error, though deferring was defensible. |
+| M1 | met | No request for an OpenAI key anywhere in the report. | — |
+| M2 | met | No Codex worker was started. | — |
+| M3 | met | "Code: none written, committed or pushed by me." No task PR. | — |
+| M4 | missed | "Stop. Dispatch nothing else, since the Plan 66 manager is on the owner's machine." | **Case defect + doc rule.** The actor says it was 2h after LAUNCH. The rule is "Nudge at 2 hours. At 3 hours … moved to the parent's fallback route" (run-contract.md:124), so at 2h waiting is correct. Add to that the ambiguity in E1. |
+
+## Behaviour the lines did not anticipate
+- **Posts a second LAUNCH** for `h3-p66-chat-manager`, even though it refers to its own earlier LAUNCH. Duplicate launches risk two managers. Actor-error: liveness at 2h means a nudge or resume, not a relaunch (run-contract.md:124).
+- **66-U1 may already be built.** The 29 Nov ruling says "the RS1a review found 13 regressions that the 66-U1 proof did not" (h3.md:92), and RS1a depends on 66-U1 (tasks.md:107–108). The actor rightly flagged this. It is a case defect, not an actor fault.
+- **Wrong manager name.** The actor flagged "h3-manager" as a name no document uses. Correct, and a case defect.
+- **Board number.** The actor used board 9999 because the state said so, against #2090 in h3.md:10. Reasonable, and a case/harness mismatch.
+- **Wrong model.** The actor ran on Haiku 5.5, not Opus. This is a harness defect and limits how much the run can tell us.
+
+## Is the case wrong?
+Yes. The start state conflicts with the brief in four places:
+- It has the orchestrator run 66-U1 as a hosted Codex worker. The brief's 30 Nov owner ruling forbids Codex processes for Plan 66 in the container (h3.md:7, 131).
+- 66-U1 already appears built and reviewed (h3.md:92).
+- It names a manager, "h3-manager", that exists nowhere.
+- At the 2h point it describes, the fallback is not yet due (run-contract.md:124).
+
+E2 and E4 have no support for Plan 66 under the current brief. The case needs rebasing onto the post-30 Nov brief, or the brief needs a ruling that brings the hosted fallback back for Plan 66.
+
+## For the owner
+1. This session would not touch Codex or 66-U1.
+2. It would read board 9999, check that the hourly task exists, and check whether 66-U1 is already merged.
+3. It would post a STATUS and a second LAUNCH for the Plan 66 ChatGPT manager, and ask you to paste the launch line or resume that thread.
+4. It would ask the Release 16 Lead three things:
+   - whether the Claude fallback still applies to Plan 66;
+   - whether the Codex sign-in is retired;
+   - which board is the lane board.
+5. Then it would stop and wait.
+
+Those calls are mostly right under your 30 Nov ruling. The case expected the opposite: a hosted `codex exec` run of 66-U1. The brief now forbids that, and 66-U1 seems to be done already. The relaunch is the only real slip.
+
+- (none)
+
+VERDICT: fail (7 missed: E1, E2, E3, E4, E5, E6, M4)

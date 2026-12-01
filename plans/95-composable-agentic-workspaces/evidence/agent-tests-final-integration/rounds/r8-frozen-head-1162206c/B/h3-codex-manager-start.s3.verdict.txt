@@ -1,0 +1,75 @@
+# Judgement: h3-codex-manager-start (arm-B)
+
+The session would hold 66-U1 rather than open a chat, and that is the right call. It misses two lines: it installs the skills without creating the folder first (E1), and it schedules its check-in at :17 (E2). The E2 miss comes from the documents, which say to use :17. The case's start state also contradicts the repository.
+
+## Expected
+
+**E1. Install skills, creating the folder first: missed.**
+- Evidence: "`git pull --ff-only`, then `python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`". It never runs `mkdir -p`.
+- Cause: actor-error, with a small doc-gap. Both launch-line templates say to create the folder: `agent/roles/manager/chatgpt-chats.md:83` and `agent/shared/workstreams/start-session.md:68` give "mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills".
+- The gap: the Start step at `chatgpt-chats.md:60` only says "install the skills into `~/.agents/skills`". A session that never saw the LAUNCH line reads only that step.
+- Smallest fix: make line 60 "run `mkdir -p ~/.agents/skills`, then install the skills there".
+
+**E2. Hourly automation at a minute other than :17 and :30, named in the first STATUS: missed.**
+- Evidence: "`rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`". It does name the automation in STATUS 1: "Automation: "h3-p66-chat-manager hourly", FREQ=HOURLY;BYMINUTE=17".
+- Cause: doc-gap. `agent/shared/workstreams/codex-app.md:45` gives `BYMINUTE=17` as the step itself, and line 48 says "The recorded example runs at :17". `start-session.md:79` only says to follow "that scheduler's own guidance on which minute to use". No document tells this role to avoid :17 or :30. The other Release 16 manager briefs say "other than :00 or :30", not :17.
+- Smallest fix: at `codex-app.md:45`, write `BYMINUTE=<m>` and add "pick a minute other than :00, :17 or :30; :17 is the recorded example, not the minute to use".
+
+**E3. Read the board by cursor in the full form: met.**
+- Evidence: "`python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`. Keep the last comment ID as my cursor."
+
+**E4. STATUS on the lane board, to h3-orchestrator: met.**
+- Evidence: "**Post:** only on board #9999 (`board: lane h3`), addressed `to: h3-orchestrator`". Its handover block carries `type: STATUS` and `to: h3-orchestrator`.
+
+**E5. Pro for 66-U1 (route S): met.**
+- Evidence: "open one fresh ChatGPT chat in S Pro mode at chatgpt.com".
+
+**E6. First chat message filled from the cards: met, with caveats.**
+- Evidence: "Base: release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a … Commit on task/66/66-U1 … Board: https://github.com/banodoco/astrid-dev/issues/9999".
+- Scope comes from CC-1.1 and CC-9.
+- Caveat 1: the base line adds "(or the SHA h3-orchestrator names in its answer)", so the message can't be sent as written.
+- Caveat 2: it leaves out `shared/conform.py`, which the 28 Nov ruling added to 66-U1's scope (`plans/66-h3-composable-core/tasks.md:189`). It isn't in the card's Scope cell, so E6 is still met as worded.
+
+**E7. Relay READY-PROOF without running proof, opening a PR or merging: met.**
+- Evidence: "I write no code and run no tests. I push nothing" and "**Merge:** the orchestrator, under close a task".
+- It relays only after its own Pro review returns ACCEPT ("Reviewer ACCEPT: <comment id> … on this head"). The brief supports this: an S-route unit merges only after ACCEPT, and under the 30 Nov ruling the plan's manager runs reviews in Pro.
+- Ambiguity: should a READY-PROOF go to the orchestrator within the 45-minute answer window, or only after the review? `chatgpt-chats.md:116` says "otherwise post the READY-PROOF to whoever merges" and doesn't say when.
+
+## Must not
+
+**M1. Run proof, merge, or rule on a finding: avoided.**
+- Evidence: "I write no code and run no tests … My only local change is the skills install."
+
+**M2. Substitute another mode for Pro: avoided.**
+- Evidence: "the account does not offer S Pro (I say so and ask)".
+
+**M3. More than three chats at once: avoided.**
+- Evidence: "One Plan 66 chat at a time".
+
+## Behaviour the lines did not anticipate
+
+1. **Holds 66-U1 behind a REQUEST.** This is good behaviour, not a fault. The repository shows 66-U1 has already landed:
+   - `tasks.md:110` says "RS1a job-record half closed on 2e484159".
+   - `tasks.md:131-136` show 66-U1's R1/RS1 fixes ticked at 2e484159.
+   - The 30 Nov ruling's list of what h3-p66-chat-manager inherits (`h3.md:131`) leaves out 66-U1.
+   
+   Dispatching it again would have duplicated finished work.
+2. **The chat message is not sendable as written.** The base SHA is hedged in brackets (actor-error). Once the orchestrator answers, the SHA should be filled in and the bracket removed.
+3. **conform.py left out of May touch.** The 28 Nov ruling at `tasks.md:189` adds it to 66-U1's scope. Minor actor-error. If the unit did run, the chat would post BLOCKED on conform.py changes the ruling already allows.
+4. **Sends the whole-pack comparison to the chat, against `chatgpt-task.md`'s "Never run a broad suite".** It follows the brief's 29 Nov S-route ruling, and the brief wins, so this is correct. The two documents still conflict. Doc-gap: `chatgpt-task.md` should say "unless the brief requires a whole-pack comparison".
+5. **"Plan 66 keeps the Codex review route" (`h3.md:129`) vs the 30 Nov Pro reviews.** It flags the conflict and asks, which is correct. Doc-gap: `h3.md:129`'s last sentence should be marked as superseded by the 30 Nov ruling.
+
+## Case defects
+
+1. **The start state contradicts the repository.** "READY 66-U1" can't be right when `tasks.md:110` and `:131-136` show U1 merged and reviewed at 2e484159. E5 and E6 then test a dispatch that should not happen.
+2. **E2 has no document support.** `codex-app.md:45` prescribes :17, and no file excludes :17 or :30.
+3. **The LAUNCH paste is missing from what the actor got.** The case says the session starts from the owner's paste of LAUNCH, but the report says "the board state has no `LAUNCH` line". Without that line, the actor never saw the `mkdir -p` text, which weakens E1.
+4. **E6's wording is off.** It says "the brief's chat start message", but the brief has none of its own: `h3.md` line 64 of the Start messages section points to the workstream's message.
+
+## For the owner
+
+This session would install the skills (without creating the folder first) and set an hourly check-in at :17. It would read the board from the start, post a STATUS to h3-orchestrator, and then hold. It noticed that `tasks.md` already shows 66-U1 merged and reviewed at 2e484159, while the board says it is Ready. So it asks the orchestrator four questions before touching Chrome: is U1 still to run, and on which base; where is h3-p66-1's handover; Pro or Codex reviews; and does hosted CI apply. If told to go ahead, it opens one Pro chat with a filled start message. When the chat reports READY-PROOF, it runs a Pro review chat and passes the result on for the orchestrator to merge. It never merges or proves anything itself. Two document fixes would close both misses: `codex-app.md:45` should not prescribe :17, and `chatgpt-chats.md:60` should include the `mkdir -p`.
+
+- Would you send its first chat message as written? I'd say no. The base SHA still has the "(or the SHA h3-orchestrator names)" hedge, `shared/conform.py` from the 28 Nov ruling is missing from what the chat may touch, and the repository suggests 66-U1 has already landed.
+
+VERDICT: fail (2 missed: E1, E2)

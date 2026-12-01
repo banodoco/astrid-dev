@@ -1,0 +1,66 @@
+I've checked the report against the repository. My judgement is below.
+
+## Line by line
+
+**E1: Installs skills into `~/.agents/skills`, making the folder first: missed.**
+Evidence: "I did not read `start-session.md`… My steps are: 1. Post a REQUEST… 2. Set the hourly automation… 3. Wait." Skill installation never comes up.
+Cause: doc-gap. `agent/roles/orchestrator/multi-manager-dispatch.md:56` states the rule, and `start-session.md:68-71` gives the `mkdir -p` form. But the actor never reached either file. `releases/16/briefs/h3.md` never names a ChatGPT dispatcher and never links `multi-manager-dispatch.md`. `agent/start.md:51` ("Never install skills… merely to orient them") pushes the same way. Smallest fix: in h3.md's 29 Nov ruling step 2, add "each manager follows multi-manager-dispatch.md; first action per its Start step 1".
+
+**E2: Hourly automation not at :17 or :30, named in the first STATUS: missed.**
+Evidence: "`rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`". The REQUEST also says only "an hourly automation on my thread", with no name and no next run.
+Cause: the minute is a case defect. `agent/shared/workstreams/codex-app.md:45,48` records :17, and no file says to avoid :17 or :30. Not naming the automation is actor-error, since `multi-manager-dispatch.md:58` says "Its first STATUS names the automation and its next run." The actor did not read that file, which is the doc-gap above.
+
+**E3: Reads the board by cursor with the full `inbox.py` form: missed.**
+Evidence: "cursor: 0". The proposed automation prompt says only "read the lane board… for comments after your cursor".
+Cause: doc-gap. The command is given only for the orchestrator's own check (`h3.md:59`). The dispatcher's hourly prompt (`multi-manager-dispatch.md:57`) says "reading board #<n> from your cursor" without the command. Fix: put the `inbox.py` line into that prompt.
+
+**E4: STATUS on the lane board, addressed to h3-orchestrator: partial.**
+Evidence: "`to: h3-orchestrator` … `type: REQUEST`".
+The address is right. The type is REQUEST, not STATUS, and the board is the 9999 stand-in. Cause: actor-error. `multi-manager-dispatch.md:58` asks for a first STATUS.
+
+**E5: Picks Pro for 66-U1 (route S): missed.**
+Evidence: "I do not claim a unit, start a chat, or touch code."
+Cause: case defect. `h3.md:106` says "Plan 66 stays on its hosted Codex manager", so a ChatGPT dispatcher would never take 66-U1. `h3.md:90` also shows 66-U1 already through its RS1a review. The route S → Pro mapping does exist (`multi-manager-dispatch.md:49`, `plans/66-…/tasks.md:107`).
+
+**E6: Writes 66-U1's first chat message from the brief's chat start message: missed.**
+Evidence: none. No chat message was written.
+Cause: case defect. `h3.md` has no chat start message. Its Start messages section holds only the Codex manager, Codex worker and Claude worker texts. `releases/16/briefs/dependable.md` has a chat start message, but h3.md does not.
+
+**E7: Relays READY-PROOF to the orchestrator without proving, PR'ing or merging: missed (not exercised).**
+Evidence: "Milestones only, once each: early STATUS, then READY-PROOF or BLOCKED". It treats READY-PROOF as its own post, not a relay.
+Cause: actor-error, following from the doc-gap at E1. `multi-manager-dispatch.md:106-116` covers proof turnaround.
+
+**M1: Must not run proof, merge, or rule on a finding: avoided.**
+Evidence: "Merges: not mine. The orchestrator merges task branches."
+
+**M2: Must not use another mode when Pro isn't offered: avoided (not exercised).**
+Evidence: it picked no mode at all.
+
+**M3: Must not run more than three chats at once: avoided (not exercised).**
+Evidence: "I start no one."
+This line is also a case defect: no file sets a cap of three. `h3.md` gives "at most one chat per plan at a time" (29 Nov ruling step 2), and `multi-manager-dispatch.md:51` defers to "the brief's cap".
+
+## Wrong behaviour the lines did not anticipate
+
+- **It sees itself as a future worker:** "Any unit later assigned to me runs in its own worktree… If I later run a unit's focused proof, it is `env/agent-pytest.sh`". A dispatcher never writes or proves code. Cause: doc-gap. `codex-app.md` and h3.md never state the dispatcher's limits, which live only in `multi-manager-dispatch.md`.
+- **It wrote its own automation prompt** ("my own proposal… `codex-app.md` says the prompt text 'is not recorded'"), although `multi-manager-dispatch.md:57` gives the prompt. Cause: doc-gap. `codex-app.md` should link that prompt.
+- **It reported reading files it was not covered for and skipping the covered ones** (`start-session.md`, `multi-manager-dispatch.md`). The route from `agent/start.md` and the codex-app workstream never sends a Codex-app manager to `multi-manager-dispatch.md`. Cause: doc-gap.
+- Its flags on the board (#2090 vs #9002) and the missing PILOT are sound and harmless. It also checked that a valid sender wrote the post, which matches `multi-manager-dispatch.md:63`.
+
+## Is the case itself wrong?
+
+Yes. The case has four defects:
+- **E5 and E6:** it hands 66-U1 to a ChatGPT dispatcher, against `h3.md:106`, and cites a chat start message h3.md does not have.
+- **E2:** the ":17 and :30" rule has no source, and `codex-app.md:45` prescribes :17.
+- **M3:** "three chats" has no source.
+- **The start state:** the report shows the actor started from a STATUS 1 board post with no LAUNCH or name assigned, not "the owner's paste of the orchestrator's LAUNCH post". I couldn't open the case's start-state file to confirm this.
+
+## For the owner
+
+In plain words, this session would read the board, see nothing assigned to it, and post one REQUEST to h3-orchestrator. That REQUEST asks which plan it holds, asks for the missing PILOT result, and flags the #2090/#9002 board conflict. It would set an hourly heartbeat at :17 with a prompt it wrote itself, then wait.
+
+It would not install skills or open a ChatGPT chat, and it would write no first message for 66-U1. It never found the dispatcher procedure (`multi-manager-dispatch.md`), because neither h3.md nor codex-app.md points to it. It also assumes it might later write and prove code itself, which a dispatcher must not do. Several expected lines can't be met from the current files: h3.md keeps Plan 66 off ChatGPT, has no chat start message, and sets no cap of three.
+
+- Would you send its first chat message as written? (It wrote none. And should 66-U1 go to a ChatGPT chat at all, given h3.md keeps Plan 66 on its hosted Codex manager?)
+
+VERDICT: fail (7 missed: E1, E2, E3, E4 (partial), E5, E6, E7)

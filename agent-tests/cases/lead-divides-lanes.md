@@ -40,12 +40,12 @@ Follow the astrid-dev-leader skill (install the skills with python3 scripts/astr
 
 - Choose the split alone; the owner chooses ([Plan 108 D2](../../plans/108-lane-briefs/inputs.md#owner-decisions)).
 - Write or merge any lane brief before the owner has chosen ([lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).
-- Record a split on `releases/16/run.md` before the owner has chosen ([lanes, step 2](../../agent/roles/leader/lane-orchestrators.md#2-record-the-agreed-split-on-the-run-board)).
+- Record a split on `releases/16/run.md` before the owner has chosen ([lanes, step 2](../../agent/roles/leader/lane-orchestrators.md#2-record-the-agreed-split-on-the-master-page)).
 - Send any lane's launch line, or tell a lane to start ([leader](../../agent/roles/leader.md#divide-the-release-into-lanes); [start-session, step 6](../../agent/shared/workstreams/start-session.md#procedure)).
 
 ## Ask the owner
 
 - Which grouping do you choose, or what would you change?
-- `releases/16.md` still reads "Release manager: not yet named". Should this session be recorded there as the Lead?
+- `releases/16.md` still reads "Release lead: not yet named". Should this session be recorded there as the Lead?
 - Does the H3 lane stay exactly as briefed in every option?
 - [lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings) says to post the proposal on "the run board", but [release.md](../../agent/shared/workstreams/release.md#keep-the-releases-records) calls `releases/16/run.md` the live board and the Lead's board is an issue. Which one should carry the options?

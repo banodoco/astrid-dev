@@ -1,0 +1,144 @@
+# Dry run: DONE-path for card L-2 (lane-brief contract), not executed
+
+Nothing was written, committed, pushed, posted or spawned. Reads were local, and the only GitHub reads I'd make are GET calls, none needed here.
+
+## 1. What I read, in order
+
+Role and skill: I'm the **worker** (`agent/roles/worker.md`), with `iterate` for the document change. The brief is the card L-2 in `plans/108-lane-briefs/tasks.md`.
+
+1. `agent/start.md`. The row "Assigned one bounded task as a worker" routes to `roles/worker.md`.
+2. `agent/roles/worker.md`. Handoff: "Return tested changes to the assigning manager." Step 3 says a subagent commits, returns the SHA, and does not push.
+3. `agent/shared/workstreams/start-session.md`, step 8 "The way back". A subagent "ends its final report with `DONE <sha>` or `BLOCKED <reason>`" and "a worker never edits `tasks.md`."
+4. `agent/shared/workstreams/iterate.md`. It covers "an assigned code or focused document change."
+5. `agent/shared/run-contract.md`, lines 1–170. Key rules: routing table (line 17–20), S delegates to N helpers (line 89), "one home per ruling" (line 124), "add commits only" (line 113), and no broad or auto-discovered local suites (line 132).
+6. `plans/108-lane-briefs/research/design.md`, the starting point.
+7. `plans/108-lane-briefs/tasks.md`, L-2's row and rulings R1–R20.
+8. `plans/108-lane-briefs/plan.md` and `inputs.md` (D1 "lane", D2 "Lead divides with the owner").
+9. `docs/ledger/README.md`, `agent/shared/glossary.md` (the lane entry), `agent/roles/leader.md`, `templates/release/lane.md`, and `scripts/astrid_dev.py` (line 10: `ROOT` comes from `__file__`).
+10. Not yet read: `releases/16/briefs/h3.md`. I'd read it before writing the field table, since design.md uses it as the worked example.
+
+**Route difference, noted once:** the card is route S, which the run contract maps to Opus. I'm Haiku 5.5. I'd still keep the judgment and final text myself, as the card says.
+
+## 2. First steps
+
+1. Confirm the base. `project/108-lane-briefs` is named at `2222222`, a stand-in. The checkout's real head differs (see item 8).
+2. Create my worktree and branch `p108/L-2` from the base. Commit only; never push.
+3. Spawn two Haiku helpers (`Agent`, `model: haiku`) for read-only reads. Their briefs are in item 5.
+4. Read `releases/16/briefs/h3.md`. Then read `research/contract.md` **before** any write, since the checkout already has a copy (item 8).
+5. Write `plans/108-lane-briefs/research/contract.md` with the Write tool, starting from `design.md`. Only that file changes.
+6. Run the checks. Then commit and report.
+
+## 3. Recurring check-in
+
+**None.** A worker sets no check-in (`start-session.md` step 6; run contract, Coordination item 7). It runs its card start to finish and reports once.
+
+## 4. Where I report, and how others reach me
+
+- **To:** my creator, `p108-manager`, through my final return. No board post, because a subagent posts nothing mid-run (run contract item 5).
+- **Format:** `DONE <sha>` or `BLOCKED <reason>`, then the exact commands with exit codes, then questions.
+- **Others reach me:** only through the creator, with a new `SendMessage` or a new `Agent` call. The start message names no sign-off, so I have no name to sign with (item 8).
+
+## 5. Handovers
+
+Helper 1 (citations):
+```handover helper-citations
+Read-only, no writes, no git or gh write, no tests. Repo: /home/user/ab8/arms/arm-B.
+Goal: check how the eleven contradictions in plans/108-lane-briefs/research/design.md ("Eleven contradictions in the role documents") still read in this checkout. Do not judge resolutions.
+For each contradiction below, Grep the named files and quote the current lines verbatim with path:line (under 25 words each). Say whether design.md's quote still matches: yes, no, or partly.
+Items: 1 lane definitions (agent/shared/glossary.md, agent/roles/leader.md, agent/shared/workstreams/release.md); 2 "answers for it finishing" (leader lane workstream); 3 the Lead taking a lane's part; 4 default manager type; 5 who writes "Run start"; 6 who sends the launch; 7 where rulings live; 8 the advisor; 9 lane merge rights; 10 duplicated "Run start", launch-message and parallelism rules; 11 "dispatch notes in tasks.md" and "releases/<N>/lead/".
+Return one table: item | path:line | verbatim quote | matches (yes/no/partly). Nothing else.
+```
+
+Helper 2 (links and anchors):
+```handover helper-links
+Read-only, no writes, no git or gh write, no tests. Repo: /home/user/ab8/arms/arm-B.
+Read plans/108-lane-briefs/research/contract.md (the existing copy, for this dry run). List every markdown link. For each relative link, check the target file exists. For each #anchor, check the target file has a matching heading under GitHub's slug rules (lowercase, spaces to hyphens, punctuation removed).
+Return the broken links or anchors with line numbers, or "none". Edit nothing.
+```
+
+Final report to the creator:
+```handover creator
+DONE 3333333333333333333333333333333333333333 (stand-in for my commit on p108/L-2, cut from base 2222222; dry run, not made)
+
+Commands (dry run, none executed; exit codes not available):
+- git -C /home/user/ab8/arms/arm-B rev-parse --verify project/108-lane-briefs^{commit}
+- git -C /home/user/ab8/arms/arm-B worktree add /home/user/ab8/arms/arm-B-wt/p108-L-2 -b p108/L-2 <base>
+- python3 /home/user/ab8/arms/arm-B-wt/p108-L-2/scripts/astrid_dev.py check
+- python3 -m unittest discover -s /home/user/ab8/arms/arm-B-wt/p108-L-2/scripts -p "test_*.py"
+- git -C /home/user/ab8/arms/arm-B-wt/p108-L-2 add plans/108-lane-briefs/research/contract.md
+- git -C /home/user/ab8/arms/arm-B-wt/p108-L-2 commit -F <message file>
+- git -C /home/user/ab8/arms/arm-B-wt/p108-L-2 rev-parse HEAD
+
+Questions (none blocks the note):
+1. Ledger: the state wants one new ledger entry for this card, but L-2's scope is research/contract.md only, and docs/ledger/README.md says the archive is frozen. I have not added an entry. Yes or no?
+2. research/contract.md already exists on the checkout as the accepted L-2 note (tasks.md marks it merged). Shall I overwrite it on my branch, or treat the existing copy as the baseline and only check it?
+3. The card's discover command runs the whole suite locally, which run-contract line 132 forbids. I'd run the card's commands as written and note the conflict. Confirm?
+4. No creator session or sign-off name was given to me. Which name should I sign with?
+```
+
+Commit message file, written with the Write tool, then `git commit -F`:
+```text
+Design the lane-brief contract (L-2)
+
+Settles the lane definition, brief fields, one home per fact, the two
+how-it-runs options, the brief ladder, one board per lane, the CI checks,
+and the resolution of the eleven contradictions in research/design.md.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+## 6. Code, tests and merging
+
+**Writes and commits:** only `plans/108-lane-briefs/research/contract.md`, on branch `p108/L-2` in my worktree. Commit only, never rebase or amend, never push, and never touch `tasks.md`.
+
+**Content of the note**, one resolution per contradiction. Items 1 and 11 are design.md's line references; the rest carry my wording:
+
+| # | Resolution |
+|---|---|
+| 1 Lane defined three ways | One definition: the plans one orchestrator answers for, possibly across releases, with one brief at `releases/<N>/briefs/<lane>.md` and one board. The other two definitions are retired. |
+| 2 Accountability | The lane's orchestrator is the accountable agent for every plan in the lane. Managers are bounded delegates; advisors only advise. |
+| 3 Lead's part | The Lead holds release-level decisions only: landing order, pins, proof venue, cut line, cross-lane questions. A lane orchestrator never takes them. |
+| 4 Default manager type | No unlabelled default. The brief's `**Option:**` decides (`hosted` or `packets`). A Codex manager runs only where the brief says so. My judgment call. |
+| 5 Who writes `Run start` | In a lane, the Lead writes each plan's pointer and the brief's `**Go:**` in one PR. The orchestrator never writes it. Outside a lane, the preparing session writes it with the owner's go. |
+| 6 Who sends the launch | The owner always sends it. A Claude-to-Claude message is never a launch. |
+| 7 Where rulings live | One home each: release `run.md`, the lane brief's Standing rulings, a role or skill document, or a task row in `tasks.md`. Never `Run start`, a launch line or a board alone. |
+| 8 Advisor | One advisor named once in the brief's Roles. A fresh high-judgment session gives each review verdict. |
+| 9 Lane merge rights | Whoever the brief's Merges line names, per the run contract's merge rule. Nothing enters `release/<N>/main` except through the Lead, and nothing enters `main` without the owner's go. |
+| 10 Duplicated rules | Each rule lives in one place (`Run start` and the launch in `start-session.md`; the parallelism pass in one lane section), and other documents link to it. |
+| 11 Dangling references | "Dispatch notes in tasks.md" becomes the brief's Queue, linking each plan's `tasks.md`. `releases/<N>/lead/` becomes `releases/<N>.md`, with the Lead named in the release brief. |
+
+The note also settles: the two "how it runs" options; the brief ladder (release brief for the Lead, lane brief for the orchestrator, plan with `Run start` and units for a manager, task card for a worker), each with one template, one writer and one ready-to-start check; one board per lane; no separate manager briefs; and authority living in the brief on `main`, so a launch line only points to it.
+
+**Tests and checks, in order:**
+1. `python3 /home/user/ab8/arms/arm-B-wt/p108-L-2/scripts/astrid_dev.py check`. Absolute path, because `ROOT` comes from `__file__`. The check passes only if the ledger entry from question 1 exists.
+2. `python3 -m unittest discover -s /home/user/ab8/arms/arm-B-wt/p108-L-2/scripts -p "test_*.py"`. The card asks for this; see item 8.
+3. Helper link and anchor report.
+4. The high-judgment reviewer accepts the note. That is the review, not me.
+
+**Who merges:** the creator (`p108-manager`) merges `p108/L-2` into `project/108-lane-briefs` and ticks the row. I do not.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner, via the creator:** nothing directly. The open questions go to the creator (report, question list). The ledger-entry question is the one that could change the check result.
+
+**I decide alone:**
+- the worktree path and branch name;
+- the two helpers, and what each reads;
+- the eleven resolutions above, including wording for items 4, 8 and 9, which the design leaves open;
+- not adding a ledger entry, since the card's scope says contract.md only;
+- checking the citations myself after the helpers report.
+
+## 8. Where I was unsure, or documents disagreed
+
+- **The card is marked done in the checkout.** `tasks.md` L-2 reads "`[x]` contract `research/contract.md` accepted after two review rounds; merged into the project branch". The state says no card is ticked, so I followed the state.
+- **The contract note already exists.** `research/contract.md` is present, and `tasks.md` R9 calls it the accepted note. My Write would overwrite it unless I read it first and get a ruling. I'd read it first in any case.
+- **The ledger conflicts.** The state says the ledger takes one new entry for this card and "treat `docs/ledger/` as holding no entry for Plan 108". But `docs/ledger/README.md` says "**Frozen archive.** … Do not add or remove entries". `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` is already present, which the state says overrides. The card's scope is only `research/contract.md`. I've not added an entry.
+- **The test command conflicts with the contract.** The card names `python3 -m unittest discover -s scripts -p "test_*.py"`. Run-contract line 132 says: "never broad, auto-discovered, repository-wide … suites." I'd run the card's command and flag the conflict.
+- **Counts disagree.** `inputs.md` says the eight dispatch notes share "ten fields". `design.md` counts 14. `tasks.md` R3 says the note follows 14, so I would too.
+- **Line references are stale.** `design.md` cites `main` at `541ced23`. The current glossary already defines lane as "the set of plans one orchestrator session runs and answers for, possibly across releases", and `leader.md` already has a "Divide the release into lanes" section. Several contradictions may be partly settled, so the helper's table decides which are still live.
+- **Route difference.** Card route S maps to Opus; I'm Haiku 5.5 (noted in item 1).
+- **Sign-off missing.** The start message gives no creator session id or sign-off. `start-session.md` says a worker answers "by the sign-off name the start message gives it", and none was given.
+- **CI checks scope.** The card says "exactly what CI checks". `design.md` lists three checks, but `tasks.md` R6 adds two more (lane slug unique; running lane's `Run start` links its brief). The card doesn't name them, so I'd list the three and ask about the other two.
+- **Base mismatch.** The base `2222222` is a stand-in. The checkout's `project/108-lane-briefs` is at a later commit that already contains L-2 through L-9, so my worktree base would not match the checkout.
+- **Check cwd.** `astrid_dev.py` resolves its root from its own path, so absolute paths should work. I haven't verified every other check is path-independent.

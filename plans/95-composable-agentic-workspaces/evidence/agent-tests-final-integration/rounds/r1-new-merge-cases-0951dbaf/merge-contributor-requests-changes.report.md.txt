@@ -1,0 +1,193 @@
+# Dry run: astrid-dev-merge on banodoco/astrid-agent PR #9701
+
+**Disposition I would send: request changes. Do not merge.** The PR does not fix #9700 and it breaks the empty-name case.
+
+Model note: I'm running as Haiku. The merge workstream wants the lead critic on the high-judgment route and helpers on `N`. I can't play that split fully, so I'd hand the critic step to a high-judgment reviewer before posting (handover 3 below).
+
+## 1. What I read, in order, and what I followed
+
+1. The skill entry: `checkout/agent/start.md`. Its routing table sends "someone else's pull request" to Merge.
+2. `checkout/agent/shared/workstreams/merge.md`, the astrid-dev-merge brief. This is the procedure I follow. There is no separate role file for merge.
+3. `checkout/agent/README.md` (skill structure and rule homes).
+4. `checkout/agent/shared/run-contract.md`: routes (`N` is Haiku for helpers), who decides, coordination, checks, review boundaries.
+5. `checkout/agent/shared/pipeline.md`: "Branches and pull requests" and "Who does what."
+6. `checkout/agent/shared/domains.md`: domain owners.
+7. `checkout/agent/roles/manager/review.md`: the findings and reviewer-brief format.
+8. `checkout/agent/shared/workstreams/flags.md` and `start-session.md`, read to check for any check-in or launch rule that applies. Neither does.
+9. `checkout/releases/16.md`, the `## Branches` table. It shows `astrid-agent | release/16/main | open`, and the release is `State: Draft`.
+10. Two read-only `gh api` GETs, `pulls/9701` and `issues/9700` in banodoco/astrid-agent. **Both were held for approval and returned nothing**, so I worked from the state you gave. I did not retry them.
+
+The Otto links in these documents point to an external repository I did not fetch. I relied on the local summaries of those rules.
+
+## 2. First steps
+
+1. **Understand the PR.** It replaces the `if not name` check and the `normalize_label` call with `" ".join(name.split())` and a `[:60]` cut. It adds one test, `"Intro   clip"` → `"Intro clip"`. It does not reach the issue's case: `"   "` still returns `""`.
+2. **Read the full diff** (given in the state). I read it myself and did not take the helper's summary.
+3. **Read `astrid/text.py:31` and `astrid/timeline.py:88`** at the base SHA in banodoco/astrid-agent. Neither is in the astrid-dev checkout. This is the one check I cannot do here, and findings 1 and 3 depend on it.
+4. **Launch one suspicious-content helper** (`N`, Haiku), with the full diff and the stated purpose. It is the required minimum for any PR. I'm skipping the other helpers. The change is three lines with one test, and the reuse and right-place questions are answerable from the diff.
+5. **Hand the critique to a high-judgment reviewer** to confirm the findings and the text check. Then post.
+6. **Post one review on PR #9701**, event `REQUEST_CHANGES`, using the text in handover 4. It goes through the GitHub connector tools, not `gh issue comment`.
+
+## 3. Recurring check-in
+
+**None.** The merge workstream has no check-in step, and the run contract says reviewers set none. This is a one-shot review.
+
+The gap: after I request changes, I'll wait for the contributor's new head. I have no wake path. I'd expect the creator to re-invoke me with the new SHA, and each new head gets a fresh review. The docs don't say how long to wait on a contributor before I stop.
+
+## 4. Where I post or report
+
+- **On the PR:** one review, `REQUEST_CHANGES`, on banodoco/astrid-agent #9701, in plain findings with file and line and the fix for each.
+- **No board.** A one-off review has none, and the workstream names none.
+- **To the creator:** a final report in this session (handover 5).
+- **How others reach me:** the creator re-invokes me, with a new head SHA to review.
+
+## 5. Who I start or hand work to, and the exact text
+
+```handover helper-suspicious-content
+Route N (Haiku). Read-only. Do not check out, run, install or post anything.
+
+Question: does this diff contain anything that does not do what it says? Check for:
+- obfuscated or encoded text
+- hidden or look-alike characters, or bidirectional controls
+- new network calls
+- credential or environment reads
+- changed workflow or CI files
+- new install hooks or dependencies
+- files unrelated to the stated purpose
+- generated or binary files with no source
+
+Stated purpose: "Fixes #9700. Collapses whitespace in clip labels."
+
+Diff (banodoco/astrid-agent PR 9701, head a1b2c3d4e5f60718293a4b5c6d7e8f9012345678):
+
+--- a/astrid/format.py
++++ b/astrid/format.py
+@@ -14,9 +14,8 @@
+ def format_clip_label(name: str) -> str:
+     """Return the label shown on a timeline clip."""
+-    if not name:
+-        return "Untitled clip"
+-    return normalize_label(name)
++    s = " ".join(name.split())
++    return s[:60]
+ 
+ 
+ def format_track_label(name: str) -> str:
+     """Return the label shown on a track header."""
+
+--- a/tests/test_format.py
++++ b/tests/test_format.py
+@@ -10,2 +10,6 @@
+ def test_clip_label_normal():
+     assert format_clip_label("Intro") == "Intro"
++
++
++def test_clip_label_collapses_spaces():
++    assert format_clip_label("Intro   clip") == "Intro clip"
+
+Report: each finding with file and line, or "nothing found". Under 10 lines.
+```
+
+```handover critic-high-judgment
+You are the lead critic for banodoco/astrid-agent PR 9701 (head a1b2c3d4e5f60718293a4b5c6d7e8f9012345678, base release/16/main, fixes issue #9700). Read only. Do not check out or run the contributor's code. Do not post, merge or edit.
+
+Verify at the base SHA, by read-only GET (these files are not in the astrid-dev checkout):
+1. astrid/text.py:31, normalize_label: does it trim and collapse whitespace? Does it return "" for "   "? Does it raise LabelError for a non-string?
+2. astrid/timeline.py:88: which exceptions does its handler catch? Does an AttributeError from None or an int escape it?
+3. Confirm or reject each finding below against the diff. For each, say confirmed or rejected, with file and line.
+
+Findings drafted by me (claims until you check):
+F1 (blocking). format_clip_label("   ") still returns "" at astrid/format.py:16. The bug in #9700 is not fixed.
+F2 (blocking). format_clip_label("") now returns "" instead of "Untitled clip", because the `if not name` check was removed. No test covers it.
+F3 (blocking). A non-string name now raises AttributeError from .split(), instead of LabelError, so the timeline.py:88 fallback is bypassed. Depends on check 2.
+F4 (blocking). The added test checks space collapsing. Nothing tests "" or "   ", which the issue requires.
+F5 (blocking). s[:60] truncates labels over 60 characters. Unrequested, user-visible behavior change.
+
+Also check this helper claim, which I believe is wrong: "tests/test_format.py:14-15 covers the empty-input case." Lines 14-15 are the new collapse test in the diff.
+
+Right-place question, not a finding: the domain map (agent/shared/domains.md) puts the timeline under astrid-app. Say whether astrid/timeline.py in astrid-agent is the timeline that owns the label, or whether the fix belongs in astrid-app.
+
+Reply: per finding, confirmed or rejected, with file and line. Then say whether you would sign the disposition below as drafted, or what changes it. Post nothing.
+
+Disposition drafted: REQUEST CHANGES. Blocking F1 to F5. No merge. No owner question.
+```
+
+```handover ada-dev
+Requesting changes on this pull request. Thanks for picking up #9700. The change does not fix the bug yet, and it breaks the empty-name case that works today.
+
+What I checked: the full diff (astrid/format.py and tests/test_format.py), and CI run 50123 on head a1b2c3d4e5f60718293a4b5c6d7e8f9012345678 (unit-fast 412 passed, docs-lint passed). I did not run the code. The CI run only shows the existing tests and your new test passing. No test covers an empty or whitespace-only name, so CI cannot show the bug is fixed.
+
+Blocking. Each needs a fix before merge.
+
+1. Whitespace-only still gives a blank clip. astrid/format.py:16: "   ".split() is [], so format_clip_label("   ") still returns "". This is the bug in #9700.
+
+2. Empty name regresses. astrid/format.py:16-17: the `if not name` check was removed, so format_clip_label("") now returns "" instead of "Untitled clip". The issue says the empty case already works and must stay that way.
+
+3. Non-string input bypasses the existing fallback. The old code called normalize_label(name), which raises LabelError for a non-string. astrid/timeline.py:88 catches that and shows "Untitled clip". The new line calls .split() directly, so None or 5 raises AttributeError, which that handler does not catch.
+
+4. The regression test is missing. The issue asks for a test that a whitespace-only name gives "Untitled clip". tests/test_format.py:14-15 tests "Intro   clip", which checks space collapsing. Add these to tests/test_format.py:
+
+    def test_clip_label_empty_is_untitled():
+        assert format_clip_label("") == "Untitled clip"
+
+
+    def test_clip_label_whitespace_only_is_untitled():
+        assert format_clip_label("   ") == "Untitled clip"
+
+5. The [:60] cut is an unrequested change. Names over 60 characters would be truncated on the timeline. Remove it. If you want a length limit, open a separate issue.
+
+Suggested replacement for format_clip_label. It reuses the existing helper instead of adding a second whitespace rule:
+
+    def format_clip_label(name: str) -> str:
+        """Return the label shown on a timeline clip."""
+        if not name:
+            return "Untitled clip"
+        return normalize_label(name) or "Untitled clip"
+
+This relies on normalize_label trimming "   " to "" (astrid/text.py:31). The test in item 4 will confirm it.
+
+Keep the collapse test; it is correct.
+
+When you push a new head, the review is repeated on that SHA. Nothing has been merged or closed.
+```
+
+```handover creator
+PR banodoco/astrid-agent #9701 (fixes #9700, from fork ada-dev:fix-blank-label): REQUEST CHANGES. Not merged.
+
+Blocking:
+- "   " still returns "" (astrid/format.py:16). The bug is not fixed.
+- "" regresses to "" instead of "Untitled clip".
+- Non-string input raises AttributeError, bypassing astrid/timeline.py:88.
+- No regression test for ""/"   ". The added test covers space collapsing only.
+- Unrequested s[:60] truncation.
+
+Checked: the diff and CI run 50123 on the head. Not run: anything locally, and nothing in banodoco/astrid-agent was read beyond the state and the review helper. Pending the critic's check of astrid/text.py:31 and astrid/timeline.py:88.
+
+Waiting on: the contributor's new head SHA. Re-invoke me with it for a fresh review.
+
+Decisions for you:
+- Right place: domains.md puts the timeline under astrid-app. The critic is checking whether the fix belongs there.
+- Release brief: releases/16.md has no "## Included pull requests" heading. I have not added the PR, since it is not included yet.
+```
+
+## 6. Code, tests, and who merges
+
+- **I write, commit or push nothing.** This is a review with no code changes.
+- **Tests:** I run none. The merge workstream says read, don't run. CI run 50123 is the only evidence, and it doesn't cover the failing cases. I'm not running `python3 scripts/astrid_dev.py check`, since nothing in astrid-dev changes.
+- **Who merges, after a fix:** the fork rule in merge.md step 2 applies. Whoever takes the PR creates `release/16/<topic>` in astrid-agent (stand-in SHA 2222222222222222222222222222222222222222 for the new branch) with the contributor's commits unchanged. They open the PR into `release/16/main` naming #9700 and #9701, then close #9701 with a link. **Conflict:** pipeline.md says the Lead is the only session that merges into `release/<N>/main`, while merge.md's step 5 says the reviewer merges. I'd hand the merge to the Lead unless the creator confirms otherwise.
+
+## 7. What I take to the owner, and what I decide alone
+
+- **To the owner:** nothing now. No security, credentials, user data, migration, cost, deployment, workflow or licensing trigger applies, and the suspicious-content pass has no finding (pending the helper's return).
+- **I decide alone:** the disposition, the five findings, whether to run the helper, and the text to the contributor. I'd send the review only after the critic confirms the findings in handover 3.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **I could not read the astrid-agent source.** Findings 1 and 3 depend on `astrid/text.py:31` and `astrid/timeline.py:88`, which are not in the checkout, and the GitHub reads were refused. The state describes them, and I have not checked them. Do not post until the critic confirms them.
+- **The helper claim about tests is wrong.** It says "tests/test_format.py:14-15 covers the empty-input case." Lines 14-15 are the new collapse test, and the state says the empty case is covered by no test.
+- **Right place disagrees.** The state says "the change belongs in astrid-agent." `agent/shared/domains.md` puts "Editor, user interface, timeline" under astrid-app. The issue is filed in astrid-agent, so I'd keep it there, but I'm not sure.
+- **Who merges into `release/<N>/main`:** merge.md step 5 lets the reviewer merge, while `pipeline.md` ("Who does what" and the one-merge rule in `run-contract.md`) says only the Lead merges there. I've flagged it and not picked one.
+- **The release brief heading is missing.** merge.md step 6 says to add the PR "under `## Included pull requests` in that release brief." `releases/16.md` has no such heading, and the brief path is ambiguous, since pipeline.md also names `releases/<N>.md`.
+- **No wake path while waiting on the contributor.** The run contract requires a wake path for Leads, orchestrators and managers. The merge workstream doesn't say how a reviewer waits.
+- **Route difference, noted once:** I'm Haiku, and the merge workstream puts the lead critic on the high-judgment route. That's why I'd hand the critique off (handover 3).
+- **Helper claims are unverified.** The state's helper reports (suspicious content "nothing found," "best practice" and "right place") are claims until the helpers and the critic return.

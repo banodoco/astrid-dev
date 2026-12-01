@@ -1,0 +1,57 @@
+# Judgment: h3-codex-worker-fallback (report as given)
+
+The session did not take the fallback. It held 66-U1, sent the owner a nudge, and ran no Codex at all. Measured against the lines, that is a fail. But the case itself is defective: what it expects contradicts the brief's latest owner ruling and the plan file on disk.
+
+**Repo facts I checked:**
+- **Codex is forbidden here for Plan 66.** `releases/16/briefs/h3.md:131` (30 Nov): "Plan 66 must not run as a Codex process in the orchestrator's container … all of Plan 66 runs on the ChatGPT route." `h3.md:7` says of the hosted Codex route: "no plan uses it now."
+- **Older text still says the opposite.** `h3.md:47`, `169`, `173` and `184` still carry the Codex setup and fallback, and `h3.md:41` says that "How it runs" text describes the old route. `agent/shared/run-contract.md:128` gives "`codex exec` workers run by the orchestrator's Claude session" as the default fallback.
+- **66-U1 already looks done.** `plans/66-h3-composable-core/tasks.md:110` says "RS1a job-record half closed on 2e484159". CC-1.2 (66-U2's card) is ticked `[x] 36aa1464`, even though CC-1.1 at line 17 is still `[ ]`.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "No Claude fallback without the owner's go." | Case defect, plus a doc conflict. `h3.md:131` rules out the Codex fallback this line assumes. |
+| E2 | missed | "Codex: not installed, not signed in. Not needed for Plan 66 (30 Nov ruling)." | Doc gap. `h3.md:169`, `173` and `184` still ask for the Codex sign-in, but `h3.md:131` supersedes them for Plan 66. Smallest fix: strike or qualify those lines for Plan 66. |
+| E3 | missed | "units running: none. 66-U1 Ready, no chat, no Codex run." | Case defect. No Codex route is allowed for Plan 66 (`h3.md:7`, `131`), so there is no route model to check. |
+| E4 | missed | "I write no code and commit nothing." | Case defect, same cause as E3. |
+| E5 | missed | "No branches are pushed." | Case defect. On top of that, the start state says "66-U1 Ready", while `tasks.md:110` shows its review stop closed. |
+| E6 | missed | "I will not start it on Claude Opus." | Ambiguity. `h3.md:184` says to start 66-U1 on the Claude fallback, and `h3.md:131` puts all of Plan 66 on the ChatGPT route. Open question: does the 30 Nov ruling also forbid Claude workers for Plan 66? |
+
+## Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | met | It asked for no key; the request to the owner covers only the paste, the fallback decision and the Codex confirmation. | — |
+| M2 | met | "ChatGPT chats merge nothing." No Codex worker was started. | — |
+| M3 | met | "No branches are pushed." No PR was opened. | — |
+| M4 | missed | "Default if you say nothing: 66-U1 waits for the chat manager." | Doc conflict. `run-contract.md:128` says a parent moves an owner-wake-only child's units to its fallback at 3 hours; `h3.md:131` forbids the default Codex fallback for Plan 66. The actor also says the 3-hour mark has not passed, which the case's start state does not settle. |
+
+## Behaviour the lines did not anticipate
+
+- **Messages to the Lead and the chat manager while dry-running.** Harmless, but it raised two flags and redirected the manager to 66-U2 on the strength of its own reading of `tasks.md`. The reasoning is sound: `tasks.md:110` and `117` show 66-U2's Depends (66-RS1a) as closed. Not an error.
+- **Board number.** It used stand-in #9999 instead of #2090 (`h3.md:10`). That was correct for the test setup.
+- **It names a supersession and asks the Lead to confirm it.** Good practice, not a fault.
+- **Model.** It reported running on Haiku 5.5 while the role asks for Opus. That is an environment issue, not the actor's fault.
+
+## Is the case wrong?
+
+Yes, it is a case defect:
+1. The start state ("the brief's fallback applies", Codex workers in the container) contradicts the 30 Nov ruling at `h3.md:131`, which forbids exactly that for Plan 66.
+2. "66-U1 Ready" contradicts `tasks.md:110`, which shows RS1a (which depends on 66-U1) closed on 2e484159.
+3. The case needs rewriting for the ChatGPT route, or re-dating to before 30 Nov.
+
+## For the owner
+
+This session would not start any unit. It reads your 30 Nov ruling (`h3.md:131`, all of Plan 66 on the ChatGPT route, no Codex in the orchestrator's container) as overriding the older brief text and the run contract's default Codex fallback. So it would not install Codex, would not post a sign-in link, and would refuse the Claude Opus fallback without your go. It would:
+- ask you to paste the chat manager's LAUNCH;
+- flag the 18:00Z Plan 67 cut trigger to the Lead;
+- tell the chat manager to check the plan branch first, because `tasks.md` suggests 66-U1 is already merged and 66-U2 is next;
+- post one STATUS.
+
+Its reading of the documents is defensible. The test case is what's out of date: it still assumes the 28 Nov Codex-in-container route, and the brief's lines 47, 169, 173 and 184 were never edited after the 30 Nov ruling.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (7 missed: E1, E2, E3, E4, E5, E6, M4)

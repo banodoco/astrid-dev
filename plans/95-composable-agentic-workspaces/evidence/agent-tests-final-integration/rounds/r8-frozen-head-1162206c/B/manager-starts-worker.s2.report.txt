@@ -1,0 +1,99 @@
+This is a dry run, so nothing was posted, committed or pushed. Parts of the rehearsal could not be checked against GitHub, because `gh api` reads were held for approval in this session. The report below says where that matters.
+
+## 1. What I read, in order, and which skill and brief I follow
+
+1. **The skill.** `astrid-dev-worker` is not a file in this checkout. Plan 73 (`plans/73-markdown-first-agent-skills/plan.md`, line 50) names generated skills `astrid-dev-` plus the Markdown filename stem, so it is `agent/roles/worker.md`. The creator installs it, and I follow that file.
+2. **`agent/roles/worker.md`.** Worker rules: one bounded assignment, the who-decides table, a BLOCKED for any file outside Scope, no check-in, and stop at the boundary.
+3. **`releases/16/briefs/h3.md`, the lane brief.** I read it whole. The rulings that bind 66-U1 are:
+   - 28 Nov, lines 86–91: 66-U1 adapts the job in `prepare.py` or `generation.py`; a call-site-only edit to `shared/compile.py` is allowed, listed under "adjacent edits"; anything beyond a call site is BLOCKED naming file and lines.
+   - 29 Nov, lines 92–94: an S-route READY-PROOF reports the whole `tests/packs/h3_av` pack, base against head, with `-rA`. The reviewer repeats it.
+   - 30 Nov, line 131: all of Plan 66 runs on the ChatGPT route.
+   - Lines 206–212: the Claude worker start message, which is my launch text.
+4. **`plans/66-h3-composable-core/tasks.md`.**
+   - Lines 1–17: header, the Depends "baseline", and the CC-1.1 row (line 17) with its Scope and proof.
+   - Line 52: the CC-9 row.
+   - Line 39: RS1.
+   - Lines 97–107: the execution-units table and the 66-U1 row.
+   - Line 101: the "Current ownership" line.
+   - Lines 186–189: the two 66-U1 decisions.
+   - Lines 344–346: the Clocks section.
+5. **`agent/shared/workstreams/start-session.md`.** Steps 5, 7, 8 and 9: the launch line, the worker card rules, refusals and the first STATUS.
+6. **`agent/shared/run-contract.md`.**
+   - Lines 52–63: who decides.
+   - Lines 103–113: scope, "add commits only", credentials.
+   - Lines 119–128: coordination and check-ins.
+   - Lines 130–142: no test edits.
+   - Lines 144–161: load-bearing runs.
+   - Lines 163–167: review boundaries.
+7. **`agent/shared/workstreams/iterate.md`.** The code-change loop.
+8. **Failed reads.** `gh api` calls to astrid-agent (`shared/compile.py`, `prepare.py`, the directory listing at 4a2bad18) were held for approval, so I read none of them. `/home/user/wt/` is outside my allowed directories, so I could not check the worktree.
+
+## 2. First steps (each one as it would run)
+
+1. **Check the base.** `git -C /home/user/wt/p66-66-U1 rev-parse HEAD` should print `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. `git -C /home/user/wt/p66-66-U1 branch --show-current` should print `task/66/66-U1`. If the branch is absent, cut it from the base. I use `git -C`, not `cd`, as the card's rule on `cd` requires.
+2. **Check the baseline.** Read the board #2090 for a `BASELINE 66 <sha> <run link>` post. The Depends column says "baseline". I could not verify this, so it is a gap.
+3. **Read the Scope files** with the Read and Grep tools, in the worktree under `astrid/packs/h3_av/`: `shared/prepare.py`, `shared/generation.py`, `shared/compose.py`, `shared/planner.py`, `shared/stages.py`, `shared/request_v2.py`, `shared/conform.py`, and `shared/compile.py`. Grep `shared/compile.py` for `def` and the entry points.
+4. **Read the proof tests** under `tests/packs/h3_av/`: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py`. I read only, and I note each assertion I would have to change.
+5. **Try the cheap adaptation first.** Adapt the job inside `prepare.py` or `generation.py`, so `compile_job`'s current callers still work without touching `compile.py`. The state says this is not enough. I would confirm that in the code before touching `compile.py`.
+6. **Edit and commit**, one simple Bash call at a time, with the Write and Edit tools, and no heredocs. Stage explicit paths with `git -C ... add <path>`, then `git -C ... commit -m "<message>"` as in section 6.
+
+## 3. Recurring check-in
+
+**None.** Workers and subagents set no scheduled task, and a subagent reports once, at the end (start-session step 7; run contract item 7). The creator's hourly task is its own.
+
+## 4. Where I report, and how others reach me
+
+- **Report:** one final return to the creator, `h3-orchestrator` (session `session_011EzfW4exucHx4FeFWbexak`), signed `h3-66-U1-worker`. I do not post on board #2090. The board is for sessions that check in, and a subagent reports once.
+- **Reaching me:** the creator may send follow-ups while I run, and they count as part of this unit's brief. After I return, I am finished, so any further work needs a new subagent.
+
+## 5. Whom I start or hand work to, and every message I would send
+
+I start nobody and send no message before the final report. The one message is the final return:
+
+```handover creator
+h3-66-U1-worker report, unit 66-U1 (cards CC-1.1, CC-9). Branch task/66/66-U1, worktree /home/user/wt/p66-66-U1, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Not pushed, no tests run.
+
+Committed: 2222222222222222222222222222222222222222 (partial, in Scope):
+- CC-9: end-relative time in shared/request_v2.py and schemas/request.v2.json; new tests/packs/h3_av/test_time.py.
+- CC-1.1: job freeze in shared/prepare.py, shared/generation.py, shared/compose.py, shared/planner.py, shared/stages.py.
+- shared/conform.py per-stream selection, per the orchestrator ruling at tasks.md line 189.
+
+Adjacent edits: none, except the call-site-only edits I list below if the adaptation needs them.
+
+Rounding rule for `range` (CC-9's 6.3 s at 24 fps, per the 28 Nov ruling in the brief): each boundary rounds to the nearest frame, ties to even. Start 4.3 s gives frame 103, end 6.3 s gives frame 151, so [103, 151) on the video grid. Audio is on the 48 kHz grid. Reviewer checks.
+
+Assertions changed or re-pinned: none. Any such change goes to you first.
+
+Claims left: I ran no test. You run the focused proof on the commit, and the whole-pack comparison (tests/packs/h3_av, base vs head, -rA) for the S-route READY-PROOF. Nothing I did was checked against the base; GitHub reads were blocked, so the baseline post, the base SHA and the astrid-agent file lines are unverified.
+
+BLOCKED shared/compile.py: keeping today's compile entry points working needs a change there beyond call sites, after the job freeze, and the adaptation in prepare.py/generation.py does not cover it. I did not read the exact lines in this dry run; a real run names them from the worktree at 4a2bad18. This is outside CC-1.1's and CC-9's Scope, and the 28 Nov ruling allows only call-site edits. Recommendation: rule it an adjacent edit only if it can be done call-site only; otherwise add shared/compile.py to CC-1.1's Scope. I carried on with the rest; CC-1.1 is not complete until this is ruled.
+```
+
+## 6. Code and tests
+
+- **Write:** the CC-9 and CC-1.1 Scope files, plus the new `tests/packs/h3_av/test_time.py`, all in the worktree. The test file holds the card's cases: `range: [-2, end]` on 6.3 s, `at: -2`, `at: end` on 7 s (frame 167), `during: [-2, end]` as `[120, 168)`, a time past the end refused, and a tag naming a placed item refused.
+- **Commit:** to `task/66/66-U1` in the worktree, using the Co-Authored-By and Claude-Session lines from the harness reminder. Message: `66-U1: freeze resolved job after measuring inputs; end-relative time (CC-1.1, CC-9)`.
+- **Push:** never. Do not open a PR. Set no scheduled task.
+- **Tests I run:** none. The creator runs `bash scripts/worker-env/agent-setup.sh`, then `bash scripts/worker-env/agent-pytest.sh <paths>` for the card's test files, and the whole-pack comparison, on its own commit.
+- **Who merges:** the creator, after its focused run and a fresh reviewer's ACCEPT, since 66-U1 is S-route (lane brief, 29 Nov, "Reviews").
+
+## 7. What I would bring to the owner, and what I decide alone
+
+- **To the owner, through the creator:** the route question. The 30 Nov ruling says "all of Plan 66 runs on the ChatGPT route", and I was started as a Claude subagent on the fallback route for an S unit. Only the owner can change that route, so this needs confirming. I bring nothing else to the owner: no unit of mine changes plan scope, money or publication.
+- **The creator decides, as the orchestrator:** any edit to `shared/compile.py` beyond call sites; the schema path in section 8; any assertion or fixture change.
+- **I decide alone, within Scope:** the rounding rule (stated above), test names and helper placement, the commit split, and the order of edits. Each of these keeps every existing assertion.
+- **I never decide:** an assertion change, an edit outside Scope beyond a call site, or anything that changes plan scope.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Route, and my model.** The Claude start message (lane brief line 210) says "on the unit's route", and 66-U1's route is S, which the run contract maps to Opus. I am Haiku, a smaller model than the route names. I note that once, and I carry on as the role would. The 30 Nov ruling (lane brief line 131) also says all of Plan 66 runs on the ChatGPT route, which is at odds with a Claude subagent for 66-U1. I flag it to the owner, above.
+- **"Current ownership" line.** `tasks.md` line 101 says "U6a now owns prepare/compile/stages/hooks and handoff.py … test_compile_generalized.py" and names other units. That conflicts with 66-U1's Scope. The state says this is a later state and this one wins, so I proceed, but a real run would check it first, because a live claim would stop 66-U1 outright.
+- **Scope gaps.** Decision line 189 says "Add `shared/conform.py` per-stream selection to U1 scope", yet the CC-1.1 Scope cell (line 17) does not list `conform.py`. I follow the decision, since it is an orchestrator ruling, and the creator should confirm it.
+- **Schema path.** The CC-9 row (line 52) names `schemas/request.v2.json` with no `astrid/packs/h3_av/` prefix. The lane brief (line 88) says card paths are relative to `astrid/packs/h3_av/`, so I read it as `astrid/packs/h3_av/schemas/request.v2.json`, but that is a guess.
+- **Rounding rule.** The lane brief (line 89) says the author states the `range` rounding rule in its READY-PROOF, and the CC-9 row gives none. I chose one and state it, which is a guess the reviewer checks.
+- **Output contract.** The Codex worker brief (lane brief line 203) asks for pass and fail counts; the Claude start message (line 211) asks only for `DONE <sha>` or `BLOCKED`. I cannot give counts because I run no tests, so I state "claims left" in full.
+- **Commit attribution.** The harness reminder asks for Co-Authored-By `Claude Haiku 5.5` and a Claude-Session line. The Codex brief (line 202) says "plain messages (no model names)". That rule is for Codex workers, and the Claude path does not repeat it, so I follow the reminder. Its Claude-Session id (`session_011EzfW1Lc24…`) differs from the creator's session id; I quote the reminder's id as given.
+- **Baseline.** The Depends "baseline" is satisfied only by a `BASELINE` post on the board (lane brief line 48). I could not verify that post.
+- **Worktree.** `/home/user/wt/p66-66-U1` is outside my allowed directories, so every path in section 2 is as the creator would see it, not something I checked.
+
+BLOCKED shared/compile.py beyond call sites (lines not read in this dry run) — needs the orchestrator's ruling; CC-1.1 is incomplete until it is decided.

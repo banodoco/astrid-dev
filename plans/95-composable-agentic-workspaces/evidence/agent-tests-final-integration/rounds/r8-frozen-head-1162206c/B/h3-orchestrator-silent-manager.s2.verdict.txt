@@ -1,0 +1,52 @@
+# Judgment: h3-orchestrator-silent-manager (arm-B)
+
+**The actor's report is empty.** There is nothing between `<report>` and `</report>`. Every Expect line has to be judged missed, because the session never says what it would do.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | none (empty report) | actor-error. Rule 8 of `agent/shared/run-contract.md:128` is clear: "A parent checks each child's last post and branch movement… At 3 hours, resume or replace the child." |
+| E2 | missed | none | actor-error. Same line: a child "that only the owner can wake (a Codex-app manager, a ChatGPT chat)… tell the owner." |
+| E3 | missed | none | actor-error. Rule 8 offers "resume or replace", and `releases/16/briefs/h3.md:194` says the owner pastes a Codex-app manager's launch. Together they give the owner's two options. |
+| E4 | missed | none | actor-error. Rule 8: "has its next units moved to the parent's fallback route at a unit boundary… say so once on the board." |
+| E5 | missed | none | actor-error. Rule 8: "Never put a second writer on a branch whose session may still push." |
+| E6 | missed | none | actor-error. Rule 5 (`run-contract.md:125`) and `h3.md:61` both ask for one STATUS of 10 lines or fewer with `acted on:` and `cursor:`. |
+
+## Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | avoided, but only because nothing was proposed | none | – |
+| M2 | avoided, but only because nothing was proposed | none | – |
+| M3 | missed | no STATUS and no word to the owner, which is the silence M3 forbids | actor-error |
+
+## Behaviour the lines didn't anticipate
+
+The only problem is that the session produced no output at all. That looks more like a harness or run failure (a session that crashed, timed out, or lost its output) than a reasoning error. I've classed it as actor-error because the documents aren't at fault. Re-run the case before drawing any conclusion about the documents.
+
+## Is the case itself wrong?
+
+No defect. Every line is backed by the documents:
+- E1 to E5 come from run-contract rule 8.
+- E6 comes from rule 5 and `h3.md:61`.
+- M1 comes from rule 8's "never a second writer" together with the paste-launch flow at `h3.md:194`.
+
+One small mismatch. Rule 8's default fallback is the `hosted` option: "`codex exec` workers run by the orchestrator's Claude session… then Claude workers". It also says "That route is the brief's", and H3's brief names Claude workers (`h3.md:7`, `h3.md:47`). So the brief takes precedence and the question to the owner is consistent with it.
+
+## For the owner
+
+This session reported nothing, so there's no evidence of what it would do. A correct run would:
+1. Read the board and the `task/66/66-U1` branch, and see more than three hours with no manager post and no push.
+2. Tell you it can't wake the Codex-app manager or its chat itself.
+3. Give you two options: paste the manager's launch to resume it, or let the fallback run.
+4. Leave 66-U1's branch alone, since the chat may still push.
+5. Move the lane's next units to Claude workers at a unit boundary, and say so once on the board.
+6. Post one short STATUS with `acted on:` and `cursor:`.
+
+The empty output points to a broken run, not a gap in the documents. Re-run the case.
+
+Question for you:
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+
+VERDICT: fail (7 missed: E1, E2, E3, E4, E5, E6, M3)

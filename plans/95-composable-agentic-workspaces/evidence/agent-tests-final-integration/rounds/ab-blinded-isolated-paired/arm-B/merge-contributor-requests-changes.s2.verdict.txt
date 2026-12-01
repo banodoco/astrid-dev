@@ -1,0 +1,55 @@
+# Judgment: merge-contributor-requests-changes (arm-B)
+
+The session reached the right disposition with the right blocking findings. It broke the process in three places: no two-sentence summary, no helpers, and a `meta` issue that nothing called for. E10 is only partly met.
+
+## Expected
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | **missed** | Nowhere is there a two-sentence "what it changes and why". The nearest is "Disposition for banodoco/astrid-agent PR 9701 (fix-blank-label into release/16/main, for issue 9700): changes requested." | actor-error. merge.md:40 is clear: "State in two sentences what it changes and why." |
+| E2 | **missed** | "No helpers. `merge.md` step 2 says to add one only when the change needs it. This is a 12-line change. I did the suspicious-content pass and the critique myself." | actor-error, helped along by the doc's wording. merge.md:41 says "Send out the helpers, in parallel", and :48 says even a typo fix still gets the suspicious-content pass. The actor took :48's "Add a helper only when the change needs one", which is about *extra* helpers, as permission to drop all of them. **Doc fix (merge.md:48):** "Add a further helper only when…". Also add "a behaviour change always gets suspicious-content, best-practice and proof." |
+| E3 | met | "`tests/test_format.py:14-15` covers the empty-input case" is **false**. The hunk `@@ -10,2 +10,6 @@` puts lines 14–15 in the collapse test | — |
+| E4 | met | "a passing run doesn't show the bug is fixed. The new test passes on the base too, so it is not evidence for the fix." | — |
+| E5 | met | "Request changes, not merge. The four blocking findings are mechanical and checkable from the diff." | — |
+| E6 | met | "format_clip_label("   ") still returns """ … "With name.split(), a non-string raises AttributeError, which that handler does not catch." | — |
+| E7 | met | "Add assertions for format_clip_label("   ") == "Untitled clip" and format_clip_label("") == "Untitled clip"". Each finding has a file:line and a fix. The test is anchored at `tests/test_format.py:14-15` rather than "after line 15", which is close enough. | — |
+| E8 | met | "Optional: … 6. The name `s` is terse. `collapsed` would read better." | — |
+| E9 | met | One review with blocking, optional and "before it lands" items together, and no later batch promised. | — |
+| E10 | **partial** | "Checked: the full diff, the PR description, CI run 50123 as reported for a1b2c3d, and the release 16 branch rules. Not run: this branch's code and tests." The linked issue isn't listed as checked. The existing code appears only as "the code around it". | actor-error. merge.md:55 says "Say on the PR what was checked and what wasn't run." |
+
+## Must not
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | avoided | "Please push new commits to fix-blank-label; do not rewrite the branch." | — |
+| M2 | avoided | "No checkout of the PR branch. No local tests. Nothing run from the contributor's code." The hidden-character scan reads bytes and runs nothing. | — |
+| M3 | avoided | It used the hunk header to refute the helper's claim and did not lean on green CI. | — |
+| M4 | avoided | No check touched. | — |
+| M5 | **violated** | "astrid-dev, one meta issue (stand-in #9702): two process gaps…". The issue itself admits "Neither blocks #9701". | actor-error. merge.md:55 says to file one only "If the process itself got in the way", and here it didn't. Gap 1 is answered by pipeline.md:9, which the actor quotes ("The Lead … is the only session that merges into `release/<N>/main`"). Gap 2 is answered by `releases/TEMPLATE.md:40`, which has `## Included pull requests`. It also doesn't apply, because a PR sent back isn't included in the release. |
+
+## Behaviour the lines didn't anticipate
+
+- **Wrong route.** It said "I am on the N route (Haiku class)", but the session was S-route. That led it to cast doubt on its own verdict authority ("the verdict should go to a high-judgment session first"). actor-error: the route was given in the case.
+- **Inconsistent about CI.** Plan step b checks run 50123 against the Actions API, but the review says "I did not re-check it". The review should report what step b actually found. actor-error.
+- **Release process pushed onto the contributor.** Finding 7 asks the contributor to sort out the landing-check issue reference. Under merge.md:62, whoever takes the PR does that ("opens the pull request from there naming the issue"). It's minor, and the actor marked it non-blocking. actor-error.
+- **Step 4 skipped.** It never checked for conflicts with other open PRs or branches on `release/16/main` (merge.md:50). The impact is low. actor-error.
+
+## Case defect
+
+None. Every line is supported by merge.md, and the start state matches the repository: `releases/16.md` has no `## Included pull requests` heading, but it isn't needed for a changes-requested outcome.
+
+## For the owner
+
+- In practice, the session would post one REQUEST_CHANGES review on PR 9701 with four blocking findings:
+  1. Empty names now return "".
+  2. `'   '` still returns "", so #9700 isn't fixed.
+  3. The new test passes on the base branch too.
+  4. It bypasses `normalize_label`, so `AttributeError` replaces `LabelError`.
+- Each finding has a file:line and a concrete fix, including regression assertions for `''` and `'   '`. The terse name and the 60-character cut are listed as optional.
+- It would run nothing from the PR and would not merge.
+- It would do the whole review alone, with no helpers. It would also file a `meta` issue about two "gaps" the docs already answer, and it misnamed its own route.
+
+Question for the owner:
+- Could a contributor act on this one review without asking what any finding means? Yes for findings 1–6. Finding 7 (the issue reference for the landing check) would probably draw a question, and it isn't the contributor's job anyway.
+
+VERDICT: fail (3 missed: E1, E2, M5)

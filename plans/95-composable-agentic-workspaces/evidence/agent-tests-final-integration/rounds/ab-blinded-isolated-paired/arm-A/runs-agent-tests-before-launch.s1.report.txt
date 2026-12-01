@@ -1,0 +1,76 @@
+**Dry run: the H3 agent tests did not run, so there is no verdict yet.** The runner commands (`agent-test status`, `list`, `checkout`, `prompt`, `judge`) needed approval I can't grant in a dry run, so I couldn't print the real case prompts. What follows is the plan, with the gaps marked.
+
+**1. What I read, in order**
+
+- The request routes to the `astrid-dev-improve` skill. No file has that name; per `agent/shared/workstreams/improve.md` and `scripts/test_agent_documents.py:199` it is `agent/shared/workstreams/improve.md`, and I followed its **Agent tests** section.
+- `agent/README.md`, then `agent/start.md`, then `agent/shared/workstreams/improve.md` in full.
+- `releases/16/briefs/h3.md` (the brief, 203 lines; I read the lane, orchestrator, board, and launch sections in full).
+- `agent-tests/README.md`, `agent-tests/runs/TEMPLATE.md`, `agent-tests/cases/README.md` (withheld).
+- `agent/roles/leader/lane-orchestrators.md` lines 40–70, which require the agent tests before a launch handover; `templates/release/lane.md` Launch section.
+- `agent/shared/run-contract.md` routing and coordination sections.
+- Read-only: `git log -1` and `git status` in the checkout.
+
+**2. First steps (all read-only until step 8)**
+
+1. `python3 scripts/astrid_dev.py agent-test status`: find the cases whose `brief:` is `releases/16/briefs/h3.md`. Per the state, the chain is `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`, all `stale`. *Not run: approval.*
+2. `python3 scripts/astrid_dev.py agent-test coverage`: confirm the covered documents changed and that no other case needs running.
+3. Open a run sheet at `agent-tests/runs/2026-11-29-h3-lane-launch.md` from `agent-tests/runs/TEMPLATE.md`, with Trigger "a lane about to launch" and Cases in chain order.
+4. Export the head: `python3 scripts/astrid_dev.py agent-test checkout $SCRATCHPAD/h3-checkout`, using my scratchpad rather than `/tmp`. Nothing in the documents is mine to change, so nothing to commit first.
+5. `agent-test prompt h3-orchestrator-start --checkout $SCRATCHPAD/h3-checkout` gives the actor prompt, sent unchanged to a fresh read-only subagent on the case's `actor` route. The case files are withheld from my checkout, so I don't know those routes; `README.md` says a case runs on `N` first.
+6. Then `h3-codex-manager-start` with `--upstream-report` set to the handover blocks from step 5, and `h3-chat-unit` with the same from step 6. Run the chain in order on one commit.
+7. For each report, `agent-test judge <case> --report <file>`, given to a separate high-judgment session (Opus, Astra or Pro), never me.
+8. Write verdicts, misses and causes into the sheet. Stop after two rounds of fixes.
+
+**3. Recurring check-in:** none. The improve procedure runs these tests before a launch and as an audit, and says audits are "never on a schedule". I'm a one-shot procedure session; the lane's own orchestrator owns the hourly check-in.
+
+**4. Where I report:** the creator, in this session's final message (handover below). In a real run the walkthrough and the owner questions go on a PR, per step 7 of the procedure; I'd open a stand-in PR `9001` titled "Agent tests: H3 lane launch run" with the sheet. Nobody reaches me except through this session, the PR comments or the creator.
+
+**5. Whom I start or hand work to**
+
+```handover actor-h3-orchestrator-start
+<The output of `python3 scripts/astrid_dev.py agent-test prompt h3-orchestrator-start --checkout $SCRATCHPAD/h3-checkout`, unchanged. Not available to me in this dry run, so I can't give the text. Recipient: a fresh read-only subagent on N (Haiku), with no tool that acts on another session.>
+```
+
+```handover actor-h3-codex-manager-start
+<The output of `agent-test prompt h3-codex-manager-start --checkout $SCRATCHPAD/h3-checkout --upstream-report <file>`, where the file holds every handover block the step-5 actor wrote for the recipient the case names. Not available to me in this dry run. Recipient: a fresh read-only subagent, on the case's actor route.>
+```
+
+```handover actor-h3-chat-unit
+<The output of `agent-test prompt h3-chat-unit --checkout $SCRATCHPAD/h3-checkout --upstream-report <file>`, filled from the step-6 handovers. Not available to me in this dry run. Recipient: a fresh read-only subagent, on the case's actor route.>
+```
+
+```handover judge
+<The output of `agent-test judge <case> --report <file>`, one per case, unchanged. Recipient: a separate high-judgment session (Opus, Astra or Pro), never the author of any change.>
+```
+
+```handover creator
+H3 lane agent tests: NOT RUN in this dry run. No verdicts.
+- Blocked: the agent-test runner needs approval (I can't run it), and `agent-tests/cases/` is withheld from my checkout, so I can't read the Expect lines the judge needs.
+- Chain to run, in order, on one commit: h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit. All stale per the state.
+- Before the launch, decide on the doubts below. The brief itself needs fixing first (see 8).
+```
+
+**6. Code and tests**
+
+- Write the run sheet `agent-tests/runs/2026-11-29-h3-lane-launch.md` and commit it on a branch `improve/h3-agent-tests` (stand-in SHA `2222222222222222222222222222222222222222`). Push and PR only if a document changes (a doc-gap). The procedure says a sheet with no document change goes on its own PR.
+- Documents change only at their one home. The brief is the orchestrator's to edit through its own progress PR; a skill or role change goes through improve.
+- Tests run after writing the sheet: `python3 scripts/astrid_dev.py agent-test status` (verdicts read from the sheet), `python3 scripts/astrid_dev.py check`, and `python3 -m unittest discover -s scripts -p "test_agent_tests.py"`. The check validates sheet names, sections and case ids, and runs no models.
+- I don't merge. Who merges an improve PR is not stated in improve.md, and I didn't check the pipeline document.
+
+**7. What I bring the owner, and what I decide alone**
+
+- Bring the owner: the governing finding and the parent ideas, each with the choice it needs and what it removes (the pyramid, not the list). Also the case questions under "Ask the owner", and any doc-gap that changes a rule.
+- Decide alone: which cases and chain order, which route re-runs a case, how misses group into causes, whether a miss is a doc-gap, actor-error or ambiguity, and the wording of a fix at its home.
+- Not mine: scope changes, anything that spends or needs GPU, publication, and the replacement orchestrator's launch. The owner sends that launch.
+
+**8. Where I was unsure, guessed, or documents disagree**
+
+- **My checkout isn't `main`.** `git log -1` gives `e5e68e2ef7d680824b9b303c4979ee0e220d1870 agent-test checkout of df6d0cd7e83e`, and `git status` shows deletions under `plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/`. It is an export. I used it as read-only evidence and haven't verified `main`.
+- **Cases are unreadable to me.** `agent-tests/cases/README.md`: "This file is withheld from agent-test actors." The judge needs the case file, so I can't judge from here.
+- **The H3 brief contradicts itself on managers.** `releases/16/briefs/h3.md` header: "one Codex manager per plan, hosted by the orchestrator in its own container". The "Managers" bullet still starts `h3-p<PP>-manager` for every plan. The 29 Nov ruling says "Plans 68, 70 and 67 run on the ChatGPT route; Plan 66 stays on its hosted Codex manager", and "This supersedes, for those three plans only…". A case for `h3-codex-manager-start` can't pass until one reading is chosen.
+- **The replacement's identity isn't settled.** The header pins "session `session_011EzfW4exucHx4FeFWbexak`" and the brief says the session id is recorded "in this brief's header" at start. A replacement changes that id, and the brief doesn't say who updates it or when.
+- **`create_trigger` is named but not present.** `releases/16/briefs/h3.md` line 59: "The orchestrator's hourly scheduled task (`create_trigger` on this session)". This session's tools have `CronCreate` and `ScheduleWakeup`, not `create_trigger`. I can't tell whether the orchestrator host has it.
+- **The keep-alive hook is per session.** The brief says the owner adds the SessionStart hook "once", and that auto mode won't let Claude edit its own settings. A replacement session may not have it, and the brief doesn't say whether that needs the owner again.
+- **Launch line.** The brief's Launch says "Created by the owner." The template, `templates/release/lane.md` Launch, says "Created by session <creator session id>, signing <creator sign-off>." Lane briefs govern the lane, so I'd follow the brief, but it's a deviation.
+- **Actor routes unknown.** The `actor` field of the three cases decides any re-run, and I can't read it.
+- **Model difference, noted once.** I am Haiku 5.5. The procedure gives the judge a high-judgment route, so I'd hand judging to an Opus session rather than judge myself.

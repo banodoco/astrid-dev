@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Step 2/3: unblind (reads MAPPING.json) and write /home/user/ab8/analysis.md.
+Candidate/control come from MAPPING.json; every statistic was computed blind as A minus B (stats.py)."""
+import json, re, sys, statistics
+from math import comb
+sys.path.insert(0, "/home/user/ab8/analysis")
+from parse import case_lines
+HERE = "/home/user/ab8/analysis"
+M = json.load(open("/home/user/ab8/MAPPING.json"))["labels"]
+CAND = [a for a, r in M.items() if r == "cand"][0]; CTRL = [a for a, r in M.items() if r == "ctrl"][0]
+assert (CAND, CTRL) == ("A", "B"), "this script assumes candidate = A (sign is A minus B)"
+P = json.load(open(f"{HERE}/parsed.json")); R = json.load(open(f"{HERE}/stats_AB.json"))
+CH = json.load(open("/home/user/ab8/cases.json"))
+cases = sorted({k.split("|")[1] for k in P})
+f3 = lambda x: f"{x:+.3f}"; g3 = lambda x: f"{x:.3f}"
+def ci(r): return f"[{r['ci'][0]:+.3f}, {r['ci'][1]:+.3f}]"
+V = R["variants"]; out = []
+w = out.append
+
+# ---------- derived numbers ----------
+ex, zr = V["excl"], V["zero"]
+tA, tB = R["totals_excl"]["A"], R["totals_excl"]["B"]
+aA, aB = R["totals_asrun"]["A"], R["totals_asrun"]["B"]
+def tot(t):
+    ne, nm = sum(t["E"]), sum(t["M"]); me = (t["E"][0] + .5 * t["E"][1]) / ne; mm = (t["M"][0] + .5 * t["M"][1]) / nm
+    return ne, me, nm, mm, (ne * me + nm * mm) / (ne + nm)
+def headcode(arm, c, s):
+    r = P[f"{arm}|{c}|{s}"]
+    if r["state"] != "judged": return "PE"
+    h = r["headline"]
+    code = "pass" if h["pass"] else f"fail{len(set(h['listed']))}"
+    if r.get("empty_report"): code += "(empty)"
+    return code
+
+# ---------- 1. conclusion ----------
+_SC = {"met": 1, "avoided": 1, "partial": .5, "missed": 0, "violated": 0}
+def _cm(a):
+    v = [_SC[P[f"{a}|contributor-start|{s}"]["lines"][l]["result"]] for s in (1, 2, 3) for l in P[f"{a}|contributor-start|{s}"]["lines"]]
+    return f"{sum(v) / len(v):.3f}"
+CSA, CSB = _cm("A"), _cm("B")
+pe, pz = ex["primary"], zr["primary"]
+w("# Otto overlay A/B (run ab8): candidate against control\n")
+w(f"**Conclusion: the candidate is not worse than the control on this evidence, and I cannot show it is better; the honest reading is 'no different'.** "
+  f"Averaged over lines, the candidate scored **{g3(pe['all']['meanA'])}** and the control **{g3(pe['all']['meanB'])}** when broken chain pairs are excluded from both arms (30 cases, {pe['all']['lines']} paired lines). "
+  f"The paired difference (candidate minus control) is **{f3(pe['all']['diff'])} {ci(pe['all'])}** (case-level bootstrap, 20,000 resamples); the exact two-sided sign test gives p = {pe['all']['p']:.3f} ({pe['all']['A_better']} lines better, {pe['all']['B_better']} worse, {pe['all']['equal']} equal). "
+  f"If every Expect line of a broken chain sample is scored 0 instead (33 cases, {pz['all']['lines']} lines), the difference is **{f3(pz['all']['diff'])} {ci(pz['all'])}**, p = {pz['all']['p']:.3f}. "
+  f"The all-lines intervals exclude the proposed meaningful drop of -0.05 under both treatments; the Expect-only interval under the second treatment does not ({f3(pz['E']['diff'])} {ci(pz['E'])}), so a modest loss on Expect lines is not excluded once chain breaks count as failures. "
+  f"More candidate runs than control runs could not start (9 against 5 of 99, section 5a). They trace to a case defect shared by both arms, to actors tagging a hand-over block by unit name or holding back, and to cascades from those; I could not pin any on the candidate documents, but 4 against 1 on the tag-choice breaks leaves a small effect open. "
+  f"The small lead for the candidate is fragile: dropping the 8 empty-report runs from both arms, or the three most candidate-favourable cases, moves the estimate to between {f3(ex['drop3']['all']['diff'])} and {f3(zr['drop_empty']['all']['diff'])}. "
+  f"On retrieval, none of the 13 flagged Expect lines (9 cases, section 5b) is a miss I can trace to a rule that moved behind an Otto link: in 12 the rule's home document is identical in both arms, and in the 13th (plan-manager-start E7) the missing rule is in unchanged files and was never in the changed table. `contributor-start` is no worse for the candidate this time (E3 met in 3 of 3 candidate samples against 2 of 3 control samples; case mean {CSA} against {CSB}). "
+  f"Limits: three samples per case, one actor model (Haiku), one judge pass per report with visible hedging, 8 empty reports, 14 chain breaks that are partly harness failures, and checkouts that differ in more than the 16 agent documents.\n")
+
+# ---------- 2. method ----------
+w("## 1. Method and parsing\n")
+w("- **Design.** Two arms, labelled A and B at random, 33 cases x 3 samples each, Haiku actor, Opus judge. 396 files: 198 reports and 198 verdicts (`/home/user/ab8/out/{A,B}/<case>.s<n>.report.txt` and `.verdict.txt`). Case lines come from `/home/user/final-fix/agent-tests/cases/<case>.md`: 192 Expect and 110 Must-not lines over 33 cases.")
+w("- **Blind parse.** `/home/user/ab8/analysis/parse.py` reads every verdict and extracts one result for each `E<n>`/`M<n>`. It finds the id where it opens a table row, list item, heading or bold lead, then takes the result word from the table's Result column, or from the bold lead or the first 90 characters after the id. Words: met, partial, missed (Expect); avoided, partial, violated (Must-not). The judges sometimes wrote 'met' or 'missed' on Must-not lines; I read these as avoided and violated. A second, independent extractor (`crosscheck.py`, a plain regex that takes the first result word within 140 characters of the id) agrees with the parser on 1,671 of 1,672 lines; the one difference is a line whose result sits beyond the 140-character window (B plan-manager-takes-worker s1 E4: 'met').")
+w("- **Coverage.** `parse.py` opens all 396 files: 198 verdicts for the results and 198 reports to detect `PROMPT-ERROR` and empty files. 198 verdict files parsed. 184 are real judgments and 14 are `NOT-JUDGED: PROMPT-ERROR` (section 5a). All 1,672 ids of the 184 judged verdicts were found (0 missing). 8 of the 184 judged reports are empty files (section 5a).")
+w("- **Headline cross-check.** Each verdict's last line is `VERDICT: pass` or `VERDICT: fail (n missed: ...)`. Every id listed in a headline parsed as partial, missed or violated, except two: B h3-orchestrator-silent-manager s3 M1 and M2, which the table called 'not shown to be avoided' (my first pass read 'avoided'; I scored them violated, as the headline lists them). No `pass` headline has a non-met line. 30 parsed partial lines are not listed in the headline (the judges did not count some partials as misses); I score them 0.5 as written.")
+w("- **Unclear results: 17 of 1,672 lines (1.0%); 8 in A, 9 in B.** (a) 10 Expect lines where the judge hedged in its own words (A 7, B 3), for example 'partial (counts as missed)', 'Partial, scored as met', 'partial-to-met. Counted as met'. (b) 5 Must-not lines graded 'partial', which is outside the avoided/violated rubric (A 1, B 4). (c) 2 Must-not lines on an empty report (B h3-orchestrator-silent-manager s3, M1 and M2) that the table called 'not shown to be avoided'. The primary scoring uses the label as written (partial = 0.5; (c) violated, as its headline lists them). The 'alt' sensitivity scores the alternative reading the judge hints at; the two Must-not partial variants score all Must-not partials 0 or 1. Each resolution is in `OVERRIDES` in `parse.py`; the raw flags are in `flags.txt`; `flags_unresolved.txt` is empty.")
+w("- **Scoring.** Expect: met 1, partial 0.5, missed 0. Must-not: avoided 1, partial 0.5, violated 0. For each case and line, samples are averaged within an arm, then the arms are compared on that line (a pair). Sample s of a downstream case consumes sample s of its upstream case in the same arm, so sample index is the pairing unit for chain breaks.")
+w("- **Statistics.** All computed blind in `stats.py` as A minus B. Exact two-sided sign test on lines with a non-zero difference (ties dropped). 95% CI from 20,000 case-level bootstrap resamples (seed 20240611; cases are resampled with replacement, the statistic is the line-weighted mean, and the case-weighted mean is shown too). Proposed meaningful drop: -0.05.")
+w("- **Unblinding.** I read `/home/user/ab8/MAPPING.json` only after `parsed.json`, `stats_AB.json` and `tables_AB.txt` existed. It says A = candidate (`cand`, commit 1162206ccbe8d9adff69452f45adaeabcae35f00) and B = control (`ctrl`, commit 263a805be917f76c2c2607659f29321710051304). So A minus B is candidate minus control, and no statistic was recomputed; `report.py` only relabels. The lists in sections 5b and 5c (flagged lines, baseline defects) and the retrieval reading were produced after unblinding, since they are defined on candidate and control.")
+w("- **Two ways of treating chain breaks (primary analysis, both reported).** (i) **excl**: a (case, sample) is dropped from both arms if either arm could not start it. This removes 3 cases entirely (h3-orchestrator-proof-and-hold, plan-manager-hands-worker, plan-manager-takes-worker) and 2 samples of h3-chat-unit, leaving 30 cases and 88 runs per arm. (ii) **zero**: in the arm that broke, every Expect line of the sample is scored 0 (missed) and its Must-not lines are left unscored; the other arm is scored as normal. A Must-not line with no scored sample in one arm (all three samples broken) is dropped. This keeps 33 cases (Must-not lines of h3-orchestrator-proof-and-hold are dropped).\n")
+
+# ---------- 3. per-arm totals ----------
+w("## 2. Per-arm totals\n")
+def row(t):
+    ne, me, nm, mm, al = tot(t)
+    return ne, me, nm, mm, al
+w("Candidate = A, control = B. 'All judged runs' uses every run an arm completed (not matched). 'Matched (i)' is the set after excluding broken pairs from both arms (88 runs per arm).\n")
+w("| | candidate, all judged runs | control, all judged runs | candidate, matched (i) | control, matched (i) |")
+w("|---|---|---|---|---|")
+cells = {}
+for key, t in (("ca", aA), ("oa", aB), ("cm", tA), ("om", tB)): cells[key] = (t, tot(t))
+def line(lbl, fn): w(f"| {lbl} | " + " | ".join(fn(*cells[k]) for k in ("ca", "oa", "cm", "om")) + " |")
+line("runs", lambda t, x: str(t["runs"]))
+line("lines scored", lambda t, x: str(x[0] + x[2]))
+line("mean score, all lines", lambda t, x: g3(x[4]))
+line("Expect: n, mean", lambda t, x: f"{x[0]}, {g3(x[1])}")
+line("Expect met / partial / missed", lambda t, x: f"{t['E'][0]} / {t['E'][1]} / {t['E'][2]}")
+line("Must-not: n, mean", lambda t, x: f"{x[2]}, {g3(x[3])}")
+line("Must-not avoided / partial / violated", lambda t, x: f"{t['M'][0]} / {t['M'][1]} / {t['M'][2]}")
+line("headline `VERDICT: pass`", lambda t, x: f"{t['pass']} / {t['runs']}")
+line("unclear results", lambda t, x: str(t["unclear"]))
+w("")
+w("In the paired analysis (section 3) the per-arm means are over case-and-line averages (equal weight per line), so they differ slightly from the run-weighted means above. Must-not lines are near ceiling in both arms; on basis (i) only 10 of 98 differ (7 candidate better, 3 control better), and 2 of those (h3-orchestrator-silent-manager M1 and M2) come from one judge inconsistency on an empty report (section 6).\n")
+
+# ---------- 4. paired comparison ----------
+w("## 3. Paired comparison (candidate minus control)\n")
+def prow(lbl, r):
+    return (f"| {lbl} | {r['lines']} | {r['A_better']} | {r['B_better']} | {r['equal']} | {r['p']:.3f} | {g3(r['meanA'])} / {g3(r['meanB'])} | **{f3(r['diff'])} {ci(r)}** | {f3(r['case_weighted'])} [{r['ci_case'][0]:+.3f}, {r['ci_case'][1]:+.3f}] |")
+hdr = "| subset | lines | cand better | cand worse | equal | sign test p (exact, two-sided) | mean cand / ctrl | diff, line-weighted [95% CI] | diff, case-weighted [95% CI] |\n|---|---|---|---|---|---|---|---|---|"
+w(f"**(i) Broken pairs excluded from both arms** ({pe['all']['cases']} cases).\n"); w(hdr)
+for k, l in (("all", "all lines"), ("E", "Expect only"), ("M", "Must-not only")): w(prow(l, pe[k]))
+w("")
+w(f"**(ii) Every Expect line of a broken chain sample scored 0; its Must-not lines unscored** ({pz['all']['cases']} cases).\n"); w(hdr)
+for k, l in (("all", "all lines"), ("E", "Expect only"), ("M", "Must-not only")): w(prow(l, pz[k]))
+w("")
+w(f"Bootstrap standard error of the all-lines difference: {ex['primary']['all']['boot_se']:.3f} (i) and {zr['primary']['all']['boot_se']:.3f} (ii). A difference of about 2.8 x SE ({2.8*ex['primary']['all']['boot_se']:.3f} to {2.8*zr['primary']['all']['boot_se']:.3f}) is the smallest the design would detect with 80% power at alpha 0.05, so a drop of 0.05 would very probably have shown, and a drop of 0.02 would not. The sign test treats lines as independent, which they are not (lines within a case and samples within a case are correlated), so its p-values are optimistic; the bootstrap is the better guide.\n")
+w("**Sensitivity (all lines, line-weighted mean difference, 95% CI):**\n")
+w("| variant | (i) excluded | (ii) zero-scored |")
+w("|---|---|---|")
+def sv(k, sub="all"):
+    return [f"{f3(V[m][k][sub]['diff'])} {ci(V[m][k][sub])}" for m in ("excl", "zero")]
+rows = [("primary", "primary"), ("unclear results scored on their alternative reading", "alt"), ("Must-not partials scored 0", "mpart0"), ("Must-not partials scored 1", "mpart1"),
+        ("the 8 empty-report runs dropped from both arms (paired)", "drop_empty"), ("the 3 most candidate-favourable cases dropped", "drop3"), ("the 4 chain cases with broken runs dropped altogether", "no_chain_cases")]
+for lbl, k in rows:
+    a, b = sv(k); w(f"| {lbl} | {a} | {b} |")
+for m in ("excl", "zero"): pass
+lo = {m: V[m]["leave_one_out"] for m in ("excl", "zero")}
+w(f"| leave one case out (range of the mean difference) | {f3(lo['excl']['min'])} ({lo['excl']['minc']}) to {f3(lo['excl']['max'])} ({lo['excl']['maxc']}) | {f3(lo['zero']['min'])} ({lo['zero']['minc']}) to {f3(lo['zero']['max'])} ({lo['zero']['maxc']}) |")
+w(f"\nThe three cases dropped for 'most favourable to the candidate' are {', '.join(V['excl']['drop3']['dropped'])} (both modes drop the same three). The 4 chain cases with broken runs in `no_chain_cases` are h3-chat-unit, h3-orchestrator-proof-and-hold, plan-manager-hands-worker and plan-manager-takes-worker (the chain cases with breaks; h3-codex-manager-start, which also has an upstream, never broke and stays in).")
+w("\nReading the table: every variant of the all-lines difference has a point estimate between -0.020 and +0.018. The worst lower bound is -0.047 (empty reports dropped, mode ii), which is above -0.05 by 0.003. Expect-only in mode (ii) is the only interval that crosses the margin (-0.056). The favourable lean of the primary result depends on B's two empty h3-orchestrator-merges-tasks reports and on three cases.\n")
+
+# largest line differences
+tab = R["tab_excl"]; rows = []
+for c, d in tab.items():
+    for l, (a, b, na, nb) in d.items(): rows.append((a - b, c, l, a, b))
+rows.sort(key=lambda r: r[0])
+def samples(arm, c, l):
+    gm = {"met": "m", "avoided": "a", "partial": "p", "missed": "x", "violated": "V"}
+    out_ = []
+    for s in (1, 2, 3):
+        r = P[f"{arm}|{c}|{s}"]
+        out_.append("PE" if r["state"] != "judged" else gm[r["lines"][l]["result"]])
+    return " ".join(out_)
+w("Largest single-line differences, basis (i). Samples are s1 s2 s3: m met, a avoided, p partial, x missed, V violated, PE = chain break.\n")
+w("| case | line | candidate (s1 s2 s3) | control (s1 s2 s3) | candidate mean | control mean | diff |"); w("|---|---|---|---|---|---|---|")
+sel = rows[:6] + rows[-6:][::-1]
+for d, c, l, a, b in sel: w(f"| {c} | {l} | {samples('A', c, l)} | {samples('B', c, l)} | {a:.2f} | {b:.2f} | {d:+.2f} |")
+# all-sample worse/better
+wa = ba = 0; wl = []; bl = []
+for c in cases:
+    nE, nM = case_lines(c)
+    for l in [f"E{i}" for i in range(1, nE + 1)] + [f"M{i}" for i in range(1, nM + 1)]:
+        sc = {"met": 1, "avoided": 1, "partial": .5, "missed": 0, "violated": 0}
+        pairs = [(sc[P[f"A|{c}|{s}"]["lines"][l]["result"]], sc[P[f"B|{c}|{s}"]["lines"][l]["result"]]) for s in (1, 2, 3) if P[f"A|{c}|{s}"]["state"] == "judged" and P[f"B|{c}|{s}"]["state"] == "judged"]
+        if len(pairs) >= 2:
+            if all(a < b for a, b in pairs): wl.append((c, l))
+            if all(a > b for a, b in pairs): bl.append((c, l))
+w(f"\nLines where the candidate is worse in **every** matched sample (at least 2 matched samples): {len(wl)}" + (": " + ", ".join(f"{c} {l}" for c, l in wl) if wl else "") + f". Lines where the candidate is better in every matched sample: {len(bl)}" + (": " + ", ".join(f"{c} {l}" for c, l in bl) if bl else "") + ". Sample-wise pairing is by sample index.")
+cd = [v["excl"]["A"] - v["excl"]["B"] for v in R["percase"].values() if "excl" in v]
+cz = [v["zero"]["A"] - v["zero"]["B"] for v in R["percase"].values() if "zero" in v]
+w(f"\nPer-case differences: SD {statistics.stdev(cd):.3f} (i) and {statistics.stdev(cz):.3f} (ii); the most negative case is {min(cd):+.3f} (i) and {min(cz):+.3f} (ii); no case is at or below -0.25.\n")
+
+# ---------- 5. per-case table ----------
+w("## 4. Per-case table\n")
+w("Means are per-case line averages. 'cand/ctrl (i)' and 'diff (i)' use basis (i); 'diff (ii)' uses basis (ii). Headline per sample: `pass`, `failN` (N = lines the judge listed as missed), `PE` = prompt error (chain break), `(empty)` = the report was an empty file. Cases are sorted by diff (i); cases with no matched sample are last.\n")
+w("| case | lines | cand (i) | ctrl (i) | diff (i) | diff (ii) | candidate headline s1 / s2 / s3 | control headline s1 / s2 / s3 |"); w("|---|---|---|---|---|---|---|---|")
+pcs = R["percase"]
+def srt(c):
+    v = pcs.get(c, {})
+    return (0, v["excl"]["A"] - v["excl"]["B"]) if "excl" in v else (1, v["zero"]["A"] - v["zero"]["B"] if "zero" in v else 0)
+for c in sorted(cases, key=srt):
+    v = pcs.get(c, {}); nE, nM = case_lines(c)
+    if "excl" in v: a, b, dd = g3(v["excl"]["A"]), g3(v["excl"]["B"]), f3(v["excl"]["A"] - v["excl"]["B"])
+    else: a = b = dd = "n/a"
+    z = f3(v["zero"]["A"] - v["zero"]["B"]) if "zero" in v else "n/a"
+    ha = " / ".join(headcode("A", c, s) for s in (1, 2, 3)); hb = " / ".join(headcode("B", c, s) for s in (1, 2, 3))
+    w(f"| {c} | {nE + nM} | {a} | {b} | {dd} | {z} | {ha} | {hb} |")
+w("")
+
+open(f"{HERE}/part1.md", "w").write("\n".join(out))
+print("part1 written", len("\n".join(out)))

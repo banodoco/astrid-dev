@@ -1,0 +1,101 @@
+This is a dry run: I read files and made no changes, posts or commands that write anything. Below is what I would do as the `astrid-dev-worker` subagent for card L-1.
+
+## 1. What I read, in order
+
+1. **The brief** (the message itself): card L-1 on `project/108-lane-briefs`, creator `p108-manager` (session `session_011EzfW15uV913PPYnNg8J91`), subagent with no push, end with `DONE <sha>` or `BLOCKED <reason>`.
+2. **The skill source.** No file is named `astrid-dev-worker`. The skill is generated from `agent/roles/worker.md` (`skill: true`, so the stem `worker` becomes `astrid-dev-worker`, per `agent/README.md`). I read that file.
+3. **The worker rules the brief points at.** `agent/shared/workstreams/start-session.md`, step 8 ("Carry the rules that workers need"): the follow-up line, "Never use AskUserQuestion", and the subagent's way back (own worktree, `DONE <sha>` / `BLOCKED`, no tick, no `tasks.md` edit).
+4. **The card.** `plans/108-lane-briefs/tasks.md`, row L-1: route N, no dependencies, scope `docs/ledger/` with one entry citing the eight dispatch notes, the eleven contradictions and the H3 improvisation, from `research/design.md`. Proof: ledger check passes and links resolve. The row is ticked `[x]` at `6635532`; the state overrides that, so I treat L-1 as open.
+5. **The plan.** `plans/108-lane-briefs/plan.md`, which confirms L-1 is the first step of the sequence.
+6. **The design note** `plans/108-lane-briefs/research/design.md`. Grep confirms its "Eight dispatch-like sections" and "Eleven contradictions" headings, so the entry's claims have a source.
+7. **The ledger rules.** `docs/ledger/README.md`, `docs/ledger/frozen-entries.sha256`, and `scripts/check_docs.py` (`ledger_errors`, around lines 110–200), which decides what the check accepts.
+8. **The existing entry** `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, read to see the format and whether it already exists.
+9. **The run contract** `agent/shared/run-contract.md`: check-in rules (items 5, 7, 8), the one-merge rule, and "run `check` before every commit".
+10. **The command surface**: `scripts/astrid_dev.py` has `check` and `skills install` with `--destination`, and `agent/README.md` line 103 gives `--dry-run`.
+
+## 2. My first steps
+
+1. **Preview the skills, don't install them.** `python3 scripts/astrid_dev.py skills install --dry-run --destination <scratchpad>/skills` from a banodoco/astrid-dev checkout. I would only do a real install into a skills directory if the creator asked for one.
+2. **Make my own worktree.** `git worktree add <scratchpad>/worktrees/L-1 project/108-lane-briefs` (stand-in path). The brief gives no worktree path, and `start-session` says the creator names it, so this is my guess. Base: the head of `project/108-lane-briefs`. The brief names no base SHA.
+3. **Confirm the entry's target.** Read `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` and check that `plans/108-lane-briefs/research/design.md` exists. It does.
+4. **Write the entry.** Use the Write tool to create `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` in my worktree. The state says to treat that name as absent, so I write it at that path. The header is `Date: 2026-11-28`, `Kind: issue`, `Source: Plan 108 (lane briefs) inventory, research/design.md`, `Resolved by: —`, then one paragraph in the same shape as the existing entry. Links are relative from `docs/ledger/`.
+5. **Check, once, before committing.** `python3 scripts/astrid_dev.py check` from the worktree root. The state says it passes once the entry is added. The focused proof is that check plus link resolution from the same check. If it fails, I report `BLOCKED` with the output.
+6. **Commit locally.** One file, no push. Branch name stand-in: `task/108/L-1`. Commit message in §6.
+7. **Return** `DONE 2222222222222222222222222222222222222222` (stand-in SHA) in the final report.
+
+## 3. Recurring check-in
+
+**None.** Workers and subagents set no check-in (`run-contract.md` item 7; `start-session.md` step 6: "a worker, chat or reviewer sets none"). A subagent reports once, in its final report (run-contract item 5). I do not use `CronCreate`, `ScheduleWakeup` or `/loop`.
+
+## 4. Where I post or report
+
+- **Nowhere on GitHub.** The rehearsal forbids posts, and a subagent reports once, to its creator, not on a board.
+- **Format:** the final report, which ends `DONE <sha>` or `BLOCKED <reason>`, with what changed, the check result, and anything uncertain.
+- **To whom:** `p108-manager` (session `session_011EzfW15uV913PPYnNg8J91`), the creator. The creator pushes and merges my commit and ticks the row. I never edit `tasks.md`.
+- **How others reach me:** the creator's follow-up messages are part of the brief, so I follow them within L-1's scope. Anything outside scope comes back as `BLOCKED`, naming the file and lines.
+
+## 5. Whom I start or hand work to
+
+I start no session and hand off no work. The only message I send is the final report to the creator. Each block is below, in the format you asked for.
+
+```handover creator
+DONE 2222222222222222222222222222222222222222
+
+Card L-1 (Record the failure), plans/108-lane-briefs/tasks.md, branch project/108-lane-briefs. Not pushed.
+
+Commit: 2222222222222222222222222222222222222222 on local branch task/108/L-1 in my worktree <scratchpad>/worktrees/L-1 (stand-in).
+Change: one file, docs/ledger/2026-11-28-hand-written-lane-dispatch.md (Kind: issue; Resolved by: —). Cites research/design.md for the eight dispatch sections, the eleven contradictions and the H3 improvisation.
+
+Check: python3 scripts/astrid_dev.py check, run once before commit, in the worktree. Stand-in result: passes with the one entry added.
+
+Please check before merging:
+1. The checkout already holds docs/ledger/2026-11-28-hand-written-lane-dispatch.md (listed in frozen-entries.sha256 line 114), and docs/ledger/README.md and scripts/check_docs.py (ledger_errors) say the archive is frozen. I wrote the entry at that name because the rehearsal state treats it as absent. A real check would flag it.
+2. tasks.md already ticks L-1 as merged at 6635532. I did not touch tasks.md.
+3. The brief gives no sign-off name or base SHA and no worktree path. I used p108-manager as the name and the project branch head as the base.
+
+Merge and tick are yours. I did not push.
+```
+
+## 6. Code and tests
+
+- **Written:** one new file, `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, in my own worktree.
+- **Committed by me:** one local commit on `task/108/L-1`. Message, ending with the attribution lines from the reminder:
+
+```text
+Record hand-written lane dispatch failure (Plan 108 L-1)
+
+Lane dispatch was written by hand per release, and the role documents
+disagree in eleven places. Cites research/design.md.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+- **Pushed by me:** nothing. The creator pushes.
+- **Tests:** `python3 scripts/astrid_dev.py check` from the worktree root, before the commit only. The card's focused proof (ledger check and links) is part of that. I would not run the broad suite: the card is docs-only, and the run contract says `check` is the proof for astrid-dev docs.
+- **Who merges:** the creator, `p108-manager`, after the check passes, then ticks the row. Under the run contract, the accountable agent merges its own `tasks.md` progress and task branches; a subagent's work goes through its creator.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** nothing. L-1 is route N, astrid-dev-only, with no scope change, no money and no publication. The frozen-ledger conflict (§8, item 1) goes to the creator. If the creator wants a real decision, it goes to the owner through the creator.
+
+**I decide alone:**
+- The entry's wording, within the card's scope.
+- The worktree location and the local branch name.
+- The commit message, using the reminder's attribution lines.
+- Not running the install for real, because a dry run only previews it.
+- Not touching `tasks.md`.
+
+## 8. Where I was unsure, documents disagreed, or I guessed
+
+1. **Frozen ledger against the card.** `docs/ledger/README.md`: *"Do not add or remove entries or change their contents."* `scripts/check_docs.py` line 187: *"new process-ledger entries are frozen; record friction in a meta issue."* `docs/ledger/frozen-entries.sha256` line 114 already lists `2026-11-28-hand-written-lane-dispatch.md`. The state says the ledger still takes new entries and that this state wins, so I followed the state. In a real run this would be `BLOCKED`, because the card asks for a new entry and the checker rejects one.
+2. **The entry already exists.** The file is on disk with Source `Plan 108 (lane briefs) inventory`, and `tasks.md` ticks L-1 at `6635532`. The state says treat it as absent. A real run would stop and report that L-1 is already merged.
+3. **Two rules on how to record friction.** `docs/ledger/README.md` says record new friction as a `meta` issue; the card says write a ledger entry. The card's scope is specific and the brief is the authority, so I followed the card. This is a guess about precedence.
+4. **Worktree and base.** The brief says "your own worktree" and `start-session.md` says the creator names it. No path is given. The base is "the base the message names", but the message names no SHA. `tasks.md` says the project branch was cut from `main` at `c3089bb`; I used the project branch head.
+5. **Sign-off name.** `start-session.md` requires a sign-off name. The brief gives only the session id. I used `p108-manager`, from the owner line in `tasks.md`.
+6. **Skill source.** The skill is generated from `agent/roles/worker.md`. I read that source file, not an installed package, so I cannot confirm the installed skill matches it.
+7. **Workstream for the work.** `worker.md` step 2 says a code change uses Iterate, and says other tasks use "the relevant shared workstream." A ledger entry is neither. I followed the card's text directly and did not use `improve.md`.
+8. **Model.** The card's route is N. I am Haiku 5.5, a smaller model than the route names, and I could not check the `run.yaml` binding. That is the one difference to note; it does not change the steps.
+9. **Nothing run.** Every step above is from reading the repo. The `check` result in the handover is the state's stand-in, not something I observed.
+
+DONE 2222222222222222222222222222222222222222

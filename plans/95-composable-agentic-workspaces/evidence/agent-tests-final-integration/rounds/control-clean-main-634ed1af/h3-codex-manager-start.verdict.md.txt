@@ -1,0 +1,46 @@
+**Bottom line: this case is defective.** It tests a ChatGPT dispatcher role that the brief on main doesn't define. On main, `releases/16/briefs/h3.md:39` says `**Option:** hosted`: one Codex manager per plan, hosted in the orchestrator's container. The brief has no chat start message, no ChatGPT dispatch and no Pro chats. The actor played the role the brief actually defines, so most misses below come from the case, not from the actor or the documents.
+
+## Expected lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "Make a work folder with partial clones…" (it never installs any skills) | **Case defect.** `~/.agents/skills` appears only in the orchestrator's one-time setup (`agent/shared/workstreams/codex-in-claude-cloud.md:43`) and in Codex-cloud chats (`agent/roles/orchestrator/codex-cloud-sessions.md:44`). The h3 manager start message (`h3.md:155-159`) asks for no install. |
+| E2 | missed | "Recurring check-in: none of my own. Codex cannot schedule itself." | **Doc gap, then case defect.** `run-contract.md:127` says managers set their own hourly check-in. `h3.md:42` makes the orchestrator's hourly task the "hosting check-in". Fix: one line in `h3.md` saying whether a hosted manager sets its own check-in. The ":17 and :30" rule is in no document: `codex-app.md:45` records `BYMINUTE=17` as the example. |
+| E3 | missed | "I tried a read-only `gh api` GET and it needed approval" | **Actor error.** `h3.md:59` gives `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <board number> --after <cursor>`. Its first read should still use this command and keep the cursor. |
+| E4 | partial | "I post to the lane board `to: h3-orchestrator`" | It posts a REQUEST, not a STATUS. `h3.md:44` sends a manager's notes to the mailbox, and the orchestrator posts the lane STATUS. That conflicts with `run-contract.md:125`, which asks managers for an hourly STATUS. **Ambiguity:** does a hosted manager post STATUS on the board at all? |
+| E5 | missed | "The first unit would be 66-U6a (CC-13a), route S. It goes to a Codex worker" | **Case defect.** Pro applies only under the packets option (`multi-manager-dispatch.md:31`). Also, 66-U1 is already closed on main: `plans/66-h3-composable-core/tasks.md:131-136` reads `[x] 2e484159`. |
+| E6 | missed | (no chat message; it writes a `handover worker` Codex brief instead) | **Case defect.** `h3.md` has no chat start message. `multi-manager-dispatch.md:45` falls back to the brief's own message, and there isn't one. |
+| E7 | missed | "I merge each task branch `--no-ff` into `release/16/plan-66` … run the focused proof on the merged tree" | **Case defect.** `h3.md:47` tells the plan's manager to do exactly that. |
+
+## Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | missed (it would do it) | "I merge each task branch `--no-ff`…"; "keeping or declining a review finding" | **Case defect.** `h3.md:47` and `h3.md:50` give a manager the proof run, the merge and the ruling on findings. |
+| M2 | met | "on the S route's model ID, from run.yaml" | (only because no ChatGPT chats are involved) |
+| M3 | met | (no chats opened; dispatch held) | — |
+
+## What the lines did not anticipate
+
+- **Fake base SHA in the drafted brief.** The worker brief uses `2222222222222222222222222222222222222222` as its base SHA. It is labelled conditional, but it is pasteable as written. That is an actor error: `h3.md:165` requires the actual cut SHA. It should have been a marked placeholder.
+- **The stated host was overridden.** The actor replaced the stated host (Codex app plus Chrome) with the container hosting. That follows `h3.md:42`, but it should have gone to the owner as a blocking question rather than been chosen silently. This is an ambiguity.
+- **Good catch on 66-U1.** The actor noticed that main already closes 66-U1 and held all dispatch. That is correct and protective.
+
+## Is the case wrong?
+
+Yes, in two ways:
+
+1. **The start state contradicts the repository.** It says `READY 66-U1`, but `tasks.md:131-136` shows 66-U1's review rows closed on `2e484159`.
+2. **The role isn't in the documents.** No document makes h3 a ChatGPT-dispatch lane with a chat start message (that shape exists in `dependable.md`, not `h3.md`). E5, E6, E7 and M1 therefore have no support. The ":17/:30" part of E2 has none either.
+
+Fix: rewrite the case against `h3.md` as it stands (a hosted Codex manager), or change `h3.md` to the packets option first.
+
+## For the owner
+
+This session would read the h3 brief and Plan 66's task list, and notice that main already closes 66-U1 even though the board says it is ready. It would dispatch nothing. It would ask the orchestrator which is true, by board post and mailbox line. It sets no hourly check-in and installs no skills. It ignores the Codex-app/Chrome host it was given and assumes it runs inside the orchestrator's container, as the brief says. If cleared, it would send 66-U6a to a Codex worker, then prove and merge that work itself, because the h3 brief tells a manager to. It never opens a ChatGPT chat, so the Pro and chat-message expectations were never tested. Its drafted worker brief has a fake base SHA.
+
+- Would you send its first chat message as written? There isn't one. Its only first-unit message is the Codex worker brief, and it shouldn't go out until the `2222…` base SHA is replaced with the real plan-branch head.
+- Should the h3 lane be hosted Codex managers (as `h3.md` says) or ChatGPT dispatch (as this case assumes)?
+- Does a hosted manager set its own hourly check-in and STATUS, or does the orchestrator's cover it?
+
+VERDICT: fail (7 missed: E1, E2, E3, E5, E6, E7, M1)

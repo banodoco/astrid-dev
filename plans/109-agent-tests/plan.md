@@ -4,11 +4,11 @@
 
 **Goal:** Every role, workstream, start message and brief is proved the way code is: declared cases give a fresh session only what that role receives, and check it takes the golden path.
 
-**Status:** active
+**Status:** done
 
 **Owner:** The planning session `session_011EzfW1gtAhRQwk8pgJMzhG` (Claude Opus), at the owner's request on 28 November 2026
 
-**Estimate:** 3–4 days (units of at most 1 day; planning figures)
+**Estimate:** None left.
 
 **Waiting on:** —
 
@@ -45,3 +45,11 @@ Consumes the role and workstream documents as merged with Plan 108. Produces cas
 - `python3 scripts/astrid_dev.py check` passes, and `scripts/test_agent_tests.py` passes.
 - Every case in `agent-tests/cases/` appears on a run sheet; the H3 chain passes, or its remaining misses are owner questions.
 - The four parent rules are written at their homes and the cases that found them re-run.
+
+**Completion assessment (30 November 2026):** Done, as the owner judged in the [Plan 113 planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo). Against the three lines above:
+
+- `check` and `scripts/test_agent_tests.py` pass on `main`.
+- Every case appears on a run sheet: [Round 8](../../agent-tests/runs/2026-11-30-z-otto-frozen-head-round8.md) ran all 33 cases on Plan 95's frozen head. Its misses are recorded there as owner questions and case defects.
+- The parent rules are written at their homes (AT-6).
+
+The review row (AT-R) and the case defects from Round 8 move to [Plan 113](../113-cloneable-workspace-template/plan.md). Plan 113's TP-8 moves this runner into Otto and its final review covers it; [Plan 114](../114-dev-declares-its-structure-once/plan.md)'s DD-8 switches Dev to it against Round 8 as the baseline.

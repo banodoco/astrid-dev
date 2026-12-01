@@ -16,6 +16,8 @@
 
 **Vision gaps:** [F-001 — Reliability isn't proven across supported setups](../../vision/gaps/F-001-platform-reliability.md) (primary): saving is the first thing a person loses work to, so it is a reliability failure. F-001's route does not name this plan, so there is no `Contributes to closure` line.
 
+**Template:** loop
+
 **Plan type:** a [loop plan](../../agent/roles/manager/live-loop.md). The end state is known; the tasks after the setup cards come from each round's live measurement.
 
 ## Outcome and scope

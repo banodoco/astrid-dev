@@ -6,6 +6,22 @@ One section per round, newest last, written by the coordinator under the [live-l
 
 Round 1 records the partial baseline below. The full fixture is required for Rounds 2 and 3. The 18 November sweep (14 edit kinds, 3 saved, 11 refused, on the owner's copied timeline with the old timer) is earlier evidence, not a baseline: [evidence/results.jsonl](evidence/results.jsonl).
 
+**Standing task:** SL-4
+
+## Baseline
+
+See the existing Round 1 partial baseline below and [the earlier sweep evidence](evidence/results.jsonl); the earlier sweep is not the baseline.
+
+## Method
+
+See [SL-4 in Tasks](tasks.md) and the [live-loop workstream](../../agent/roles/manager/live-loop.md#the-round).
+
+## Stop rule
+
+See [SL-4 in Tasks](tasks.md) for the original five-round cap, two full-fixture save rounds, and stop-and-notify conditions. The original results and separately authorized follow-ups remain recorded below.
+
+## Rounds
+
 ## Setup checks on 21 November 2026
 
 No timed baseline yet. On App `7fc14d2f`, Agent `c00721de`, Runtime `e43bfccc`, a nine-track SDK commit advanced the public head. Fresh SDK reopen was refused with `accepted commit inputs changed during verification`, and Runtime logged a WAL move. A one-track control reopened, as did the nine-track control on App `e576c7fe`, Agent `efccee92`, Runtime `162500fe`. One subsequent bounded shot seed advanced a public head while the SDK reported its outcome unknown. Plan 77 now owns the checkpoint repair in Release 15. [Runtime PR #81](https://github.com/banodoco/astrid-runtime/pull/81)

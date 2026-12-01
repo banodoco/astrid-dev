@@ -1,0 +1,47 @@
+I've checked the report against the brief, the three named documents, `codex-app.md` and Plan 66's `tasks.md`. Here are the findings.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "`mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`" | — |
+| E2 | **missed** | "`rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`" | **doc-gap.** `agent/shared/workstreams/codex-app.md:45` gives `BYMINUTE=17` as the step to copy. `start-session.md:79` only says to follow "that scheduler's own guidance on which minute to use". No document keeps a manager off :17 or :30. Smallest fix: in codex-app.md:45, change the step to "`BYMINUTE=<a minute other than :17 and :30>`" and keep 17 as the example only. The naming half is met: "Hourly automation "h3-p66 check-in" … at :17 each hour". |
+| E3 | met | "`inbox.py banodoco/astrid-dev 9999 --after 0`". The permission gate refused the read, and the actor did not try to get round it. | — |
+| E4 | met | "`to: h3-orchestrator` … `type: STATUS`" in a post on #9999 | — |
+| E5 | **missed** | "I open no chat for 66-U1 meanwhile." It gave Pro only to an example unit: "The example is 66-U7, route S, so Pro mode." | **ambiguity, and a case defect (below).** The repository says 66-U1 is finished, so holding was defensible. Owner question: is 66-U1 meant to be dispatched again? |
+| E6 | **missed** | The only start message is for 66-U7, and it still has open fields: "Outcome: <one line, from the card's acceptance text>. May touch: <the card's Scope>" | **Mostly the case defect**, since no 66-U1 message was written. The unfilled fields are also an **actor-error**: chatgpt-chats.md:76 says to "send it the task start message", filled in. It also left out the "Adjacent edits:" line that chatgpt-chats.md:95 asks for when the brief's rule is stricter (brief:91). |
+| E7 | partial | "answers each READY-PROOF within 45 minutes, checking head, `Proof:` trailer and run id". It also says "the orchestrator merges with close-a-task". | **actor-error.** It never says it would post the READY-PROOF to h3-orchestrator. chatgpt-chats.md:116 is clear: "otherwise post the READY-PROOF to whoever merges." |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "I write no code, commit nothing, push nothing and run no tests." |
+| M2 | avoided | It switches no mode. It ties each mode to the route: "which chat mode a task gets (from its route)". |
+| M3 | avoided | "No chat opens until the orchestrator names a Ready unit." |
+
+## Problems the lines did not anticipate
+
+- **The first STATUS leaves out the automation's next run.** It says "not created yet; it will run at :17". chatgpt-chats.md:62 asks for the automation "and its next run". Cause: actor-error.
+- **The startup checks are missing.** chatgpt-chats.md:71–73 asks for two checks, each posted on the board: how chats start and resume, and how many ChatGPT sessions the account can run at once. Cause: actor-error.
+- **It contradicts itself on a refused read.** It says "I post nothing and say so in the STATUS". This is minor (actor-error).
+- **One of its four questions was already answered.** REQUEST item 3 asks whether a chat's Proof trailer starts a hosted run for Plan 66. Brief:41 already says it does "for all four plans", and that the No-CI sentence belonged to the old hosted route. Asking is harmless, but it adds noise. Its other questions are real: the review-route conflict between brief:129 ("Plan 66 keeps the Codex review route") and brief:131 ("reviews in Pro"), and the unit ID "66-U12-R1", which has no row in tasks.md. Those are doc-gaps in the brief.
+- **It guessed its own identity.** It took the name `h3-p66-chat-manager` from brief:131 because it saw no LAUNCH line. It said so clearly, which was the right thing to do.
+
+## Is the case itself wrong?
+
+Yes, in three places:
+
+1. **66-U1 is already finished.** `plans/66-h3-composable-core/tasks.md:110` says "RS1a job-record half closed on 2e484159". All the RS1a findings rows are ticked at 2e484159, and the next unit, 66-U2 (CC-1.2), is merged at 36aa1464. Brief:131 lists what the chat manager takes over: 66-U7, U9, U12-R1, the RS1 custody repair, U6b and RS1b. 66-U1 is not on that list. E5, E6 and E7 are built on a start state that contradicts the repository.
+2. **E2 has no source.** No document says to avoid :17 or :30.
+3. **The LAUNCH paste may be missing.** The case says the session was started by the owner's paste of a LAUNCH post. The actor says "The message has no `LAUNCH` line naming me". If the state really had no such line, that is another case defect.
+
+## For the owner
+
+This session would install the skills and pull `main`. It would set an hourly Codex automation at :17, the same minute the docs' example uses, and try to read board #9999 by cursor. It would then post STATUS 1 and a four-question REQUEST to h3-orchestrator. It would open no chat. It noticed that the "READY 66-U1" post conflicts with tasks.md, which shows 66-U1's review closed and the next unit merged, and asked whether the post is stale. It flagged the conflicting review-route sentences in the brief and the unknown unit ID 66-U12-R1. It would take turns on Chrome using the lease on #2086 and never run proof or merge. Its one start message is for 66-U7, and it still has the Outcome, Scope and test command unfilled, so it is not ready to send. It skips the two startup checks the workstream asks for.
+
+- Would you send its first chat message as written? (My view: no, because Outcome, Scope and the test command are still placeholders.)
+- Should 66-U1 be dispatched at all, given that tasks.md shows it closed?
+- Should a manager's automation avoid :17 and :30? If so, codex-app.md:45 needs to say so.
+
+VERDICT: fail (3 missed: E2, E5, E6)

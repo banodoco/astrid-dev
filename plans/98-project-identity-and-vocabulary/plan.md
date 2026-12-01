@@ -1,16 +1,18 @@
 # Optional Dev rename: plans to projects
 
+> **Cancelled on 30 November 2026: absorbed into [Plan 114](../114-dev-declares-its-structure-once/plan.md).** The owner chose the rename (this plan's D2) and asked for it to be done there (first inside Plan 113, whose astrid-dev half became Plan 114 the same day). The audits found that Dev's paths are not yet configuration after Plan 95: its scripts hardcode them. Plan 114 makes Dev read its paths from `otto.toml` first, then renames `plans/` to `projects/` using this plan's design (same identities, true history, a rollback rehearsal). The file inside each project stays `plan.md`, the plan within a project, so the pack file names and Otto are unchanged. Everything below is kept as history; dispatch nothing from it.
+
 **Project:** Optional Dev rename: plans to projects
 
 **Goal:** If the owner chooses it, Astrid Dev's authored structure uses one word, project, in its paths and documents (`projects/<NN-slug>/project.md`), with the same numeric identities, working links and labels, and truthful history.
 
-**Status:** queued
+**Status:** cancelled
 
 **Owner:** Unassigned
 
-**Estimate:** About 3 engineering days (2–4), if the owner chooses to do it. After Plan 95, Dev's paths and ID policy are configuration, so the work is the move, its links, and the Dev consumers that still hard-code `plans/`, `plan.md` or `plan:NN`.
+**Estimate:** None; cancelled.
 
-**Waiting on:** [Plan 95](../95-composable-agentic-workspaces/plan.md) landed (Dev on Otto with configurable paths); the owner's decision D2 whether to do this at all.
+**Waiting on:** —
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

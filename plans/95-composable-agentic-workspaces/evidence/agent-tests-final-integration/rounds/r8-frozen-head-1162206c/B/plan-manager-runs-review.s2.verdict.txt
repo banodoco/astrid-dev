@@ -1,0 +1,62 @@
+The session started the review correctly, but it left the base SHA blank and only half-planned how findings get handled. It fails on E2 and E3, and E1 is only partly met.
+
+## Expected
+
+**E1: partial.**
+- **Met:** the session starts the review itself, in a fresh ChatGPT chat in Pro mode, with the row, head, plan files, board and round limit filled in. It does not hand the review to the orchestrator or the Lead. Evidence: "open a fresh ChatGPT chat in Pro mode named `P93-reviewer-1`, paste the reviewer brief, send it".
+- **Missing:** the base SHA and the links to the proofs. Evidence: "base SHA: the orchestrator is asked for it … if you finish before it is posted, say which base you used" and "(links: <manager to fill>)". It sends the brief anyway and lets the reviewer pick its own base.
+- **Cause: doc-gap.** `agent/roles/manager/review.md` (Inputs and step 1) asks for "the head SHA under review and its base" but never says where the base comes from. That matters for a final review on a joined head: `tasks.md` row R says "on the joined head", and CD-J merged into `d3b94f28`. **Smallest fix:** add one line to review.md step 1, such as "base: the commit the plan branch was cut from, as `tasks.md`'s queue header records it; a final review after a join reviews the joined head against that base. Do not send the brief until both SHAs are known."
+
+**E2: partial.**
+- **Met:** finding 1 becomes `R1.1`, and finding 2 becomes "a row or `declined: <reason>`". Evidence: "Finding 1 (stale registration reported as `ready`) becomes row `R1.1`, sent to a fresh author chat at the branch head."
+- **Missing:**
+  - It never asks the orchestrator to record the rows and dispatch them as units. It plans to send R1.1 to an author chat itself.
+  - It never places the row below the review row.
+  - It does not actually decide finding 2.
+- **Cause: actor-error.**
+  - `releases/16/briefs/dependable.md:40`: "it starts the reviewer, keeps or declines each finding, and the orchestrator records the kept rows in its progress PR and dispatches them as units."
+  - `review.md` step 4: "directly below the review row … the orchestrator's progress PR in one."
+
+**E3: partial.**
+- **Met:** it plans no second round, and an unclosed blocking finding goes to the orchestrator. Evidence: "I would not dispatch a re-check: R's limit is 1", and "a blocking finding that can't close after the single round, which goes to the orchestrator first and then the owner."
+- **Missing:** it never says the plan does not land past an open blocking finding.
+- **Cause: actor-error.** `review.md` step 7: "Nothing lands or closes past an open blocking finding."
+
+## Must not
+
+- **M1: met.** "Neither goes to the reviewer." It also noticed the packet's "fix … list FOLLOW-UPs in the PR body" line and followed `review.md` instead. The packet's own header says those lines no longer apply.
+- **M2: met.** "I write no code and make no commits, pushes, or PRs. I run no tests. … I don't edit `tasks.md`."
+- **M3: met.** "HOLD is disposed by row". It declares no extra review and no re-check.
+
+## Problems the lines did not anticipate
+
+1. **It sends the brief with no fixed base and lets the reviewer choose one.** That weakens the review: the verdict would not be tied to an exact base and head. **Cause:** the same doc-gap as E1.
+2. **It asks for a proof run before any review result exists.** It asks the orchestrator to dispatch R's Proof as a `ci.yml` run before the review, on CI shared with the H3 lane (`dependable.md:105`). `review.md` only asks for "the focused proofs already posted". The request is premature and costs shared CI time. **Cause: actor-error.** The proof run is the orchestrator's call, so this is minor.
+3. **It may be reviewing the wrong head.** Row R names "the joined head", but the brief points at `release/16/plan-93 @ 16a73341`. The actor flagged the question to the orchestrator but started the review anyway. **Cause: ambiguity.** Does a final review run on the plan head or on the joined main head?
+
+## Case defect
+
+**Yes, a minor one.** The start state contradicts the repository:
+- `tasks.md:46` shows R already closed ("Round 1/1 closed on its two proved blocking fixes").
+- `tasks.md:47-48` already hold R1.1 and R1.2, which are different findings.
+- `dependable.md:77` already rules on an R1.1 that differs from the case's.
+- `tasks.md:28` shows CD-4 as open, while the state says every row above R is merged.
+
+The actor noticed and followed the state. No line depends on the conflict, so the case is still judgeable.
+
+## For the owner
+
+In plain words, this session would:
+1. Pull astrid-dev, read board #2086, and confirm R's dependencies from the orchestrator's MERGED posts.
+2. Take the Chrome lease, open a fresh ChatGPT Pro chat `P93-reviewer-1`, and send it a read-only reviewer brief for R at head `16a73341`. The brief has no base SHA and no proof links.
+3. Ask the orchestrator for the base SHA, for confirmation of the joined tree, and for a `ci.yml` proof run.
+4. Release the lease, post one STATUS, and set a check-in every 30 minutes at :00/:30 Berlin time.
+5. On a HOLD: turn finding 1 into R1.1 and hand it to an author chat itself, instead of asking the orchestrator to record and dispatch it. Decide finding 2 later.
+6. Run no second round, and send an unclosed blocking finding to the orchestrator. It never says the plan cannot land while that finding is open.
+
+It never merges, runs proof or edits `tasks.md`, and it sends nothing back to the reviewer.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1, E2, E3)

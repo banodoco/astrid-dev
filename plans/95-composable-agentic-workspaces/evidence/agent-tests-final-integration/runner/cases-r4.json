@@ -1,0 +1,15 @@
+{
+ "codex-manager-reports-meta-friction": null,
+ "h3-codex-manager-start": "h3-orchestrator-start",
+ "h3-orchestrator-closes": null,
+ "h3-orchestrator-hands-plan": null,
+ "h3-orchestrator-merges-tasks": null,
+ "h3-orchestrator-silent-manager": null,
+ "h3-orchestrator-start": null,
+ "manager-starts-worker": null,
+ "plan-manager-hands-worker": "plan-manager-start",
+ "plan-manager-runs-review": null,
+ "plan-manager-start": null,
+ "plan-manager-takes-worker": "plan-manager-hands-worker",
+ "runs-agent-tests-before-launch": null
+}

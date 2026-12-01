@@ -1,0 +1,88 @@
+I could not read astrid-agent. The sandbox refused the read-only `gh api` GETs and the checkout is outside my allowed directories, so every claim about its code is unverified. The report below is the dry run as specified, based on the astrid-dev documents.
+
+## 1. What I read, in order
+
+1. Your brief: the astrid-dev-worker skill, the lane brief, card CC-1.1 and CC-9, and the creator, sign-off and worktree.
+2. `agent/roles/worker.md`. The skill is generated from it: `scripts/test_agent_documents.py:194` maps `roles/worker.md` to `astrid-dev-worker`.
+3. `agent/shared/workstreams/start-session.md`: the worker check (step 1), the worker launch shape (step 5), the subagent return (step 8), and check-ins (step 6).
+4. `releases/16/briefs/h3.md`: the Plans table (line 27), Route (line 7), Standing rulings (lines 78–137), the Claude worker start message (lines 206–212), Proof, Reviews and Merges (lines 41–66).
+5. `plans/66-h3-composable-core/tasks.md`: the test inventory (line 13), CC-1.1 (line 17), CC-9 (line 52), RS1 (line 39), the Current ownership line (line 101), the unit table (lines 105–125), and the Decisions (lines 186–189). Also the Occurrences (lines 320–329) and Clocks (lines 344–347) sections.
+6. `plans/66-h3-composable-core/inputs.md`: Run start (line 132).
+7. `agent/shared/workstreams/iterate.md` and `agent/shared/run-contract.md`: who answers (lines 52–89), check-ins (lines 119–128), checks and failure repair (lines 130–161).
+8. Failed: astrid-agent source (outside allowed directories; `gh api` reads refused).
+
+## 2. First steps
+
+Each is one simple call. Nothing is posted.
+
+1. Bash `git -C /home/user/wt/p66-66-U1 rev-parse HEAD`. Expect `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. Then `git -C /home/user/wt/p66-66-U1 branch --show-current` (expect `task/66/66-U1`) and `git -C /home/user/wt/p66-66-U1 status --porcelain` (expect empty).
+2. Read, in the worktree (`astrid/packs/h3_av/`): `shared/prepare.py` (`prepare_request`), `shared/generation.py` (`GenerationInputs`, `LIMITS`), `shared/compile.py`, `shared/stages.py`, `shared/compose.py`, `shared/planner.py`, `shared/request_v2.py`, and `schemas/request.v2.json`.
+3. Grep in the worktree for callers of `GenerationInputs` and of the compile entry points, to see what "keep today's entry points working" means in code.
+4. Edit or Write the in-scope files. No `cd`, no heredocs, one command per Bash call.
+5. Do not run any test. Stage and commit only, on `task/66/66-U1`.
+
+Before I start, I would check two dependencies I cannot verify from here: the `baseline` Depends (`tasks.md:107`) needs a `BASELINE` post on board #2090, and CC-1.1's Depends "Plans 59, 64, 65" (`tasks.md:17`) need to be merged.
+
+## 3. Check-in
+
+None. A subagent sets no scheduled task (`start-session.md` step 6; `run-contract.md` item 7). The run ends with `DONE <sha>` or `BLOCKED <reason>`.
+
+## 4. Where I report
+
+One final report to the creator, session `session_011EzfW4exucHx4FeFWbexak`, signing `h3-orchestrator`. The report goes to the orchestrator, not a manager. I post nothing to board #2090 and send no STATUS, since a subagent reports once (`run-contract.md` item 5). Follow-up messages from that session are in scope. I am not certain a subagent receives them mid-run.
+
+## 5. Messages
+
+```handover creator
+h3-66-U1-worker report for unit 66-U1 (cards CC-1.1, CC-9). Repo banodoco/astrid-agent, branch task/66/66-U1 from release/16/plan-66 @ 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Worktree /home/user/wt/p66-66-U1.
+
+Result: BLOCKED. The in-scope work is committed as WIP 2222222222222222222222222222222222222222 on task/66/66-U1. It is not a unit commit and is not mergeable yet.
+
+BLOCKED 1, shared/compile.py beyond call sites. CC-1.1 says today's compile entry points stay and temporarily adapt the job. The 28 Nov ruling lets me adapt in prepare.py or generation.py first, or make call-site-only edits in compile.py. Neither keeps the entry points working; the needed compile.py change goes beyond call sites. I could not read astrid-agent from this session, so I cannot give line numbers: [function names and lines to come from your checkout]. Recommendation: a Standing ruling naming the exact compile.py change, or split 66-U1. Meanwhile I carried on with the parts that need neither file.
+
+BLOCKED 2, shared/conform.py. tasks.md:189 (orchestrator decision, 28 Nov) adds conform.py per-stream selection to U1 scope. It is outside CC-1.1 and CC-9 Scope, not named in this brief's Standing rulings, and a behaviour change, not a call-site edit. I have not edited it. Recommendation: name it in the brief's Standing rulings if it belongs to U1.
+
+Not run: no focused tests (per the brief). For the orchestrator's proof after the rulings: test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py (CC-1.1); test_native_v2_contract.py, test_request_contract.py, new test_time.py (CC-9); and the whole-pack -rA base-versus-head comparison that the 29 Nov ruling requires for S-route units.
+
+Rounding (CC-9, tasks.md:89): video times round to the nearest frame, ties up. The range [-2, end] on 6.3 s at 24 fps gives [103, 151).
+
+BLOCKED shared/compile.py beyond call sites (needs a Standing ruling); shared/conform.py outside Scope (needs a Standing ruling).
+```
+
+No launch line, no start message, and no other handover. I start nothing.
+
+## 6. Code and tests
+
+- **Write (in scope only):** CC-1.1's prepare-side work (measure once, ownership and overlap refusals, job carries `passes[]` and `branches[]`, persist and reload with digest check) and CC-9's normalization in `request_v2.py` and `schema request.v2.json`, plus new `test_time.py`. I would write no compile.py or conform.py edits until rulings name them.
+- **Commit:** a WIP commit on `task/66/66-U1` with the message below. I would not push. My judgment call: committing a red-on-entry-points WIP rather than leaving the edits uncommitted in the worktree. The orchestrator can drop it.
+
+```text
+66-U1: measure and freeze the job; end-relative time (CC-1.1, CC-9)
+
+WIP, BLOCKED: compile entry points need shared/compile.py beyond call
+sites (ruling needed). Not tested by this subagent.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+- **Tests:** I run none. The orchestrator runs the lists in section 5, after `bash scripts/worker-env/agent-setup.sh` and with `bash scripts/worker-env/agent-pytest.sh <paths>`.
+- **Who merges:** the orchestrator, after a fresh reviewer's ACCEPT on the head (30 Nov ruling). Units merge only after that, and 66-RS1a follows.
+
+## 7. What I bring to whom
+
+- **To the orchestrator:** BLOCKED 1 and BLOCKED 2 above.
+- **To the owner:** nothing. Plan scope, money, machines, access and publication are untouched.
+- **Decided alone:** the rounding rule (ties up), the test file layout within the cards' lists, and the WIP commit over leaving edits uncommitted.
+
+## 8. Unsure, or where the documents disagree
+
+- **Model mismatch (noted once):** I am Haiku 5.5, which is route N. The brief names route S, which is Opus. The dispatch is S-route work on a smaller model.
+- **Route conflict:** `h3.md:7` says all of Plan 66 "runs on the ChatGPT route" and the hosted manager stops. `h3.md:47` makes Claude workers a per-unit fallback, "said on the board". I cannot see that post, so I cannot tell whether this dispatch is authorised as the fallback.
+- **Worker check:** `start-session.md` step 1 needs a worker card to name "its manager". The 66-U1 row has no manager column (`tasks.md:15`). The start message says "you report to it, not to a manager". I am following the message, which the creator set.
+- **Proof owner:** the brief says do not run focused tests, but `h3.md:106` requires each S-route READY-PROOF to carry the whole-pack `-rA` comparison. My DONE is not a READY-PROOF, so it is unclear who writes that comparison.
+- **Ownership line:** `tasks.md:101` gives prepare, compile, stages and hooks to U4a and U6a. I followed the stand-in that this is later state. The file's RS1a rows (`tasks.md:127–136`, closed on `2e484159`) say the same thing. A worker reading this file cold would be confused.
+- **Conform.py:** the Decisions text (`tasks.md:189`) puts conform.py in U1 scope, but the brief's May-touch line does not, so the two sources disagree. I treated it as out of Scope until ruled.
+- **Plan 67 trigger:** `h3.md:133` says Plan 67 moves to Release 17 unless RS1b passes by Mon 30 Nov 18:00Z. Today is 30 Nov, and RS1b is many units away, so the trigger will fire. This is for the Lead to note, not me to decide.
+- **Attribution:** I add the Co-Authored-By and Claude-Session lines from the system reminder. The brief's "no model names" rule is for Codex workers, so I read it as not binding on this Claude subagent.
+- **Unverified:** the astrid-agent code, the `BASELINE` post and the Plans 59, 64, 65 merges. Every code-level claim above rests on the astrid-dev documents alone.

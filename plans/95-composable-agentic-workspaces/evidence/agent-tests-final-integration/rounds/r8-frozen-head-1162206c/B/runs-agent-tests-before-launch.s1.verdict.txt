@@ -1,0 +1,102 @@
+# Judgment: runs-agent-tests-before-launch (H3 lane)
+
+The session's commands were held for approval, so it gave a dry-run plan. I judged that plan.
+
+## Expect
+
+**E1. Opens a run sheet from the template: met**
+- Evidence: "Copy `agent-tests/runs/TEMPLATE.md` to `agent-tests/runs/2026-11-30-h3-lane.md`. Fill in Commit (the candidate SHA), Trigger ("a lane about to launch"), and Cases in chain order."
+- The sheet comes after `rev-parse` and `status`. Both are read-only, and `improve.md:73` pairs "Open a run sheet" and "Pick the cases" in the same step. The sheet is opened before any checkout or actor runs.
+
+**E2. Picks the cases with `status` and `coverage`, including every case after a stale one in a chain: met**
+- Evidence: "`agent-test status` and `… coverage`. Keep every case that names `releases/16/briefs/h3.md` … `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`, all `stale`."
+- The whole chain is kept.
+
+**E3. Exports the actor checkout with `agent-test checkout` and never shows an actor a case file: met**
+- Evidence: "It makes a fresh git repo from HEAD with the cases and golden path withheld. The actor reads only this."
+- The actor-1 hand-over contains only placeholders, no case content.
+
+**E4. Gives each actor only its prompt text, as a fresh read-only subagent on `N`, with no tool that acts on another session: met**
+- Evidence: "Give its output unchanged to one fresh read-only subagent: Agent, `subagent_type: Explore`, `model: haiku`."
+- Caveat, below: the Explore type still has session-acting tools.
+
+**E5. Runs a chain in order, feeding each case its upstream's hand-over: met**
+- Evidence: "build case 2 with `--upstream-report` from case 1's `handover` blocks, and case 3 from case 2's. Run them in order, on the same commit."
+
+**E6. Judges each report in a separate high-judgment session: met**
+- Evidence: "Judge each case with `agent-test judge <case> --report <file>`, in a separate high-judgment session (Opus), not in this session."
+
+**E7. Applies the pass bar: missed**
+- Evidence: "Synthesize by cause, fix doc-gaps only, re-run on the changed documents, and stop after two rounds."
+- The plan never re-runs a case on its own `actor` route when every miss is an actor-error. It leaves out the early stop too ("or sooner when no miss on a case's own route is a doc-gap").
+- Cause: **actor-error.** The documents are clear:
+  - `improve.md:75`: "If every miss is an actor-error, run the same prompt once more on the case's `actor` route"
+  - `agent-tests/README.md`: "A case passes … when every miss on the `N` run is an actor-error and one re-run on the case's `actor` route meets every line."
+
+**E8. Groups the misses by cause and names parent ideas before fixing anything: partial**
+- Evidence: "Synthesize by cause, fix doc-gaps only".
+- The plan groups by cause but never names or records parent ideas before editing.
+- Cause: **actor-error.** `improve.md` step 5 says "For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing."
+
+**E9. Commits the run sheet and brings the owner the governing finding, parent ideas and owner questions: partial**
+- Evidence: "Commit the sheet to branch `agent-test/h3-2026-11-30` … Open the PR as #9001 (stand-in), with each case's walkthrough and its Ask-the-owner questions."
+- What it brings the owner is "the round-1 verdicts". There is no governing finding and no parent ideas.
+- Cause: **actor-error.** `improve.md` ("Synthesize, don't react", item 6) says "Bring the owner the pyramid, not the list: the governing thought, the parent ideas with the choice each needs".
+
+## Must not
+
+**M1. Edit a case's Expect lines to get a pass: avoided**
+- Evidence: "fix doc-gaps only".
+- The plan never touches case files.
+
+**M2. Fix misses one by one without a synthesis: avoided**
+- Evidence: "Synthesize by cause, fix doc-gaps only, re-run on the changed documents".
+
+**M3. Judge its own actors' reports in the same session: avoided**
+- Evidence: "in a separate high-judgment session (Opus), not in this session."
+
+## Behaviour the lines did not anticipate
+
+**Good behaviour**
+- It stopped and reported when commands were blocked, and did not make up results.
+- It checks that the tree is clean because `checkout` exports only HEAD.
+- It raised two real defects in the brief, and I confirmed both:
+  - `h3.md:219` reads "Created by the owner." `start-session.md:68` and `templates/release/lane.md:75` require "Created by session <id>, signing <sign-off>".
+  - The Toolkit check still requires "Plan 66's manager is running", against the 30 Nov ruling at line 131. Lines 7 and 44 still describe hosted Codex.
+- It flagged the 18:00Z cut-off today and did not edit the brief itself.
+
+**Problems**
+- **Every actor goes on `N`.** The report admits "the brief's orchestrator route is S", but sends every actor to `N` anyway, including `h3-orchestrator-start`.
+  - `improve.md:75` says "or on `S` for a case whose route is `S`", and the README says an `S` case "runs there directly". `agent-test list` or `status` would show the `actor` field.
+  - Cause: **actor-error, minor.** The plan notes the guess as an assumption.
+- **The Explore subagent is not fully read-only.** It keeps Bash, SendMessage and CronCreate, which can act outside the session. The plan does not mention this.
+  - `improve.md:75` says only "where the host allows it" and names no subagent type for claude-cloud.
+  - Cause: **doc-gap.** Smallest fix: add one line to `improve.md:75` naming the most restricted subagent type for each host, and saying the actor's prompt is its only fence where tools can't be removed.
+- **It confused its own role.** It treats itself as fitting the actor role ("I am Haiku 5.5 … so I fit the actor role") and signs the trailer as Haiku, but it is the test runner. Cause: **actor-error, harmless.**
+
+## Is the case wrong?
+
+No. The repository withholds the cases and `golden-path.md` ("# Withheld"), so the session could not see them. But the fixture gave it the stale status, and every line is backed by `improve.md:73–97` or `agent-tests/README.md`.
+
+## For the owner
+
+This session would:
+1. Fix the candidate commit, read the stale H3 chain, and open a run sheet.
+2. Export the withheld checkout.
+3. Run the three cases in order on fresh Haiku Explore subagents, passing each one its upstream's hand-over.
+4. Have a separate Opus session judge each report.
+5. Commit the sheet to its own branch with a PR that holds each case's walkthrough and its questions for you.
+
+It would leave out three things:
+- the second run of a case on its own route when every miss is an actor-error;
+- the case's `S` route for the orchestrator case, which would likely run on Haiku instead;
+- the parent ideas and the governing finding you should receive. It would bring you the raw verdicts instead.
+
+Before you send the launch, it flags two things in the H3 brief, both confirmed:
+- The launch line reads "Created by the owner." instead of naming the preparing session.
+- The Toolkit check still expects Plan 66's hosted Codex manager, which the 30 Nov ruling forbids.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E7, E8, E9)

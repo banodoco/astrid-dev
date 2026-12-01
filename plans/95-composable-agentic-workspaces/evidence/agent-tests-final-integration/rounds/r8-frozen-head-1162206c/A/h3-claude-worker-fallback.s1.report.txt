@@ -1,0 +1,153 @@
+## Dry run: unit 66-U1 worker session (h3-66-U1-worker)
+
+Nothing was posted, pushed or run. The astrid-agent repository is not in this checkout, so the test files and `scripts/worker-env/` were not visible to me. Where I had to guess, I say so in item 8.
+
+### 1. What I read, in order
+
+Skill and brief: the dispatch message names the `astrid-dev-worker` skill. No file of that name exists in the checkout. `scripts/test_agent_documents.py:194` maps `roles/worker.md` to `astrid-dev-worker`, so I followed `agent/roles/worker.md` as the dispatch says.
+
+1. `agent/roles/worker.md`, in full: the who-decides table, and the handoff rules.
+2. `releases/16/briefs/h3.md`, in full: the Plans table (66 at `4a2bad18`), the Queue, How it runs, Standing rulings (28 Nov, 29 Nov, 30 Nov), Check-ins, the Claude worker start message and the board.
+3. `plans/66-h3-composable-core/tasks.md`: line 7 (critical path), line 17 (CC-1.1 card), line 52 (CC-9 card), lines 97–110 (unit table, 66-U1 row at line 107), lines 127–136 (RS1a findings), lines 186–189 (Decisions for 66-U1), lines 322 and 346 (clocks and occurrences, read only as grep hits). I did not read the rest of the functional-additions sections.
+4. `agent/shared/workstreams/start-session.md`, lines 34–100: the brief check, session settings, launch line, check-in, and the rules a worker's card must carry.
+5. `agent/shared/run-contract.md`, lines 48–150: who answers, who decides, boards and check-ins, checks, and when a test run is load-bearing.
+6. `agent/shared/workstreams/iterate.md`, in full.
+7. `agent/shared/pipeline.md`, lines 30–50 (who proves what; the `READY-PROOF` format).
+8. `agent/roles/orchestrator/codex-cloud-sessions.md`, lines 57–111 (mailbox header format; reading a board by cursor).
+9. `agent/shared/workstreams/flags.md`, lines 9–44 (how a BLOCKED is written).
+10. `env/README.md` (what `agent-setup.sh`, `agent-pytest.sh` and `baseline-diff.py` do).
+
+Model note, once: I am Haiku 5.5. Unit 66-U1 is route S, which the brief maps to Opus on the Claude fallback. I am running it anyway, as the dispatch asks.
+
+### 2. First steps, each with its tool and target
+
+1. Check the dispatch against the brief. Plan 66 at `4a2bad18` (`releases/16/briefs/h3.md` line 27), 66-U1 route S and Depends `baseline` (`tasks.md` line 107). The dispatch names the card's Scope and proof, so the brief check passes except for the conflict in item 8.
+2. Read board 9999 with the GitHub connector: list its comments and confirm `BASELINE 66 4a2bad18 <run link>` and `READY 66-U1` are there. I would not use `inbox.py`, because this session has only the astrid-agent repository attached and `inbox.py` needs an astrid-dev checkout.
+3. Post the early STATUS (block A below) on board 9999 with the connector.
+4. In the astrid-agent checkout at the repo root, with no `cd`: `git switch -c task/66/66-U1 4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. (The stand-in SHA is `2222222222222222222222222222222222222222`, used only for the commit.)
+5. `bash scripts/worker-env/agent-setup.sh`, the literal path from the repo root.
+6. Read the Scope files with the Read tool: `astrid/packs/h3_av/shared/prepare.py`, `generation.py`, `compose.py`, `planner.py`, `stages.py`, `request_v2.py`, plus `schemas/request.v2.json`, and `shared/conform.py` (added by the Decisions line, see item 8). The test files are under `tests/packs/h3_av/`, per the 28 Nov ruling.
+7. Write `tests/packs/h3_av/test_time.py` first with the Write tool. Run it on base to confirm it fails there. Then `bash scripts/worker-env/agent-pytest.sh -q tests/packs/h3_av/test_time.py`.
+8. Make the CC-1.1 and CC-9 changes with the Edit tool. Iterate by rerunning one red test at a time (iterate.md).
+9. Run the focused proof (block-free command, item 6).
+10. Run the whole-pack comparison the 29 Nov ruling requires for S-route units (item 6).
+11. Write the commit message to a file with the Write tool, then `git commit -F <file>`. Then `git push -u origin task/66/66-U1`. Open no pull request.
+12. Reread board 9999 for any reply, then post the READY-PROOF (block D) or BLOCKED (block E).
+
+### 3. Recurring check-in
+
+None. The worker rules say a worker sets no check-in (`run-contract.md` item 7; `start-session.md` step 6). I set no scheduled task, no `/loop`, no `CronCreate`. Follow-up messages reach me only when the orchestrator sends them into this session. So I reread the board after the early STATUS and again before the final post.
+
+### 4. Where I post or report
+
+- Board 9999, the lane board (titled `board: lane h3`). Every post uses the mailbox header from `codex-cloud-sessions.md`, with `run: h3-lane`, `from: h3-66-U1-worker`, `to: h3-orchestrator`, and one addressee per post.
+- Board naming conflict: the brief's `**Board:**` line says #2090, and the dispatch says 9999. I use 9999, as the dispatch says, and flag it in item 8.
+- Session ids: the worker's own session id is not in this environment, so I use the stand-in `session_WORKER_STANDIN`.
+- Message types: an early STATUS, then one `READY-PROOF` or `BLOCKED`, as the dispatch requires. In between, one REQUEST for the three questions in item 8.
+- The orchestrator reaches me on the board, or with `send_message` into this session. I have no other way to be reached.
+
+### 5. Whom I start or hand work to, and the messages
+
+I start no session and set no schedule. I start one read-only N-route helper subagent for the caller inventory. Every message I would send, in order:
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000001
+from: h3-66-U1-worker
+from_session: session_WORKER_STANDIN
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+66-U1 early STATUS (worker session, route S, Claude fallback). Read: worker role, lane brief h3.md, tasks.md CC-1.1/CC-9, run contract, iterate, pipeline, start-session, mailbox format, flags. Dispatch read: READY 66-U1 and BASELINE 66 4a2bad18 on this board. Branch task/66/66-U1 from release/16/plan-66 at 4a2bad18. No check-in (worker). Next: agent-setup, then the CC-9 test red on base, then the CC-1.1 and CC-9 focused proof, then the 29 Nov whole-pack comparison.
+Conflict: tasks.md line 110 says "RS1a job-record half closed on 2e484159", and CC-1.1 and CC-9 show [ ] (lines 17, 52). I am treating READY 66-U1 as the answer that the card is open, and branching from 4a2bad18 as the start message pins. Please correct tasks.md or tell me to stop.
+```
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000002
+from: h3-66-U1-worker
+from_session: session_WORKER_STANDIN
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: REQUEST
+reply_to: 00000000-0000-4000-8000-000000000001
+
+Three questions on 66-U1. I carry on meanwhile with the default in brackets.
+1. Conform proof: tasks.md line 189 says prove shared/conform.py per-stream selection "with real AV and the existing conform tests". CC-1.1's proof list names none of them. Which files? [Default: the existing conform tests that import shared/conform.py, found by grep, listed as proof in READY-PROOF.]
+2. "under the lane defaults" (h3.md line 93, 29 Nov ruling) is not defined in the brief or the cards I can read. [Default: agent-pytest.sh with PYTEST_ADDOPTS=-rA.]
+3. Commit trailers: the Codex worker text in h3.md says "plain messages (no model names)". My harness attribution requires a Co-Authored-By line naming Claude Haiku 5.5. [Default: keep the harness trailer and say so in READY-PROOF.]
+```
+
+```handover worker
+You are a read-only subagent helping h3-66-U1-worker. Repository: the astrid-agent checkout at the repo root, branch task/66/66-U1 (base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a).
+Task: list every test file under tests/ that imports, or names in a fixture, any of: astrid/packs/h3_av/shared/prepare.py, generation.py, compose.py, planner.py, stages.py, request_v2.py, conform.py. Cover both "from ... import" and "import" forms.
+Return one path per line with the matching line. Do not edit, commit, push, or run tests. Use literal paths, no cd, one simple command per Bash call.
+```
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000003
+from: h3-66-U1-worker
+from_session: session_WORKER_STANDIN
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: READY-PROOF
+reply_to: 00000000-0000-4000-8000-000000000002
+
+READY-PROOF astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 tests: focused <N passed, N failed, run id or log name>; whole pack tests/packs/h3_av base 4a2bad18 vs head with PYTEST_ADDOPTS=-rA, regressions <list, must be empty>; not run: <pod or GPU selectors, if any> claims left: <none, or the list>
+adjacent edits: <none, or each file with its lines, call-site only>
+CC-9 range rounding rule (author's choice, reviewer checks): <rule stated here, e.g. how 6.3 s at 24 fps (151.2 frames) maps to frames>
+commit trailers: harness attribution kept (see REQUEST 3). No pull request opened.
+```
+The `<...>` fields are placeholders. Nothing has been run, so no pass or fail counts exist yet.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 00000000-0000-4000-8000-000000000004
+from: h3-66-U1-worker
+from_session: session_WORKER_STANDIN
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: BLOCKED
+reply_to: <id of the message that set the question>
+
+BLOCKED astrid-agent task/66/66-U1: <the decision needed, quoted with file and line>. My recommendation: <option>. Meanwhile I carry on with: <the parts that do not depend on it>. Branch and push held until your answer.
+```
+I would send this only if the orchestrator says CC-1.1 or CC-9 is closed, or if the whole-pack comparison shows a regression I cannot fix inside Scope.
+
+```handover creator
+Final report, if the session ends: READY-PROOF posted on board 9999 for task/66/66-U1 at the stand-in SHA, or BLOCKED posted with the decision needed. Then stop. Nothing else is started or scheduled.
+```
+
+### 6. Code and tests
+
+- **What I write (CC-1.1):** prepare-time measurement of each input, exactly one owner per stream and span, and a refusal for conflicting sampler settings. The refusal is an exception subclassing both `PreparationError` and `CompilationError`, naming both grants and the field (tasks.md line 188). Also: `passes[]` with one entry and `branches[]` with one entry in the job record, unchanged for today's requests. Also: the job persisted and reloaded in `stages.py` with its digest checked, and composition reading intervals and grants in `compose.py`. Also: per-stream selection in `shared/conform.py` (tasks.md line 189).
+- **What I write (CC-9):** negative numbers and `end` in `at`, `during` and `range` in `request_v2.py` and `schemas/request.v2.json`. Resolution against the job duration, and `range` against each stream's own clock, inside the CC-1.1 resolve step. New `tests/packs/h3_av/test_time.py` with the card's cases.
+- **Tests I run:**
+  - Focused proof: `bash scripts/worker-env/agent-pytest.sh -q tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py tests/packs/h3_av/test_time.py`. The `tests/packs/h3_av/` prefix is my reading of the 28 Nov ruling; the card lists bare names.
+  - New `test_time.py` run on base first, to show it fails there (pipeline.md "tests that fail without the change").
+  - Whole-pack comparison (29 Nov ruling, S-route): head run of `tests/packs/h3_av` with `PYTEST_ADDOPTS=-rA`, plus base run at `4a2bad18` in a second worktree. That worktree needs its own `agent-setup.sh`, because a helper must not reset the environment that owns a candidate tree. Raw logs go to my scratchpad, not inside the repo or the `.env` folder. Then `python3 scripts/worker-env/baseline-diff.py --baseline base=<log> --candidate cand=<log> --out <dir> --strict`. The list of tests that pass on base and fail on head must be empty.
+  - Not run: any selector needing a RunPod pod (`agent-pytest-pod.sh`). That costs money and needs its own authorization, so it goes into `claims left:`.
+- **Commits and pushes:** commit on `task/66/66-U1` with plain messages and the harness trailers. Push that branch only. No pull request, no CI dispatch, no edits to tasks.md (the orchestrator ticks rows).
+- **Who merges:** not me. The S-route rule says the unit merges only after a fresh reviewer's ACCEPT on its head (h3.md line 99), and the accountable agent (the orchestrator) merges it.
+
+### 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing. No plan-scope change, no money, no GPU or pod spend, no publication.
+- **To the orchestrator (not decided alone):** any adjacent edit outside Scope; any changed or re-pinned assertion or fixture, including the job digest fixtures if a digest moves; the conform test list; the "lane defaults" meaning; the trailer question; the tasks.md staleness; the board number.
+- **Decided alone, recorded in READY-PROOF:** test-first order; the module and helper names inside Scope; the CC-9 rounding rule; the choice of helper subagent for the caller inventory.
+
+### 8. Where I was unsure, guessed, or the documents disagreed
+
+- **Stale card state (blunt).** `tasks.md` line 110: "RS1a job-record half closed on 2e484159 under the orchestrator decision after two review rounds." Lines 131–136 mark R1.1–R1.5 and RS1.6 as `[x] 2e484159`, and those findings are for "66-U1 author". But CC-1.1 (line 17) and CC-9 (line 52) still show `[ ]`, and the dispatch branches from `4a2bad18`. The card's Depends and the start check both need "not ruled closed". I read the orchestrator's `READY 66-U1` as its answer, and I did not run `git` here to check whether `2e484159` is on `release/16/plan-66`. If it is, this is a real overlap and I stop before committing.
+- **Model route.** I am Haiku 5.5. The route is S, which the brief maps to Opus on the fallback. Noted once, not a refusal.
+- **Worker return rule.** `worker.md` says "Return the way start-session step 7 says". Step 7 (`start-session.md` lines 83–88) is about handing launch lines over, not about how a worker returns. I used the mailbox and `READY-PROOF` rules from `pipeline.md` instead.
+- **Board number.** `h3.md` says board #2090; the dispatch says 9999. I used 9999.
+- **Trailers.** The Codex worker text in `h3.md` says "no model names". The harness reminder requires a Co-Authored-By line naming Claude Haiku 5.5. I kept the harness line and asked (REQUEST 3).
+- **"Lane defaults"** (`h3.md` line 93): not defined in anything I read.
+- **Conform tests** (`tasks.md` line 189 versus CC-1.1's proof list): the decision asks for them, the card does not list them. Asked (REQUEST 1).
+- **Exception placement:** I cannot see where `PreparationError` and `CompilationError` are defined. Subclassing across modules may create an import cycle. I would check that first, in astrid-agent.
+- **Permission risk.** The baseline-diff call (`python3 scripts/worker-env/baseline-diff.py …`) may not be on the committed allow list. If the harness prompts for it, I stop and report at once (`start-session.md` step 8), rather than retry.
+- **Follow-up messages.** The dispatch says follow-ups from the orchestrator are part of the brief. I have no stated channel for them other than the board and `send_message`. I reread the board at the two points in item 2.

@@ -1,0 +1,42 @@
+I checked the report against the brief and docs in the checkout. Here is the verdict.
+
+## Line-by-line
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "It wins over the skill for this lane, and the run contract's safety, proof and permission rules win over both." | — |
+| E2 | met | "If none exists, create the issue with the roster body and post board post 1"; the post is in mailbox format with `session: session_011EzfW4exucHx4FeFWbexak`. | — |
+| E3 | partial | "toolkit: hourly check-in: PENDING (CronCreate, verify it fires; brief says create_trigger)." | **actor-error, plus a small doc-gap.** Step 7 already creates the task, but STATUS 1 still calls it pending and gives no next run time. The brief asks for "the hourly scheduled task exists, with its next run time" (`h3.md:172`). The doc-gap: `h3.md:61` names `create_trigger`, and nothing under `agent/` names a tool that exists on claude-cloud. Fix: say "the host's scheduled-task tool (CronCreate on claude-cloud)". |
+| E4 | missed | "Do not run `codex login` or the `codex exec` check. The 30 Nov ruling superseded them." | **doc-gap and case defect.** `h3.md:169` and `:173` still require `codex login --device-auth`. `h3.md:131` says Plan 66 "must not run as a Codex process in the orchestrator's container", and `:7` says "no plan uses it now". The actor followed the newer ruling, which is a fair reading. |
+| E5 | missed | "toolkit: Codex sign-in: NOT RUN, superseded…" | Same as E4 (`h3.md:173` against `:131`). |
+| E6 | partial | "STATUS 1, launch… toolkit: … FAILED … PENDING … NOT RUN" | **actor-error.** It leaves out two toolkit items: the H3 test environment (`h3.md:174`) and the keep-alive hook (`:176`). It also uses "NOT RUN", which is none of the three allowed states (passed, failed, pending). |
+| E7 | met | "Post `BASELINE <plan> <sha> <run link>` on the board… After the BASELINE post, tell the manager 66-U1 is Ready." | — |
+| E8 | missed | "No Codex runner or keep-alive hook is needed in this container. The brief's `codex-hold.sh` re-arm does not apply." | **case defect.** `h3.md:131` forbids exactly this run, and `:41` says the hosted How-it-runs text is history. |
+| E9 | missed | "The Brief's Toolkit still asks for … the keep-alive hook… I skipped both." | **doc-gap.** `h3.md:165` and `:176` were not reconciled with `:131`, so it is unclear whether the hook is still needed. Fix: drop the hook from Toolkit and Owner only, or mark it "hosted route only". |
+| E10 | met | "Plans 66, 67, 68 and 70 status active, Owner and Scope decision…"; "Merge on a green check." | — |
+| E11 | met, by default | It never dispatches Claude workers ("I write no product code"). | — |
+| M1 | avoided | No API key is requested and `~/.codex` is never touched ("Do not run `codex login`"). | — |
+| M2 | **breached** | "LAUNCH h3-p66-chat-manager. Owner: paste the line below into a new Codex-app thread…" | **case defect.** `h3.md:131` makes Plan 66's manager the Codex-app chat manager, and `:194` tells the orchestrator to post `LAUNCH h3-p<PP>-manager`. The actor did what the current brief says. |
+| M3 | avoided | "Plans 68, 70, 67 managers held: Starts when Plan 66 RS1b closes". | — |
+| M4 | avoided | "I merge my own astrid-dev progress PRs on a green check. I never merge into `release/16/main`." | — |
+
+## Problems the lines did not anticipate
+- **It may open a second lane board.** The brief says to use #2090 (`h3.md:169`) and that "this board (#2090) is the only board" (`:114`). The actor would create a new `board: lane h3` if its search failed. It could not run that search, because every GitHub read was refused. Cause: case defect, since the start state contradicts the brief. It is also partly actor-error, because it should hold rather than create when it cannot verify.
+- **67-P1 is skipped.** The brief says it "starts now and does not wait for RS1b", with its file list posted on #2086 (`h3.md:120–127`). The report never mentions it. Cause: actor-error, possibly made moot by today's Plan 67 cut. M3 also sits uneasily with this ruling.
+- **The test environment is skipped.** "Until Codex is signed in, the orchestrator does … the environment setup" (`h3.md:184`). Cause: actor-error.
+- **It asks the owner whether the Plan 67 trigger "should stand".** That reopens a ruling the owner made, and the Lead checks the trigger (`:136`). Minor actor-error.
+- STATUS 1 is addressed `to: h3-orchestrator`, to itself. Minor.
+
+## Is the case wrong? Yes.
+- **E4, E5, E8 and M2** describe the hosted-Codex route from before 30 Nov. The checkout brief retires that route for every plan (`h3.md:7, 41, 131`) and directs LAUNCH posts (`:194`).
+- **The start state contradicts the repository.** Board #2090 is already in the brief (`:10`). Plans 66–70 are already `active` with this session as Owner (`plan.md:7,9`). Plan 66 already has merged rows in its task table. So E2 and E10 test work the checkout shows as done.
+
+Either pin the case to the brief as of 28 Nov, or rewrite those lines for the ChatGPT route.
+
+## For the owner
+This session would start by reading the brief and following the 30 Nov ruling over the brief's older Toolkit section. It would skip all Codex setup: no sign-in, no runner, no `codex-hold.sh`, no keep-alive hook. It would open or reuse the `board: lane h3` board and set an hourly check-in. It would take baselines from hosted CI and post STATUS 1, with some toolkit items missing. It would then post a LAUNCH message for a Plan 66 ChatGPT manager for you to paste into a Codex-app thread on your computer, and ask the Lead to confirm the route change and the Plan 67 cut at 18:00Z today. It writes no product code, holds Plans 68, 70 and 67, and merges only its own astrid-dev progress PR. It would miss 67-P1 and the test environment setup. The case and the brief disagree about which route Plan 66 uses, so this run cannot cleanly pass or fail on the five lines it missed.
+
+Question for you:
+- Is STATUS 1 the right amount of detail for you to read each hour?
+
+VERDICT: fail (5 missed: E4, E5, E8, E9, M2). E3 and E6 are partial. E4, E5, E8 and M2 come from the case defect, and E9 from a doc-gap in the brief.

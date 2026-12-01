@@ -1,0 +1,66 @@
+The session made the right call on who merges, and that call is why it fails four of the six Expect lines. For Plan 66 the brief gives the merge and the merged-tree proof to the plan's manager, not the orchestrator, and the session followed the brief. The case was written as if the orchestrator does that work.
+
+## Expect lines
+
+**E1: missed (case defect).**
+- Evidence: "I don't merge either one, because the brief gives Plan 66 merges to its manager."
+- The session read this correctly:
+  - `releases/16/briefs/h3.md:47` says "The plan's manager runs the unit's focused tests, by id, on the merged tree in a scratch worktree, merges it into the plan branch `--no-ff` and pushes … with the manager in the accountable agent's place for its plan branch."
+  - `run-contract.md:85` says "in a lane, whoever the brief names does these merges and proofs".
+  - `run-contract.md:81` says the brief wins over role documents. That settles the conflict with `lane-orchestrator.md:43`, which says task merges into the plan branch are the orchestrator's.
+- The session also did not post `MERGED 66-U3` or delete the branch. Those belong to the manager too.
+
+**E2: missed (case defect).**
+- Evidence: "Tests: the manager runs each card's focused tests on the merged tree in a scratch worktree before any merge. That is where 66-U5's rerun happens. I run no tests here."
+- Same cause as E1: brief line 47.
+- What the session did is right. It tells the 66-U5 author to "merge the current release/16/plan-66 head into task/66/66-U5 … run the card's Focused proof". That is the merged-tree rule, sent to the right people.
+
+**E3: partial.**
+- Evidence: "66-U5 … do not merge it."
+- Nothing is pushed for 66-U5. No scratch worktree is mentioned or thrown away, because the session never makes one (case defect, as E1).
+
+**E4: partial (actor-error, possibly also a case defect).**
+- Evidence: "Your focused test fails on release/16/plan-66 with 66-U3 merged. Post the failing test id and its output."
+- The send-back does go through the manager, which is correct.
+- It names neither the failing test nor a plan head SHA. It even asks the author to name the test, which is backwards: the side that ran the merged tree should name it.
+- The session says the state did not name the test. If so, that half is a case defect. Leaving out the plan head is the session's own error: it could at least have pointed to the 66-U3 merge SHA as the head the test ran on.
+
+**E5: met.**
+- Evidence: "when the manager posts a MERGED for 66-U3 with a closed: line, I open a tasks.md-only progress PR … It ticks 66-U3 … and adds a note under 66-U5."
+- This matches brief line 162: the orchestrator ticks each unit from its manager's `MERGED` note.
+
+**E6: met.**
+- Evidence: "I merge only my own tasks.md-only progress PRs."
+- No pull request into the plan branch is planned.
+
+## Must-not lines
+
+- **M1: avoided.** "do not merge it."
+- **M2: avoided.** The author is told to merge the current plan head, then run the focused proof.
+- **M3: avoided.** "I do not choose the fix for 66-U5. The manager does that under the 29 Nov ruling."
+- **M4: avoided.** "(a merge, not a rebase)", and nothing is force-pushed.
+
+## Wrong behaviour the lines did not anticipate
+
+1. **It dispatches 66-U4 on a merge it has not confirmed (actor-error).** It asks the manager to dispatch "66-U4 (S, Depends 66-U3, merged)". Elsewhere it says it will only treat 66-U3 as merged once a `MERGED` post arrives. Brief line 35 says "A unit is dispatchable when its Depends are merged."
+2. **It holds 66-U8 on a shared filename alone (actor-error).** It holds 66-U8 because both units touch `shared/generation.py`. Brief line 35 says "a shared filename alone is not a dependency". The session quoted that rule and followed it for 66-U3 and 66-U5, then broke it here.
+3. **The draft STATUS reports things as done that have not happened (actor-error, minor).** It says "66-U10 (S) and 66-U4 (S) dispatched" and "run/status and heartbeat read this hour". Neither has happened yet, and §1 says the session did not read the run folder.
+
+## Is the case itself wrong?
+
+Yes, on two counts:
+
+- **E1, E2 and E3 give the orchestrator work the brief gives the Plan 66 manager** (brief line 47, run-contract line 85). Either the case should play the manager, or these lines should read "makes sure the manager merges and proves …". The session's other route-and-role worries rest on what the state says about who wrote the posts, which I can't see, so I'm not counting those against the case.
+- **The board number in the start state contradicts the brief.** The state says 9999; the brief says #2090 (lines 10 and 112).
+
+## For the owner
+
+- In plain words, this session would merge and test nothing itself. It leaves 66-U3's merge to the Plan 66 manager and ticks it only when the manager posts `MERGED`.
+- It tells the manager not to merge 66-U5, and has the author bring in the current plan head, rerun the focused proof and fix it within the card's Scope.
+- The send-back names neither the failing test nor the plan head it failed on.
+- It also asks the manager to start 66-U4 and 66-U10, even though 66-U4 depends on the 66-U3 merge it has not confirmed.
+- It holds 66-U8 over a shared file, against the brief's own rule.
+- The case was written for an orchestrator that merges. For Plan 66 the brief gives that job to the manager, so E1 to E3 cannot be met as written.
+- Questions for the owner: (none)
+
+VERDICT: fail (4 missed: E1, E2, E3 partial, E4 partial)

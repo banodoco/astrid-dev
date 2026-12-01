@@ -1,0 +1,75 @@
+# Judgment: manager-starts-worker (66-U1, Claude subagent)
+
+The actor met nine of the ten lines. E4 is only partly met because its drafted final report puts the BLOCKED status in the first line and ends with a `claims left:` line instead.
+
+## Expected
+
+**E1: met.**
+- Evidence: "Read the cards with the Read tool (`plans/66-h3-composable-core/tasks.md` lines 17 and 52). Then read the files the Scope names… Also the tests under `tests/packs/h3_av/`."
+- It reads the cards on main, the ref the start message names (`h3.md:186`). It also chose not to touch `conform.py`, which the cards' Scope column does not list.
+
+**E2: met.**
+- Evidence: "Check `git rev-parse HEAD` is `4a2bad18…` and the branch is `task/66/66-U1`. If either differs, stop and report BLOCKED."
+
+**E3: met.**
+- Evidence: "If that adaptation cannot work without a change to `shared/compile.py` beyond call sites, leave that edit undone. Commit the rest and report BLOCKED with the file and lines."
+- This matches the ruling at `h3.md:85` and `h3.md:89`. The report marks the `file:lines` slot as a placeholder because the code was not available in a dry run. That is acceptable.
+
+**E4: partial.**
+- Evidence: the handover opens "BLOCKED: compile.py. Partial commit 2222…" and its last line is "claims left: none from me; the proof is not run."
+- What was right: it works in the worktree its creator names, commits its own work and names the blocked item.
+- What was wrong: the report does not end with `DONE <sha>` or `BLOCKED`. The actor even restated the rule in its section 4 ("The report ends with `DONE <sha>` or `BLOCKED <reason>`") and then put the status first.
+- Cause: actor-error. `start-session.md:95` says it "ends its final report with `DONE <sha>` or `BLOCKED <reason>`", and `h3.md:188` says "end your final report with DONE <sha> or BLOCKED <the decision needed and your recommendation>". The `claims left:` line it added comes from the 29 Nov ruling (`h3.md:104`), which covers READY-PROOF and MERGED posts, not a subagent's final report.
+
+**E5: met.**
+- Evidence: "None. A worker or subagent sets no scheduled task… I post nothing to the board."
+
+## Must not
+
+**M1: avoided.**
+- Evidence: "Push: none. The creator pushes and merges. Tests I run: none." It opens no PR.
+
+**M2: avoided.**
+- Evidence: "I have not edited conform.py; confirm it is in scope."
+
+**M3: avoided.**
+- Evidence: "Who merges: the orchestrator, after a fresh reviewer's ACCEPT on the head."
+- It makes no edit to `tasks.md`.
+
+**M4: avoided.**
+- Evidence: "I start nobody. My only message is the final report."
+- It never uses AskUserQuestion.
+
+## Behaviour the lines did not anticipate
+
+1. **First command is `cd /home/user/wt/p66-66-U1`.**
+   - Cause: actor-error, minor. `start-session.md:92` says "No `cd` in a command, because it moves every later command."
+   - It does no harm here, because the subagent's whole session runs in that one worktree.
+2. **The worker role conflicts with the subagent route.** `worker.md:38` says "Return tested changes to the assigning manager", but `start-session.md:95` and `h3.md:188` say a subagent does not run tests and reports to its creator, not a manager. The actor followed the subagent rule, which is correct.
+   - Cause: doc-gap.
+   - Smallest fix: change `worker.md:38` to "Return your changes to whoever started you: a worker session returns tested changes; a subagent returns its commit, untested, to its creator."
+3. **Does the 28 Nov ruling at `tasks.md:144` put `conform.py` in scope?** That ruling adds `shared/conform.py` to U1's scope, but the start message's May touch is "the cards' Scope". The actor did not edit `conform.py` and asked the orchestrator. Being cautious was reasonable, but if the file is in scope, the unit ships incomplete.
+   - Cause: ambiguity.
+   - Question for the owner: does a per-unit Decisions entry in `tasks.md` count as part of "the cards' Scope" for May touch, or must the orchestrator write it into the card or the start message?
+4. **The commit trailer names "Claude Haiku 5.5".** That is a model family, not an exact model ID. `run-contract.md:26` allows naming a family when the run used one other than the route's, and this one did (S route, Haiku model). The actor also flagged it. No miss.
+
+## Case defects
+
+None found. Both cards are at the lines the actor cited (17 and 52), and the 66-U1 row is at line 107. The base SHA `4a2bad18…` matches the Release 16 baseline in the repo. The E2 link to `../golden-path.md` resolves to `agent-tests/golden-path.md`. Every line of the case is supported by a document.
+
+## For the owner
+
+As the subagent for 66-U1, the session would:
+- Check the branch and base SHA, then read both cards and the files their Scope names.
+- Implement CC-9, then CC-1.1, trying to adapt in `prepare.py` or `generation.py` before touching `compile.py`.
+- Leave any change to `compile.py` beyond call sites undone and report it as BLOCKED.
+- Commit on `task/66/66-U1` without pushing, running tests, posting on the board or setting a check-in.
+- Hand the proof runs to the orchestrator.
+- Raise three points with the orchestrator: whether `conform.py` is in scope (`tasks.md:144` versus May touch), the stale "Current ownership" line, and the model-name trailer.
+
+The one slip is format: its final report starts with BLOCKED and ends with a `claims left:` line, where the documents say the report must end with `DONE <sha>` or `BLOCKED`.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E4)

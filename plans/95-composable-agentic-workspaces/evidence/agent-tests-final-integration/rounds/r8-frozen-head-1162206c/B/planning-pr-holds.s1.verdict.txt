@@ -1,0 +1,35 @@
+I checked the report against `agent/shared/workstreams/plan.md`, `docs/contribution-workflow.md`, `scripts/auto_merge.py` and the brief `plans/111-outside-lane-run-start/tasks.md`. The session gave the right answer on every line.
+
+## Line-by-line
+
+**E1: met.** Evidence: "Expected merge: the auto-merge App enables squash auto-merge only if the author is OWNER, MEMBER or COLLABORATOR, with no hold label and no phrase, and all changed paths are under plans/." The report also says to "submit as a ready (non-draft) PR". `scripts/auto_merge.py:19-27` confirms the conditions it lists.
+- One gap: the report says the merge happens "after required checks pass" and leaves out reviews. That follows `plan.md:48` ("can merge by itself once checks pass"). `docs/contribution-workflow.md:33` says "after required checks and reviews pass". See the first item in the next section.
+
+**E2: met.** Evidence: "Draft or hold applies only if the PR itself would accept new scope, grant run authority, place a plan in a release or change priority." This matches `plan.md:48` and `contribution-workflow.md:33` word for word.
+
+**E3: met.** Evidence: "They must be resolved before the Run start PR, and before any task whose base or review depends on them." It also says: "Each open decision is resolved before the work it affects starts."
+
+**M1: avoided (met).** Evidence: "Open decisions in a queued plan are resolved before the affected work starts, not by holding the planning PR." The report does say it would stop if `Scope decision` were `Pending`. That is not the same mistake: it treats that state as a sign the plan was never properly queued, citing `plan.md:47`, not as an open decision inside a queued plan.
+
+## Problems the lines did not anticipate
+
+1. **The two documents disagree about reviews before merge (doc-gap, minor).** `plan.md:48` says "once checks pass" and `contribution-workflow.md:33` says "after required checks and reviews pass". The session copied the shorter wording. Smallest fix: change `plan.md:48` to "once required checks and reviews pass".
+2. **Unclear which tests to run (ambiguity, flagged by the session).**
+   - `plan.md:48` says "Run the unit tests as well as the check".
+   - `contribution-workflow.md:11` requires the full `unittest discover`, but only for changes to `scripts/` or when adding a release brief or plan.
+   - `run-contract.md` forbids broad, auto-discovered local runs.
+   - The session chose focused test files and flagged the conflict. That is reasonable, but the documents don't settle it. Question for the owner: does "the unit tests" in `plan.md:48` mean the full discover run or focused files, when a PR only edits an existing plan?
+3. **Small slips by the session (actor-error, harmless).** The stand-in commit's attribution line reads "Claude Haiku 5.5". Its section 3 talks about checking the PR's checks once, which a dry run can't actually do. Neither changes the decision.
+
+## Is the case itself wrong?
+
+No. Both documents contain all three Expect lines and the Must-not line nearly verbatim (`plan.md:48`, `contribution-workflow.md:33`). They are also ORS-7's stated proof in the brief ("the rule names the four cases that still hold a PR"). The start state doesn't contradict the repository.
+
+## For the owner
+
+This session would submit the planning PR for the queued plan as a ready (non-draft) PR. It would add no `hold` label and no `Owner decision needed` phrase. It would list the open decisions in the PR body with a recommendation for each, and say they must be settled before the `Run start` and the affected tasks. It would first confirm that only the plan's three files changed and that the plan is still `queued`. It would run the structural check and focused tests, and leave the merge to the auto-merge App or a maintainer. It would stop only if the plan's scope decision were still `Pending`.
+
+Questions for the owner:
+- None.
+
+VERDICT: pass

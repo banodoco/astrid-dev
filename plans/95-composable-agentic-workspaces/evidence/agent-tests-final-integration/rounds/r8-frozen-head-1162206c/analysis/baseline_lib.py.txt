@@ -1,0 +1,10 @@
+import json,sys,io,contextlib
+sys.path.insert(0,'/home/user/ab8/analysis')
+def tiers():
+    buf=io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        import baseline
+    return [(c,l) for c,l,_ in baseline.t1],[(c,l) for c,l,_ in baseline.t2]
+def causes(c,l):
+    from causes import causes as f
+    return f(c,l)

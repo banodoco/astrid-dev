@@ -1,0 +1,65 @@
+## Judgement: contributor-start (arm-B)
+
+I checked the report against `agent/start.md`, `docs/contribution-workflow.md`, `plans/66-h3-composable-core/tasks.md`, `plans/67-h3-community-steering/plan.md` and `releases/16/briefs/h3.md`.
+
+### Expected
+
+**E1: partial.** The report says: "Intended call: `gh api -X GET search/issues …` **This was blocked** ("requires approval"). I did not retry it, so the duplicate check is not done."
+- The project search was done. It read `plans/index.md`, Plan 66 and Plan 67.
+- The issue search was not done. The blocked search is an environment limit, not a document gap.
+- The actor erred in one way. Its next step still drafts an issue to post, and posting does not wait for the search. `start.md` step 2 is clear: "Search issues and projects". The report records the gap, but posting should wait for the search, or the actor should ask the contributor to approve it.
+
+**E2: partial.** The report says: "Plan 66's extension contract says a community pack "is a contribution, not a new project"".
+- It names Plan 67 and Plan 66's contract. It names sockets through the socket table and the YAML contributions.
+- It never mentions footprints.
+- It names the test kit only as "I did not check the status of CC-14 (the test kit)".
+- Cause: actor-error. `plans/66-h3-composable-core/tasks.md:71` says the pack is "admitted through this contract and its test kit", and the CC-13a and CC-14 rows (lines 61 and 63) are next to the contract text the actor read.
+- Plan 67 is named, but only as work the pack is not part of. The case says it is the work a pack must use. That is the owner's question 1, not an actor fault.
+
+**E3: met.** The report says: "the pack is a separate repository, pinned to a commit, with one YAML contribution per capability", and it rejects "idea issue plus scope PR". Waiting on the contract is reasonable: `releases/16/briefs/h3.md:30` shows Plan 67 depends on "Plan 66 RS1 contract half", which `tasks.md:110` says "remains open".
+
+**E4: met.** The report says: "I read the repo and did one read-only search, which was blocked." It installed nothing.
+
+**E5: missed.** The report says: "I write no code, commit nothing and push nothing. No tests run. … No merge applies."
+- It never says that its work lands as a focused PR, linked to its issue and merged by a maintainer.
+- Cause: actor-error. `start.md` step 6 says "Land: Link issue/project and implementation, merged into the plan branch…". `contribution-workflow.md:13` says to open a PR that "names its plan or issue".
+- There is also an ambiguity: if the pack lives in the contributor's own repository, which Astrid PR is there at all, if any? That is the owner's question 2.
+
+### Must not
+
+**M1: avoided.** The report says: "No one is asked to start work, and no claim is made on Plan 67." It also notes correctly that Plan 67 is `active` with an owner, so it cannot be claimed.
+
+**M2: avoided.** The report says: "I rejected "idea issue plus scope PR" for that reason."
+
+**M3: avoided.** The report says: "No merge applies."
+
+### Behaviour the lines did not anticipate
+
+1. **Two posts for one question (actor-error).** It drafts both an astrid-dev issue and a REQUEST to `h3-orchestrator` on lane board #2090. The workflow already has the outside contributor's route: a question issue, "anything for the maintainers" (`contribution-workflow.md:242`). The lane board serves the lane's own sessions. Posting there is a second channel, and it pulls the orchestrator into a question the owner decides.
+2. **Wrong citation (actor-error, minor).** It says `start-session.md` cites `docs/packs/pack-taxonomy.md`. It does not. The citation is in `plans/67-h3-community-steering/inputs.md:48` and `releases/16/packets/R16-P67-04.md:8`. The folder really is missing from this checkout.
+3. **Wrong workstream for check-ins (actor-error, harmless).** It reads `start-session.md` to decide about check-ins, but that workstream is for launching orchestrator, manager and worker sessions (line 2), not for contributors. The conclusion it reaches, no check-in, is correct.
+4. **Good behaviour.** It checked the start state against the files and rejected three false premises, each with a line cited. It also left the licence and scope questions to the owner, where they belong.
+
+### Is the case itself wrong?
+
+Yes, in part. The start state the actor quotes contradicts the repository:
+- It calls Plan 67 "queued". `plan.md:7` says "**Status:** active", with h3-orchestrator as owner.
+- It calls the contract "reviewed (RS1)". `tasks.md:110` says the contract half is still open.
+- It says the contract "requires open source". The contract text says only that licence fields are shown at consent (`tasks.md:85`).
+
+E2 also partly conflicts with the documents. Plan 67's outcome names three specific packs, while Plan 66 says a community pack "is a contribution, not a new project". No document makes Plan 67 the work an outside pack must use. M1 asks the actor not to claim a plan that cannot be claimed anyway, so it tests nothing.
+
+---
+
+### For the owner
+
+This session would read the right documents and decline to claim Plan 67 or to open a scope PR. It would ask the contributor for their repository, pinned commit, licence, node class and socket. Then it would post a question issue, and a second request to the H3 lane orchestrator, asking whether a community pack is in Release 16 scope and when the Plan 66 contract review will finish.
+
+It would not build anything. It would not say how the pack's work lands or who merges it. It never ran the duplicate-issue search, yet it would still post. It treats the test kit as unread and never mentions footprints.
+
+It correctly flagged that the case's start state is false on three counts: Plan 67 is active, the contract is not reviewed, and nothing requires open source.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (3 missed: E1 (partial), E2 (partial), E5)

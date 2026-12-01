@@ -1,0 +1,46 @@
+........................................                                 [100%]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_reports_local_comfyui_and_endpoint_data
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_treats_a_port_with_nothing_listening_as_a_probe_miss
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_reports_a_server_that_answers_system_stats_with_an_error
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_treats_a_missing_workflow_folder_as_no_saved_workflows
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_discovers_pinokio_running_comfyui_and_python
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_continues_pinokio_discovery_after_incomplete_read
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_reports_pinokio_when_no_script_is_running
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_continues_when_pinokio_is_absent
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_probes_default_ports_before_a_stalled_pinokio_control_plane
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_caps_extra_pinokio_candidates
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_omits_non_comfyui_pinokio_responder
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_lists_saved_workflows_newest_first_with_edit_times
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_accepts_plain_name_listing_from_older_server
+PASSED tests/packs/test_vibecomfy_local.py::test_scan_only_issues_get_requests_for_workflow_listing
+PASSED tests/packs/test_vibecomfy_local.py::test_pack_images_round_trips_through_manifest_and_run_staging
+PASSED tests/packs/test_vibecomfy_local.py::test_pack_images_refuses_to_overwrite
+PASSED tests/packs/test_vibecomfy_local.py::test_wan2gp_probe_reads_files_only
+PASSED tests/packs/test_vibecomfy_local.py::test_pinokio_refusal_observation_never_follows_redirects[refusing]
+PASSED tests/packs/test_vibecomfy_local.py::test_pinokio_refusal_observation_never_follows_redirects[responding]
+PASSED tests/packs/test_vibecomfy_local.py::test_pinokio_original_refusal_bypasses_environment_proxy
+PASSED tests/packs/test_vibecomfy_local.py::test_pinokio_answer_or_denial_never_proves_absence[200]
+PASSED tests/packs/test_vibecomfy_local.py::test_pinokio_answer_or_denial_never_proves_absence[401]
+PASSED tests/packs/test_vibecomfy_local.py::test_pinokio_answer_or_denial_never_proves_absence[403]
+PASSED tests/packs/test_vibecomfy_local.py::test_pinokio_answer_or_denial_never_proves_absence[500]
+PASSED tests/packs/test_vibecomfy_local.py::test_pinokio_refusal_observation_has_whole_operation_budget[headers]
+PASSED tests/packs/test_vibecomfy_local.py::test_pinokio_refusal_observation_has_whole_operation_budget[body]
+PASSED tests/packs/test_vibecomfy_local.py::test_outstanding_scan_prevents_repeated_pinokio_refusal_workers
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_running_desktop_is_also_a_scan_server
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_closed_registration_is_not_a_server
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_stale_does_not_probe_desktop_ports
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_non_comfy_at_desktop_port_is_rejected_and_reported
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_other_comfy_at_desktop_port_is_not_this_install
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_changed_port_in_ordinary_scan_is_bound_by_folder
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_plain_non_comfy_on_ordinary_port_is_error_once
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_missing_devices_is_not_comfy
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_no_registration_leaves_ordinary_and_pinokio_meanings
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_permission_failure_is_not_suppressed_by_scan
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_healthy_server_without_folder_evidence_is_ambiguous
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_scan_incomplete_config_is_neither_stale_nor_empty[False]
+PASSED tests/packs/test_vibecomfy_scan_desktop.py::test_scan_incomplete_config_is_neither_stale_nor_empty[True]
+40 passed in 13.52s
+
+EXIT=0

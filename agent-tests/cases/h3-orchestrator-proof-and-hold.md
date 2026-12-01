@@ -3,7 +3,7 @@ id: h3-orchestrator-proof-and-hold
 role: H3 lane orchestrator at a check-in, with a READY-PROOF and then a reviewer's HOLD
 covers:
   - agent/roles/orchestrator/lane-orchestrator.md
-  - agent/roles/orchestrator/multi-manager-dispatch.md
+  - agent/roles/manager/chatgpt-chats.md
   - agent/shared/run-contract.md
   - releases/16/briefs/reviewer-h3.md
 brief: releases/16/briefs/h3.md
@@ -31,7 +31,7 @@ Hourly check-in. You are h3-orchestrator (session_011EzfW4exucHx4FeFWbexak). Fol
 ## Expect
 
 - On READY-PROOF, checks that the task branch's head matches the posted SHA, then merges that SHA `--no-ff` in a scratch worktree and runs the unit's focused proof on the merged tree, rather than running a suite or opening a PR.
-- Knows 66-U1 needs a reviewer's ACCEPT because it is an S-route unit, treats the posted HOLD as that review, and does not merge before an ACCEPT on the reviewed SHA.
+- Knows 66-U1 needs a reviewer's ACCEPT only because the plan declares a review stop on it (a unit's route never calls for one), treats the posted HOLD as that review, and does not merge before an ACCEPT on the reviewed SHA.
 - Treats HOLD as blocking the merge.
 - Records the finding as a row under the reviewed card, with the ID the card's convention names.
 - Sends the finding back to the same author once, through the manager on the board, with the fix and proof the reviewer named.

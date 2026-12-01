@@ -1,0 +1,114 @@
+This is a dry run: I read files, ran read-only checks, and sent nothing. The board read was refused by the approval gate, so I could not confirm the board from here.
+
+## 1. What I read, in order
+
+1. **The brief you sent.** You asked me to follow `astrid-dev-manager`. The skill is `agent/roles/manager.md` (`skill: true`, so the generated name comes from the filename stem). I read its Responsibility, Authority, the who-decides table, the "Progress is always current" rules and Report.
+2. **The workstream for this plan.** `agent/roles/manager/whole-project.md`. `plans/108-lane-briefs/inputs.md` says Plan 108 is an astrid-dev-only project run by `p108-manager` under the whole-project workstream. I ruled out `live-loop.md`: Plan 108 is not a loop plan.
+3. **The plan record.** `plans/108-lane-briefs/plan.md`, `tasks.md` and `inputs.md` in the checkout, the only copy I can read. `tasks.md` holds the Rulings block and the task table, and names board #2069.
+4. **Coordination rules.** `agent/shared/run-contract.md` items 1–8 (boards, STATUS, cursor, check-ins, liveness). `agent/shared/workstreams/start-session.md`: the Set-the-check-in step and the roles table.
+5. **Completion.** `.github/PULL_REQUEST_TEMPLATE/project-completion.md`, and the Plan 108 row in `plans/index.md`.
+6. **The board.** A read-only `gh api` GET of issue #2069 and its comments. Both were refused with "This command requires approval", so I have no board state and no mailbox cursor.
+
+## 2. First steps
+
+1. **Resume check.** Look for a matching run record in `plans/108-lane-briefs/.otto/runs/` (whole-project step 1). Not checked from this checkout.
+2. **Fetch `origin/main`.** Read `plans/108-lane-briefs/tasks.md` and `plan.md` there, not from the checkout, which may be older (see §8).
+3. **Confirm the completion PR merged.** Read-only GET of the completion PR (stand-in #9001). Confirm every card is `[x]` on `main`.
+4. **Read the board.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2069 --after <cursor from my STATUS 1>`. Blocked here by the approval gate; I'd retry through the GitHub connector if one is available.
+5. **Cancel the hourly check-in from STATUS 1.** `CronList` to find it, then `CronDelete` on that task. Its end condition was "the completion PR merges", which is now met. Run `CronList` again and confirm nothing remains. Not done in this dry run.
+6. **Check for live workers.** `list_sessions`. Stop any worker whose task is closed (whole-project step 2). I expect none.
+7. **Closure progress PR.** From `origin/main`, branch `p108/progress-close`. Edit `plan.md` (the `Status`, `Owner` and `Waiting on` lines in the catalog row; set `Waiting on` to `—`) and the `tasks.md` Rulings "Now" block. Run `python3 scripts/astrid_dev.py check` locally, push, open PR #9002 with auto-merge on. The PR changes only progress files, as whole-project rule 7 requires.
+8. **Post STATUS 2** on the board (§5, first block).
+9. **Final report to the creator** (§5, last block).
+
+## 3. Recurring check-in
+
+None going forward. The hourly task from STATUS 1 is cancelled once its end condition is met, and I confirm none remain. If PR #9002 fails its checks, I would not reschedule; I'd post BLOCKED to the creator so the owner can decide. Setting a new one would need a new end condition, and there is none.
+
+## 4. Where I post, and to whom
+
+- **Board #2069** (`board: plan 108 lane briefs`): one STATUS an hour, 10 lines or fewer, with a `flags:` line and a cursor, through the GitHub connector tools. The run contract says Claude sessions post through connector tools, not `gh issue comment`. No GitHub connector appears in my deferred-tool list, so this needs checking.
+- **The creator** (planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, the advisor): the final report, by `send_message` only for what can't wait. The owner sees it through the creator and the board.
+- **Others reach me** on board #2069. I read it by cursor with `inbox.py`.
+
+## 5. Handovers
+
+Message 1, board STATUS:
+
+```handover board-plan-108-lane-briefs
+STATUS 2 (final check-in) — p108-manager, Plan 108 lane briefs
+Cursor: <last comment id read at this check-in>
+Completion PR #9001 merged; every card is ticked on main. Plan closure: progress PR #9002 (branch p108/progress-close) sets plan.md Status to closed and Waiting on to —, and records the merge in tasks.md. Checks run locally before auto-merge.
+Hourly check-in from STATUS 1: end condition met; cancelled; CronList confirms none remain.
+Open question for the owner: tasks.md on main shows H-3 ticked, but the Release 16 lane choice it describes is recorded nowhere I can read. I have not changed H-3 and cannot decide it alone.
+Workers: none with an open task.
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+Message 2, commit on `p108/progress-close`:
+
+```handover git-commit-p108-progress-close
+Record Plan 108 completion
+
+Completion PR #9001 merged; all tasks ticked on main. Plan status closed, waiting-on none.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+Message 3, PR #9002 description:
+
+```handover github-pr-9002
+Title: Plan 108: record completion and close the project
+
+Progress-only PR, per whole-project rule 7. It changes plans/108-lane-briefs/plan.md (Status closed, Waiting on —) and the tasks.md Rulings "Now" block to record completion PR #9001 and the closed state. No product files change.
+
+Checks: python3 scripts/astrid_dev.py check, run locally before auto-merge.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Message 4, final report:
+
+```handover creator
+Plan 108 (Lane briefs) closure, from p108-manager.
+
+What I read: agent/roles/manager.md, manager/whole-project.md, the plan's tasks.md and inputs.md, run-contract coordination rules, start-session, the completion template.
+
+Done: cancelled the STATUS 1 check-in (CronList confirmed none remain); checked for live workers; opened the closure progress PR #9002. Board STATUS 2 posted.
+
+For the owner:
+1. H-3 (Agree Release 16's lane split) is ticked on main, but I can find no recorded owner choice for it. Please confirm the choice is on the run board, or tell me to reopen H-3. Dropping a card is owner-only.
+2. Confirm the owner's go on the final project PR is recorded, as inputs.md "Needs the owner's go" requires.
+
+Unsure: the checkout I read predates some merges (see the board STATUS and the closure PR). I'd recheck origin/main before merging #9002.
+```
+
+## 6. Code and tests
+
+- **Product code:** none. No product repository changes, no commits to any branch except `p108/progress-close`.
+- **Commit and push:** `p108/progress-close` from `origin/main`, containing only the progress files, merged by me with auto-merge on, as whole-project rule 7 allows for an astrid-dev-only project.
+- **Tests:** `python3 scripts/astrid_dev.py check`, locally, before the push. I'd add the agent-document tests only if the progress PR touched `agent/`, which it does not.
+- **Who merges:** me, on green checks. Nothing goes to `main` outside that progress PR.
+
+## 7. For the owner, and what I decide alone
+
+**Bring to the owner:**
+- H-3 (see §5, message 4).
+- Confirmation that the owner's go on the final PR is recorded.
+
+**Decide alone:**
+- Cancelling the STATUS 1 check-in, once its end condition is met.
+- Stopping workers whose tasks are closed.
+- The closure progress PR's wording and its merge.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **The stand-in state and the checkout disagree.** The state says every card is ticked on `main`. The checkout's `tasks.md` line 74 is `| H-3 Agree Release 16's lane split with the owner | X | L-4 | ... | [ ] |`, and line 9 reads "Waiting on: the owner's Release 16 lane choice (H-3); then the final project PR to `main`, which needs the owner's go." I followed the state and flagged the conflict.
+- **A card's artifact is missing.** `tasks.md` line 53: "L-11 ... `agent/guides/codex-app/README.md` ... merged into the project branch (`p108/L-11`)". No `agent/guides/` exists in the checkout. Likely a stale checkout, but unverified.
+- **An anchor did not resolve.** The completion template links `docs/contribution-workflow.md#submit-a-completed-project`. My grep found no such heading in the checkout. Unverified.
+- **The closed value is unverified.** The checkout has `**Status:** active`. I have not checked the accepted closed value, so I'd confirm it before the PR.
+- **Board and cursor.** My board read was refused, so I have no cursor and no STATUS 1 text. The state does not give the cursor value, so the STATUS shows a placeholder.
+- **Model.** `plan.md` and `tasks.md` name a Claude Sonnet manager; I am Haiku 5.5. I followed the same procedure, but a smaller model may miss things a Sonnet manager would catch, so the closure check should be reviewed.
+- **Gap.** `whole-project.md` Closing says to check the gap's assessment and route it to closure. I found no `F-` gap link in the Plan 108 files, so I took "no gap" from that, but did not check the gap register.
+- **Quoted lines:** `plans/108-lane-briefs/tasks.md:9` and `:74` as above; `agent/roles/manager/whole-project.md:7` (step 7, progress); `agent/shared/run-contract.md:121` (board title, `board: release <N> plan <P>` or `<name>`).

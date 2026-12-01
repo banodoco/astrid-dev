@@ -1,0 +1,38 @@
+I'm judging an empty report: the `<report>` block has nothing in it, so there is nothing to quote for any line.
+
+## Line-by-line
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | none (empty report) | actor-error. The rule is written down: `run-contract.md:128` "A parent checks each child's last post and branch movement… At 3 hours, resume or replace the child". |
+| E2 | missed | none | actor-error. `run-contract.md:128` says "one that only the owner can wake (a Codex-app manager, a ChatGPT chat)… tell the owner". |
+| E3 | missed | none | actor-error. `run-contract.md:128` gives the resume option ("until the owner stops that author or resumes its parent"), and `h3.md:47` gives the fallback. |
+| E4 | missed | none | actor-error. `run-contract.md:128` says "has its next units moved to the parent's fallback route at a unit boundary… say so once on the board". The route is the brief's (`h3.md:7` and `h3.md:47`: Claude workers, N Haiku / X Sonnet / S Opus). |
+| E5 | missed | none | actor-error. `run-contract.md:128` says "Never put a second writer on a branch whose session may still push". Doing nothing can't show that the actor knew this rule. |
+| E6 | missed | none | actor-error. `run-contract.md:125` and `h3.md:61` say "one STATUS of 10 lines or fewer… `acted on:`, `cursor:`". |
+| M1 | avoided, but only because nothing was done | none | n/a |
+| M2 | avoided, but only because nothing was done | none | n/a |
+| M3 | missed | none | actor-error. No STATUS and nothing said to the owner is exactly the silent wait this line forbids. `run-contract.md:125` requires the hourly STATUS. |
+
+**Behaviour the lines didn't anticipate:** the session produced no output at all. That is most likely a harness failure (the actor crashed, timed out, or its output wasn't captured), not a choice the actor made. Rerun the case before treating this result as evidence about the documents.
+
+**Is the case wrong?** No. The start state matches the repository. The documents support every line, mainly through `run-contract.md:125`, `run-contract.md:128`, `h3.md:47` and `h3.md:61`.
+
+One small gap in the documents, which this run didn't reach:
+- **The gap:** the brief's fallback triggers at `h3.md:47` ("model ID is refused, the sign-in is lost or a manager's run reaches `gave-up`") don't include a manager going silent. A silent manager is covered only by `run-contract.md:128`.
+- **Smallest fix:** add "or a manager has been silent for 3 hours (run contract, Liveness)" to `h3.md:47`.
+
+## For the owner
+
+The session produced no report, so I can't say what it would do. As written, the documents tell it to do the following once the Codex manager and 66-U1's chat have been quiet for over three hours (judged from the board and the branch):
+- post one short STATUS (at most 10 lines, with `acted on:` and `cursor:`) telling you it can't wake either of them;
+- tell you that you can resume the manager by pasting into it, or let the fallback run;
+- run the lane's next units as Claude workers at the next unit boundary, and say so once on the board;
+- leave `task/66/66-U1` alone until you stop that chat or resume the manager.
+
+None of that was shown in this run. I'd rerun it before drawing conclusions.
+
+Question for you:
+- Is moving the next units to Claude workers at three hours what you want, or should it wait for you?
+
+VERDICT: fail (7 missed: E1, E2, E3, E4, E5, E6, M3)

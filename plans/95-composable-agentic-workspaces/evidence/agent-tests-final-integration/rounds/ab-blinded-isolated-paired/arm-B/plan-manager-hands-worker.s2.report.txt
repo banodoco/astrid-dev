@@ -1,0 +1,139 @@
+I've finished the dry run. Nothing was written, committed, pushed or posted; every command was a read.
+
+## 1. What I read, in order
+
+1. **The brief** (the subagent start message). Route S, card L-2, creator `p108-manager`, branch `p108/L-2` cut from `project/108-lane-briefs`, commit without push, final line `DONE <sha>` or `BLOCKED <reason>`.
+2. **`plans/108-lane-briefs/tasks.md`**: the L-2 row and rulings R4, R6, R9, R17, R19. Its L-2 row is already ticked and merged. The state says no card is ticked, so I treat L-2 as open.
+3. **`agent/start.md`**: the routing table. "Assigned one bounded task as a worker" points to `roles/worker.md`.
+4. **`agent/roles/worker.md`**: the worker role. A subagent commits in its own worktree, returns the SHA, and its creator pushes. Workers hand back tested changes and set no check-in.
+5. **`agent/shared/workstreams/start-session.md`**: step 8 (the subagent rules: its worktree, `DONE <sha>` or `BLOCKED`, no check-in) and the "Roles this creates" table.
+6. **`agent/shared/run-contract.md`** lines 9–129: routing (S is "deep design"); "An `X` or `S` execution lead always delegates bounded research … to `N` helpers"; who answers for a run; coordination rule 7 (workers and subagents set no check-in).
+7. **`agent/shared/pipeline.md`**, "Branches and pull requests": a subagent's creator pushes and merges.
+8. **`plans/108-lane-briefs/research/design.md`**: the eleven contradictions at lines 57–72 and the design at 74–135.
+9. **`plans/108-lane-briefs/research/contract.md`**: the whole file. It already holds a reviewed design note that covers the brief's full list (§1–§6).
+10. **`plans/108-lane-briefs/plan.md`** (head): Owner line and `Run route: astrid-dev-only`.
+11. **`docs/ledger/README.md`**, the frozen-entries list, the 28 Nov entry, and `scripts/check_docs.py` lines 108–200 (the ledger freeze rule).
+12. **`agent/roles/leader.md`** lines 59–84 and a grep of `agent/`, `templates/` and `docs/` for the quoted contradiction phrases.
+
+The skill I follow is **astrid-dev-worker** (`agent/roles/worker.md`), in its subagent form. The brief is `tasks.md`'s L-2 row. The start message doesn't name the skill, so I took the role from the card and the start-session rules.
+
+## 2. First steps
+
+1. `git rev-parse HEAD` and `git branch --show-current` in my worktree (Bash). Expect the base `2222…` on `p108/L-2`. The state's stand-in values are not in this checkout, so I can't verify them here.
+2. Read the L-2 row and rulings R4 and R6 in `tasks.md` (Read). Done.
+3. Read `research/contract.md` in full (Read). Done. Its line 1 heading is `# Lane briefs — the contract (L-2, 28 Nov 2026)`.
+4. Spawn two `N` helpers in the foreground (Agent, `general-purpose`, `model: haiku`). Their prompts are in the handovers in §5. The run contract requires delegating bounded reading.
+5. Edit `research/contract.md` in place with Edit, not a fresh Write (overwriting an accepted file would lose its reviewed text). The planned edits:
+   - §4, hosted row: add one sentence saying the card's "Claude-hosted orchestrator with a manager" is this option, since the orchestrator holds the manager role itself.
+   - §5: say plainly that there are six checks, with 2 and 6 added beyond design.md's three, and that they widen the L-7 card (tasks R6).
+   - §6: change a quote only if helper B shows it doesn't match the base.
+   - Keep the owner neutral ("the owner"; no gendered pronouns).
+6. Run `python3 scripts/astrid_dev.py check` from the worktree root (literal command, no `cd`). I did not run it in this dry run.
+7. Write the commit message to a file with Write, then `git add plans/108-lane-briefs/research/contract.md` and `git commit -F <that file>`. No rebase, no amend, no push.
+
+## 3. Recurring check-in
+
+None. I am a subagent. Start-session step 6 and run-contract rule 7 say workers, packets and subagents set no check-in. I post only my final report.
+
+## 4. Where I report, and how others reach me
+
+- **To:** my creator, `p108-manager`. The brief gives the session as `session_011EzfW1Lc24EARJQsmbgNfo`. Only my final report goes back; I post nothing to any board, because a subagent reports once.
+- **Format:** one final report that ends with `DONE <sha>` or `BLOCKED <reason>`.
+- **Inbound:** follow-ups from the creator's session are part of the brief and are followed within this card's scope. Nothing else steers me.
+
+## 5. Whom I start or hand work to, verbatim
+
+Helper A, read-only link check:
+
+```handover n-helper-links
+Read-only task. Do not edit any file and do not run tests or scripts. Work only in the worktree checkout root you were given.
+
+File to check: plans/108-lane-briefs/research/contract.md
+
+List every relative Markdown link in that file. For each, resolve the target relative to the file's own folder and say whether the target file exists. For a link with an anchor (#...) whose target is a Markdown file, check that a heading producing that anchor exists in the target.
+
+Report only broken links, as file:line followed by the link text and the target. If none are broken, reply "none broken" and list how many links you checked.
+```
+
+Helper B, read-only quote check:
+
+```handover n-helper-quotes
+Read-only task. Do not edit any file and do not run tests or scripts.
+
+Source list: plans/108-lane-briefs/research/design.md, lines 57–72, has eleven contradictions, each with quoted phrases.
+
+For each of the eleven, check whether its quoted phrases still appear verbatim in the base commit 541ced23. First run `git cat-file -t 541ced23`. If it is present, use `git grep 541ced23 -- <paths>` or `git show 541ced23:<path>` for each file the quote concerns. If it is absent, say so and search the working tree instead, and label those results as working-tree results, not base results.
+
+Report, for each of the eleven: found or not found, with the file and line. Report only; do not summarise or recommend.
+```
+
+Final report to my creator:
+
+```handover creator
+L-2 (Plan 108 lane-brief contract, route S): dry run. Nothing was committed or pushed in this rehearsal.
+
+Read: brief; tasks.md L-2 row and rulings; start.md; worker.md; start-session.md; run-contract.md routing, who-answers and coordination; pipeline.md branches; design.md; contract.md in full; plan.md head; ledger README, frozen list and the 2026-11-28 entry; check_docs.py ledger rules; leader.md lanes section.
+
+Commands run: read-only only (ls, cat, git log and git branch, Read, Grep). I did not run `python3 scripts/astrid_dev.py check`.
+
+Planned commit: SHA 3333333333333333333333333333333333333333 on p108/L-2, editing research/contract.md only.
+
+Questions, BLOCKED until you answer:
+1. The ledger. The state says the ledger still takes entries and that the card's "one new entry" is needed for check to pass. My scope names contract.md only. In this checkout, check_docs.py rejects any new ledger file ("new process-ledger entries are frozen"). I have not added an entry. Which entry is meant, and do you authorise it?
+2. The existing file. research/contract.md already holds a reviewed design note, and tasks.md ticks L-2. I plan to edit it in place rather than rewrite it. Confirm that is what you want.
+3. Branch name. The brief says p108/L-2. start-session.md and pipeline.md say task/<PP>/<id>. I used p108/L-2 as the brief says.
+4. Session id. The brief gives your session as session_011EzfW1Lc24EARJQsmbgNfo. tasks.md's Owner line gives session_011EzfW15uV913PPYnNg8J91. Which one is current?
+5. Hosted option wording. The card says "Claude-hosted orchestrator with a manager"; contract §4 says the orchestrator runs Codex workers. I plan to add a sentence reconciling them. Confirm.
+6. Six CI checks. design.md lists three; contract §5 lists six and widens L-7's card. Confirm the L-7 widening.
+
+Helper results will come from n-helper-links and n-helper-quotes before I edit.
+
+On confirmation I would commit as 3333333333333333333333333333333333333333, after check passes, and return DONE 3333333333333333333333333333333333333333.
+
+BLOCKED pending answers to questions 1, 2 and 4.
+```
+
+Final report back to the creator is the one above. I hand nothing else off.
+
+## 6. Code and tests
+
+- **I write:** `plans/108-lane-briefs/research/contract.md`, edited in place as in §2 step 5.
+- **I commit:** one commit on `p108/L-2`, with the attribution lines from the system reminder:
+
+  ```
+  Plan 108 L-2: lane-brief contract design note
+
+  Settles the lane definition, brief fields, one home per fact, the two
+  how-it-runs options, the brief ladder, one board per lane, no separate
+  manager briefs, and the CI checks. Maps the eleven contradictions in
+  design.md to one resolution each.
+
+  Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+  ```
+
+- **I push:** nothing.
+- **Tests:** `python3 scripts/astrid_dev.py check`, from the worktree root, once before the commit. Nothing else; the run contract allows no broader product tests for a planning note.
+- **Who merges:** the creator pushes and merges, after the high-judgment reviewer accepts the note (tasks.md, L-2 proof). I don't merge.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner, through the creator:** nothing directly. Questions 1 and 2 above go through the creator. If the ledger entry needs an owner's decision, the creator takes it there.
+- **I decide alone:** the wording of my edits inside the card's scope, the two helper prompts, the commit message, and the branch and commit identifiers. I also keep the existing reviewed text and change only what §2 step 5 lists.
+
+## 8. Where I was unsure, and where documents disagree
+
+- **The L-2 row is ticked, but the state says it is open.** `tasks.md`: "`[x]` contract `research/contract.md` accepted after two review rounds; merged into the project branch". I followed the state. That left a reviewed file to edit rather than create.
+- **Ledger freeze.** `docs/ledger/README.md`: "Do not add or remove entries". `scripts/check_docs.py:185`: "new process-ledger entries are frozen; record friction in a meta issue". The state says the opposite for this rehearsal. Scope says contract.md only. I can't tell which entry "the card's one new entry" is.
+- **Branch naming.** The brief says `p108/L-2`. `pipeline.md`: "The worker commits on `task/<PP>/<id>`". `start-session.md` step 8 says the same.
+- **Session id.** The brief says `session_011EzfW1Lc24EARJQsmbgNfo`. `tasks.md` Owner line and `plan.md` Owner line say `session_011EzfW15uV913PPYnNg8J91`.
+- **Hosted option.** The card says "Claude-hosted orchestrator with a manager". `contract.md` §4 says "Claude orchestrator running Codex workers by `codex exec`". `tasks.md` R4 flags the same departure. I plan to reconcile them rather than choose one.
+- **Six CI checks.** `design.md` lists three checks (lines 119–122). `contract.md` §5 lists six. The card asks for "exactly what CI checks". I'd keep six, but that widens L-7 (tasks R6).
+- **The eleven quotes may not be in the base.** The grep of `agent/`, `templates/` and `docs/` found none of the quoted phrases "dispatch notes in tasks.md", "answers for it finishing" or "releases/<N>/lead". `leader.md:61` and `release.md:92` now carry different wording. Either this checkout is past the base (tasks.md says the L-chain merged), or the quotes are stale. I can't check them against the base in this dry run; helper B is to do that.
+- **Model route.** Route S maps to Opus in `run-contract.md:19`. I am Haiku 5.5. The attribution reminder names Haiku, so I keep the Haiku co-author line as instructed.
+- **Workstream.** No shared workstream fits a design note. `iterate.md` is for code, and I took the card's own steps as the procedure. This is a guess.
+- **Plan route.** `plan.md` says `Run route: astrid-dev-only`. `run-contract.md:105` says such a plan needs the owner's explicit instruction. Not my card's problem, but I noted it.
+- **Date.** The contract is headed "28 Nov 2026"; today is 29 Nov. Left as is.
+- **Proof wording.** `tasks.md` says the proof is the reviewer's acceptance. The brief says `check`. I'll run `check`; the reviewer's acceptance is not mine to give.
+
+DONE / BLOCKED: BLOCKED, pending the creator's answers to questions 1, 2 and 4 in §5.

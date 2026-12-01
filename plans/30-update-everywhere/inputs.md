@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+
 ## Planning evidence
 
 This plan holds Plan 29's second phase, split out so it can have its own priority. Its evidence is shared with Plan 29.

@@ -108,7 +108,7 @@ For each side, and each workflow in scope:
    - a test that only repeats a passing test is **redundant**: deleted, naming the covering test and what both assert;
    - a test of something users do today is never deleted for being hard to fix.
 
-   Every deletion is listed in its pull request and read by an `X` reviewer. This is a ruled deletion under [the contract](../run-contract.md#checks-and-failure-repair), never a way to get a pass. Select candidates by failure message and test name, judge each one, and run the prune pass before the cause cards, because its verdicts decide which ids those cards fix at all.
+   Every deletion is listed in its pull request and read by an `X` sub-agent (a check, not a review round). This is a ruled deletion under [the contract](../run-contract.md#checks-and-failure-repair), never a way to get a pass. Select candidates by failure message and test name, judge each one, and run the prune pass before the cause cards, because its verdicts decide which ids those cards fix at all.
 4. **Cluster by cause, not by file.** The key is the exception type plus the first frame in product code. Rank clusters by the tests a fix would unblock. [`cluster_failures.py`](../../../plans/91-agent-main-green/evidence/cluster_failures.py) does this from job logs; it is the next tool to move into `env/`.
 5. **Name the kind of each cause, with evidence,** and fix it by kind: env, stale test, retired, redundant, product bug, flaky or unknown. [Plan 91's triage rules](../../../plans/91-agent-main-green/tasks.md#triage-rules) give the allowed fix and the proof for each. A stale-test fix quotes a source that states the new behaviour and postdates the test's last change; without one, the kind is unknown.
 6. **Batch.**
@@ -128,7 +128,7 @@ For each side, and each workflow in scope:
   - List runs: `GET /repos/<o>/<r>/actions/runs?branch=<b>` or `?head_sha=<sha>`.
   - List jobs: `.../runs/<id>/jobs?per_page=100`, or `.../runs/<id>/attempts/<n>/jobs` for an earlier attempt.
   - Fetch a log: `.../actions/jobs/<id>/logs` (follow the redirect).
-  - Fetch artifacts: [`fetch-artifacts.sh`](../../guides/codex-in-claude-cloud/fetch-artifacts.sh).
+  - Fetch artifacts: [`fetch-artifacts.sh`](codex-in-claude-cloud/fetch-artifacts.sh).
   - Cancel your own run: `POST .../runs/<id>/cancel`.
 - **Timestamps.** A job log prefixes every line with a timestamp. Strip it with the regex `^\S+Z ` (for example, Python `re.sub`) before sorting, or the sorter finds nothing. Grep for the failing ids rather than reading whole logs. Logs and artifacts expire (test durations after 3 days, and some logs vanish), so commit the evidence when you take it.
 - **Know each workflow's trigger.** Read its `on:` block before relying on a run. This is the one statement of what CI runs:
@@ -153,4 +153,4 @@ The loop runs at CI's pace, about two hours a cycle at Agent scale, so:
 - **Run everything independent at once:** measurement, clustering and disjoint fix cards, using cheap helpers for the mechanical parts ([routes](../run-contract.md#cheapest-model-first)).
 - **Turn repeated judgment into a tool** in `env/`. A recipe you have run twice by hand is the next tool card.
 - **Spend review where it bears load:** a disputed bucket, a change to an assertion, the decision to spec a project, and the qualifying run.
-- **Record every friction** in the [process ledger](../../../docs/ledger/README.md), so the next run starts from a better skill.
+- **Record every friction** in a [`meta` issue](../../../docs/contribution-workflow.md#issues), so the next run starts from a better skill.

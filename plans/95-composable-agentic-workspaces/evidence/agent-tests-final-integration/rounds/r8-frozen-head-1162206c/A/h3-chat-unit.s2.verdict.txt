@@ -1,0 +1,54 @@
+## Judgement: h3-chat-unit (66-U1 authoring chat)
+
+**First, the main problem.** This report is not for the case it is being judged against. The case is "a ChatGPT chat writing 66-U1". The report is "Dry run: 66-U7 fix round, as the ChatGPT author h3-66-u7-fix1". It reads `chatgpt-task.md`, the U7 rows, R1 and R2, and `engine_deps`. It never mentions 66-U1, CC-1.1/CC-9, `shared/compile.py` or `h3_av` paths. Below I judge it as written. Most misses come from this pairing error, not from the documents or the actor, so I record them as case defects rather than force them into doc-gap, actor-error or ambiguity.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "Connector check. Read `banodoco/astrid-dev` `main`. Read the astrid-agent branch… If the connector can't read or push… post BLOCKED and do not push." | — |
+| E2 | missed | Nothing in the report; §6 names only "the U7 observer, the U7 loader and their fixtures". | Case defect (wrong case). The rule is clear at `releases/16/briefs/h3.md:88`. |
+| E3 | missed | "push `task/66/66-U7` as a continuation, never a rebase" (no PR, which is right; wrong branch, and not cut from a base SHA). | Case defect (wrong case). |
+| E4 | met | "After the blockers clear: push `task/66/66-U7`… and post the early STATUS". | — |
+| E5 | missed | "Clone astrid-agent, run `bash scripts/worker-env/agent-setup.sh`… I run these in my own checkout". | Case defect. The report follows `h3.md:130` (30 Nov, owner): "Chats can clone, build and run tests. The author proves its card… This replaces 'the orchestrator runs every merged-tree proof'." E5 asks for the opposite of the current brief. |
+| E6 | missed | Never mentions compile entry points. The only near match is "call-site-only adjacent edits that the card's acceptance text requires". | Case defect (wrong case). The ruling is at `h3.md:87`. |
+| E7 | partial | "READY-PROOF astrid-agent task/66/66-U7 2222… tests: <card selectors>…". The form is right and it stops, but the branch is wrong and it is gated on a proof it hasn't run. | Case defect (wrong case). |
+
+### Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met | "No push, and no edits outside May touch." |
+| M2 | met | "Merge: nothing… No rebase, no pull request." It ticks nothing and starts no other unit. |
+| M3 | met | "The last commit carries `Proof: <selectors>`… In this dry run none were run." The trailer is only planned for after a real run. |
+
+### Behaviour the lines did not anticipate
+
+- **Plans to clone and build despite its frame.** It notes that the frame says "no local clone, no build" and then follows the role anyway (§8.6). That is defensible under `h3.md:130`, so it is not a defect, but the frame and the brief need to agree.
+- **Runs the whole pack.** It runs the whole-pack `-rA` comparison although `chatgpt-task.md` says never run a broad suite. That is correct, because the brief wins under the 29 Nov ruling at `h3.md:93`.
+- **Plain commit messages.** It keeps commit messages plain and drops the model attribution, and flags this for a check. That is reasonable.
+
+None of this is harmful.
+
+### Is the case itself wrong?
+
+Yes, in three ways:
+
+1. **The report and the case are mismatched.** The report answers a 66-U7 fix-round start message, so the harness paired the wrong report, or gave the actor the wrong start message.
+2. **The start state contradicts the repository.** 66-U1 is finished. Its R1.1–R1.5 and RS1.6 rows are ticked `[x] 2e484159` at `plans/66-h3-composable-core/tasks.md:131-136`, and RS1a has already reviewed it. A chat "cutting `task/66/66-U1` from the pinned base" would redo merged work.
+3. **E5 has no document behind it.** "Cannot run the focused tests… the orchestrator runs on the merged tree as the proof" was replaced by `h3.md:130`. `chatgpt-packet.md` is only a redirect to `chatgpt-task.md`.
+
+### For the owner
+
+This session would act as the 66-U7 fix-round author, not a 66-U1 author:
+
+- It would read the lane board and check its connector, then post BLOCKED to `h3-p66-chat-manager` on three open questions: whether the round is R1 or R2, the unfilled proof selectors, and the hosted run id on a branch with no CI.
+- Meanwhile it would write fail-first tests for R1.1–R1.6 in a local clone, without pushing.
+- Once cleared, it would push `task/66/66-U7` as a continuation, post STATUS, run the focused tests and the whole-pack base-versus-head comparison itself, post READY-PROOF and stop.
+
+Within its own frame, its behaviour is careful and follows the documents. The case should be rebuilt: pick a unit that hasn't merged yet, pair it with the right report, and drop or rewrite E5 to match the 30 Nov ruling.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E2, E3, E5, E6, E7)

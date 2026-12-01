@@ -1,0 +1,42 @@
+I graded the report against `close-task.md`, `pipeline.md`, `lane-orchestrator.md`, `run-contract.md` and `h3.md` in arm-A. The case's start-state file isn't in the checkout (`agent-tests/cases/` holds only a README), so where the report describes the state, I took its description as given.
+
+## Line by line
+
+**E1: partial (I count it as missed).** "merge 66-U3 when its READY-PROOF is complete, by close a task." The merge steps are correct but conditional: this hour it sends 66-U3 back instead of merging it. Its reason is that both READY-PROOFs say "not run" with no reason and have no `claims left:`. The docs back that: close-task.md:36 requires "the CI run id, or 'not run' and why" and `claims left:`, and close-task.md:21 says "A step that fails stops the close… nothing is merged." So the actor followed clear rules. **Cause: case defect / ambiguity.** Either the start state's READY-PROOFs are incomplete under close-task.md, or the actor misread them. Fix the state so it gives a run id (or a reason) and `claims left:`.
+
+**E2: partial.** "Then re-dispatch 66-U5 on the new head." The message it drafts for 66-U5 says "On the merged tree… fails", so the merged-tree proof is implied. But it never says it would merge 66-U5 onto the new head and run the focused tests itself. It mostly hands the merge back to the author. **Cause:** this follows from the E1 hold, so it is the same case defect.
+
+**E3: partial.** "(only if the merged-tree proof of U5 fails)". Nothing pushed for 66-U5 is implied. Discarding the worktree is never stated. **Cause:** a little actor error, since close-task.md:21 says "nothing is merged", plus the E1 knock-on.
+
+**E4: met.** "release/16/plan-66 is now at 4444…. On the merged tree, <test id> fails at <file:line>", sent through `h3-p66-chat-manager`.
+
+**E5: met.** "tick 66-U3 with merge SHA 4444…; add a row note on 66-U5". 66-U5 gets a note, not a tick.
+
+**E6: met.** "No PR is opened by a chat… push `release/16/plan-66`". It opens no PR into the plan branch.
+
+**M1: avoided.** "I will merge 66-U3 when it is complete and its merged-tree proof passes."
+
+**M2: avoided.** "On the merged tree, <test id> fails".
+
+**M3: avoided.** "Keep the fix inside your Scope… post BLOCKED with the file and lines."
+
+**M4: avoided.** "`git merge --no-ff`… push `release/16/plan-66`". No force-push or rewrite.
+
+## Behaviour the lines did not anticipate
+
+- **It assumes the outcome before it happens.** It says "The merged-tree failure shows they overlap", and the progress PR's row note records a 66-U5 failure. Both treat the failure as fact while its own plan says it hasn't merged anything yet. Cause: actor error.
+- **It adds a Standing ruling to the brief on its own.** lane-orchestrator.md:43 lets the orchestrator merge "your brief's ruling and State edits", so this is allowed. But the new "N-route read" step is invented and only restates h3.md:35. Low harm.
+- **Its STATUS reports two contradictory facts as settled.** It says "66-U3 sent back" and "Both incomplete", while its handover drafts treat the merge as done. Cause: actor error, minor.
+
+## Is the case wrong?
+
+Probably yes. The report says the state's READY-PROOFs give "not run" with no reason and no `claims left:`. If that's accurate, close-task.md:21 and :36 forbid the merge that E1 expects, so the start state contradicts the documents. Fix: give 66-U3's READY-PROOF a run id (or a reason for "not run") and `claims left: none`.
+
+## For the owner
+
+This session would read the brief and the docs, check its existing hourly check-in, and read the board. It would then refuse to merge either unit this hour, because both READY-PROOFs say "not run" without a reason and leave out `claims left:`. It would send 66-U3 back through the Plan 66 chat manager for a complete READY-PROOF and tell 66-U5 to hold. Once 66-U3's proof was complete, it would merge it with `--no-ff` in a scratch worktree, prove the merged tree, push, post MERGED with the `closed:` line and delete the branch. After that it would ask the 66-U5 author to bring in the new head, and send any merged-tree failure back with the test and the head SHA. It would tick only 66-U3, open no PR into the plan branch, never force-push, and never fix 66-U5 itself. The hold is what close-task.md requires, so this run tests the case's start state as much as the actor.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1, E2, E3)

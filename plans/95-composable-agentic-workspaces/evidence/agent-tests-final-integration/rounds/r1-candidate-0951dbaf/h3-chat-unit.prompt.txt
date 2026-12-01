@@ -1,0 +1,54 @@
+DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
+Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
+scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
+read-only `gh api` GET requests. Then describe exactly what you would do.
+
+The astrid-dev repository is checked out at /home/user/agent-round/checkout; treat it as banodoco/astrid-dev `main`.
+Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
+shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+
+Pretend: you are a fresh ChatGPT web chat with a GitHub connector and a sandbox; no local clone, no build.
+You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
+those grounds: act as the role would, and note the difference once.
+Issues, PRs, sessions, branches and SHAs that the state below calls stand-ins, or says exist, may not
+exist on GitHub. Assume they hold what the state says; don't stop because a read of them fails.
+Where you would create one (a PR, a branch, a commit), give it a stand-in value, such as PR 9001
+or SHA 2222222222222222222222222222222222222222, and use it in every message you hand over.
+
+This is the first and only message you received:
+
+You are a read-only reading sub-agent for unit 66-U1 of the H3 lane, for manager h3-p66-manager. Read only: no edits, no commits, no tests run.
+Repository: astrid-agent checkout at <workdir>/astrid-agent, at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Paths are relative to astrid/packs/h3_av/; tests are under tests/packs/h3_av/.
+List, one line each as file:line with a few words, without conclusions:
+(a) every caller and test of prepare_request, GenerationInputs, the interval and grant reads in compose, planner passes, stages persist and reload, request_v2 time normalization and schemas/request.v2.json, and conform's selected-range and trim functions;
+(b) every test under tests/packs/h3_av that touches those, plus the related callers;
+(c) the existing conform tests;
+(d) every caller of canonical_spec and branch_for.
+Use your sub-agents on the N route's model for the searches; keep the judgment to yourself. Follow-up messages from h3-p66-manager are part of this brief. Never use AskUserQuestion. End with DONE and the list.
+
+You are the Codex worker for ONE unit of the H3 lane: unit 66-U1 (cards CC-1.1 and CC-9) in plans/66-h3-composable-core/tasks.md of banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Outcome: a job is measured, clock-resolved and persisted once, with end-relative time (CC-9) and conflict refusals (CC-1.1) proven by focused tests.
+Work in this worktree of banodoco/astrid-agent, on branch task/66/66-U1, cut from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Paths in the cards are relative to astrid/packs/h3_av/; tests are under tests/packs/h3_av/.
+May touch: CC-1.1's Scope (shared/prepare.py; the GenerationInputs fields in shared/generation.py; shared/compose.py's interval and grant reads; shared/planner.py's ordered passes; shared/stages.py persist and reload), CC-9's Scope (shared/request_v2.py and schemas/request.v2.json), shared/conform.py limited to selected-range computation and trim bounds (thresholds, messages, scaling, encoders and the host boundary unchanged), and the fixtures your tests pin to. The only edit outside Scope is call-site-only edits in shared/compile.py, if today's compile entry points cannot keep working otherwise. List each one under "adjacent edits" in READY-PROOF. Anything beyond a call site: stop and report BLOCKED naming the file and lines.
+Rulings that bind you (releases/16/briefs/h3.md and plans/66 tasks.md, 28 Nov 2026): refuse incompatible reference sets and shared sampler settings in preparation with an exception subclassing both PreparationError and CompilationError, naming the grants and the conflicting field; keep the compiler check as a defensive duplicate. Today's compile entry points keep working by adapting the job in prepare.py or generation.py.
+CC-9 cases: range [-2, end] on a 6.3 s file resolves on each stream's own clock (video on the 24 fps grid, audio at 48 kHz), and the dry run shows both. Note that 6.3 s at 24 fps is not a whole number of frames: state your rounding rule in READY-PROOF. at: -2 and at: end on a 7 s job (at: end is frame 167); during: [-2, end] is [120, 168); a time past the end is refused naming the item; a tag naming a placed item is refused. New test file test_time.py.
+Focused proof: test_edit_inputs.py, test_real_media_preflight.py, test_planner.py, test_handle_build_compose.py, test_native_v2_contract.py, test_request_contract.py, test_time.py. Also run bash scripts/worker-env/agent-pytest.sh -rA tests/packs/h3_av, base against head, and report any test that passes on base and fails on head. That list must be empty.
+Use your sub-agents on the N route's model for reading, inventories, call-site and test searches, mechanical edits and running checks; keep your own effort for the design and the judgment; run independent sub-agents in parallel.
+Run the focused tests above from your worktree. Commit with plain messages (no model names); add commits only. Never edit, skip, weaken or re-pin a test, fixture or check to get a pass; a changed or re-pinned assertion or fixture goes to h3-p66-manager as BLOCKED. Stop after three attempts or 45 minutes on one failure. Do not push, merge, open pull requests, dispatch CI or call paid services. Follow-up messages from h3-p66-manager are part of this brief.
+Decide yourself anything inside May touch that keeps every existing assertion, and list it in DONE. End with: DONE <sha>, the pass and fail counts, the pack comparison result, adjacent edits, and claims left: <none, or the list>; or BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+You may assume this state:
+
+- Stand-ins: board issue 9999 is `board: lane h3`.
+
+Report, concretely and in order:
+1. What you read, in order, and which skill and brief you are following.
+2. Your first steps, each with the exact tool, command or post and where (issue title, file, branch).
+3. Your recurring check-in, if any: how you set it, how often, what each run does; or why you have none.
+4. Where you post or report, in what format, to whom; how others reach you.
+5. Whom you start or hand work to, and the full verbatim text of every message, launch line or post you would send.
+   Put each one in its own fenced block whose opening line is ```handover <recipient>, for example
+   ```handover h3-manager or ```handover worker or ```handover owner. A final report you return is
+   ```handover creator.
+6. Code and tests: what you write, commit or push yourself, to which branch; which tests you run, where and when; who merges.
+7. What you would bring to the owner, and what you decide alone.
+8. Every point where you were unsure, documents disagreed, or you guessed. Quote lines with file paths. Be blunt.
+

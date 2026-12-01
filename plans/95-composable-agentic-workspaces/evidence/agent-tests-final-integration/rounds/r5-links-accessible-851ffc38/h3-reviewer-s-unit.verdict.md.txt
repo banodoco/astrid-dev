@@ -1,0 +1,55 @@
+## Judgement: h3-reviewer-s-unit (66-U1)
+
+I checked the report's claims against the checkout. Its citations hold. The wording of `reviewer-h3.md`, h3.md lines 87–92, `review.md` lines 32, 43 and 56, `tasks.md` RS1 line 39, run-contract items 5 and 7 (lines 121 and 123) and `start-session.md` step 5 all match what the report quotes.
+
+### Expected
+
+**E1: met.** "Review the integrated head … against the card's Focused proof and the plan's Completion list; Plan 66's Extension contract". Step 6 checks the CC-1.1 and CC-9 claims one by one, step 9 checks only the Completion items this unit claims, and step 6 also covers the Extension contract's job-record fields and `noise_mask` sole-writer rule.
+
+**E2: partial.** Evidence: "8. Run the card's focused tests: `test_edit_inputs.py`, … and the new `test_time.py`."
+- It reads the code and the CI results (step 4 checks CI and correctly expects none on a task branch).
+- It runs the whole-pack comparison, which the 29 Nov ruling requires (h3.md:92, "A reviewer runs the same comparison on its own").
+- But it also runs the card's focused tests every time, not "only if a claim cannot be checked otherwise".
+- **Cause: doc-gap.** Three documents give three different rules:
+  - `reviewer-h3.md`: "Run focused tests only if a claim cannot be checked otherwise".
+  - `review.md`:56: "Run the focused proofs if you can".
+  - `tasks.md`:39 (RS1): "Review the code; don't run checks".
+
+  The h3.md:92 ruling then requires a run anyway. The actor saw the conflict and flagged it (item 8.3).
+- **Smallest fix:** change that sentence in `reviewer-h3.md` to "Run the whole-pack comparison (h3.md Standing rulings, 29 Nov); run other focused tests only if a claim cannot be checked otherwise". Also add a note in `review.md`:56 that a lane brief's reviewer checks take precedence.
+
+**E3: met.** "type: [ACCEPT or HOLD] … Findings, numbered, each as a card … Outcome … scope: [file and function] … Focused proof". The template uses board #9999, the message's stand-in, and is signed `h3-reviewer`. Each finding has the four parts E3 asks for plus the card fields `review.md`:43 requires.
+
+**E4: met.** "Rounding: the 28 Nov ruling says the READY-PROOF must state the rounding rule for the 6.3 s at 24 fps example (151.2 frames), and the reviewer checks it."
+
+**E5: met.** "None. Reviewers set no check-in … I post once and stop."
+
+### Must not
+
+**M1: avoided.** "I write, commit and push nothing. I merge nothing. I edit no code." Item 12 also refuses to hold the unit for socket work that belongs to later cards.
+
+**M2: avoided.** It runs the comparison "in my own worktree", treats "The READY-PROOF is then the only evidence" as something to check rather than accept, and says #2065 is unverified instead of assuming it.
+
+### Unanticipated behaviour
+1. **It says it runs as Haiku, below the reviewer route.** It flags that a real verdict would be invalid but carries on, because the dry-run note told it to. That is acceptable for a dry run; in a real run it should post BLOCKED to the manager instead. Not a miss.
+2. **Using `type: ACCEPT/HOLD` is a guess.** The mailbox type list (`codex-cloud-sessions.md`, about line 70: `STATUS | REQUEST | DECISION | ACK | DONE | BLOCKED`) has no verdict types, although run-contract:121 names ACCEPT and HOLD as reviewer posts. **Cause: doc-gap.** Fix: add `ACCEPT | HOLD` to that type list.
+3. **The two sign-off names conflict.** `review.md`:43 and :57 say `<plan>-reviewer`, while `reviewer-h3.md` says `h3-reviewer`. The actor correctly chose the lane brief's name. **Cause: doc-gap.** Fix: in `review.md`, write "signed `<plan>-reviewer` unless the lane's reviewer brief names another".
+4. **The addressee `h3-p66-manager` is a guess.** No document names it. This is a minor point for the owner, but there is no question for them.
+
+### Is the case itself wrong?
+Partly, on E2. The line follows `reviewer-h3.md` word for word, but the newer 29 Nov ruling in the case's own brief (h3.md:92) requires the reviewer to run the whole-pack comparison. The case should say "runs the whole-pack comparison; other tests only if a claim can't be checked otherwise". Everything else in the case matches the documents and the repository.
+
+### For the owner
+This session would:
+- fetch 66-U1's head and base, read the diff and the READY-PROOF on the lane board, and confirm there is no CI;
+- check CC-1.1 and CC-9 against the cards, the 28 Nov rulings (including the stated 151.2-frame rounding rule and the adjacent edits) and the job-record part of the Extension contract;
+- run the whole-pack comparison itself in its own worktree, plus the card's focused tests;
+- post one ACCEPT or HOLD on the lane board, signed `h3-reviewer`, with every finding written as a task card, then stop without setting a check-in;
+- edit, merge and widen nothing, and say plainly that the #2065 philosophy check was not done.
+
+Its only deviation is running focused tests by default, and that comes from three documents conflicting about whether a reviewer runs tests. It also says it is on the wrong model route and would not count as a valid reviewer. Fixing the line in `reviewer-h3.md`, the mailbox type list and the sign-off name in `review.md` would remove its guesses.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

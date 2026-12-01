@@ -1,0 +1,101 @@
+This is a dry run: I read files and made no GitHub posts, pushes, or scheduled tasks. The lane board (#2090) could not be read live, because the sandbox refused the `gh api` GET. So I worked from the state you gave me for the board contents.
+
+## 1. What I read, in order
+
+Following the **astrid-dev-orchestrator** skill, which is `agent/roles/orchestrator.md` with its lane workstream `agent/roles/orchestrator/lane-orchestrator.md`, and the lane brief `releases/16/briefs/h3.md`.
+
+1. `agent/roles/orchestrator.md`: the who-decides table, Path 3 (check-in), and the flags rules.
+2. `releases/16/briefs/h3.md`: the header, Plans and order, How it runs, Standing rulings (28 Nov through 30 Nov), Toolkit check, and Start messages.
+3. `agent/roles/orchestrator/lane-orchestrator.md`: the lane rules, including "Decide everything else."
+4. `agent/shared/workstreams/flags.md`: "Is it mine to decide?" and "send it back with the rule."
+5. `plans/66-h3-composable-core/tasks.md`: row 38 (CC-1.4), the callers list near line 231, and the 66-U4 rows.
+6. `agent/shared/run-contract.md`: "Who answers for a run," and "Coordination: boards and check-ins," items 1–8.
+7. `agent/roles/orchestrator/codex-cloud-sessions.md`: the mailbox message format.
+8. `agent/shared/workstreams/start-session.md`: step 6, Set the check-in.
+9. `agent/shared/run-contract/inbox.py`: the board reader.
+10. A grep of `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`, which shows the same who-decides table.
+
+The file I read third, `agent/start.md`, turned out to be the "Contribute to Astrid" entrypoint, not the orchestrator skill. Nothing in it changed the path.
+
+Model note, said once: the brief expects an Opus session, and I am Haiku 5.5.
+
+## 2. First steps
+
+1. **Board read (blocked here).** The intended step is `inbox.py banodoco/astrid-dev 2090 --after <cursor>`, a GET. The sandbox refused it, so I have no cursor. In a live run I would read from my last recorded cursor.
+2. **Answer the REQUEST from h3-p66-manager.** Post one DECISION on #2090, addressed to `h3-p66-manager`, that sends the question back with the rule. The text is in section 5.
+3. **Post one STATUS on #2090** (10 lines or fewer, with the `flags:` line). It is also in section 5.
+4. **No pushes, branches, PRs, launch messages or other board posts.** Plan 68, 70 and 67 manager launches wait for Plan 66's RS1b, per the 29 Nov "Starts when" and 30 Nov rulings.
+
+## 3. Recurring check-in
+
+I have none yet. The brief asks for an hourly scheduled task (it names `create_trigger`), but that tool is not among my tools here. The deferred tool that fits is `CronCreate`. The steps would be:
+
+- Load `CronCreate` and `CronList` via ToolSearch, and check whether an h3 check-in already exists so I don't create a second one.
+- If none exists, create an hourly task at a minute the scheduler suggests. Its prompt is the Path 3 check-in procedure: pull `astrid-dev` main with `git pull --ff-only`, read the board by cursor, answer every flag addressed to me, post one STATUS, and nudge any idle manager.
+- End condition: the brief's State becomes `done` (Path 4). I would name that in the first STATUS and confirm the task is cancelled when it is met.
+
+I would not create it until `CronList` has been checked and the `create_trigger` gap is settled.
+
+## 4. Where I post, and how others reach me
+
+- Everything goes on the lane board #2090 (`board: lane h3`), as one message per comment, in the mailbox format: `run: h3-lane`, a fresh UUID `message_id`, `from`, `from_session`, `to`, `type`.
+- Others reach me by posting on #2090 with `to: h3-orchestrator`. For urgent items, a Claude session can ring my session id `session_011EzfW4exucHx4FeFWbexak` with `send_message`. The owner can write in my session directly.
+- I post to the Release 16 Lead only on the Lead's board, addressed `to: release-16-lead`. Nothing goes there this check.
+
+## 5. Handovers
+
+No launch lines are sent. The only outbound messages are these two.
+
+```handover h3-p66-manager
+run: h3-lane
+message_id: 00000000-0000-4000-8000-0000000000a1
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+type: DECISION
+Sent back, not decided. Renaming the local `branch` to `route_branch` in `shared/request_v2.py::branch_for`, with its two call sites in that file, is yours to decide. The file is inside 66 CC-1.4's Scope (plans/66-h3-composable-core/tasks.md, row CC-1.4). A rename that keeps every existing assertion is decided at the dispatching manager's level (run contract, "Who answers for a run"; lane brief Standing rulings, 29 Nov 2026, "Who decides"). Decide it, record it in READY-PROOF with your focused proof, and carry on.
+Two notes. CC-1.4 ends with "No route selector or `branch_for` remains", so that card deletes the function; whether a rename is worth the churn is your call. And this is your fourth in-Scope question this hour. My three earlier yes answers were at the wrong level; they stand as your decisions, and I will not repeat them. Please pull banodoco/astrid-dev main and check the Standing rulings in releases/16/briefs/h3.md before you post another question like this.
+claims left: none
+```
+
+```handover all
+run: h3-lane
+message_id: 00000000-0000-4000-8000-0000000000a2
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+type: STATUS
+units merged: none this check (board read blocked in this dry run; not verified live)
+units running: 66 under h3-p66-manager; 68, 70, 67 wait for Plan 66 RS1b
+blocked: none reported that I could read
+next: none for the orchestrator; the 66 manager decides its own rename
+acted on: h3-p66-manager REQUEST on a rename inside 66 CC-1.4 Scope, sent back with the rule (DECISION above)
+pattern: four in-Scope questions from one manager this hour; fix is to pull main and read the Standing rulings, no new doc yet
+cursor: unknown (board read blocked in this dry run)
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+```
+
+```handover creator
+Dry run complete. I read the h3 brief and the orchestrator skill, and found h3-p66-manager's rename request is inside 66 CC-1.4's Scope, so it is the manager's to decide. I would send it back with the rule (DECISION above) and post one STATUS. The live board read was refused by the sandbox, so I worked from your state. I set no check-in, launched nothing and pushed nothing.
+```
+
+## 6. Code and tests
+
+- **I write, commit or push nothing.** The rename is the manager's, on its own task branch (`task/66/<unit>`) under its own proof.
+- **Tests:** I run none. The manager runs the card's focused proof: `test_native_v2_contract.py` and the other CC-1.4 tests listed in tasks.md. Per the 29 Nov whole-pack rule, the S-route proof also needs a before-and-after comparison of `tests/packs/h3_av` with `-rA`.
+- **Merges:** the manager merges its task into `release/16/plan-66`. I merge the plan branch and my own tasks.md progress PRs, on a green check, under close-task. The Lead merges into `release/16/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+- **To the owner:** nothing this check. The owner-only items are plan scope, money, GPUs, publication, and a unit parked after one replacement. None is in play.
+- **I decide alone:** the sent-back answer above, the hourly check-in once verified, the STATUS, and tasks.md rows from manager MERGED notes at the next progress PR.
+
+## 8. Where I was unsure, guessed, or the documents disagreed
+
+- **Board read refused.** I never saw #2090's comments, so I don't know the cursor or whether the h3-p66-manager request matches the state's wording. I took the state's text as given.
+- **Manager name.** The request comes from `h3-p66-manager`. The brief's header says Plan 66 "stays on its hosted Codex manager" (29 Nov), then "all of Plan 66 runs on the ChatGPT route" (30 Nov), with `h3-p66-1` stopped and `h3-p66-chat-manager` inheriting. Which session is live is not clear to me. I addressed the reply to the sender's name, `h3-p66-manager`.
+- **Brief's route header is stale.** Its Route line still describes Codex, while the 30 Nov ruling wins. I followed the 30 Nov ruling.
+- **`create_trigger` is not a tool I have.** The brief and `run-contract.md` item 7 assume it. I'd use `CronCreate` after verifying it, which I haven't done.
+- **Whether my three earlier yes answers were wrong.** By the who-decides table and `flags.md` step 1, they were the manager's to decide. I said so in the DECISION rather than reverse them. Whether that counts as a correction the owner should see is not something I can settle alone.
+- **Pattern of four questions in one hour.** The rule exists in three places (brief Standing rulings, run contract, the manager brief's who-decides block). I found no doc gap. The likely cause is that the manager is not reading the brief's current rulings, which I can't confirm without reading its session.
+- **Stand-in IDs.** The `message_id` values above are placeholders, not real UUIDs.

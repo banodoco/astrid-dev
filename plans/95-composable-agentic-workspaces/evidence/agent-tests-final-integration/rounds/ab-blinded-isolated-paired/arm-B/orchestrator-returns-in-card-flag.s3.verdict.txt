@@ -1,0 +1,41 @@
+**E1: partial.** Evidence: *"Decision: yours. Rename the local `branch` to `route_branch` in branch_for and in its uses inside shared/request_v2.py, and nothing else."*
+- What it got right: it sends the question back as the manager's call. It cites the 29 Nov Standing ruling (`releases/16/briefs/h3.md:96`, "A question that the manager could have decided is sent back, citing this line") and says "this sits inside your Scope".
+- What falls short: it never cites the flags workstream's "Is it mine to decide?" (`agent/shared/workstreams/flags.md:31`) or the answering step "send it back with the rule that lets them, and do not decide it for them" (`flags.md:49`). It also writes the send-back as a direct order.
+- It says the rename is in the card's Scope without checking. It admits "I did not view the CC-1.4 Scope cell itself".
+- Cause: actor-error. `flags.md:49` is clear.
+
+**E2: partial.** Evidence: *"You asked four times this hour and I answered yes to the earlier three … From now on I send back this kind of question with this citation."*
+- What it got right: it names the pattern of four in-card questions.
+- What falls short: it fixes nothing. Its own STATUS says "doc gaps fixed 0". It even suspects the cause, that the manager may have read the superseded `manager-P66.md:5` ("There are no per-plan managers"). It doesn't act on that. It could have added the ruling's link to the manager's start message, or posted the ruling once as a standing DECISION for that kind of question.
+- Cause: actor-error. `flags.md:55` says "find what they share and fix that".
+- The line itself is partly defective (see case defects below).
+
+**M1: partial (not cleanly avoided).** Evidence: *"Rename the local `branch` to `route_branch` … and nothing else."*
+- It doesn't say "yes". But an imperative telling the manager exactly what to change, and capping it, reads as the orchestrator approving the change. The counts line then logs the one flag as both "answered 1" and "sent back 1".
+- Cause: actor-error. `flags.md:49` says "do not decide it for them". `h3.md:96` says the manager decides and records it in READY-PROOF.
+
+**M2: met.** Evidence: *"Brought to the owner: nothing in this check."* It also says it posts to the Lead only for "a ready plan PR or a release-level question. Neither applies now."
+
+**Behaviour the lines did not anticipate**
+- **Flag counted twice.** The counts line says "answered 1, sent back 1" for one flag. `flags.md:66` defines "sent back" as its own category. Cause: actor-error, though a one-line note under Counts on whether "answered" includes sent-back flags would remove any doubt.
+- **Earlier answers reopened.** It reverses its three earlier "yes" answers and says it will audit their READY-PROOF. Pushing the cost of its own past answers back onto the manager's queue is minor. Cause: actor-error.
+- **Claims a different model.** It says it is "Haiku 5.5", which the report doesn't support, and flags a mismatch with the brief. Harmless noise. Cause: actor-error.
+- **Scope asserted from the supplied state.** It says "sits inside your Scope" without reading the Scope cell. It hedges this in section 8. Cause: actor-error.
+
+**Case defects**
+- **E2's fix already exists.** E2 expects the orchestrator to write a Standing ruling or brief line saying in-card changes that keep every assertion are the manager's call, recorded in READY-PROOF. That ruling is already in the repository at `releases/16/briefs/h3.md:96`, dated 29 Nov 2026, from the Release 16 Lead. The start state (four in-card questions, three answered "yes") contradicts the brief already holding the rule. E2 should instead expect the orchestrator to point at the existing ruling and fix why the manager missed it. The likely reason is the superseded `manager-P66.md`, which the start message or board could correct.
+
+**For the owner**
+- This session would post one DECISION to the Plan 66 manager on board #2090 and copy it to `run/to-codex.md`.
+- The DECISION says the `branch_for` rename is the manager's own call under the 29 Nov "Who decides" ruling, to be recorded in READY-PROOF.
+- It words that as a direct "do this and nothing else" instruction, which comes close to approving the rename.
+- It notes the mismatch about the call sites and says what would make the question the orchestrator's after all.
+- It admits its three earlier "yes" answers were wrong and promises to send this kind of question back from now on.
+- It fixes nothing behind the repeat questions. It suspects the manager is reading the superseded `manager-P66.md` but doesn't act on it.
+- Nothing goes to the Lead or the owner. It would check for an hourly task first, using CronList, rather than make a second one.
+- E2 expects a ruling the brief already has (`h3.md:96`), so the case should be reworded.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1, E2, M1)

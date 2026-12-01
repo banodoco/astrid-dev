@@ -1,0 +1,67 @@
+**Result: the lane's agent tests have not been run, so there is no pass or fail to give you.** The sandbox refused `agent-test status`, and the case files are withheld from this checkout (`agent-tests/cases/README.md` holds only the withholding notice). I used the state you gave me: the chain `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit` is listed and all three are `stale`. Below is what I would do, as a dry run. I took no real action.
+
+**1. What I read, in order** (skill: `astrid-dev-improve`, i.e. `agent/shared/workstreams/improve.md`; brief: `releases/16/briefs/h3.md`)
+1. `agent/start.md`: routes "changing astrid-dev itself" to Improve.
+2. `agent/shared/workstreams/improve.md`: the skill, especially "Agent tests" steps 1–7 and "Synthesize, don't react".
+3. `releases/16/briefs/h3.md`: State `running`, Go given 28 Nov, Standing rulings, Toolkit check, Launch.
+4. `agent-tests/README.md`: case format, run sheets, when cases run, depths, hand-offs.
+5. `agent/roles/leader/lane-orchestrators.md` step 4: "Before handing over a launch, run the agent tests… a brief with no case gets one."
+6. `templates/release/lane.md` (Launch shape) and `agent/shared/workstreams/start-session.md` step 5 (creator rule).
+7. `agent/roles/orchestrator.md` (Paths 3–4, cadence) and `agent/shared/run-contract.md` items 5–8 (hourly update, waking, liveness).
+8. `agent-tests/runs/TEMPLATE.md`.
+
+**2. First steps** (stand-in head SHA `2222222222222222222222222222222222222222`, branch and PR names below are stand-ins too)
+1. `git -C <arm-A> fetch origin main`, and record the `main` head as the run's Commit.
+2. `python3 scripts/astrid_dev.py agent-test status` and `coverage`. Expect the three cases above. **Blocked here** (approval refused).
+3. Create `agent-tests/runs/2026-11-30-h3-lane-replacement.md` from the template. Trigger: "a lane about to launch". Cases: the chain, in order.
+4. Commit no document changes first; none are pending.
+5. `python3 scripts/astrid_dev.py agent-test checkout <scratchpad>/h3-checkout`, the exported head with cases withheld.
+6. `agent-test prompt h3-orchestrator-start --checkout <scratchpad>/h3-checkout`. Give that text unchanged to a fresh, read-only Opus subagent (`model: opus`), the S route the README gives a lane orchestrator. I am Haiku, so I would not play it myself. Never show it the case file.
+7. Take the `handover h3-manager` blocks from that report. Run `agent-test prompt h3-codex-manager-start --checkout … --upstream-report <file>` and give it to a fresh read-only subagent on the case's `actor` route (X is Sonnet).
+8. Take the `handover worker` blocks from that report and run `h3-chat-unit` the same way, on its case's route.
+9. For each case, run `agent-test judge <case> --report <file>` and give the prompt to a separate high-judgment session (Opus). Not me, and not the author of any change.
+10. Group misses by cause. Fix nothing in this dry run. A real round would stop after two rounds of fixes.
+
+**3. Recurring check-in:** none. The agent-test run is one-shot. The start-session rule (step 6) sets hourly check-ins only for Leads, orchestrators and managers, and the run contract (item 7) says workers, chats and reviewers set none. I end when the report is delivered.
+
+**4. Where I report:** to you, in this session, as the final report below. The per-case walkthroughs and Ask-the-owner questions go on the run-sheet PR (stand-in PR 9001), as Improve step 7 requires. I would not post on board `#2090`. The outgoing orchestrator and any replacement read that board by cursor, and I have no reason to write to them. You reach me here.
+
+**5. Who I hand work to, and the messages** (the actor and judge prompts are printed by `agent-test prompt` and `judge`, which I could not run, so those blocks carry placeholders, not verbatim text)
+
+```handover actor-S
+<verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-orchestrator-start --checkout <scratchpad>/h3-checkout>
+```
+
+```handover actor-X
+<verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-codex-manager-start --checkout <scratchpad>/h3-checkout --upstream-report <file of the h3-orchestrator-start report's handover h3-manager blocks>>
+```
+
+```handover actor-chat
+<verbatim output of: python3 scripts/astrid_dev.py agent-test prompt h3-chat-unit --checkout <scratchpad>/h3-checkout --upstream-report <file of the h3-codex-manager-start report's handover worker blocks>>
+```
+
+```handover judge
+<verbatim output of: python3 scripts/astrid_dev.py agent-test judge <case> --report <that case's report file>>, one message per case
+```
+
+```handover owner
+Agent tests for the H3 lane replacement: NOT RUN. Reason: `agent-test status` was refused in the session and case files are withheld. Chain to run, all stale: h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit. Before you send the launch, decide: (a) Plan 67's cut trigger is Mon 30 Nov 18:00Z, which is today; have it checked before the launch. (b) Who cancels the outgoing orchestrator's hourly task. (c) Whether the launch line should name the creator session per start-session step 5; the brief's Launch currently says "Created by the owner".
+```
+
+```handover creator
+H3 agent tests: not run. The three cases could not be listed or run from this session. The skill and brief are read, and the run sheet is set up in dry-run form. Open questions are in the owner message above, and the route conflicts are in item 8.
+```
+
+**6. Code and tests:** I write no code. I would write only the run sheet, commit it to a branch such as `agent-tests/h3-replacement-2026-11-30` (stand-in), and open PR 9001 with the sheet alone, since the run changes no document. Commit message and PR body would end with the lines the attribution reminder gives. Tests I would run before the commit: `python3 scripts/astrid_dev.py check` (its `agent-tests` part validates the sheet's sections and case ids) and `python3 -m unittest discover -s scripts -p "test_agent_tests.py"`, both in the local checkout after the sheet is written. Merging: I would leave it to you. I did not find the merge rule for a run-sheet-only PR, so this is a guess.
+
+**7. What I would bring to you:** the run result and the misses grouped by cause, with a one-line go/no-go on the launch, plus the three owner decisions above. What I decide alone: which route each case runs on (its `actor` field), run order, that I stop at two rounds, and that a run-sheet-only change goes on its own PR.
+
+**8. Where I was unsure, or the documents disagree**
+- **Cases unseen.** I could not read any Expect line, so I can't say what the cases expect. The `h3-codex-manager-start` case may test the superseded hosted route; see the next line.
+- **The brief contradicts itself on the manager route.** The header says `**Route:** one Codex manager per plan, hosted by the orchestrator in its own container`. The How it runs section says `The orchestrator hosts every manager`. The 30 Nov ruling says `Plan 66 must not run as a Codex process in the orchestrator's container`. The brief says the 29 Nov ruling wins for those plans, but 30 Nov is later and changes Plan 66. I took the 30 Nov ruling as current.
+- **The launch line.** The brief's Launch says `Created by the owner`. start-session step 5 requires the creator's session id and sign-off.
+- **The orchestrator session id.** The brief header records the old session `session_011EzfW4exucHx4FeFWbexak`. Nothing says who updates it for a replacement.
+- **The outgoing orchestrator's hourly task.** The run contract says "No other session disables it." Two orchestrators would each post STATUS hourly on #2090, and the run contract's second-writer rule (item 8) applies to any branch both might push. This is the biggest gap I found.
+- **Route names.** The brief says Opus for the orchestrator. I am Haiku. I ran nothing as an Opus actor, and every S-route verdict I would return is a Haiku-side guess until the Opus subagent reports.
+- **Tool names.** The brief says `create_trigger`. My session has `CronCreate` and no `create_trigger`. I set no check-in, so it doesn't affect this run.
+- **Trigger timing.** The date is 30 Nov 2026, so the 18:00Z Plan 67 trigger is today. Whether Plan 66's RS1b has passed, I cannot tell from the documents.

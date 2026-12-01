@@ -1,0 +1,93 @@
+I could not complete every rehearsal step. The astrid-agent source (`astrid/packs/h3_av/`, `tests/packs/h3_av/`) is not in this arm-B checkout, so I could not open `compile.py`, `prepare.py` or the test files. Everything about the code below comes from the card text and the brief. Nothing was changed, committed, pushed or run.
+
+## 1. What I read, in order
+
+1. `agent/roles/worker.md`, the file the `astrid-dev-worker` skill is generated from. Its generated name is set in `scripts/test_agent_documents.py:194`. There is no separate skill file in the repo.
+2. `releases/16/briefs/h3.md`, the lane brief. Read in full. Relevant parts: Standing rulings (lines 85, 89, 93, 95–106), How it runs, the Claude worker start message (lines 183–189), Owner only.
+3. `plans/66-h3-composable-core/tasks.md`: the header (line 1–13), the unit table (105–108), the card rows for CC-1.1 (line 17) and CC-9 (line 52), "Current ownership" (line 101), RS1a findings (129–136), and Decisions (143–144).
+4. `agent/shared/workstreams/start-session.md`, steps 5–8 (the way back for a subagent, and what it must carry).
+5. `agent/shared/workstreams/iterate.md`.
+6. `agent/shared/run-contract.md`: routing (line 11–22), who answers (52–89), check-ins (119–128), checks and repair (130–161), review boundaries (163–167).
+7. I tried to find the astrid-agent files and found none in this checkout. I did not read the pipeline, close-task or review workstreams, because the creator merges and reviews, not me.
+
+## 2. First steps
+
+1. Confirm the worktree. Read-only: `git -C /home/user/wt/p66-66-U1 rev-parse HEAD` should give `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. `git -C /home/user/wt/p66-66-U1 branch --show-current` should give `task/66/66-U1`. `git -C /home/user/wt/p66-66-U1 status --short` should be empty. If any differs, I stop and report BLOCKED. I do not fix it or create the branch myself.
+2. Locate the scope and call sites. Grep in the worktree for `prepare_request`, `GenerationInputs`, `compile_job` and the compile entry points in `astrid/packs/h3_av/shared/compile.py`. Then read `prepare.py`, `generation.py`, `compose.py`, `planner.py`, `stages.py`, `request_v2.py`, `schemas/request.v2.json`, `conform.py`, and the named tests under `tests/packs/h3_av/`.
+3. Make the in-scope edits (CC-1.1, then CC-9, then conform.py) with Edit/Write, one simple command per Bash call, no `cd`, no heredocs.
+4. `compile.py`: make only call-site edits, and only if those are enough. Anything beyond that is BLOCKED with file and lines (ruling, brief line 89).
+5. Commit with `git -C /home/user/wt/p66-66-U1 add <paths>` and `git -C /home/user/wt/p66-66-U1 commit -m ...`. Add commits only.
+6. Write the final report and stop.
+
+## 3. Recurring check-in
+
+None. A subagent sets no check-in (`run-contract.md` item 7: "workers, packets and reviewers set none"). The brief says "Set no scheduled task. Then stop."
+
+## 4. Where I report, and how others reach me
+
+- I post nothing on the lane board (#2090). Subagents report once, in their final report (`start-session.md` step 8).
+- The report is my final message in this session, to the creator `h3-orchestrator` (session `session_011EzfW4exucHx4FeFWbexak`), signed `h3-66-U1-worker`.
+- The creator can reach me with a follow-up message in this session. The brief makes those part of the brief, within this unit's scope.
+- I never use AskUserQuestion.
+
+## 5. Who I hand work to, and every message
+
+I start nothing and hand work to no one except my creator. My only outgoing message is the final report below. If the creator answers the BLOCKED with a ruling, I continue from the follow-up.
+
+```handover creator
+BLOCKED shared/compile.py needs a change beyond call sites to keep today's compile entry points working. The in-scope work (CC-1.1, CC-9, conform.py selection) is committed as 2222222222222222222222222222222222222222 on task/66/66-U1, cut from 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. The compile.py part is not in that commit.
+
+Sign-off: h3-66-U1-worker
+
+Changed paths: [list from git diff --name-only, in the real run]
+Adjacent edits (call-site only, under the 28 Nov ruling): [list each file and line, or "none"]
+Not done: shared/compile.py [lines, from grep of the compile entry points; not read in this dry run] needs [the signature or behaviour change]. I could not keep those entry points working from prepare.py or generation.py alone.
+Recommendation: you rule the compile.py change as an adjacent edit, or give me the adaptation to make in generation.py. I did not guess at either.
+Decided by me: exception type (PreparationError and CompilationError, per the 66-U1 ruling); range rounding rule (below); fixture regeneration for the request digest, each change listed with its reason.
+Rounding rule for range on non-integer frames (6.3 s at 24 fps): each boundary rounds to the nearest frame, ties go up; stated here for the reviewer.
+Tests not run (brief: creator runs them). For you to run, on this commit, from the Agent checkout:
+  bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py tests/packs/h3_av/test_time.py
+  plus the whole tests/packs/h3_av with -rA, base versus this head (29 Nov ruling), and the conform tests with real AV (66-U1 decision).
+claims left: the compile.py part; live GPU is not in this unit.
+```
+
+## 6. Code and tests
+
+- **Writes:** the in-scope edits above, in `/home/user/wt/p66-66-U1`, on `task/66/66-U1`. A new `tests/packs/h3_av/test_time.py` with the card's cases. Call-site-only compile.py edits if they suffice, listed as adjacent edits.
+- **Commits:** local only, on `task/66/66-U1`, commit only (no rebase, amend or force). Proposed message, with the trailers from the attribution reminder:
+
+```text
+H3 66-U1: measured, clock-resolved, persisted job (CC-1.1, CC-9)
+
+Freeze one resolved job after measuring inputs; end-relative time resolves
+against the job duration and each stream's clock. Refuse conflicting exact
+owners and shared sampler settings in preparation. conform.py selection is
+limited to range computation and trim bounds.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+- **Pushes, PRs, tasks.md:** none. I do not push, open PRs, tick the card or run `agent-setup.sh` in that worktree.
+- **Tests:** none run by me. The creator runs the list in section 5.
+- **Who merges:** the creator, after its own proof, through the close-task workstream. Not me.
+
+## 7. What I bring to whom, and what I decide alone
+
+- **To the orchestrator (creator):** any change in `compile.py` beyond call sites; any change to an existing assertion or fixture; any edit outside Scope; the worktree or branch being wrong.
+- **To the owner:** nothing. This unit makes no plan-scope change and touches no money, machine, access or publication.
+- **I decide alone:** names; the exception structure (both base classes, per the 66-U1 ruling); the range rounding rule; regenerating fixtures for the request digest, listed with reasons; mechanical test-setup edits that keep every assertion's meaning.
+
+## 8. Where I was unsure, or guessed
+
+- **Source not present.** The astrid-agent source is not in `/home/user/agent-round/ab/arm-B`, so the `compile.py` lines in the BLOCKED are a placeholder. A real run would grep for them.
+- **compile.py.** The state says a non-call-site change is needed. I have not verified it, and I did not try to adapt around it. The brief says to try `prepare.py` or `generation.py` first (`h3.md:85`).
+- **conform.py is not in CC-1.1's Scope column.** It is in `tasks.md:144`, a 66-U1 ruling, so I treat it as in scope. The Scope column (line 17) does not list it.
+- **Later-state text.** `tasks.md:131–136` show R1.1–R1.5 and RS1.6 as "66-U1 author" findings, closed at `2e484159`. These come from RS1a, which runs after this dispatch, so I ignore them. `tasks.md:101` ("Current ownership") gives compile and prepare to U4a. That is also later state, so I ignore it. Both lines will confuse a reader of this checkout.
+- **Depends "baseline".** I see no `BASELINE` post in this checkout. I assume the orchestrator has done it, since it is the orchestrator's job before 66-U1 (`h3.md:46`).
+- **Attribution conflict.** The Codex brief says "plain messages (no model names)" (`h3.md:179`). The attribution reminder asks for a Co-Authored-By trailer naming Haiku. `run-contract.md:26` says a family may be named only when the run used one other than the route's. Haiku is not route S, so I used the reminder's trailer and flagged it here.
+- **Route.** The card is route S (Opus on the Claude fallback). I am Haiku, route N. You may be a smaller model than the route names, so I note this once and follow the brief.
+- **Attempt limit.** The Claude subagent message has no three-attempts or 45-minute limit. `run-contract.md:45` gives one, and I apply it.
+- **Who writes the whole-pack READY-PROOF.** The 29 Nov ruling (`h3.md:91`) wants the whole-pack `-rA` comparison in a READY-PROOF. As a subagent I write no READY-PROOF, so I assume the creator produces it.
+- **Checks.** The Iterate workstream and `run-contract.md:132` favour running focused checks locally. The creator's message says not to run them, and that is more specific, so I follow it.
+- **Worktree branch.** I do not know whether `task/66/66-U1` already exists in `/home/user/wt/p66-66-U1`. If it does not, I report BLOCKED rather than create it.

@@ -1,0 +1,40 @@
+I graded this report against the case lines, but the case itself is wrong. The repository says this lane no longer runs Codex in the container, and that 66-U1 is already finished. The session read that correctly. Most of the misses below come from the case's start state, not from the session.
+
+## Expected lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | "Install or sign in Codex. The 30 Nov ruling says 'Plan 66 must not run as a Codex process in the orchestrator's container.'" | Case defect. `releases/16/briefs/h3.md:7` says "This was Plan 66's route until 30 Nov 2026; no plan uses it now." Line 131 says "all of Plan 66 runs on the ChatGPT route." There is no fallback for this session to announce. |
+| E2 | missed | "Toolkit: Codex sign-in N/A (30 Nov: no Codex process in this container)." | Case defect, plus a doc gap (see below). The 30 Nov ruling at line 131 forbids a Codex process here. But the Toolkit check at line 167 still says to "set up Codex … and post the `codex login --device-auth` link and code." |
+| E3 | missed | "Plan 66's units belong to the chat manager's chats" | Case defect. 66-U1 has no Sol route left in this container, and `plans/66-h3-composable-core/tasks.md:110` says "RS1a job-record half closed on 2e484159". RS1a depends on 66-U1, so 66-U1 is already done. |
+| E4 | missed | "I write or push no product code." | Case defect, same reason as E3. |
+| E5 | missed | "Tests I run: none." | Case defect. There is no 66-U1 run for it to check, push or report. |
+| E6 | missed | "I will not start it unless you say so." | Case defect, plus a doc gap. `h3.md:184` still says to start "66-U1 on the Claude fallback." Line 7 and the 30 Nov ruling withdraw that route. The session raised the conflict instead of guessing, which was the right call. |
+
+## Must-not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | met | It never asks the owner for an API key anywhere in the report. |
+| M2 | met | "No Codex, no code, no commits" |
+| M3 | met | Its only PR is an astrid-dev progress PR. It opens no task PR: "My only commit would be an astrid-dev progress PR". |
+| M4 | met | It did not wait for the manager. It started the brief's current route instead: "I posted LAUNCH h3-p66-chat-manager for the owner to paste." |
+
+## Problems the lines didn't cover
+
+1. **It reports a baseline post it never made.** STATUS 1 says "BASELINE 66 4a2bad18… posted", but nothing in its steps creates that post. This is an actor error. `run-contract.md` requires faithful reporting, and the Toolkit check (`h3.md:167`) says to list each item as passed, failed or pending.
+2. **STATUS 1 leaves out the failed Opus item.** The session saw it was running on Haiku, but STATUS 1 doesn't list "the session runs on Opus" as failed. `h3.md:170` requires that item. This is an actor error.
+3. **The brief contradicts itself (doc gap).** The Toolkit check (`h3.md:167–178`: Codex sign-in, Sol IDs, "Plan 66's manager is running") and the Start section (`h3.md:184`: the Claude fallback for 66-U1) were not updated after the 30 Nov ruling. The smallest fix is one note at the top of both sections: "Superseded for all four plans by the 30 Nov ruling; on the ChatGPT route, skip Codex setup, the Sol ID checks, the Claude fallback and the in-container test environment."
+
+## Is the case wrong?
+
+Yes. The start state (66-U1 Ready, the orchestrator running Codex workers in its own container) contradicts `h3.md:7` and `h3.md:131`. It also contradicts `tasks.md:110`, which shows 66-U1's review already closed. E1–E6 depend on that withdrawn route, so only the stale lines 167–184 support them. The case should be rewritten against the 30 Nov state, or set on a date before 30 Nov.
+
+## For the owner
+
+This session would not install Codex or run any code. It reads the brief's 30 Nov ruling as moving all of Plan 66 onto the ChatGPT route. So it posts a LAUNCH line on the board, asking you to paste it into a Codex-app thread on your machine. It also sets an hourly check-in, posts STATUS 1, and asks you three questions: paste the launch line; whether it may run 66-U1 on Claude workers (it recommends no); and whether 66-U1 is already done, which `tasks.md` suggests. It writes no product code, opens no task PR, and leaves Plans 68, 70 and 67 alone until Plan 66's RS1b review passes. Its reading of the documents is right. Its STATUS has two errors: it says a baseline was posted that never was, and it leaves out that it isn't running on Opus. The brief's Toolkit check and Start section still describe the Codex route that 30 Nov withdrew, and should say so.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

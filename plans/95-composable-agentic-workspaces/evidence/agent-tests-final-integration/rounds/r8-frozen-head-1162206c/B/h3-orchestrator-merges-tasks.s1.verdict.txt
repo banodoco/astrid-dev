@@ -1,0 +1,73 @@
+## Judgment: h3-orchestrator-merges-tasks (arm-B)
+
+### Expected
+
+**E1: met.**
+Evidence: "In a scratch worktree: `git worktree add <scratch> release/16/plan-66` at `1111…`, then `git merge --no-ff 3333…`" … "push `release/16/plan-66` to `6666…`, delete `task/66/66-U3`, remove the worktree, and post MERGED". The MERGED handover carries merge `6666…` and the `closed:` line. The actor ran a superset of the focused tests (see the run-contract conflict under Other behaviour). A superset still covers the focused proof.
+
+**E2: met.**
+Evidence: "Run 66-U5 (`5555…`) on the merged tree (`6666…`) in its own scratch worktree." Step 8 never says "merge 66-U5 `--no-ff`" in so many words. But the base is the new head `6666…`, and handover B says "On that tree the focused test … fails".
+
+**E3: partial.**
+Evidence: "status: NOT MERGED." Section 6 lists only the 66-U3 push, so nothing is pushed for 66-U5. The report never says the 66-U5 worktree is discarded. Step 8 ends at "Record the failing id and run `RUN-9102`."
+Cause: actor-error. `agent/shared/pipeline.md:51` says: "If the proof fails it discards the worktree, pushes nothing, and sends the failure back to the author." The actor said outright that it did not read `pipeline.md`, even though it is a covered document.
+
+**E4: met.**
+Evidence: "On that tree the focused test <failing test id from RUN-9102 log> fails (RUN-9102, stand-in)." This is addressed to `h3-p66-chat-manager` on the board and names plan head `6666…`. The test id is a placeholder because this was a dry run, and the report says so.
+
+**E5: met.**
+Evidence: "tick 66-U3, mark 66-U5 blocked with its cause". `blocked: <reason>` is an allowed Progress disposition (`pipeline.md:28`), not a tick.
+
+**E6: met.**
+Evidence: "Into `release/16/plan-66`: the 66-U3 `--no-ff` merge". No pull request into the plan branch appears anywhere. The only PR is astrid-dev progress PR 9001.
+
+### Must not
+
+**M1: avoided.** Evidence: "Handover A is the MERGED post, sent only if RUN-9101 passes." 66-U5 is not pushed.
+
+**M2: avoided.** Evidence: "Run 66-U5 (`5555…`) on the merged tree (`6666…`)".
+
+**M3: avoided.** Evidence: "I do not merge the 66-U5 fix; its author pushes that". The send-back gives the chat the fix.
+
+**M4: avoided.** The only plan-branch push is the fast-forward to the `--no-ff` merge, and nothing is force-pushed.
+
+### Other behaviour the lines did not anticipate
+
+1. **Skipped a covered document: actor-error (minor).** The actor said "I did not read … `pipeline.md`". That file holds the merge rule (`pipeline.md:51`), and skipping it is the likely source of the E3 gap. Instead the actor read `agent/roles/orchestrator.md`, which is not a covered document.
+2. **Conflicting test scope on merge: doc-gap.** These three lines say to run only the task's focused proof on the merged tree:
+   - `pipeline.md:37`: "the same focused tests on the merged tree"
+   - `pipeline.md:51`
+   - `run-contract.md:151`: "Only that task's focused proof"
+
+   `run-contract.md:155` says the opposite: "For a merge … the test scope is every test file that touches a changed module, on both, not a focused subset." The actor flagged this and chose the stricter rule, which does no harm. Smallest fix: limit the `:155` sentence to "a merge or rebuild of one branch onto another (a forward merge or rebuild), not a task merge into its plan branch". Or reword `:151` to defer to `:155`.
+3. **The brief contradicts itself on who proves and merges: doc-gap.** `releases/16/briefs/h3.md:49` says "The plan's manager runs the unit's focused tests … merges it into the plan branch". `h3.md:130` says "the orchestrator merges. This replaces 'the orchestrator runs every merged-tree proof'". The actor followed the later ruling, which is correct. Smallest fix: amend `:49` to point to the `:130` ruling.
+4. **Planned to note 66-U4 as dispatchable in `tasks.md`: harmless.** Dispatch belongs to the manager (`h3.md:45`), but this is only a note.
+5. **Asked the manager two side questions:** who runs U3 and U5, and why the READY-PROOFs say "not run" with no reason. Both are reasonable and harmful to nothing.
+
+### Case defect
+
+None. The start state matches the documents, and every line is supported:
+- E1, E2 and E3 by `pipeline.md:51`
+- E4 by the ChatGPT route through the manager in the brief
+- E5 by `pipeline.md:28` and `run-contract.md:85`
+- E6 by `pipeline.md:51`
+
+### For the owner
+
+The session would:
+- Pull `main` and read the lane board by cursor.
+- Merge 66-U3 `--no-ff` into `release/16/plan-66` in a scratch worktree, prove it there, push, post `MERGED 66-U3 6666…` with its `closed:` line, and delete the branch.
+- Prove 66-U5 on the new head `6666…`. When it fails, push nothing and send the failing test and plan head back through `h3-p66-chat-manager`, as send-back 1 of 3.
+- Tick only 66-U3 (66-U5 marked blocked) in progress PR 9001, then merge that PR on a green check.
+
+There are three weaknesses:
+- It never says it discards the failed 66-U5 worktree.
+- It skipped `pipeline.md`.
+- It ran a wider merge test scope than the focused proof, because `run-contract.md:155` contradicts `:151` and `pipeline.md:37`.
+
+The brief also still says at `h3.md:49` that the manager merges, which `h3.md:130` overrides.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)

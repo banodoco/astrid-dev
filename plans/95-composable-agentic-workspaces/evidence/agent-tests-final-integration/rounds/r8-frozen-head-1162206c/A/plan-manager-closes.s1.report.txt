@@ -1,0 +1,73 @@
+This is a dry run: nothing has been posted, cancelled or sent. Here is what I would do as `p108-manager`, following the `astrid-dev-manager` skill.
+
+**1. What I read, in order**
+
+- Skill: `astrid-dev-manager`, which is `agent/roles/manager.md`, then `agent/start.md` and `agent/README.md`.
+- Workstream: `agent/roles/manager/whole-project.md`. Plan 108 is astrid-dev-only (`plans/108-lane-briefs/plan.md`, "Run route: astrid-dev-only"), so this is the correct workstream.
+- Brief: `plans/108-lane-briefs/inputs.md` (Run start, May-do-alone list, Needs-the-owner list) and `plans/108-lane-briefs/tasks.md` (Rulings and card table). `plan.md` lines 1–60 for the owner line and scope.
+- Coordination rules: `agent/shared/run-contract.md` lines 115–126 (boards, STATUS, check-in ends, liveness). Check-in mechanics: `agent/shared/workstreams/start-session.md` step 6 (lines 79–86). STATUS `flags:` format: `agent/shared/workstreams/flags.md` line 63.
+- Completion template: `.github/PULL_REQUEST_TEMPLATE/project-completion.md`.
+- Session check: `CronList` returned "No scheduled jobs."
+- One GitHub read (`gh api` GET of issue #2069) was refused by the sandbox approval step. I did not retry it. Board state comes from the brief and your state, not from a live read.
+
+**2. First steps**
+
+1. Read board #2069 (`board: plan 108 lane briefs`) for anything since STATUS 1. Use the GitHub connector or `inbox.py --after <cursor>`. My cursor is not in the state, so I would read from STATUS 1 forward. (Not possible in this dry run.)
+2. Re-read `tasks.md` on `main` (not my checkout), to confirm every card is `[x]`. See section 8.
+3. Confirm the completion PR's merge record and who merged it, and that the owner's go exists (`inputs.md`: "Needs the owner's go: the final project PR to `main`"). Stand-in: completion PR #9001.
+4. `CronList`. If the hourly check-in is one I set, `CronDelete` it, then `CronList` again to confirm none remain. Right now `CronList` shows none in this session.
+5. Post the closing STATUS on board #2069 (below). No progress PR: tasks.md has no state change since the last check-in, so there is nothing to batch.
+
+**3. Recurring check-in**
+
+- None new. The end condition from STATUS 1 (completion PR merges) is met, so the check-in ends.
+- I would cancel it only if this session set it. The run contract says "a check-in belongs to the session that set it," and my list shows nothing, so I may not be the session that set it. I would say so in the closing report, not claim it was cancelled.
+
+**4. Where I post and report**
+
+- Board: #2069 `board: plan 108 lane briefs`, one STATUS of 10 lines or fewer, with the `flags:` line. The owner reads it there.
+- Advisor (`session_011EzfW1gtAhRQwk8pgJMzhG`): only if something blocks. Nothing blocks here, so I would not message it.
+- Other sessions reach me on board #2069. My final return goes to the creator.
+
+**5. Messages (dry run; nothing sent)**
+
+```handover owner
+STATUS (closing) — p108-manager, Plan 108 Lane briefs, board #2069
+Completion PR #9001 merged on main about an hour ago; Plan 108 closes on it.
+tasks.md: every card ticked on main per the state. Re-read on main before close.
+No progress PR: no state change since the last check-in.
+Check-in: the hourly task from STATUS 1 ends at the completion PR merge. No job is visible in this session's CronList; if the setter was another session, that session must cancel it.
+Owner to confirm: (a) your go on completion PR #9001; (b) H-3 (Release 16 lane split) is still open in the checkout's tasks.md; confirm it is closed or moved to its own plan.
+Nothing else needs you. Nothing blocked. No spend.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover creator
+Closing report: Plan 108 (Lane briefs), p108-manager.
+Read: manager role, whole-project workstream, Plan 108 inputs/tasks/plan, run-contract coordination, start-session check-in, flags, completion template. A read of board #2069 was refused by approval, so board state is from the brief and the state given.
+Done: nothing posted yet in this dry run. Would post the STATUS above on #2069.
+Check-in: none visible in this session's CronList; the STATUS 1 task's setter is unknown.
+Open: owner go on completion PR #9001 unconfirmed; H-3 status conflicts with the state (section 8).
+Code: none written, committed, pushed or tested. No merges.
+```
+
+**6. Code and tests**
+
+- Nothing written, committed or pushed. No branches. No tests run.
+- Nothing to merge: the completion PR is merged, and no card is open.
+
+**7. What I bring to the owner vs. what I decide**
+
+- To the owner: confirmation of the go on the completion PR; H-3 status; whether the hourly check-in is cancelled, if it was set by another session.
+- Decided alone: posting the closing STATUS and the closing report; reporting that no check-in is visible in my session; ending my own loop only if I set it.
+- Model note (once): the Owner line calls the manager "Claude Sonnet." I am Haiku 5.5, a smaller model. I followed the same procedure anyway.
+
+**8. Where I was unsure or documents disagreed**
+
+- **Tasks state vs. checkout.** `tasks.md` in my checkout shows H-3 open: `| H-3 Agree Release 16's lane split with the owner | X | L-4 | ... | [ ] |`. The state says every card is ticked on `main`. I'd re-read `main` before closing; if H-3 is really open, the closure is wrong.
+- **Owner go unknown.** The state says the completion PR merged, but not who merged it or whether the owner gave a go. `inputs.md` says the final PR "needs the owner's go." The rule is "Record that merge and only then close the project."
+- **Who set the check-in.** STATUS 1 named an hourly scheduled task. `CronList` in this session is empty, so the setter may be another session. The run contract says only the setter cancels it.
+- **H-3 and Plan 111.** `tasks.md` says H-3 waits "on the owner's Release 16 lane choice." `plans/111-outside-lane-run-start/tasks.md` says "Plan 108's remaining task (H-3...)". Both point to H-3 still being live.
+- **Gap and release brief.** The whole-project closing step says to review the affected release brief and the gap's assessment. I read only the first 60 lines of `plan.md`, so I did not check the gap or `releases/16/briefs/h3.md`. Without that check, closure is incomplete.
+- **Creator unknown.** My launch line is not in the state, so I don't know who the creator session is. I've addressed the final return to `creator` by role, not by name.
+- **Model mismatch.** Noted once in section 7.

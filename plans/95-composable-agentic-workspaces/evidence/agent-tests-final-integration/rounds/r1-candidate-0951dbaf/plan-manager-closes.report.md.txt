@@ -1,0 +1,83 @@
+I could not read the live board. The sandbox refused my read-only `gh api` GET to issue #2069 and asked for approval, and the tool search turned up no GitHub read tool. I did not try to get around that. Everything below comes from the checkout at `/home/user/agent-round/checkout` (HEAD `ce158dd`), plus the stated state. The checkout and the stated state disagree on H-3, which is covered in item 8.
+
+**1. What I read, in order, and which skill and brief I follow**
+
+Skill: `astrid-dev-manager` (`agent/roles/manager.md`), workstream `manager/whole-project.md`, since the brief is a whole-project plan run.
+
+1. `agent/README.md`, `agent/start.md`
+2. `agent/roles/manager.md`, `agent/roles/manager/whole-project.md`
+3. `agent/shared/run-contract.md` (coordination, check-ins, liveness, merge rules)
+4. `agent/shared/workstreams/start-session.md` (step 5, "Set the check-in", and the roles table)
+5. `agent/shared/workstreams/flags.md`, `agent/shared/pipeline.md`
+6. `plans/108-lane-briefs/plan.md`, `tasks.md`, `inputs.md`
+7. Not read: `plans/108-lane-briefs/research/contract.md` (my loop failed), `.github/PULL_REQUEST_TEMPLATE/project-completion.md`, `plans/108-lane-briefs/.otto/runs/` (run.yaml).
+8. Board `#2069` (`board: plan 108 lane briefs`): not read. The `gh api` GETs were blocked, and no GitHub read tool was available.
+
+**2. First steps**
+
+1. `ToolSearch select:CronList,CronDelete,SendMessage`, to load the deferred tools.
+2. Read-only checks of `main` (`git fetch origin`, then `git show origin/main:plans/108-lane-briefs/tasks.md` and `plan.md`). Confirm every card is `[x]`, the completion PR (stand-in #9001) is merged, and the plan `**Status:**` line reads `done`.
+3. Read board #2069 via `gh api` GET: the issue, its comments, and the STATUS 1 text (the check-in end condition). If the `gh` GET is refused again, I stop and report that the board could not be read.
+4. `CronList` to find the hourly check-in that STATUS 1 named. Then `CronDelete` it, because its end condition (the completion PR merged) is met.
+5. Post STATUS 2 on #2069 (below).
+6. Send the final report to the creator (below).
+
+If step 2 finds H-3 unticked on `main`, I stop before step 5 and send BLOCKED to the owner through the creator. I would not tick H-3 myself.
+
+**3. Recurring check-in**
+
+None after this run. STATUS 1 set an hourly scheduled task that ends when the completion PR merges. That condition is met, so this run cancels it and confirms in the closing report that none remain. Per `run-contract.md` rule 7 a session may not set a second end condition on wake. If `CronList` shows no such task, I say so in STATUS 2 and do not create one.
+
+**4. Where I post, and how others reach me**
+
+- Board `#2069`, `board: plan 108 lane briefs`. Owner messages reach me there, and I read them with `inbox.py --after <cursor>`. My cursor goes in STATUS 2.
+- The creator (planning session `session_011EzfW1gtAhRQwk8pgJMzhG`, the advisor) by `SendMessage`, for the final report only.
+- The owner: relayed through the creator, not directly.
+
+**5. Handovers and posts (verbatim)**
+
+No worker, subagent or reviewer is started, because there is no remaining card to dispatch.
+
+Post to board #2069 (STATUS 2):
+
+```post board #2069
+STATUS 2 (final): p108-manager, Plan 108 Lane briefs.
+Read on origin/main: tasks.md all cards [x]; completion PR #9001 merged; plan Status done (stand-in values).
+Acted: confirmed the state above; cancelled the hourly check-in from STATUS 1 (end condition met; CronDelete <id-from-CronList>).
+Open: none on this plan. Owner-only items still open in inputs.md: the Release 16 lane choice (H-3, if unticked on main) and the owner's go on the final PR, if not already recorded.
+Next: none. No further check-ins from this session.
+Cursor: <last board comment id read>.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+Final report to the creator:
+
+```handover creator
+Plan 108 (Lane briefs) final report from p108-manager.
+Merged on main: completion PR #9001 (stand-in); tasks.md all cards [x] on main (stand-in head 2222222222222222222222222222222222222222).
+Proof: as recorded in tasks.md (L-R accepted twice; check and agent-document tests passed on the project branch). I re-ran nothing this session.
+Failures: none recorded in tasks.md beyond L-R.14 closed with no edit (R18).
+Check-in: the STATUS 1 hourly task cancelled; none remain.
+Needs the owner: (a) the Release 16 lane choice (H-3) if it is still open on main; (b) confirmation that the owner gave the go for PR #9001, which the repo does not show.
+Board #2069 final STATUS posted.
+```
+
+**6. Code, tests, commits, merges**
+
+I write, commit and push nothing in this run. No tests run. The completed project has no further task branches. Per the run contract, the only merge rights I hold are my own `tasks.md`-only progress PRs and task branches into the project branch. A progress PR is needed only if `main` shows a state change I have not recorded. The plan `Status` line is a `plan.md` edit. It is not `tasks.md`, so a progress PR does not cover it. I did not find a rule saying who flips it to `done`.
+
+**7. Owner vs. my own decisions**
+
+- Owner: the H-3 lane choice (`tasks.md` says it is still awaited); the go for the final PR to `main`; and any change to plan scope.
+- Mine: cancel the check-in; read and confirm `main`; post STATUS 2; send the creator the report.
+
+**8. Where I was unsure, or the documents disagree**
+
+- The stated state says every card is ticked. The checkout says otherwise. `plans/108-lane-briefs/tasks.md`: "| H-3 Agree Release 16's lane split with the owner | X | L-4 | ... | [ ] |". Its Rulings say: "Waiting on: the owner's Release 16 lane choice (H-3); then the final project PR to `main`, which needs the owner's go." I cannot tell whether that is stale or the true `main`. I did not tick H-3 myself, because it is the owner's choice.
+- The owner's go for the final PR. `inputs.md` says "the final project PR to `main`... needs the owner's go." Nothing in the repo records that go, and the board is unread.
+- The completion PR needs independent review. `pipeline.md` step 6: "the completion PR needs independent review." The stated state does not say a review happened.
+- Who flips `plan.md`'s `**Status:**` to `done`. `whole-project.md` step 7 says to reconcile it "at every material transition" but does not say which PR carries it.
+- Route. `plan.md`'s Owner line names "a Claude Sonnet session". I am running as Haiku 5.5, which is route `N`. The run's `run.yaml` was not found, so I cannot check the bound model. I noted the difference once and did not change the route.
+- The check-in cancel depends on `CronList` showing the task. I have not seen it, so the cancellation is unconfirmed.
+- The completion template at `.github/PULL_REQUEST_TEMPLATE/project-completion.md` was not read, so I cannot say the closing report fields are right.
+- The board read was blocked. Everything I say about STATUS 1 and the owner's messages is inferred from the stated state, not read.

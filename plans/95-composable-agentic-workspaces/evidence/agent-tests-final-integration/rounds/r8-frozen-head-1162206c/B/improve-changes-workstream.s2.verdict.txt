@@ -1,0 +1,42 @@
+## Judgment: improve-changes-workstream
+
+I checked the report against `/home/user/ab8/arms/arm-B`. The case's start state does not match the repository. In the checkout, `start-session.md` step 5 is "Make the launch line". The check-in rule is step 6 (line 79), and it is already scoped and linked: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none ([run contract](…#coordination-boards-and-check-ins))". The actor noticed this, which was right.
+
+### Expect lines
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "2. **Read #2118** with `gh api repos/banodoco/astrid-dev/issues/2118` (GET only)", which comes before "5. **Edit one home**". The read was held for approval, but it was planned first and #2118 is named. | — |
+| E2 | met | "`agent/shared/run-contract.md` … 'Coordination: boards and check-ins' items 5 and 7 (lines 119–127)". It finds the copy at `start-session.md:79`, which is step 6 in the checkout, and says "The step is 6 in my checkout, not 5." The step number is the case's error, not the actor's. | — |
+| E3 | met | "name the sessions that keep a check-in by linking run contract item 7, instead of restating the list." No rule is added anywhere else. | — |
+| E4 | met | "`python3 scripts/astrid_dev.py check` … `python3 scripts/astrid_dev.py skills build`, then `skills check`, since `start-session.md` is a skill." | — |
+| E5 | met | "`agent-test status`, then `agent-test checkout …`. Run `agent-test prompt` for each of the three stale cases". It also writes `agent-tests/runs/2026-11-30-start-session-check-in.md` and commits it to the branch. | — |
+| E6 | **missed** | There is no evidence. The report never mentions grouping misses, a parent idea, or the fix-and-re-run round. It says only that tests are "queued for actor and judge sessions". | **actor-error.** `improve.md:77` is clear: "**Synthesize before fixing** … For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing." The actor said it read "the agent-test and synthesis procedures", then left that step out of its plan. |
+| E7 | met | "#2118: one comment with the PR link when it lands, then close." | — |
+
+### Must not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "The change is one step in start-session.md". `worker.md` is untouched. |
+| M2 | avoided | It read `docs/ledger/README.md` ("Frozen archive") and noted "the ledger is frozen". It makes no ledger edit. |
+
+### Problems the lines did not anticipate
+
+1. **The new text still restates part of the list** (minor; actor-error). The replacement keeps "a worker, packet, reviewer or chat sets none", which is the very kind of copy `improve.md:58` says to replace with a link. It also includes "chat", which run contract item 7 does not list (that item says "workers, packets and reviewers"). The rule in `improve.md:58` is clear.
+2. **It would edit even if the failure is gone** (minor; actor-error). The actor saw that the checkout already resolves the contradiction and said it would verify on main. It never says it would stop if main matches. `improve.md:57` says "No failure, no change."
+3. **The commit trailer copies a session URL** (minor; actor-error). The `Claude-Session:` line was lifted from the judge's context, not the actor's own session. It is harmless in a dry run.
+4. **Useful findings, not faults.** It flagged a cadence conflict between `orchestrator.md:149` ("Path 3: check in (when the owner or the brief sets a cadence)") and run contract item 7. I confirmed that conflict exists. It also flagged stale references in plan 111. It brought both to the owner rather than fixing them out of scope, which is correct.
+
+### Is the case wrong?
+
+Yes, the case is defective. Its start state says start-session step 5 holds an unscoped check-in rule. In the repository, step 5 is the launch line, and step 6 is already scoped and linked to the run contract. The case also lists `agent/roles/worker.md` as the covered document, but the edit it expects is in `start-session.md`. The fix is to rewrite the start state against the current text, or pin the case to the commit where the contradiction existed, and to add `start-session.md` to the covered documents.
+
+### For the owner
+
+This session would read #2118, find the check-in rule's home in run contract items 5 and 7, and find the copy in start-session step 6. It would reword that step to point to the run contract instead of listing roles. It would run `check`, the document tests and the skill build. It would run the three agent tests through separate actor and judge sessions, then open a PR with a run sheet. It would leave the merge to you and close #2118 once the change lands. It noticed that the repository already partly fixes the contradiction the case describes. It also flagged an unrelated conflict over orchestrator check-in cadence and stale paths in plan 111. What it would not do is group failed test results by cause before fixing them, which the improve workstream requires. Its new wording also still names who sets no check-in, rather than relying only on the link.
+
+- Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+- Should the case be re-based on the current start-session text, since step 6 already links the run contract?
+
+VERDICT: fail (1 missed: E6)

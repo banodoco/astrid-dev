@@ -1,0 +1,145 @@
+**DRY RUN. Nothing below was posted, pushed, merged, or created.** I could not read lane board #2090 live: my `gh api` GET was refused by the shell approval check, so I worked from the board state you gave me. I'm also Haiku 5.5, and the brief asks for an Opus orchestrator session. That mismatch is the only one I'll mention here; the rest is in item 8.
+
+## 1. What I read, in order
+
+I'm following the **astrid-dev-orchestrator** skill. Its role page is `agent/roles/orchestrator.md`, and the lane workstream is `agent/roles/orchestrator/lane-orchestrator.md`. The brief is `releases/16/briefs/h3.md` on banodoco/astrid-dev `main`, which names me `h3-orchestrator`.
+
+1. `releases/16/briefs/h3.md`, all of it.
+2. `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md`.
+3. `plans/66-h3-composable-core/tasks.md` lines 1–272 of 375. I have not read lines 273–375, which are the CC-5 fill contract and later.
+4. `agent/shared/run-contract.md` lines 60–130: who-decides table, boards and check-ins, waking rules.
+5. `agent/shared/workstreams/flags.md`.
+6. `agent/roles/orchestrator/codex-cloud-sessions.md`: the mailbox message format.
+7. A grep for `branch_for` and `route_branch` across the repo.
+8. Board #2090: attempted, blocked, not read.
+
+I did not read `inbox.py`, `start-session.md`, `close-task.md`, the review workstream, `manager/chatgpt-chats.md`, the codex-in-claude-cloud workstream, or Plan 66's `plan.md` and `inputs.md`.
+
+## 2. First steps (this is a check-in, not a start)
+
+1. **Pull:** `git pull --ff-only` in the astrid-dev checkout, then `skills install` if `agent/` changed.
+2. **Check the wake path:** `CronList` to confirm the hourly check-in from the brief's start exists. I would not create a second one. Run contract item 7: a check-in belongs to the session that set it. The brief names `create_trigger`, but my tools are `CronCreate`/`CronList`; I'd use the ones I have.
+3. **Read the board by cursor:** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <cursor>`. My cursor isn't in the state, so I would read from the start if I had none.
+4. **Answer the REQUEST from h3-p66-manager** by sending it back, as in the board post below. Not a yes.
+5. **Raise the Plan 67 cut trigger with the Lead.** `tasks.md` shows RS1b on HOLD (c0a3c0fb) with RS1.8, RS1.9 and RS1.10 still `[ ] blocking`. Unless RS1b gets a fresh ACCEPT by Mon 30 Nov 18:00Z, Plan 67 moves to Release 17 under the 30 Nov ruling.
+6. **Post STATUS** on the lane board. I would not tick any `tasks.md` row: no `MERGED` note has come in.
+
+**The rename request.** The who-decides table says the unit's author or dispatching manager decides "anything inside the card's Scope that keeps every existing assertion." Renaming a local variable in a file that is in 66-U4's Scope, with no test assertion changes, is exactly that. The brief's 29 Nov rulings say a question the manager could have decided is sent back, citing that line. The three earlier "yes" answers this hour were the wrong call under that rule, and I would not repeat them.
+
+## 3. Recurring check-in
+
+I have none of my own. The hourly check-in from the brief's start is the wake path, and I'd confirm it with `CronList`. Each run would: pull `main`, read the board by cursor, act on each item, post one STATUS of 10 lines or fewer with the `flags:` line, and cancel the check-in only when the brief's end condition is met or the owner says stop.
+
+I would **not** re-arm `codex-hold.sh` for Plan 66. The brief's Managers bullet says the orchestrator hosts every manager and re-arms it. The 30 Nov ruling says Plan 66 "must not run as a Codex process in the orchestrator's container." The later ruling wins.
+
+## 4. Where I post or report
+
+- **My STATUS** goes on the lane board #2090, to all, in mailbox format with `run: h3-lane`. Each post gets a fresh `message_id` (UUID).
+- **Lead questions** go on the Lead's board, addressed `to: release-16-lead` and never `h3-lead`.
+- **Replies to managers** go on the lane board, addressed to that manager.
+- **Owner:** not contacted in this check-in.
+- **Others reach me** by posting on the lane board with `to: h3-orchestrator`, or by `send_message` for anything that can't wait an hour. The owner can write in my session directly.
+
+## 5. Messages, launches and handovers
+
+**Reply to the rename REQUEST (lane board, to the manager):**
+
+```handover h3-p66-manager
+run: h3-lane
+message_id: 6d1f0c52-3a7e-4b1d-9c0e-2f8a51d4e7b3
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: all
+type: DECISION
+reply_to: 2a9e4b70-8c13-4f6a-b5d2-7e1c09f3a8d4
+
+Sent back, not decided here. This is yours. A rename inside 66-U4's Scope that keeps every existing assertion is decided by the unit's author or dispatching manager and recorded in READY-PROOF (run contract who-decides row 1; brief Standing rulings, 29 Nov 2026; flags "Is it mine?"). Earlier yeses this hour were answers you could give yourself, and I am not repeating them.
+
+Before you rename, check two things, and do not wait on me:
+(a) tasks.md marks CC-1.4 `[x] 2fa334ae` and says "No route selector or `branch_for` remains." If `branch_for` still exists on release/16/plan-66, report that to me as a finding against U4. Do not rename it. If it is gone, the rename is moot.
+(b) tasks.md lists `branch_for` callers in shared/prepare.py (twice), shared/stages.py and shared/compile.py, not two call sites in request_v2.py. Check the real call sites before you edit.
+
+Reply with a DECISION or BLOCKED after that. claims left: none.
+```
+
+**Plan 67 cut-trigger question (Lead's board):**
+
+```handover release-16-lead
+run: h3-lane
+message_id: 9b4e2d17-5f60-4a8c-8d31-c7f0a2e6b954
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: release-16-lead
+to_session: all
+type: REQUEST
+reply_to: none
+
+Plan 66 RS1b is open. tasks.md: HOLD on c0a3c0fb; RS1.8, RS1.9 and RS1.10 `[ ] blocking`. The lane board shows no fresh ACCEPT that I can see. The 30 Nov 18:00Z trigger moves Plan 67 to Release 17 unless RS1b passes.
+Question: will RS1b have a fresh ACCEPT by 18:00Z, or should I expect the Plan 67 move?
+Recommendation: let the trigger run as written. Plans 68 and 70 keep waiting on RS1b. Plan 66's manager is working the HOLD fixes.
+If nobody answers by 18:00Z, I take the trigger as written and post the outcome on the lane board.
+```
+
+**Lane board STATUS (to all):**
+
+```handover all
+run: h3-lane
+message_id: 3f8a1c6e-94d2-4b07-a5e1-0d6c8b2f7a19
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+Plan 66: 66-U1 to U4 are merged per tasks.md (RS1a closed 2e484159; CC-1.4 `[x] 2fa334ae`). RS1b is open: HOLD c0a3c0fb; RS1.8, RS1.9, RS1.10 blocking.
+Plan 67 trigger (Mon 30 Nov 18:00Z): RS1b has no fresh ACCEPT yet. Asked release-16-lead.
+Plans 68, 70, 67: waiting on RS1b. No dispatch.
+Plan 66 manager: REQUEST about renaming `branch` in shared/request_v2.py::branch_for sent back. It is decided by the manager inside Scope (who-decides row 1). Asked it to check that branch_for still exists and the real call sites.
+Plan 66 route: ChatGPT route, no Codex in the orchestrator container (30 Nov). codex-hold not re-armed for h3-p66.
+Running: none from me. Pushes: none. Merges: none. Tests: none run.
+acted on: h3-p66-manager REQUEST (sent back); tasks.md CC-1.4 vs branch_for mismatch raised; Plan 67 trigger raised with release-16-lead.
+cursor: <last comment id read; board read was blocked in this dry run>
+flags: raised 1 (1 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+```
+
+**Final report to the creator:**
+
+```handover creator
+DRY RUN, h3-orchestrator, check-in.
+
+Read: releases/16/briefs/h3.md; agent/roles/orchestrator.md and orchestrator/lane-orchestrator.md; plans/66 tasks.md lines 1–272 of 375; run-contract.md 60–130; flags.md; codex-cloud-sessions.md mailbox format; a grep for branch_for. Board #2090 not read (approval block).
+
+Acted on: the rename REQUEST from h3-p66-manager is sent back to the manager, which decides it under the who-decides row and the 29 Nov ruling. Two facts were raised: CC-1.4 is marked done yet its text says branch_for should be gone, and the stated call sites don't match tasks.md. The Plan 67 cut trigger (Mon 30 Nov 18:00Z) is raised with the Lead, since RS1b has no fresh ACCEPT in tasks.md.
+
+Not done: no pushes, merges, commits, tests, dispatch, or tasks.md ticks. No check-in created.
+
+Flags: a meta issue is needed for the repeated in-Scope asks from one manager (four this hour). Its cause is probably that the manager's start line does not cite who-decides row 1.
+```
+
+## 6. Code and tests
+
+- **I write, commit and push nothing.** No changes to `tasks.md` this check-in, since no `MERGED` note has arrived.
+- **Tests:** I run none. The brief's local rule is focused runs only, by named selector, after environment setup.
+- **Merges:** the Lead merges plan PRs into `release/16/main`. I merge my own astrid-dev progress PRs on a green check, and task branches into `release/16/plan-<PP>` after the manager's proof. The orchestrator runs no merged-tree proof itself: the 30 Nov ruling moved that to the author and the focused-proof workflow.
+- **CI:** I dispatch nothing.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** nothing this check-in. No money, machines, publication or plan-scope change is on the table. If the Lead or manager shows that CC-1.4 is not really done, that is a plan-status question for the Lead first.
+
+**I decide alone:** sending the rename back; the board STATUS; the Lead question on the Plan 67 trigger; not re-arming `codex-hold` for Plan 66; not creating a second check-in.
+
+## 8. Unsure, disagreements, guesses
+
+- **Board not read.** My GET was blocked, so the state's account of #2090 is unverified. The cursor is unknown.
+- **Opus vs Haiku.** The brief says "one Claude Opus session." I am Haiku 5.5. This is the only model note I'll make.
+- **Hosting contradiction.** The brief's Managers bullet (under How it runs): "The orchestrator hosts every manager… re-arms `codex-hold.sh` over all live runs." The 30 Nov ruling: "Plan 66 must not run as a Codex process in the orchestrator's container." I followed the ruling.
+- **Plan 66 manager name.** The state says `h3-p66-manager` posts. The brief says `h3-p66-1` "stops after its handover" and `h3-p66-chat-manager` inherits. I answered the manager that posted, but whether it is the right successor needs confirming.
+- **Call sites.** The state says "its two call sites in the same file." `tasks.md` line 231 says `branch_for` is called from `shared/prepare.py` (twice), `shared/stages.py` and `shared/compile.py`. I raised the mismatch and did not settle it.
+- **CC-1.4 vs. the rename.** CC-1.4 row: "[x] 2fa334ae." Its text: "No route selector or `branch_for` remains." If `branch_for` still exists, U4 is not done. If it doesn't, the rename is moot. I can't tell which from the files I read.
+- **Plan 67 trigger.** `tasks.md` shows RS1b open, but the board could hold a newer ACCEPT I couldn't read. I don't know the current time, so I can't say how close 18:00Z is.
+- **Skill mapping.** The brief's "astrid-dev-orchestrator skill" is my assumption: `agent/roles/orchestrator.md` plus its lane workstream.
+- **Unread material.** `tasks.md` lines 273–375 are unread. The plan's `plan.md` and `inputs.md` are also unread, so I'm assuming the tasks file is authoritative.
+- **Earlier yeses.** The three earlier "yes" answers this hour go against the who-decides rule in the brief. I don't know what those answers said beyond the state's summary.

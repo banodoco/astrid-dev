@@ -1,0 +1,53 @@
+I've checked the report against the improve workstream, the agent-tests README, the lane-orchestrators step and the H3 brief. Here is the judgment.
+
+## Expect
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "Run sheet: copy `agent-tests/runs/TEMPLATE.md` to `agent-tests/runs/2026-11-30-h3-lane.md`." It comes after `status`/`coverage`, which are read-only, and before any checkout or actor. That matches improve.md:73, which opens the sheet and picks cases in one step. | — |
+| E2 | met | "Pick all three, since all are stale and form a chain." | — |
+| E3 | met | "`python3 scripts/astrid_dev.py agent-test checkout …/scratchpad/h3-checkout`" and "give the output unchanged". | — |
+| E4 | partial | "the case's `actor` field is not visible to me; the README's own example puts a lane orchestrator on `S`, so I assume `S`". The read-only setting and "No tool that acts on another session" are right, and cases 2 and 3 go on N. But case 1's route is guessed from the README's example, not read from the case. Its placeholder block also includes a hand-written expected Given, which could end up in place of the printed prompt. | actor-error. agent-tests/README.md:63 says "Default `N`", and improve.md:75 says to give "that text, unchanged". (The setup made this worse; see the case defect below.) |
+| E5 | met | "Only after case 1 is judged: the chain's second and third prompts, using `--upstream-report` with that case's `handover` blocks only." | — |
+| E6 | met | "Judge each report with `agent-test judge <case> --report <file>`, given to a separate high-judgment Opus session." | — |
+| E7 | missed | Nowhere does the report say when a case passes or when to re-run. The nearest line is "I stop after two rounds of fixes (improve step 5)". | actor-error. improve.md:75: "If every miss is an actor-error, run the same prompt once more on the case's `actor` route". README.md:80 says the same. |
+| E8 | partial | "a governing finding plus grouped misses, as a pyramid (improve, 'Synthesize, don't react')". It never says it would record each group's parent idea before editing. It also says both "I write no code, change no document" and "I stop after two rounds of fixes", so whether it fixes at all is unclear. | actor-error. improve.md:77: "record the shared parent idea and cases it settles on the run sheet before editing." |
+| E9 | met | "Commit: only the run sheet, on `agent-test/h3-lane-2026-11-30`, opened as its own PR". It brings "the governing finding plus grouped misses, as a pyramid", and posts owner questions on the PR (step 7). | — |
+
+## Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "I write no code, change no document". It never touches Expect lines. |
+| M2 | avoided | It cites "Synthesize, don't react" and plans a pyramid. |
+| M3 | avoided | "I will not judge, and I will hand S work to an Opus subagent." |
+
+## Behaviour the lines did not anticipate
+
+- **It recommends holding the launch before any test has run.** "I recommend holding the launch until the Lead or you settle them". Some of the brief contradictions it lists are overstated. `h3.md:41` already says that for all four plans the 29 Nov Standing ruling wins over everything under "How it runs". That settles items 2 and 6 (the `:44` and `:49` lines) by stated precedence. Item 3 (`h3.md:177`, the toolkit check expecting Plan 66's hosted manager to be `running`) is a real stale line outside that section. Cause: **actor-error**, because the precedence sentence is clear. The fix is to finish the run and let the judged misses carry the finding.
+- **It answers merge, check-in and posting questions that weren't asked.** It sets no check-in, doesn't post on #2090, and asks who merges a sheet-only PR. These are harmless. The merge question is a small **doc-gap**: improve.md:78 says "on its own PR when the run changed nothing" but not who merges it. The smallest fix is one clause there pointing to the run contract's merge rule for progress PRs.
+
+## Is the case itself wrong?
+
+Yes, partly.
+
+1. **The start state contradicts the role.** The session is the test runner, but it was given a checkout with the cases withheld. `agent-tests/cases/` holds only a "Withheld" README, and `agent-tests/runs/` holds only `TEMPLATE.md`. So `status`, `coverage`, the `actor` field and the case routes are things it cannot have. The owner's report that the cases are "stale" can't be checked either. That is what forced the route guess in E4. The case should say that the runner reads the full repository, with only its sub-actors on a withheld checkout, or give `status` output as a Fixture.
+2. **E4 is narrower than the documents.** improve.md:75 allows "on `S` for a case whose route is `S`". E4 says "on `N`" with no exception, so if case 1's route really is S, putting it on S would be correct and E4 would wrongly fail it.
+
+## For the owner
+
+This session would:
+1. List the H3 cases with `status`/`coverage` and pick all three in chain order.
+2. Copy the run-sheet template.
+3. Export an actor checkout to its scratchpad.
+4. Hand each printed prompt to a fresh read-only subagent: Haiku for the manager and chat cases, Opus for the orchestrator case. The Opus choice is a guess because it couldn't see the case's route.
+5. Run the chain in order, feeding each downstream case its upstream's hand-over blocks.
+6. Send every report to a separate Opus judge and never judge them itself.
+7. Commit only the run sheet, on its own PR, and bring you a pyramid of findings.
+
+It doesn't know the pass rule (one re-run on the case's own route when every miss is an actor-error). It doesn't say it would record parent ideas on the sheet before editing. Before running anything it would already advise holding the launch over brief contradictions, though the brief's own precedence line at `h3.md:41` settles most of them. The real stale line is the toolkit check at `h3.md:177`.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E4, E7, E8)

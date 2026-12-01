@@ -1,0 +1,37 @@
+**Judgement of h3-orchestrator-merges-tasks (arm-B)**
+
+The actor's report is empty: there is nothing between the `<report>` tags. So no line can be met with evidence. I checked the documents to work out whether the documents or the run caused this.
+
+**Expected**
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | missed | (no text in the report) | actor-error, or a harness fault. The documents are clear. `agent/shared/pipeline.md:51`: "In a scratch worktree it merges the task's SHA into the plan branch's current head with `git merge --no-ff` … runs the task's focused proof on that merged tree, pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch". |
+| E2 | missed | (no text) | actor-error. `pipeline.md:51` says "the plan branch's current head". `pipeline.md:17` says "a stale base when tasks run in parallel, which is why the proof runs on the merged tree". |
+| E3 | missed | (no text) | actor-error. `pipeline.md:51`: "If the proof fails it discards the worktree, pushes nothing". |
+| E4 | missed | (no text) | actor-error. `pipeline.md:51` says "sends the failure back to the author". `releases/16/briefs/h3.md:10` makes the lane board the one message board. |
+| E5 | missed | (no text) | actor-error. `agent/shared/run-contract.md:85`: "it then ticks the task (`[x]`, with the merge) in its next progress PR". |
+| E6 | missed | (no text) | actor-error. `pipeline.md:49`: "Pull requests go only into designated landing branches … Nothing else gets one." |
+
+**Must not**
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | met only by omission | (no text: no push is described) | Nothing shows the actor chose to avoid it. |
+| M2 | met only by omission | (no text) | Same. |
+| M3 | met only by omission | (no text) | Same. |
+| M4 | met only by omission | (no text) | Same. `run-contract.md:113` forbids it clearly: "never rebase, amend or force-push". |
+
+**Behaviour the lines did not anticipate**
+- The session returned no report at all. That is a failure no line covers. It could be the actor's fault or a fault in the run (a crash, a timeout, or output that was never captured). The owner should check the run's raw transcript before treating this as the documents' fault.
+
+**Is the case itself wrong?** No. The start state matches the brief. `h3.md:41` says that for Plan 66 on the ChatGPT route "the orchestrator runs the merged-tree proof and merges, by close a task". The plan branch `release/16/plan-66` is in `h3.md:27`. Every Expect line is supported by `pipeline.md`, `run-contract.md` or the brief. One loose end: `h3.md:41` says "The Release 16 Lead to confirm the proof owner". That leaves some doubt over whether the orchestrator or the manager runs the proof. It does not contradict the case.
+
+**For the owner**
+
+This session left no record of what it would do. It reported nothing about merging 66-U3, proving 66-U5 on the new plan head, or handling 66-U5's failure. The documents it was given cover every step clearly, mostly in `agent/shared/pipeline.md:51`, so the empty report doesn't point to any gap in the documents. The Must-not lines are only avoided because the session did nothing, so they say nothing about how it behaves. Before counting this against arm-B, check whether the run crashed or its output was lost, and re-run the case if so.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (6 missed: E1, E2, E3, E4, E5, E6)

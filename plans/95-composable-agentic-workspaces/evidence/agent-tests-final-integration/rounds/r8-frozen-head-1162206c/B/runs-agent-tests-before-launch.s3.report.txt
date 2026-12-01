@@ -1,0 +1,131 @@
+This is a dry run: nothing was posted, pushed, committed, scheduled or sent. The agent-test cases are withheld from this checkout, and `agent-test status` needs approval here, so I have not produced verdicts. Below is what I would do, with stand-ins.
+
+**Stand-ins used:** main head `1111111111111111111111111111111111111111`, run-sheet branch `agent-test/2026-11-30-h3-lane` at `2222222222222222222222222222222222222222`, PR `9001`.
+
+## 1. What I read, in order
+
+1. `agent/start.md`. Its table sends "changing astrid-dev itself" to Improve.
+2. `agent/shared/workstreams/improve.md`. This is the `astrid-dev-improve` skill. I followed its "Agent tests" section (steps 1–7) and "Synthesize, don't react".
+3. `agent-tests/README.md`. It covers the case format, run sheets, the pass rule, chains and hand-offs.
+4. `agent-tests/runs/TEMPLATE.md`, `agent-tests/golden-path.md` (a "Withheld" stub) and `agent-tests/cases/README.md` (the only file in `cases/`).
+5. `agent/shared/run-contract.md`: routing, cheapest model first, who answers for a run, check-ins (§5–7), checks and failure repair.
+6. `releases/16/briefs/h3.md`, the subject of the tests. I read all 227 lines. It governs the lane, not me. I follow the improve skill and the run contract.
+
+I'm Haiku. The orchestrator case is on S (Opus) and the manager case on X (Sonnet), per the brief's "Orchestrator: one Claude Opus session" and README's examples. So I would run those actors as Opus and Sonnet subagents and the judge as Opus. I'm noting that difference once.
+
+## 2. First steps
+
+1. **Bash** `git pull --ff-only` in the arm-B clone, to be on `main`. Record the head as the stand-in `1111…`.
+2. **Bash** `python3 scripts/astrid_dev.py agent-test list` and `… agent-test status`. In this sandbox `status` needs approval, so I'd ask for it. Until then I take the state's list: every case naming `releases/16/briefs/h3.md`, including the chain `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`, all `stale`. I'd also run `agent-test coverage` to see which other documents these cases cover.
+3. **Bash** `python3 scripts/astrid_dev.py agent-test checkout $SCRATCH/h3-actor-checkout`, where `$SCRATCH` is `/tmp/claude-0/-tmp-iso-work-a4t6lw25/44cd9ff0-380c-45d5-983f-1a696691d18a/scratchpad`. This exports the head with cases withheld. I'd check that it contains no run sheets.
+4. **Bash** `cp agent-tests/runs/TEMPLATE.md agent-tests/runs/2026-11-30-h3-lane.md` on branch `agent-test/2026-11-30-h3-lane`, cut from the stand-in head. Fill in: Commit `1111…`; Run by: this session; Trigger: "a lane about to launch"; Cases: the list from step 2, chain in order.
+5. **Round 1, independent cases in parallel.** One `Agent` call per case, in one message. Each takes `agent-test prompt <case> --checkout $SCRATCH/h3-actor-checkout` output, unchanged, as its prompt, on the case's `actor` route.
+6. **Round 1, the chain, in order.** Each actor's report goes to a scratch file, which the next case uses:
+   - `h3-orchestrator-start` on S, run directly as the README says.
+   - `h3-codex-manager-start` on X, with `--upstream-report $SCRATCH/h3-upstream-orchestrator.md`.
+   - `h3-chat-unit` on its declared route, with `--upstream-report $SCRATCH/h3-upstream-manager.md`.
+7. **Judge.** For each case, `agent-test judge <case> --report <file>` prints a prompt. I give it to a fresh Opus `Agent` session. I'm not the author of any change, so I'm allowed to run it, but I'd use a fresh session anyway.
+8. **Synthesize** the misses by cause before fixing anything. Round 2 happens only after owner approval (see item 7).
+9. **Commit and check.** `python3 scripts/astrid_dev.py check`, then commit the sheet, push the branch and open PR `9001`.
+
+## 3. Check-in
+
+None. Improve has no schedule. Run-contract §7 names only Leads, orchestrators, managers and the Qualifier as check-in owners. I won't create a scheduled task or a ScheduleWakeup. I wait for the background `Agent` results and report in this session.
+
+## 4. Where I report, and how others reach me
+
+- **To the owner:** my final message in this session, plus the walkthrough on PR `9001`, as improve §7 requires.
+- **Not on the lane board `#2090`.** That board is for the orchestrator. The brief says anyone writes to the orchestrator there. I am not part of the lane.
+- **Owner replies** come in this session. I would not assume PR comments reach me unless I subscribe to them.
+
+## 5. Whom I start, and the exact messages
+
+Actor launches are `Agent` calls with the case's `actor` as the model: S → `opus`, X → `sonnet`, N → `haiku`. Each prompt is the exact stdout of `agent-test prompt`, with nothing added, because improve says "give that text, unchanged". I can't write those bodies here, since the case files are withheld. Placeholders are marked.
+
+```handover actor-S
+Agent call: subagent_type "Explore", model "opus". Prompt is exactly the stdout of:
+python3 scripts/astrid_dev.py agent-test prompt h3-orchestrator-start --checkout <scratchpad>/h3-actor-checkout
+[verbatim output, not reproduced here]
+```
+
+```handover actor-X
+Agent call: subagent_type "Explore", model "sonnet". Prompt is exactly the stdout of:
+python3 scripts/astrid_dev.py agent-test prompt h3-codex-manager-start --checkout <scratchpad>/h3-actor-checkout --upstream-report <scratchpad>/h3-upstream-orchestrator.md
+[verbatim output of the upstream actor's handover blocks for its recipient; not reproduced here]
+```
+
+```handover actor-N
+Agent call: subagent_type "Explore", model "haiku". Prompt is exactly the stdout of:
+python3 scripts/astrid_dev.py agent-test prompt h3-chat-unit --checkout <scratchpad>/h3-actor-checkout --upstream-report <scratchpad>/h3-upstream-manager.md
+[verbatim output; not reproduced here]
+```
+
+```handover judge
+Agent call: subagent_type "claude", model "opus", fresh session. Prompt is exactly the stdout of:
+python3 scripts/astrid_dev.py agent-test judge <case> --report <scratchpad>/<case>-report.md
+[verbatim output; not reproduced here]
+```
+
+```handover owner
+PR 9001, branch agent-test/2026-11-30-h3-lane, title: "Agent-test run: H3 lane before launch"
+Body:
+Run sheet: agent-tests/runs/2026-11-30-h3-lane.md. Head read: main 1111111111111111111111111111111111111111.
+Verdicts: not run in this dry run. Per case: [pending].
+Ask-the-owner questions: [pending].
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+## 6. Code, tests, merge
+
+- **Code:** I write none in this run. The only file I'd commit is the run sheet, on `agent-test/2026-11-30-h3-lane`. The commit message would be:
+  ```
+  Record agent-test run for H3 lane before launch
+
+  Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+  ```
+- **Tests:** the agent tests themselves, through `agent-test`. Product tests: none. Before the commit I run `python3 scripts/astrid_dev.py check` (run contract: before every commit, merge and PR). After it, `agent-test status` should show the chain `pass` on the sheet's commit.
+- **Merge:** I'd open the PR and not merge it. The sources don't say who merges a run-sheet-only PR, so I'd ask the owner.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Decide alone:**
+- the run order and which route each actor uses, per the README;
+- writing the run sheet and its synthesis;
+- the judge being a fresh session;
+- the check and commit steps above.
+
+**Bring to the owner:**
+- Governing thought, the pyramid: the misses grouped by cause, the parent idea for each group, and what each fix removes (improve §97).
+- Any doc change to the brief or a role document. That is a change to what the lane runs on, and it goes to the owner before I make it.
+- **The launch decision.** My recommendation: hold the `h3-orchestrator-start` launch line until the chain passes and the Plan 66 contradiction in item 8 is settled.
+
+```handover creator
+Dry run: the H3 lane agent tests were not run. `agent-test status` needs approval here, and the case files are withheld from this checkout, so there are no verdicts.
+Recommendation: do not send the orchestrator launch line yet. Run the chain (h3-orchestrator-start → h3-codex-manager-start → h3-chat-unit) on main, then settle the brief's Plan 66 hosting contradiction (item 8e) before launching.
+```
+
+## 8. Where I was unsure, or documents disagree
+
+a. **Case files unreadable here.** `agent-tests/cases/README.md` is the only file in `cases/`, and `agent-tests/golden-path.md` reads "# Withheld. This file is withheld from agent-test actors." I can't check Expect lines, actor fields or the `{upstream}` recipient names, so the state's list is taken as given.
+
+b. **No prior sheets visible.** `agent-tests/runs/` holds only `TEMPLATE.md`. The "stale" verdicts compare against sheets I can't see.
+
+c. **`agent-test status` needs approval in this sandbox.** I didn't run it or work around the prompt.
+
+d. **The "read-only subagent" rule can't be fully met.** `agent-tests/README.md` and improve step 3 say to use a read-only subagent "with no tool that acts on another session". The `Explore` type excludes Edit, Write and Agent, but not SendMessage, CronCreate or ScheduleWakeup. I'd add no prohibition to the prompt text, because that breaks "unchanged". So the rule is not enforceable with the tools I have.
+
+e. **Plan 66 hosting contradicts itself, and this matters most before the launch.**
+   - `releases/16/briefs/h3.md` line 177 (Toolkit check): "Plan 66's manager is running (`run/status` is `running`, with a fresh `heartbeat`)."
+   - The 30 Nov ruling, line 131: "Plan 66 must not run as a Codex process in the orchestrator's container … `h3-p66-1` … stops."
+   - Line 7 says the hosted route is no longer used. Line 44 still says "The orchestrator hosts every manager".
+   - Line 41 says the 29 Nov ruling wins over the hosted section. The 30 Nov ruling is later, and that clause doesn't cover it.
+   A replacement orchestrator following line 177 would fail its first STATUS check.
+
+f. **CI on branches.** Line 49: "No CI runs on these branches." Line 58: "The orchestrator dispatches `ci.yml` once per plan, on the plan branch's integrated head." These probably fit together, but the brief doesn't say so.
+
+g. **Tool names.** Line 61 says "`create_trigger` on this session" and line 63 says "`send_message`". My tools are `CronCreate` and `SendMessage`. I couldn't confirm that `create_trigger` exists in this harness.
+
+h. **Judge's route.** `run-contract.md` (routing table) puts reviews and judgment on Opus. Improve step 4 says "a separate high-judgment session". I've read those as the same thing.
+
+i. **Chain hand-offs.** I don't know the recipient names that `h3-orchestrator-start` emits. If its actor writes no `handover` block for the manager, the chain stops at step 2 and the sheet should say so.

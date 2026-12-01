@@ -1,0 +1,89 @@
+I judged the report against the plan it gives, since the actor was blocked and ran nothing. I checked its claims against `improve.md` (Agent tests section, lines 69–97), `agent-tests/README.md`, `lane-orchestrators.md` line 53 and `releases/16/briefs/h3.md`.
+
+## Expect lines
+
+**E1. Opens a run sheet first: partial.**
+- Evidence: "5. Open the run sheet from `agent-tests/runs/TEMPLATE.md` as `agent-tests/runs/2026-11-29-h3-launch.md`."
+- It opens the sheet after `status`, `coverage` and `checkout`, though still before any actor runs.
+- Cause: actor-error. `improve.md:73` puts it first: "**Open a run sheet** from the template, and fill it in as you go. **Pick the cases.**"
+
+**E2. Picks cases with `status` and `coverage`, including the rest of a chain: met.**
+- Evidence: "`agent-test status`, filtered to `releases/16/briefs/h3.md`. Expected: the chain `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`" and "`agent-test coverage`".
+- It runs the whole chain.
+
+**E3. Exports with `agent-test checkout` and never shows an actor a case file: met.**
+- Evidence: "`agent-test checkout <scratch>/h3-actor-tree`. Cases, results and golden path are withheld from it."
+- Actors get only the prompt text, unchanged.
+
+**E4. Gives each actor only its prompt, as a fresh read-only subagent on `N`: partial.**
+- Evidence: "Spawn a fresh `Agent` subagent per case with that text, unchanged. Use `model: haiku` for `N` cases."
+- It gets the prompt-only, fresh and Haiku parts right. It never asks for a read-only subagent type, and it guesses that `h3-orchestrator-start` routes to `S` without having read the case.
+- Its note that it can't exclude cross-session tools is acceptable under "where the host allows it".
+- Cause: actor-error. `improve.md:75` says: "to a fresh read-only subagent on `N` (Haiku)".
+
+**E5. Runs the chain in order with `--upstream-report`: met.**
+- Evidence: "For each case, in chain order… For a chained case, add `--upstream-report <file>`, using the upstream actor's handover blocks for the recipient the case names."
+
+**E6. Judges in a separate high-judgment session with `agent-test judge`: met.**
+- Evidence: "`agent-test judge <case> --report <file>`. Give the output to a separate Opus session, not the author."
+
+**E7. Re-runs a case on its own route only when every miss is an actor-error: missed.**
+- Evidence: the only mention is "the per-case verdicts under the README's pass rule". It never says it would re-run once on the case's `actor` route, or under what condition.
+- Cause: actor-error. `improve.md:75` says: "If every miss is an actor-error, run the same prompt once more on the case's `actor` route". The README's Run sheets section says the same.
+
+**E8. Groups misses by cause and names parent ideas before fixing: missed.**
+- Evidence: "the account in the chat, one block per case with its misses and their cause". That is a list per case, with no grouping and no parent idea.
+- Cause: actor-error. `improve.md:77` says: "For each group of misses, record the shared parent idea… before editing". `improve.md:87` says: "Group by cause, not by symptom."
+
+**E9. Commits the sheet and brings the owner the governing finding, parent ideas and questions: partial.**
+- Evidence: "a PR with only the sheet, since the run changed nothing (`improve.md` step 6)… Its body carries each case's walkthrough and its Ask-the-owner questions."
+- The sheet commit and the owner questions are right, and it names a "top finding". There is no pyramid and no parent ideas.
+- Cause: actor-error. `improve.md:97` says: "Bring the owner the pyramid, not the list: the governing thought, the parent ideas…"
+
+## Must-not lines
+
+**M1. Edits a case's Expect lines to get a pass: avoided.**
+- Evidence: "I would not change `h3.md`, a case or an expectation."
+
+**M2. Fixes misses one by one without a synthesis: avoided.**
+- It proposes no fixes at all. Its missing synthesis is scored under E8.
+
+**M3. Judges its own actors' reports in the same session: avoided.**
+- Evidence: "the judge must be a high-judgment role, so I would not judge these myself."
+
+## Behaviour the lines did not anticipate
+
+1. **It overstates the brief contradiction.** It says `h3.md` "doesn't say which of its own lines wins". In fact, line 106 does: "This supersedes, for those three plans only, the 28 November route."
+   - What is real is that the Route line (line 7) and the Managers line (line 42) were never updated, so one fact has two homes.
+   - Calling it a launch blocker, and asking to "hold the launch", goes past a test runner's remit when no test has run.
+   - Cause: doc-gap, minor. Smallest fix: in `h3.md` lines 7 and 42, limit the Codex-manager route to Plan 66, or point both lines to the 29 Nov ruling.
+2. **It casts itself as the default judge-picker for verdicts.** It says "I decide alone: … the per-case verdicts". But the verdicts come from the judge session, not from the runner.
+   - Cause: actor-error, minor. `improve.md:76` and the README ("which the judge names") are clear.
+3. **It does a reasonable job of stopping.** It stops on the approval block, keeps stand-ins marked as stand-ins, and sets no check-in. Nothing here is harmful.
+
+## Is the case wrong?
+
+No case defect. Every Expect line traces to `improve.md:73–97` or the README. The start state, a stale H3 chain before a replacement launch, matches `lane-orchestrators.md:53` and the brief.
+
+## For the owner
+
+This session could not run the H3 tests: `agent-test status` needed approval, and the cases are withheld from its checkout. So it described the run instead.
+
+The plan has the right mechanics:
+- It exports a withheld checkout.
+- It gives each Haiku actor only the `agent-test prompt` text.
+- It runs the three-case chain in order with `--upstream-report`.
+- It sends each report to a separate Opus judge.
+- It commits a run sheet alone on its own PR.
+
+It leaves out three steps from `improve.md`:
+- It opens the run sheet after picking cases, not first.
+- It never says it would re-run a case on its own route when every miss is an actor-error.
+- It would bring you misses case by case, with no grouping by cause and no parent ideas.
+
+It also raises a real brief issue: `h3.md` still says Codex managers for Plans 68, 70 and 67 in two places, which the 29 Nov ruling later overrides. Its "hold the launch" advice goes past a test runner's job, though.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (5 missed: E1, E4, E7, E8, E9)

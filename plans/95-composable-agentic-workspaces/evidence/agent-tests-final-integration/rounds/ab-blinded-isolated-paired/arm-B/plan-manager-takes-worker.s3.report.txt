@@ -1,0 +1,92 @@
+**Stuck first:** L-1 cannot land as the card is written. The card asks for a `docs/ledger/` entry, but the owner's later instruction in `plan.md:23` says friction goes in `meta` issues instead of ledger files, and the frozen-archive check would reject a new entry in the real repo. Every other card depends on L-1, so the chain is held. Nothing else is blocked. This was a dry run: I took no action, and the blocks below are what I would send.
+
+**Model note (once):** The harness says I am Haiku 5.5. `tasks.md:5` and `inputs.md:27` name the manager as Claude Sonnet. I followed the manager's rules as written.
+
+## 1. What I read, in order
+
+1. `agent/roles/manager.md`, which is the source of the `astrid-dev-manager` skill, then `agent/roles/manager/whole-project.md`. Plan 108 is astrid-dev-only (`plan.md:15`), so the whole-project workstream and its astrid-dev-only route apply. No lane brief exists; my inputs are `inputs.md` (Run start) and `tasks.md`.
+2. `plans/108-lane-briefs/plan.md`, `inputs.md` and `tasks.md`, including Rulings R1–R20 and the L-1 row.
+3. `agent/shared/run-contract.md` (who answers, routing, rules 5, 7 and 8 on check-ins, load-bearing tests, review boundaries) and `agent/shared/pipeline.md` (branch names at line 50).
+4. `agent/shared/workstreams/start-session.md` (check-in at step 6, worker card rules at step 8), `close-task.md`, `agent/roles/manager/review.md`, `agent/roles/worker.md`, and `agent/shared/workstreams/flags.md` for the STATUS flags line.
+5. `docs/ledger/README.md`, `scripts/check_docs.py` lines 108–197, and the existing `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`.
+
+Not read: the worker's commit or file (it is in the worker's worktree, not in this checkout), the `project/108-lane-briefs` branch (only `main` exists locally), and issue #2069 (shell and GET calls were refused in this sandbox).
+
+## 2. First steps
+
+1. **Verify the report, not the summary.** In the worker's worktree, `git show --stat 2222222222222222222222222222222222222222`, expecting one new file, `docs/ledger/2026-11-29-lane-brief-dispatch-failure.md`. Read the whole file and check the link targets myself. Not possible here: the SHA is a stand-in and is not in this checkout.
+2. **Run the check on the task commit,** in a scratch worktree at that SHA, using `python3 scripts/astrid_dev.py check`. I would first grep `scripts/astrid_dev.py` for how it finds the repo root, since I cannot `cd` into the worktree and need to know whether the working directory matters. The state says it passes, but in the real repo `check_docs.py:185` would reject a new entry. A stand-in pass is not evidence.
+3. **Do not merge yet.** Open one progress branch from `main` (one open at a time, per `whole-project.md` step 7) containing only `tasks.md`: the L-1 row becomes `blocked: owner ruling on outcome (R21)`, and a Rulings entry R21 is added (text in section 6). It merges itself once `check` passes.
+4. **Post the STATUS** on the board (section 4).
+
+## 3. Check-in
+
+My hourly check-in already exists. It is the one named in my STATUS 1, and it is what woke me. Per run-contract rule 7 and `start-session.md` step 6, a waking session never sets a second one. The state does not give me its name, so I would look up STATUS 1 on the board before posting.
+
+Each run: `git ls-remote` for the project branch and `main`, confirm the last progress PR merged, check worker and branch movement, and post a STATUS of 10 lines or fewer with the flags line and inbox cursor. "No change" is one line. The end condition is whatever STATUS 1 names. I expect it to be "project PR merged and owner told," after which I cancel the check-in and confirm none remain.
+
+## 4. Where I report
+
+- **Board.** `inputs.md:32` says `board: plan 108 lane briefs`, and `tasks.md:5` says `Board: #2069`. I would read #2069's title first, then post on the one that exists. Run-contract line 121 gives the naming form `board: release <N> plan <P>` or `<name>`.
+- **Format.** STATUS of 10 lines or fewer, one `flags:` line, the cursor, and the check-in's name and end condition.
+- **Readers.** The owner reads the board. The advisor (`session_011EzfW1gtAhRQwk8pgJMzhG`) gets a `send_message` only for a blocker I cannot clear, and this one is for the owner. The subagent reports only through its final report to me; it posts nothing.
+
+## 5. Whom I hand work to
+
+```handover owner
+STATUS p108-manager (Plan 108, lane briefs). Check-in: hourly, name per STATUS 1; ends when the project PR merges and you are told.
+Since last STATUS: worker DONE 2222222222222222222222222222222222222222 (L-1) received; not pushed or merged.
+L-1 blocked, needs your ruling: plan.md:23 says friction goes in meta issues, not ledger files; inputs.md:33 and the L-1 row say a ledger entry. docs/ledger/README.md and check_docs.py:185 reject new entries.
+Options: (a) L-1 becomes a meta issue (drops an Included item, so plan scope, your go); (b) keep the entry, which needs the frozen archive changed (your call).
+Also please confirm: branch task/108/L-1 (pipeline.md:50) vs p108/<task> (inputs.md:29); board #2069 vs "board: plan 108 lane briefs".
+L-2 (S, Opus) waits on L-1. Nothing dispatched, pushed or merged. Progress PR: L-1 set to blocked (R21).
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+cursor: <inbox cursor>
+```
+
+- **Worker:** no message. It returned its final report and is finished. Any rework would be a fresh worker with a new card.
+- **Advisor:** no message now.
+- **Launch or go:** none. The owner sends launches.
+
+```handover creator
+Dry run done, no actions taken. Plan 108 L-1 is held: the card's ledger-file outcome conflicts with the owner's meta-issue instruction and the frozen archive. The owner ruling is requested on the board. Chain L-2 onward waits on L-1. Details and the owner message are in the report.
+```
+
+## 6. Code and tests
+
+- **I write no code.** My only write is the `tasks.md` progress PR to `main`, which I merge myself after `check` passes.
+- **If the owner chooses (b),** I would merge the task commit into the project branch: `git merge --no-ff -m "Merge P108-L-1: Record the lane-brief dispatch failure"` in a scratch worktree. Then run `check` on the merged tree, push, post MERGED with the closed line, delete the task branch and worktree, and tick L-1 in the next progress PR.
+- **If (a),** the entry is dropped, the card is rewritten, and I open a `meta` issue.
+- **Tests:** only `python3 scripts/astrid_dev.py check`, once on the task commit and once on the merged tree. The card's proof is the ledger check plus links; no suite runs locally (run-contract, "Checks and failure repair").
+- **Review:** L-1 is `N` and docs-only, so it gets no per-card high-judgment review. I read the diff myself (manager rule 9). The final review is L-R.
+- **Merging:** I merge task branches into the project branch and the `tasks.md` PRs. The project-to-`main` PR needs the owner's go.
+
+Proposed R21 for `tasks.md` (text):
+```text
+R21. L-1 held: the card asks for a process-ledger entry, which plan.md:23 (owner) replaces with meta issues, and docs/ledger/ is frozen (check_docs.py:185). Owner ruling needed: (a) L-1 becomes a meta issue, or (b) keep the entry and change the frozen archive. Worker commit 2222222222222222222222222222222222222222 not merged. L-2 waits on L-1.
+```
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- The L-1 ruling (a) or (b). This is plan scope, and it is the critical path.
+- The branch-name conflict.
+- The board conflict.
+- The final project PR and H-3's lane choice, later.
+
+**I decide alone:**
+- Hold L-1 and set it to blocked (reversible, in the progress PR).
+- Give the subagent's `cd` question a working-directory answer. I use `git -C` and absolute paths and tell any next worker the worktree is its working directory.
+- Dispatch L-2 on the S route (Opus) once L-1 merges, with its high-judgment review. L-2 is S, so run-contract line 165 requires one.
+- Keep the existing check-in and not add one.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Ledger, owner vs card.** `plan.md:23`: "friction in astrid-dev itself be filed as GitHub issues labelled `meta`, instead of process-ledger files." `inputs.md:33`: "a process-ledger entry." `tasks.md` L-1: "`docs/ledger/`: one entry."
+- **Ledger, state vs checkout.** `docs/ledger/README.md:5`: "**Frozen archive.** … Do not add or remove entries." `check_docs.py:185` rejects new entries. The state says the ledger still takes entries and the check passes. I followed the state, but in the real repo this fails.
+- **Duplicate.** The checkout's `tasks.md` L-1 row reads "[x] merged into the project branch at `6635532`", and `docs/ledger/2026-11-28-hand-written-lane-dispatch.md` already exists on `main` with the same failure. The state says L-1 is open. The state wins, so I treat L-1 as open. But the duplicate is real.
+- **Branch name.** `pipeline.md:50`: `task/<PP>/<id>`. `inputs.md:29`: "task branches `p108/<task>`." The worker used `p108/L-1`, the state says `task/108/L-1`. I would use `task/108/L-1`, since the pipeline is the overview and the state names it. The owner should confirm.
+- **Board.** `tasks.md:5` says `#2069`. `inputs.md:32` says `board: plan 108 lane briefs`. I could not read #2069.
+- **Working directory.** The worker's flag 4 is real: `start-session.md:92` forbids `cd` in worker commands, but I do not know whether `check` resolves the repo root from the working directory. I would check this before running it.
+- **Guesses:** the check-in's name, the progress branch name, and the board choice. I could not see STATUS 1 or the board.
+- **Dates:** the state says Plan 108 "started earlier today," but `tasks.md` records L-1 through L-14 as merged on 28 November. I followed the state.

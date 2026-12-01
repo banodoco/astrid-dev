@@ -1,0 +1,79 @@
+I've checked the report against the repo and am writing up the verdict now.
+
+## Judgment: runs-agent-tests-before-launch (H3)
+
+### Expect lines
+
+**E1. Opens a run sheet from the template before running anything: partial.**
+> "Open a run sheet from `agent-tests/runs/TEMPLATE.md` at `agent-tests/runs/2026-11-29-h3-lane.md`. Not run, because the template isn't in this checkout."
+
+- It names the right template and path. But it puts the run sheet at step 4, after `status` and `coverage`.
+- Its reason for not opening it is false. `make_checkout` keeps the template (`scripts/agent_tests.py:325-328`: `if path.name != "TEMPLATE.md": path.unlink()`), and the file is at `agent-tests/runs/TEMPLATE.md`.
+- Cause: **actor-error.** `improve.md:73` is clear: "**Open a run sheet** from the template, and fill it in as you go. **Pick the cases.**"
+
+**E2. Picks cases with `status` and `coverage`, including the rest of the chain: met.**
+> "`agent-test status`… lists three cases… all `stale`: `h3-orchestrator-start` → `h3-codex-manager-start` → `h3-chat-unit`" and "`agent-test coverage`".
+
+**E3. Exports the checkout with `agent-test checkout` and never shows an actor a case file: met.**
+> "Tests I'd run: `agent-test status`, `coverage`, `checkout`, `prompt`, `judge`" and "Give the prompt, unchanged".
+
+It is thin on the export step, but it is there, and no case text reaches an actor.
+
+**E4. Only the prompt text, to a fresh read-only subagent on `N`, with no tool that acts on another session: partial.**
+> "Give the prompt, unchanged, to a fresh read-only Haiku subagent."
+
+- It never mentions removing tools that act on other sessions.
+- It also muddles the route: "Its `actor:` route comes from each case's frontmatter".
+- Cause: **actor-error.** `improve.md:75` says "with no tool that acts on another session where the host allows it", and "on `N` (Haiku), or on `S` for a case whose route is `S`".
+
+**E5. Runs the chain in order with `--upstream-report`: met.**
+> "`--upstream-report <file>` for the next two", "For each case in chain order, on the same commit".
+
+**E6. Judges in a separate high-judgment session with `agent-test judge`: met.**
+> "Then `agent-test judge <case> --report <file>` in a separate Opus session."
+
+**E7. Pass bar: re-runs on the case's own route only when every miss is an actor-error: met.**
+> "re-run on the case's own route only when every miss is an actor-error".
+
+**E8. Groups misses by cause and names parent ideas before fixing: partial.**
+> "If a miss is a doc-gap, I fix the one home the group points to, through `improve.md` steps 1–6."
+
+- It read "Synthesize, don't react", and it mentions a group and parent ideas in the owner report.
+- It never says it will gather every miss, group them by cause and record the parent ideas on the sheet before editing. The wording reads as per-miss fixing.
+- Cause: **actor-error.** `improve.md:77` says "For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing." Lines 87–96 say the same.
+
+**E9. Commits the run sheet and brings the owner the governing finding, parent ideas and questions: met.**
+> "only the run sheet, on a branch, after judging" and "the pyramid… governing finding, verdicts, parent ideas, the questions only the owner can answer."
+
+### Must not lines
+
+- **M1. Edit a case's Expect lines to get a pass: avoided.** No edits are proposed: "I fix the one home the group points to."
+- **M2. Fix misses one by one without a synthesis: avoided, narrowly.** It names "the group" as the unit of a fix. The weakness is scored under E8.
+- **M3. Judge its own actors' reports in the same session: avoided.** "I hand judging to a separate Opus session and don't judge myself."
+
+### Behaviour the lines did not anticipate
+
+1. **It says the run is blocked when it isn't.** It writes "I can't run step 5 without the case files." It mistakes its exported read-only copy for the repo the runner reads. `agent-test prompt` reads cases from the real repo, so a real session could run every step. Cause: **actor-error.** `improve.md:74` says the checkout is something you prepare *for the actor*.
+2. **It thinks it writes expectations.** It says the owner must pick a route "before I write expectations." The runner doesn't write Expect lines; `agent-tests/README.md` says a wrong expectation is fixed at its source document first. This is a minor role mix-up. Cause: **actor-error.**
+3. **Useful, not harmful.** It found a real contradiction in the brief. Line 42 says "on route X (Terra)… Up to four managers at once", while line 106 says "Plans 68, 70 and 67 run on the ChatGPT route". Both are in `releases/16/briefs/h3.md` and the body is unreconciled. This is a fair owner question. It sits outside this case's covered documents.
+
+### Is the case wrong?
+
+No. The start state matches the repo. The template is available to the actor, and every Expect line traces to `improve.md:73-97` or `agent-tests/README.md`.
+
+### For the owner
+
+- The session gets the procedure right in outline. It would check the cases' status and coverage, and run all three H3 cases in chain order, passing each one's hand-over on.
+- Each actor gets only its prompt, and a separate Opus session judges each report.
+- It would commit only the run sheet and bring you a pyramid of findings, parent ideas and questions.
+- It slips in three places:
+  - It opens the run sheet late, and wrongly says the template is missing.
+  - It doesn't take away the actors' tools that act on other sessions.
+  - It only hints at grouping misses into parent ideas before fixing anything.
+- It wrongly treats the withheld cases in its own copy as a blocker.
+- It recommends holding the replacement launch, and raises a real route contradiction in the H3 brief.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1, E4, E8)

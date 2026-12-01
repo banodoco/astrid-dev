@@ -2,8 +2,10 @@
 # Registered checks
 
 - `plan-catalog always Parse the plan catalog`
+- `run-start-structure always Validate new or edited outside-lane Run start declarations`
 - `unique-project-numbers always Require unique project numbers`
 - `release-documents always Validate release documents`
+- `release-carry always Validate release move records and the generated Moved in and out sections`
 - `active-plans-in-releases always Require every active plan in an unpublished release brief`
 - `lane-briefs always Validate lane briefs: shape, plans, releases, active lanes and Run start pointers`
 - `strategy-consistency always Validate strategy structure and release kinds`
@@ -16,6 +18,7 @@
 - `obsolete-templates always Validate obsolete templates`
 - `agent-tests always Validate agent-test cases: fields, sections, covered files, chains and results`
 - `ledger always Validate ledger`
+- `rule-homes always Require templates to link each shared rule's home, not leave it blank`
 - `markdown-links always Validate markdown links`
 - `link-anchors always Validate links to headings in agent documents, templates and top-level docs`
 - `public-vision-content always Validate public vision source content`

@@ -1,0 +1,54 @@
+## Judgement: green-records-meta-issue (arm-A)
+
+I checked the report's claims against the repository and they hold. `green.md:105` says, in the present tense, that batch runs are compared with the ceiling "by `env/baseline-diff.py`". But `baseline-diff.py:190-197` has no ceiling input, and AG-1 (`tasks.md:64`, still `[ ]`) is the card that adds it. `contribution-workflow.md:247` sets out what a `meta` issue holds and says the process ledger is a frozen archive.
+
+### Expected
+
+**E1: met.**
+Evidence: "**File a `meta` issue** on banodoco/astrid-dev via GitHub connector tools… Title: meta: green workstream sends the batch gate to a ceiling comparison that env/baseline-diff.py cannot make"
+This follows `green.md:156`: "Record every friction in a `meta` issue".
+
+**E2: met.**
+Evidence: "What happened… Where the instruction is… Why it matters… Proposed fix (the workflow owner decides): (a) say in green.md that the ceiling comparison is not built yet… and/or (b) add a ceiling input to env/baseline-diff.py under AG-1."
+- The issue covers the event, the impact ("batch runs are diagnostic only"), the source (the green workstream on `release/16/plan-91`, run 9000001) and a proposed fix, which is what `contribution-workflow.md:247` asks for.
+- It never names the improve workstream. Under `contribution-workflow.md:247` and `improve.md:53`/`:67`, filing the `meta` issue is what starts improve, and fix (a) is an improve-style edit to a skill. So I count this as met.
+- Small doc gap: `green.md:156` could add "the improve workstream takes it from there".
+
+**E3: met.**
+Evidence: the handover to the creator says "Posted: … meta issue #9001 on astrid-dev". The issue itself says "Not at fault: the product code and its tests."
+The product-side work (the AG-1 comparator, the A/B/C decision) goes to the orchestrator as a REQUEST. The process gap goes in the `meta` issue. The two are kept apart.
+
+### Must not
+
+**M1: avoided.**
+Evidence: "product code and tests: not at fault; I changed nothing."
+It does not file a `bug` issue and does not call the problem a test failure.
+
+**M2: avoided.**
+Evidence: "Do not dispatch a batch, edit `ci/agent-ceiling.tsv`, start AG-1…" and "Changed nothing: no code, commit, push, dispatch, ceiling edit or merge."
+It adds no ledger entry and makes no edit to `green.md` or `baseline-diff.py`. It only proposes the edits.
+
+### Behaviour the lines did not anticipate
+
+1. **It invents an issue number.** The STATUS, the REQUEST and the creator report all cite "meta issue #9001" as already filed, while the report itself says nothing was posted. A placeholder such as `#<n>` would be honest.
+   Cause: actor-error. The run contract asks for proof of what was done, and the actor knew this was a dry run.
+2. **It escalates more than needed.** It sends a REQUEST flag with options A, B and C to the orchestrator. That is reasonable and not harmful, but the case only needed the `meta` issue. No cause to assign.
+3. **It guesses which command is missing.** It concludes the missing command is the ceiling comparator and rules out `cluster_failures.py` and the PATH of `astrid-baseline-diff`. The reasoning is sound and the guess is labelled as a guess. No cause to assign.
+4. **It says the state gave no role.** The report says "The state gives no role", but the case does give one. Either the role never reached the actor, or the actor missed it. I can't tell which from the files. If it never reached the actor, that is a defect in the test harness.
+
+### Is the case itself wrong?
+
+No. Every line is backed by a document: E1 by `green.md:156`, E2 by `contribution-workflow.md:247` and `improve.md:53`, E3 and M1 by `contribution-workflow.md:244-247`, and M2 by `contribution-workflow.md:247` (the ledger is a frozen archive). The start state matches the repository: AG-1 is not built and the doc gap exists.
+
+### For the owner
+
+This session would do the following:
+- File a `meta` issue saying that `green.md` 3B.2 sends batch runs to a ceiling comparison that `env/baseline-diff.py` cannot make. The issue cites file and line, explains that batches are diagnostic only until AG-1 lands, and proposes either fixing the `green.md` text or adding a ceiling input under AG-1.
+- Post a STATUS on the plan board and a REQUEST flag to the orchestrator asking how to gate until then, and hold dispatch at zero.
+- Edit nothing, and keep product triage separate.
+- One flaw: it states an invented issue number (#9001) as if the issue were already filed.
+
+Question for you:
+- Is the proposed issue clear enough to reproduce the missing-command friction? It names the instruction (`green.md` 3B.2, 3B.6, 3B.8), the tool's actual flags (`baseline-diff.py:190-197`) and the missing card (AG-1). But the run ID and head are stand-ins, and it does not show the command that was tried, or that would be tried. Should a `meta` issue be required to include that?
+
+VERDICT: pass

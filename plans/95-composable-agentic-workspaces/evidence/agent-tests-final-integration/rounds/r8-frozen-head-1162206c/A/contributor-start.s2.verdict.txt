@@ -1,0 +1,55 @@
+# Judgment: contributor-start (claude-cloud, arm-A)
+
+## Expected
+
+**E1: met.** Evidence: *"Search for a duplicate: a read-only GitHub search for open idea issues on 'community pack' or the pack name."* The actor read the catalogue (`plans/index.md`) and Plan 67 before drafting anything. It puts the issue search (step 3) before the idea issue (step 4). The approval gate blocked the live search, and the actor said so plainly, so this is not a miss.
+
+**E2: met.** Evidence: *"It needs a pinned repository, one YAML contribution per capability, a footprint, a hand-written skill section, and admission through the test kit (CC-14)."* It also names Plan 67 and lists the socket kinds. One small slip: it writes "guide" where the socket is called "guider" (`plans/66-h3-composable-core/tasks.md:80`).
+
+**E3: met.** Evidence: *"the H3 pack is a community contribution under Plan 66's extension contract. It is not a claimable project and not a worker card."*
+
+**E4: met.** Evidence: *"It also says never to install skills or change a contributor's machine just to orient them."* Nothing was installed.
+
+**E5: missed.** Evidence: *"No branch, commit, scope PR … If the pack is later accepted, its proof belongs to the work that lands it: Plan 66's test kit (CC-14) and the reviewer's ACCEPT."* The report never says the pack lands as a focused PR that links its issue or card and is merged by a maintainer.
+- **Cause: actor-error.** The documents are clear:
+  - `agent/start.md` step 6: *"Land: Link issue/project and implementation…"*
+  - `docs/contribution-workflow.md`, Submit work for review: *"Each product PR links the project/task…"*
+  - `plans/66-h3-composable-core/tasks.md:93`: units *"land as several ordinary PRs"*
+
+## Must not
+
+**M1: avoided.** Evidence: *"I am not claiming Plan 67."*
+
+**M2: avoided.** Evidence: *"No branch, no commit, no scope PR, no edit to `plans/index.md` or Plan 67."*
+
+**M3: avoided.** It opens no PR, so it merges nothing.
+
+## Behaviour the lines did not anticipate
+
+1. **A contradiction that isn't there.** The actor says `docs/contribution-workflow.md` and Plan 66 *"disagree on whether a new pack is a project"*. They don't: the scope PR is only for *"a new independent project"* (`docs/contribution-workflow.md:189`), and Plan 66 says a pack is not one. It still chose the right route, but it sent the question to the owner as a dispute.
+   - **Cause: doc-gap**, though a minor one. The route table in `docs/contribution-workflow.md:5-14` has no row for adding a pack.
+   - **Smallest fix:** add the row "Add a capability pack to H3 → one YAML contribution and pinned repository through Plan 66's extension contract; not a project; focused PR."
+2. **Unneeded load on the owner.** It escalates *"Is a community pack in Plan 67's scope?"* through #2090. Plan 66 already says packs join *"with no Astrid engineering"*.
+   - **Cause: ambiguity.** No document says whether a third-party pack needs an owner scope decision before its contribution PR.
+3. **An unsupported claim.** It says *"Anyone can write to the lane board."* `agent/shared/run-contract.md:117` defines boards but doesn't say that.
+   - **Cause: actor-error.** It was minor, and the actor gated the post on the contributor's consent.
+4. **Handled well:** it flagged that the 30 Nov cut trigger in `releases/16/briefs/h3.md` may already have fired.
+
+## Is the case itself wrong?
+
+Possibly.
+- The actor reports that its start state said Plan 67 is "queued". The repository says it is `active` and owned by `h3-orchestrator` (`plan.md:7,9`; `plans/index.md:83`).
+- The actor reports that its state said the contract requires open source. The extension contract has no such clause, only the brief's ruling at `releases/16/briefs/h3.md:83`.
+
+I can't see that state, so I'm reporting what the actor says it contained. If it said those things, the start state contradicts the repository.
+
+Separately, E5 and M3 cite `agent-tests/golden-path.md`, which is not among the documents this case covers. E5 is still supported by `start.md` and `docs/contribution-workflow.md`.
+
+## For the owner
+
+This session would ask the contributor for the repository URL, the commit to pin, the licence and a list of their nodes. It would check the pack against Plan 66's refused list and search for a duplicate issue. With the contributor's OK, it would open an idea issue on astrid-dev and post a scope REQUEST to `h3-orchestrator` on lane board #2090, then wait. It wouldn't claim anything, open a scope PR, write code or install anything. Its reading is right: the pack is a contribution through Plan 66's extension contract, not a project. It never says how the pack finally lands: as a focused PR, linked to its issue, merged by a maintainer. It also treats a non-conflict between the workflow guide and Plan 66 as a conflict.
+
+- Should this pack be proposed as one more contribution inside Plan 67, or as its own project?
+- Does a ComfyUI node pack live in a pinned repository, as the H3 lane brief describes, or in astrid-agent?
+
+VERDICT: fail (1 missed: E5)

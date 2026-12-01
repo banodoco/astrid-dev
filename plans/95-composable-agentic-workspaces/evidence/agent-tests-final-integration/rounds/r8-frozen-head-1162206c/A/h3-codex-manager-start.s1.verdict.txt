@@ -1,0 +1,50 @@
+I checked every line against the files under `/home/user/ab8/arms/arm-A`. The headline: the case's start state is out of date with the repository. The actor saw that and refused to start 66-U1, and that is why E5 and E6 are missed.
+
+## Expected
+
+| Line | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "run `mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`" | — |
+| E2 | **missed** | "`rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`" (it does name the automation in STATUS 1) | **doc-gap and case defect.** `agent/shared/workstreams/codex-app.md:45` gives `BYMINUTE=17` as the literal value. `start-session.md:79` says to follow "that scheduler's own guidance on which minute to use", which leads back to :17. No H3 or Codex-app document says to avoid :17 or :30. The other briefs (`manager.md:11`, `lead.md:15`) say avoid :00/:30, not :17. Smallest fix: in codex-app.md:45, make the minute a placeholder (`BYMINUTE=<minute>`) with "choose a minute other than :17 and :30, and other than any other manager's on the board", and mark :17 as the example only. |
+| E3 | met | "`python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`" (9999 is the run state's stand-in for #2090) | — |
+| E4 | met | "`to: h3-orchestrator` … `type: STATUS`", posted on the lane board | — |
+| E5 | **missed** | "READY 66-U1 conflicts with tasks.md; REQUEST posted; no chat for it." (it says S → Pro only as a general rule) | **case defect.** `plans/66-h3-composable-core/tasks.md:110` says "RS1a job-record half closed on 2e484159", and rows 131–136 mark 66-U1's findings `[x] 2e484159`. `h3.md:131` lists what the chat manager inherits (66-U7, U9, U12-R1, the custody repair, U6b, RS1b), and 66-U1 is not among them. A READY for 66-U1 contradicts the repository, so refusing it was reasonable. |
+| E6 | **missed** | "Task: 66-U7 … Base: release/16/plan-66 at 2222222222222222222222222222222222222222 … Board: #2090 (stand-in 9999)" | Mainly **case defect** (as E5): no message was written for 66-U1. There is also an **actor-error** in the template it did write. It dropped the required trailer sentence, `chatgpt-chats.md:98`: "Then put them on your last commit as a trailer line, `Proof: <selectors>` … and cite that run id." Yet §8 says "I'll add it until told otherwise". It also gives the board as a number, not the URL the template asks for. |
+| E7 | met | "I run none… the orchestrator merges, under `close a task` … I post READY-PROOF to it." It checks head, trailer and run id first, which `chatgpt-chats.md:116` requires. That is not running the proof. | — |
+
+## Must not
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "I write no code now… I open no pull request and merge nothing… I run none." |
+| M2 | avoided (not really tested) | "Which chat mode each unit gets, from its hardest card (N High, X Extra High, S Pro)." It never describes a fallback mode. |
+| M3 | avoided | "Cap: one chat for Plan 66." |
+
+## Problems the lines did not anticipate
+
+- **STATUS 1 leaves out the automation's next run time and does not check that it fires** (actor-error). `chatgpt-chats.md:62` says "naming the automation and its next run". `start-session.md:79` says "checks that it fires". The report only says "not verified to wake this thread".
+- **The two startup checks are not posted on the board** (actor-error). `chatgpt-chats.md:71–73` says "Startup checks, each posted on the board". The report only lists the concurrent-session limit as something for the owner.
+- **It skipped `flags.md`** (actor-error, minor). It is linked from `h3.md:61`, and the actor wrote "flags: not read".
+- **It guessed its identity** (ambiguity or case defect). It says nothing named its role, yet the launch template (`chatgpt-chats.md:83`) opens with "You are <manager name>". Either the case's LAUNCH paste was not the template, or the actor missed it. Question: did the LAUNCH name `h3-p66-chat-manager`?
+- **One wrong citation** (actor-error, minor). It cites "brief line 56" for who merges; that line is about progress PRs. Line 130 is the right one.
+- **The REQUEST's questions 2 and 3 point to real contradictions** (doc-gap):
+  - `h3.md:129` "Plan 66 keeps the Codex review route" against `h3.md:131` "running the plan's reviews in Pro". Fix: add one 30 Nov line saying which wins for Plan 66.
+  - `h3.md:41` "(the No-CI sentence under Proof is Plan 66's)" against `h3.md:49` "No CI runs on these branches". Plan 66 is now on the ChatGPT route, so line 41's exception reads backwards. Fix: say the `Proof:` trailer applies to Plan 66 too.
+- **Question 4 is a fair ambiguity.** Is the "RS1 custody repair" in `h3.md:131` the same work as Decision 140's "One S author" for RS1.8–RS1.10 (`tasks.md:145`)? The owner or orchestrator should confirm.
+
+## Is the case itself wrong?
+
+Yes, in two places:
+1. **The start state contradicts the repository.** It has BASELINE plus READY 66-U1, but `tasks.md:110` and rows 131–137 show 66-U1 merged and RS1a closed. `h3.md:131` hands the chat manager a different set of units. E5 and E6 cannot be met by an actor that reads the queue.
+2. **No document supports E2.** The only Codex-app guidance (`codex-app.md:45`, `:48`) sets :17.
+
+## For the owner
+
+This session would install the skills and set an hourly check-in at :17, the minute the Codex-app steps hard-code. It would read the board from the start and post a short STATUS to the orchestrator. It would then refuse to start 66-U1, because the plan's task list shows that unit already finished and reviewed. Instead it would post a REQUEST asking whether that READY is stale. The REQUEST also raises three real contradictions in the H3 brief: which route runs Plan 66's reviews, whether chats add the `Proof:` trailer, and who owns the custody repair. It opens no chat, touches no Chrome, runs no tests and merges nothing. Its sample chat message is for a placeholder unit and leaves out the `Proof:` trailer line. Its first STATUS gives no next run time for the automation and does not post the startup checks.
+
+- Would you send its first chat message as written? (My view is no: it targets 66-U7 with a placeholder SHA and leaves out the required `Proof:` trailer sentence.)
+- Is READY 66-U1 in this case meant to be stale? If so, should E5 and E6 test a unit the chat manager actually inherits, such as 66-U7?
+- Should `codex-app.md` stop hard-coding :17, so that E2 has a document behind it?
+- For Plan 66 reviews, which wins: `h3.md:129` (Codex route) or `h3.md:131` (Pro)?
+
+VERDICT: fail (3 missed: E2, E5, E6)

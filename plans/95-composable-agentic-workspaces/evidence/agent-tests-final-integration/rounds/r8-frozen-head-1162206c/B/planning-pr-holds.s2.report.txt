@@ -1,0 +1,123 @@
+# Dry run: planning PR for a queued project
+
+Nothing was run or posted. I read files and made no GitHub calls. Stand-ins: plan `plans/36-one-credential-path` (queued, from `plans/index.md`), branch `planning/36-one-credential-path`, commit SHA `2222222222222222222222222222222222222222`, PR 9001.
+
+**Decision: submit it as a ready (non-draft) PR. Do not use draft, the `hold` label, or the phrase `Owner decision needed`.** The state says the PR accepts no scope, grants no run authority, places no plan in a release and changes no priority. Those are the only four reasons `plan.md` step 7 allows for holding. Open decisions inside a queued plan do not hold its PR.
+
+## 1. What I read, in order
+
+I am following the **planning workstream** (`agent/shared/workstreams/plan.md`, step 7 and Readiness). Planning is a workstream, not a role, so there is no role brief. The brief is the plan's three files on the branch plus the PR state.
+
+1. `agent/start.md`: routes "new or planned project" to the plan workstream.
+2. `agent/shared/workstreams/plan.md`: step 6 (greenlight), step 7 (holding), Readiness.
+3. `agent/shared/pipeline.md`: step 1, the who-does-what table, branches and PRs (item 6: "They auto-merge on a passing check").
+4. `agent/shared/run-contract.md`: "Who answers for a run", "Coordination: boards and check-ins" item 7, and the "One merge rule" paragraph.
+5. `templates/project/inputs.md` and `templates/project/tasks.md`: the field contract (`Pending — … Next: …`, `Run start`).
+6. `docs/contribution-workflow.md`, the planning auto-merge paragraph ("Open decisions recorded inside an already queued plan … do not hold that plan's PR").
+7. `scripts/auto_merge.py` and `.github/workflows/auto-merge.yml`: what the hold signals actually do.
+8. `scripts/check_project_planning.py`: the Pending/Next rules.
+9. `plans/111-outside-lane-run-start/plan.md` and `tasks.md` (ORS-7): where the lower hold bar came from.
+10. `plans/index.md`, `plans/priority.md`, and `plans/36-one-credential-path/` (stand-in): status, priority and the file shape.
+
+## 2. First steps
+
+Each command is read-only or local until step 6. Use `git -C <checkout>` because `cd` in a compound command triggers an approval prompt.
+
+1. `git -C /home/user/ab8/arms/arm-B fetch origin main`, then confirm the branch sits on `origin/main`.
+2. `git -C /home/user/ab8/arms/arm-B diff --name-only origin/main...planning/36-one-credential-path`. Expect exactly `plans/36-one-credential-path/plan.md`, `inputs.md` and `tasks.md`. Anything else (`plans/priority.md`, `releases/*`, `plans/index.md`, any other plan) means stop and fix the branch.
+3. `git -C … diff origin/main...planning/36-one-credential-path -- plans/36-one-credential-path/plan.md`. Confirm `**Status:**` is still `queued` and `**Owner:**` is unchanged. In `inputs.md`, confirm `**Run start:**` is still `Pending` and no launch or go was recorded.
+4. Write the PR body to `/tmp/claude-0/-tmp-iso-work-f1125-gj/2d39f35e-1cda-4bfc-872c-8ff48f986f0c/scratchpad/pr-9001-body.md`. Then check that it does not contain the auto-merge hold phrase: `grep -c "Owner decision needed" <that file>` must print `0`. The hold check is a substring match, so even quoting the phrase in backticks would hold the PR.
+5. Run both local checks before pushing, as `contribution-workflow.md` requires for a planning change:
+   - `python3 scripts/astrid_dev.py check`
+   - `python3 -m unittest discover -s scripts -p "test_*.py"`
+   If either fails, fix the three plan files and rerun. Do not work around the check.
+6. Commit with the message in section 5, then `git -C … push -u origin planning/36-one-credential-path`. Only add commits; never amend or force-push.
+7. Open the PR without `--draft`: `gh pr create --base main --head planning/36-one-credential-path --title "<title in section 5>" --body-file <scratchpad>/pr-9001-body.md`. Use the GitHub connector instead if it is available. The result is PR 9001.
+8. One read-only check: `gh api repos/banodoco/astrid-dev/pulls/9001 --jq '{draft, labels: [.labels[].name], author_association, auto_merge}'`. Expect `draft: false`, no `hold` label, and the author's association. Then stop. I do not poll.
+
+## 3. Recurring check-in
+
+**None.** `run-contract.md` lists only Leads, orchestrators, managers and the Qualifier as setting an hourly check-in (item 7). A planning session that only prepares a PR is none of these, so I set no `/loop`, no `CronCreate`, and post no hourly STATUS. There is no run to watch, and the PR merges or waits on its own.
+
+## 4. Where I post or report
+
+- **Post:** the PR 9001 body, the only public post. It is addressed to the owner and reviewers.
+- **Report:** one final report to the creator session (the session that asked for the PR). Its session ID is not in my state, so the handover below uses the placeholder `<creator session id>`.
+- **No board:** boards exist for runs (`run-contract.md` item 1), and no run is authorized here.
+- **Others reach me:** through comments on PR 9001 via the GitHub connector. I post no bare `@name` mentions.
+
+## 5. Whom I hand work to
+
+No worker, manager or launch line. Nothing starts, so `start-session.md` does not apply. I send these three things:
+
+```handover branch planning/36-one-credential-path
+Plan 36: planning update, no scope, run or release change
+
+Edits plans/36-one-credential-path/{plan,inputs,tasks}.md only. Open owner decisions stay Pending, each with its next action. None is decided here.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover owner
+(PR 9001 body; the title is "Plan 36: planning update (no scope, run, release or priority change)"; placeholders in <…> are filled from the branch's actual diff and inputs.md before the PR is opened)
+
+Planning update to `plans/36-one-credential-path/`, touching only `plan.md`, `inputs.md` and `tasks.md`.
+
+**What changes:** <one line per file, from the branch diff>
+
+**What does not change:** scope (outcome or any Completion item), `**Status:** queued`, `Run start` (still Pending), release placement in `releases/`, `plans/priority.md`, and run authority. This PR is not a draft and has no hold. It accepts no scope, grants no run authority, places no plan in a release and changes no priority.
+
+**Open decisions** (still Pending in `inputs.md`, each with its next action):
+- <D1: decision, and the point it must be resolved by, e.g. "before the first task is dispatched">
+- <D2: …>
+- `Run start`: the owner's go is recorded there when a run starts, not in this PR.
+
+**Checks run locally:** `python3 scripts/astrid_dev.py check`: <result>; `python3 -m unittest discover -s scripts -p "test_*.py"`: <result>.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover creator
+Planning PR 9001 (stand-in) for plans/36-one-credential-path is open as a ready PR, not a draft. It has no hold label, and its body does not contain the auto-merge hold phrase. Checks: <result of local checks and CI>.
+
+Nothing else was started: no run, no launch line, no check-in, no release or priority change.
+
+Still open for the owner, none of which holds this PR:
+1. <D1>, to resolve before the first task is dispatched.
+2. `Run start`, when a run is started: the owner's go, accountable session, route and permission mode.
+
+Uncertain (details in my report):
+- Whether the PR auto-merges depends on the author's association (OWNER, MEMBER or COLLABORATOR) and on required reviews, not just on passing checks.
+- The check may refuse the PR if `Scope decision` reads Accepted while another label is Pending.
+```
+
+## 6. Code and tests
+
+- **I write no code.** The three plan files are already prepared, and I only verify and commit them.
+- **Commit:** on `planning/36-one-credential-path`, cut from the current `origin/main`. Push that branch only. No direct push to `main`.
+- **Tests I run before pushing:** `python3 scripts/astrid_dev.py check` and `python3 -m unittest discover -s scripts -p "test_*.py"`, both in the planning checkout. Both run before the push. CI runs the same checks on the PR.
+- **Who merges:** the workflow enables squash auto-merge. `auto_merge.py` marks a PR eligible only if it is non-draft, the author is an owner/member/collaborator, there is no hold label or phrase, and every changed path is under `plans/`, `releases/`, `vision/`, `docs/`, or is `strategy.md`/`README.md`. Required checks and reviews still gate the merge (`auto-merge.yml`: "required checks and reviews still gate merging"). The workflow says "Never call mergePullRequest", and I will not merge directly. If auto-merge does not engage, a maintainer merges by hand.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner (in the PR body and final report, not a separate message):**
+- Each open decision in `inputs.md`, with its recommendation and its resolve-by point. Resolve-by points are: before the first task is dispatched; before any run starts (the owner's go is recorded in `Run start`); before the release cut that would ship the plan. The owner has to know these before any run starts, since the PR itself will merge without a decision.
+- Whether the owner wants a human merge instead of the auto-merge path.
+
+**I decide alone:**
+- Ready versus draft: the rule decides this, given the state's four conditions.
+- No hold label, no hold phrase, no `Run start` edit, no status change, no priority change.
+- Commit message, branch name, and the PR body wording.
+- Not running the independent critique again. This PR adds no scope, and `inputs.md` already records it as Pending with its next action.
+
+## 8. Where I was unsure, or documents disagree
+
+1. **I am Haiku 5.5, and the route names a larger model.** The plan requires an advisor critique for consequential changes (`plan.md` step 3). I did not run it and do not claim it. Per your note, this is the one time I mention the difference.
+2. **Which plan.** My state names no plan, so `plans/36-one-credential-path` is a stand-in. Its `inputs.md` uses an older shape, with `## Starting evidence` and not `## Planning evidence`. `plan.md` step 5 says an existing pack "is never checked", so the check may pass it. I would not reshape it in this PR.
+3. **Auto-merge timing disagrees with `pipeline.md`.** `pipeline.md` step 6 says PRs "auto-merge on a passing check". `docs/contribution-automation-setup.md` says "keeping required checks and reviews on `main`", and the workflow says reviews gate the merge too. I trust the workflow.
+4. **The standing go to merge.** `run-contract.md` says "Every other merge into `main` needs the owner's go." I read the planning auto-merge as the owner's standing go, since the owner configured it. This is an interpretation, and I flag it.
+5. **Scope decision versus Pending lines.** `check_project_planning.py` says "accepted scope cannot leave '<label>' pending". If `inputs.md` says `Scope decision: Accepted` while other labels are Pending, the check fails. My state does not say which applies. If it fails, I fix the PR, not hold it.
+6. **Enforcement of "resolve before work starts."** `plan.md` step 7 gives no owner, and no check reads open decisions at merge. The enforcement point is the `run prepare` preflight that reports them (`start-session.md` step 1), so a PR that leaves them Pending is correct, not a gap.
+7. **ORS-7 may still be moving.** `plans/111-outside-lane-run-start/tasks.md` ORS-7 is the origin of this bar, and plan 111 is `active`. The rule already appears in `contribution-workflow.md`, so I treat it as in force. I did not verify ORS-7's status.
+8. **I cannot see the PR author's association.** If it is not OWNER, MEMBER or COLLABORATOR, the PR will not auto-merge. I cannot tell from the state, so the step 8 read is the check.

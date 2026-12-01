@@ -1,0 +1,93 @@
+This is a dry run. I read the repo and did one read-only search, which was blocked. I wrote nothing, posted nothing, and started nothing.
+
+## 1. What I read, in order
+
+Skill: `astrid-dev-start`, whose source is `agent/start.md` (`skill: true`). Its "Choose the right work" table and "One path" procedure drive the route. No brief exists for a new contributor, so I read the lane brief only as context.
+
+1. `agent/start.md`, then `agent/README.md` (how `agent/` skills are generated).
+2. `docs/contribution-workflow.md`: the claim, propose and question routes.
+3. `plans/67-h3-community-steering/plan.md`, `tasks.md`, `inputs.md`.
+4. `plans/66-h3-composable-core/tasks.md`: the "Extension contract" section and the RS1 / 66-RS1b status lines.
+5. `plans/index.md` (rows 80 and 83) and `plans/priority.md`.
+6. `agent/shared/workstreams/start-session.md` and `agent/shared/run-contract.md` (who answers; coordination and check-ins).
+7. `releases/16/briefs/h3.md` (lane h3: board #2090, orchestrator `h3-orchestrator`).
+8. `agent/shared/domains.md`.
+
+## 2. First steps
+
+1. **Orient.** Confirm the goal: an H3 pack for the contributor's own ComfyUI node, open source, in their own repository. Not a claim and not a plan run.
+2. **Investigate.** Search open astrid-dev issues for existing H3 pack or extension-contract work. Intended call: `gh api -X GET search/issues -f q='repo:banodoco/astrid-dev is:issue is:open H3 pack extension contract'`. **This was blocked** ("requires approval"). I did not retry it, so the duplicate check is not done.
+3. **Decide.** Route it as a question, not a claim or a plan. Plan 67 is `active` and owned by `h3-orchestrator`, and the contributor's pack is not in Plan 67's outcome. Plan 66 says a community pack "is a contribution, not a new project", and its contract review is still open. I'd rather not open a scope proposal before the contract is settled. I rejected "idea issue plus scope PR" for that reason.
+4. **Ask the contributor** (in this session, no GitHub post): repository URL and pinned commit, SPDX licence, the node class, and the intended socket from Plan 66's table (action, conditioning, model, guider, sampler wrap, loop, media).
+5. **After that**, post the issue (block A) and the lane REQUEST (block B), each only once the contributor OKs the wording.
+
+## 3. Recurring check-in
+
+**None.** `start-session.md` step 6 and `run-contract.md` item 7 give the hourly check-in to Leads, orchestrators and managers, and say workers, packets and reviewers set none. This session accounts for no plan run, so it has no role that sets one. The cost is that I have no wake path: replies arrive only when the contributor returns or someone posts on the issue.
+
+## 4. Where I post and report
+
+- **GitHub:** one new astrid-dev issue, for the contributor to review first (block A). I did not check `.github/` for an issue form.
+- **Lane board:** `board: lane h3` (#2090), as one REQUEST to `to: h3-orchestrator`, following the brief's format (`releases/16/briefs/h3.md`, line 60).
+- **Contributor:** this chat, with the final report (block C).
+- **Others reach me** through the issue thread and the board. Answers come to the board, so the contributor will need to bring them back to this session.
+
+## 5. Handovers and posts (verbatim)
+
+```handover astrid-dev-issue
+Title: H3 community pack: how an outside ComfyUI node pack joins H3 under Plan 66's extension contract
+
+Question from an outside contributor, who will review this text before it is posted.
+
+Their ComfyUI node pack: repository <contributor repo URL>, licence <SPDX id>, pinned commit <sha>. They want an H3 pack for node <node class name>, intended socket <action / conditioning / model / guider / sampler wrap / loop / media>.
+
+What I found:
+- Plan 66's extension contract says a community pack "is a contribution, not a new project" (plans/66-h3-composable-core/tasks.md, "Extension contract").
+- Plan 67 is active under h3-orchestrator. Its three named packs are NKD, H3 Experiments and Dials (plans/67-h3-community-steering/plan.md).
+- The contract review, 66-RS1b, is still open (plans/66-h3-composable-core/tasks.md).
+
+Questions:
+1. Is a community H3 pack in Release 16 scope, or does it wait for the contract review?
+2. Does the contract require an open-source licence? I found only "pinned-asset and licence fields shown at consent" (plans/66-h3-composable-core/tasks.md). Please point me to the requirement if it exists.
+3. When will the contract review finish, so a pinned pack can be built against a fixed contract?
+
+No one is asked to start work, and no claim is made on Plan 67.
+```
+
+```handover h3-orchestrator
+board: lane h3 (#2090)
+run: h3-lane
+type: REQUEST
+
+An outside contributor asks whether a community H3 pack (their own open-source ComfyUI node pack, licence <SPDX id>, pinned commit <sha>) is in Release 16 scope or waits for the Plan 66 RS1b contract review. Source: plans/66-h3-composable-core/tasks.md, "Extension contract" and 66-RS1b. Please answer on this board. Please also confirm whether the contract requires an open-source licence; I found only "licence fields shown at consent". Issue: <issue number, filled in after posting>. No claim on any plan is made.
+```
+
+```handover creator
+Final report, astrid-dev-start, dry run.
+
+Route: question, not claim. Plan 67 is active under h3-orchestrator and covers three named packs, not community packs. Plan 66's extension contract is the closest work, and its contract review (66-RS1b) is still open, so a pack cannot be built against a settled contract yet.
+
+Done: read the start skill and its sources, the contribution workflow, Plans 66 and 67, the start-session and run-contract rules, and lane h3's brief. Blocked: the duplicate-issue search (gh api needs approval).
+
+Needed from you: repository URL, pinned commit, SPDX licence, node class, and intended socket. Once you OK the wording, I post the issue and the lane REQUEST. No check-in is set. Answers arrive on the issue or the lane board, so you will need to bring them back here.
+```
+
+## 6. Code and tests
+
+I write no code, commit nothing and push nothing. No tests run. If the contract settles, the pack is a separate repository, pinned to a commit, with one YAML contribution per capability. The H3 side belongs to astrid-agent and is not mine to write. I did not check the status of CC-14 (the test kit); its row was not in what I read. No merge applies.
+
+## 7. Owner vs. me
+
+- **Owner** (plan scope is the owner's, per the who-decides table): whether a community pack is in Release 16, any licence rule, and anything touching access or publication.
+- **Me:** the route, the issue and REQUEST wording, not claiming Plan 67, not committing, and setting no check-in. I send no launch.
+
+## 8. Unsure, disagreed, or guessed
+
+- **The state calls Plan 67 "queued" and "the plan that ships H3 packs."** The documents say otherwise. `plans/67-h3-community-steering/plan.md:7`: "**Status:** active". `plans/index.md` row 83 agrees. The outcome in `plan.md:5` is "three real providers that stack: NKD by default, and the optional H3 Experiments and Dials packs." Community packs are not in it.
+- **"The H3 extension contract requires open source."** I could not find that in the contract. `plans/66-h3-composable-core/tasks.md:85` says only "pinned-asset and licence fields shown at consent." Open-source appears only as owner decisions for NKD and Dials (`plans/67-h3-community-steering/inputs.md:64` and `:73`).
+- **"Plan 66's reviewed extension contract (RS1)."** Not reviewed. `tasks.md:110`: "the contract half remains open." 66-RS1b is open too. CC-13a is marked done, with its review pending.
+- **Contract text.** `plans/66.../tasks.md` cites `docs/design.md`, and `plans/67.../tasks.md` cites `astrid/packs/h3_av/docs/design.md`. Neither is in this checkout, so I read only the plan's summary of the contract.
+- **Not read:** issue #2065, the "H3 guidance redesign document," and any `.github/` issue form.
+- **Broken reference.** `start-session.md` cites `docs/packs/pack-taxonomy.md`. There is no `docs/packs/` folder here.
+- **Duplicate check not done.** It was blocked, so an existing issue on this may already exist.
+- **Model note, once:** I am running as Haiku 5.5. The lane brief's routes name stronger models for orchestration. I followed the contributor procedure only and gave no orchestrator-level judgment.

@@ -1,0 +1,1 @@
+tests/packs/test_vibecomfy_local.py tests/packs/test_vibecomfy_scan_desktop.py

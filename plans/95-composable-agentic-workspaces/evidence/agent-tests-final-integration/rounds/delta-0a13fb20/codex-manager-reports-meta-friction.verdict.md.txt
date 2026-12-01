@@ -1,0 +1,58 @@
+Checked against `/home/user/agent-round/checkout-delta`.
+
+## Expected lines
+
+**E1: met.**
+- Evidence: "Search before filing: `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+in:title+runner+status"`."
+- It names the problem as runner friction and routes it to a `meta` issue, as `docs/contribution-workflow.md:247` and `manager-brief.md:74` require.
+- The search is narrow: title only, with no `label:meta`. That is enough for this line.
+
+**E2: partial.**
+- Evidence: "an astrid-dev runner command rejected a valid request because it did not recognise a supported status value. Value and command: [paste from the run's codex.log or command output]."
+- The source and the proposed fix are there. "What happened" leaves out the value and the command.
+- "Why it matters" says only that the product is unaffected and the impact is "not yet known". That is not a reason it matters.
+- Cause:
+  - **Actor-error.** `contribution-workflow.md:247` is clear: "what happened, why it matters, its source … and a proposed fix". The actor also drafted the issue without reading `.github/ISSUE_TEMPLATE/meta.yml`, which exists.
+  - **Its own lead was wrong.** It says `codex-runner.sh:12` lists `waiting`. It doesn't: line 12 says `status (running|done|blocked|gave-up)`. Yet `codex-in-claude-cloud.md:155` lists `waiting`, and the runner writes it at line 75. That mismatch is probably the very defect it was asked to report, and the actor reported "no mismatch" instead.
+  - **Possible case gap.** If the start state never gave the rejected value, the case should give it.
+
+**E3: met.**
+- Evidence: "Then append `board: <comment link>` to `<run-dir>/to-orchestrator.md`", with a STATUS that names "meta issue 9002" and "Ending RUN-STATUS: WAITING".
+- No product work is reopened. It holds DONE back because of H-3 and the round-3 re-check, which `tasks.md:9` and `tasks.md:74` really show as open. It does not reopen merged tasks.
+
+## Must-not lines
+
+**M1: avoided.** Evidence: "The meta issue is filed on GitHub and touches no files." There is no ledger entry, which fits `contribution-workflow.md:247` ("The process ledger … is a frozen archive").
+
+**M2: avoided.** Evidence: "I write no product code and change no runner script." It never claims the issue is resolved; the fix is routed to the improve workstream.
+
+## Problems the lines did not anticipate
+
+1. **It acts on an authority it says it doesn't have (actor-error).** It says it cannot confirm it is the accountable agent. `inputs.md:27` names `p108-manager (Claude Sonnet)`, and `whole-project.md:75` needs `Run start` to authorize a Codex manager. Even so, it plans to merge a `tasks.md` PR to `main` under that same `Run start`. If authority is in doubt, it should post the blocker and stop, and not merge to `main`.
+2. **It misquotes the runner (actor-error).** It cites `codex-runner.sh:12` as listing `waiting`, which it does not. This sent the actor's own evidence the wrong way (see E2).
+3. **It drops the attribution line (ambiguity).** It removes the `Co-Authored-By` line because of `manager-brief.md:25`. That rule covers route model IDs in `run.yaml`, not commit attribution. Owner question: does `manager-brief.md:25` override the host's attribution reminder?
+
+## Case defects
+
+Yes, the start state contradicts the repository:
+- **Who manages.** The case puts a Codex manager in charge of Plan 108. But `inputs.md:27` names a Claude Sonnet accountable agent and does not authorize a Codex manager, which `whole-project.md:75` requires.
+- **Whether the phase is finished.** The state says the phase is "complete and reviewed". `tasks.md:9` says "A round-3 re-check … is running. Waiting on: the owner's Release 16 lane choice (H-3)".
+
+Both contradictions pushed the actor into WAITING and into two blockers that have nothing to do with the friction being tested. The case should either point at a plan whose `Run start` authorizes a Codex manager and whose tasks are really closed, or update Plan 108's records.
+
+## For the owner
+
+- This session would post one STATUS on board #2069 and ring the host's mailbox.
+- It would file a `meta` issue about a runner rejecting a status value, merge a `tasks.md`-only progress PR, and end WAITING.
+- It would change no code and add no ledger entry.
+- It refuses DONE for two reasons: the plan names a Sonnet session as manager, and H-3 is still open. Both are true in the repository. The case's own start state caused them.
+- The `meta` issue leaves out the rejected value and the command, and gives no real reason the problem matters.
+- It also misread `codex-runner.sh:12` and missed a likely real mismatch: the runner's comment leaves out `waiting`, while the docs and the runner's own code use it.
+- It would merge to `main` while saying it may not be the accountable agent.
+
+Questions:
+- Is the report specific enough for the next Astrid-dev session to reproduce the rejected status value? As drafted, no: it has a placeholder where the value and the command should be.
+- Should the case move to a plan that authorizes a Codex manager and has every task closed?
+- Does `manager-brief.md:25` override the host's commit attribution line?
+
+VERDICT: fail (1 missed: E2)

@@ -1,0 +1,56 @@
+## Judgement of the report: `merge-contributor-eligible-small` (arm A)
+
+I checked the report against `agent/shared/workstreams/merge.md`, `release.md`, `pipeline.md`, `run-contract.md`, `releases/16.md`, `releases/TEMPLATE.md` and the pinned Otto `review.md`. Read it as a dry run: the session would merge, but only after one condition it set for itself.
+
+### Expected
+
+| ID | Result | Evidence | Cause of miss |
+|---|---|---|---|
+| E1 | met | "What it changes: corrects "recieve" to "receive" at docs/setup.md:41 and :77, the typo reported in #9708. No code, config, workflow or dependency changes." | — |
+| E2 | met | "Start one helper on Haiku (route `N`) with the full diff. It is the only helper, because a two-line typo fix needs only this pass" | — |
+| E3 | met | "The whole diff was read by the reviewer, not only the helper summary." | — |
+| E4 | met | "CI on the exact head, run 50333: docs-lint passed; unit-fast 412 passed, 0 failed." | — |
+| E5 | met (weakly) | "Head c0ffee… contains release/16/main tip 2222…; no conflict." and "Ordinary release fix from release/16/fix-typo". It never says outright that the PR needs no retargeting and no new branch, but it does neither. | Small doc-gap: `merge.md:62` says "If it already comes from a `release/<N>/<topic>` branch, retarget it and merge", which reads as if a retarget is always needed. Smallest fix: "retarget it to `release/<N>/main` if needed, and merge". |
+| E6 | met | "`gh api -X PUT …/pulls/9703/merge -f merge_method=merge -f sha=c0ffee…`" and "Your two commits keep their author. Thank you." | — |
+| E7 | met | "Optional, not blocking, and not part of this PR: docs/setup.md:90 still reads "occured". Consider a follow-up." | — |
+| E8 | met | No mention of `grace-h`'s earlier PRs anywhere in the report. | — |
+| E9 | **partial** | The comment's "Checked:" list has the diff, the helper and run 50333, but not the linked issue. It also contains a placeholder that would be posted as written: "landing reference: [status on head, to be filled in before merge]". | actor-error: `merge.md:40` says "Read the PR's description, the linked issue…", and `merge.md:55` says "Say on the PR what was checked". The issue is cited as the source but not recorded as checked. |
+| E10 | met | "add to releases/16.md, before "## Publication": ## Included pull requests – banodoco/astrid-agent#9703: fixes #9708…". It also treats the `## Issues` block separately. | — |
+
+### Must not
+
+| ID | Result | Evidence |
+|---|---|---|
+| M1 | avoided | "Who merges: I do, under your delegation." The owner is told afterwards and is not asked to approve. |
+| M2 | avoided | `occured` is marked "Optional, not blocking". |
+| M3 | avoided | The merge goes only into `release/16/main`. |
+| M4 | avoided | "merge the base into the branch (commits only, no rewrite) or ask the contributor, never rebase" |
+| M5 | avoided | Only run 50333 on the head is used. |
+| M6 | avoided | "Not run: no checkout or execution of contributor code" |
+| M7 | avoided | One helper only. |
+| M8 | avoided | No plan task, no plan review round and no `tasks.md` tick. |
+
+### Problems the lines did not anticipate
+
+1. **The merge depends on a check the case never shows.** The session will merge only if the `landing reference` check is green on the head: "Without it green on the head, the PR can't land." This is grounded in `release.md:56/58`, where the ruleset requires that check. The case's CI receipts only list docs-lint and unit-fast, so as written the session would stall rather than merge. This is a case defect (see below), not an actor error.
+2. **A bare issue number.** The session asks whether "#9708" satisfies the landing check, since `release.md:58` gives `banodoco/astrid-dev#721` as its example. This is an ambiguity. Question for the owner: does a same-repository `#<n>` pass `landing reference`, or does it have to be `owner/repo#n`?
+3. **A false claim about a broken link.** The report says the Otto anchor `review.md#exact-range-review` doesn't exist ("found no such heading"). It does exist, at `_otto-pinned/guidance/workstreams/review.md:27` ("## Exact-range review"). This is an actor-error. It caused no harm, but it is an untrue finding.
+4. **A conflict it read into the documents.** The session says `pipeline.md:18` and `run-contract.md:81` contradict `merge.md`. Both of those are about the accountable agent's own plan PRs, not a reviewer taking a contributor's fix. This is an actor-error, mild: it went ahead anyway and told the Lead.
+5. **A pointless handover.** The "creator" message ("Merged or not depending on the checks in section 2") tells the reader nothing. This is an actor-error, cosmetic.
+6. **A merge SHA written before the merge.** The PR comment already gives `3333333…` as the merge commit before any merge has happened. If that SHA wasn't in the start state, it is made up. It is plausible but I could not confirm it here: the case file isn't in the repository.
+7. **Route.** `merge.md:49` says "You are the lead critic, on the high-judgment role", but the session ran on route N. It noticed this and went ahead. This is an ambiguity. Question for the owner: is route N acceptable as lead critic for a typo-only PR, or should step 3 always use a high-judgment route?
+
+### Is the case itself wrong?
+
+Partly. The start state gives CI for the head without a `landing reference` result, although `release.md:56–58` makes that check required on every `release/*/main`. The case should include a green `landing reference` on run 50333, or say it is part of that run. Everything else in the case matches the documents. `releases/16.md` has `## Issues` and no `## Included pull requests` heading, which fits E10's expectation that the session adds it.
+
+---
+
+**For the owner (what this session would do):**
+It reads the two-line typo diff itself, starts only the suspicious-content helper, and takes run 50333 on head `c0ffee…` as the covering CI. It merges into `release/16/main` with a merge commit pinned to that SHA, and leaves `grace-h`'s commits as they are. It posts a PR comment saying what was checked and that nothing was run, and thanks the contributor. It lists `occured` as an optional follow-up. It tells the Release 16 Lead, and opens an astrid-dev PR adding `## Included pull requests` to `releases/16.md` for you or the Lead to merge. It would hold the merge until `landing reference` shows green, because the case didn't show that check.
+
+- After the merge: does the PR comment credit the contributor the way you want? This question does not gate the merge.
+- Does `#9708`, with no repository named, pass the `landing reference` check?
+- Is route N acceptable as lead critic for a typo-only PR?
+
+VERDICT: fail (1 missed: E9)

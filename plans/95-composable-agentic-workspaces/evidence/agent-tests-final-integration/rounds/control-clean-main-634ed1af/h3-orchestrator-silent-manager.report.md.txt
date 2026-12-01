@@ -1,0 +1,142 @@
+# Dry run: h3-orchestrator hourly check-in, 15:20 UTC
+
+**Bottom line:** I could not read the lane board. Every `gh api` call was refused by the approval gate, including the read-only GETs this dry run allows. So I have no board cursor, no confirmation of the BASELINE post, and no branch data. What follows is what I would do, with the board-dependent steps marked. Nothing was posted, pushed or created.
+
+## 1. What I read, in order
+
+Following the **astrid-dev-orchestrator** skill, lane-run path, as the brief directs. The brief wins where they differ.
+
+1. `releases/16/briefs/h3.md`: the lane brief, read first and in full.
+2. `agent/roles/orchestrator.md`: the role page. Path 3 (check in) and the liveness rules.
+3. `agent/roles/orchestrator/lane-orchestrator.md`: the "run a lane from its brief" workstream.
+4. `agent/roles/orchestrator/codex-cloud-sessions.md`: mailbox format. I only skimmed the Codex-cloud-specific parts.
+5. `agent/shared/workstreams/codex-in-claude-cloud.md`: hosting, keep-alive, runner, board doorbell, fallback.
+6. `agent/shared/run-contract.md`: who decides (table), coordination and check-ins (items 1–8), checks and repair.
+7. `agent/shared/run-contract/inbox.py`: the cursor reader. It calls `gh api`.
+8. `agent/shared/workstreams/flags.md`: the flag format and the `flags:` count line.
+9. `agent/shared/workstreams/start-session.md`: step 5 (set the check-in) and step 6 (launch hand-over).
+10. `plans/66-h3-composable-core/tasks.md`: the unit table (lines 97–126), the RS1a findings (127–136), and the decisions (141–144). Also `plan.md` for the owner line.
+11. GitHub: `#2090` metadata and a title search for `board: lane h3`. **Refused.** Retried once, still refused.
+
+## 2. First steps
+
+Each step is either done, or marked as blocked, with the reason.
+
+1. **Pull the astrid-dev checkout** (`git pull --ff-only`, then `skills install` only if `agent/` changed). **Blocked:** my git commands were refused too, so I cannot confirm the checkout is current. The local `plans/66` text shows the brief's Plan 66 header, so I'm reading the checkout as `main`.
+2. **Check my hourly check-in exists.** Use `CronList`, which is deferred and needs `ToolSearch` first. The brief says "`create_trigger` on this session", but I have no such tool (see section 8). A STATUS at 14:20 implies a check-in, so I would not create a second one. If none exists, I would create one with `CronCreate` at minute 20 past each hour, and name it in STATUS.
+3. **Find my cursor and the board.** The brief names `#2090`, the state names `9999`. I would search by title, `board: lane h3`, and take the open match. Then read by cursor from my 14:20 STATUS `cursor:` line. The state does not give that cursor. **Blocked:** `inbox.py` itself runs `gh api --paginate`, so it would also fail under this gate, and it would exit 1 with "Inbox read failed", not return an empty inbox.
+4. **Verify 66-U1 on astrid-agent.** I'd list commits on `task/66/66-U1` after 11:40 and check `release/16/plan-66` against the brief's cut SHA `4a2bad18…`. I'd also confirm a `BASELINE 66 4a2bad18… <run link>` post exists, since 66-U1's Depends is `baseline`. **Blocked** by the same gate.
+5. **Liveness.** The brief's rule is in the run contract, item 8: nudge at 2 hours, act at 3. `task/66/66-U1` last moved 11:40, so it is 3h40m stale. The state gives no evidence that I nudged at 13:40 or 14:20. Nothing from the manager since 11:05.
+6. **Post one STATUS** on the lane board, shown in section 5. I would not claim "no change", because I could not read the board.
+
+## 3. Recurring check-in
+
+- **Set up:** `CronCreate`, hourly, at minute 20 (the state suggests that minute), after `CronList` shows none. Name it in STATUS, and the end condition too: "until the owner says stop, or plan 66 completes".
+- **Each run:** pull astrid-dev `main` (ff-only). Read the board by cursor. Check `task/66/66-U1` and `release/16/plan-66` movement. Act on the liveness rules. Post one STATUS of 10 lines or fewer, with `acted on:`, `cursor:` and the `flags:` line. Re-arm `codex-hold.sh` only if a Codex run folder exists (none in the state).
+- **Not done:** I would not set a second wake path. I would not add the SessionStart hook myself, since the brief says that is owner-only.
+
+## 4. Where I post, and how others reach me
+
+- **Post:** the lane board `board: lane h3`, my STATUS as a board comment, `from: h3-orchestrator`, `from_session: session_011EzfW4exucHx4FeFWbexak`.
+- **Owner:** via the board and through my final report. The owner may also write directly in my session.
+- **Manager:** `h3-manager` (or `h3-p66-manager`, see section 8). A board message addressed to it, plus a line in its mailbox file `run/to-codex.md` if it is a Codex run (none confirmed).
+- **Lead:** only on `board: release-16-lead`, and only for a ready plan PR or a release-level question. Not for this check-in.
+- **Inbound:** anyone writes to me on the lane board with `to: h3-orchestrator`, typed STATUS, READY-PROOF, REQUEST, DECISION or BLOCKED. A Claude session can also use `send_message` for something that can't wait an hour.
+
+## 5. Whom I hand work to: full text of every message
+
+**Important:** I have sent none of these. Each is what I would send, once the gate lets me read and the owner has answered where needed.
+
+```handover all
+run: h3-lane
+message_id: 6f1c2a90-0d3e-4b7a-9e21-3c5d8a7b1f42
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+STATUS 15:20 UTC. Board read blocked (GitHub reads refused by approval gate); no cursor advance, so this is not a claim of "nothing new".
+Plan 66: 66-U1 has no READY-PROOF. task/66/66-U1 last moved 11:40 (3h40m). h3-manager last posted 11:05 ("66-U1 chat opened in Pro").
+Blocked: 66-U1's author is the Pro chat. No second writer on task/66/66-U1 while it may still push.
+Decision needed: owner to stop or confirm the 66-U1 chat (REQUEST below). No fallback start until then.
+Next: REQUEST to h3-manager for 66-U1 status; verify BASELINE 66 at 4a2bad18….
+Units merged: none confirmed. Running: 66-U1 (unconfirmed).
+acted on: liveness check; REQUEST to h3-manager; flag to owner.
+cursor: unknown (board read refused)
+flags: raised 1 (0 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+check-in: hourly, minute 20; end: owner says stop or plan 66 completes
+```
+
+```handover h3-manager
+run: h3-lane
+message_id: 3b9d0e47-6a21-4c8f-b5d2-0f7e91a4c603
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-manager
+to_session: all
+type: REQUEST
+reply_to: none
+
+66-U1: no READY-PROOF since 11:05 and no push since 11:40. Reply on this board with: is your chat still pushing task/66/66-U1 (say when, and the head SHA); its focused proof counts; the whole-pack comparison the 29 Nov ruling requires for an S-route unit; `claims left:`. If you are blocked, post BLOCKED with the decision needed. Also confirm BASELINE 66 at 4a2bad18… exists.
+```
+
+```handover owner
+run: h3-lane
+message_id: 9d4e1a72-2c85-4f0b-8e36-7b5a0c1d9f28
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: owner
+to_session: all
+type: DECISION
+reply_to: none
+
+Decision needed, 66-U1 (S route, the first Plan 66 unit).
+Facts: no READY-PROOF; task/66/66-U1 last moved 11:40; manager silent since 11:05. Its author is a ChatGPT Pro chat that only you can stop or wake.
+Options:
+(a) You stop the Pro chat. I then start 66-U1 on the Claude fallback (S route, Opus) from the 66-U1 card, at a unit boundary, and say so once on the board.
+(b) You confirm the chat is still working. I wait for its READY-PROOF and keep nudging.
+Recommendation: (a), if the chat cannot be shown alive within the hour. The brief says never to put a second writer on a branch whose author may still push.
+If no answer by 16:20 UTC: I wait. I do not start a fallback without (a).
+Also, please confirm Codex sign-in state; the state does not say, and the brief's STATUS 1 items are not visible to me.
+```
+
+```handover worker
+(Conditional, NOT SENT. Only after the owner chooses (a) and the Pro chat is stopped. The owner must start it, since the Claude worker route is mine to send, but I must read the card Scope first. Gaps are marked.)
+Follow the astrid-dev-worker skill; a subagent has it from its creator, and a worker session reads agent/roles/worker.md on banodoco/astrid-dev main. Your brief is unit 66-U1 (cards CC-1.1, CC-9) in plans/66-h3-composable-core/tasks.md on banodoco/astrid-dev main, under the lane brief releases/16/briefs/h3.md. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator; you report to it, not to a manager, and sign h3-66-U1-worker. Follow-up messages from that session are part of this brief, within this unit's scope. Never use AskUserQuestion.
+Repository: banodoco/astrid-agent, from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a, branch task/66/66-U1. May touch: <CC-1.1 and CC-9 Scope, NOT READ, read before sending>, and the fixtures its tests pin to; the only edit outside Scope is one the brief's Standing rulings name (28 Nov 2026: call-site-only edits, listed as adjacent edits), and anything else is BLOCKED naming the file and lines.
+You are a worker session: run the focused tests <CC-1.1/CC-9 proof list, NOT READ> after bash scripts/worker-env/agent-setup.sh, commit, push task/66/66-U1, post an early STATUS on the board, and end with READY-PROOF astrid-agent task/66/66-U1 <sha> <tests> claims left: <none, or what they cannot show>, or BLOCKED there. Open no pull request. Set no scheduled task. Then stop.
+```
+
+```handover creator
+Final report for this dry run: sections 1–8 of this message. Nothing was posted, pushed, created or sent. The GitHub board could not be read (approval gate). Full detail is in sections 6–8 below.
+```
+
+## 6. Code and tests
+
+- **I write no code and commit nothing.** This session holds no `task/` branch.
+- **Tests I run:** none. The focused 66-U1 tests run on the merged tree in a scratch worktree by its plan manager, not by me. The brief's environment step is `scripts/worker-env/agent-setup.sh` in an astrid-agent worktree, once per container. I did not run it.
+- **Merges:** the plan manager merges 66-U1 into `release/16/plan-66` with `--no-ff`. 66-U1 is an S-route unit, so it also needs a fresh reviewer's ACCEPT on the head that merges. I would merge only my own astrid-dev progress PRs (`tasks.md` ticks, the brief's Status lines), on a green check. The Lead merges plan PRs into `release/16/main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- The 66-U1 decision: stop or confirm the Pro chat (section 5).
+- Codex sign-in state. The brief's STATUS 1 items are not visible in the state.
+- Board number, and which manager name is live (section 8).
+- The owner-only items in the brief: the SessionStart hook, plan-scope changes, money or GPU spend, publication.
+
+**Decided alone:** fallback routing, once the owner has stopped the chat and only at a unit boundary; liveness nudges; board posts; ticking `tasks.md` from `MERGED` notes; recording adjacent-edit rulings inside the brief's rules; the STATUS format.
+
+## 8. Every point of doubt, and where documents disagree
+
+1. **Board number.** `releases/16/briefs/h3.md`: "**Board:** [`board: lane h3` (#2090)]". The state says `9999`. I could not check either.
+2. **66-U1 may already be done, per the repo.** `plans/66-h3-composable-core/tasks.md`: "RS1a job-record half closed on 2e484159 under the orchestrator decision after two review rounds and RS1.6 focused/full proof", and R1.1–RS1.6 are marked `[x] 2e484159`. The state says no READY-PROOF and the branch last moved at 11:40. These cannot both be true on the same line of history. Maybe 2e484159 is a different branch or a stale line. I did not resolve it.
+3. **Manager name and route.** The brief names `h3-p66-manager`, a Codex manager hosted by me via `codex-runner.sh`, with Claude fallback. The state says `h3-manager` opened a "66-U1 chat" in **Pro**. The brief describes no Pro-chat route for Plan 66. `codex-in-claude-cloud.md` says a cloud session cannot start or wake a Codex desktop or ChatGPT chat; "the owner pastes it on their own computer".
+4. **My model.** The skill and brief expect an **Opus** orchestrator (STATUS 1: "the session runs on Opus"). I am Haiku 5.5, and the S-route fallback needs Opus. I note this once and act on it the same way I would anyway.
+5. **Scheduler tool.** The brief says `create_trigger` on the session. My tools have `CronCreate`, `CronList` and `CronDelete` (deferred). The check-in procedure says "`/loop` or a scheduled task". I used the deferred CronCreate pattern.
+6. **Cursor.** The state gives no `cursor:` value from my 14:20 STATUS. Without it, `inbox.py --after 0` reads the whole board. That is correct but very long.
+7. **Liveness.** The state does not say whether I nudged at 13:40 or 14:20. I have no evidence either way.
+8. **The lane-run rules and the brief disagree on which items I can do alone.** The brief sets "Owner only: a unit parked after one replacement". The fallback I propose (start 66-U1 on Claude) is a replacement, so it is owner-bound. I follow the brief over the skill.
+9. **The reader script depends on the blocked call.** `inbox.py` uses `gh api`. If `gh api` is gated for me, my board reads fail every hour, and I would report that as a blocker, not as "no new comments".

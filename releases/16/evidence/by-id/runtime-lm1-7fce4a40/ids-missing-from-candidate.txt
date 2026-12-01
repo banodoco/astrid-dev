@@ -1,0 +1,24 @@
+r15: 0 known unique IDs absent from candidate whole-run inventory
+  boundary: 0 of 0 known IDs absent from candidate whole-run inventory
+  darwin-native: 0 of 1 known IDs absent from candidate whole-run inventory
+  landing reference: 0 of 0 known IDs absent from candidate whole-run inventory
+  portability-lifecycle (macos-latest): 0 of 603 known IDs absent from candidate whole-run inventory
+  portability-lifecycle (ubuntu-latest): 0 of 617 known IDs absent from candidate whole-run inventory
+  sandbox-process-control: 0 of 9851 known IDs absent from candidate whole-run inventory
+  typescript-client: 0 of 0 known IDs absent from candidate whole-run inventory
+  unit (macos-latest): 0 of 9823 known IDs absent from candidate whole-run inventory
+  unit (ubuntu-latest): 0 of 9927 known IDs absent from candidate whole-run inventory
+  windows-realm-publication: 0 of 0 known IDs absent from candidate whole-run inventory
+main: 0 known unique IDs absent from candidate whole-run inventory
+  boundary: 0 of 0 known IDs absent from candidate whole-run inventory
+  darwin-native: 0 of 1 known IDs absent from candidate whole-run inventory
+  landing reference: 0 of 0 known IDs absent from candidate whole-run inventory
+  portability-lifecycle (macos-latest): 0 of 603 known IDs absent from candidate whole-run inventory
+  portability-lifecycle (ubuntu-latest): 0 of 617 known IDs absent from candidate whole-run inventory
+  sandbox-process-control: 0 of 9920 known IDs absent from candidate whole-run inventory
+  typescript-client: 0 of 0 known IDs absent from candidate whole-run inventory
+  unit (macos-latest): 0 of 9892 known IDs absent from candidate whole-run inventory
+  unit (ubuntu-latest): 0 of 9996 known IDs absent from candidate whole-run inventory
+  windows-realm-publication: 0 of 0 known IDs absent from candidate whole-run inventory
+
+LIMITATION: Only IDs exposed by -rA summary rows (plus failed subtests) are available; quiet pytest logs and skips/deselections do not expose full ID inventories. Zero known missing does not prove zero missing. See README.

@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Health signals for a release: counts the Lead reads each check-in instead of remembering.
+
+Each signal is one function over a Context (the release's board posts and its plan records)
+that returns Findings. Add a signal by writing one function and listing it in SIGNALS.
+Read-only: it never posts, edits or merges.
+
+    python3 scripts/boards.py health 16 [--hours 2] [--only quiet,unanswered] [--json]
+"""
+from __future__ import annotations
+
+import json
+import re
+from collections import Counter, defaultdict
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Callable
+
+ROOT = Path(__file__).resolve().parents[1]
+
+TYPES = ("READY-PROOF", "STATUS", "REQUEST", "BLOCKED", "DECISION", "RESUME", "MERGED", "ACCEPT", "HOLD",
+         "REVIEW", "PROOF", "ADHERENCE", "UNBLOCK")
+ASKS = {"REQUEST", "BLOCKED"}
+NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
+HEADER = re.compile(r"^(from|to|type|reply_to|message_id):\s*(\S.*?)\s*$", re.M)
+HOURLY = re.compile(r"(lead|orchestrator|manager|qualifier)$")
+ID = re.compile(r"\b\d{10}\b")
+REVIEW_STOP = re.compile(r"(?:\d{2}-)?(?:RS\d*|R\d*)")  # a plan's review rows: RS1, 38-RS, R
+UNIT = re.compile(r"\b(?:\d{2}-[A-Z]{1,3}\d*[a-z]?|LM-\d+[a-z]?|\d{2}-\d{2}[A-Z]?|U\d+[a-z]?|R\d+\.\d+|CC-\d+(?:\.\d+)?[a-z]?)\b")
+
+
+@dataclass
+class Post:
+    id: int
+    board: int
+    at: datetime
+    sender: str
+    to: str
+    type: str
+    reply_to: str
+    message_id: str
+    body: str
+
+
+@dataclass
+class Finding:
+    signal: str
+    subject: str
+    detail: str
+    refs: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Context:
+    release: str
+    now: datetime
+    posts: list[Post]
+    root: Path = ROOT
+    hours: float = 2.0
+    flags_since: datetime | None = None
+    closed_since: datetime | None = None
+    lead_names: tuple[str, ...] = ()
+
+
+def parse(comment: dict, board: int) -> Post:
+    """Read sender, addressee and type from either board format: mailbox headers, or a first line
+    such as `REQUEST Plan 38 dependable-orchestrator to: release-16-lead — ...`."""
+    body = comment.get("body") or ""
+    head = {k: v for k, v in HEADER.findall(body)}
+    first = next((line for line in body.splitlines() if line.strip()), "")
+    kind = head.get("type", "")
+    if not kind:
+        hit = re.search(r"\b(" + "|".join(map(re.escape, TYPES)) + r")\b", first)
+        kind = hit.group(1) if hit else ""
+    to = head.get("to", "")
+    if not to:
+        hit = re.search(r"\bto:\s*(" + NAME + r")", first) or re.search(r"\b(?:REQUEST|BLOCKED)\s+(" + NAME + r"):", first)
+        to = hit.group(1) if hit else ""
+    sender = head.get("from", "")
+    if not sender:
+        signed = re.search(r"^Signed:\s*(" + NAME + r")", body, re.M)
+        names = [n for n in re.findall(NAME, first.split("to:")[0]) if n != to]
+        sender = signed.group(1) if signed else (names[0] if names else "?")
+    return Post(int(comment.get("id") or 0), board, datetime.fromisoformat(comment["created_at"].replace("Z", "+00:00")),
+                sender, to, kind.upper(), head.get("reply_to", ""), head.get("message_id", ""), body)
+
+
+def _answered(ask: Post, later: list[Post]) -> Post | None:
+    keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
+    for post in later:
+        if post.reply_to in keys or any(k in post.body for k in keys if k and post.sender != ask.sender):
+            return post
+    return None
+
+
+# --- signals: each takes the Context and returns Findings ---------------------------------------
+
+def quiet(ctx: Context) -> list[Finding]:
+    """A session with an hourly duty that has not posted for more than two hours (one silent for over
+    12 hours is taken as stood down; `boards.py roster` shows it)."""
+    last: dict[str, Post] = {}
+    for p in ctx.posts:
+        if HOURLY.search(p.sender):
+            last[p.sender] = p
+    out = []
+    for name, p in sorted(last.items()):
+        age = (ctx.now - p.at).total_seconds() / 3600
+        if 2 < age <= 12:
+            out.append(Finding("quiet", name, f"last post {age:.1f} h ago on #{p.board}", [str(p.id)]))
+    return out
+
+
+def unanswered(ctx: Context) -> list[Finding]:
+    """A REQUEST or BLOCKED from the last 12 hours, older than an hour, that no later post replies to
+    or cites by id. A lane may answer in its mailbox: check there before chasing."""
+    out = []
+    for i, ask in enumerate(ctx.posts):
+        if ask.type not in ASKS:
+            continue
+        age = (ctx.now - ask.at).total_seconds() / 60
+        if age < 60 or age > 12 * 60:
+            continue
+        if not _answered(ask, ctx.posts[i + 1:]):
+            to = ask.to or "?"
+            lead = " (the Lead)" if to in ctx.lead_names else ""
+            out.append(Finding("unanswered", f"{ask.sender} -> {to}{lead}", f"{ask.type} open {age:.0f} min on #{ask.board}",
+                               [str(ask.id)]))
+    return out
+
+
+def load(ctx: Context) -> list[Finding]:
+    """Questions sent up per sender per clock hour, in the window; eight or more points at a rule
+    that sends every small decision up a level (flags workstream, step 5)."""
+    since = ctx.now - timedelta(hours=ctx.hours)
+    per = Counter((p.sender, p.at.strftime("%H:00")) for p in ctx.posts if p.type in ASKS and p.at >= since)
+    return [Finding("load", sender, f"{n} REQUEST/BLOCKED in the {hour}Z hour") for (sender, hour), n in sorted(per.items()) if n >= 8]
+
+
+def flags_line(ctx: Context) -> list[Finding]:
+    """An hourly STATUS without the `flags:` line (flags workstream, Counts), since the rule began."""
+    since = max(ctx.flags_since or ctx.now, ctx.now - timedelta(hours=ctx.hours)) if ctx.flags_since else None
+    if since is None:
+        return []
+    missing = defaultdict(list)
+    for p in ctx.posts:
+        if p.type == "STATUS" and HOURLY.search(p.sender) and p.at >= since and not re.search(r"(?mi)^\s*flags:", p.body):
+            missing[p.sender].append(str(p.id))
+    return [Finding("flags-line", s, f"{len(ids)} STATUS without a flags: line", ids[-3:]) for s, ids in sorted(missing.items())]
+
+
+def routes(root: Path, release: str) -> dict[str, str]:
+    """Task or unit id -> route, from every tasks.md table with a Route column; ids also keyed
+    `<plan number>-<id>` (66-U4) as the boards name them."""
+    out: dict[str, str] = {}
+    for path in included_plans(root, release):
+        number = path.parent.name.split("-")[0]
+        col = None
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.startswith("|"):
+                col = None
+                continue
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if "Route" in cells:
+                col = cells.index("Route")
+                continue
+            hit = TASK_ID.match(line)
+            if col is not None and hit and len(cells) > col:
+                out.setdefault(hit.group(1), cells[col])
+                out.setdefault(f"{number}-{hit.group(1)}", cells[col])
+    return out
+
+
+def merged_without_accept(ctx: Context) -> list[Finding]:
+    """A MERGED post in the window for a review stop (`RS<n>` or `R`) that no earlier ACCEPT post names. Each
+    needs one, posted by its reviewer ([review workstream](../agent/roles/manager/review.md)). A unit's route
+    never calls for a review, so only review stops are checked."""
+    since = ctx.now - timedelta(hours=ctx.hours)
+    route = routes(ctx.root, ctx.release)
+    accepted: set[str] = set()
+    out = []
+    for p in ctx.posts:
+        if p.type in {"ACCEPT", "REVIEW"} and "ACCEPT" in p.body[:600]:
+            accepted.update(UNIT.findall(p.body[:600]))
+        if p.type == "MERGED" and p.at >= since:
+            units = {u for u in UNIT.findall(p.body[:400]) if REVIEW_STOP.fullmatch(u)}
+            if units and not units & accepted:
+                where = "cited only inside the MERGED note" if "ACCEPT" in p.body else "none found"
+                out.append(Finding("merged-without-accept", ", ".join(sorted(units)), f"merged on #{p.board}; reviewer's ACCEPT post: {where}",
+                                   [str(p.id)]))
+    return out
+
+
+def closed_line(ctx: Context) -> list[Finding]:
+    """A MERGED post without the `closed:` line ([close a task](../agent/shared/workstreams/close-task.md)),
+    since the rule began."""
+    if ctx.closed_since is None:
+        return []
+    return [Finding("closed-line", p.sender, f"MERGED on #{p.board} without a closed: line", [str(p.id)])
+            for p in ctx.posts if p.type == "MERGED" and p.at >= ctx.closed_since and not re.search(r"(?mi)^\s*closed:", p.body)]
+
+
+from release_carry import MOVED, TASK_ID, plan_folders, plan_rows
+
+
+def included_plans(root: Path, release: str) -> list[Path]:
+    text = (root / "releases" / f"{release}.md").read_text(encoding="utf-8")
+    return [root / "plans" / n / "tasks.md" for n in plan_folders(text) if (root / "plans" / n / "tasks.md").exists()]
+
+
+def moved_dependency(ctx: Context) -> list[Finding]:
+    """A row still in this release that depends, directly or through another row, on a row marked
+    for a later release (its Progress cell starts `Release <M>`). Moving a row changes the graph."""
+    out = []
+    for path in included_plans(ctx.root, ctx.release):
+        rows = plan_rows(path)
+        later = {i for i, (_, prog) in rows.items() if (m := MOVED.match(prog)) and int(m.group(1)) > int(ctx.release)}
+        if not later:
+            continue
+        names = {i: re.compile(r"(?<![\w.-])" + re.escape(i) + r"(?![\w.-])") for i in rows}
+        needs = {i: {j for j in rows if j != i and names[j].search(dep)} for i, (dep, _) in rows.items()}
+        for i in sorted(rows):
+            if i in later:
+                continue
+            seen, stack, path_to = set(), [i], {}
+            hit = None
+            while stack and not hit:
+                cur = stack.pop()
+                for j in needs.get(cur, ()):
+                    if j in seen:
+                        continue
+                    seen.add(j)
+                    path_to[j] = cur
+                    if j in later:
+                        hit = j
+                        break
+                    stack.append(j)
+            if hit:
+                chain, cur = [hit], hit
+                while path_to.get(cur) and path_to[cur] != i:
+                    cur = path_to[cur]
+                    chain.append(cur)
+                via = f" via {' -> '.join(reversed(chain[1:]))}" if len(chain) > 1 else ""
+                out.append(Finding("moved-dependency", f"{path.parent.name} {i}", f"depends on {hit}, marked Release {MOVED.match(rows[hit][1]).group(1)}{via}",
+                                   [path.relative_to(ctx.root).as_posix()]))
+    return out
+
+
+SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
+    "quiet": quiet,
+    "unanswered": unanswered,
+    "load": load,
+    "flags-line": flags_line,
+    "merged-without-accept": merged_without_accept,
+    "closed-line": closed_line,
+    "moved-dependency": moved_dependency,
+}
+BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line"}
+
+
+def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
+    found = []
+    for name, fn in SIGNALS.items():
+        if not only or name in only:
+            found += fn(ctx)
+    return found
+
+
+def collect(release: str, root: Path = ROOT, days: float = 1.0) -> list[Post]:
+    """Every post on the release's open boards in the last `days`, oldest first."""
+    from boards import api, find_boards, REPO
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    posts = []
+    for board in find_boards(release, root):
+        page = 1
+        while True:
+            chunk = api(f"/repos/{REPO}/issues/{board['number']}/comments?since={since}&per_page=100&page={page}")
+            posts += [parse(c, board["number"]) for c in chunk]
+            if len(chunk) < 100:
+                break
+            page += 1
+    return sorted(posts, key=lambda p: (p.at, p.id))
+
+
+def render(findings: list[Finding]) -> str:
+    if not findings:
+        return "health: no findings"
+    lines, order = [], list(SIGNALS)
+    for name in order:
+        group = [f for f in findings if f.signal == name]
+        if group:
+            lines.append(f"{name} ({len(group)}): {SIGNALS[name].__doc__.strip().splitlines()[0]}")
+            lines += [f"  - {f.subject}: {f.detail}" + (f" [{', '.join(f.refs)}]" if f.refs else "") for f in group]
+    return "\n".join(lines)
+
+
+def main(args) -> int:
+    only = [s.strip() for s in args.only.split(",")] if args.only else None
+    unknown = set(only or ()) - set(SIGNALS)
+    if unknown:
+        print(f"unknown signal(s): {', '.join(sorted(unknown))}; choose from {', '.join(SIGNALS)}")
+        return 2
+    needs_boards = not only or bool(set(only) & BOARD_SIGNALS)
+    posts = collect(args.release) if needs_boards else []
+    flags_since = datetime.fromisoformat(args.flags_since.replace("Z", "+00:00")) if args.flags_since else None
+    closed_since = datetime.fromisoformat(args.closed_since.replace("Z", "+00:00")) if getattr(args, "closed_since", None) else None
+    ctx = Context(args.release, datetime.now(timezone.utc), posts, ROOT, args.hours, flags_since, closed_since,
+                  (f"release-{args.release}-lead", "h3-lead"))
+    found = run(ctx, only)
+    print(json.dumps([asdict(f) for f in found], indent=2) if args.json else render(found))
+    return 0

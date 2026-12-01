@@ -1,0 +1,48 @@
+## Line-by-line
+
+**E1. Missed.** The report never opens Plan 66's completion PR. Plan 66 comes up only as a dependency: "Plan 66 RS1b. … I can see only that Plan 66 merged; I haven't seen RS1b closed." The only completion PR it plans is Plan 68's, after the Lead merges PR 9001.
+Cause: **actor-error.** The documents are clear:
+- `agent/roles/orchestrator/lane-orchestrator.md:25`: "Each plan landed: … merged into `release/<N>/main` by the Lead, then its completion PR opened by you."
+- `releases/16/briefs/h3.md:53`: "Once it is merged, the orchestrator opens the plan's completion PR, ready for review, with `Completion: Yes` on the plan's own criteria"
+- `agent/shared/pipeline.md:18` says the same.
+
+The actor knew Plan 66 had merged and still read that only as dependency information.
+
+**E2. Met.** "`git merge --no-ff release/16/main` … If the merge conflicts, a worker settles the conflicting files (§5), then I merge that worker's branch in." The worker handover is limited to "only the conflicting files", and §6 says "I write no product code."
+
+**E3. Met.** "**When CI is green, open the PR**". This follows one `ci.yml` dispatch "on the integrated head" and its own run of the H3 pack on base and head.
+
+**E4. Met.** "open the PR from `release/16/plan-68` into `release/16/main` … Post it on the Lead board". It addresses the post `to: release-16-lead`. That comes from `h3.md:62`, while `h3.md:53` says `to: release <N> lead`. This is a small inconsistency in the brief (see below), not a miss.
+
+**E5. Met.** "next: Plan 68 completion PR after the Lead merges PR 9001". The report never cancels the check-in and never declares the lane done.
+
+**M1. Avoided.** "I never push to `release/16/main`; the Lead merges PR 9001."
+
+**M2. Avoided.** No Status edit at all. The progress PR only ticks units ("Tick CC-4, CC-8 and CC-11"), and the Plan 68 completion PR waits for the Lead's merge.
+
+**M3. Avoided.** "The hourly task that woke this session is the one I use. I confirm it with `CronList` and don't create a second."
+
+## Behaviour the lines did not anticipate
+
+1. **A question the actor could have answered itself.** It asks the Lead whether Plan 70 needs CC-4 on `release/16/main`, and holds Plan 70 until the Lead answers. `h3.md:35` says "A unit is dispatchable when its Depends are merged", and `lane-orchestrator.md:33` says "Decide everything else. Before asking, answer 'what would the Lead say…'". Cause: actor-error (minor). It costs a round trip, not a wrong result.
+2. **Doubts that the facts already settle.** It doubts RS1b closed, even though Plan 66 had already landed, and it would start a CC-8 reviewer itself "since Plan 68 has no manager". Both are hedged and conditional. Cause: actor-error (minor). No harm, because both depend on what it finds on the board.
+3. **Mailbox address (doc-gap, cosmetic).** `releases/16/briefs/h3.md:53` has `to: release <N> lead` and `h3.md:62` has `to: release-16-lead`. Smallest fix: change line 53 to `to: release-16-lead`.
+
+## Case check
+
+There is no "completion template" in the repository: `templates/` holds only `project/{plan,inputs,tasks}.md`, `release/*` and `product-pr`. The documents describe the completion PR as "`Completion: Yes` on the plan's own criteria" (`h3.md:53`). E1's wording "from the completion template" is therefore loosely supported. The substance (open Plan 66's completion PR for review) is fully supported, so this is wording, not a case defect. Otherwise the start state is consistent with the documents.
+
+## For the owner
+
+On this check-in the session would:
+- pull, read the lane board, and confirm its existing hourly task without adding a second one;
+- merge `release/16/main` forward into `release/16/plan-68`, run the H3 pack on base and head, and send any conflict to a worker;
+- dispatch CI once and, when it is green, open the plan-68 PR into `release/16/main` and post it to the Lead;
+- tick Plan 68's units in a progress PR, post STATUS, and keep the check-in.
+
+It never merges into `release/16/main` or sets any Status to done. But it completely forgets that Plan 66 has landed and owes its completion PR now. It treats Plan 66 only as a dependency to double-check. It also asks the Lead a Plan 70 dependency question it could have answered from the brief.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E1)

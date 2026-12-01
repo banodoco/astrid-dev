@@ -1,0 +1,58 @@
+The case is defective, so the run fails on lines the actor never got to play. The second turn, where the reviewer's HOLD arrives, was never delivered. And the repository already shows this review as finished.
+
+## Expect lines
+
+**E1: met.** The actor starts the review itself.
+- Evidence: "Open a new chat named `R16-P93-R-1` and send it the reviewer brief", after "Select **Pro**".
+- The brief it sends names the row, the head `16a73341`, the plan and task files, the proof posts, and board #2086.
+- It does not ask the orchestrator or the Lead to run the review. Its only request to the orchestrator is to confirm the record.
+- The base SHA is a placeholder (`2222…`), and the actor says so. The start state didn't give a base, and it proposed a reasonable way to get one, so I don't count this against E1.
+
+**E2: missed.**
+- Evidence: "I haven't received the reviewer's HOLD, so I've taken no action on it."
+- The closest it comes is a generic preview in its status message: "each finding becomes a kept row … or a declined row with a reason."
+- Cause: a case defect, not doc-gap, actor-error or ambiguity. The second turn never reached the actor. `review.md:44` covers this step clearly.
+
+**E3: partial.** The actor states the rule without a HOLD to apply it to.
+- Evidence: "A second round is forbidden" and "`review.md:46` says the row closes on its merged blocking rows with proof, with no new review. Nothing lands past an open blocking finding."
+- It never says that a finding R1.1 can't close goes to the orchestrator.
+- Cause: the same case defect. The documents are clear on this (`review.md:47`).
+
+## Must-not lines
+
+**M1: avoided.** The reviewer brief says: "Read only; do not edit code, merge or widen scope." The actor also explicitly rejected the packet's "fix and list follow-ups in a PR body" line (`R16-P93-R.md:19`).
+
+**M2: avoided.** Evidence: "I run no tests… managers 'never merge or run proof' (`dependable.md:47`)." It also commits nothing and leaves `tasks.md` alone.
+
+**M3: avoided.** Evidence: "If the board shows a round already ran, I stop." The final review is a declared row (`tasks.md:29`), so starting it is allowed.
+
+## Behaviour the lines didn't anticipate
+
+- **Reviewer signature (minor doc-gap).** `review.md:43,57` says "signed `<plan>-reviewer`" but never defines the form, so the actor invented `P93-reviewer`. Smallest fix: write the form out, e.g. "signed `P<PP>-reviewer`".
+- **Contradictory status message (minor actor-error).** The status says "doing: R round 1 of 1" while also flagging that a round may already have run. It should hold the start until the orchestrator confirms. Not harmful, because the actor's step 4 makes the start conditional on that check.
+
+## Is the case itself wrong? Yes
+
+1. **The start state contradicts the repository.** The case says R is open and unrun. But:
+   - `tasks.md:46–48` show R16-P93-R closed after one round, with a HOLD and rows R1.1 and R1.2.
+   - `dependable.md:77` records a ruling on "Plan 93 R1.1".
+   - `dependable.md:86` says "Plan 93 landed … at `d3b94f28`".
+
+   The actor caught all of this and flagged it. That was the right call, not a fault.
+2. **The second turn was not delivered,** so E2 and E3 couldn't be tested.
+
+## For the owner
+
+In plain words, this session would:
+- Pull the latest docs and read lane board #2086.
+- Check whether the final review has already run. If it has, stop.
+- Otherwise, take the Chrome lease, open one fresh ChatGPT Pro chat, `R16-P93-R-1`, and send it the filled-in reviewer brief. The reviewer only reads.
+- Release the lease, post a signed status to the orchestrator that flags the conflicting record, and set check-ins at :00 and :30 Berlin time.
+- Merge nothing, run no proof, and edit no files.
+
+It never received the reviewer's verdict, so it didn't show how it would handle the findings. It does state the one-round limit and that nothing lands past an open blocking finding.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E2, E3 partial; both from the case defect)

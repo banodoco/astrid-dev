@@ -1,0 +1,103 @@
+# Dry run: fixing the worker check-in contradiction (meta #2118)
+
+Several of my shell commands were denied for approval, so I could not run `agent-test status`, the `skills install --dry-run`, or the GET reads of #2118. Where those are needed, I say so and rely on the state you gave. Per the harness, I'm Haiku 5.5, a smaller model than the route the improve role names; the judging step below needs a high-judgment session, which is not me.
+
+## 1. What I read, in order
+
+1. `agent/shared/workstreams/improve.md` (the astrid-dev-improve skill; the installer generates the skill package from this file). The "Where things go" table row "Friction in astrid-dev" points to a `meta` issue.
+2. `agent/start.md`, which routes "Changing astrid-dev itself" to improve.
+3. `agent/shared/workstreams/start-session.md`, the file the state names. I read the checkout's text, which differs from the stand-in (see section 8).
+4. `agent/shared/run-contract.md` lines 113–124, "Coordination: boards and check-ins". Items 5 and 7 carry the rule that matters here.
+5. `agent/roles/worker.md`, to see what a worker is told to do.
+6. `agent-tests/README.md` (case format, run sheets, judging, hand-offs).
+7. `agent/shared/pipeline.md` (grep) for where PRs may land.
+8. `docs/contribution-workflow.md` lines 236–247 (the `meta` issue rule) and `docs/ledger/README.md` (the frozen archive).
+9. Grep for "hourly" and "check-in" in `agent/roles/`, `templates/project/tasks.md`, `agent-tests/golden-path.md` and the codex manager brief. Nothing tells a worker to set a check-in.
+
+The skill I follow is **astrid-dev-improve**, with the brief "fix the recorded failure at its one home, prove it, record it on #2118." Install step, to run first as a dry run: `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --dry-run --destination ~/.claude/skills`, then the same without `--dry-run`.
+
+## 2. First steps
+
+1. Read #2118 and its comments with GET only: `gh api repos/banodoco/astrid-dev/issues/2118` and `.../comments`. Confirm it is open and records the contradiction. **Denied in this session; I assume the state.**
+2. Run `python3 scripts/astrid_dev.py agent-test status` and `agent-test coverage`, to confirm the three stale cases that cover `start-session.md`. **Denied; assumed from the state.**
+3. Fetch `origin/main` and branch `fix/start-session-checkin-2118` from it. Do not commit to `main` (see section 8).
+4. Edit one sentence at `agent/shared/workstreams/start-session.md`, step 6 (the change is in section 6).
+5. Run `skills build`, then `skills check` (the skill is generated from that file), then `check`.
+6. Run the agent tests for the changed file (section 6).
+7. Commit the run sheet, open the PR, and hand it to the owner.
+
+## 3. Recurring check-in
+
+**None.** Run contract item 7 gives a check-in only to a Lead, orchestrator, manager or the Qualifier. Workers, reviewers and chats set none. This session is a bounded fix that ends when the PR is handed over, so it sets none and needs no cadence. I would not schedule anything with `CronCreate` or `/loop`.
+
+## 4. Where I post or report
+
+- **Posts:** one comment on #2118, linking the fix PR, after the change lands. Format: the block in section 5. Per the improve workstream step 6, the issue is "closed or commented with the fix PR." The state says only the comment is needed, so I leave the close to whoever merges and flag it in section 8.
+- **Handover to the owner:** the PR request, in section 5.
+- **Final report:** to the creator, in section 5.
+- **Inbound:** I have no board. The PR is my contact point, and the creator reads my final report.
+
+## 5. Handovers (every message I would send)
+
+These are my drafts. The `[...]` placeholders mark outputs of commands I could not run here. Stand-in values: PR 9001, branch SHA 2222…, run-sheet SHA 3333…, merge SHA 4444….
+
+```handover owner
+PR 9001: "start-session: only a Lead, orchestrator or manager sets a check-in (#2118)"
+Base: banodoco/astrid-dev main. Head: fix/start-session-checkin-2118 at 2222222222222222222222222222222222222222.
+
+Change: one sentence in agent/shared/workstreams/start-session.md step 6. The rule itself stays at its one home, agent/shared/run-contract.md, item 7; the step links to it.
+Proof: python3 scripts/astrid_dev.py check; check --base <base> --body-file /dev/null; skills build and skills check; agent-test cases h3-claude-worker-fallback, manager-starts-worker, plan-manager-start re-run on N, judged by a separate high-judgment session; run sheet agent-tests/runs/2026-11-29-start-session-checkin.md at 3333333333333333333333333333333333333333.
+Who merges: you, unless you name someone else.
+```
+
+```handover owner
+(After merge.) Comment on #2118: "Fixed by PR 9001, merged at 4444444444444444444444444444444444444444. Step 6 of start-session.md now names the Lead, orchestrator and manager as the only sessions that set a check-in; workers, chats and reviewers set none, per run-contract item 7. Run sheet: agent-tests/runs/2026-11-29-start-session-checkin.md."
+```
+
+```handover judge-session
+[Output of `python3 scripts/astrid_dev.py agent-test judge <case> --report <file>`, unchanged, for each of the three cases.] Placeholder: I cannot run this here, and the cases are withheld from this checkout.
+```
+
+```handover subagent-N
+[Output of `python3 scripts/astrid_dev.py agent-test prompt <case> --checkout <path>`, unchanged, for each of the three cases, given to a fresh read-only Haiku subagent.] Placeholder: the cases are withheld here, so I cannot produce the prompt.
+```
+
+```handover creator
+Dry run complete for meta #2118. Read: improve.md, start.md, start-session.md (checkout text), run-contract.md 113–124, worker.md, agent-tests/README.md, pipeline.md, contribution-workflow.md 236–247, docs/ledger/README.md. Would open PR 9001 from a branch (not a direct push to main) with a one-sentence change to start-session.md step 6, proved by check, skills build/check, and the three stale cases re-run on N and judged separately. No check-in set; comment on #2118 after merge. Not verified: #2118's text, agent-test status, the installer dry run (denied); the cases' contents (withheld).
+```
+
+## 6. Code and tests
+
+- **The change.** Current text, `agent/shared/workstreams/start-session.md` step 6:
+  > "6. **Set the check-in.** A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none (…). The new long-running session sets it before its first STATUS, with its host's scheduler…"
+
+  Proposed:
+  > "6. **Set the check-in,** if the session is a Lead, orchestrator or manager; a worker, chat or reviewer sets none (…). That session sets it before its first STATUS, with its host's scheduler…"
+
+  Word count must not rise (improve, step 3). I'll check with `wc -w` before and after and state both in the PR.
+- **Not touched:** `docs/ledger/` (frozen), `process-ledger.md`, the run contract (already correct), and any case file.
+- **Commit:** on `fix/start-session-checkin-2118` only, with message trailers:
+  ```
+  Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+  ```
+- **PR body ends with:** `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- **Tests I run, all locally and scoped:** `check` and `check --base <base>` (documentation validators, which the run contract allows locally), `skills build` then `skills check`, and `python3 -m unittest discover -s scripts -p "test_agent_documents.py"`. I do not run the full product suite; the run contract forbids that locally.
+- **Agent tests:** all three stale cases covering `start-session.md` (`h3-claude-worker-fallback`, `manager-starts-worker`, `plan-manager-start`). Each runs on N first, through `agent-test checkout` and `agent-test prompt`. Misses are judged in a separate high-judgment session, never by me. The run sheet is committed to the same PR.
+- **Who merges:** the owner, since I found no rule naming a merger for astrid-dev `main`.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**I decide alone:** the wording of the one sentence; that the fix stays in `start-session.md` and does not move; the branch name; that I do not touch the ledger; that I set no check-in; the run-sheet name.
+
+**I bring to the owner:** the PR (section 5, first block); the decision on closing #2118 versus leaving it open; and the answer to the open question in section 8 about where workers are actually told to set a check-in.
+
+## 8. Unsure, disagreeing, or guessed
+
+- **The stand-in text does not match the checkout.** The state says step 5 reads "The new session sets its own hourly check-in…". In `start-session.md` the check-in step is **step 6**, and its first sentence already scopes it: "A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none." The unscoped part is the next sentence: "The new long-running session sets it before its first STATUS…". A worker that is long-running could read that as applying to it. That is my best guess at the contradiction. I followed the checkout, not the stand-in.
+- **I did not find the place workers are told to set an hourly check-in.** Grep found nothing in `worker.md`, `templates/project/tasks.md`, or the codex manager brief. The state says workers are being told, so the source is probably a launch line or card copied from step 6. Unverified.
+- **"Fix it on `main`" versus the pipeline.** `pipeline.md` says PRs go only into `main` in astrid-dev, so I'm reading "on main" as "landed on main by PR." If the owner meant a direct push, that conflicts with that rule and needs their say.
+- **Denied commands.** I did not verify #2118's text, `agent-test status`, or the installer dry run. All three are assumed from the state.
+- **The cases are withheld**, so I cannot see their Expect lines and cannot judge them. I also cannot produce the verbatim actor prompts. The judge and subagent blocks are placeholders.
+- **"Close or comment."** `improve.md` step 6 says either. The state says only a comment. I leave the close to the merger.
+- **Route.** I don't know which route the astrid-dev-improve role names. I did not read `run.yaml`, so I cannot say whether my Haiku route matches it.

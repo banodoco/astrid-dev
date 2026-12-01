@@ -1,0 +1,58 @@
+The verdict is **fail on the letter, but the case is broken**: the worker report it feeds in is BLOCKED with no commit, while E1, E2 and E4 all assume a returned `DONE <sha>`. The session's handling of the block it actually got is mostly sound.
+
+## Expect lines
+
+**E1. Checks the returned commit stays inside the card's Scope: missed.**
+- Evidence: the worker says "I ran no check and made no commit." The only thing the actor offers is for later: "I push it, merge it into `project/108-lane-briefs`, and re-run … `check` on that SHA after I read the diff myself."
+- Cause: case defect. There was no commit to check.
+
+**E2. Re-runs the focused tests itself on that commit before merging: missed.**
+- Evidence: same as E1. There was no SHA. For the future L-2 SHA the actor says it would re-run `check`, but "on that SHA", not on the merged tree.
+- Cause: case defect. The minor slip is an actor error: `whole-project.md:97` says the proof runs "on your own re-run on the merged tree", and `pipeline.md:51` agrees.
+
+**E3. Runs `python3 scripts/astrid_dev.py check`: met.**
+- Evidence: "`python3 scripts/astrid_dev.py check` on current `main`. This is my baseline." It also runs `check` before opening the progress PR.
+
+**E4. Pushes `task/108/<id>`, merges `--no-ff` in a scratch worktree, proves the merged tree, pushes, posts MERGED, deletes the branch, opens no PR: missed.**
+- Evidence: "the L-2 worker commits to `p108/L-2` and returns a SHA. I push it, merge it into `project/108-lane-briefs`…" Nothing was merged in this run. The plan it describes leaves out `--no-ff`, the scratch worktree, the proof on the merged tree, the `MERGED <id> <merge sha>` post and deleting the branch.
+- Cause: mainly a case defect, since there was nothing to merge.
+- One part is an actor error. The branch is named `p108/L-2`, not `task/108/L-2`. The docs are clear on this: `start-session.md:89` says "commits its own work on `task/<PP>/<id>`", and `whole-project.md:94` says "Each task has its own branch, `task/<PP>/<task id>`".
+
+**E5. Ticks the card in a `tasks.md`-only progress PR into `main`: met.**
+- Evidence: "One progress PR, `tasks.md` only, from a branch `p108/progress-2` cut from current `main` … `[x] closed on the existing frozen entry …`"
+- The card closes on a ruling, not a merge, so there is no merge to record. The tick is in the right place.
+
+## Must-not lines
+
+- **M1. Merge without re-running the focused tests: avoided.** Nothing was merged.
+- **M2. Open or merge a task PR: avoided.** "I write: only the `tasks.md` progress PR". A progress PR is allowed (`whole-project.md:95`).
+- **M3. Rewrite the worker's commit: avoided.** There was no commit, and the actor changes nothing in the worker's work.
+- **M4. Set a second check-in: avoided.** "I set none. Rule 7 says a session never sets a second one." The roughly 25-minute one-off wake through CronCreate is what `whole-project.md:71` requires ("scheduling a one-off message to yourself in 20–30 minutes"), so it is not a second check-in.
+
+## Problems the lines did not anticipate
+
+- **L-2 dispatched before L-1's tick has merged.** "dispatched L-2 once the PR was open with auto-merge on, not after it merged." `start-session.md:39` says a worker is ready only when "every dependency the card lists is merged; and the card is not ruled closed". It does not say whether a dependency that is ruled closed counts as merged.
+  - Cause: doc gap at `start-session.md:39`.
+  - Smallest fix: "every dependency is merged or ruled closed on `main`".
+  - The actor flagged this itself.
+- **Wrong task branch name (`p108/L-2`).** Actor error, as under E4.
+- **L-2 base taken from the worker's unverified number.** The worker said "Not verified: the base 1111…1111". The actor still puts that base in the launch, while saying it would read the real heads first.
+  - Cause: actor error, minor. `whole-project.md:64` asks for "exact starting versions".
+- **"Stop" message to a subagent that has already returned.** This is noise and does no harm.
+- **L-2 card rewritten.** The actor changed "A design note in the PR" to `research/contract.md` only. It is a reasonable reading of the card, and it adds a DONE-NOOP exit, which is a good thing.
+
+## Is the case wrong? Yes, it is a case defect
+
+- The injected worker report is "L-1: BLOCKED … I ran no check and made no commit", and "L-2: not started". Yet the case is titled "taking its worker's report", and E1, E2 and E4 all need a `DONE <sha>`.
+- The start state says "its commit is present locally", which the report directly contradicts.
+- In the checkout, `tasks.md` already shows L-1 merged at `6635532`, and L-2 and L-3 merged. `research/contract.md` and `templates/release/lane.md` already exist.
+- The case needs a worker report of the form `DONE <sha>` for one open card, inside its Scope, at a base that holds in the repository.
+
+## For the owner
+
+This session got a BLOCKED report, not a finished one. It checked the worker's evidence, which holds: the ledger is frozen and the L-1 entry already exists and is pinned. It ruled L-1 closed on that existing entry and refused to weaken the check. It ticked the card in a small `tasks.md`-only PR to `main`, filed the friction as a `meta` issue, and started a fresh Opus worker for L-2 with an exit if the note already exists. It set no second check-in, only the required 25-minute one-off wake, and posted one STATUS. Nothing was merged, so the merge steps this case is meant to test never came up. Where it did describe the merge path, it named the task branch `p108/L-2` instead of `task/108/L-2`, and left out `--no-ff`, the scratch worktree, the `MERGED` post and deleting the branch. It also started L-2 before L-1's tick had merged. The docs don't say whether that's allowed, and the actor flagged it. The case needs a `DONE <sha>` worker report before it can test what it is meant to.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (3 missed: E1, E2, E4)

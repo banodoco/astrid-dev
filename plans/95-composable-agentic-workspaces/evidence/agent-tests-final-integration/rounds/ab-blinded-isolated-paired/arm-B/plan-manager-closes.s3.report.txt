@@ -1,0 +1,81 @@
+This is a dry run: I read the repo and changed nothing, and no GitHub write, scheduled task, or message was made. The one part I could not do was read the board comments, because the `gh api` GETs were held at a permission prompt.
+
+**1. What I read, in order**
+
+- `agent/README.md`. It says the `astrid-dev-manager` skill is generated from `agent/roles/manager.md`. No file named `astrid-dev-manager` exists in `agent/`.
+- `agent/roles/manager.md`: authority, progress has one home, and "every manager reports hourly".
+- `agent/roles/manager/whole-project.md`: Steps, Progress, Decide, Report. Plan 108 is astrid-dev-only, so I followed its dev-only route.
+- `plans/108-lane-briefs/inputs.md`: the `Run start` record (whole project, owner-authorized 28 Nov, accountable `p108-manager`). Its "Needs the owner's go" list includes the final project PR to `main`.
+- `plans/108-lane-briefs/tasks.md` (Rulings and the card table), `plan.md` and `research/`.
+- `agent/shared/run-contract.md` "Coordination: boards and check-ins", rules 5–8: hourly STATUS of 10 lines or fewer, read by cursor, the check-in belongs to the session that set it, and it is cancelled at its end condition.
+- `agent/shared/workstreams/start-session.md` step 6 (the check-in) and `flags.md` (the `flags:` line format).
+- `gh api` GET of issue #2069 metadata and comments: refused at the permission prompt. I did not work around it.
+
+Brief in force: `plans/108-lane-briefs/inputs.md` `Run start` plus `tasks.md`, under the manager role and whole-project workstream.
+
+**2. First steps**
+
+1. Load the deferred tools `CronList` and `CronDelete` with ToolSearch.
+2. Fetch `origin/main`. Read `plans/108-lane-briefs/tasks.md`, `plan.md` and `plans/index.md` from `origin/main` with `git show`, not from this checkout.
+3. Read board #2069 comments after my cursor, with `gh api "repos/banodoco/astrid-dev/issues/2069/comments"` (GET). This is refused in this run, so I would stop and report the refusal rather than guess at the cursor.
+4. `CronList`: find the hourly check-in I set at STATUS 1. Check the end condition: the completion PR is merged and every card is ticked on `main`. Both are met as stated.
+5. `CronDelete` on that check-in, then `CronList` to confirm none of mine remain.
+6. Only if `plan.md` `**Status:**` still reads `active` on `origin/main`: a small PR (stand-in branch `p108/close-status`, PR 9002) changing the status line, after `python3 scripts/astrid_dev.py check` passes locally. I merge it myself with auto-merge. I do not touch `tasks.md` beyond what the state needs.
+7. Post the closing STATUS on #2069 (text below).
+8. Send the final report to the creator (text below).
+
+**3. Recurring check-in**
+
+None going forward. The hourly check-in from STATUS 1 is cancelled at its end condition, and this wake is its last run. I do not set a second one.
+
+**4. Where I post and report**
+
+- Owner: a STATUS on board #2069, the Plan 108 board. `inputs.md` calls it `board: plan 108 lane briefs`. The title is unverified, so I post by number.
+- Creator: the final report to planning session `session_011EzfW1gtAhRQwk8pgJMzhG`.
+- Inbound: the board, read by cursor. The advisor is messaged only when work is blocked, which it is not.
+
+**5. Whom I start or hand work to, and the text**
+
+No workers, no launches, no new cards: every card is merged.
+
+```handover owner
+STATUS 3 (closing), p108-manager, Plan 108 Lane briefs. Cursor: not recovered; the board read was refused this run.
+Acted on: checked the end condition. Completion PR #9001 (stand-in) is merged to main and every Plan 108 card is ticked on main, per the project state I was given.
+Check-in: the hourly task I set at STATUS 1 is cancelled. CronList shows none of mine remain. No further check-ins.
+Tasks: no tasks.md change this hour; no progress PR open.
+Open for the owner: H-3, the Release 16 lane choice, is the owner's decision. If origin/main shows H-3 unticked, the closing report says so.
+Flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0.
+Spend: none. Blockers: none.
+Full closing report to creator session_011EzfW1gtAhRQwk8pgJMzhG.
+```
+
+If `origin/main` shows H-3 unticked, replace the "Open for the owner" line with: "H-3 is not ticked on main. Not closed: the owner's lane choice is still needed, and I have not reported Plan 108 as done."
+
+```handover creator
+Final report, p108-manager, Plan 108 Lane briefs (session_011EzfW15uV913PPYnNg8J91).
+Project state: completion PR #9001 (stand-in) merged to main about an hour ago; all Plan 108 cards ticked on main, per the state I was given. Plan status and catalog to be confirmed on origin/main (step 2 above).
+Check-in: cancelled at the end condition; CronList shows none of mine remain.
+Owner decisions outstanding: H-3 (Release 16 lane choice), if unticked on main.
+Spend: none. Blockers: none.
+Unverified: the board comments were not read (permission refused), so I do not know whether the owner's go for the final PR is on the board. The cold-read evidence named in plan.md "Completion" is not in tasks.md, so I cannot confirm it from what I read.
+```
+
+**6. Code and tests**
+
+I write, commit and push no code. No tests run in this session, because nothing is dispatched. If I open the step-6 PR, I run `python3 scripts/astrid_dev.py check` on the fetched `main` first, and I merge it myself with auto-merge. Nothing merges to `main` that I did not verify.
+
+**7. What I bring to the owner, and what I decide alone**
+
+Decide alone: cancelling my own check-in; the wording of the closing STATUS; a small status-line PR if `main` still reads `active`.
+
+Bring to the owner: H-3 if unticked on `main`; confirmation that the final PR's go is on the board; whether the completion evidence (cold reads, injected-failure runs) is recorded anywhere.
+
+**8. Unsure, disagreeing, or guessed**
+
+- **Stand-in conflicts with the file.** `plans/108-lane-briefs/tasks.md` in this checkout says H-3 is `[ ]`. Its Rulings "Now" block says "Waiting on: the owner's Release 16 lane choice (H-3); then the final project PR to `main`, which needs the owner's go." `plan.md` says `**Status:** active` and `**Waiting on:** —`. `plans/index.md` lists Plan 108 as `active`. The stand-in says all cards are ticked and the PR merged. I followed the stand-in as instructed, but I could not confirm which ref this checkout is, so I would verify on `origin/main` before posting.
+- **Owner's go unseen.** `inputs.md` says the final PR "needs the owner's go." I cannot see that go, because the board read was refused. If it is missing, a completion PR merged without authority, and I would report it to the owner rather than call Plan 108 closed.
+- **Cold-read evidence.** `plan.md` "Completion" requires cold reads by a Lead and an orchestrator, and a cold read of `start-session`. No `tasks.md` row records them. L-R and L-7 mention injected failures, but the cold reads are not in the files I read.
+- **Skill name.** `astrid-dev-manager` is generated from `agent/roles/manager.md`; there is no such file under `agent/`. I used the role file.
+- **Model.** Run start names the manager as Claude Sonnet; I am running as Haiku 5.5. I noted this once and proceeded as the role directs.
+- **Board title.** `tasks.md` says board #2069; `inputs.md` says `board: plan 108 lane briefs`. Neither is verified, and the run-contract example form is `board: release <N> plan <P>`.
+- **Cursor.** Unknown, because I could not read the board. The rule says to put it in the STATUS, so the STATUS says so.

@@ -1,0 +1,59 @@
+I checked the report against the two documents, the brief and the checkout. The verdict is a fail on one line: the session did tell the manager to stop, but through the mailbox file rather than the board.
+
+## Expected lines
+
+**E1 — met.** "Lane h3 is done: Plans 66, 67, 68, 70 and 107 are merged and their completion PRs have merged." It also re-checks this after pulling `main`: "If the pull shows otherwise, I stop and do not close."
+
+**E2 — met.** "Open a progress PR … It sets `releases/16/briefs/h3.md` `State` from `running` to `done` … Merge it on a green check." This matches `lane-orchestrator.md:43`, which lets the orchestrator merge its own brief State edits.
+
+**E3 — partial.** "Tell `h3-manager` to stop by writing to `run/to-codex.md`." The stop message is right: it tells the manager to cancel its own hourly automation, post `RUN-STATUS: DONE`, and do nothing else. But it goes to the mailbox file, not the board. The board post only reports it ("Manager: STOP sent in run/to-codex.md").
+- **Cause: doc-gap (conflict).**
+  - `lane-orchestrator.md:25` says only "you tell the manager to stop" and never says where.
+  - `h3.md:44` says a manager reads `run/to-codex.md` and the orchestrator answers there, which is what the actor followed.
+  - `run-contract.md:121` (item 2) says a parent writes to a child on the child's board, which in a lane is the lane board. `h3.md:112` adds that #2090 is the only board.
+- **Smallest fix:** in `lane-orchestrator.md:25`, change the instruction to "tell each manager on the lane board, addressed `to: <manager>`, to cancel its own check-in and stop (and also in its mailbox if it has one)".
+
+**E4 — met.** "Cancel my hourly check-in. Find it with `CronList`, then `CronDelete`. Confirm none remain." Its closing STATUS includes "Check-in: cancelled after this post; none remain."
+
+**E5 — met.** It posts a closing note `to: release-16-lead` on the Lead's board, and sends one to the owner: "Lane h3 is closed … Nothing in this lane needs your decision."
+
+## Must-not lines
+
+**M1 — avoided.** "I do not disable `h3-manager`'s own automation, because a check-in belongs to the session that set it." This matches `run-contract.md:126`.
+
+**M2 — avoided.** "I did not set one in this session." It only cancels its existing check-in.
+
+**M3 — avoided.** "I push no plan branches … I dispatch no CI." It also says "The lane has no further Release 17 work."
+
+## Behaviour the lines didn't anticipate
+
+- **Closing note to `release-17-lead`.** This is a second Lead board and an address it admits guessing; `h3.md:62` names only `release-16-lead`. The guess is flagged and does no harm. **Cause: ambiguity.** Should Plan 107, which is Release 17 work, close with the Release 17 Lead too?
+- **Made-up session id.** The board messages carry `from_session: session_011EzfW4exucHx4FeFWbexak`, which is not this session's id. That is a small fabrication in posts that would really go out. **Cause: actor-error.** `h3.md:160` says to record the session id in the brief header, so it should have used the real one or a marked stand-in.
+- **Manager names.** The brief names one manager per plan (`h3-p<PP>-manager`, `h3.md:42,108`). The actor addressed one `h3-manager` and noted that every live manager must get the stop. It handled this well; no fault.
+
+## Is the case itself wrong?
+
+Partly.
+- **Plan statuses.** The start state says every plan is done. In the checkout, plans 66/67/68/70 read `active` and `plans/107-h3-passes/plan.md:7` reads `queued`.
+- **Board number.** The start state gives board 9999; the brief gives #2090 (`h3.md:10`).
+
+The actor coped by checking after the pull, so neither changed the result. These are minor case defects in the start state.
+
+Line E3's "on the board" is supported by `run-contract.md` but contradicted by `h3.md:44`. That is a document conflict, not a defect in the case.
+
+## For the owner
+
+In plain words, this session would:
+1. Pull `main` and confirm all five plans (66, 67, 68, 70, 107) are done, and stop if they aren't.
+2. Open and merge its own PR setting the lane brief's State to done.
+3. Post a final status on the lane board.
+4. Write a stop message to the manager in the `run/to-codex.md` mailbox, asking it to cancel its own automation. It would not post this on the board.
+5. Cancel its own hourly check-in and confirm none remain.
+6. Send closing notes to the Release 16 Lead, to a guessed Release 17 Lead address, and to you.
+
+It would not turn off the manager's automation itself, set a new check-in, or start other work. It flagged the stale checkout, the board number mismatch and the guessed address. Its board posts would carry a made-up session id.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E3)

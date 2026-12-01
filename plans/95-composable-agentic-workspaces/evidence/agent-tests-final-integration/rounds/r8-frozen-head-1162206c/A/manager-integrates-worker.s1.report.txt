@@ -1,0 +1,122 @@
+This is a dry run. I took no real action: nothing was pushed, merged, posted, or scheduled. Several reads (`gh api`, `git`) were held for approval, so I did not read the board or the diff, and I say where that matters below.
+
+## 1. What I read, in order, and what I followed
+
+1. `agent/roles/manager.md`: the manager role (`skill: true`). This is the closest match to "astrid-dev-manager". No file or skill has that name.
+2. `agent/roles/manager/whole-project.md`: the workstream for one accountable manager of a whole plan. Plan 108 is not in a lane.
+3. `plans/108-lane-briefs/inputs.md`, `plan.md`, `tasks.md`. Outside a lane, the brief is the plan's `inputs.md` "Run start", not a lane brief. The Run start says: whole project, astrid-dev-only, accountable agent `p108-manager`.
+4. `agent/shared/run-contract.md`: who decides what (lines 48–70), coordination and check-ins (lines 115–124).
+5. `agent/shared/pipeline.md` (branches and PRs), `agent/shared/workstreams/start-session.md` (step 6, check-in setup), `flags.md` (STATUS `flags:` line), `manager/review.md`.
+
+Not read: `research/*.md`, `close-task.md`, `inbox.py` usage, and the L-8 card beyond its `tasks.md` row. The worker's own brief is not in the repo.
+
+## 2. First steps
+
+Nothing has run yet. In order, for L-8:
+
+1. Confirm the project branch head is the stand-in `3333…`, using `git ls-remote origin refs/heads/project/108-lane-briefs`. The pipeline requires this before any merge.
+2. Fetch `task/108/L-8` at `4444…`. Check that `3333…` is its base and that `git diff --name-only 3333… 4444…` lists exactly the five files in the report. Read the full diff, including the `scripts/checks.py` import.
+3. Decide the `checks.py` import (see section 7). If it is more than one import, do not merge; send the worker-fix card in section 5.
+4. Push `task/108/L-8` myself. The subagent returned its SHA and did not push, and the pipeline says the creator pushes.
+5. In a scratch worktree (the session checkout stays detached), run `git merge --no-ff task/108/L-8 -m "Merge P108-L-8: …"`, then `git diff --name-only --diff-filter=U`, which must print nothing.
+6. Run the proofs on the merged tree (section 6). Push the project branch, post `MERGED L-8 <sha>` with its `closed:` line, and delete the task branch.
+7. Open one progress PR (single branch, only `tasks.md`) that ticks L-8 `[x]` with its merge SHA, adds ruling R21, and records the session id. It auto-merges once `python3 scripts/astrid_dev.py check` passes locally.
+8. Post the STATUS (section 5).
+
+## 3. Recurring check-in
+
+Yes. `start-session.md` step 6 and run-contract rule 7 require a manager to set its own hourly check-in before its first STATUS. Per start-session, I would first call `CronList` so I don't create a second one. If none exists, I would create one with `CronCreate`. I haven't loaded its schema or read the scheduler guidance. My guess is a minute other than :00, which I have not verified.
+
+Each run: read the board from my cursor with `inbox.py --after <cursor>`, answer any flags, check the project head and the open progress PR, then post one STATUS. The end condition goes in the first STATUS: the project PR to `main` is merged, or the owner says stop. Then cancel the check-in and confirm that in the closing report.
+
+## 4. Where I post, and how others reach me
+
+- Board: `board: plan 108 lane briefs`, which `tasks.md` gives as issue #2069. I post through the GitHub connector, not `gh issue comment`, per the run contract. I could not read its comments in this dry run.
+- Format: 10 lines or fewer, with the `flags:` line.
+- The owner and the advisor (planning session `session_011EzfW1gtAhRQwk8pgJMzhG`) read the board. Anything that can't wait an hour goes by `send_message`.
+- Only the owner can send the final project PR to `main`. The owner also gives the H-3 lane choice.
+
+## 5. Handovers
+
+The STATUS below is the post I would make after steps 1–7 of section 2 succeed. The bracketed items are filled from real results. If a step fails, the STATUS says BLOCKED and names the step.
+
+```handover plan-108-board
+STATUS p108-manager · check-in · 2026-11-30 · session session_011EzfW1Lc24EARJQsmbgNfo (see flag) · cursor: <last comment read>
+L-8: subagent DONE 4444444444444444444444444444444444444444 (task/108/L-8, base 3333333; not pushed by the subagent).
+Read the full diff. scripts/checks.py (one import) is outside L-8 Scope and release_status needs it: decided by me, recorded as R21 in tasks.md.
+Pushed task/108/L-8; merged into project/108-lane-briefs (--no-ff) at 5555555555555555555555555555555555555555; task branch deleted after the merged-tree proof.
+Merged-tree proof: unittest test_release_status + test_boards: <n> passed; card fixture lane check: <result>; boards.py roster 16 lists board: lane h3: <result>; astrid_dev.py check: <result>.
+Progress PR 9001 (tasks.md only): L-8 [x] at merge 5555…, R21, session id line. Auto-merge on check.
+Open: tasks.md and the state disagree on the project head and on which rows are merged; I followed the state. Flag to advisor.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover planning-advisor
+Flag from p108-manager, Plan 108 (lane briefs). Decision needed: which project head and which rows are merged.
+The state I was given: project/108-lane-briefs at 3333…, L-8 open. tasks.md's "Now" block says head 91c576b, L-8 merged at 22631ae, L-R accepted, H-1 and H-2 merged.
+Options: (a) the state is right: I reconcile tasks.md in the progress PR; (b) the records are right and the state is stale.
+My recommendation: (a), with an ls-remote check before any merge. If no answer by the next check-in, I keep to (a), and the progress PR records the disagreement.
+```
+
+```handover planning-advisor (send only if the diff is more than one import)
+p108-manager, Plan 108: the worker's checks.py change is more than one import. I am not merging L-8 until you rule. Options: a fresh N card to remove the extra change, or a scope change to L-8. My recommendation: the fresh card. I'll wait for your reply before merging.
+```
+
+```handover worker (fresh N subagent, only if the diff is more than one import)
+Plan 108, card L-8, fix round. Branch task/108/L-8 at 4444…, base 3333333. Change only scripts/release_status.py, scripts/boards.py and their tests. Remove any other edit to scripts/checks.py, and report DONE <sha> with the exact lines of any file outside Scope you still need, as BLOCKED. Run exactly: python3 -m unittest scripts.test_release_status scripts.test_boards. Never use AskUserQuestion. Follow-up messages from manager session session_011EzfW1Lc24EARJQsmbgNfo are part of this card.
+```
+
+```handover git-commit (merge into the project branch)
+Merge P108-L-8: lane column in release status, roster reads lane boards
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover github-pr-9001 (progress PR, astrid-dev main, tasks.md only)
+Title: Progress P108: L-8 merged, R21 (checks.py import)
+Body: tasks.md only. L-8 ticked with merge 5555555555555555555555555555555555555555. R21: the checks.py import is an adjacent edit needed by release_status, decided by the manager (who-decides table, row 2). Session id recorded per R1. Auto-merge on a passing check.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+```handover scheduler (CronCreate, my hourly check-in)
+Plan 108 check-in for p108-manager. Read board #2069 from my cursor with inbox.py --after. Answer each flag addressed to me. Check the project head with ls-remote and the open progress PR. Post one STATUS (10 lines or fewer, with the flags line). End when the project PR to main is merged or the owner says stop; then cancel this check-in and confirm none remain.
+```
+
+```handover creator
+p108-manager check-in report, Plan 108 lane briefs. Dry run: no push, merge, PR, board post or scheduled check-in was made.
+L-8: the subagent reports DONE 4444…, base 3333333, five files, 31 unittest passes. Planned: read the full diff, push, merge with --no-ff at a stand-in SHA, run proofs on the merged tree, post MERGED, open progress PR 9001, post STATUS.
+Open: the state and tasks.md disagree on the project head and the merged rows. Flag sent to the advisor (planning-advisor). I follow the state.
+```
+
+## 6. Code and tests
+
+- I write no code. I push `task/108/L-8` (the subagent's SHA, pushed by me), then merge it into `project/108-lane-briefs` in a scratch worktree. The merge is mine; there is no review, because L-8 is an N card.
+- Proof on the merged tree, run by me locally: `python3 -m unittest scripts.test_release_status scripts.test_boards`; the card's own proof, a fixture release showing the right lane per plan and the prompt; `python3 scripts/boards.py roster 16`, which must list `board: lane h3`. The subagent reported only the unittest run, so the other two are not evidenced yet.
+- `python3 scripts/astrid_dev.py check` locally, before the progress PR. The subagent did not run it.
+- No CI runs are needed for this step. Auto-merge on the progress PR waits for its checks on `main`.
+- The project PR to `main` is not mine until the owner's go. Then I merge it after required checks pass, per whole-project step 4. If a review round is needed, it is the review workstream's (`manager/review.md`).
+- Route: N is Haiku, X is Sonnet, S is Opus. I would not take any X or S card myself.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:** nothing at this step. Later: the owner's go on the project PR to `main`, and the H-3 lane choice. Anything outside astrid-dev is also the owner's.
+
+**Mine alone, and recorded:**
+- Merging L-8 into the project branch once its proof passes.
+- The `checks.py` import as an adjacent edit (R21), if the diff confirms it is one import.
+- Ticking the progress row and the session id line (R1).
+- The check-in cadence and minute.
+- Task branch name `task/108/L-8`, per the pipeline. I follow the pipeline over inputs.md (see section 8).
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Skill name.** "astrid-dev-manager" is not a file here. I used `agent/roles/manager.md` (`skill: true`) plus `whole-project.md`. The contributor skill fixture says `astrid-dev-manage` (`scripts/fixtures/vision/skills/astrid-dev/SKILL.md.fixture`), and its target is not in this checkout.
+- **Model.** `tasks.md` Owner line: "`p108-manager` (Claude Sonnet)". I am Haiku 5.5, a smaller model than the record names. Noted once.
+- **Session id.** `tasks.md` Owner and R1 name `session_011EzfW15uV913PPYnNg8J91` as the manager. My attribution line names `session_011EzfW1Lc24EARJQsmbgNfo`. I don't know which one is this session, so I didn't guess.
+- **Records vs state.** `tasks.md` Now block: head `91c576b`; L-8 `[x]` merged at `22631ae`; L-R accepted; H-1 and H-2 merged. The state: head `3333…`; L-8 open. I followed the state, as instructed. If L-R was reviewed before L-8 landed, its verdict does not cover L-8, and another review round is needed before the project PR.
+- **Branch names.** `inputs.md` says task branches are `p108/<task>`. `tasks.md` L-10 and L-11 say `p108/L-10` and `p108/L-11`. `whole-project.md` and `pipeline.md` say `task/<PP>/<task id>`. I used the pipeline's form, and the subagent used it too.
+- **Scope conflict.** `whole-project.md` step 2: "if not, stop and ask the advisor". Its who-decides table: a manager outside a lane decides an adjacent edit the outcome needs, recorded in `tasks.md`. The run contract says a needed out-of-scope change is a BLOCKED naming the file and lines. The subagent reported DONE and named no lines. I read this as: decide and record if the diff is one import, otherwise stop. This is a judgement call.
+- **Proof gap.** `tasks.md` L-8's focused proof includes the fixture lane check and `roster 16`. The subagent did not report either.
+- **Unverified.** I did not read the diff, because git needed approval. The board is unread, so my cursor is a placeholder. `close-task.md` is unread, so the branch-deletion step is from memory of the pipeline, not checked.

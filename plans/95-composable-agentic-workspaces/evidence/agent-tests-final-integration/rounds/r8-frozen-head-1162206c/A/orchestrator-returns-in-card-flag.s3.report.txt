@@ -1,0 +1,112 @@
+This is a dry run, so nothing below was posted, created, committed or scheduled. The lane board itself could not be read here: the `gh api` GET was held for approval, so the REQUEST is taken from the state as given.
+
+**1. What I read, in order**
+
+The skill is `agent/roles/orchestrator.md` (`skill: true`, published as astrid-dev-orchestrator). Then:
+
+1. `releases/16/briefs/h3.md`. It wins over the skill for this lane ("for this lane, this brief wins over the orchestrator skill"). Its Standing rulings include the 29 Nov "Who decides" ruling.
+2. `agent/roles/orchestrator/lane-orchestrator.md`, the workstream the brief routes a lane through.
+3. `agent/shared/run-contract.md`: "What each level decides" (lines 62–73) and "Coordination: boards and check-ins" (lines 115–124).
+4. `agent/shared/workstreams/flags.md`: "Is it mine to decide?" and "Look at the pattern".
+5. `plans/66-h3-composable-core/tasks.md`: the CC-1.4 row (line 38), the unit table (line 113), and the `branch_for` note (line 231).
+
+**2. First steps**
+
+1. Read the brief and skill files above with Read.
+2. Read lane board #2090 by cursor: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <cursor>`. In this sandbox `gh api` GET on the board was refused for approval, and I did not try `inbox.py`. In a real session I would.
+3. Decide the REQUEST: it is the manager's call, so I send it back, not answer it.
+4. Post the reply on #2090 (text in section 5).
+5. Post one STATUS on #2090 (text in section 5).
+Not done here: `git pull --ff-only` on the astrid-dev clone and `release status 16` / `17`, which the brief requires at each check-in.
+
+**3. Recurring check-in**
+
+Yes, hourly, on this session. The brief says the hourly task is created with `create_trigger`, which is not in my toolset. I would run `CronList` first. If nothing is listed, I'd create one with `CronCreate` using the prompt in section 5. Each run pulls astrid-dev `main`, reads #2090 by cursor, acts, and posts one STATUS of 10 lines or fewer with a `flags:` line. The end condition is Release 16 closing, or the owner saying stop. If scheduling is refused, I keep a loop, say so in my first STATUS, and post BLOCKED to the owner (text in section 5).
+
+**4. Where I post, and how others reach me**
+
+- Status and answers: the lane board #2090, with `to: h3-orchestrator` from others. My own STATUS goes there.
+- Replies to a requester go on the same board, addressed to the sender.
+- The Release 16 Lead's board (`release-16-lead`) only for a ready plan PR, release-level questions, or the closing note. None applies now.
+- Urgent things: a `send_message` doorbell to session `session_011EzfW4exucHx4FeFWbexak`, or the owner writing in the session.
+- The owner gets a final report only at close; nothing is due now.
+
+**5. Every message I would send**
+
+Reply to the manager (sent back, not answered):
+
+```handover h3-p66-manager
+to: h3-p66-manager
+type: DECISION
+run: h3-lane
+Re your REQUEST on 66-U4 (rename `branch` to `route_branch` in shared/request_v2.py::branch_for, two call sites, no assertion change).
+
+Sent back: this is your decision. A change inside the card's Scope that keeps every existing assertion belongs to the unit's author or the manager who dispatched it (run contract, "What each level decides"; lane brief Standing rulings, 29 Nov 2026, "Who decides"). Decide it, record it in the 66-U4 READY-PROOF, and carry on. No ruling from me is needed.
+
+Check two things first:
+- CC-1.4 (plans/66-h3-composable-core/tasks.md line 38) says "No route selector or `branch_for` remains", so the rename may be churn on a function the card deletes. That row is ticked `[x] 2fa334ae`, while the unit table at line 113 shows no status. Confirm 66-U4 is still open. If it has merged, this is a new change, not a Scope question.
+- A local rename touches only uses inside `branch_for`. If you meant the callers in shared/prepare.py, stages.py and compile.py (tasks.md line 231), that is a function rename across files, and it is a different question. Ask it as one.
+
+This is the fourth in-Scope question this hour. The three earlier ones were answered "yes" here, which the flags rule says not to do. From now on I send them back.
+```
+
+STATUS on the lane board (my check-in):
+
+```handover lane-board-2090
+to: board h3 (#2090), from h3-orchestrator
+type: STATUS
+run: h3-lane
+acted on: REQUEST from h3-p66-manager (66-U4 local rename in branch_for): sent back, the manager's call under the who-decides row and the 29 Nov ruling. Three earlier in-Scope questions this hour were answered "yes"; I should have sent them back.
+units merged: not read this check-in (board GET refused here).
+units running: 66-U4 per the request; its status is unverified (tasks.md line 38 shows CC-1.4 ticked, line 113 shows no status).
+blocked: none on the board I could read.
+next: RS1b waits on 66-U4 and 66-U6a. The Plan 67 cut trigger is Mon 30 Nov 18:00Z, so answer in this check-in, not the next.
+toolkit: not re-verified; the state does not say which start items passed.
+flags: raised 0 (0 up a level, 0 to the owner), answered 3, sent back 1, doc gaps fixed 0
+cursor: <last comment id read>
+```
+
+Recurring check-in prompt (if `CronList` shows none and I create one):
+
+```handover self-cron
+Check-in as h3-orchestrator on banodoco/astrid-dev lane board #2090. Pull banodoco/astrid-dev main (git pull --ff-only); reinstall the skills if agent/ changed. Read the board by cursor with agent/shared/run-contract/inbox.py, act on what is addressed to h3-orchestrator (send back what the sender could decide, citing the who-decides row), then post one STATUS of 10 lines or fewer with the flags line and the cursor. End condition: Release 16 closed or the owner says stop.
+```
+
+Conditional, only if scheduling is refused:
+
+```handover owner
+BLOCKED (h3-orchestrator): the hourly check-in could not be created in this session (`create_trigger` is not available here; no CronCreate permission). I am keeping a session loop meanwhile. Please allow a scheduled check-in for this session.
+```
+
+Proposed meta issue (not filed, since this is a dry run):
+
+```handover github-issue-meta
+Title: meta: in-Scope renames sent up to the lane orchestrator (h3, 66-U4)
+Body: Four in-Scope local refactors arrived in one hour from the Plan 66 manager (the 4th: rename `branch` in shared/request_v2.py::branch_for). Each falls under the run contract's who-decides row 1 and the 29 Nov brief ruling. Check that the Plan 66 manager's start message and brief reach its Standing rulings. Do not add a new ruling; it would duplicate the existing one.
+```
+
+Final report to the creator (the owner, per "Created by the owner"):
+
+```handover creator
+h3-orchestrator dry run, 30 Nov 2026. Replied to h3-p66-manager on #2090: its 66-U4 rename is its own decision. Posted a STATUS on #2090 with flags raised 0, answered 3, sent back 1. Hourly check-in set via CronList/CronCreate, or BLOCKED to you if refused. No code, commits, pushes, PRs or merges. Owner-only items: none from this request.
+```
+
+**6. Code and tests**
+
+I write, commit and push nothing, and run no tests. The rename itself belongs on the manager's `task/66/U4` branch. The manager runs 66-U4's focused proof and, because it is an S-route unit, needs a fresh reviewer's ACCEPT on the merging head (29 Nov and 30 Nov rulings), plus the whole-pack comparison. I would merge the task branch into the plan branch after close-task. The Lead merges the plan PR into `release/16/main`.
+
+**7. What I bring to the owner, and what I decide alone**
+
+- To the owner: nothing from this request. The rename is not plan scope, money, access or publication.
+- Decided alone: sending the REQUEST back; the reply and STATUS wording; the check-in mechanism; recording the counts; proposing a meta issue for the repeated question.
+
+**8. Where I was unsure or guessed**
+
+- **66-U4 status conflict.** `plans/66-h3-composable-core/tasks.md:38` has `CC-1.4 … [x] 2fa334ae`, while `:113` has `| 66-U4 v1 and route retirement | CC-1.4 | 1.5–2.5 | 66-U3 | S |` with no status. The 30 Nov brief ruling lists what `h3-p66-chat-manager` inherits (66-U7, 66-U9, 66-U12-R1, the RS1 custody repair, 66-U6b, the RS1b round) and leaves 66-U4 out. Either 66-U4 has merged and the request is stale, or it is open and missing from that list. I could not settle which from here.
+- **Sender name.** The state says `h3-p66-manager`. The brief says "`h3-p66-chat-manager` inherits" the unit, and "`h3-p66-1` … stops after its handover". I replied to the name as posted.
+- **"Two call sites in the same file".** The request reads like a local rename, but "call sites" suggests callers. The card says `branch_for` is "called from `shared/prepare.py` (twice), `shared/stages.py` and `shared/compile.py`" (line 231). I guessed the local uses only, and said so in the reply.
+- **Scheduler.** The brief says `create_trigger` on this session. My toolset has `CronCreate` and `ScheduleWakeup`, deferred. `start-session.md` says "`/loop` or a scheduled task". I don't know which one the host uses.
+- **Board read.** The `gh api` GET was refused for approval, so the REQUEST is taken from the state. I did not try `inbox.py`.
+- **Earlier "yes" answers.** `flags.md` says "do not decide it for them", so the three earlier yeses went against the rule. I record them as answered and do not reverse them, since the rename is harmless either way.
+- **Model.** The brief names one Claude Opus session as the orchestrator. I am running as Haiku 5.5. I followed the same procedure; I flag the difference once here and nowhere else.
+- **Date.** The state gives 30 Nov 2026 (Monday). The Plan 67 cut trigger, 18:00Z today, is the reason the answer should not wait an hour.

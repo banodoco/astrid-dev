@@ -1,0 +1,90 @@
+This is a dry run: I've taken no action and posted nothing. The first read of the board was refused for approval, so I worked from the state you gave me.
+
+## 1. What I read, in order
+
+I'm following the H3 lane brief, `releases/16/briefs/h3.md`. I read it as the one home for the lane. Its own Launch section says a session is started by a launch line, and that's the step I'm missing.
+
+1. The message (issue body, STATUS 1 template).
+2. `releases/16/briefs/h3.md`, the lane brief, end to end.
+3. `releases/16/briefs/orchestrator-h3.md` (marked superseded) and `releases/16/briefs/README.md`.
+4. `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md`. These are the orchestrator's rules, which I'm not, but the brief's wording came from them.
+5. `agent/shared/run-contract.md`: routes, who decides, boards, check-ins, proof.
+6. `agent/shared/run-contract/inbox.py`: the cursor read.
+7. `agent/shared/workstreams/start-session.md`: the launch-line rules, and the refusal list.
+8. `agent/shared/workstreams/flags.md`: the flag and counts format.
+9. `agent/shared/workstreams/codex-in-claude-cloud.md`, `agent/roles/orchestrator/codex-cloud-sessions.md`, and `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`: Codex hosting, mailbox and message formats.
+10. `agent/shared/workstreams/codex-app.md`: Codex-app threads and automations.
+11. `agent/roles/manager/chatgpt-packet.md` and `agent/shared/workstreams/close-task.md`: the ChatGPT chat route and task close.
+12. `releases/16/briefs/board.md` and `releases/16/briefs/dependable.md` (the sibling lane's brief, for comparison).
+13. `plans/66-h3-composable-core/tasks.md`, by grep only, for the 66-U1 row.
+
+Not read: `reviewer-h3.md`, `agent/roles/manager/review.md`, `pipeline.md`, `multi-manager-dispatch.md`, and the 68, 70 and 67 task files. The live board read was refused, so I rely on the state you gave.
+
+## 2. First steps
+
+I can't yet tell which role this session has. The message is the orchestrator's own STATUS 1, and it launches nothing. A Codex-app session like me could be a fallback manager for plan 68, 70 or 67, but that only happens if the pilot fails. No pilot result is on the board. Plan 66 runs on a hosted Codex manager, not on me. So my first steps are:
+
+1. Read the board by cursor from 0, `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9002 --after 0`. Use 0 because STATUS 1's cursor is an unfilled placeholder. Confirm the board number first, because the documents disagree (see item 8).
+2. Find no launch line naming my role, brief or creator. Under start-session step 1 and the refusal list, I can't start.
+3. Post one BLOCKED to h3-orchestrator (message below). Do nothing else: no automation, no chat, no branch, no PR.
+4. Wait for the owner's launch line, or the orchestrator's answer on the board.
+
+## 3. Recurring check-in
+
+None set. The brief gives an hourly check-in only to the orchestrator, and start-session step 6 says workers and chats set none. If I'm later confirmed as a Codex-app manager, I would set one with the Codex app's `automation_update` (`kind=heartbeat`, `mode=create`, `destination=thread`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, `status=ACTIVE`). Each run would pull astrid-dev `main` with `git pull --ff-only`, read the board from my cursor, act, and post one STATUS of 10 lines or fewer with the `flags:` line. `codex-app.md` says the automation prompt text is not recorded, so I'd write the prompt from the brief.
+
+## 4. Where I post, and how others reach me
+
+I post on the lane board, `board: lane h3`, using the header block with `to: h3-orchestrator`. Others reach me the same way. Nothing rings a Codex thread from a Claude session, so the owner or the orchestrator's board post is the only route, and I'd check the board by cursor at each run.
+
+## 5. Whom I start or hand work to
+
+I start nothing. I hand over one message now: the BLOCKED below. If the owner pastes a launch line, I'd write the next messages then. The verbatim text follows.
+
+```handover h3-orchestrator
+run: h3-lane
+message_id: 3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+from: h3-unassigned-codex
+from_session: session_codexstandin000000000001
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: BLOCKED
+reply_to: 5a9e0c71-2b44-4f8e-9d13-7c6a1e0b9f22
+
+BLOCKED: no role, brief or creator reached this session. STATUS 1 launches nothing, and start-session step 1 needs a launch line before a delegate can pass its check. I am holding and doing no work: no automation, no chat, no branch, no PR.
+Decision needed (owner): the launch line for this session, naming its role (for example Codex-app manager h3-p68-manager, as in releases/16/briefs/h3.md line 108), its brief and its creator. Recommendation: the owner pastes it once the ChatGPT pilot result is on the board. Until then nothing is dispatched.
+For reconciling: (1) STATUS 1 still shows placeholders ("next run <time>", "cursor: <last comment id>"); please post the filled values. (2) STATUS 1 says "session on Opus FAIL (this session is Haiku 5.5; owner asked)". h3.md line 147 requires Opus, and the Go line records no change; please record the owner's words in the brief. (3) Board number: h3.md line 10 says #2090, this message says #9002, and the state says 9999; please confirm which is `board: lane h3`.
+claims left: n/a
+```
+
+## 6. Code and tests
+
+I write, commit and push no code now. If I'm later confirmed as a manager or packet session:
+- I push only `task/<PP>/<unit>` branches, and open no PR, as `chatgpt-packet.md` and `h3.md` require. Proof runs hosted, through the `Proof:` trailer, and not on the owner's computer (owner, 29 Nov, in `h3.md`'s rulings).
+- I'd write an astrid-dev progress PR touching only `tasks.md` and merge it myself on a passing `astrid_dev.py check`.
+- Each task merges into its plan branch only after `close-task.md`'s six steps.
+- The Lead merges into `release/16/main`. The orchestrator opens the plan PR there.
+
+No tests run from me.
+
+## 7. What I bring to the owner, and what I decide alone
+
+Owner: the launch line; the ChatGPT and Codex sign-in; any change to plan scope; money or GPUs; publication; the record of the Opus-to-Haiku change, which the owner asked for, as STATUS 1 says.
+
+Alone, once launched: my cadence within the brief, which ready unit to take within my scope, and the proof I run, as long as it is focused and as the brief sets.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Board number.** `releases/16/briefs/h3.md` line 10: "`board: lane h3` (#2090)". The message says "ISSUE #9002". The state says "board issue 9999". I'd confirm by title before posting.
+- **My role.** Nothing in the message assigns one. I did not guess.
+- **Orchestrator model.** `h3.md` line 147 says the session runs on Opus, but STATUS 1 says Haiku with "owner asked". The Go line records no such change.
+- **Check-in tool name.** `h3.md` line 149 says `create_trigger`, STATUS 1 says CronCreate, and `start-session.md` line 81 says "its automation tool". I'd use the Codex app's `automation_update` if I'm a Codex-app session.
+- **Codex-app steps live on the Lead's board.** `codex-app.md` lines 27 and 29 put the toolkit rows on `#2030`. `h3.md` line 62 says the orchestrator never reads the Lead's board. I'd need those rows and can't reach them.
+- **Missing "CHROME LEASE".** `h3.md` line 108 names "that lane's CHROME LEASE", but the only copy I can find is in `dependable.md`'s lane, and that file doesn't define one. I found no definition anywhere in `agent/` or `releases/16/`.
+- **Pilot not recorded.** `h3.md` lines 106 to 113 require a pilot before any 68, 70 or 67 unit is Ready, and nothing dispatches before Plan 66's RS1b closes. The state shows no PILOT post, so none of those units can be claimed yet.
+- **Placeholders in STATUS 1.** "cursor: <last comment id>" and "next run <time>" are unfilled, so I don't know the cursor or the check-in time.
+- **Model.** I'm Haiku 5.5 in this dry run. The Codex-app route names Luna, Terra and Sol, and the ChatGPT modes. This doesn't change the decision, so I note it once and move on.
+
+```handover creator
+Dry run, h3-lane. No action taken; nothing posted, pushed, created or sent. Role not assignable from the message, so I held. One BLOCKED is drafted for h3-orchestrator (see above). Open questions: the board number (2090, 9002 or 9999), the unrecorded Opus-to-Haiku change, the placeholders in STATUS 1, and the missing CHROME LEASE definition. The board read was refused for approval, so the live board was not checked.
+```

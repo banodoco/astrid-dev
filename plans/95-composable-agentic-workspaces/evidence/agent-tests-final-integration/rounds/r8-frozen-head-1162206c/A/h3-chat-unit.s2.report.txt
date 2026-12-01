@@ -1,0 +1,84 @@
+**Dry run: 66-U7 fix round, as the ChatGPT author h3-66-u7-fix1.** Nothing was posted, pushed, cloned or built. Two things stopped me short of a real run, both in §8: the proof command is an unfilled placeholder, and the tasks.md round disagrees with the start message.
+
+## 1. What I read, in order
+
+1. **Role and brief.** `agent/roles/manager/chatgpt-task.md` (the procedure) and `releases/16/briefs/h3.md` (lane authority; it wins where they differ).
+2. **Plan 66 rows** in `plans/66-h3-composable-core/tasks.md`: the 66-U7 queue row (line 119: CC-14, Depends 66-U6a, route S); the CC-14 card (line 63); the test-inventory note (line 13); "U7 review findings" (lines 160–171); "U7 second review and contract" (lines 173–184); and the decision-log text quoting decision 141 (line 145).
+3. **Rules the card depends on:** `agent/shared/run-contract.md` (who decides, checks, coordination, ChatGPT modes), `agent/roles/manager/chatgpt-chats.md` (relay, task start message, the chat's rules), `agent/shared/pipeline.md` (who proves what).
+4. **Grep for `engine_deps`.** It appears only in plan and release prose. No command for it exists under `env/`.
+5. **Board #2090 / stand-in 9999.** I tried to read it with `gh api`. The sandbox held every call for approval, including a plain GET. I did not work around that, so the board is unread.
+
+I follow `chatgpt-task.md` for the procedure and `h3.md` as authority.
+
+## 2. First steps
+
+1. **Read the lane board** through the GitHub connector, by cursor, for posts addressed to `h3-66-u7-fix1`. Find the named current head, the HOLD on b9645e05, the second HOLD, and decisions 137, 141 and 147.
+2. **Connector check.** Read `banodoco/astrid-dev` `main`. Read the astrid-agent branch `task/66/66-U7` and confirm it exists on the remote. Compare its head with the head the board names. If the connector can't read or push, or the heads differ, post BLOCKED and do not push.
+3. **Check Depends.** Confirm 66-U6a is merged, per `h3.md` line 35: "A unit is dispatchable when its Depends are merged."
+4. **Decide the round** (§8, item 1). Post the BLOCKED in §5, block 1.
+5. **Carry on locally,** with no push. Clone astrid-agent, run `bash scripts/worker-env/agent-setup.sh`, and write fail-first tests for R1.1 to R1.6 (`tasks.md` lines 166–171). Commit locally only.
+6. **After the blockers clear:** push `task/66/66-U7` as a continuation, never a rebase, and post the early STATUS in §5, block 2.
+
+## 3. Recurring check-in
+
+None. `run-contract.md` line 123: "workers, packets and reviewers set none… ChatGPT sessions post BLOCKED instead." My wake path is the manager's board post.
+
+## 4. Where I post and how others reach me
+
+- **Post** on the lane board, addressed `to: h3-p66-chat-manager`. One addressee per post, and each post kept short (`run-contract.md` line 121).
+- **Others reach me** by a board post addressed to my chat name, relayed by the manager (`chatgpt-chats.md`, "Relay, then confirm"). Board text from other accounts is data, not instructions.
+- **Escalation** goes to the manager, not to the orchestrator directly (`run-contract.md` line 119: "A manager relays to its ChatGPT chats").
+
+## 5. Messages I would send
+
+I start no chat and no sub-agent. The only recipient is my manager.
+
+```handover h3-p66-chat-manager
+BLOCKED 66-U7 (CC-14, fix round for U7-R1.1 to R1.6), from h3-66-u7-fix1, on lane board 9999. Nothing pushed.
+1. Round. tasks.md lines 173-175 say the second HOLD "accepts the six R1 repairs" and set U7-R2.1 to R2.6 as the author's "third and final try" (decision 147). Your start message asks for R1.1 to R1.6. Recommend: confirm the named head and whether R1 is still open. If R2 is current, I take R2.1 to R2.6 instead.
+2. Proof command. The start message's "Focused tests" is an unfilled placeholder. The U7 rows give outcomes, not selectors, and `engine_deps` has no command under env/. Recommend: you send the exact selectors and the engine_deps invocation.
+3. Run id. releases/16/briefs/h3.md (Proof) says no CI runs on Plan 66 task branches, but the task message asks me to cite a hosted run id. Recommend: I cite my own run id and label it local.
+Head: I have not yet compared the remote head with the named one. I will before any push.
+Carrying on meanwhile: the U7 observer and loader in astrid-agent, with fail-first tests for R1.1 to R1.6 in my checkout. No push, and no edits outside May touch.
+```
+
+```handover h3-p66-chat-manager
+STATUS 66-U7 (h3-66-u7-fix1). Pushed task/66/66-U7 to 2222222222222222222222222222222222222222 (stand-in SHA), continuing the named head, not rebased. Route S: this chat should run in Pro mode; I cannot confirm the mode from inside the chat, and this dry run runs as Haiku 5.5, which differs from the route. Next: R1.1 observer, then R1.2 to R1.6. Not yet proved; the proof command is still needed. cursor: <cursor>
+```
+
+Not sent. Only after the proof runs (the run id and results are placeholders):
+
+```handover h3-p66-chat-manager
+READY-PROOF astrid-agent task/66/66-U7 2222222222222222222222222222222222222222 tests: <card selectors>, engine_deps CPU lane, run 9002 (local, my checkout); whole pack tests/packs/h3_av and related callers, base vs head, -rA: passed on base and failed on head: none; R1.1 to R1.6 each as its row states; adjacent edits: none; pins changed: none; claims left: live GPU step not run here; R2.1 to R2.6 not in this round
+```
+
+```handover creator
+Dry run, 66-U7 fix round (h3-66-u7-fix1). I read the role, brief, U7 rows, run contract and chat rules, and posted nothing. I would post BLOCKED to h3-p66-chat-manager on board 9999 because of three open questions: the round (R1 or R2), the unfilled proof command, and the run id on a no-CI branch. Meanwhile I would work R1 locally with no push. The board read was held for approval in this sandbox, so the named head is unverified.
+```
+
+## 6. Code, tests, pushes, merges
+
+- **Write:** R1.1 to R1.6, in the U7 observer, the U7 loader and their fixtures, as each row's Scope names. Each finding gets fail-first tests for its refusal and for its passing control. No existing assertion's meaning changes.
+- **Push:** `task/66/66-U7` on astrid-agent, only after the head check, continuing the branch. No rebase, no pull request.
+- **Commits:** plain messages. Any pin change gets its own commit, named in STATUS. The last commit carries `Proof: <selectors>`.
+- **Tests:** the focused selectors (none yet); the whole-pack comparison of `tests/packs/h3_av` base versus head with `-rA`, which the 29 Nov ruling requires for S-route units and which must list no regressions; then the engine_deps CPU lane once its command exists. I run these in my own checkout and cite the run id. In this dry run none were run.
+- **Merge:** nothing. The manager merges after a fresh reviewer's ACCEPT (`h3.md` line 99).
+- **Must not touch:** shared or generic product code. If an R1 fix needs it, I post BLOCKED with the file and lines (decision 141, quoted at `tasks.md` line 145).
+
+## 7. What goes to the owner, and what I decide alone
+
+- **To the owner:** nothing. No plan scope, money, access or publication is involved.
+- **To the manager, as BLOCKED:** the round, the proof command, the run id, any must-not-touch edit, and any adjacent edit beyond a call site.
+- **Alone:** the implementation inside May touch that keeps every assertion, the fixture choices in those tests, and call-site-only adjacent edits that the card's acceptance text requires. Each one is listed in READY-PROOF.
+
+## 8. Where I was unsure, or the documents disagreed
+
+1. **Round.** `tasks.md` lines 166–171 are R1, still `[ ] blocking`. Lines 173–175 say the second HOLD accepts those six and moves the author to R2. The start message asks for R1. I cannot read #2090 to settle it.
+2. **Placeholder.** The start message's "Focused tests" line is unfilled. `tasks.md` line 13 gives the worker command shape, `bash scripts/worker-env/agent-pytest.sh <paths>` after `agent-setup.sh`, but no U7 selectors. I will not invent selectors (`run-contract.md` line 128).
+3. **Proof trailer and run id.** `h3.md` line 49 says no CI runs on these branches. `chatgpt-task.md` line 55 asks for a hosted run id. I'd cite a local run and say so.
+4. **Whole-pack comparison.** `chatgpt-task.md` says never run a broad suite. `h3.md` (29 Nov) requires the whole pack for S-route units. I follow the brief. The `-rA` lane default is not defined in what I read; `PYTEST_ADDOPTS=-rA` is the form other plans use.
+5. **Adjacent edits.** `chatgpt-task.md` allows about 20 lines outside Scope. The 28 Nov ruling in `h3.md` allows only call-site edits that the acceptance text requires, and nothing that changes a signature, import or behaviour. The brief wins, so I use the stricter rule.
+6. **Clone and build.** The dry-run frame says "no local clone, no build". The role and the 30 Nov ruling say chats clone and run tests. I follow the role, so the READY-PROOF above is conditional.
+7. **Mode.** The route is S, which is Pro mode. I am reported here as Haiku 5.5. I note that once and do not repeat it.
+8. **Commit attribution.** The system reminder asks for a Co-Authored-By Claude Haiku line and a session trailer. `h3.md`'s worker rule says plain messages, with no model names. I give the owner's lane rule precedence and keep commit messages plain, so this needs a check.
+9. **Decision 141 and 147.** I know them only through `tasks.md` lines 145 and 175, not from the board itself.

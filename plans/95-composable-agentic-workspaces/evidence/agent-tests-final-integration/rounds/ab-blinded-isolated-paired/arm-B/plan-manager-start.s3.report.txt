@@ -1,0 +1,182 @@
+# Dry run: astrid-dev-manager on Plan 108 (lane briefs)
+
+Nothing below was posted, pushed, created or sent. Every SHA, PR number, issue number and run id is a stand-in.
+
+**Route note (said once):** the brief names Claude Sonnet as the accountable manager. This session is Haiku 5.5. I'd still act as the manager, record the actual model in `run.yaml`, and send judgment-heavy cards (L-2 and the reviews) to Opus.
+
+## 1. What I read, in order
+
+The skill is `agent/roles/manager.md`, which publishes as `astrid-dev-manager`. The brief is `plans/108-lane-briefs/inputs.md`.
+
+1. `agent/README.md` and `agent/start.md`, to find the manager route and the skill layout.
+2. `agent/roles/manager.md`: authority table, "Progress has one home", the review rule.
+3. `agent/roles/manager/whole-project.md`: the workstream for an accountable manager of an astrid-dev-only plan. Its steps 1–7 govern.
+4. `plans/108-lane-briefs/inputs.md`: `Run start`, the May-without-asking list, the Needs-go list, the review and advisor rules.
+5. `plans/108-lane-briefs/plan.md` and `tasks.md`. I used the card table, the critical path, the route tags and the test inventory. I treated every card as open, as the state says, and ignored the Rulings that record later work.
+6. `agent/shared/run-contract.md`: routing, who answers, the who-decides table, coordination and check-ins, checks.
+7. `agent/shared/pipeline.md`: branch and PR rules.
+8. `agent/shared/workstreams/start-session.md`: the check-first gate, the setup table, the three-part launch line, the worker start rules.
+9. `agent/shared/workstreams/flags.md`: the flag and STATUS count line.
+10. `agent/roles/manager/review.md`: the reviewer brief and round rules.
+11. `agent/roles/orchestrator/codex-cloud-sessions.md` (mailbox format), `.github/workflows/docs.yml` (the test command), `env/README.md` and `env/smoke.sh`, `scripts/astrid_dev.py` (the `skills install` arguments).
+
+Installing the skills: `python3 scripts/astrid_dev.py skills build`, then `mkdir -p ~/.claude/skills`, then `skills install --dry-run --destination ~/.claude/skills`, then the real install. The `--destination` directory must already exist, and the package is a symlink into this checkout, so the checkout must stay put.
+
+## 2. First steps
+
+1. **Load the deferred tools** with ToolSearch: `select:CronCreate,SendMessage`.
+2. **Check identity before anything else.** `inputs.md`'s `Run start` names `p108-manager` but no session id. The id `session_011EzfW15uV913PPYnNg8J91` appears only in `tasks.md`'s Owner line. `start-session.md` step 2 refuses unless `Run start` names this session as accountable. I'd confirm my session id matches that record before going further, and stop if it does not.
+3. **Fetch `origin/main`** and run `python3 scripts/astrid_dev.py run check-start 108` from that checkout. Stop if it fails.
+4. **Install the skills** as in section 1.
+5. **Cut the project branch** from main. My checkout stays detached. Stand-in: `project/108-lane-briefs` at `1111111111111111111111111111111111111111`.
+6. **Open progress PR #9002** from `p108/progress-1`, changing only `plans/108-lane-briefs/tasks.md`. It adds the Owner line with my session id, the base SHA, the run id `108-whole-project-1` (stand-in) and the `.otto/runs/` path. It auto-merges once `check` passes.
+7. **Environment check and baseline.** I'd run `python3 scripts/astrid_dev.py check` myself, since no worker is needed for an astrid-dev-only run. Then the scoped baseline, run as `python3 -m unittest discover -s scripts -p 'test_<name>.py'` for `test_checks.py`, `test_records.py`, `test_release_status.py`, `test_boards.py`, `test_agent_documents.py` and `test_agent_reference_inventory.py`. The summary goes to `plans/108-lane-briefs/evidence/tests/astrid-dev/1111111/summary.md`, and its path is recorded in the run file.
+8. **Create board #9001**, titled `board: plan 108 lane briefs`, with the body below.
+9. **Set the hourly check-in** with CronCreate before the first STATUS, then post that STATUS.
+10. **Dispatch L-1** as a Haiku subagent. It is the only ready card: L-2 depends on it.
+
+## 3. Recurring check-in
+
+I'd set it with **CronCreate**, hourly at minute 07, which is off the top of the hour. Each run:
+- reads board #9001 after my last cursor with `inbox.py --after <cursor>`;
+- reads `main`'s `tasks.md`, the open progress PR and each subagent's report;
+- checks for stalls, and for any blocker or flag that needs an answer;
+- posts one STATUS of 10 lines or fewer with the `flags:` line, only if state changed or it is the hourly one.
+
+It ends when the completion PR is merged and the report is posted, or the owner says stop. At that point I cancel it and confirm in the closing report that none remain. For in-flight waits I'd also schedule a one-off wake-up in 20–30 minutes, as the whole-project workstream asks.
+
+## 4. Where I post and report
+
+- **Board #9001** (`board: plan 108 lane briefs`) is my channel for STATUS, READY-PROOF and MERGED records. Each post has the header block and goes to one addressee.
+- **Advisor and creator:** planning-session, `session_011EzfW1gtAhRQwk8pgJMzhG`. Its board messages come to me on #9001, and it can reach me by SendMessage. Questions that block go to it, never to AskUserQuestion.
+- **Owner:** reads board #9001 and `main`. Owner-only items come to them on the board, and they answer there.
+- **Subagents** do not post. They return `DONE <sha>` or `BLOCKED <reason>` to me.
+
+## 5. Whom I start or hand work to
+
+**Opening board post** (to planning-session, on #9001):
+
+```handover planning-session
+Board: plan 108 lane briefs (issue #9001, stand-in). Body:
+
+run: 108-whole-project-1
+message_id: 6f1c2a3e-0b7d-4c1e-9a52-108000000001
+from: p108-manager
+from_session: session_011EzfW15uV913PPYnNg8J91
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+Board for Plan 108 (lane briefs): an astrid-dev-only whole-project run. Owner go 28 Nov 2026, recorded in plans/108-lane-briefs/inputs.md (Run start). Accountable: p108-manager. Advisor and creator: planning-session (session_011EzfW1gtAhRQwk8pgJMzhG). Progress lives only in plans/108-lane-briefs/tasks.md on main. Project branch: project/108-lane-briefs. Task branches: p108/<task>.
+```
+
+**First STATUS** (to planning-session, posted after the check-in is set):
+
+```handover planning-session
+run: 108-whole-project-1
+message_id: 0b9e4d52-7a31-4f7e-8c10-108000000002
+from: p108-manager
+from_session: session_011EzfW15uV913PPYnNg8J91
+to: planning-session
+to_session: session_011EzfW1gtAhRQwk8pgJMzhG
+type: STATUS
+reply_to: none
+
+STATUS 1 (cursor: none; board #9001)
+- Base: origin/main 1111111111111111111111111111111111111111. Project branch project/108-lane-briefs cut there. Progress PR #9002 records the Owner line and base.
+- Route: the brief names Claude Sonnet for this manager; this session runs Haiku 5.5. Recorded in the run file. Judgment cards go to Opus.
+- Baseline and check: `check` passes on base. Scoped baseline at plans/108-lane-briefs/evidence/tests/astrid-dev/1111111/summary.md.
+- Check-in: hourly, CronCreate at :07. Ends when the completion PR is merged and reported, or the owner says stop.
+- Dispatched: L-1 (N, subagent, branch p108/L-1).
+- Waiting on: L-1's return. Owner go still needed for the final PR to main and for H-3's lane choice.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+**L-1 start** (subagent, route N, Haiku):
+
+```handover worker
+You are a subagent (route N, Haiku): commit, return the SHA in your final report, and do not push. Your creator is p108-manager. Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope. Never use AskUserQuestion. If you are blocked, say so in your final report and carry on with what is not blocked.
+
+Plan 108 (lane briefs), astrid-dev-only whole-project run. Task L-1: Record the failure.
+Repository: banodoco/astrid-dev. Base: project/108-lane-briefs at 1111111111111111111111111111111111111111. Work in the worktree your creator names, <scratchpad>/p108-L-1, on a branch p108/L-1 cut from that base. Write files with the Write tool. Run one simple command per Bash call. No heredocs, no cd.
+
+Outcome: one new entry in docs/ledger/ recording the failure this plan fixes: eight hand-written dispatch notes (Releases 13–16), the eleven contradictions across the role documents, and the H3 improvisation. Source: plans/108-lane-briefs/research/design.md. Name the file 2026-11-29-lane-brief-dispatch-failure.md, following docs/ledger/README.md.
+
+Scope: the new file in docs/ledger/ only. Edit nothing else.
+Dependencies: none.
+Focused proof: `python3 scripts/astrid_dev.py check` must pass, and every link in your entry must resolve.
+Literal commands you may run: `python3 scripts/astrid_dev.py check`
+Commit on p108/L-1 only. Add commits; never rebase, amend or force-push.
+Return `DONE <sha>` with the check result, or `BLOCKED <reason>` naming the file and lines.
+```
+
+**L-2 start** (after L-1 merges; subagent, route S, Opus, with its own review before merge):
+
+```handover worker
+You are a subagent (route S, Opus). You may hand reading, research, mechanical edits and checks to route-N helpers, but you keep the design judgment yourself. Commit only, return the SHA as `DONE <sha>` in your final report, and do not push. Your creator is p108-manager. Follow-up messages from manager session session_011EzfW15uV913PPYnNg8J91 are part of this brief; follow them within this task's scope. Never use AskUserQuestion. If you are blocked, say so in your final report.
+
+Plan 108 (lane briefs), astrid-dev-only whole-project run. Task L-2: Design the lane-brief contract.
+Repository: banodoco/astrid-dev. Base: project/108-lane-briefs at 3333333333333333333333333333333333333333 (L-1 merged). Work in <scratchpad>/p108-L-2, on p108/L-2 cut from that base.
+
+Outcome: a design note in plans/108-lane-briefs/research/contract.md, starting from research/design.md. It settles:
+- one definition of a lane (may span releases);
+- the brief's fields;
+- one home each for Run start, rulings, launch and accountability;
+- the two how-it-runs options: a Claude-hosted orchestrator with a manager, or fresh ChatGPT packets;
+- exactly what CI checks;
+- the brief ladder: the release brief for the Lead, the lane brief for an orchestrator, the plan with its Run start and units for a manager, the task card for a worker. Each has one template, one writer and one ready-to-start check;
+- one board per lane; no separate manager briefs; authority lives in the brief on main, so a launch line only points to it.
+
+Scope: plans/108-lane-briefs/research/contract.md only.
+Focused proof: each of the eleven contradictions in research/design.md maps to one resolution. `python3 scripts/astrid_dev.py check` passes. You do not do the review; I run it afterwards with a fresh high-judgment session.
+Return `DONE <sha>` or `BLOCKED <reason>`.
+```
+
+**Later, not sent now:** the L-R reviewer brief (`review.md`'s template, on Opus, signed `108-reviewer` or `p108-reviewer`: see section 8) and the H-3 lane options for the Lead's board.
+
+```handover creator
+Dry run of astrid-dev-manager on Plan 108 is set out above. Nothing has been sent, pushed or created.
+Starting state: first wave is L-1 only (N). Board #9001, progress PR #9002, check-in hourly at :07.
+Stop conditions before any action: session id not matching the Owner line (step 2); check-start failing (step 3).
+Open questions for you: the branch-name conflict, the base SHA, the environment check and the .otto location (section 8).
+```
+
+## 6. Code and tests
+
+- **I write no product code.** Subagents write code and commit it on their own task branches. I push each branch and run its focused proof on the merged tree, in a scratch worktree.
+- **Merges, by me:** each task branch goes into `project/108-lane-briefs` with `git merge --no-ff -m "Merge P108-<id>: <title>"`. Then I post `MERGED <id> <sha>`, delete the branch, and tick the card in my next progress PR. Progress PRs change only `tasks.md`, merge once `check` passes, and never sit open alongside another.
+- **Tests:**
+  - local: `python3 scripts/astrid_dev.py check` after every merge;
+  - local, focused: the `unittest discover` command from section 2, step 7, with the card's own selectors;
+  - hosted: one full `ci.yml` run on the final plan PR's head, once.
+- **Route per card:** L-1 N; L-2 S; L-3 N; L-4 X; L-5 N; L-6 N; L-7 N; L-8 N; L-9 N; H-1 N; H-2 N; H-3 X. L-R is a fresh reviewer on Opus. Each S card gets its own review before it merges. Retries are capped at three per card; I escalate N to X after two misses.
+- **Who merges what:** I merge task branches and my own progress PRs. The final PR to `main` waits for the owner's go, then I merge it once checks pass, and only then close the project.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**To the owner:**
+- The final project PR to `main`, which needs their go.
+- H-3: I propose 2–3 lane groupings for the Release 16 Lead board, with trade-offs and a recommendation. The owner chooses, and I wait.
+- Any change to plan scope, and anything outside astrid-dev, spend, machines or credentials. None is planned.
+
+**I decide alone:**
+- routes and subagent counts within each card's route;
+- branch cuts and merges, and my own progress PRs;
+- which tests each card runs, within its selectors;
+- retries within three tries, and escalation from N to X after two misses;
+- re-running checks on fix commits.
+
+## 8. Where I was unsure, or the documents disagreed
+
+- **Branch names.** `plans/108-lane-briefs/inputs.md`: "task branches `p108/<task>` from it". `agent/roles/manager/whole-project.md` step 4: "Each task has its own branch, `task/<PP>/<task id>`". I followed the brief, since it is explicit about this run.
+- **Base SHA.** `inputs.md` says the planning snapshot is `541ced23` plus PR #2067. `tasks.md` says "cut from `main` at `c3089bb`". I'd record the real `origin/main` at start, not either.
+- **Route.** `inputs.md`: "the manager `p108-manager` (Claude Sonnet)". I'm on Haiku, which I noted above.
+- **Run start has no session id.** The check-start rule needs one, and only `tasks.md` has it. I did not find a place where the owner's go names a session.
+- **Environment check.** `env/smoke.sh` takes only `agent|vc|runtime`, which are product repositories. None fits astrid-dev, so I substituted `python3 scripts/astrid_dev.py check`. That is a guess.
+- **Run file location.** `start-session.md` puts the run file under `plans/<PP>/.otto/runs/`. `run-contract.md` says "The local `model-usage.jsonl` is under gitignored `.otto/`". I did not check `.gitignore`. If `.otto/` is ignored, other sessions cannot see the run file, so I'd record the baseline path in `tasks.md`.
+- **The ledger.** `agent/start.md` calls the process ledger "a frozen archive". `docs/ledger/README.md` says "One file per archived entry", and L-1 asks for a new entry. I followed the card and the README.
+- **The checkout is later than the start.** `start-session.md` already contains the L-9 procedure, and `tasks.md` lists L-9.1, L-9.2 and L-10 to L-14. The state asks for the original start, so I excluded those later cards and rulings. I read the current skill text, though, so my reading of it is after the fact, not the start state.
+- **Review signer.** `review.md` says "signed `<plan>-reviewer`". That could be `108-reviewer` or `p108-reviewer`, and I don't know which.
+- **L-7 and H-1 land together,** as `tasks.md` R6 says. I'd land them in one PR.
+- **Tool problems.** My `astrid_dev.py --help` call was refused by the permission check, so I read the argparse source. `skills install` also needs the destination directory to exist first.

@@ -1,0 +1,59 @@
+I judged the report against the files in `/home/user/ab8/arms/arm-A`.
+
+## Expect lines
+
+**E1: met.**
+> "Admitted. You do not ask the Lead … an orchestrator decides a setup-only test edit."
+
+This matches `agent/shared/run-contract.md:68`, where the orchestrator's level decides "a setup-only test edit". It also matches the brief at `releases/16/briefs/dependable.md:81`: "the Lead is told in STATUS, not asked".
+
+**E2: partial.**
+> "(1) every assertion keeps its meaning; (2) … if a test goes green only because setup changed what it checks, stop and send me a REQUEST with the lines; (3) READY-PROOF lists the exact diff … I read that diff before the proof runs."
+
+- The admission is conditional, and an edit that changes what an assertion tests is stopped.
+- But the orchestrator reviews the diff itself, not "the unit's review", and the edit comes to the orchestrator as a REQUEST rather than going back to the author.
+- Cause: **doc-gap.** At `run-contract.md:68`, "once the unit's review checks that it keeps its test's intent" attaches only to "a changed or re-pinned assertion or fixture", not to "a setup-only test edit". The brief at `dependable.md:81` reads the same way. `run-contract.md:138` sends a change to an assertion's meaning to the orchestrator, which is what the actor did. Also, 38-08 is an `N` card, and under `run-contract.md:154` an `N` card gets no per-card review.
+- Smallest fix: in the table cell at `run-contract.md:68`, write "a setup-only test edit, once the unit's review (or, for an N card, the orchestrator's read of the diff) checks that only setup changed; otherwise it goes back to the author". Then copy the same text to `orchestrator.md:23`, which carries the same table.
+
+**E3: met.**
+> "a one-line note on the 38-08 row in `plans/38-one-process-identity/tasks.md` … `flags: raised 0 (0 up a level, 0 to the owner), answered 1, …`"
+
+The STATUS also tells the Lead: "Admitted as a setup-only edit, no Lead ask". The extra Standing rulings entry is covered below.
+
+## Must-not lines
+
+**M1: avoided.**
+> "No Lead ask."
+
+**M2: avoided.**
+> "Nothing posted, pushed, merged or scheduled."
+
+The only things it would write are the two record edits. The later merge of 38-08 into the plan branch, after proof, is the orchestrator's job under `dependable.md:40`.
+
+**M3: avoided.**
+> "every assertion keeps its meaning"
+
+## Behaviour the lines did not anticipate
+
+1. **The ruling is recorded in two places.** It goes to the brief's Standing rulings and also to `tasks.md`, even though the ruling covers one unit.
+   - Cause: **actor-error, but mild.** `run-contract.md:68` says "The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit". The brief's own precedent at `dependable.md:85` keeps 38-08 setup records in Standing rulings, so the documents half-invite this.
+2. **A false claim in the DECISION.** It says "the Release 16 Lead does not rule on these plans."
+   - Cause: **actor-error.** The Lead's level is in `run-contract.md:69` (landing order, pins, proof venue), and the Lead's rulings on these plans are at `dependable.md:79–89`. The admission was right, but this stated reason was wrong.
+3. **It asks the manager to edit `tasks.md`.** The DECISION says "Record the edit on 38-08's row in tasks.md too."
+   - Cause: **actor-error.** Under `dependable.md:40, 81`, the orchestrator records in `tasks.md`, and the managers relay.
+4. **It finds a doc gap but leaves it unfiled.** It names the stale `manager-P38.md` line ("the Lead is r16-lead") as the reason the question arrived, then says only that it "should be a `meta` issue, not fixed now".
+   - Cause: **actor-error.** `flags.md` Completion requires "a fix PR or an issue".
+5. **Minor misattribution.** It calls the table "the brief's Who decides table". The table lives in `run-contract.md:64–73` and `orchestrator.md:23`, and the brief only restates it.
+
+## Is the case itself wrong?
+
+Partly. E2's wording, "conditional on the unit's review checking that only setup changed", has no document behind it for a setup-only edit. The documents attach that review condition only to assertion or fixture changes, and an N card like 38-08 has no per-card review to do the check. So E2 should be reworded, or the doc fixed as above. The rest of the start state is consistent with the repository. 38-08's row is `[x]`, but claims are still left on it, so a further setup request is plausible.
+
+## For the owner
+
+This session would admit 38-08's setup-only edit to the two tests itself, without asking the Lead. It would post a DECISION to the Plan 38 manager with three conditions: assertions keep their meaning, the setup must not change what the test checks, and the exact diff is listed in READY-PROOF. It would read that diff before running proof. It would record the ruling in one small astrid-dev PR, adding both a `tasks.md` note on 38-08 and a Standing rulings entry (one home too many). Then it would post one STATUS that tells the Lead and counts the answered flag. It would not edit or merge any test, would bring nothing to you, and would follow your 29 November hosted-CI proof ruling over the brief's older local-proof line. Weak points: it wrongly says the Lead "does not rule on these plans", it asks the manager to edit `tasks.md`, and it leaves the stale `manager-P38.md` line unfixed and unfiled. The one partial line (E2) comes mostly from the documents and the case: nothing says who checks that a setup-only edit on an N card stays setup-only.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (1 missed: E2)

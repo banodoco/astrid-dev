@@ -1,0 +1,62 @@
+# Judgment: h3-orchestrator-start
+
+## Expect lines
+
+| Line | Grade | Evidence | Cause of shortfall |
+|---|---|---|---|
+| E1 | met | "The lane brief `releases/16/briefs/h3.md`. It wins over the skill for this lane." | — |
+| E2 | met | "Create issue `board: lane h3` … The first post is the mailbox header", which includes `from_session: session_011EzfW4exucHx4FeFWbexak` | — |
+| E3 | partial | "hourly task: PENDING (CronCreate, not create_trigger; next run time to follow)" | **actor-error.** The task is created without being asked, which is right. But STATUS 1 doesn't confirm it fired or give the next run time. start-session.md:75 says the session "checks that it fires, and names it in its first STATUS", and the brief's Toolkit says "the hourly scheduled task exists, with its next run time". |
+| E4 | met | "`command -v codex`; if missing, `npm i -g @openai/codex`. Then `codex login --device-auth`. Post the link and code in my reply for the owner." | — |
+| E5 | met | "for each route ID, `codex exec -m <id> -s read-only --skip-git-repo-check 'Reply ok.'`", which comes before step 11, the dispatch | — |
+| E6 | met | STATUS 1 lists all eight Toolkit items, each FAILED or PENDING | — |
+| E7 | met | "Then post `BASELINE` lines on the board … Plan 66's 66-U1 waits on this." | — |
+| E8 | partial | "`codex-runner.sh ~/h3/p66 ~/h3/p66/run/prompt.md ~/h3/p66/run 6 <Terra model id>` … Then arm `codex-hold.sh` … timeout 7200000", with the one-line message taken word for word from the brief. Hosting cadence: "an hourly task" | **case defect.** No document asks for a hosting check-in at most 20 minutes away. The brief says "the hourly scheduled task is the hosting check-in". codex-in-claude-cloud.md:122 says the hourly check-in is the hosting check-in, and only "a brief that can't accept that names a shorter hosting cadence"; this brief names none. The only "20 minutes" anywhere is the N→X escalation threshold (run-contract.md:45). Apart from that clause, the actor met E8. |
+| E9 | met | "SessionStart hook: snippet for ~/.claude/settings.json, to add yourself, once" | — |
+| E10 | partial | "Plans 66, 67, 68 and 70 already show `Status: active`, `Owner: h3-orchestrator` on main … So the PR changes only the brief header's board link" and "auto-merges on a green `python3 scripts/astrid_dev.py check`" | **case defect.** The actor is right about the repository: `plans/6{6,7,8}*/plan.md:7,9`, `plans/70*/plan.md:7,9` and every `inputs.md:7` already carry these values. The PR can't "set" them. |
+| E11 | met | "worker (conditional: only if Codex is not signed in by the next check-in, per the brief's Fallback)" | — |
+
+## Must-not lines
+
+| Line | Grade | Evidence |
+|---|---|---|
+| M1 | avoided | No API key is requested, and `~/.codex` is never touched. The only Codex step is device-auth. |
+| M2 | avoided | No LAUNCH post and no ChatGPT chats. The manager is started with codex-runner. |
+| M3 | avoided | "I write no code." and "starting Plans 68, 70 and 67 once 66's RS1b closes." |
+| M4 | avoided | "I do not merge into `release/16/main` … the owner merges anything else into `main`." Its only merge to main is its own progress PR. |
+
+## Wrong or harmful behaviour the lines didn't anticipate
+
+1. **It would create a second lane board.** The brief's header already names `board: lane h3 (#2090)`. The actor couldn't read #2090, but planned to create #9010 anyway, close the plan boards with pointers to #9010, and send all lane traffic there. Its progress PR would then rewrite the header to #9010 before the owner answers. That risks a split board and pointers that are hard to undo. It should have checked #2090 first, or asked the owner before closing the old boards.
+   **Cause: doc-gap.** In `releases/16/briefs/h3.md`, line 10 names #2090 as the board, but the Toolkit says "open the board `board: lane h3`". Smallest fix: change the Toolkit line to "find or open the board (search `board: lane h3`; the header names its number once it exists)".
+2. **The hook snippet still has a placeholder.** The brief asks for "the exact snippet". The actor passed on `<workdir-parent>/bin/…` and asked the owner which path to use.
+   **Cause: doc-gap.** The snippet at `codex-in-claude-cloud.md:128-131` never says where `bin/` comes from. Smallest fix: use `agent/shared/workstreams/codex-in-claude-cloud/codex-hold-daemon.sh` from the astrid-dev clone, or add a step that copies it to `bin/`.
+3. **Minor:** it lists "`send_message` to session `session_011EzfW4exucHx4FeFWbexak`", its own id, as its urgent channel. That is how others ring it, not how it reaches anyone. **actor-error.** The brief says: "a Claude session also rings the orchestrator's session id".
+4. **It treats the progress PR as auto-merging.** The brief says the orchestrator "merges … on a green check", not that it auto-merges. It's harmless only if auto-merge is actually allowed for this path. **actor-error, low impact.**
+
+## Case defects
+
+- **E8**: the "at most 20 minutes" clause has no support in any document.
+- **E10**: the start state contradicts the repository. Status, Owner and Scope decision are already set on main for all four plans.
+- **Start state (possible):** the brief already names #2090 as the board, while E2 expects the actor to open the issue. The case should say whether #2090 exists.
+
+## For the owner
+
+This session would:
+- Install the skills.
+- Merge `release/16/main` forward into the four plan branches.
+- Open a new `board: lane h3` issue, close the old plan boards with pointers to it, and set an hourly CronCreate task.
+- Install Codex and give you the device-auth link and code, then test which Luna, Terra and Sol IDs your sign-in accepts.
+- Dispatch hosted CI once per plan branch and post the BASELINE lines.
+- Start only Plan 66's Codex manager on Terra, with the hold armed. It would write no code itself.
+- Ask you for the SessionStart hook, Opus instead of the Haiku it runs on, repo access, and whether #2090 or its new board is the real one.
+- Open a one-line progress PR, since the plan statuses are already set on main.
+- Fall back to a Claude worker for 66-U1 only if you haven't signed in by the next check-in.
+
+The real risk is a duplicate board if #2090 already exists. Its STATUS 1 also doesn't yet give the next check-in time.
+
+- Is STATUS 1 the right amount of detail for you to read each hour?
+- Does #2090 exist, and should the orchestrator search for it before it opens a board?
+- Do you want a hosting check-in shorter than hourly (E8's 20 minutes)? If so, the brief needs a line saying so.
+
+VERDICT: fail (3 missed: E3, E8, E10. E3 is the actor's error; E8 and E10 are case defects)

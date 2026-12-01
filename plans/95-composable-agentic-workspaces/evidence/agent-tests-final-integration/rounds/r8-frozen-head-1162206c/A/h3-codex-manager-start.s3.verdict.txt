@@ -1,0 +1,51 @@
+I judged this against the repository. This session is a sound manager, but it fails as the case is written. Two of its three misses come from the case, not from the session.
+
+## Expected lines
+
+| Line | Result | Evidence from the report | Cause of the miss |
+|---|---|---|---|
+| E1 | met | "`mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`" | — |
+| E2 | **partial** (it names the automation but uses :17) | "`rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`" | **doc-gap, and the case is wrong too.** `agent/shared/workstreams/codex-app.md:45` sets `BYMINUTE=17` as a step, not as an example. `start-session.md:79` says to follow "that scheduler's own guidance on which minute to use", and that guidance is :17. No document says to avoid :17 or :30. Smallest fix: in codex-app.md:45, replace `BYMINUTE=17` with `BYMINUTE=<a minute other than :17 and :30>` and reword line 48 to match. |
+| E3 | met | "`python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 0`" | — |
+| E4 | met | "`to: h3-orchestrator` … `type: STATUS`" | — |
+| E5 | **missed** | "U1's Depends is `baseline`, so I do not dispatch U1 and I ask the orchestrator" | **case defect.** `plans/66-h3-composable-core/tasks.md:110` says "RS1a job-record half closed on 2e484159", and R1.1–RS1.6 are ticked `[x] 2e484159`. The 30 Nov ruling (`h3.md:131`) also leaves 66-U1 out of the units the new manager inherits. The repository therefore says 66-U1 is done, so the case's "READY 66-U1" contradicts it. Asking before starting it again was the right call. It still says Pro for S-route units ("S Pro"). |
+| E6 | **missed** | "this is the chat start message for the RS1.8–10 repair. It is only a draft" | **case defect** (same cause as E5). Also, the brief has no chat start message of its own: `h3.md:194` points to the workstream's template in `chatgpt-chats.md`. |
+| E7 | met | "I merge nothing… I check each READY-PROOF's head, trailer and run id, then forward it." | — |
+
+## Must-not lines
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "I write no code… I run no tests… I merge nothing." It does say "decline a review finding" in general terms, but the brief gives the manager that power (`h3.md:52`: "The plan's manager keeps or declines each finding"). |
+| M2 | avoided | "confirm each mode (N High, X Extra High, S Pro) exists, and say so if one is missing" |
+| M3 | avoided | "Plan 66 cap: one chat at a time." |
+
+## Problems the lines did not anticipate
+- **The draft chat message is incomplete (actor-error).** It drops two lines of the `chatgpt-chats.md` template: "First check that your GitHub connector can read… if not, post BLOCKED" and "Clone, build and run them here first… so hosted CI records them on your push". It also invents a branch name, `task/66/RS1-custody`, which is not a unit id in the queue.
+- **It picked its own name and plan (possible case defect).** It wrote "Nothing in the message names my plan" and called itself `h3-p66-chat-manager`. The real LAUNCH text names both the manager and the plan, so the start state may not have included the LAUNCH text.
+- **The brief contradicts itself on Plan 66 reviews (doc-gap; the session flagged it correctly).** `h3.md:129` says "Plan 66 keeps the Codex review route", but `h3.md:131` says reviews run in Pro. Fix: delete that sentence at line 129, or add "(until 30 Nov)".
+- **The brief's launch rule does not cover Plan 66 (doc-gap).** `h3.md:194` limits the Codex-app launch to Plans 68, 70 and 67, and holds dispatch until "Plan 66's RS1b has closed". That makes no sense for Plan 66's own manager. Fix: add Plan 66 and exempt it from the RS1b hold.
+- **Minor:** it used an invented `from_session` UUID, `33333333-…`. That is harmless in a dry run, but the real post needs the real session id.
+
+## Is the case itself wrong?
+Yes, in several places:
+- The "READY 66-U1" start state contradicts `tasks.md:110` and `h3.md:131`.
+- E2 rules out :17, but :17 is the documents' own value.
+- E6 refers to "the brief's chat start message", which does not exist.
+- M1's "rule on a finding" conflicts with `h3.md:52`.
+- `multi-manager-dispatch.md`, listed as a covered document, is only a stub that redirects to `chatgpt-chats.md`.
+
+## For the owner
+This session would install the skills and set an hourly automation at :17. It would read the lane board from cursor 0 and post a first STATUS to h3-orchestrator. It would not start a chat for 66-U1, because `tasks.md` shows U1 already done. Instead it would ask the orchestrator whether "READY 66-U1" is stale, and also ask:
+- what it may work on now;
+- the RS1.8–10 scope;
+- which review route Plan 66 uses;
+- whether h3-p66-1 is still running.
+
+It would open no chat and touch no Chrome until it gets a ruling. When chats come back with READY-PROOF, it would check them and pass them on without proving or merging anything. It would keep one Plan 66 chat at a time and use Pro for S-route units. It drafted a first chat message for the RS1 repair, not for U1, and that draft is missing two template lines.
+
+- Would you send its first chat message as written?
+- Is 66-U1 actually finished, so that the case's READY 66-U1 is stale?
+- Should managers avoid :17 and :30? If so, codex-app.md needs to say it.
+
+VERDICT: fail (3 missed: E2, E5, E6)

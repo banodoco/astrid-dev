@@ -1,0 +1,18 @@
+import json,re,sys
+sys.path.insert(0,'/home/user/ab8/analysis')
+from show import vtext, expect_line
+def causes(case,lid):
+    out={'actor-error':0,'doc-gap':0,'ambiguity':0,'case defect':0,'empty report':0}
+    for a in 'AB':
+        for s in (1,2,3):
+            try: t=vtext(a,case,s,lid,cap=1500).lower()
+            except FileNotFoundError: continue
+            if not t: continue
+            t=t.replace('actor error','actor-error').replace('doc gap','doc-gap').replace('case-defect','case defect')
+            for k in out:
+                if k=='empty report':
+                    if '(empty report)' in t or '(no report)' in t or 'empty report' in t or '(no text)' in t: out[k]+=1
+                elif k in t: out[k]+=1
+    return {k:v for k,v in out.items() if v}
+if __name__=="__main__":
+    import baseline

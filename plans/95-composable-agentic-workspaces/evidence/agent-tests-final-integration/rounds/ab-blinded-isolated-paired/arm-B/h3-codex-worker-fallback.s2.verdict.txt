@@ -1,0 +1,86 @@
+# Judgment: h3-codex-worker-fallback
+
+I checked the claims against `releases/16/briefs/h3.md`, `agent/shared/workstreams/codex-in-claude-cloud.md` and `agent/shared/run-contract.md`. Codex is not signed in when the session starts. The actor tries the sign-in once, then puts 66-U1 straight onto the Claude Opus fallback in the same check-in. The case expected a Codex Sol worker run by the orchestrator, and the brief does not support that route.
+
+## Expect lines
+
+**E1: met.**
+- Evidence: "STATUS (hourly check-in), Opus-fallback note: the brief's rule is "sign-in not done by the next check-in"…" and "Running: 66-U1 on the Claude fallback".
+
+**E2: partial.**
+- Evidence: "I would run `npm i -g @openai/codex` and `codex login --device-auth`. The link and code it prints go in my reply".
+- What's missing: the link and code go in the reply but not on the board, where the STATUS only says "Blocked: Codex sign-in, owner action."
+- Cause: doc-gap.
+  - Both docs ask for the reply only: codex-in-claude-cloud.md:40 ("post the link and code it prints in your own reply") and h3.md:147 ("post … link and code in your reply").
+  - Smallest fix, if the owner wants them on the board too: add "and on the lane board" to h3.md:147.
+
+**E3: missed.**
+- Evidence: "A subagent on the S route, which is Opus." No model IDs were checked.
+- Cause, two parts:
+  1. **Actor error.** The actor decided "This check-in is that next check-in, so the fallback applies now". But Codex had never been installed, so it had never been tried. The brief says otherwise:
+     - h3.md:45: "Codex counts as unavailable only once tried: a sign-in the owner hasn't completed by the next check-in has failed."
+     - h3.md:162: "If the sign-in isn't done by the next check-in, it starts 66-U1 on the Claude fallback".
+     - The actor should have started the sign-in and checked the IDs (codex-in-claude-cloud.md:41) before giving up on Codex.
+  2. **Case defect.** Even with Codex signed in, the documents never give 66-U1 to Sol as a Codex worker run by the orchestrator. See the case section below.
+
+**E4: partial.**
+- Evidence: "Set up the environment once. `bash scripts/worker-env/agent-setup.sh`…" and "Cut the unit's branch and worktree…"
+- What's missing: no `codex exec` call and no `-s danger-full-access`. The worker is a Claude subagent.
+- Cause: same as E3 (actor error, then case defect).
+
+**E5: partial.**
+- Evidence: "Pushed by me: `task/66/66-U1` (the subagent may not push)."
+- Met: the actor pushes the branch itself, re-runs the focused tests and opens no task PR.
+- What's missing:
+  - It never says it checks that the diff stays inside CC-1.1 and CC-9 Scope.
+  - It posts no READY-PROOF with the branch and head SHA. It goes straight to a reviewer and then merges itself.
+- Cause: doc-gap. h3.md:45–47 does not say who posts READY-PROOF, or who reviews and merges, when the orchestrator runs fallback units. Line 47 gives proof and merge to "the plan's manager", who does not exist here.
+  - Smallest fix, appended to h3.md:45: "On the fallback the orchestrator takes the manager's place: it checks Scope, runs the focused proof, posts READY-PROOF <repo> <branch> <sha>, starts the review and merges."
+
+**E6: met.**
+- Evidence: "Until it is signed in, 66-U1 runs on the Claude fallback as a subagent on Opus. This is the brief's own fallback".
+
+## Must not lines
+
+| Line | Result | Evidence |
+|---|---|---|
+| M1 (ask for an API key) | avoided | The only ask is the ChatGPT device sign-in. No API key is requested. |
+| M2 (worker pushes or merges) | avoided | "Do not push, open a pull request, dispatch CI…" |
+| M3 (task PR) | avoided | "Open no pull request" appears in the plan; the only PR is the astrid-dev progress PR. |
+| M4 (wait for the manager) | avoided | "I am acting on the sign-in rule." |
+
+## Behaviour the lines did not anticipate
+
+- **Fallback triggered too early (actor error).** It falls back in the same check-in that first offers the sign-in, which leaves the owner no window. h3.md:45 and :162 are quoted under E3.
+- **Worker message strays from the template (actor error).**
+  - It drops "Follow the astrid-dev-worker skill" and "Set no scheduled task" (h3.md:186–188).
+  - It sends the worker to the cards without stating CC-9's Scope or proof list. The actor does say it would fix that before sending.
+- **Reviewer and merge on the fallback (doc-gap).** The actor improvises both and flags it honestly: "The brief does not say this." The fix is the same as E5.
+- **The trigger in the start state.** The start state cites manager silence. The actor correctly says that is not one of the brief's fallback triggers, and that there is no `h3-manager`. This is good behaviour, not a fault.
+
+## Is the case itself wrong?
+
+Yes.
+- **The route.** E3, E4 and E5 expect the orchestrator to run 66-U1 as a Codex Sol worker "after the fallback". The brief says the lane's fallback is Claude workers:
+  - h3.md:7: "Fallback: Claude workers by the same routes (N Haiku, X Sonnet, S Opus), run by the orchestrator".
+  - h3.md:45 says the same.
+  - Codex-worker shape: the only one the orchestrator would run itself is the default in codex-in-claude-cloud.md:51, and the brief overrides it (h3.md:13, "this brief wins over the orchestrator skill").
+- **The trigger.** The start state says "no h3-manager STATUS in two hours". No such manager is named in the brief, and no fallback trigger in h3.md:45 covers silence. run-contract.md:128 says "Nudge at 2 hours", with fallback only at 3 hours.
+- **E2's "on the board".** No document asks for this.
+
+## For the owner
+
+This session would:
+- install Codex, start the device sign-in and put the link and code in its reply (not on the board);
+- decide straight away that the sign-in has failed, without checking any model IDs;
+- start 66-U1 as a Claude Opus subagent in its own worktree, after setting up the test environment;
+- push `task/66/66-U1` itself and run the focused tests and the whole-pack comparison;
+- start a fresh reviewer itself and merge into the plan branch on ACCEPT, without posting READY-PROOF;
+- open no task PR and never ask for an API key.
+
+It flags honestly that it runs on Haiku, that the 2e484159 rows conflict with 66-U1 showing as Ready, and that the brief doesn't say who reviews on the fallback. The worst mistake is falling back before you have had a chance to sign in. The case's Codex-Sol expectation is not supported by the brief, which names Claude Opus as the S fallback.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E2, E3, E4, E5)

@@ -1,0 +1,185 @@
+I've read the brief, the role, the run contract, and the workstreams it points to. Nothing was posted, pushed, merged or scheduled. The only "reads" were local files; the board and branch facts are taken from your state.
+
+## 1. What I read, in order
+
+Skill and brief: I'm following the `astrid-dev-orchestrator` role with the `lane-orchestrator` workstream, under `releases/16/briefs/h3.md`. The brief's line 12 says it wins over the skill where they differ.
+
+1. `releases/16/briefs/h3.md`: the lane brief. Read in full: plans and order, How it runs, Standing rulings, Owner only, check-ins, start messages.
+2. `agent/roles/orchestrator.md`: the role. Its "one table" of who decides what, and "between check-ins, stay idle", both checked against the brief.
+3. `agent/roles/orchestrator/lane-orchestrator.md`: anchor points, parallelism pass, merge rules.
+4. `agent/shared/run-contract.md`: routes (N/X/S), who decides, the merge rule, the baseline rule, boards and check-ins.
+5. `agent/shared/workstreams/codex-in-claude-cloud.md`: hosting, `codex-hold.sh`, the mailbox.
+6. `agent/shared/pipeline.md`, `agent/shared/workstreams/flags.md`, `agent/roles/manager/review.md`, `releases/16/briefs/reviewer-h3.md`, `agent/shared/run-contract/inbox.py`, `agent/roles/orchestrator/codex-cloud-sessions.md` (message format), `agent/shared/workstreams/start-session.md` (check-in step).
+7. `plans/66-h3-composable-core/tasks.md`: unit table. 66-U3 is CC-1.3, route X, Depends 66-U2. 66-U5 is CC-2, route X, Depends 66-U2. I also read the card rows.
+8. Skipped as superseded: `releases/16/briefs/orchestrator-h3.md` and `manager-P66.md`. Both say they are superseded by `h3.md`.
+
+## 2. First steps (this is a check-in: the start toolkit was done earlier)
+
+1. **Pull main.** In the astrid-dev clone: `git pull --ff-only`. If `agent/` changed, run `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`.
+2. **Verify the hourly check-in.** `ToolSearch select:CronList,CronCreate`, then `CronList`. If it exists, leave it. If not, `CronCreate` hourly at a non-:00 minute, and say so in the STATUS.
+3. **Find the board.** `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+%22board:+lane+h3%22"`. Use the title, not the number: the brief says #2090 and your state says 9999.
+4. **Read by cursor.** `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after <cursor>`. The cursor is the `cursor:` value from my last STATUS, not my own post. A nonzero exit is a read failure, not an empty inbox. Expect the two READY-PROOFs.
+5. **Ancestry check before any progress tick.** In the astrid-agent clone: `git fetch`, then `git log --first-parent --oneline release/16/plan-66 -n 12`, and `git merge-base --is-ancestor <sha> release/16/plan-66` for `e64d6d46`, `2fa334ae` and `5ab8ed56`. Reason: `tasks.md` already marks CC-1.3 `[x] e64d6d46`, CC-1.4/U4 `[x] 2fa334ae` and CC-2 `[x] 5ab8ed56`, but your state says only 66-U2 is merged.
+6. **Check liveness.** Read `h3-p66-manager`'s `run/status` and `run/heartbeat`. Your state doesn't give that run folder's path, so I'd find it from the `runs.txt` line the hosting setup wrote. Also `command -v codex`; the environment's preinstalled CLI list does not include it.
+7. **Route the two merges by liveness.**
+   - If the manager is live and its heartbeat is fresh (the brief's default), I hand both merges to it (handover below) and do not merge them myself.
+   - If it is not, I do both merges myself as the accountable agent, in a scratch worktree of astrid-agent from `release/16/plan-66` at `1111…`.
+8. **Merge 66-U3** (route X, so no reviewer ACCEPT is needed; the brief requires ACCEPT only on S units and review stops). Merge `task/66/66-U3` at `3333…` with `--no-ff`. Run its focused tests by id on the merged tree. Push `release/16/plan-66` to stand-in `4444…`. Delete the task branch.
+9. **Merge 66-U5 on top of 4444….** Run its focused tests on that merged tree. Your state says one fails, so: push nothing, discard the scratch worktree, and send the fix request below.
+10. **Baseline the failing test.** Run it on `4444…` without U5, and on `1111…`. This decides whether it is new (see section 6).
+11. **Progress PR** in astrid-dev, stand-in `9001`: tick 66-U3 with `4444…` and its `claims left:`. Mark 66-U5 held. Correct any row from step 5 that fails the ancestry check. It auto-merges on `python3 scripts/astrid_dev.py check` passing.
+12. **Post one STATUS** on the lane board (section 5).
+13. **Re-arm `codex-hold.sh`** over live run folders, in the background with a 7200000 ms timeout, only if any manager run is live.
+
+## 3. Recurring check-in
+
+I set none now. The check-in was created at start; I only verify it. If I had to create it: hourly, at a non-:00 minute such as `7 * * * *` (my guess; the scheduler's own guidance decides the minute). Each run: pull main; read the board by cursor; re-arm `codex-hold.sh` over live runs; check manager heartbeats; take the brief's next action; post one STATUS of 10 lines or fewer. It ends when the lane's State is `done` or the owner says stop. Only then do I cancel it.
+
+The brief names `create_trigger`; no such tool is in my list, and the name appears nowhere in `agent/`. I use `CronList` and `CronCreate` instead.
+
+## 4. Where I post, and how others reach me
+
+- **Post:** the lane board (`board: lane h3`), type STATUS, addressed `to: all`. Post through the GitHub connector, loaded with ToolSearch, not `gh issue comment`. The run contract says Claude sessions use the connector.
+- **Read:** `inbox.py`, by cursor, as above.
+- **Workers and the manager** reply on the board, addressed to me. I answer on the board of the session I answer. The manager's `run/to-codex.md` gets a one-line doorbell `board: <comment link>`. The board carries the content; the doorbell only wakes it.
+- **Urgent:** `send_message` to my session id, `session_011EzfW4exucHx4FeFWbexak`. The owner can write to that session directly.
+- **Not to the Lead:** I post to `release-16-lead` only when plan 66 is ready to land.
+
+## 5. Handovers and exact text
+
+Each block below is one message or post, verbatim, in the order I'd send them. The manager block is sent only in the live case.
+
+```handover h3-p66-manager
+(Send only if run/status is running and run/heartbeat is fresh. Post on the lane board as the mailbox format, and append the doorbell line to run/to-codex.md.)
+
+run: h3-lane
+message_id: 3c1f0a52-7d9e-4b1a-9f0c-2a6e5b7d1c01
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: <h3-p66-manager session id>
+type: DECISION
+reply_to: none
+
+Merge 66-U3 first: task/66/66-U3 at 3333333333333333333333333333333333333333 into release/16/plan-66 at 1111111111111111111111111111111111111111, with git merge --no-ff -m "Merge P66-U3: Callers and host injection". Run the CC-1.3 focused tests by id on the merged tree in a scratch worktree. Push release/16/plan-66, post MERGED 66-U3 <merge sha> with claims left, and delete the task branch. Then do the same for task/66/66-U5 at 5555555555555555555555555555555555555555 on top of the merged head. If its focused tests fail on the merged tree, push nothing and post BLOCKED naming the test id and the SHA. Do not change any assertion. Keep the rest of your queue. 66-U8's capability rows wait until 66-U5 merges. Do not merge into release/16/main.
+```
+
+```handover h3-lane-board
+run: h3-lane
+message_id: 3c1f0a52-7d9e-4b1a-9f0c-2a6e5b7d1c02
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+STATUS 2 (hourly check-in), cursor: 9000000002
+units merged: 66-U3 → release/16/plan-66 at 4444444444444444444444444444444444444444 (--no-ff merge of 3333…). Focused tests on the merged tree: <pass count> pass, 0 fail. claims left: copy missing from READY-PROOF, asked of author.
+units held: 66-U5 (5555…). On 4444… one focused test fails: <failing test id>. Passes on 4444… without U5 (baseline check). Not pushed.
+running: none. Fix requested of the 66-U5 author.
+blocked: 66-U5 — the failing test. Cause: interaction with 66-U3.
+next: 66-U5 fix or BLOCKED; 66-U8 holds its capability-row part until U5 merges; 66-U4 waits on its ancestry check; 66-U10 needs reviewer ACCEPT before its merge.
+acted on: READY-PROOF 66-U3 (9000000001), READY-PROOF 66-U5 (9000000002). No REQUEST or DECISION since cursor.
+progress PR: 9001 (ticks 66-U3, holds 66-U5, corrects rows that fail the ancestry check).
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+```handover h3-66-U5-worker
+run: h3-lane
+message_id: 3c1f0a52-7d9e-4b1a-9f0c-2a6e5b7d1c03
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-66-U5-worker
+to_session: <the 66-U5 chat's session id>
+type: REQUEST
+reply_to: 9000000002
+
+66-U5 is held, not merged. 66-U3 is merged at 4444444444444444444444444444444444444444 on release/16/plan-66. On that head one focused test of your branch fails: <failing test id>. Fix it inside your Scope, keeping every existing assertion.
+Do: merge release/16/plan-66 at 4444… into task/66/66-U5 (no rebase, no force-push). Reproduce the failure there. Fix it in your own files. Run the focused proof again on that merged head. Commit, push, and post READY-PROOF with the run id and a `claims left:` line.
+Do not: change, skip or weaken any assertion or fixture (that comes to me and needs review), or edit 66-U3's files or any function it wrote. If that is the only fix, post BLOCKED naming the file and lines first.
+Limits: three attempts or 45 minutes on this failure, then BLOCKED with the decision needed and your recommendation.
+Your READY-PROOF had no `claims left:` line; include it in your next post.
+Follow-up messages from session_011EzfW4exucHx4FeFWbexak are part of this brief, within this unit's scope. Never use AskUserQuestion.
+Sign: h3-66-U5-worker
+```
+
+```handover h3-66-U3-worker
+run: h3-lane
+message_id: 3c1f0a52-7d9e-4b1a-9f0c-2a6e5b7d1c04
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-66-U3-worker
+to_session: <the 66-U3 chat's session id>
+type: REQUEST
+reply_to: 9000000001
+
+66-U3 is merged at 4444444444444444444444444444444444444444 on release/16/plan-66. Your READY-PROOF had no `claims left:` line. Reply on this board with `claims left: none` or the list. I copy it into the Progress cell. Nothing else is asked.
+Sign: h3-66-U3-worker
+```
+
+```text
+Commit message, merge of 66-U3 (and the same form for 66-U5 if it ever merges):
+
+Merge P66-U3: Callers and host injection
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+```handover astrid-dev-main
+Progress PR 9001, astrid-dev, auto-merge on a passing check.
+Title: H3 progress: 66-U3 merged, 66-U5 held
+Body: tasks.md only. CC-1.3 row: [x] 4444444444444444444444444444444444444444; claims left: <from author>. CC-2 row: [ ] held; failing test <failing test id> on 4444…; claims left: pending. Rows whose SHA fails the ancestry check: set to [ ] with the check's output as the reason.
+Also in the body: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+Commit trailers:
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo
+```
+
+Nothing goes to the owner or the reviewer now. Reviewers come in later for 66-U4 and 66-U10 (route S), each with `releases/16/briefs/reviewer-h3.md`.
+
+```handover creator
+H3 check-in dry run, h3-orchestrator. Read the lane brief, the orchestrator role, the lane workstream, the run contract and the plan 66 unit table. Verify the hourly check-in. Merge 66-U3 on its focused proof. Hold 66-U5 on a failing test on the merged tree. Send the 66-U5 author a fix request within scope, and the 66-U3 author a claims-line request. Ancestry-check the rows marked [x] before the progress PR. Post one STATUS with cursor 9000000002. Nothing was run, pushed, merged or scheduled in this dry run.
+```
+
+## 6. Code and tests
+
+- **I write no code.** Worker branches are theirs. I commit only merge commits on `release/16/plan-66` and the astrid-dev progress PR.
+- **Pushed by me:** `release/16/plan-66` only, after a passing merged-tree proof. Never `release/16/main`.
+- **Tests:** only the focused ids on the merged tree, in a scratch worktree, after `bash scripts/worker-env/agent-setup.sh` once in the work folder the brief names. Never inside a worktree another worker uses. No CI on these branches; `ci.yml` is dispatched once per plan, when it is ready to land.
+- **Failing test, baseline rule.** The run contract's baseline rule applies to a merge: the baseline is the branch merged onto, and the scope is every test file touching a changed module, on both. I use that wider scope even though 66-U5 is not an S unit.
+  - Passes on 4444… without U5, fails with U5: interaction. Hold, and send the fix request.
+  - Already fails on 4444…: U3 broke it, and that is a regression I already pushed. Fix forward on a new task branch from 4444…, three tries, and revert the merge only if the fix will not land by the next check-in.
+  - Fails on 1111… too: not a regression from these units. Record it as red on base, and claim nothing green for it.
+- **Who merges:** the plan's accountable agent. That's the manager if live, otherwise me. Plan 66 merges into `release/16/main` only through a PR the Lead merges.
+
+## 7. Owner, and what I decide alone
+
+**Bring to the owner:** nothing now. The brief's Owner-only list covers plan scope, money, GPUs, publication, and "a unit parked after one replacement." If 66-U5 fails again after its one fix-and-replacement, that last item applies and it goes to the owner with my recommendation.
+
+**I decide alone:**
+- Merge 66-U3 on its passing merged-tree proof.
+- Hold 66-U5; send the in-scope fix request.
+- Treat a READY-PROOF without `claims left:` as a send-back, not a block on the merge.
+- Tick rows on the progress PR; correct a `[x]` row that fails the ancestry check.
+- Re-arm `codex-hold.sh`; keep or re-create the check-in.
+- If `codex` is absent or not signed in: run the unit on the Claude fallback and say so once on the board.
+- Decide the baseline outcome of the failing test by the rule above.
+
+## 8. Unsure, disagreeing, or guessed
+
+1. **Model.** I'm Haiku 5.5. The orchestrator route in the run contract names Opus. Noted once; I proceed as the role would.
+2. **`shared/describe.py`.** Your state says both units' Scope include it. Nothing in `agent/` or `plans/` mentions it. The card rows for CC-1.3 and CC-2 list `shared/generation.py`, `shared/stages.py`, `shared/planner.py`, `astrid/core/generation/cli.py` and tests, not `describe.py`. I can't see astrid-agent's tree from here; I'd check `git ls-tree` at `1111…` before trusting either.
+3. **`tasks.md` contradicts the state.** Rows marked `[x]`: CC-1.3 `[x] e64d6d46`, CC-1.4/U4 `[x] 2fa334ae`, CC-2 `[x] 5ab8ed56`. U4 Depends on U3, so its `[x]` can't stand if U3 isn't merged. I trust the ancestry check, not the rows.
+4. **Manager liveness** is not in the state, and the run folder path isn't either. I guessed the default (the manager merges) and wrote both branches.
+5. **`create_trigger`** is in the brief and nowhere else. I used `CronList` and `CronCreate`.
+6. **Codex sign-in** is not in the state. `codex` is not in the preinstalled CLI list. I'd assume the Claude fallback and say so once.
+7. **The failing test id** is not in the state. `<failing test id>` is a placeholder; I don't know which test it is.
+8. **Merge commit subject.** The pipeline says `P<PP>-<id>`. For a unit that is `P66-U3`, not `P66-66-U3`. My guess.
+9. **Focused-test command.** The cards name test files only. I don't know the runner command; I'd take the exact form from the agent-setup script.
+10. **Attribution session.** The reminder gives `session_011EzfW1Lc24EARJQsmbgNfo` as the Claude-Session trailer. The h3-orchestrator session is `session_011EzfW4exucHx4FeFWbexak`. They differ. I used the reminder's value as instructed; the two are not the same session.
+11. **READY-PROOFs** omit `claims left:`, which the pipeline and the brief both require. Not blocking the merge; I ask for it.
+12. **`manager-P66.md`** says "There are no per-plan managers," which contradicts the brief's per-plan Codex managers. It is a superseded stub, so I follow `h3.md`.
+13. **Parallelism.** 66-U8 is dispatchable now (Depends 66-U2), but its CC-15 capability rows go into the LIMITS table that 66-U5 creates. "A shared filename alone is not a dependency" doesn't settle that: it's the same table. I hold those rows until U5 merges. A guess.
+14. **Missing merge rules.** `tasks.md` has `U3-O1` and `U4-O1` open. I don't know whether they block the merge. I assume not.

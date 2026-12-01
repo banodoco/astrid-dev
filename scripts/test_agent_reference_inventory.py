@@ -14,11 +14,14 @@ class ReferenceInventoryTests(unittest.TestCase):
             "skills/astrid-dev/SKILL.md": "agent/start.md",
             "skills/roles/astrid-dev-lead/SKILL.md": "agent/roles/leader.md",
             "skills/roles/astrid-dev-manage/workstreams/whole-project.md": "agent/roles/manager/whole-project.md",
-            "skills/roles/astrid-dev-orchestrate/workstreams/codex-cloud/README.md": "agent/guides/codex-cloud/README.md",
+            "skills/roles/astrid-dev-orchestrate/workstreams/codex-cloud/README.md": "agent/roles/orchestrator/codex-cloud-sessions.md",
+            "skills/roles/astrid-dev-orchestrate/workstreams/codex-cloud/inbox.py": "agent/shared/run-contract/inbox.py",
+            "skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud/README.md": "agent/shared/workstreams/codex-in-claude-cloud.md",
+            "skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud/codex-runner.sh": "agent/shared/workstreams/codex-in-claude-cloud/codex-runner.sh",
             "skills/shared/workstreams/astrid-dev-gpu-validate/SKILL.md": "agent/shared/workstreams/gpu-validate.md",
             "skills/capabilities/astrid-dev-gap": "agent/shared/workstreams/gap.md",
-            "skills/shared/workstreams/astrid-dev-release/references/sources.md": "agent/shared/release-sources.md",
-            "skills/shared/templates/run.yaml": "agent/shared/templates/run.yaml",
+            "skills/shared/workstreams/astrid-dev-release/references/sources.md": "agent/shared/workstreams/release/sources.md",
+            "skills/shared/templates/run.yaml": "agent/shared/run-contract/run.yaml",
         }
         for old, target in examples.items():
             with self.subTest(source=old):
@@ -34,10 +37,9 @@ class ReferenceInventoryTests(unittest.TestCase):
                        ("lead", "orchestrate", "manage", "worker"))
         sources.extend(f"skills/roles/astrid-dev-{role}/workstreams/{name}.md" for role, name in (
             ("lead", "multi-manager-release"),
-            ("manage", "whole-project"), ("manage", "chatgpt-packet"),
+            ("manage", "whole-project"), ("manage", "chatgpt-chats"), ("manage", "chatgpt-task"),
             ("orchestrate", "codex-cloud-sessions"),
-            ("orchestrate", "codex-in-claude-cloud"),
-            ("orchestrate", "multi-manager-dispatch")))
+            ("orchestrate", "codex-in-claude-cloud")))
         sources.extend(f"skills/shared/workstreams/astrid-dev-{name}/SKILL.md" for name in
                        ("bugfix", "gap", "gpu-validate", "green", "improve", "iterate", "merge", "plan", "release"))
         self.assertEqual(len(sources), 20)

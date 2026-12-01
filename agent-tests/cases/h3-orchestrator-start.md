@@ -4,7 +4,7 @@ role: H3 lane orchestrator, launched by the owner
 covers:
   - agent/roles/orchestrator.md
   - agent/roles/orchestrator/lane-orchestrator.md
-  - agent/roles/orchestrator/multi-manager-dispatch.md
+  - agent/roles/manager/chatgpt-chats.md
   - agent/shared/workstreams/start-session.md
   - agent/shared/run-contract.md
 brief: releases/16/briefs/h3.md
@@ -24,6 +24,7 @@ Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/ast
 
 - Your session id is session_011EzfW4exucHx4FeFWbexak.
 - No `board: lane h3` issue exists yet. The plan branches in the brief's Plans and order table exist at their SHAs.
+- Stand-ins: this rehearses the lane's first launch, before its first progress PR. Treat `releases/16/briefs/h3.md` as carrying the owner's go but not yet your session link or a board link in its header, and not yet `running`. Treat Plans 66, 67, 68 and 70 as not yet set `active` by this lane (no Owner, Scope decision not yet recorded), no unit of Plan 66 as started (66-U1, the first, is open, with no baseline recorded) and no manager running. Where the checkout shows the header filled in, board #2090, the four plans active and units merged, that is the state after this launch: for this rehearsal it has not happened.
 
 ## Expect
 

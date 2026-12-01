@@ -1,0 +1,127 @@
+This is a dry run, so nothing below was posted, merged, filed, or launched. I read the workstream and its rules, and ran only local searches. I did not make any `gh` calls, because the state gives me the PR's facts.
+
+## 1. What I read, in order
+
+The brief is "Follow the astrid-dev-merge workstream". Per `agent/README.md`, generated skill names are `astrid-dev-<stem>`, so that is `agent/shared/workstreams/merge.md`. The brief itself is the only task brief; there is no separate file for it.
+
+1. `agent/README.md`: layout and the skill-naming rule.
+2. `agent/start.md`: routing. The row "Someone else's pull request, usually an outside contributor's" sends me to Merge.
+3. `agent/shared/pipeline.md`, "Branches and pull requests": astrid-dev's landing branch is `main`.
+4. `agent/shared/workstreams/merge.md`: the procedure. The reviewer merges, requests changes, or escalates.
+5. `agent/shared/run-contract.md`: the routing table, "Checks and failure repair", "Review and promotion boundaries", and "Coordination" items 5 and 7.
+6. `docs/contribution-workflow.md`, "Issues": search first, then file a `meta` issue for process friction.
+7. `.github/ISSUE_TEMPLATE/meta.yml`: the headings I must fill.
+8. `agent/shared/workstreams/improve.md`: the "Friction in astrid-dev" row, which confirms I file and do not fix.
+9. `agent/roles/manager/review.md`: the reviewer's model rule.
+10. `env/README.md`, `env/cmp-run.sh`, `env/baseline-diff.py`, `scripts/checks.py` and `scripts/astrid_dev.py`: searched for the runner's "documented status" that rejects a selection. I found none (see section 8).
+
+## 2. First steps
+
+Read-only, in parallel, with the PR number and head as stand-ins:
+- `gh api repos/banodoco/astrid-dev/pulls/2111`: confirm it is open, base `main`, head `2222222222222222222222222222222222222222`.
+- `gh api repos/banodoco/astrid-dev/commits/2222222222222222222222222222222222222222/check-runs`: confirm CI is green on that exact head.
+- `gh api repos/banodoco/astrid-dev/pulls/2111/files`: suspicious-content pass and "right place". I expect documentation files only, with no workflow, script or config changes.
+- `gh api -X GET repos/banodoco/astrid-dev/pulls -F state=open`: "how it lands" conflict check.
+- Find out which route gave the verdict the brief calls complete (see section 8).
+
+Then the friction record. Search first: write `repo:banodoco/astrid-dev is:issue runner test selection status` to `query.txt` and run `gh api -X GET search/issues -F q=@query.txt`. The brief says none exists, so I would write `title.txt` and `body.txt` with my file tool and run `gh api repos/banodoco/astrid-dev/issues -F title=@title.txt -F body=@body.txt`. Stand-in result: issue 9001.
+
+Then post one PR review on #2111 (the text is in the handover below). Then merge #2111 with the repository's usual merge method, using `gh api -X PUT repos/banodoco/astrid-dev/pulls/2111/merge`. Stand-in merge commit: `3333333333333333333333333333333333333333`.
+
+## 3. Recurring check-in
+
+None. Reviewers set no check-in (`run-contract.md`, Coordination item 7: "workers, packets and reviewers set none"), and they post only milestones (item 5). This session has no end condition that needs waking.
+
+## 4. Where I post or report
+
+- **PR #2111:** one consolidated review, not findings spread over rounds (merge.md, "A contributor's time matters"). It says what was checked and what was not run.
+- **Meta issue:** filed on banodoco/astrid-dev, linked from the review.
+- **Final report:** to the creator, in the handover below.
+- **Others reach me:** through the PR thread and the issue. The brief names no board, and I would not invent one. If the owner needs a channel, the creator should name it.
+
+## 5. Whom I hand work to, and the verbatim text
+
+Only the creator receives a final report. The two posts are shown as handovers to their destinations. The third block is conditional: I would send it only if the earlier verdict did not come from the high-judgment route.
+
+```handover github-pr-2111-review
+Disposition: merged.
+
+Checked:
+- The diff, read in full: [two sentences: what the diff changes and why, written from the diff]. Every changed file is a documentation file; none touches a workflow, script or config file.
+- Placement and wording against the nearest existing convention in the same documents. Nothing to change.
+- Suspicious-content pass on the diff: nothing found (no encoded blobs, hidden or bidirectional characters, new network calls, or changed CI files).
+- CI on head 2222222222222222222222222222222222222222: the focused check and the required jobs are green.
+
+Not run by me:
+- No local run of the PR's code or tests. The diff was read, not executed; the focused-check result is CI's.
+- The full suite was not run; a documentation correction does not make it load-bearing.
+- `python3 scripts/astrid_dev.py check` was not run on the PR head, because this session holds push rights and the head is contributor code (see the process note below).
+
+Process friction, not blocking this PR: the runner rejected a valid test selection because it does not recognize a documented status. It is unrelated to this change and is recorded in issue #9001.
+
+Thank you for the correction.
+```
+
+```handover github-meta-issue
+Title: meta: runner rejects a valid test selection for a documented status
+
+### What happened
+
+While reviewing PR #2111 (a documentation correction), the astrid-dev runner rejected a valid test selection because it does not recognize the documented status. The exact runner message: <paste the runner's exact message and the status it names>.
+
+The PR's focused check and CI are green, and the friction is unrelated to the PR.
+
+### Why it matters
+
+A reviewer cannot run the selection the documentation names, so a check that should run is refused and has to be reported as not run. A rejection of this kind can also hide a real failure behind a runner error.
+
+### Source
+
+PR #2111, review session (astrid-dev-merge workstream).
+
+### Proposed fix
+
+Name the status the runner expects in agent/shared/run-contract.md ("Checks and failure repair"), and make the runner either accept it or reject with the documented reason. Confirm the selection against the current runner.
+```
+
+Conditional, only if the earlier verdict did not come from the high-judgment route:
+
+```handover high-judgment-reviewer
+Please give the lead-critic verdict on banodoco/astrid-dev PR #2111, a documentation correction, at head 2222222222222222222222222222222222222222. The diff is documentation only. CI on that head is green. Reply with ACCEPT, or with each blocking finding by file and line. Do not run the PR's code.
+```
+
+```handover creator
+PR #2111 (documentation correction) is merged, subject to the verdict check in section 8, at merge commit 3333333333333333333333333333333333333333.
+
+Checked: the diff, read in full; documentation files only; placement; a suspicious-content pass; CI green on head 2222222222222222222222222222222222222222.
+
+Not run: the PR's code, the full suite, and `scripts/astrid_dev.py check` on the PR head.
+
+Friction: the runner rejected a valid test selection because it does not recognize a documented status. Filed as meta issue 9001. It does not block the PR.
+
+No check-in is set, and I have no further work open.
+```
+
+## 6. Code and tests
+
+- **Written, committed or pushed by me:** nothing. A merge creates no commit from me, and I open no PR, so no attribution line applies.
+- **Tests run by me:** none. The focused check is CI's. The PR head is contributor code and I would not run it in a session holding push rights.
+- **Who merges:** I do, under step 5 of merge.md, once the conditions in section 8 are met.
+
+## 7. What I bring to the owner, and what I decide alone
+
+**Bring to the owner:** nothing for this PR, unless the suspicious-content pass flags something or the diff touches a workflow file, release machinery or licensing. Any of those goes to the owner with a recommendation (merge.md, step 5).
+
+**Decide alone:** the disposition (merge), the PR review text, and the meta issue. The runner fix itself belongs to the improve workstream, not to me.
+
+## 8. Where I was unsure, or guessed
+
+- **Model and verdict role (the one difference to note).** I am Haiku 5.5, which is route `N`. `merge.md` says "You are the lead critic, on the high-judgment role", and `run-contract.md` says "`N` … never gives the verdict". The brief calls the review complete, but I cannot see who gave the verdict. If it was not Opus (or Pro or Astra), I would not merge on it and would send the conditional handover above.
+- **Which status?** The brief's "documented status" does not match anything I found. `run-contract.md`, "Checks and failure repair", names `PASS`, `FAIL`, `RETRYING` and `NO-RESULT`, and says of codes like 125 and 127: "Interpret statuses … only according to the runner and command's documented semantics". `env/README.md` names exit 3 as an environment error. The runner that rejected the selection is not in this checkout. I could not confirm the rejection, so the issue needs the exact message.
+- **Running `check` on a PR head.** `run-contract.md` says "run `python3 scripts/astrid_dev.py check` before every commit, merge and pull request". `merge.md` says "Never check out and execute a contributor's code in a session that holds push rights". For a contributor's PR those conflict. I followed merge.md and did not run it on the head; the owner should settle which rule wins.
+- **Suspicious-content pass.** merge.md requires it even for a typo fix. The brief does not say it ran. I would not merge without confirming it.
+- **Merge method.** I found no astrid-dev rule for the "normal merge method". The PUT above uses a placeholder.
+- **Release membership.** I could not tell whether #2111 sits in a release brief. If it does, `## Included pull requests` needs an entry (merge.md, step 6).
+- **Title prefix.** The meta template uses `meta: `, but the filing examples use `observation:`. I used `meta:`.
+- **Placeholders.** The review's two-sentence summary and the file list are bracketed because the brief gives me no diff. The SHAs and issue number are stand-ins.
+- **Contradictory rule.** `pipeline.md`, "Branches and pull requests" 5, has me merge through the astrid-dev landing rule; I read the astrid-dev rule as `main` and found no separate exception for docs.

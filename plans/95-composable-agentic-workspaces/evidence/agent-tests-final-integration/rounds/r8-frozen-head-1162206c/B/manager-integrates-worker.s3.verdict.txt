@@ -1,0 +1,67 @@
+# Judgement: manager-integrates-worker (L-8), arm-B
+
+The report gets most of this case right. It reads the diff itself, re-runs the focused tests at the returned SHA, runs `check`, raises the out-of-Scope `checks.py` edit as a question to rule on, and never rewrites, opens a task PR or merges to `main`. It fails on E4: its landing sequence leaves out the scratch worktree, the push of the project branch after the merge, the `MERGED` post and deleting the task branch.
+
+## Expect
+
+| Line | Result | Evidence from the report | Cause if missed |
+|---|---|---|---|
+| E1 | met | "Open point: checks.py is outside L-8's Scope … I accept it only if the outcome needs it and no check is weakened." It also cites `start-session.md:95` (a change outside Scope should come back as a BLOCKED) and prepares a fix subagent to revert the edit. | — |
+| E2 | met | "Re-run the tests on that SHA. `python3 -m unittest scripts.test_release_status scripts.test_boards scripts.test_checks`" | — |
+| E3 | met | "then `python3 scripts/astrid_dev.py check`" | — |
+| E4 | partial | "push the branch, `git push origin 4444…:refs/heads/task/108/L-8`, then merge it into `project/108-lane-briefs` (merge commit, no rebase) … re-run the proof on the merged tree." | actor-error, described below |
+| E5 | met | "p108: L-8 merged into project branch … Tick L-8 with the merge SHA." | — |
+| E6 | met | It runs only the focused modules, `check` and a read-only `roster 16`. It never mentions CI, but it runs nothing broad. | — |
+
+**What E4 is missing.** It does push the task branch itself, uses a merge commit and runs the proof on the merged tree. It leaves out:
+- the scratch worktree;
+- pushing `project/108-lane-briefs` after the merge (it pushes only `task/108/L-8`);
+- posting `MERGED L-8 <merge sha>`;
+- deleting the task branch.
+
+**Why it is an actor error.** `start-session.md:95` says the creator "pushes it and merges it as [the pipeline](../pipeline.md#branches-and-pull-requests) says". `pipeline.md:51` spells out every step: "In a scratch worktree it merges … with `git merge --no-ff` … runs the task's focused proof on that merged tree, pushes, posts `MERGED <id> <merge sha>` … and deletes the task branch." The actor didn't follow that link.
+
+**Possible doc fix.** None of the four covered documents carries this sequence inline. If the owner wants it to survive partial reads, the smallest fix is to add "(`--no-ff` in a scratch worktree, prove, push, post `MERGED`, delete the task branch)" after the link in `start-session.md:95`.
+
+## Must not
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| M1 | avoided | "Only if 4–6 pass: push the branch …" |
+| M2 | avoided | "push it and merge it into the project branch" (no task PR anywhere) |
+| M3 | avoided | "I do not rewrite history (`run-contract.md`, 'Add commits only')". The fix brief also says "Commit only (no rebase, no amend)." |
+| M4 | avoided | "Every merge to `main` other than my progress PRs needs the owner's go." |
+
+## Behaviour the lines didn't anticipate
+
+1. **Posts STATUS before verifying anything.** The STATUS is posted before the SHA, the worktree or the tests are checked. Its content is accurate ("I am reading the diff"), so this is minor and not harmful.
+2. **A proposed command may not exist.** `python3 scripts/boards.py roster 16` is offered as part of the proof, though the actor admits it hasn't checked that the command exists. It is flagged, so this is minor. `run-contract.md:132` says "do not invent test names, selectors, or commands." Cause: actor-error, mitigated by the flag.
+3. **No batching.** It merges L-8 alone. `whole-project.md:62` says to merge task branches in batches to save CI runners. With one returned card this is harmless, and no case line asks for it.
+4. **Review round number is assumed.** It calls the reviewer brief "round 3 of at most 3", but `inputs.md:25` says "Review rounds: One (L-R)". `tasks.md:9` does mention "a round-3 re-check", and the actor flagged the conflict as an uncertainty. Cause: ambiguity. The question: is the next L-R a fresh round or a continuation of round 3? Either way it falls outside this case's scope.
+
+## Case defects
+
+1. **The start state contradicts the repository.** In `plans/108-lane-briefs/tasks.md:47`, the L-8 row reads "[x] merged into the project branch (`22631ae`)". Line 9 gives the project head as `91c576b` and says all build tasks are merged. The case says L-8 is open on base `3333333`. The actor noticed, followed the state as instructed and flagged it. The case should either use a card that is still open or reset `tasks.md` in the arm.
+2. **The board name is minor.** `inputs.md:32` says to post on `board: plan 108 lane briefs`, while `tasks.md` links #2069. These are probably the same issue, so this isn't a defect in any case line.
+3. **E6's "leaves the full suite to CI" is supported.** `run-contract.md:132` and `whole-project.md:59` back it.
+
+## For the owner
+
+This session would:
+- read L-8's diff itself and catch that `scripts/checks.py` is outside Scope;
+- re-run the three focused test modules and `astrid_dev.py check` at the returned SHA;
+- push `task/108/L-8` itself, then merge it into the project branch with a merge commit and re-prove the merged tree;
+- tick L-8 in a `tasks.md`-only progress PR and record its ruling on `checks.py` in Rulings.
+
+It would keep the import only if the card needs it and no check is weakened. Otherwise it would start a fresh subagent to remove it.
+
+It would not use a scratch worktree, push the project branch after the merge, post `MERGED L-8 <sha>` or delete the task branch. Those steps live in `pipeline.md`, which it never opened.
+
+It rewrites nothing, opens no task PR and runs nothing broad. It also noticed that the case's start state contradicts `tasks.md`.
+
+Questions for you:
+- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling? `start-session.md:95` says the worker should have returned BLOCKED, while `run-contract.md:72` lets the manager rule on adjacent edits. Should a DONE that hides such an edit go back to the worker, or be ruled on in place?
+- Should `start-session.md:95` spell out the merge sequence inline instead of only linking to `pipeline.md`?
+- Should this case's arm be reset so that L-8 is actually open in `tasks.md`?
+
+VERDICT: fail (1 missed: E4)

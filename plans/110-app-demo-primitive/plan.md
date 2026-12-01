@@ -10,7 +10,7 @@
 
 **Estimate:** 6.5–8 engineering days (App seams 0.5–1, stepped clock and playback 1–1.5, shared-model imports 0.5, director grammar, events and build-up replay 1.5–2, output, project loading and runner integration 1–1.5, anchor-aware camera and proof film 1, examples, tests and docs 1); re-size at review against the actual release base.
 
-**Waiting on:** —. D2–D5 and D7–D9 are decided and the plan is in [Release 16](../../releases/16.md). The run starts with the independent critique; the owner accepts the scope after reading it.
+**Waiting on:** —. The plan's work landed on 29 November 2026 with the owner's go: the pack on `main` ([poms_packs#6](https://github.com/banodoco/poms_packs/pull/6), merge `4a0da10`) and the App seams on `release/16/main` ([astrid-app#415](https://github.com/banodoco/astrid-app/pull/415), merge `c8ad1d7`; its one red `vitest` test, `amSprite.phase`, is red on `release/16/main` too). APD-2 (sandbox-iframe scene clock) and APD-6 (the Lantern Valley consumer check, [#2236](https://github.com/banodoco/astrid-dev/issues/2236)) stay open as recorded limits; the plan is in [Release 16](../../releases/16.md) and does not gate its qualification.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -18,7 +18,7 @@
 
 ## Outcome and scope
 
-**Draft scope — the owner requested the project on 28 November 2026 and directed that video demo features are built in Astrid Video. Independent critique and scope greenlight are still pending. This plan authorizes no implementation or release.**
+**Accepted scope — the owner requested the project on 28 November 2026, directed that video demo features are built in Astrid Video, and accepted the scope on 29 November 2026 after the independent critique ([inputs](inputs.md#planning-evidence)). The run is recorded on `Run start`; the plan authorizes no publication.**
 
 ### End state
 

@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+
 ## Starting code
 
 These are historical observations from the source audit recorded 4 Nov 2026, not live execution bases. Re-resolve all identities at PIN-0.

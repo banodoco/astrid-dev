@@ -35,7 +35,7 @@ A third high-judgment review on 8 Nov 2026, after Plan 29's lessons ([planning s
 - A worker setup script for the App (RL-0) lets workers run the proofs. Proofs that need other repositories are labelled hosted.
 - The plan is phased, because it is over ten days.
 
-**Review rounds:** Pending — recommend at most three. This is release and security work, and it moves the trust root for code users run into astrid-dev. Next: the owner confirms the number.
+**Review rounds:** The Release 16 slice has at most one closing round, R16-31-R, after its frozen rehearsal. The historical whole-plan recommendation was at most three rounds. [Release 16 review card](tasks.md#release-16-slice).
 
 **Ambiguity pass:** Pending. The tasks include X and S, and other agents will run them, so N helpers run one per task group before the plan starts, resolving choices from code and listing only real owner decisions. It waits for the start because Release 10 and the Green mains rule change the files it reads. Next: run it when the owner gives the go.
 
@@ -65,7 +65,7 @@ Open, each with a recommendation:
 - **D2 Versions:** Releases 1–15 show as `0.0.1`–`0.0.15` and Release 16 as `0.1.0`; "an earlier version" stays the fallback. This answers open decision 4 (yes).
 - **D3 Required floor:** carry the published floor, Release 15, with Release 15's reason.
 - **D4 Approver:** the owner only. This answers open decision 2. The login is `peteromallet` (29 Nov, the Lead, from the repositories' history: the owner's account, which publishes App `main`). Limit: the dependable orchestrator on the owner's computer also posts as `peteromallet`, so the check proves the account approved, not that a person did. Only the owner approves the Final PR; no agent using her account may.
-- **Before publication:** Release 15 updates to Release 16 through Update now on Linux, then rolls back. This is row 3 of the [Release 16 qualification bar](../../releases/16/qualification.md), not a Plan 31 unit.
+- **Before publication:** Release 15 updates to Release 16 through Update now on Linux, then rolls back. This is row 3 of the [Release 16 qualification bar](../115-release-16-qualification/checks.md), not a Plan 31 unit.
 - **Early start:** R16-31-1 and R16-31-2, which change astrid-dev only, start now in a chat of their own, outside the four-plan limit.
 
 ## Source identities

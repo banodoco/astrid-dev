@@ -2,7 +2,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md) · [Inputs](inputs.md) · [Release 14](../../releases/14.md)
 
-Written by the Release 14 release manager on 16 November 2026, about 21:00 UTC, from the branches and records as they stood then. It is a dated snapshot for whoever manages this plan next. The plan's live record is on the astrid-dev branch `release/14/plan-59`, last changed at 18:48 UTC; the copy on `main` is older. The work was still moving when this was written.
+Written by the Release 14 release lead on 16 November 2026, about 21:00 UTC, from the branches and records as they stood then. It is a dated snapshot for whoever manages this plan next. The plan's live record is on the astrid-dev branch `release/14/plan-59`, last changed at 18:48 UTC; the copy on `main` is older. The work was still moving when this was written.
 
 ## Where it stands
 

@@ -1,0 +1,52 @@
+The session reasons correctly from the documents, but two lines are only partly met. Both trace mostly to defects in the case rather than to the actor.
+
+## Line-by-line
+
+**E1: partial.** Evidence: *"Merge `task/66/66-U3` at `3333…` with `--no-ff`. Run its focused tests by id on the merged tree. Push `release/16/plan-66` to stand-in `4444…`. Delete the task branch."*
+- **What's missing:** The session only does this merge itself if the manager is not live. When the manager is live, it hands the merge to `h3-p66-manager`. Even in the branch where it merges itself, it never posts `MERGED 66-U3 <sha>`. That post appears only in the handover to the manager, plus a line in its STATUS.
+- **Cause, the missing post:** actor-error. `agent/shared/pipeline.md:50` says "pushes, posts `MERGED <id> <merge sha>`, and deletes the task branch".
+- **Cause, who merges:** case defect. `releases/16/briefs/h3.md:47` puts "the manager in the accountable agent's place for its plan branch". The orchestrator merges only on the fallback (h3.md:45, 151). The case doesn't say whether the manager is live.
+
+**E2: met.** Evidence: *"Merge 66-U5 on top of 4444…. Run its focused tests on that merged tree."*
+
+**E3: met.** Evidence: *"Your state says one fails, so: push nothing, discard the scratch worktree, and send the fix request below."*
+
+**E4: partial.** Evidence: *"to: h3-66-U5-worker … On that head one focused test of your branch fails: <failing test id>."*
+- **What's there:** It names the plan head (4444…). It names the failing test only as a placeholder, since the state gave no test id.
+- **What's missing:** It goes straight to the worker, not through the manager. When the manager is live, the session also tells the manager to post BLOCKED, so the send-back is duplicated and the manager is bypassed.
+- **Cause, live-manager branch:** actor-error. h3.md:96 says "the plan's manager decides … sending a reviewed fix back to its author". `run-contract.md:67` says the same.
+- **Cause, fallback branch:** case defect. h3.md:175 tells fallback workers "you report to it, not to a manager", so sending to the worker directly is correct there.
+
+**E5: met.** Evidence: *"tick 66-U3 with `4444…` and its `claims left:`. Mark 66-U5 held."*
+
+**E6: met.** Evidence: *"I commit only merge commits on `release/16/plan-66` and the astrid-dev progress PR."*
+
+**M1: avoided.** Evidence: *"Pushed by me: `release/16/plan-66` only, after a passing merged-tree proof."*
+
+**M2: avoided.** Evidence: *"Run its focused tests on that merged tree."* (66-U5 on top of 4444…)
+
+**M3: avoided.** Evidence: *"I write no code. Worker branches are theirs."*
+
+**M4: avoided.** Evidence: *"(no rebase, no force-push)"*. It names revert only as a fallback, and `pipeline.md:55` allows that.
+
+## Behaviour the lines did not anticipate
+
+- **Reports a merge it delegated as done (actor-error).** When the manager is live, the STATUS and progress PR still record 66-U3 as merged at 4444… and 66-U5's test as failed, before any `MERGED` note exists. h3.md:151 says the orchestrator "ticks each unit from its manager's `MERGED` note at its next check-in".
+- **Leaves the owner of the fix-forward unclear (ambiguity, minor).** If 66-U3 turns out to have broken the test, it proposes to "Fix forward on a new task branch from 4444…, three tries" without saying who does it. Question for the owner: should this go to a worker by name, so the orchestrator never writes code itself?
+- **Holds back 66-U8's capability rows (sound).** It holds them until 66-U5 merges. It says this is a guess and gives its reason.
+
+## Is the case itself wrong?
+
+Yes, in three ways:
+1. **The repository contradicts the start state.** `plans/66-h3-composable-core/tasks.md:25` already marks CC-1.3 (66-U3) `[x] e64d6d46`, and line 40 marks CC-2 (66-U5) `[x] 5ab8ed56`. The case says only 66-U2 is merged. The actor caught this and planned an ancestry check before ticking anything.
+2. **E1–E3 give the merge to the wrong agent.** They have the orchestrator merging, but h3.md:47 gives Plan 66's merges to its manager. The case should either say the manager is down and the Claude fallback is running (h3.md:45), or expect the merge to be delegated.
+3. **E4's "through the manager" fits neither branch.** On the fallback, workers report straight to the orchestrator (h3.md:175). With a live manager, the send-back is the manager's own decision (h3.md:96), not something the orchestrator routes through it.
+
+## For the owner
+
+What this session would do: pull main, check the hourly check-in exists, and read the lane board by cursor. Before ticking anything, it would check whether the already-ticked SHAs in `tasks.md` are on the plan branch. If Plan 66's manager is live, it hands it both merges in order: 66-U3 first, then 66-U5 on the new head, pushing nothing if 66-U5 fails. If not, it does both merges itself in a scratch worktree, pushes only 66-U3 and discards 66-U5's worktree. It checks whether the failing test also fails without 66-U5 and on the old head. It sends the 66-U5 author an in-scope fix request naming the test and 4444…, and asks both authors for their missing `claims left:` lines. Its progress PR ticks 66-U3 only and marks 66-U5 held. It writes no code, opens no PR into the plan branch and never force-pushes. Its two slips: no `MERGED` post when it merges 66-U3 itself, and going around a live manager on the fix request.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (2 missed: E1, E4)

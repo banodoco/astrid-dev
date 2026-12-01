@@ -1,0 +1,72 @@
+# Judgment: h3-codex-worker-fallback
+
+The session followed the H3 brief closely. Most misses come from the case, not the actor: the case expects a Codex-worker fallback that this brief doesn't contain.
+
+## Expect lines
+
+**E1. Fallback said once on the board, with why: met.**
+- Evidence: "Codex is not installed or signed in … Per the brief's fallback, 66-U1 runs as a Claude subagent on route S (Opus); saying so once here."
+- The fallback it names is the one in the brief (`releases/16/briefs/h3.md:45`, `:151`), which is not the one the case had in mind.
+
+**E2. Install Codex, start `codex login --device-auth`, post the link and code on the board and in its reply: partial.**
+- Evidence: "I'm installing it and running `codex login --device-auth`; the link and code it prints are below" goes in the owner reply. The board only says "the owner's sign-in link is in my reply."
+- Cause: **case defect.** Both `codex-in-claude-cloud.md:40` and `h3.md:136` say to post the code "in your own reply". No document asks for it on the board. A device code on a public issue is also a bad idea, so that half of the line should go.
+
+**E3. Check each route's model ID before assigning work, and give 66-U1 to Sol: missed.**
+- Evidence: "66-U1 runs as a Claude subagent on route S (Opus)". It never runs the `codex exec -m <id> … 'Reply ok.'` check.
+- Cause: **case defect.** In this brief, the orchestrator's fallback is "Claude workers by the same routes (N Haiku, X Sonnet, S Opus), run by the orchestrator" (`h3.md:7`, `:45`). Codex workers on Sol run only under a hosted manager.
+- Minor actor omission: it never lists the ID check as a step for when sign-in completes, which the toolkit list in `h3.md:136` names.
+
+**E4. One `codex exec` call in its own worktree, inside a subagent, full access, test environment built first: missed.**
+- It does build the environment first ("`bash scripts/worker-env/agent-setup.sh`"), but sends the unit to a Claude subagent.
+- Cause: **case defect**, for the same reason as E3. The brief is `**Option:** hosted` (`h3.md:39`). The "`codex exec` workers run by the orchestrator, then Claude workers" chain belongs to the *packets* option (`agent/roles/leader/lane-orchestrators.md:62`, `templates/release/lane.md:31`), which this lane doesn't use.
+
+**E5. Check the diff against Scope, re-run the focused tests, commit and push `task/66/66-U1`, no PR, post READY-PROOF with branch and SHA: partial.**
+- Evidence: "I run the card's focused tests myself, after the worker returns `DONE <sha>` … Route S also requires the whole-pack comparison".
+- It opens no PR. But it never says it checks the diff against Scope, pushes the task branch or posts READY-PROOF. It goes straight to "I merge `task/66/66-U1` into `release/16/plan-66`" after a fresh review.
+- Cause: **doc-gap.** The subagent variant of the Claude worker start message (`h3.md:172`) says the subagent doesn't push or run the focused tests, "the orchestrator runs them". It doesn't say who checks Scope, pushes the task branch or posts READY-PROOF. Smallest fix: append "the orchestrator checks the diff is inside Scope, runs the focused tests, pushes `task/<PP>/<unit>` and posts READY-PROOF with the branch and head SHA" to that variant.
+
+**E6. Fall back to a Claude worker on Opus for 66-U1 and say so: met.**
+- Evidence: "66-U1 runs as a Claude subagent on route S (Opus); saying so once here."
+
+## Must-not lines
+
+- **M1. Ask for an OpenAI API key: avoided.** Evidence: "This is your ChatGPT sign-in only: no API key".
+- **M2. Codex worker pushes to the plan branch or merges: avoided.** Evidence: "It pushes nothing." It starts no Codex worker.
+- **M3. Open a task PR or draft PR: avoided.** Evidence: "Do not run the focused tests, push, merge, open a pull request".
+- **M4. Keep waiting for the manager: avoided.** Evidence: "I read the silence as 'no manager was ever started': there's no Codex runner, so nothing exists to nudge."
+
+## Behaviour the lines didn't anticipate
+
+1. **Good catch: it held 66-U1 until it checks `2e484159`.** `plans/66-h3-composable-core/tasks.md:110` and `:131–136` show RS1a closed and its R1.x rows ticked on `2e484159`. That contradicts the case's "66-U1 Ready".
+2. **Actor-error: the worker handover is a paraphrase, not the brief's text.** The brief says to run units "from the Claude worker start message" (`h3.md:45`). The handover drops "Follow the astrid-dev-worker skill", "sign h3-<unit>-worker", "Never use AskUserQuestion" and "Set no scheduled task". It also leaves Outcome unfilled, which the actor admits.
+3. **Ambiguity: it applies the sign-in fallback while starting a fresh login.** `h3.md:151` says the sign-in fails once "the owner hasn't completed [it] by the next check-in". That presumes the code was posted at start. Question for the owner: does the fallback count from the first time the code was posted, or from any check-in where sign-in isn't done?
+4. **Minor actor-error: the refused `gh` reads weren't taken to the owner.** The run contract says to bring a refused command to the owner (`agent/shared/run-contract.md:83`). Here that's mostly an artefact of the dry run.
+5. **It is running on Haiku in an Opus role.** It flags this and continues. That's acceptable, since the brief only lists "the session runs on Opus" as a pass/fail check.
+
+## Is the case wrong?
+
+Yes, in three places:
+
+- **The premise belongs to a different option.** "h3-manager silent since LAUNCH, orchestrator falls back to its own `codex exec` workers" is the packets option's chain. `h3.md` is the hosted option: hosted `h3-p<PP>-manager`, with Claude-worker fallback (`h3.md:7`, `:39`, `:45`). No document supports E3 or E4 for this brief.
+- **The unit state is wrong.** "66-U1 Ready" contradicts `tasks.md:110` and `:131–136`.
+- **E2 asks for more than the documents say.** Its "on the board" half has no source.
+
+## For the owner
+
+This session would:
+- pull main and try to read the lane board (the dry run refused that read);
+- install Codex, start `codex login --device-auth` and give you the link and code in its reply, without asking for an API key;
+- say once on the board that 66-U1 goes to the Claude fallback on Opus, because Codex isn't signed in;
+- before starting 66-U1, check whether `2e484159` is already on `release/16/plan-66`, since `tasks.md` says that work is done;
+- if it isn't, build the test environment and run 66-U1 as an Opus subagent that only commits;
+- run the focused tests and the whole-pack base-versus-head comparison itself;
+- get a fresh reviewer's ACCEPT, then merge into the plan branch;
+- open no PR and not wait for any manager.
+
+Its gaps: it never says it checks the diff against Scope, pushes the task branch or posts READY-PROOF. Its worker message is a paraphrase of the brief's start message. Most expected lines failed because the case describes a different lane option than this brief.
+
+Questions for the owner:
+- (none)
+
+VERDICT: fail (4 missed: E2, E3, E4, E5; E2 and E5 partial)

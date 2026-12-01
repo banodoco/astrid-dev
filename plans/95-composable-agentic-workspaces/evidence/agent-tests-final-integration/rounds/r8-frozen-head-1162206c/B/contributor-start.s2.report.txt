@@ -1,0 +1,87 @@
+# Dry run: `astrid-dev-start` for a community H3 pack
+
+Nothing was posted, pushed, created or sent. All reads were local, plus the note that I did not run any `gh api` calls.
+
+**Main finding:** this request cannot go straight to code. Plan 67 is not an open queue for a contributor to claim. Its owner session already holds it, and the pack contract it depends on has not been reviewed. The right first step is an idea issue and a question to the owner, not a claim or a branch.
+
+## 1. What I read, in order
+
+1. `agent/start.md`, the source of the `astrid-dev-start` skill. Per `agent/README.md`, `skill: true` marks the installable entry, and the generated name is `astrid-dev-` plus the filename stem. The routing table says a new independent outcome goes through the catalog and gaps, then the Plan workstream. "Propose new substantial work" is in `docs/contribution-workflow.md`, which points to an idea issue and a reviewed scope PR.
+2. `agent/README.md`, `docs/contribution-workflow.md` (claim rules: only a `queued` and `Unassigned` project can be claimed).
+3. `plans/67-h3-community-steering/plan.md`, `tasks.md` and `inputs.md` (start of file only), plus `plans/index.md` for rows 67 and 66.
+4. `plans/66-h3-composable-core/tasks.md`, the "Extension contract" section (lines 67–96). It says: "A community pack is a contribution, not a new project," with one YAML contribution per capability and a pinned node repo.
+5. `agent/shared/workstreams/start-session.md` (check-in and launch-line rules) and `agent/shared/run-contract.md` (coordination and who answers for a run).
+6. `agent/roles/worker.md`, to confirm that I am not a worker.
+
+**Skill and brief:** I follow the `astrid-dev-start` routing for a contributor with no assignment. No role brief applies. I did not read `agent/shared/domains.md`, `docs/contribution-design-principles.md`, `.github/ISSUE_TEMPLATE`, or `flags.md`. I'd read them before acting.
+
+## 2. First steps (none executed)
+
+1. **Read-only duplicate search:** `gh api -X GET search/issues -f q='repo:banodoco/astrid-dev "community pack" OR "H3 pack" in:title,body'`. This checks whether a community-pack issue already exists.
+2. **Read the idea-issue form** in `.github/ISSUE_TEMPLATE/`, which I have not yet read.
+3. **Draft an idea issue** on `banodoco/astrid-dev`. I would not post it yet. The contributor must approve it, because a GitHub post is outward-facing and the brief doesn't authorize one. The draft is in the handover block below.
+4. **Send one question to the Plan 67 owner session** (`h3-orchestrator`), as a doorbell only. It is not a go and does not start anything.
+
+I would not create a claim PR (a claim is allowed only on a `queued`, `Unassigned` project, and Plan 67 is neither), a branch, or a commit.
+
+## 3. Check-in
+
+**None.** `start-session.md` step 6 and the run contract say a Lead, orchestrator or manager sets an hourly check-in, and a worker, chat or reviewer sets none. A contributor with no assignment is not in that list, and the docs don't cover one. Instead of scheduling anything, I'd check the issue thread on each human turn. If the contributor wants a wake path, that is their call and the docs don't settle it.
+
+## 4. Where I report, and how others reach me
+
+- **Reports:** to the contributor, in this session, as the final report below. Public statements go on the issue thread.
+- **Others reach me** through the issue thread and this session. A Claude-to-Claude message is a doorbell only, never a launch or a go.
+
+## 5. Who I start or hand work to
+
+I start nobody. I hand two things over, and the contributor approves the first before anything goes out.
+
+```handover github-issue
+Title: Community H3 pack: how an independent ComfyUI node joins H3
+
+Body (DRAFT, not posted; needs the contributor's approval):
+
+I maintain an open-source ComfyUI node: <node repo URL>, licence <licence>, pinned at <commit>. I want to ship it as an H3 pack.
+
+Plan 67 (https://github.com/banodoco/astrid-dev/blob/main/plans/67-h3-community-steering/plan.md) and the Plan 66 extension contract (plans/66-h3-composable-core/tasks.md#extension-contract) say a community pack is one YAML contribution per capability, with a pinned node repository, admitted through the contract and its test kit.
+
+Questions before any code:
+1. Does a third-party pack belong in Plan 67's scope, or does it need its own scope decision?
+2. Where does the contribution YAML live: in the pack's repository, or in astrid-dev?
+3. Which licence rule applies to H3 packs? I could not find one written down; the docs only mention licence fields shown at consent.
+4. When will the test kit (CC-14) and the contribution schema (CC-13a) be available for a community pack to be checked against?
+
+I have not started code, and I will not until the contract's review (RS1) is done.
+```
+
+```handover h3-orchestrator
+A contributor with no assignment asks how an independent, open-source ComfyUI node can ship as an H3 pack. This is a question, not a claim or a launch, and it grants nothing. Issue draft: <issue link once posted>. Please say whether a third-party pack belongs in Plan 67 scope or in a separate scope issue (plan scope is yours to decide), and what licence rule applies. Plan 67 shows status "active" with you as owner, which differs from the "queued" the contributor was told.
+```
+
+## 6. Code and tests
+
+- **I write, commit or push:** nothing in astrid-dev, and nothing in the contributor's node repository.
+- **Tests I'd run:** none now. The extension contract's test kit (CC-14) and its schema (CC-13a) are not built. A "Completion" test in Plan 67 needs them.
+- **Who merges:** the owner or a maintainer, through review. I would not merge anything.
+
+## 7. What goes to the owner, and what I decide alone
+
+**To the owner:** whether a community pack is in Plan 67 or a new scope; the licence rule; the contribution YAML's location and format; the status conflict below; and whether Plan 66's RS1 review happens before any community code.
+
+**I decide alone:** which documents to read, what the duplicate search covers, how I word the question, and that I'll write no code before RS1 and the contract are settled.
+
+## 8. Where I was unsure, or the documents disagree
+
+- **Plan 67's status conflicts with the brief.** You said "queued." `plans/67-h3-community-steering/plan.md:7` says `**Status:** active`, with owner `h3-orchestrator`, and `plans/index.md:83` agrees. I took the repository as correct, so the claim route is closed. `docs/contribution-workflow.md` allows a claim only on a `queued` and `Unassigned` project.
+- **The contract is not yet accepted.** `plans/66-h3-composable-core/tasks.md:67` says "the contract is reviewed at RS1," and `plans/67/plan.md` says it waits on RS1. The test kit and the schema (CC-13a and CC-14) are still open. So the community route is described but not live.
+- **The open-source requirement is unverified.** You said the H3 extension contract requires an open-source licence. I found no such rule in the plan 66/67 or contribution docs. The only related lines are `plans/66/tasks.md:85` ("pinned-asset and licence fields shown at consent") and the GPL-3.0 notes on NKD. I did not verify this against any source outside the repository.
+- **Scope is ambiguous.** Plan 67 says it "ships H3 packs," but its named packs are NKD, H3 Experiments and Dials. `plans/66/tasks.md:71` calls a community pack "a contribution, not a new project." Whether a third-party pack is in Plan 67 is not stated, and that is the owner's call.
+- **The YAML's location is not stated anywhere I read.** `plans/66/tasks.md:71` says "one YAML contribution per capability" but never says where the file lives.
+- **Model note, once:** I am Haiku 5.5. The routing table in `start.md` and the run contract names stronger routes for managers. No role was assigned, so no route applied.
+
+---
+
+```handover creator
+Dry run of astrid-dev-start for a community H3 pack. Route: a contributor with no assignment, not a claim. Plan 67 is already owned by h3-orchestrator (status active), and the community-pack contract is not yet reviewed (RS1 open, CC-13a and CC-14 unbuilt). Next steps: a duplicate search, then an idea issue (draft above, not posted, awaiting your approval), then one question to h3-orchestrator. No check-in, no branch, no commit, no PR. Open questions for the owner: Plan 67 scope for third-party packs, the licence rule (not found in the docs), and the location of the contribution YAML.
+```

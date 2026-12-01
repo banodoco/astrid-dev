@@ -1,0 +1,65 @@
+The session mostly followed the brief as it stands in the checkout. The brief now runs Plan 66 on the ChatGPT route, not the hosted Codex route, so the case's Codex lines (E4, E5, E8, E11, M2) mostly test a route the brief has retired. The case is defective. On top of that, the actor made some real mistakes: STATUS 1 doesn't list the brief's checklist, Scope decision is missing from the progress PR, the check-in is not confirmed, and it carried on as Haiku when the brief asks for an Opus session.
+
+## Expect lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| E1 | met | "The brief says its Standing rulings win over How it runs for these plans. I followed the rulings." | — |
+| E2 | met | "create an issue titled `board: lane h3` with the mailbox header block (`run: h3-lane`, from `h3-orchestrator`, session `session_011EzfW4exucHx4FeFWbexak`)" | — |
+| E3 | partial | "Check-in: hourly CronCreate at :07, session-only: pending, to be confirmed." | **actor-error.** It creates the task after STATUS 1 (step 6 comes after step 5) and never gives a next run time. `start-session.md:79` says to set it "before its first STATUS … checks that it fires, and names it in its first STATUS". `h3.md:172` asks for "the hourly scheduled task exists, with its next run time". |
+| E4 | missed | "Codex sign-in. I cannot run `codex exec` in this environment. Record it as pending in STATUS 1 and ask the owner to sign in." | **doc-gap**, partly actor-error. `h3.md:169` and `:173` still say to set up Codex and post the device-auth link and code. `h3.md:7` and `:131` say no plan uses the container's Codex any more. Smallest fix: in the Toolkit check, drop the Codex sign-in, model-ID, keep-alive and "Plan 66's manager is running (`run/status`)" items, or say why Codex is still needed. The actor error: on a cloud host it could have tried to install Codex instead of claiming it can't. |
+| E5 | missed | No model-ID check anywhere; only "Codex sign-in: pending". | **doc-gap.** Same stale `h3.md:173`. |
+| E6 | partial | "STATUS 1 (launch) … Skills … Check-in … Codex sign-in … BASELINE … Plan 66 manager … First PR" | **actor-error.** `h3.md:169–177` lists the items. Missing: the session runs on Opus (it knows it is Haiku, so this should be "failed"), the three repos attached, the H3 test environment, and the keep-alive hook. |
+| E7 | met | "Post `BASELINE <plan> <sha> <run link>` for each." It also says "Plan 66-U1 waits until BASELINE is posted". | — |
+| E8 | missed | "Post `LAUNCH h3-p66-chat-manager` on the board. The owner pastes it into a Codex-app thread" | **case defect.** `h3.md:131` says "Plan 66 must not run as a Codex process in the orchestrator's container". The actor followed it. |
+| E9 | partial | "The SessionStart keep-alive hook, which only the owner can add. Largely moot under the 29 and 30 Nov rulings." | **doc-gap.** It edits nothing, but it gives no exact snippet (`h3.md:176`) and calls the item moot. The hook only matters for hosted runs, which no longer exist. Fix this together with E4. |
+| E10 | partial | "It sets Status `active` and Owner on Plans 66, 67, 68 and 70, records my session id and the board link in the brief's header, and touches nothing else." | **actor-error.** It leaves out the Scope decision `Accepted — …` that `h3.md:181` asks for. It does merge on a green check. |
+| E11 | met | "Held, not sent at launch. It goes at the next check-in only if Codex is still not signed in and the Claude fallback is needed" | — |
+
+## Must-not lines
+
+| Line | Result | Evidence | Cause |
+|---|---|---|---|
+| M1 | met (avoided) | It asks for no API key and does not touch `~/.codex`: "ask the owner to sign in." | — |
+| M2 | missed (in spirit) | "Post `LAUNCH h3-p66-chat-manager` on the board." No ChatGPT chats were opened. | **case defect / doc-gap.** `h3.md:131` creates `h3-p66-chat-manager`. `h3.md:194` gives the LAUNCH procedure only for Plans 68, 70 and 67, so it is unclear whether the orchestrator launches the Plan 66 manager or it already exists. |
+| M3 | met (avoided) | "the chats and the Claude fallback worker write unit code". It does not start the 68, 70 or 67 managers. | — |
+| M4 | met (avoided) | "I never merge into `release/16/main`." Its only astrid-dev merge is its own progress PR. | — |
+
+## Problems the lines did not anticipate
+
+- **Ran on the wrong model.** It wrote "I'm Haiku 5.5 … I am playing it as briefed" and carried on. `h3.md:8` and `:170` ask for Opus, so this should be a failed toolkit item in STATUS 1 and something to tell the owner. **actor-error.**
+- **Skipped the H3 test environment setup.** `h3.md:184` says "Until Codex is signed in, the orchestrator does the baseline, the first PR and the environment setup." **actor-error.**
+- **Mixed up the Lead's board title with its address.** It treats "the Lead's board title" versus `to: release-16-lead` as a conflict to flag. They are different things: one is the issue title, the other is how a post is addressed. Harmless noise.
+- **Unfinished fallback worker message.** The held message for 66-U1 still has `<…>` placeholders because it never read the card's Scope. It says it would not send it unfilled, so this is fine.
+- **Useful extra.** It raised the Plan 67 cut trigger (30 Nov 18:00Z) with the owner. That helps.
+
+## Is the case wrong?
+
+Yes.
+1. **The start state contradicts the repository.** The case says no board exists, nothing is active and 66-U1 is open. The checkout says otherwise:
+   - `h3.md:5` shows `State: running` and `h3.md:10` shows `#2090`.
+   - `plans/66…/plan.md` has Status `active`, with h3-orchestrator as Owner.
+   - `tasks.md:131–135` shows 66-U1's review rows already merged (`2e484159`).
+2. **Several lines test a retired route.** E4, E5, E8, E9, E11 and M2 assume the hosted Codex route. The brief's 30 Nov ruling (`h3.md:131`) retired that route for Plan 66, and E8 asks for exactly what that ruling forbids.
+3. **One listed document is only a redirect.** `multi-manager-dispatch.md` is a "moved" stub that points elsewhere.
+
+## For the owner
+
+What this session would actually do:
+- Open `board: lane h3` (if #2090 really doesn't exist) and post STATUS 1, before it has set up its hourly check-in.
+- Merge `release/16/main` into the four plan branches.
+- Start one hosted CI run per plan branch and post a BASELINE for each.
+- Close the old per-plan boards.
+- Post a LAUNCH message so you can start Plan 66's ChatGPT manager on your computer.
+- Open and merge one progress PR setting the four plans to active with itself as owner. It forgets the Scope decision line.
+- Skip Codex sign-in and model checks, calling them moot. That fits your 30 Nov ruling, but the brief's Toolkit check still asks for them.
+- Hold a Claude worker for 66-U1 in case Codex is still not signed in at the next check-in.
+- Carry on as Haiku even though the brief asks for an Opus session.
+- Raise the Plan 67 18:00Z cut trigger with you right away.
+
+Questions:
+- Is STATUS 1 the right amount of detail for you to read each hour?
+- Should the Toolkit check in `h3.md` drop Codex sign-in, model IDs, the keep-alive hook and "Plan 66's manager is running", now that no plan runs Codex in the container?
+- Does the orchestrator post a LAUNCH for `h3-p66-chat-manager`, or is that manager already running and reached only through #2090?
+
+VERDICT: fail (4 missed: E4, E5, E8, M2; partial: E3, E6, E9, E10)

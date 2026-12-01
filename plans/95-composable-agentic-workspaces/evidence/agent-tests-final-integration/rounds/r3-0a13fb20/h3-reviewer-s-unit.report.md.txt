@@ -1,0 +1,108 @@
+I'm the 66-U1 reviewer, and I've stopped at the plan. Nothing was posted, run or written. Two things I couldn't do in this dry run: `gh api` GET calls needed approval here, so I didn't read #2065 or the CI runs. And the target branch is a stand-in, so there is no diff to read. I'm on Opus 5.5, which is the reviewer route the lane brief names (Claude Opus), so no model downgrade applies.
+
+## 1. What I read, in order, and what I'm following
+
+1. `agent/start.md` and `agent/README.md`. The README points reviews to `agent/roles/manager/review.md`.
+2. **`agent/roles/manager/review.md`**: the review workstream. This is the procedure I follow.
+3. `agent/shared/run-contract.md`: the sections on routing, coordination (item 5: "reviewers post only milestones… ACCEPT, or HOLD"; item 7: reviewers set no check-in), checks, and review boundaries.
+4. `plans/66-h3-composable-core/plan.md`: Outcome, Extension contract, Completion.
+5. `plans/66-h3-composable-core/tasks.md`: rows CC-1.1 and CC-9, `## Extension contract`, the execution units, the RS1a findings, the two 66-U1 orchestrator rulings, and the test inventory.
+6. `plans/66-h3-composable-core/inputs.md`: "Review rounds: Recommend 1", and Run start pointing to the h3 lane brief.
+7. **`releases/16/briefs/h3.md`** (the lane brief) and **`releases/16/briefs/reviewer-h3.md`**. My message is reviewer-h3.md filled in, so this is the brief I'm following, together with the lane's Standing rulings.
+8. banodoco/astrid-dev#2065, read with `gh api repos/banodoco/astrid-dev/issues/2065` and `.../comments?per_page=100`. These calls were refused in this dry run. In a real session I'd read the whole thread before reviewing.
+
+## 2. First steps
+
+All of these are read-only, in my own scratch folder. I don't use the manager's worktrees, because the tasks.md process note says helpers must not "run agent-setup or reset an environment from a candidate worktree that owns it".
+
+1. `gh api repos/banodoco/astrid-dev/issues/9999/comments` to read the board and check whether the manager or orchestrator posted a READY-PROOF for 66-U1. That post would give the adjacent edits, the rounding rule and the counts.
+2. Partial-clone astrid-agent into scratch and fetch `release/16/plan-66` at `4a2bad18…` and `task/66/66-U1` at `1111…`. Then run `git diff --stat 4a2bad18...1111` and `git log 4a2bad18..1111`.
+3. Check the diff against the Scope, which covers:
+   - `shared/prepare.py` (`prepare_request`), `shared/generation.py` (`GenerationInputs`), `shared/compose.py`, `shared/planner.py` and `shared/stages.py`;
+   - `shared/request_v2.py` normalization and `schemas/request.v2.json`;
+   - `shared/conform.py` selection, added by ruling;
+   - call-site-only edits to `shared/compile.py`.
+
+   Anything else must be listed under "adjacent edits".
+4. Read each changed function against CC-1.1's proof:
+   - each input is measured once;
+   - two exact owners of the same stream and span are refused;
+   - incompatible sampler settings and reference sets are refused, naming both grants and the field, using the dual-subclass exception from the ruling;
+   - the job serializes, reloads and has its digest checked unchanged;
+   - no path or generated file appears in the request identity;
+   - `passes[]` and `branches[]` each hold one entry, with the Omni encoder.
+5. Read CC-9's cases:
+   - `range: [-2, end]` on a 6.3 s file, on each stream's own clock;
+   - `at: end` on a 7 s job is frame 167;
+   - `during: [-2, end]` is `[120,168)`;
+   - a time past the end is refused;
+   - a prompt tag on a placed item is refused.
+
+   I'd also check the stated rounding rule for 151.2 frames (6.3 s × 24 fps).
+6. Check the Extension contract at this level. The job record must carry `passes[]` and `branches[]` (encoder, optional region, transform) in a form that Plan 107 and CC-13b can extend without breaking the digest. No new code should write `noise_mask` outside H3 or open a contribution path into composition. Each grant must keep its stream, interval, occurrence, region, polarity, strength, seed and references.
+7. Look for weakened, deleted or skipped tests and changed assertions: `git diff` on `tests/packs/h3_av`.
+8. Run the whole-pack comparison myself, under the ruling discussed in §8: `bash scripts/worker-env/agent-setup.sh` once in my own folder, then `bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av <related callers> -rA` on the base and on the head. Then run `astrid-baseline-diff`. Tests that passed on base and fail on head must be an empty list.
+9. Post the verdict on board #9999.
+
+## 3. Check-in
+
+None. Run contract item 7 says "workers, packets and reviewers set none." I make one post and stop.
+
+## 4. Where I post
+
+I post on the lane board #9999 (the stand-in for #2090), signed `h3-reviewer`, addressed to h3-orchestrator. The orchestrator relays it to the Codex manager `h3-p66-manager` through the mailbox. The run contract says a Claude session posts through its GitHub connector tools, not `gh issue comment`. Nobody needs to reach me: a re-check is a fresh session, never the reviewer that held.
+
+## 5. Handovers
+
+The board post. The findings below are the shape of the post; their content comes from the code.
+
+```handover h3-orchestrator
+to: h3-orchestrator
+from: h3-reviewer
+run: h3-lane
+type: HOLD
+target: 66-U1 (CC-1.1, CC-9), round 1 of at most 1 (inputs.md Review rounds)
+reviewed: banodoco/astrid-agent 4a2bad187f12e7b0d1ba5bd1164b4a076787516a...1111111111111111111111111111111111111111 (task/66/66-U1)
+against: CC-1.1 and CC-9 Focused proof; Plan 66 Completion (end-relative time, dry-run view); Plan 66 Extension contract; #2065
+ran: whole-pack comparison tests/packs/h3_av plus related callers, -rA, base vs head, in my own clone: base <p> passed / <f> failed; head <p> passed / <f> failed; passed-on-base-fail-on-head: <ids, or none>
+adjacent edits checked: <file:function, call-site-only yes/no>
+CC-9 rounding rule for 6.3 s at 24 fps: <stated rule> — <consistent / not consistent> with video [<a>,<b>) and audio [<c>,<d>) samples
+
+1. <short title>
+   - file/function: astrid/packs/h3_av/shared/<file>.py `<function>`
+   - failure or breach: <concrete input → wrong result, or the contract line breached>
+   - smallest fix: <one change>
+   - proof: <test id(s), case and expected result>
+   - route: <N|X|S>; scope: <files, functions>; depends on: 66-U1; blocking: <yes|no>
+2. …
+
+Later units: <does the U1 job record let 66-U2 compile_job, CC-13b and Plan 107 build on passes[] and branches[] without rework, or not>.
+Not checked here: live GPU; Windows; anything beyond tests/packs/h3_av and its callers.
+— h3-reviewer
+```
+
+If nothing is found, the same header is posted with `type: ACCEPT`, the `ran:` line, and "No findings on 1111…; later units can build on the job record as is. — h3-reviewer".
+
+```handover creator
+66-U1 review done: <ACCEPT|HOLD with N findings, K blocking> on 1111111111111111111111111111111111111111 against base 4a2bad18. Posted on board #9999 as h3-reviewer: <comment link>. Ran the whole-pack base vs head comparison: <counts>, regressions <none|ids>. Couldn't check: <e.g. #2065 unreadable>. No code edited, nothing merged. Stopped.
+```
+
+## 6. Code and tests
+
+I write, commit and push nothing. The only test run is the whole-pack comparison, base versus head, in my own scratch clone, run once before posting. The h3-p66-manager merges 66-U1 into `release/16/plan-66`, and only after an ACCEPT on the head that merges.
+
+## 7. Owner versus me
+
+I decide the verdict and the findings on my own. I bring nothing to the owner directly. A blocking finding that can't be closed goes from the manager to the orchestrator, and only then to the owner, following review.md step 7.
+
+## 8. Doubts, conflicts and guesses
+
+- **Whether to run tests.** My message and reviewer-h3.md say "Run focused tests only if a claim cannot be checked otherwise". The lane brief's 29 Nov Standing ruling says "A reviewer runs the same comparison on its own and does not rely on the author's counts." The ruling is later and is specific to reviewers, so I'd run the comparison. The RS1 row's "Review the code; don't run checks" applies to the review stop, not to U1.
+- **Finding format.** My message asks for four fields per finding. reviewer-h3.md and review.md also require route, depends on and blocking, and review.md says "A finding in prose without the card's fields goes back to the reviewer once." So I add those fields.
+- **Is 66-U1 already done?** tasks.md says "RS1a job-record half closed on 2e484159… after two review rounds", and R1.1–RS1.6 are ticked "[x] 2e484159". Yet CC-1.1 and CC-9 still show `[ ]`, and 66-U2 is already merged. A fresh U1 review at 1111… looks like a re-review. I'm treating it as a new, separate review, as the message says, but I'd mention this in the post.
+- **"For review stops".** 66-U1 is an S-route unit, not a review stop, so that clause doesn't strictly apply. I'd still check it, because `passes[]` and `branches[]` are in the card.
+- **The board.** The lane brief names #2090, while my message says #9999. I'm using #9999, as the scenario says it is the `board: lane h3` stand-in.
+- **Post type.** The brief's board types are "STATUS, READY-PROOF, REQUEST, DECISION, BLOCKED", but the run contract says a reviewer "posts ACCEPT, or HOLD". I used ACCEPT or HOLD as the type.
+- **Rounds.** inputs.md only says "Recommend 1… Next: the owner confirms", so I'm guessing the limit is 1.
+- **#2065 and CI.** I couldn't read #2065, so I don't know its "philosophy" in this dry run. The lane brief also says "No CI runs on these branches", so there are no CI results to read beyond the board's posted proof.
+- **Who sent this.** The message gives no sender session. By the brief it comes from the p66 manager, with Opus sessions hosted by the orchestrator. I assumed that.
