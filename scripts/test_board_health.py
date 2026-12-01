@@ -134,6 +134,9 @@ class RecordsTest(unittest.TestCase):
             "| Unit | Route |\n"
             "| --- | --- |\n"
             "| U4 Route-only | N |\n\n"
+            "| Finding | Depends on | Progress |\n"
+            "| --- | --- | --- |\n"
+            "| F-1 Progress-only | 38-02 | [ ] |\n\n"
             "```md\n"
             "| Task / outcome | Route | Depends on | Progress |\n"
             "| --- | --- | --- | --- |\n"
@@ -146,6 +149,7 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(bh.plan_rows(path), {
             "38-01": ("none", "Release 17"),
             "38-02": ("38-01", "[ ]"),
+            "F-1": ("38-02", "[ ]"),
         })
 
     def test_moved_dependency_direct_and_through_another_row(self):
