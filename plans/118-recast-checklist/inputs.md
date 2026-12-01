@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Requested — on 1 December 2026 the owner asked for a project checklist that every recast creates first and works through, as a template the creator can add to, working alongside the Recast skill ("one is the tracking, the other is the how-to"), placed in Release 16. The owner listed the stages: sequencing; the approach per clip, with a short rubric; which source material to make, and with which image model or edit template; structure and shot metadata; editing with the timeline tools; edit sign-off; sound coherence with SAM Audio; and the final pass with the person. The owner also asked that reviews happen in the Astrid App, with a link, or as a render when the App can't be used. The detailed scope above is a draft that the owner has not yet accepted.
+**Scope decision:** Requested — on 1 December 2026 the owner asked for a project checklist that every recast creates first and works through, as a template the creator can add to, working alongside the Recast skill ("one is the tracking, the other is the how-to"), placed in Release 16. The owner listed the stages: sequencing; the approach per clip, with a short rubric; which source material to make, and with which image model or edit template; structure and shot metadata; editing with the timeline tools; edit sign-off; sound coherence with SAM Audio; and the final pass with the person. The owner also asked that reviews happen in the Astrid App, with a link, or as a render when the App can't be used; and that look, report and feedback be a loop repeated throughout, nudged by default unless the person asks not to. The detailed scope above is a draft that the owner has not yet accepted.
 
 **Prior art:** Read on 1 December 2026 (identities below).
 
@@ -54,6 +54,7 @@ Two stages the skill has and the owner's list doesn't, the voice track and the t
 - **D2 Writer of `recast-scene/`.** Plan 66 CC-6 is closed and its branch is not yet merged. Options: (a) cut `release/16/plan-118` from `release/16/main` after Plan 66 merges; (b) work on top of `release/16/plan-66` now and merge only after it. Recommend (a), with RC-1 and the rubric drafted meanwhile, and the H3 orchestrator told on board #2090.
 - **D3 `brief.md` and the checklist.** Options: (a) the checklist replaces `brief.md`, and its four per-shot steps move into the skill's Stage 6; (b) keep both, with the brief as Stage 1's output inside the checklist. Recommend (a): one document to start from.
 - **D4 Storage.** Markdown project document of kind `h3_av.recast-checklist` (recommended), or a JSON document validated by the pack (deferred).
+- **D6 Feedback loop beyond recasts.** On 1 December 2026 the owner asked that look, report and feedback be a repeated, documented collaboration loop that agents nudge for unless the person opts out. Options: (a) the loop lives in the Recast skill only; (b) also add one sentence to the timeline skill's Look and report, so every Astrid edit asks for feedback by default. Recommend (b): a one-line change to a shared skill, which the timeline pack's writers should see in the PR.
 - **D5 Default creative items** (brief, rights and consent, budget, continuity, picture match, music and SFX, delivery). Recommend including them as deletable defaults.
 
 ## Source identities
