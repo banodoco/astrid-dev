@@ -8,7 +8,7 @@
 
 **Status:** paused
 
-**Owner:** Unassigned
+**Owner:** Dependable lane orchestrator (`dependable-orchestrator`), [Lead assignment](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7320363735).
 
 **Estimate:** TBD — prepared R16 CPU queue completed (11/11); size deferred scope separately
 
