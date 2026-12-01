@@ -66,12 +66,17 @@ The Runtime comparison was done by Codex Luna on 29 November 2026: no failure oc
 
 Opened on the Release 16 Lead's decision on [#2314](https://github.com/banodoco/astrid-dev/issues/2314#issuecomment-7293130918), in this order, each naming its items and proof and stating that CI runs the full suite. The sweep's own proof is in [evidence/wide-comparison-2026-11-30.md](evidence/wide-comparison-2026-11-30.md).
 
-| Order | Repository | PR | Plan head |
-| --- | --- | --- | --- |
-| 1 | astrid-runtime | [#147](https://github.com/banodoco/astrid-runtime/pull/147) | `6edc705d` |
-| 2 | astrid-agent, with the Runtime lock bump to `6edc705d` | [#713](https://github.com/banodoco/astrid-agent/pull/713) | `b0c63798d` |
-| 3 | astrid-app | [#419](https://github.com/banodoco/astrid-app/pull/419) | `c760cd3f4` |
-| 4 | VibeComfy (F12) | [#225](https://github.com/banodoco/VibeComfy/pull/225) | `0d8faf28` |
+| Order | Repository | PR | Plan head when opened | Merged |
+| --- | --- | --- | --- | --- |
+| 1 | astrid-runtime | [#147](https://github.com/banodoco/astrid-runtime/pull/147) | `6edc705d` | `1c90c7436` |
+| 2 | astrid-agent, with the Runtime lock bump to `6edc705d` | [#713](https://github.com/banodoco/astrid-agent/pull/713) | `b0c63798d` (head at merge `b408d7067`) | `55636b017` (release/16/main) |
+| 3 | astrid-app | [#419](https://github.com/banodoco/astrid-app/pull/419) | `c760cd3f4` | `a8f175583` |
+| 4 | VibeComfy (F12) | [#225](https://github.com/banodoco/VibeComfy/pull/225) | `0d8faf28` | `aac61ea90` |
+
+All four merged on 1 December 2026 by the Release 16 Lead; the sweep merged none. Agent #713 passed the lead's by-id gate (0 new failing ids on 8 Linux shards; run 46597371683 against base run 46550915757). See [attempts/pr-gating.md](attempts/pr-gating.md) for what moved the head after it was opened.
+
+**Closed with #713:** #1413, #1503, #1504, #1234, #1254, #615, #639, #626, #1394, #1406, #1294. **Kept open, `release:17`:** #1408, #1412, #1433, #1396 (F9 reverted).
+**Moved to Release 17:** I4 (reverted from #713, `790757bd2`); the Darwin ids after the waves, the speed-two id and I4's test conflict in [#2456](https://github.com/banodoco/astrid-dev/issues/2456) under `claims left:`; the needs-env items #637, #785, #1397, #966, #1253, #1307, #621, #603 (already `release:17`).
 
 Gate (the lead's): a new red by id against the base blocks a PR, inherited red does not; an item that goes red on a new id is dropped to Release 17 and not repaired. Landing slot Tuesday 1 December 22:00Z. Not merged by the sweep: the Release 16 Lead merges.
 
@@ -82,7 +87,7 @@ Gate (the lead's): a new red by id against the base blocks a PR, inherited red d
 | I1 | friction #4 | Every video import reports `thumbnail_extraction_failed`. The sub-keys `<key>:thumbnail:upload` and `:ensure` break the Runtime's key grammar, which bans `:` | import | N | astrid-agent `astrid/core/execution/thumbnail_backfill.py` `_child_key`; `task/112/I1` | `pytest tests/core/test_timeline_thumbnail_backfill.py -k obey_runtime_key_grammar` | — | 1 | verified |
 | I2 | friction #8 | `timelines show` on a shotless film prints "11 cuts" and lists none; rows print only inside the per-shot loop | timeline show | N | astrid-agent `astrid/sdk/timeline_cuts.py` `render_cut_table`; `task/112/I2` | `pytest tests/sdk/test_timeline_cuts.py -k "no_shots or unsectioned"` | — | 1 | verified |
 | I3 | friction #24 | The `export` hint after a render (`media open run:…`) fails, because `media open` cannot resolve runs | render | N | astrid-agent `astrid/packs/timeline/cli.py` `_render_video_handle`; `task/112/I3` | `pytest tests/packs/timeline/test_visualize_export.py tests/v10/test_domain_cli_projects_timelines.py -k "hint or video_handle"` | — | 1 | verified |
-| I4 | friction #25 | Render progress shows a wild time-left estimate while warming up (for example "16/2500 · ETA 3m 7s") | progress | N | astrid-agent `astrid/core/cli/task_progress.py`; `task/112/I4` | `pytest tests/core/test_task_follow_progress.py -k warm` | — | 1 | verified |
+| I4 | friction #25 | Render progress shows a wild time-left estimate while warming up (for example "16/2500 · ETA 3m 7s") | progress | N | astrid-agent `astrid/core/cli/task_progress.py`; `task/112/I4` | `pytest tests/core/test_task_follow_progress.py -k warm` | — | 1 | moved to Release 17: reverted from #713 (`790757bd2`), [#2456](https://github.com/banodoco/astrid-dev/issues/2456) |
 | I5 | friction #17 | With no transcript, contact sheets flag every narration pause as SILENT and note "no words stored" on every tile | visualize | N | astrid-agent `actions/timeline_visualize/contact_sheet.py`, `filmstrip_cards.py`; `task/112/I5` | `pytest tests/packs/rendering/test_visualize_readable_pages.py -k transcript` | — | 1 | verified |
 | I6 | friction #11, #1503 | A missing Remotion install fails with no fix named, and `astrid status` says ready | renderer setup | N | astrid-agent `astrid/core/rendering/_remotion_package.py`, `remotion_runtime.py` `renderer_status`, `gateway/dispatch.py`; `task/112/I6` | `pytest tests/core/rendering/test_remotion_renderer_status.py` | — | 1 | verified |
 | I7 | friction #14, #760, #1320 | When the Remotion child dies, the user sees only "renderer lease channel closed". Its stderr is buffered but never read | renderer setup | X | astrid-agent `astrid/core/execution/remotion_host_session.py`; `task/112/I7` | `pytest tests/core/execution/test_remotion_host_session.py -k stderr_tail` | — | 1 | verified |
