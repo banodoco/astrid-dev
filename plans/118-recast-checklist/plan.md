@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned — the Release 16 Lead to assign; requested by the owner on 1 December 2026
 
-**Estimate:** About 1.5 engineering days of writing and checks (template 0.25, skill stages and rubric 0.75, source-material and sound stages 0.25, links and checks 0.25). The owner's proving run is separate and not counted.
+**Estimate:** About 2 engineering days: writing and checks 1.5 (template 0.25, skill stages and rubric 0.75, source-material and sound stages 0.25, links and checks 0.25), and the two end reviews with their fixes 0.5. The owner's proving run is separate and not counted.
 
 **Waiting on:** Plan 66 CC-6 (the rewritten Recast skill) reaching `release/16/main`; the H3 lane's agreement that this plan is the next writer of `h3_av/docs/recast-scene/` (D2).
 
@@ -75,8 +75,9 @@ Build on Plan 66 CC-6, not around it. CC-6 turned the Recast skill into short ju
 1. Plan 66 lands on `release/16/main` and the H3 lane agrees to this plan editing `recast-scene/` next (RC-0).
 2. RC-1 (template) and RC-3 (rubric) can be written in parallel; RC-2 (stage structure and Stage 0) joins them; RC-4 and RC-5 fill stages 4 and 7–9.
 3. RC-6 runs the pack's skill tests and a `--dry-run` readiness check of the SAM workflow.
-4. Land on `release/16/main` by Wednesday 2 December 2026, 22:00Z, ahead of the freeze. Anything not landed moves to Release 17 on the same branch.
-5. RC-7, the owner's proving run on a real scene, follows. Its findings become rows `RC-7.<n>`, fixed here or in Release 17.
+4. Two reviews on the combined head: **R1**, correctness by a fresh Codex session (at most 2 rounds); then **R2**, taste by a fresh Claude Opus session (1 round): right way of working, right way of communicating, no repetition, elegant structure.
+5. Land on `release/16/main` by Wednesday 2 December 2026, 22:00Z, ahead of the freeze. Anything not landed moves to Release 17 on the same branch.
+6. RC-7, the owner's proving run on a real scene, follows. Its findings become rows `RC-7.<n>`, fixed here or in Release 17.
 
 It is documentation-only and does not gate Release 16's qualification or freeze.
 

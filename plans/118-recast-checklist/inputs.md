@@ -40,11 +40,11 @@ Two stages the skill has and the owner's list doesn't, the voice track and the t
 - An astrid-dev or Otto task mechanism (Plan 117's transitions). Rejected: that serves the development process, not a creator's project.
 - Only restoring the old long skill. Rejected: it undoes Plan 66's recipe direction and still has no tracking.
 
-**Challenge:** No independent critique. The project is bounded documentation and the owner's proving run (RC-7) is the real test. The risk is overlap with the H3 lane's files (D2).
+**Challenge:** No separate planning critique: the two end reviews (R1, R2) and the owner's proving run (RC-7) cover it. The risk is overlap with the H3 lane's files (D2).
 
 **Proof and limits:** See [Completion](plan.md#completion). Pack tests and a workflow dry run prove links and admission, not creative quality or model behaviour. SAM Audio, the image-edit routes and voice-first by long recording stay unproven until RC-7.
 
-**Review rounds:** Pending — recommend none: the work is documentation-only, and the owner's proving run reviews it. Next: the owner confirms.
+**Review rounds:** Decided by the owner on 1 December 2026: two levels of review at the end, after RC-6 and before landing. **R1**, a correctness review by a fresh Codex session (route S), at most 2 rounds: are the commands, templates, codes, links and stage cross-references real and consistent. **R2**, a taste review by a fresh Claude Opus session (route T), 1 round, on the head that closed R1: does it do things the right way, communicate the right way, avoid repetition, and read as elegantly structured. The round limits are this plan's recommendation; the owner can raise them. The owner's proving run (RC-7) follows landing.
 
 **Run start:** Pending — no run is authorized. Next: the owner gives the go and the Lead names the accountable session.
 
