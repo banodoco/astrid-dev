@@ -16,7 +16,7 @@
 
 **Review rounds:** RS1 at most 1, R at most 1; agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026. RS1 protects WF-3 to WF-9: a wrong guard or idempotence rule in the engine would be redone in every transition and in a released Otto, and would write bad records to live boards. The total review budget is 2 rounds.
 
-**Run start:** Pending — No run is authorized. Next: the release 17 Lead assigns an owner, then the owner's go and the accountable session are recorded in this line.
+**Run start:** Lane [workspaces](../../releases/17/briefs/workspaces.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 
