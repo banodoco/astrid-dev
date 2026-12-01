@@ -134,7 +134,7 @@ The Codex Cloud environment workstreams select **how sessions run** and can acco
 
 ## Use Codex from Claude Cloud
 
-For the choice between hosted **Codex workers** and a **Codex manager**, including keep-alive, mailbox and recovery, follow the [Codex-in-Claude workstream](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). This anchor is retained for existing references.
+For the choice between hosted **Codex workers** and a **Codex manager**, including keep-alive, the run board and recovery, follow the [Codex-in-Claude workstream](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). This anchor is retained for existing references.
 
 ## Path 2: advise
 
