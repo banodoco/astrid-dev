@@ -1,0 +1,238 @@
+"""DD-4: exercise moved workspace roots and refuse structural path literals.
+
+The live copy contains the working bytes of tracked files, not a second
+fixture repository. Only the scratch declaration and live Markdown references
+are relocated; production Python, existing tests, and frozen history are not
+rewritten. The ordinary suite runs on the ordinary checkout in docs.yml.
+"""
+from __future__ import annotations
+
+import ast
+from collections import Counter
+import json
+import os
+from pathlib import Path, PurePosixPath
+import posixpath
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+FROZEN = (PurePosixPath("docs/ledger"), PurePosixPath("docs/handoffs"))
+
+# Narrow, counted exceptions for values that happen to spell a current path.
+# Declaration lookup keys (relative_path) and mapping keys are handled separately.
+# Each exception is tied to its function; an extra occurrence still fails.
+ALLOW = {
+    ("auto_merge.py", "eligibility_reason", "releases"): "declared path key iterated with relative_path",
+    ("auto_merge.py", "eligibility_reason", "vision"): "declared path key iterated with relative_path",
+    ("checks.py", "_workspace_roots", "releases"): "declared path key iterated with relative_path",
+    ("checks.py", "_workspace_roots", "vision"): "declared path key iterated with relative_path",
+    ("check_docs.py", "release_errors", "agent"): "product publication manifest field, not a folder",
+    ("check_gap_boundaries.py", "affected_gaps", "vision/gaps"): "historical Git tree path before relocation",
+}
+
+
+def declaration(root):
+    return tomllib.loads((root / "otto.toml").read_text(encoding="utf-8"))
+
+
+def path_literals(path, source, paths):
+    """Report AST string constants, including literal f-string prefixes."""
+    tree = ast.parse(source, filename=path)
+    parent = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    words = set(paths.values())
+    used = Counter()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+            continue
+        value = node.value
+        if not any(value == word or value.startswith(word + "/") for word in words):
+            continue
+        owner = parent.get(node)
+        # Dict entries and string subscripts are data keys, not path values.
+        if isinstance(owner, ast.Dict) and any(key is node for key in owner.keys):
+            continue
+        if isinstance(owner, ast.Subscript) and owner.slice is node:
+            continue
+        # The workspace API takes a declaration key, not the path's spelling.
+        if (isinstance(owner, ast.Call) and isinstance(owner.func, ast.Attribute)
+                and owner.func.attr == "relative_path" and owner.args
+                and owner.args[0] is node and value in paths):
+            continue
+        while owner is not None and not isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            owner = parent.get(owner)
+        key = (path, owner.name if owner else "<module>", value)
+        used[key] += 1
+        if key in ALLOW and used[key] == 1:
+            continue
+        yield f"{path}:{node.lineno}:{node.col_offset + 1}: {value!r} is a declared path; use workspace.py"
+
+
+class Relocation:
+    """Rename every declared component, preserving shared parents and aliases."""
+
+    def __init__(self, paths):
+        self.old = {key: PurePosixPath(value) for key, value in paths.items()}
+        prefixes = {PurePosixPath(*path.parts[:depth])
+                    for path in self.old.values()
+                    for depth in range(1, len(path.parts) + 1)}
+        self.prefixes = sorted(prefixes, key=lambda path: (-len(path.parts), path.as_posix()))
+        self.new = {key: self.move(path).as_posix() for key, path in self.old.items()}
+
+    def move(self, path):
+        for prefix in self.prefixes:
+            if path.is_relative_to(prefix):
+                renamed = PurePosixPath(*("dd4-" + part for part in prefix.parts))
+                return renamed / path.relative_to(prefix)
+        return path
+
+    def write_declaration(self, target, original):
+        section = None
+        lines = []
+        for line in original.splitlines(keepends=True):
+            heading = re.match(r"^\s*\[([^\[\]]+)\]\s*(?:#.*)?$", line.strip())
+            if heading:
+                section = heading[1]
+            elif line.lstrip().startswith("[["):
+                section = None
+            if section == "paths":
+                assignment = re.match(r"^(\s*([A-Za-z0-9_-]+)\s*=\s*).*$", line.rstrip("\n"))
+                if assignment and assignment[2] in self.new:
+                    line = assignment[1] + json.dumps(self.new[assignment[2]]) + "\n"
+            lines.append(line)
+        target.write_text("".join(lines), encoding="utf-8")
+
+    def rewrite_markdown(self, text, old, new):
+        # Rebase local links, including relative links within nested roots.
+        # External URLs and their historical revisions are never rewritten.
+        def link(match):
+            value = match[1]
+            address, title_sep, title = value.partition(' "')
+            angled = address.startswith("<") and address.endswith(">")
+            address = address[1:-1] if angled else address
+            if address.startswith(("#", "/", "//")) or re.match(r"^[A-Za-z][\w+.-]*:", address):
+                return match[0]
+            filename = re.split(r"[#?]", address, maxsplit=1)[0]
+            if not filename:
+                return match[0]
+            suffix = address[len(filename):]
+            target = PurePosixPath(posixpath.normpath((old.parent / filename).as_posix()))
+            moved = self.move(target)
+            relative = posixpath.relpath(moved.as_posix(), new.parent.as_posix())
+            if target == moved and old.parent == new.parent:
+                return match[0]
+            if posixpath.normpath(filename) == relative:
+                return match[0]
+            if filename.endswith("/") and not relative.endswith("/"):
+                relative += "/"
+            address = relative + suffix
+            if angled:
+                address = "<" + address + ">"
+            return "](" + address + title_sep + title + ")"
+
+        text = re.sub(r"\]\(([^)\n]+)\)", link, text)
+        # Agent-test cover/brief metadata is root-relative, unlike Markdown links.
+        if old.parent == PurePosixPath("agent-tests/cases") and text.startswith("---\n"):
+            end = text.find("\n---\n", 4)
+            if end != -1:
+                def ref(match):
+                    path, sep, fragment = match[2].partition("#")
+                    moved = self.move(PurePosixPath(path))
+                    return match[1] + moved.as_posix() + sep + fragment
+                front = re.sub(r"(?m)^((?:covers|brief):[ \t]+|  - )([^\s\n]+)$", ref, text[:end])
+                text = front + text[end:]
+        return text
+
+
+def tracked(root):
+    raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=root)
+    return [PurePosixPath(os.fsdecode(path)) for path in raw.split(b"\0") if path]
+
+
+class RenamedPathsTests(unittest.TestCase):
+    def test_scan_declared_path_literals(self):
+        paths = declaration(ROOT)["paths"]
+        failures = []
+        for script in sorted((ROOT / "scripts").glob("*.py")):
+            if script.name.startswith("test_") or script.name == "workspace.py":
+                continue
+            failures.extend(path_literals(script.name, script.read_text(encoding="utf-8"), paths))
+        self.assertEqual(failures, [], "\n".join(failures))
+        # Check the scan's discrimination without writing to the real checkout.
+        sample = next(iter(paths.values()))
+        self.assertEqual(list(path_literals("probe.py", f"data = {{{sample!r}: 1}}\n", paths)), [])
+        self.assertEqual(len(list(path_literals("probe.py", f"p = {sample!r}\n", paths))), 1)
+
+    def test_renamed_copy(self):
+        config = declaration(ROOT)
+        relocation = Relocation(config["paths"])
+        with tempfile.TemporaryDirectory(prefix="astrid-renamed-") as directory:
+            copy = Path(directory).resolve() / "repo"
+            copy.mkdir()
+            for old in tracked(ROOT):
+                new = relocation.move(old)
+                src, dst = ROOT / old, copy / new
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                self.assertFalse(dst.exists() or dst.is_symlink(), f"relocation collision: {old} -> {new}")
+                if src.is_symlink():
+                    dst.symlink_to(os.readlink(src))
+                else:
+                    shutil.copy2(src, dst)
+                    if (old.suffix == ".md"
+                            and not any(old.is_relative_to(prefix) for prefix in FROZEN)
+                            and not old.is_relative_to(PurePosixPath("scripts/fixtures"))):
+                        text = src.read_text(encoding="utf-8")
+                        dst.write_text(relocation.rewrite_markdown(text, old, new), encoding="utf-8")
+            relocation.write_declaration(copy / "otto.toml", (ROOT / "otto.toml").read_text(encoding="utf-8"))
+            self.assertEqual(declaration(copy), {**config, "paths": relocation.new})
+            for key, old in relocation.old.items():
+                target = copy / relocation.new[key]
+                self.assertNotEqual(old.as_posix(), relocation.new[key])
+                self.assertFalse((copy / old).exists() or (copy / old).is_symlink(), str(old))
+                if key != "skills_output":
+                    self.assertTrue(target.is_dir(), str(target))
+            for prefix in FROZEN:
+                for path in (ROOT / prefix).rglob("*"):
+                    if path.is_file() and (copy / path.relative_to(ROOT)).is_file():
+                        self.assertEqual(path.read_bytes(), (copy / path.relative_to(ROOT)).read_bytes())
+
+            env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+            # A fresh Git index is needed by shared block views and ledger checks.
+            # Do not carry credentials, config, hooks, generated output, or history
+            # from the real checkout into the scratch repository.
+            def run(*args):
+                result = subprocess.run(args, cwd=copy, env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(result.returncode, 0,
+                                 " ".join(args) + "\n" + result.stdout)
+            run("git", "init", "-q", "--template=")
+            sys.path.insert(0, str(ROOT / "scripts"))
+            try:
+                from workspace import repository_identity
+                identity = repository_identity(ROOT)
+            finally:
+                sys.path.pop(0)
+            if identity:
+                run("git", "remote", "add", "origin", "https://github.com/" + identity + ".git")
+            run("git", "add", "-f", "--", ".")
+            run("git", "-c", "user.name=Renamed paths test", "-c", "user.email=renamed@example.invalid",
+                "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+                "commit", "-qm", "Scratch relocated workspace")
+
+            dev = (sys.executable, "scripts/astrid_dev.py")
+            run(*dev, "sync")
+            run(*dev, "skills", "build")
+            run(*dev, "check")
+            self.assertTrue(any((copy / relocation.new["skills_output"]).glob("*/SKILL.md")),
+                            "skills build did not populate the relocated output")
+            # D6: Otto check joins this test after TP-10's frozen-history policy
+            # is released and pinned. Do not silently run a reduced Otto registry.
+
+
+if __name__ == "__main__":
+    unittest.main()
