@@ -16,7 +16,7 @@
 
 **Review rounds:** RS1 at most 1, R at most 1; agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026. RS1 protects WF-3 to WF-9: a wrong guard or idempotence rule in the engine would be redone in every transition and in a released Otto, and would write bad records to live boards. The total review budget is 2 rounds.
 
-**Run start:** Started 1 December 2026 on the owner's own words in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo): asked the orchestrator to "create like a session for this as well, a Terra High manager who's going to drive this to completion". Accountable agent: the workspaces lane orchestrator (session `session_011EzfW1Lc24EARJQsmbgNfo`, signing `workspaces-orchestrator`), under [the lane brief](../../releases/17/briefs/workspaces.md); manager `r17-p117-manager`, a Codex-app thread on the owner's computer on Terra at High effort, board [#2498](https://github.com/banodoco/astrid-dev/issues/2498). The Release 17 Lead is told, and keeps the release page and merges the plan's astrid-dev PR into `release/17/main`.
+**Run start:** Lane [workspaces](../../releases/17/briefs/workspaces.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 
