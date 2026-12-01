@@ -105,6 +105,71 @@ class IssuesTests(unittest.TestCase):
                     ri.refresh(first.replace(row, bad), 15,
                                api=lambda *args: self.fail("invalid ledger must not query"))
 
+    def test_ledger_reader_honors_each_selected_workspace_declaration(self):
+        from test_workspace import DECLARATION, PATHS
+        from workspace import get_workspace
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "fork/workspace"}):
+            parent = Path(tmp)
+            roots = {}
+            for name, kind in (("first", "experiment"), ("second", "research")):
+                root = parent / name
+                for path in PATHS.values():
+                    (root / path).mkdir(parents=True, exist_ok=True)
+                # Same repository identity and structural paths, different real
+                # declarations. Distinct ID policies also test the ledger's
+                # selected-root predicates without changing capture numbering.
+                declaration = DECLARATION + f'\n[issues.types]\n{kind} = "Local intake"\n'
+                if name == "first":
+                    declaration = declaration.replace(
+                        "pattern = '[1-9]\\d*'", "pattern = '2([0-9])'")
+                (root / "otto.toml").write_text(declaration, encoding="utf-8")
+                roots[kind] = root
+            for kind, root in roots.items():
+                other_kind = next(name for name in roots if name != kind)
+                self.assertIn(kind, get_workspace(root).config.issue_types)
+                self.assertNotIn(other_kind, get_workspace(root).config.issue_types)
+                self.assertNotIn(kind, get_workspace().config.issue_types)
+                for accepted in (kind, "bug", "—"):
+                    with self.subTest(root=root.name, accepted=accepted):
+                        rows = [{"number": 23, "type": accepted, "state": "open",
+                                 "via": ["plan:39", "release:15"]}]
+                        ledger = ri.render(rows, "2026-11-20", True, repository="fork/workspace")
+                        text = BRIEF + "\n## Issues\n\n" + ledger + "\n"
+                        block = records.release_issue_block(text, root=root)
+                        self.assertTrue(block["frozen"])
+                        self.assertEqual(block["rows"], rows)
+                        self.assertEqual(records.release_brief(text, root=root)["issues"], rows)
+                        self.assertEqual(ri.render(block["rows"], block["date"], block["frozen"],
+                                                   repository="fork/workspace"), ledger)
+                        row = next(line for line in ledger.splitlines() if line.startswith("| [#23]"))
+                        self.assertEqual(records.issue_row_pattern(root).fullmatch(row).groups(),
+                                         ("23", accepted, "open", "plan:39, release:15"))
+                        for refused in (other_kind, "meta", "not-a-declared-type"):
+                            bad = text.replace(f" | {accepted} | open |", f" | {refused} | open |")
+                            with self.assertRaisesRegex(ValueError, "invalid row"):
+                                records.release_issue_block(bad, root=root)
+                # A non-default type cannot leak to the executing workspace.
+                with self.assertRaisesRegex(ValueError, "invalid row"):
+                    records.release_issue_block(text.replace(" | — | open |", f" | {kind} | open |"))
+
+            # A selected root's restrictive issue-ID predicate is isolated
+            # from the ledger's surrounding regex and the other workspace.
+            row = "| [#33](https://github.com/fork/workspace/issues/33) | bug | open | release:15 |"
+            self.assertIsNone(records.issue_row_pattern(roots["experiment"]).fullmatch(row))
+            self.assertEqual(records.issue_row_pattern(roots["research"]).fullmatch(row).groups(),
+                             ("33", "bug", "open", "release:15"))
+
+            # A partial source tree deliberately has no declaration of its own.
+            partial = parent / "partial"
+            partial.mkdir()
+            rows = [{"number": 23, "type": "meta", "state": "open", "via": ["release:15"]}]
+            ledger = ri.render(rows, "2026-11-20", True, repository="fork/workspace")
+            text = BRIEF + "\n## Issues\n\n" + ledger + "\n"
+            self.assertEqual(records.release_issue_block(text, root=partial)["rows"], rows)
+            self.assertFalse((partial / "otto.toml").exists())
+
     def test_multiple_declared_type_labels_are_rejected_for_every_pair(self):
         types = template_types()
         self.assertGreater(len(types), 1)
