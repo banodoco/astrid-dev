@@ -28,7 +28,7 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 **Option:** <hosted or chatgpt>
 
-`hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec`, or a Codex manager it hosts when this brief says so. `chatgpt`: one Codex-app manager per plan runs [its ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md); this brief names only its values (the chat cap, who merges, any extra proof). Fallbacks are the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)'s, item 8.
+`hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec`, or a Codex manager it hosts when this brief says so. `chatgpt`: one Codex-app manager per plan, on Luna or Terra ([manager model](../../agent/shared/run-contract.md#cheapest-model-first)), runs [its ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md); this brief names only its values (the chat cap, who merges, any extra proof). Fallbacks are the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)'s, item 8.
 
 - **Start.** As the [start-session workstream](../../agent/shared/workstreams/start-session.md#procedure) says: open the lane board first, then post one STATUS. <Only this lane's own startup checks, each posted as one STATUS line: passed or failed.>
 - **Dispatch.** As [run a plan's ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md) says for `chatgpt`, or the [lane procedure](../../agent/roles/orchestrator/lane-orchestrator.md) for `hosted`, with routes and modes from the [run contract](../../agent/shared/run-contract.md#routing-and-bindings). <Only this lane's choices: the in-flight cap, and whether the first unit runs alone.>

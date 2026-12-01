@@ -43,6 +43,8 @@ Use Otto's [difficulty judgment and N-default rule](https://github.com/banodoco/
 - [Judgment stays put](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#cheapest-model-first).
 - [Drop back down](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#cheapest-model-first).
 
+**Manager model (owner, 1 Dec 2026).** A manager session always runs on Codex **Luna or Terra**, at **normal or extra-high** effort. Astra, Sol and ChatGPT Pro are review routes, never a manager's model: a manager on a top-tier model costs many times more for no gain, because its work is dispatch and judgment against a written plan. The authoring and review work itself runs in the ChatGPT chats the manager opens, or on the card's own route.
+
 Plans tag each task with its route, and execution uses that same tag. Normally **one accountable agent works on one project**. In a [lane](glossary.md), the **lane's orchestrator is the accountable agent for every plan run in it**, and each fresh ChatGPT chat delivers only its task as bounded delegated work ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)). It can execute a scoped task directly; use a manager and bounded subagents when parallelism or genuinely separate research helps, not as mandatory ceremony for a small project. If delegating, the coordinating agent retains judgment, resolves each task's configured route model, checks returned evidence, and records actual model IDs and efforts in `run.yaml`.
 
 ### Who answers for a run
