@@ -523,7 +523,7 @@ def _markdown_links(context):
     # Every Markdown file must be current. No grandfathered dead references.
     # Product evidence and old task cards must either have valid local links
     # or be removed/replaced by their authoritative project source.
-    mandatory += _markdown_paths(root, SKILLS_OUTPUT)
+    mandatory += _markdown_paths(root, root / SKILLS_OUTPUT)
     for path in sorted(set(mandatory)):
         errors.extend(local_links(root, path))
 
@@ -534,7 +534,7 @@ def _link_anchors(context):
     """Use Otto's anchor engine with Dev's configured target domain."""
     target_roots = "|".join(re.escape(path) for path in (AGENT, *TEMPLATE_ROOTS))
     anchor_targets = rf"(?:{target_roots})/.+\.md|docs/[^/]+\.md"
-    return _otto_link_anchors(context, anchor_targets, excluded=SKILLS_OUTPUT,
+    return _otto_link_anchors(context, anchor_targets, excluded=context.root / SKILLS_OUTPUT,
                               markdown_only=True)
 
 
