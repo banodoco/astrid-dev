@@ -137,6 +137,32 @@ def _active_plans_in_releases(context):
     return [*errors, *active_plan_errors(active, briefs)]
 
 
+def _review_limits(context):
+    """Every active plan's review rows state a round maximum, and its Review rounds line is agreed."""
+    root = context.root
+    errors = []
+    for plan in sorted((root / 'plans').glob('*/plan.md')):
+        head = re.split(r"(?m)^## ", plan.read_text(encoding='utf-8'), maxsplit=1)[0]
+        if not re.search(r"(?m)^\*\*Status:\*\*\s*active\s*$", head):
+            continue
+        name = f"plans/{plan.parent.name}"
+        tasks = plan.parent / 'tasks.md'
+        for line in tasks.read_text(encoding='utf-8').splitlines() if tasks.is_file() else []:
+            cell = line.split('|')[1].strip() if line.startswith('|') and line.count('|') > 2 else ''
+            row = re.match(r"(RS\d+[a-z]?|R)\s+(?!`)\S", cell)
+            if row and re.search(r"(?i)review", cell) and not re.search(r"(?i)\bat most (\d+|one|two|three|four|five)\b", line):
+                errors.append(f"{name}/tasks.md: review row {row.group(1)} states no maximum; write 'at most N rounds' in the row itself "
+                              "(see the plan workstream, Write the task list)")
+        inputs = plan.parent / 'inputs.md'
+        text = inputs.read_text(encoding='utf-8') if inputs.is_file() else ''
+        rounds = re.search(r"(?m)^\*\*Review rounds:\*\*(.*)$", text)
+        if rounds and (re.match(r"\s*Pending", rounds.group(1))
+                       or re.search(r"Next:\s*the (owner|Lead) confirms", rounds.group(1))):
+            errors.append(f"{name}/inputs.md: Review rounds is not agreed (Pending, or waiting on a confirmation); "
+                          "the owner, or the Lead under delegation, agrees the number before the plan runs")
+    return errors
+
+
 def _run_start_structure(context):
     """Validate only new or edited declarations; old prose stays valid until edited."""
     if not context.base:
@@ -705,6 +731,7 @@ REGISTRY: tuple[Check, ...] = (
     Check('release-documents', 'always', 'Validate release documents', _release_documents),
     Check('release-carry', 'always', 'Validate release move records and the generated Moved in and out sections', _release_carry),
     Check('active-plans-in-releases', 'always', 'Require every active plan in an unpublished release brief', _active_plans_in_releases),
+    Check('review-limits', 'always', "Require every active plan's review rows to state a maximum and its Review rounds line to be agreed", _review_limits),
     Check('lane-briefs', 'always', 'Validate lane briefs: shape, plans, releases, active lanes and Run start pointers', _lane_briefs),
     Check('strategy-consistency', 'always', 'Validate strategy structure and release kinds', _strategy_consistency),
     Check('catalog-paths', 'always', 'Validate catalog paths', _catalog_paths),

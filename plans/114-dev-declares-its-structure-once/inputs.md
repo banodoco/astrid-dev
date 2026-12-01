@@ -53,7 +53,7 @@ Rejected:
 
 **Proof and limits:** The plan's [Completion](plan.md#completion). The measure is the renamed-paths guard (DD-4) going green and staying green, and the agent-test baseline matching Round 8 after DD-8. Limits: code no check or test runs is not covered by the guard.
 
-**Review rounds:** Recommended: one review stop (RS1, at most one round) after the workspace module and the scripts moving onto it, because the guard, the rename and the adoption tasks build on that contract; and a final review (R, at most one round). Next: the owner confirms.
+**Review rounds:** Recommended: one review stop (RS1, at most one round) after the workspace module and the scripts moving onto it, because the guard, the rename and the adoption tasks build on that contract; and a final review (R, at most one round). Agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026 (#2030 7308831362).
 
 **Run start:** Lane [workspaces](../../releases/17/briefs/workspaces.md): the brief records the owner's go, authority and limits.
 

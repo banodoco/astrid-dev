@@ -42,6 +42,7 @@ One report, in the owning plan's or release's `evidence/` folder, with a verdict
 - **Experience and cost:** will creators and weaker agents understand the choices, the failures and the recovery?
 - **Correctness:** is a failure, concurrency, consent, compatibility or recovery case missing?
 - **Sequencing:** are the dependencies real, and is there a better order?
+- **Reviews, for a plan:** are they only at load-bearing stops (`RS`) and the end (`R`), each with a stated maximum? Is the total proportionate (0, 1, or 2–3, per the [run contract's guide](../run-contract.md#review-and-promotion-boundaries))? Is any review attached to a card merely because it is hard?
 
 **The verdict** uses the same words as a plan review. The reviewer returns **ACCEPT** when nothing blocks; non-blocking findings may still be listed. It returns **HOLD** when at least one finding blocks. It lists every finding it can find, not just the first. Each finding is numbered and gives:
 - what is wrong, with the file and line or the commit;
