@@ -42,7 +42,7 @@ Otto owns the engine and the generic effects. astrid-dev only declares, through 
 | `review verdict <plan> <row> ACCEPT\|HOLD <link>` | a started round; link given | verdict recorded; findings become `R<k>.<n>` rows; row closed on ACCEPT or at the limit once blocking rows are done |
 | `plan move <plan> --to <release>` | `release-carry` passes after the edit ([move-to-release](../../agent/shared/workstreams/move-to-release.md)) | marker and `continue` ref written; posts on the boards concerned |
 
-Design rules: every transition is idempotent and has `--dry-run`; it writes the text the workstreams already prescribe, from templates; it posts through `gh api` REST only; it never merges code or decides scope, because judgment stays with the roles; it is for shell-capable sessions (ChatGPT workers keep working from the documents). Not included: new process, states or board message types; a workflow language, conditions or loops; a service or GitHub App. After it lands the workstreams say "use the tool for these transitions" (WF-6) and agent tests cover them (WF-7).
+Design rules: every transition is idempotent and has `--dry-run`; it writes the text the workstreams already prescribe, from templates; it posts through `gh api` REST only; it never merges code or decides scope, because judgment stays with the roles; it is for shell-capable sessions (ChatGPT workers keep working from the documents). Not included: new process, states or board message types; a workflow language, conditions or loops; a service or GitHub App. After it lands the workstreams say "use the tool for these transitions" (WF-5) and agent tests cover them (WF-6).
 
 ## Existing work and decision
 
@@ -53,7 +53,7 @@ Extend Otto's pattern rather than add a tool: the registries, the adapter regist
 1. **Otto: the engine (WF-1) and the generic effects (WF-2).**
 2. **RS1** reviews the engine, the load-bearing part every transition uses.
 3. **An Otto release,** then **astrid-dev's declarations (WF-3) and the pin and wiring (WF-4)** (WF-3 can be written against the engine's branch and merged after the pin).
-4. **Workstream edits (WF-6), agent tests (WF-7)**, then the final review **R**.
+4. **Workstream edits (WF-5), agent tests (WF-6)**, then the final review **R**.
 
 [Tasks](tasks.md). Recording this plan authorizes no implementation.
 
