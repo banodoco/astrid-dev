@@ -11,9 +11,9 @@ from pathlib import Path
 import sys
 
 from contribution_api import request
-from workspace import get_workspace
+from workspace import WorkspaceSettings, get_workspace
 from records import (ISSUE_START, ISSUE_END, ISSUE_HEADER, ISSUE_RULE,
-                     release_brief, release_issue_block, source_repository)
+                     issue_ledger_settings, release_brief, release_issue_block, source_repository)
 
 
 def planning_repository(root: Path | None = None) -> str:
@@ -23,10 +23,12 @@ def planning_repository(root: Path | None = None) -> str:
     return identity
 
 
-def issue_key(issue: object) -> tuple[int, set[str]]:
+def issue_key(issue: object, *, settings: WorkspaceSettings | None = None) -> tuple[int, set[str]]:
     """Validate only the number and label names of an issue."""
+    if settings is None:
+        settings = issue_ledger_settings()
     if (not isinstance(issue, dict) or type(issue.get("number")) is not int
-            or not re.fullmatch(get_workspace().id_pattern("issue"), str(issue["number"]))):
+            or not re.fullmatch(settings.id_pattern("issue"), str(issue["number"]))):
         raise ValueError("malformed issue number")
     labels = issue.get("labels")
     if not isinstance(labels, list) or any(not isinstance(x, dict) or not isinstance(x.get("name"), str) for x in labels):
@@ -34,9 +36,11 @@ def issue_key(issue: object) -> tuple[int, set[str]]:
     return issue["number"], {x["name"] for x in labels}
 
 
-def issue_data(issue: object) -> tuple[int, str, str, set[str]]:
-    n, names = issue_key(issue)
-    types = names & get_workspace().config.issue_types.keys()
+def issue_data(issue: object, *, settings: WorkspaceSettings | None = None) -> tuple[int, str, str, set[str]]:
+    if settings is None:
+        settings = issue_ledger_settings()
+    n, names = issue_key(issue, settings=settings)
+    types = names & settings.config.issue_types.keys()
     if len(types) > 1:
         raise ValueError(f"issue #{n} has more than one type label ({', '.join(sorted(types))}); leave one")
     kind = next(iter(types), "—")
@@ -71,6 +75,7 @@ def refresh(text: str, number: int, *, freeze: bool = False, today: date | None 
     if block["frozen"]:
         raise ValueError("issue block is frozen")
     repository = planning_repository(root)
+    settings = issue_ledger_settings(root)
     api = api or request
     routes = {f"plan:{p['number']}" for p in brief["plans"]} | {f"release:{number}"}
     old = {row["number"]: row for row in block["rows"]}
@@ -86,13 +91,13 @@ def refresh(text: str, number: int, *, freeze: bool = False, today: date | None 
                 raise ValueError("malformed issue")
             if "pull_request" in item:
                 continue
-            n, labels = issue_key(item)
+            n, labels = issue_key(item, settings=settings)
             if n in seen:
                 raise ValueError("duplicate issue in API pages")
             seen.add(n)
             if n not in old and not (labels & routes):
                 continue  # irrelevant to this release: not validated further
-            n, kind, state, labels = issue_data(item)
+            n, kind, state, labels = issue_data(item, settings=settings)
             if state != "open":
                 raise ValueError("open issues endpoint returned a non-open issue")
             matching = sorted(labels & routes)
@@ -107,7 +112,7 @@ def refresh(text: str, number: int, *, freeze: bool = False, today: date | None 
         item = api("GET", f"/repos/{repository}/issues/{n}")
         if not isinstance(item, dict) or "pull_request" in item:
             raise ValueError(f"issue #{n} returned malformed data")
-        actual, kind, state, labels = issue_data(item)
+        actual, kind, state, labels = issue_data(item, settings=settings)
         if actual != n:
             raise ValueError(f"issue #{n} returned a different number")
         rows[n] = {**old[n], "state": state, "via": sorted(labels & routes) or old[n]["via"]}
