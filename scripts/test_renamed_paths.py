@@ -110,6 +110,53 @@ class Relocation:
             lines.append(line)
         target.write_text("".join(lines), encoding="utf-8")
 
+    def write_check_policy(self, target):
+        """Rebase literal TP-10 source selectors in the scratch declaration.
+
+        The preceding paths-only assertion remains independent. Policy paths
+        are authored references to those roots, not another discovery rule.
+        """
+        config = declaration(target.parent)
+        policy = config["check_policies"]["markdown-links"]
+        required = [self.move(PurePosixPath(path)).as_posix()
+                    for path in policy["required_files"]]
+        library = self.old["templates"].parent
+        anchor_roots = (self.old["agent"], library) + (
+            () if self.old["pack_templates"].is_relative_to(library)
+            else (self.old["pack_templates"],))
+
+        def pattern(roots):
+            alternatives = "|".join(re.escape(path.as_posix()) for path in roots)
+            return rf"(?:{alternatives})/.+\.md|docs/[^/]+\.md"
+
+        if config["link_anchors"]["target_pattern"] != pattern(anchor_roots):
+            raise ValueError("update the relocated anchor policy for the authored target domain")
+        anchors = pattern(tuple(self.move(path) for path in anchor_roots))
+        updates = {
+            ("check_policies.markdown-links", "required_files"): required,
+            ("link_anchors", "target_pattern"): anchors,
+        }
+        seen = set()
+        section = None
+        lines = []
+        for line in target.read_text(encoding="utf-8").splitlines(keepends=True):
+            heading = re.match(r"^\s*\[([^\[\]]+)\]\s*(?:#.*)?$", line.strip())
+            if heading:
+                section = heading[1]
+            elif line.lstrip().startswith("[["):
+                section = None
+            assignment = re.match(r"^(\s*([A-Za-z0-9_-]+)\s*=\s*).*$", line.rstrip("\n"))
+            if assignment and (key := (section, assignment[2])) in updates:
+                line = assignment[1] + json.dumps(updates[key]) + "\n"
+                seen.add(key)
+            lines.append(line)
+        if seen != set(updates):
+            raise ValueError(f"missing authored policy fields: {set(updates) - seen}")
+        target.write_text("".join(lines), encoding="utf-8")
+        config["check_policies"]["markdown-links"]["required_files"] = required
+        config["link_anchors"]["target_pattern"] = anchors
+        return config
+
     def rewrite_markdown(self, text, old, new):
         # Rebase local links, including relative links within nested roots.
         # External URLs and their historical revisions are never rewritten.
@@ -195,6 +242,13 @@ class RenamedPathsTests(unittest.TestCase):
                         dst.write_text(relocation.rewrite_markdown(text, old, new), encoding="utf-8")
             relocation.write_declaration(copy / "otto.toml", (ROOT / "otto.toml").read_text(encoding="utf-8"))
             self.assertEqual(declaration(copy), {**config, "paths": relocation.new})
+            relocated_policy = relocation.write_check_policy(copy / "otto.toml")
+            self.assertEqual(declaration(copy), relocated_policy)
+            self.assertEqual(relocated_policy["paths"], relocation.new)
+            self.assertEqual(relocated_policy["check_policies"]["markdown-links"]["exclude"],
+                             config["check_policies"]["markdown-links"]["exclude"])
+            self.assertEqual(relocated_policy["check_policies"]["link-anchors"]["exclude"],
+                             config["check_policies"]["link-anchors"]["exclude"])
             for key, old in relocation.old.items():
                 target = copy / relocation.new[key]
                 self.assertNotEqual(old.as_posix(), relocation.new[key])
@@ -233,6 +287,30 @@ class RenamedPathsTests(unittest.TestCase):
             run(*dev, "sync")
             run(*dev, "skills", "build")
             run(*dev, "check")
+            # Run the installed Otto CLI, not a local subset of its checks.
+            otto = (sys.executable, "-m", "otto.cli", "check")
+            run(*otto)
+
+            # A moved agent target must still be in the actual Otto heading
+            # domain. A green check alone could hide a stale target pattern.
+            probe = copy / "dd3-policy-probe.md"
+            agent_target = PurePosixPath(relocation.new["agent"]) / "start.md"
+            self.assertTrue((copy / agent_target).is_file())
+            probe.write_text(
+                f"[missing file](dd3-no-such-file.md)\n\n"
+                f"[missing heading]({agent_target}#dd3-no-such-heading)\n",
+                encoding="utf-8")
+            try:
+                result = subprocess.run(otto, cwd=copy, env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("ERROR markdown-links: dd3-policy-probe.md: missing link target dd3-no-such-file.md",
+                              result.stdout)
+                self.assertIn(f"ERROR link-anchors: dd3-policy-probe.md: link to {agent_target}#dd3-no-such-heading matches no heading",
+                              result.stdout)
+                self.assertNotIn("Traceback", result.stdout)
+            finally:
+                probe.unlink()
             # The full moved tree includes the actual reviewer gap. Verify
             # ordered primary/supporting refs in the public projection, not
             # merely that generated views and the graph can be constructed.
@@ -256,8 +334,6 @@ load_delivery(ROOT)
             for old in relocation.old.values():
                 self.assertFalse((copy / old).exists() or (copy / old).is_symlink(),
                                  f"command recreated the original root: {old}")
-            # D6: Otto check joins this test after TP-10's frozen-history policy
-            # is released and pinned. Do not silently run a reduced Otto registry.
 
 
 if __name__ == "__main__":
