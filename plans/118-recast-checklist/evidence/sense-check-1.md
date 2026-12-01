@@ -125,3 +125,15 @@ Reviewer model `GPT-6` (Codex). Two `gpt-6-luna` sub-agents assisted with reads 
 ### Second re-check dispositions
 
 Recorded by the host on 1 December 2026, both changed: 1, RC-0's STATUS names the handoff (the H3 lane's Plan 66, CC-6 closed, to Plan 118, by the owner's D2 ruling) and links D2. 11, `plan.md` limits checklist sign-off to project gates, signed in the feedback log, and records each Stage 6 take only in its shot plan.
+
+## Third re-check
+
+**ACCEPT**
+
+**1. Fixed — does not block.** RC-0 requires the host’s first STATUS to identify the `recast-scene/` handoff from the H3 lane’s Plan 66 (CC-6 closed) to Plan 118 and link the owner’s D2 ruling before RC-1 starts. (`tasks.md:15`)
+
+**11. Fixed — does not block.** `plan.md` limits checklist sign-off lines to project gates. Each line points to one feedback-log decision. Stage 6 approval for each take lives only in its shot plan. (`plan.md:23,47`)
+
+No new blocking problem in either item.
+
+Reviewer model `GPT-6` (Codex). Read-only review of the specified plan diff, `6f3d6c1a..8ffff419`.

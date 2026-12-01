@@ -40,7 +40,7 @@ Two stages the skill has and the owner's list doesn't, the voice track and the t
 - An astrid-dev or Otto task mechanism (Plan 117's transitions). Rejected: that serves the development process, not a creator's project.
 - Only restoring the old long skill. Rejected: it undoes Plan 66's recipe direction and still has no tracking.
 
-**Challenge:** Reviewed — sense check by Astra (Codex `plan_judgment` binding) with Luna helpers, read-only, on 1 December 2026 against plan SHA `536dd8b0` ([report](evidence/sense-check-1.md)): **HOLD**, 18 findings, 15 blocking, none changing the outcome; all applied (owner D8). A fresh Astra re-check of `af90bf42` returned HOLD on 7 partly fixed items and 2 new ones, all applied; a second fresh re-check is recorded in the report.
+**Challenge:** Reviewed — sense check by Astra (Codex `plan_judgment` binding) with Luna helpers, read-only, on 1 December 2026 against plan SHA `536dd8b0` ([report](evidence/sense-check-1.md)): **HOLD**, 18 findings, 15 blocking, none changing the outcome; all applied (owner D8). A fresh Astra re-check of `af90bf42` returned HOLD on 7 partly fixed items and 2 new ones, all applied; two further fresh re-checks followed; the third, on `8ffff419`, returned **ACCEPT**.
 
 **Proof and limits:** See [Completion](plan.md#completion). Pack tests and a workflow dry run prove links and admission, not creative quality or model behaviour. The image-edit routes and voice-first by long recording stay unproven until the owner's run (RC-9); live SAM Audio proof stays with Plan 56's WS-L.
 
