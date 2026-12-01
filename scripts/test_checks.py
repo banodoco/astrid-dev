@@ -101,6 +101,59 @@ class RegisteredRuleTests(unittest.TestCase):
             self.assertIn("ERROR workspace:", output)
             self.assertIn("must name a directory", output)
 
+    def test_otto_declared_link_policy_and_clean_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            golden._copy_tree(root)
+            guide = root / "docs/dd3-policy-guide.md"
+            guide.write_text("# Guide\n\n## Present\n", encoding="utf-8")
+            authored = root / "docs/dd3-policy-live.md"
+            authored.write_text("[file](absent.md)\n[heading](dd3-policy-guide.md#absent)\n",
+                                encoding="utf-8")
+            for folder in ("handoffs", "ledger"):
+                frozen = root / "docs" / folder / "dd3-policy-frozen.md"
+                frozen.parent.mkdir(parents=True, exist_ok=True)
+                frozen.write_text("[file](absent.md)\n[heading](../dd3-policy-guide.md#absent)\n",
+                                  encoding="utf-8")
+            # Exercise the actual generic registrations on the copy, with no
+            # Dev wrapper or substituted check registry. A required source
+            # disappears while its declared root remains present.
+            result = subprocess.run([sys.executable, "-c", """
+import json
+from pathlib import Path
+from otto.checks import Context, workspace_registry
+from otto.config import load_workspace
+root = Path.cwd()
+workspace = load_workspace(root, validate_registrations=False)
+entries = {entry.id: entry for entry in workspace_registry(workspace)}
+context = Context(root)
+skills_missing = entries["skill-packages-current"].run(context)
+workspace.paths["skills_output"].mkdir(parents=True)
+skills_empty = entries["skill-packages-current"].run(context)
+(root / "vision/README.md").unlink()
+print(json.dumps({
+    "links": entries["markdown-links"].run(context),
+    "anchors": entries["link-anchors"].run(context),
+    "skills_missing": skills_missing,
+    "skills_empty": skills_empty,
+    "triggers": {key: entries[key].trigger for key in ("generated-views", "pack-shape")},
+}))
+"""], cwd=root, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            actual = json.loads(result.stdout)
+            self.assertIn("vision/README.md: missing Markdown source", actual["links"])
+            self.assertIn("docs/dd3-policy-live.md: missing link target absent.md", actual["links"])
+            self.assertIn(
+                "docs/dd3-policy-live.md: link to docs/dd3-policy-guide.md#absent matches no heading in that file; "
+                "point the link at a heading that exists", actual["anchors"])
+            for key in ("links", "anchors"):
+                for folder in ("handoffs", "ledger"):
+                    self.assertFalse(any(line.startswith(f"docs/{folder}/dd3-policy-frozen.md:")
+                                         for line in actual[key]), actual[key])
+            self.assertEqual(actual["skills_missing"], [])
+            self.assertTrue(actual["skills_empty"], "existing empty skill output must not pass")
+            self.assertEqual(actual["triggers"], {"generated-views": "pr", "pack-shape": "pr"})
+
     def test_generated_views_is_a_pr_check(self):
         entry = next(entry for entry in checks.REGISTRY if entry.id == "generated-views")
         self.assertEqual(entry.trigger, "pr")
