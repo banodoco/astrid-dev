@@ -8,6 +8,25 @@ tag = "v0.2.0"
 name = "astrid-dev"
 skill_namespace = "astrid-dev-"
 
+# Otto supplies bug, idea and question; these are Dev's additional intake forms.
+[issues.types]
+observation = "Evidence from a run or actual use, before choosing a change."
+usertest = "A report from a user test or journey."
+meta = "Friction or improvement in the development process."
+
+# Otto supplies STATUS, REQUEST, DECISION, DONE and BLOCKED.
+[boards.types]
+ACK = "Acknowledge receipt of a request (legacy mailbox; current run rules use STATUS)."
+READY-PROOF = "Present an exact task candidate with proof and remaining claims."
+RESUME = "Direct an authorized session to continue a bounded task."
+MERGED = "Record a merged unit and its closure evidence."
+ACCEPT = "Record an independent review acceptance."
+HOLD = "Record an independent review hold and its findings."
+REVIEW = "Report or hand off a review."
+PROOF = "Record an exact proof run and its result."
+ADHERENCE = "Report adherence to the run contract."
+UNBLOCK = "Record how an impediment was removed."
+
 [paths]
 agent = "agent"
 skills_output = ".generated/skills"

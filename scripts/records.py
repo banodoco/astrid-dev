@@ -6,7 +6,7 @@ import re
 import subprocess  # compatibility binding for the existing records.subprocess patch target
 from pathlib import Path
 
-from workspace import CheckedPattern, get_workspace, repository_identity
+from workspace import CheckedPattern, WorkspaceSettings, get_workspace, repository_identity
 
 from otto.git import git_output, git_show
 from otto.markdown import (
@@ -118,23 +118,37 @@ ISSUE_HEADER = "| Issue | Type | State | Via |"
 ISSUE_RULE = "| --- | --- | --- | --- |"
 
 
+def issue_ledger_settings(root: Path | None = None) -> WorkspaceSettings:
+    """Honor a selected declaration; partial source trees use the executing one."""
+    if root is not None:
+        declaration = root / "otto.toml"
+        if declaration.exists() or declaration.is_symlink():
+            return get_workspace(root)
+    return get_workspace()
+
+
 def issue_row_pattern(root: Path | None = None) -> CheckedPattern:
     repository = source_repository(root)
     if repository is None:
         return CheckedPattern(r"(?!)")  # No invented authority for nonempty ledgers.
     via = r"(?:plan|release):[^,\s|]+"
+    settings = issue_ledger_settings(root)
+    # The em dash is a ledger's untyped sentinel, not an issue type.
+    types = "|".join(map(re.escape, (*settings.config.issue_types, "—")))
+    project_id = settings.id_pattern("project")
+    release_id = settings.id_pattern("release")
 
     def valid_routes(match: re.Match[str]) -> bool:
         for label in match[4].split(", "):
             kind, _, identity = label.partition(":")
-            if not re.fullmatch(PROJECT_ID if kind == "plan" else RELEASE_ID, identity):
+            if not re.fullmatch(project_id if kind == "plan" else release_id, identity):
                 return False
         return True
 
     return CheckedPattern(
         rf"^\| \[#(\d+)\]\(https://github\.com/{re.escape(repository)}/issues/\1\) "
-        r"\| (observation|bug|question|idea|—) \| (open|done|decided not to act|duplicate) "
-        rf"\| ({via}(?:, {via})*) \|$", {1: ISSUE_ID}, check=valid_routes
+        rf"\| ({types}) \| (open|done|decided not to act|duplicate) "
+        rf"\| ({via}(?:, {via})*) \|$", {1: settings.id_pattern("issue")}, check=valid_routes
     )
 
 
