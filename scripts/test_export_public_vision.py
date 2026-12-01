@@ -17,6 +17,41 @@ FIXTURE_FILES = Path(__file__).parent / "fixtures" / "vision"
 
 class PublicVisionProjectionTests(unittest.TestCase):
 
+    def test_equivalent_gap_id_regex_preserves_exported_id_and_title(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import shutil
+from export_public_vision import build
+from test_export_public_vision import FIXTURE_FILES, SHA
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    for source in FIXTURE_FILES.rglob("*.fixture"):
+        relative = source.relative_to(FIXTURE_FILES)
+        if relative.name.endswith(".md.fixture"):
+            relative = relative.with_name(relative.name[:-len(".fixture")])
+        destination = root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+    page = build(root, SHA)
+    assert page["gaps"]
+    by_id = {entry["id"]: entry["title"] for entry in page["gaps"]}
+    for file in (root / "vision/gaps").glob("*.md"):
+        heading = file.read_text(encoding="utf-8").splitlines()[0]
+        identity, title = heading.removeprefix("# ").split(" — ", 1)
+        assert by_id[identity] == title
+    file = next((root / "vision/gaps").glob("*.md"))
+    text = file.read_text(encoding="utf-8")
+    file.write_text(text.replace(text.splitlines()[0], "# ZZ-999 — Wrong identity", 1), encoding="utf-8")
+    try:
+        build(root, SHA)
+    except ValueError as exc:
+        assert "invalid gap heading/name" in str(exc), exc
+    else:
+        raise AssertionError("mismatched gap heading accepted")
+""")
+
     def test_fork_export_uses_selected_repository_identity(self):
         with patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "fork/workspace"}):
             page = build(self.fixture_root, SHA)

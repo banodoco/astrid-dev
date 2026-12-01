@@ -26,6 +26,21 @@ class EligibilityTests(unittest.TestCase):
                     "strategy.md", "README.md", "docs/nested/README.md"], file_entries=[
                         {"filename": "releases/13.md", "patch": "@@ -1 +1 @@\n-Approach: old\n+Approach: new"}]))
 
+    def test_anchored_captured_ids_do_not_bypass_release_owner_guard(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from auto_merge import eligibility_reason
+path = "releases/0.md"
+def reason(patch=None):
+    files = [] if patch is None else [{"filename": path, "patch": patch}]
+    return eligibility_reason(False, "MEMBER", [], "", [path], file_entries=files)
+assert reason() == "release brief patch unavailable"
+assert reason("+**State:** Final") == "release brief changes **State:**"
+assert reason("+- [Plan 40](../plans/40-alpha/plan.md)") == "release brief changes ## Included plans"
+assert reason("+- [Plan 1](../plans/1-alpha/plan.md)") == "release brief changes ## Included plans"
+assert reason("+Approach: New wording") is None
+""")
+
     def test_planning_roots_and_release_id_come_from_workspace(self):
         roots = {kind: Path("renamed") / kind
                  for kind in ("projects", "releases", "vision", "gaps")}

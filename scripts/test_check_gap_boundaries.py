@@ -52,6 +52,26 @@ Evidence: https://github.com/banodoco/astrid-dev/blob/main/plans/25-cloud-assist
 
 class GapBoundaryGateTests(unittest.TestCase):
 
+    def test_equivalent_declared_ids_preserve_boundary_receipt_fields(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from check_gap_boundaries import assess_boundary, GAP_PATH, ALTERNATIVE
+from test_check_gap_boundaries import RECEIPT
+primary = "principle:local-first-cloud-capable/everything-local-or-cloud-by-choice"
+supporting = "principle:in-the-creators-control/explicit-permissions-and-privacy"
+body = RECEIPT.replace("principle:local-first-cloud-capable —", primary + " —").replace(
+    "principle:in-the-creators-control —", supporting + " —")
+assert GAP_PATH.fullmatch("vision/gaps/F-005-demo.md").group(1) == "F-005"
+assert not GAP_PATH.fullmatch("vision/gaps/F-05-demo.md")
+assert ALTERNATIVE.search("Compare F-003.")
+assert ALTERNATIVE.search("Compare Plan 25.")
+assert not ALTERNATIVE.search("Compare Plan 2 or F-03.")
+expected = ([primary, supporting], primary)
+assert assess_boundary("F-005", body, expected) == []
+assert assess_boundary("F-006", body, expected)
+assert assess_boundary("F-005", body.replace(supporting, "invalid/ref"), expected)
+""")
+
     def test_historical_gap_path_preserves_basename_contract_and_prefixes(self):
         from check_gap_boundaries import GAP_PATH
         from project_delivery import GAP_FILE

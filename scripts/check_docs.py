@@ -18,7 +18,7 @@ from records import (PLACEHOLDERS_ACTIVE_OWNER, release_brief, release_branch_er
 from otto.markdown import (heading_present, is_placeholder, key_value_lines, read_text,
                            section_by_heading as record_section)
 from vision_subject import parse_subject
-from workspace import get_workspace
+from workspace import CheckedPattern, get_workspace
 from records import (PROJECTS, RELEASES, GAPS, PROJECT_ID, PROJECT_COMPONENT, RELEASE_ID,
                      TEMPLATE_LIBRARY)
 
@@ -63,7 +63,9 @@ def obsolete_template_paths(root: Path) -> list[str]:
     return issues
 
 _ROUTE_PROJECTS = re.escape(posixpath.relpath(PROJECTS, GAPS))
-ROUTE_PLAN = re.compile(rf"\[Plan ({PROJECT_ID})\]\({_ROUTE_PROJECTS}/({PROJECT_COMPONENT})/plan\.md\)")
+ROUTE_PLAN = CheckedPattern(
+    rf"\[Plan ([^\]\s]+)\]\({_ROUTE_PROJECTS}/([^/)\s]+)/plan\.md\)",
+    {1: PROJECT_ID, 2: PROJECT_COMPONENT})
 def gap_section(text: str, title: str) -> str | None:
     return record_section(text, title, missing='none', boundary=r'^## ', strip=True)
 

@@ -6,7 +6,7 @@ import re
 import subprocess  # compatibility binding for the existing records.subprocess patch target
 from pathlib import Path
 
-from workspace import get_workspace, repository_identity
+from workspace import CheckedPattern, get_workspace, repository_identity
 
 from otto.git import git_output, git_show
 from otto.markdown import (
@@ -102,12 +102,13 @@ def project_fields(plan_text: str) -> dict[str, str]:
 
 
 _RELEASE_PROJECT_LINK = re.escape(posixpath.relpath(PROJECTS, RELEASES))
-RELEASE_PLAN_LINK = re.compile(
-    rf'\[Plan ({PROJECT_ID})\]\({_RELEASE_PROJECT_LINK}/({PROJECT_COMPONENT})/plan\.md\)')
-RELEASE_PLAN_LINE = re.compile(
-    rf'^- \[Plan ({PROJECT_ID})\]\({_RELEASE_PROJECT_LINK}/({PROJECT_COMPONENT})/plan\.md\) [—-] (\S.*)$'
-)
-RELEASE_TITLE = re.compile(rf'^# Release ({RELEASE_ID}) — (\S.+)$', re.M)
+# Parse the link/heading syntax first; each field is a complete ID or component.
+_RELEASE_LINK_SYNTAX = rf'\[Plan ([^\]\s]+)\]\({_RELEASE_PROJECT_LINK}/([^/)\s]+)/plan\.md\)'
+_RELEASE_LINK_IDS = {1: PROJECT_ID, 2: PROJECT_COMPONENT}
+RELEASE_PLAN_LINK = CheckedPattern(_RELEASE_LINK_SYNTAX, _RELEASE_LINK_IDS)
+RELEASE_PLAN_LINE = CheckedPattern(
+    rf'^- {_RELEASE_LINK_SYNTAX} [—-] (\S.*)$', _RELEASE_LINK_IDS)
+RELEASE_TITLE = CheckedPattern(r'^# Release (\S+) — (\S.+)$', {1: RELEASE_ID}, re.M)
 RELEASE_BRIEF_SECTIONS = ("Highlight", "Intent", "Included plans", "Publication")
 
 
@@ -117,15 +118,23 @@ ISSUE_HEADER = "| Issue | Type | State | Via |"
 ISSUE_RULE = "| --- | --- | --- | --- |"
 
 
-def issue_row_pattern(root: Path | None = None) -> re.Pattern:
+def issue_row_pattern(root: Path | None = None) -> CheckedPattern:
     repository = source_repository(root)
     if repository is None:
-        return re.compile(r"(?!)")  # No invented authority for nonempty ledgers.
-    via = rf"(?:plan:(?:{PROJECT_ID})|release:(?:{RELEASE_ID}))"
-    return re.compile(
-        rf"^\| \[#({ISSUE_ID})\]\(https://github\.com/{re.escape(repository)}/issues/\1\) "
+        return CheckedPattern(r"(?!)")  # No invented authority for nonempty ledgers.
+    via = r"(?:plan|release):[^,\s|]+"
+
+    def valid_routes(match: re.Match[str]) -> bool:
+        for label in match[4].split(", "):
+            kind, _, identity = label.partition(":")
+            if not re.fullmatch(PROJECT_ID if kind == "plan" else RELEASE_ID, identity):
+                return False
+        return True
+
+    return CheckedPattern(
+        rf"^\| \[#(\d+)\]\(https://github\.com/{re.escape(repository)}/issues/\1\) "
         r"\| (observation|bug|question|idea|—) \| (open|done|decided not to act|duplicate) "
-        rf"\| ({via}(?:, {via})*) \|$"
+        rf"\| ({via}(?:, {via})*) \|$", {1: ISSUE_ID}, check=valid_routes
     )
 
 
@@ -221,8 +230,8 @@ def release_branch_errors(text: str, number: str, plan_numbers) -> list[str]:
         if role == "fix":
             errors.append(f"{label}: a fix branch names its issue; Role must be fix #<issue>")
             continue
-        if kind not in BRANCH_STATES or (kind == "plan" and not re.fullmatch(rf"plan (?:{PROJECT_ID})", role)) \
-                or (kind == "fix" and not re.fullmatch(rf"fix #(?:{ISSUE_ID})", role)):
+        if kind not in BRANCH_STATES or (kind == "plan" and not re.fullmatch(PROJECT_ID, role.removeprefix("plan "))) \
+                or (kind == "fix" and (not role.startswith("fix #") or not re.fullmatch(ISSUE_ID, role.removeprefix("fix #")))):
             errors.append(f"{label}: Role must be release, plan <PP> or fix #<issue>")
             continue
         repeated = kind == "release" and repo in release_repos
@@ -273,7 +282,9 @@ def release_fix_issue_errors(text: str, number: str, *, root: Path | None = None
     errors = []
     for line in (section(text, "Branches") or "").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        match = re.fullmatch(rf"fix #({ISSUE_ID})", cells[2]) if line.strip().startswith("|") and len(cells) == 5 else None
+        match = re.fullmatch(r"fix #(\d+)", cells[2]) if line.strip().startswith("|") and len(cells) == 5 else None
+        if match and not re.fullmatch(ISSUE_ID, match[1]):
+            match = None
         if match and int(match.group(1)) not in listed:
             errors.append(f"Branches row {cells[0]} {cells[1]}: issue #{match.group(1)} is not in the Issues block; "
                           f"it must carry release:{number} or the label of an included plan, then refresh the block")
@@ -356,10 +367,15 @@ LANE_SECTIONS = ("Outcome", "Plans and order", "Queue", "How it runs", "Roles", 
 LANE_PLAN_COLUMNS = ["Plan", "Release", "Starts when", "Branches"]
 LANE_LABELS = ("Start.", "Dispatch.", "Proof.", "Reviews.", "Merges.", "Check-ins.")
 LANE_PLACEHOLDER = re.compile(r"<(?!https?://)[^<>\n]+>")
-LANE_RELEASES = re.compile(rf"(?:{RELEASE_ID})(?:, (?:continuing in )?(?:{RELEASE_ID}))*")
-LANE_PLAN_FILE = re.compile(rf"{re.escape(PROJECTS)}/{PROJECT_COMPONENT}/plan\.md")
-LANE_TASKS_LINK = re.compile(rf"\]\([^)\s]*{re.escape(PROJECTS)}/{PROJECT_COMPONENT}/tasks\.md\)")
-LANE_BRIEF_PATH = re.compile(rf"{re.escape(RELEASES)}/(?:{RELEASE_ID})/briefs/[a-z0-9-]+\.md")
+LANE_RELEASES = CheckedPattern(
+    r"[^\s,]+(?:, (?:continuing in )?[^\s,]+)*",
+    check=lambda match: all(re.fullmatch(RELEASE_ID, number)
+                            for number in re.split(r", (?:continuing in )?", match[0])))
+LANE_PLAN_FILE = CheckedPattern(rf"{re.escape(PROJECTS)}/([^/)\s]+)/plan\.md", {1: PROJECT_COMPONENT})
+LANE_TASKS_LINK = CheckedPattern(
+    rf"\]\([^)\s]*{re.escape(PROJECTS)}/([^/)\s]+)/tasks\.md\)", {1: PROJECT_COMPONENT})
+LANE_BRIEF_PATH = CheckedPattern(
+    rf"{re.escape(RELEASES)}/([^/\s]+)/briefs/[a-z0-9-]+\.md", {1: RELEASE_ID})
 MARKDOWN_TARGET = re.compile(r"\]\(([^)\s]+)\)")
 
 
@@ -409,8 +425,9 @@ def lane_brief(text: str, path: str) -> dict:
     releases: list[int] = []
     releases_value = fields["Releases"] or ""
     if releases_value and not LANE_PLACEHOLDER.search(releases_value):
+        numbers = re.split(r", (?:continuing in )?", releases_value)
         if LANE_RELEASES.fullmatch(releases_value):
-            releases = [int(number) for number in re.findall(rf"(?:{RELEASE_ID})", releases_value)]
+            releases = [int(number) for number in numbers]
         else:
             errors.append(f"header **Releases:** must hold release numbers only, like 16 or 16, continuing in 17; it holds {releases_value!r}")
 
@@ -490,7 +507,8 @@ RUN_START_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
 
 
 def _go_has_refusal(value: str, path: str) -> bool:
-    selected = re.search(rf"(?:^|/){re.escape(PROJECTS)}/({PROJECT_ID})-", path, re.I)
+    selected = CheckedPattern(rf"(?:^|/){re.escape(PROJECTS)}/(\d+)-",
+                              {1: PROJECT_ID}, re.I).search(path)
     selected_number = int(selected.group(1)) if selected else None
 
     def ignore_unrelated_plan_clause(match):

@@ -43,6 +43,20 @@ def proposal_files():
 
 
 class ReviewIntakeTests(unittest.TestCase):
+    def test_equivalent_project_id_preserves_completion_routing_and_refusals(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from review_intake import classify
+from test_review_intake import REPO, PLAN, submission, modified_plan
+pr = submission("completion")
+pr["body"] += "## Completion assessment — Plan 25\n"
+assert classify(pr, REPO, PLAN, modified_plan()) == "completion"
+assert classify({**pr, "body": pr["body"].replace("Plan 25", "Plan 26")},
+                REPO, PLAN, modified_plan()) is None
+assert classify({**pr, "base": {"ref": "main", "repo": {"full_name": "other/repo"}}},
+                REPO, PLAN, modified_plan()) is None
+""")
+
     def test_existing_project_owner_can_request_review(self):
         self.assertEqual(classify(BASE, REPO, PLAN, []), "implementation")
 

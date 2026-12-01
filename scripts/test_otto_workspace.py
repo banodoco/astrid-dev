@@ -11,6 +11,36 @@ from otto.config import load_workspace
 
 
 class OttoWorkspaceTests(unittest.TestCase):
+    def test_equivalent_declared_ids_preserve_delivery_source_rows(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from otto_dev import _collect_delivery, GAP_FILE
+from relationships import RecordRef
+from release_issues import render
+assert GAP_FILE.fullmatch("CA-001-alpha.md").group(1) == "CA-001"
+assert not GAP_FILE.fullmatch("CA-0001-alpha.md")
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    project = root / "plans/40-alpha/plan.md"
+    project.parent.mkdir(parents=True)
+    project.write_text("# Alpha\n**Project:** Alpha\n**Goal:** A result\n**Status:** queued\n"
+                       "**Owner:** Unassigned\n**Estimate:** TBD\n**Waiting on:** —\n"
+                       "**Vision role:** Foundational enabler\n", encoding="utf-8")
+    release = root / "releases/0.md"
+    release.parent.mkdir()
+    ledger = render([{"number": 23, "type": "bug", "state": "open",
+                      "via": ["plan:40", "release:0"]}], "2026-11-20", True, repository="fork/workspace")
+    release.write_text("# Release 0 — Example title\n**Release:** 0\n**State:** Draft\n"
+                       "## Included plans\n\n- [Plan 40](../plans/40-alpha/plan.md) — A result.\n"
+                       "## Issues\n\n" + ledger + "\n", encoding="utf-8")
+    records, links, _ = _collect_delivery(root)
+    assert any(r.ref == RecordRef("release", "0") and r.title == "Example title" for r in records)
+    assert any(e.source == RecordRef("release", "0") and e.target == RecordRef("project", "40") for e in links)
+    assert any(e.source == RecordRef("issue", "23") and e.target == RecordRef("release", "0") for e in links)
+""")
+
     def test_repository_workspace_loads(self):
         root = Path(__file__).resolve().parent.parent
         workspace = load_workspace(root)

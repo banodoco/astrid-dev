@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
-from typing import Mapping
+from typing import Callable, Mapping
 from urllib.parse import urlsplit
 
 from otto.config import DeclarationSourceMap, WorkspaceConfig, _read_validator
@@ -71,6 +71,46 @@ class WorkspaceSettings:
     def skill_config(self) -> SkillConfig:
         assert self.config.skills is not None  # Resolved by Otto's declaration loader.
         return self.config.skills
+
+
+class CheckedPattern:
+    """Match Dev record syntax, then validate isolated ID fields.
+
+    Declaration regexes are whole-token predicates, not regex fragments.
+    Keep real Match objects (including spans and capture numbering) for the
+    existing readers; declaration captures and anchors never enter the
+    surrounding expression. Optional groups belong to alternate syntax.
+    """
+
+    def __init__(self, syntax: str, fields: Mapping[int | str, str] | None = None,
+                 flags: int = 0, *, check: Callable[[re.Match[str]], bool] | None = None):
+        self._syntax = re.compile(syntax, flags)
+        self._fields = {group: re.compile(pattern, flags)
+                        for group, pattern in (fields or {}).items()}
+        self._check = check
+
+    def _valid(self, match: re.Match[str]) -> bool:
+        return (all(match[group] is None or pattern.fullmatch(match[group])
+                    for group, pattern in self._fields.items())
+                and (self._check is None or self._check(match)))
+
+    def fullmatch(self, text: str) -> re.Match[str] | None:
+        match = self._syntax.fullmatch(text)
+        return match if match and self._valid(match) else None
+
+    def finditer(self, text: str):
+        return (match for match in self._syntax.finditer(text) if self._valid(match))
+
+    def search(self, text: str) -> re.Match[str] | None:
+        return next(self.finditer(text), None)
+
+    def findall(self, text: str) -> list:
+        # Match re.Pattern.findall's result shape, without exposing captures
+        # inside the separately compiled declaration regex.
+        groups = self._syntax.groups
+        return [match.group(0) if groups == 0 else
+                (match.group(1) or "") if groups == 1 else match.groups("")
+                for match in self.finditer(text)]
 
 
 @cache

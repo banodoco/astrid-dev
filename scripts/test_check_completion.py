@@ -37,6 +37,17 @@ class CompletionGateTests(unittest.TestCase):
         target.mkdir(parents=True)
         (target / "plan.md").write_text(PLAN, encoding="utf-8")
 
+    def test_equivalent_declared_ids_preserve_completion_and_gap_disposition(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from check_completion import assess_completion
+from test_check_completion import PLAN, RECEIPT
+path = "20-demo/plan.md"
+assert assess_completion(path, PLAN, RECEIPT) == []
+assert assess_completion(path, PLAN, RECEIPT.replace("Plan 20", "Plan 21"))
+assert assess_completion(path, PLAN, RECEIPT.replace("Gap F-003:", "Gap F-03:"))
+""")
+
     def test_only_new_done_transition_requires_receipt(self):
         self.assertEqual(transitions_to_done(catalog("active"), catalog("done")),
                          ["20-zero-to-first-image/plan.md"])

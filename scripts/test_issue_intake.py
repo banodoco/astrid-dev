@@ -177,6 +177,28 @@ class AboutTests(unittest.TestCase):
                 self.assertEqual(recorder.calls[-1][2],
                                  {"labels": ["observation", "plan:32", "gap:F-008"]})
 
+    def test_anchored_captured_identity_patterns_label_complete_known_ids(self):
+        from test_workspace import DECLARATION
+        from workspace import get_workspace
+
+        holder, root = tree(plans=["32"], gaps=["F-008"])
+        with holder:
+            prepare_declared_tree(root)
+            declaration = DECLARATION.replace(
+                'project = { policy = "NN-slug", source = "adapter" }',
+                'project = { policy = "regex", source = "adapter", pattern = "^P([0-9]{2})$" }'
+            ).replace(
+                'gap = { policy = "XX-NNN", source = "adapter" }',
+                'gap = { policy = "regex", source = "adapter", pattern = "^G-([0-9]{2})$" }'
+            )
+            (root / "otto.toml").write_text(declaration, encoding="utf-8")
+            (root / "plans/P42").mkdir()
+            (root / "plans/P42/plan.md").write_text("# Plan\n")
+            (root / "vision/gaps/G-17.md").write_text("# Gap\n")
+            with patch("issue_intake.get_workspace", return_value=get_workspace(root)):
+                body = "### About\n\nPlan P42, Plan P99, Plan P421, G-17, G-170, G-99, F-008"
+                self.assertEqual(about_labels(body, root), ["plan:P42", "gap:G-17"])
+
     def test_configured_identity_patterns_apply_to_mentions_and_components(self):
         from test_workspace import DECLARATION
         from workspace import get_workspace

@@ -18,14 +18,14 @@ from contribution_api import (
 )
 from project_contract import project_number
 from records import project_fields
-from workspace import get_workspace
+from workspace import CheckedPattern, get_workspace
 
 LABEL = "needs-review"
 PROJECT = re.compile(r"^Project:\s*([^\r\n]+?)\s*$", re.I | re.M)
 ROUTE = re.compile(r"^Review request:\s*(scope|implementation|completion)\s*$", re.I | re.M)
-COMPLETION = re.compile(
-    r"^#{2,3}\s+Completion assessment\s*[—:-]\s*Plan\s+("
-    + get_workspace().id_pattern("project") + r")\s*$", re.I | re.M,
+COMPLETION = CheckedPattern(
+    r"^#{2,3}\s+Completion assessment\s*[—:-]\s*Plan\s+(\S+)\s*$",
+    {1: get_workspace().id_pattern("project")}, re.I | re.M,
 )
 
 

@@ -29,12 +29,12 @@ from project_contract import (
 )
 from records import (GAP_ID, GAPS, PROJECTS, RELEASES, VISION, RELEASE_ID,
                      RELEASE_PLAN_LINE, RELEASE_TITLE, issue_row_pattern, release_brief)
-from workspace import get_workspace
+from workspace import CheckedPattern, get_workspace
 from relationships import RecordRef, Relationship, RelationshipError, _SCHEMA
 from vision_subject import CHARACTERISTIC, SECTION, parse_subject
 
 
-GAP_FILE = re.compile(rf"^({GAP_ID})-[a-z0-9-]+\.md$")
+GAP_FILE = CheckedPattern(r"^([^/\s-]+-\d+)-[a-z0-9-]+\.md$", {1: GAP_ID})
 
 
 def _line(text: str, offset: int) -> int:

@@ -13,6 +13,37 @@ def example(status='active', key='01-alpha'):
 
 class CatalogTests(unittest.TestCase):
 
+    def test_equivalent_declared_ids_preserve_routes_catalog_and_release_refusals(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from check_docs import route_issues, release_errors, GAP_NAME
+from checks import _catalog, _unique_project_numbers, Context
+from test_check_docs import ROUTE, PLAN_OK, StrategyTests
+from pathlib import Path
+from tempfile import TemporaryDirectory
+assert route_issues("g.md", "F-009", ROUTE, {"40-alpha": PLAN_OK}) == []
+assert any("missing plan" in error for error in route_issues("g.md", "F-009", ROUTE, {}))
+assert GAP_NAME.fullmatch("CA-001-alpha.md").group(1) == "CA-001"
+assert not GAP_NAME.fullmatch("CA-01-alpha.md")
+assert release_errors("13.md", StrategyTests.RELEASE) == []
+wrong = StrategyTests.RELEASE.replace("[Plan 40]", "[Plan 41]")
+assert any("number does not match" in error for error in release_errors("13.md", wrong))
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    folder = root / "plans/40-alpha"
+    folder.mkdir(parents=True)
+    (folder / "plan.md").write_text(
+        "# Alpha\n**Project:** Alpha\n**Goal:** A result\n**Status:** queued\n"
+        "**Owner:** Unassigned\n**Estimate:** TBD\n**Waiting on:** —\n", encoding="utf-8")
+    (root / "plans/priority.md").write_text("## Order\n\n- 40-alpha\n", encoding="utf-8")
+    assert _catalog(Context(root)) == []
+    (root / "plans/40-duplicate").mkdir()
+    assert _unique_project_numbers(Context(root)) == [
+        "duplicate project number 40: 40-alpha, 40-duplicate"]
+    (root / "plans/priority.md").write_text("## Order\n\n- 4-alpha\n", encoding="utf-8")
+    assert any("invalid line" in error for error in _catalog(Context(root)))
+""")
+
     def test_gap_filename_fullmatch_contract_is_shared(self):
         from check_docs import GAP_NAME
         from export_public_vision import GAP_ID

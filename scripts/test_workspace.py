@@ -96,6 +96,55 @@ PATHS = {
 }
 
 
+
+def assert_id_probe(test, probe):
+    """Run a reader against real equivalent regex declarations in fresh processes.
+
+    Project's NN-slug preset has two patterns (identity and component); a
+    regex-policy substitution cannot express that pair. Wrap those two
+    patterns at the accessor seam only, without changing the preset.
+    """
+    for variant in ("capture", "anchor"):
+        with test.subTest(variant=variant), TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            shutil.copytree(ROOT / "scripts", checkout / "scripts",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            settings = workspace.get_workspace(ROOT)
+            for path in settings.paths.values():
+                (checkout / path.relative_to(ROOT)).mkdir(parents=True, exist_ok=True)
+            declaration = (ROOT / "otto.toml").read_text(encoding="utf-8")
+            def wrap(pattern):
+                return "(" + pattern + ")" if variant == "capture" else "^" + pattern + "$"
+            for kind in ("release", "issue", "goal"):
+                pattern = settings.id_pattern(kind)
+                old = "pattern = '" + pattern + "'"
+                test.assertIn(old, declaration)
+                declaration = declaration.replace(old, "pattern = '" + wrap(pattern) + "'", 1)
+            old = '[ids.gap]\npolicy = "XX-NNN"\nsource = "adapter"'
+            test.assertIn(old, declaration)
+            declaration = declaration.replace(old, '[ids.gap]\npolicy = "regex"\nsource = "adapter"\n'
+                                               "pattern = '" + wrap(settings.id_pattern("gap")) + "'", 1)
+            (checkout / "otto.toml").write_text(declaration, encoding="utf-8")
+            prelude = """
+import sys
+sys.path.insert(0, 'scripts')
+import workspace
+settings = workspace.get_workspace()
+original = workspace.WorkspaceSettings.id_pattern
+variant = sys.argv[1]
+def wrapped(self, kind, *, component=False):
+    pattern = original(self, kind, component=component)
+    if kind == 'project':
+        return '(' + pattern + ')' if variant == 'capture' else '^' + pattern + '$'
+    return pattern
+workspace.WorkspaceSettings.id_pattern = wrapped
+"""
+            result = subprocess.run([sys.executable, "-c", prelude + "\n" + probe, variant],
+                                    cwd=checkout, text=True, capture_output=True,
+                                    env=dict(os.environ, ASTRID_DEV_REPOSITORY="fork/workspace"))
+            test.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
@@ -204,6 +253,15 @@ assert repository_identity() is None
                                          "CA-005-example"))
         self.assertIsNotNone(re.fullmatch(settings.id_pattern("release"), "0"))
         self.assertIsNone(re.fullmatch(settings.id_pattern("issue"), "0"))
+
+    def test_checked_pattern_keeps_structural_match_groups_and_spans(self):
+        for pattern in (r"\d+", r"(\d+)", r"^(\d+)$", r"\A\d+\Z"):
+            with self.subTest(pattern=pattern):
+                reader = workspace.CheckedPattern(r"Release (\S+) — (.+)", {1: pattern})
+                self.assertEqual(reader.fullmatch("Release 0 — Title").groups(), ("0", "Title"))
+                self.assertEqual(reader.findall("Release 0 — Title"), [("0", "Title")])
+                self.assertEqual(reader.search("x Release 0 — Title").span(1), (10, 11))
+                self.assertIsNone(reader.fullmatch("Release x — Title"))
 
     def test_custom_id_regex_and_view_marker_are_not_restated(self):
         self.change("pattern = '\\d+'", "pattern = 'REL-[1-9]\\d*'")
