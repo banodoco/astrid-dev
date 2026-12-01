@@ -68,7 +68,7 @@ The owner sends launches personally. A placeholder session is idle and has no au
    | --- | --- | --- |
    | Lead (or owner) → orchestrator | Claude session, or a Codex-app thread | The three parts below, with `astrid-dev-orchestrator` and the lane brief |
    | Lead → Qualifier (the manager of the release's qualification plan) | The host named in the plan's `inputs.md` Run start | The three parts, with `astrid-dev-manager` and `plans/<PP>-<slug>/inputs.md`; the [release qualification](release-qualification.md) workstream is its procedure. Its board is the plan's board |
-   | Orchestrator → manager | Claude session, or a Codex manager hosted in the orchestrator's container | The three parts, with `astrid-dev-manager` and the lane brief or `plans/<PP>-<slug>/inputs.md`; a hosted Codex manager also gets [its runner prompt](codex-in-claude-cloud.md) |
+   | Orchestrator → manager | Claude session, or a Codex manager hosted in the orchestrator's container | The three parts, with `astrid-dev-manager` and the lane brief or `plans/<PP>-<slug>/inputs.md`; a hosted Codex manager also gets [its runner prompt and keep-alive](codex-in-claude-cloud.md#start-a-run) |
    | Orchestrator → manager that runs ChatGPT chats | A Codex-app thread on the owner's computer | [Its launch message](../../roles/manager/chatgpt-chats.md#manager-launch-message): the three parts plus its name, its board and its first steps |
    | Manager → worker | Claude session or subagent, or `codex exec` | The three parts, with `astrid-dev-worker` and `plans/<PP>-<slug>/tasks.md` on the plan branch, naming card `<id>`; the card carries the rules in step 8 |
    | Manager → worker in a ChatGPT chat | A fresh ChatGPT web chat, in the task's route mode | [The task start message](../../roles/manager/chatgpt-chats.md#task-start-message); the chat follows [do one task](../../roles/manager/chatgpt-task.md) |
@@ -88,6 +88,7 @@ The owner sends launches personally. A placeholder session is idle and has no au
 6. **Set the check-in.** Follow [check-in](check-in.md). A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none ([run contract](../run-contract.md#coordination-boards-and-check-ins)). The new long-running session sets it before its first STATUS, with its host's scheduler, following that scheduler's own guidance on which minute to use, checks that it fires (the task is listed enabled with a next run; the first firing is confirmed at the next check-in), and names it in its first STATUS:
    - Claude: `/loop` or a scheduled task.
    - Codex app: its automation tool.
+   - A Claude session hosting a Codex manager also arms that run's keep-alive as soon as the runner starts, lists the run folder in `~/codex/runs.txt` for the restart daemon, and re-arms the keep-alive at every check-in: [Start a run](codex-in-claude-cloud.md#start-a-run). The check-in wakes the host; only the keep-alive restarts a dead runner between check-ins.
 
 7. **Hand the line over; never send a launch.** This workstream checks the brief and gives the line to whoever sends it:
    - the **owner**, for a lane orchestrator or any session the owner launches. The owner always sends it personally, and a Claude-to-Claude message is never a launch or a go;

@@ -1,0 +1,110 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import unittest
+from unittest.mock import patch
+
+import release_gate
+
+
+FIXTURE = Path(__file__).parent / "fixtures/release-gate/responses.json"
+
+
+class ApprovalTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads(FIXTURE.read_text())["good"]
+        self.head = self.data["pr"]["head"]["sha"]
+        self.merge = self.data["pr"]["merge_commit_sha"]
+        self.parent = self.data["commit"]["parents"][0]["sha"]
+
+    def run_gate(self, expected, message, pr=42):
+        root = "repos/banodoco/astrid-dev"
+        pull = f"{root}/pulls/{pr}"
+        responses = {pull: self.data["pr"], f"{pull}/files?per_page=100": self.data["files"]}
+        if pr == 42:
+            responses.update({
+                f"{root}/commits/{self.merge}": self.data["commit"],
+                f"{root}/contents/releases/16.md?ref={self.parent}": self.data["before"],
+                f"{root}/contents/releases/16.md?ref={self.merge}": self.data["after"],
+                f"{root}/contents/releases/16.md?ref={self.head}": self.data.get("approved", self.data["after"]),
+                f"{pull}/reviews?per_page=100": self.data["reviews"],
+            })
+
+        def run(command, **kwargs):
+            self.assertEqual(command[:4], ["gh", "api", "-X", "GET"])
+            self.assertEqual(kwargs, {"check": True, "capture_output": True, "text": True})
+            endpoint = command[4]
+            value = responses[endpoint]
+            if isinstance(value, list):
+                self.assertEqual(command[5:], ["--paginate", "--slurp"])
+            elif isinstance(value, str):
+                self.assertEqual(command[5:], ["-H", "Accept: application/vnd.github.raw+json"])
+            else:
+                self.assertEqual(command[5:], [])
+            return subprocess.CompletedProcess(command, 0, value if isinstance(value, str) else json.dumps(value))
+
+        out, err = io.StringIO(), io.StringIO()
+        with patch("release_gate.subprocess.run", side_effect=run), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            result = release_gate.main(["approval", "--repo", "banodoco/astrid-dev", "--pr", str(pr), "--release", "16", "--owner", "peteromallet"])
+        self.assertEqual(result, expected)
+        if expected:
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn(message, err.getvalue())
+        else:
+            self.assertEqual(out.getvalue(), message + "\n")
+            self.assertEqual(err.getvalue(), "")
+
+    def test_good(self):
+        self.run_gate(0, self.merge)
+
+    def test_not_merged(self):
+        self.data["pr"]["merged"] = False
+        self.run_gate(1, "not merged into main")
+
+    def test_wrong_base(self):
+        self.data["pr"]["base"]["ref"] = "release/16/main"
+        self.run_gate(1, "not merged into main")
+
+    def test_unrelated_pr(self):
+        self.data = json.loads(FIXTURE.read_text())["pr2099"]
+        self.run_gate(1, "does not finalize releases/16.md", pr=2099)
+
+    def test_missing_transition(self):
+        self.data["files"][0][0]["patch"] = "+**State:** Final"
+        self.run_gate(1, "does not finalize releases/16.md")
+
+    def test_already_final(self):
+        self.data["before"] = self.data["after"]
+        self.run_gate(1, "does not finalize releases/16.md")
+
+    def test_merge_differs_from_approved_head(self):
+        self.data["approved"] = self.data["after"] + "unapproved merge change\n"
+        self.run_gate(1, "does not finalize releases/16.md")
+
+    def test_no_owner_approval(self):
+        self.data["reviews"][0][0]["user"]["login"] = "someone-else"
+        self.run_gate(1, "latest review is not APPROVED")
+
+    def test_latest_review_on_next_page(self):
+        for state in ("CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"):
+            with self.subTest(state=state):
+                self.data["reviews"] = [self.data["reviews"][0], [{"user": {"login": "peteromallet"}, "state": state, "commit_id": self.head}]]
+                self.run_gate(1, "latest review is not APPROVED")
+
+    def test_stale_approval(self):
+        self.data["reviews"][0][0]["commit_id"] = self.parent
+        self.run_gate(1, "not on the PR's final head")
+
+    def test_incomplete_files(self):
+        self.data["pr"]["changed_files"] = 2
+        self.run_gate(1, "does not finalize releases/16.md")
+
+    def test_api_failure(self):
+        out, err = io.StringIO(), io.StringIO()
+        with patch("release_gate.subprocess.run", side_effect=subprocess.CalledProcessError(1, "gh")), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            result = release_gate.main(["approval", "--repo", "banodoco/astrid-dev", "--pr", "42", "--release", "16", "--owner", "peteromallet"])
+        self.assertEqual(result, 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("approval refused", err.getvalue())

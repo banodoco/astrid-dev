@@ -89,6 +89,7 @@ def _unique_project_numbers(context):
 def _release_documents(context):
     from check_docs import read, release_errors
     from otto.git import git_show
+    from release_record import FIRST_RELEASE, final_errors, final_version, change_errors
     from release_status import validate_change
     root = context.root
     if not _catalog_ready(context):
@@ -99,13 +100,42 @@ def _release_documents(context):
         errors.append(f'{RELEASE_TEMPLATE.as_posix()}: missing canonical release template')
     release_docs = {p.name: read(root, p.relative_to(root))
                     for p in release_folder.glob('*.md') if re.fullmatch(RELEASE_ID, p.stem)}
-    for filename, body in release_docs.items():
-        errors.extend(release_errors(filename, body, root=root))
+    previous_version = None
+    for filename in sorted(release_docs, key=lambda name: int(Path(name).stem)):
+        body = release_docs[filename]
+        number = int(Path(filename).stem)
+        path = f"{RELEASES}/{filename}"
+        errors.extend(release_errors(filename, body))
+        if number >= FIRST_RELEASE:
+            errors.extend(f"{path}: {message}" for message in
+                          final_errors(number, body, previous_version))
+        if (version := final_version(body)) is not None:
+            previous_version = version
         if context.base:
-            path = f"{RELEASES}/{filename}"
             before = git_show(root, context.base, path, missing="none")
             errors.extend(f"{path}: {message}" for message in
-                          validate_change(root, int(Path(filename).stem), before, body))
+                          validate_change(root, number, before, body))
+    if context.base:
+        # Inspect the base's records, not just the files that survived in the
+        # working tree. Compare bytes so even whitespace/line endings are frozen.
+        listing = subprocess.run(["git", "ls-tree", "-r", "--name-only", context.base, "--", RELEASES],
+                                 cwd=root, capture_output=True, text=True, check=False)
+        if listing.returncode:
+            errors.append(f"{RELEASES}: cannot read base records: {listing.stderr.strip()}")
+        else:
+            for path in listing.stdout.splitlines():
+                match = re.fullmatch(re.escape(RELEASES) + r"/([1-9][0-9]*)\.md", path)
+                if not match or int(match.group(1)) < FIRST_RELEASE:
+                    continue
+                before = subprocess.run(["git", "show", f"{context.base}:{path}"],
+                                        cwd=root, capture_output=True, check=False)
+                if before.returncode:
+                    errors.append(f"{path}: cannot read base release record")
+                    continue
+                current = root / path
+                after = current.read_bytes() if current.is_file() else None
+                errors.extend(f"{path}: {message}" for message in
+                              change_errors(int(match.group(1)), before.stdout, after))
     return errors
 
 
@@ -146,6 +176,42 @@ def _active_plans_in_releases(context):
     briefs = [release_brief(read(root, p.relative_to(root)), strict=False, root=root)
               for p in sorted((root / RELEASES).glob('*.md')) if re.fullmatch(RELEASE_ID, p.stem)]
     return [*errors, *active_plan_errors(active, briefs)]
+
+
+def _review_limits(context):
+    """Every active plan's review rows state a round maximum and the rounds used, and its Review rounds line is agreed."""
+    root = context.root
+    errors = []
+    for plan in sorted((root / PROJECTS).glob('*/plan.md')):
+        head = re.split(r"(?m)^## ", plan.read_text(encoding='utf-8'), maxsplit=1)[0]
+        if not re.search(r"(?m)^\*\*Status:\*\*\s*active\s*$", head):
+            continue
+        name = f"{PROJECTS}/{plan.parent.name}"
+        tasks = plan.parent / 'tasks.md'
+        for line in tasks.read_text(encoding='utf-8').splitlines() if tasks.is_file() else []:
+            cell = line.split('|')[1].strip() if line.startswith('|') and line.count('|') > 2 else ''
+            row = re.match(r"(RS\d+[a-z]?|R)\s+(?!`)\S", cell)
+            if row and re.search(r"(?i)review", cell) and not re.search(r"(?i)\bat most (\d+|one|two|three|four|five)\b", line):
+                errors.append(f"{name}/tasks.md: review row {row.group(1)} states no maximum; write 'at most N rounds' in the row itself "
+                              "(see the plan workstream, Write the task list)")
+            used = re.search(r"(?i)rounds used:\s*(\d+)\s*of\s*(\d+)", line) if row else None
+            if row and re.search(r"(?i)review", cell) and not used:
+                errors.append(f"{name}/tasks.md: review row {row.group(1)} has no 'rounds used: <k> of <n>' in its Progress cell; "
+                              "write how many review rounds have run so far, '0' included "
+                              "(see the review workstream, step 5)")
+            limit = re.search(r"(?i)\bat most (\d+)\b", line) if row else None
+            if used and ((int(used.group(1)) > int(used.group(2)) and not re.search(r"(?i)over limit, closed", line)) or (limit and used.group(2) != limit.group(1))):
+                errors.append(f"{name}/tasks.md: review row {row.group(1)} says 'rounds used: {used.group(1)} of {used.group(2)}'; "
+                              "rounds may not pass the row's maximum, and the 'of' number is that maximum "
+                              "(see the review workstream)")
+        inputs = plan.parent / 'inputs.md'
+        text = inputs.read_text(encoding='utf-8') if inputs.is_file() else ''
+        rounds = re.search(r"(?m)^\*\*Review rounds:\*\*(.*)$", text)
+        if rounds and (re.match(r"\s*Pending", rounds.group(1))
+                       or re.search(r"Next:\s*the (owner|Lead) confirms", rounds.group(1))):
+            errors.append(f"{name}/inputs.md: Review rounds is not agreed (Pending, or waiting on a confirmation); "
+                          "the owner, or the Lead under delegation, agrees the number before the plan runs")
+    return errors
 
 
 def _run_start_structure(context):
@@ -713,6 +779,7 @@ REGISTRY: tuple[Check, ...] = (
     Check('release-documents', 'always', 'Validate release documents', _release_documents),
     Check('release-carry', 'always', 'Validate release move records and the generated Moved in and out sections', _release_carry),
     Check('active-plans-in-releases', 'always', 'Require every active plan in an unpublished release brief', _active_plans_in_releases),
+    Check('review-limits', 'always', "Require every active plan's review rows to state a maximum and its Review rounds line to be agreed", _review_limits),
     Check('lane-briefs', 'always', 'Validate lane briefs: shape, plans, releases, active lanes and Run start pointers', _lane_briefs),
     Check('strategy-consistency', 'always', 'Validate strategy structure and release kinds', _strategy_consistency),
     Check('catalog-paths', 'always', 'Validate catalog paths', _catalog_paths),

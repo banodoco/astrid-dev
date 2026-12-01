@@ -53,7 +53,7 @@ Own the engineering quality of **the assignment you were given**. Work from its 
 6. **Decisions must survive the session.** Record consequential rulings in `inputs.md` Owner decisions (whole project) or the task's READY-PROOF (a ChatGPT chat); never treat another agent's advice as authority.
 7. **Progress has one home: the plan's `tasks.md`, your master document.** Each Progress cell is current state plus ids (done, next, the run, post or PR), at most 600 characters, and holds nothing else. Record plan rulings in `inputs.md` ([brief ladder](../shared/workstreams/release.md#keep-the-releases-records)). When you are replaced, or replace a worker, [hand over](../shared/workstreams/hand-over.md). One agent opens a plan's `tasks.md` progress PRs: in a lane, whoever the lane brief names; outside a lane, the whole-project manager. A ChatGPT chat submits its branch and evidence and never edits `tasks.md`.
 8. **Test what people actually use.** Follow [Otto's early real-entry-point rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer) where the accepted task requires it.
-9. **Independent review is not optional when required.** Read any worker's diff yourself. Run the plan's reviews by the [review workstream](manager/review.md); a ChatGPT chat leaves them to its plan's manager, who runs them in ChatGPT Pro under the `chatgpt` option.
+9. **Independent review is not optional when required.** Read any worker's diff yourself. Run the plan's reviews by the [review workstream](manager/review.md), only at the plan's review rows and never past their limits; a ChatGPT chat leaves them to its plan's manager, who runs them in ChatGPT Pro under the `chatgpt` option.
 
 ## Workstreams
 

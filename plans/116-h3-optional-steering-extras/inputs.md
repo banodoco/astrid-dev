@@ -14,7 +14,7 @@
 
 **Proof and limits:** each card's own focused proof, CPU only, as in Plan 67. No live GPU proof is claimed. The cut-off is Wed 2 Dec 2026, 18:00Z (owner).
 
-**Review rounds:** None of its own; the integrated review of Plans 66 and 67 reads any extra that has merged by then. A review stop only where the plan declares one (the run contract, #2396). Next: the Lead confirms.
+**Review rounds:** None of its own; the integrated review of Plans 66 and 67 reads any extra that has merged by then. A review stop only where the plan declares one (the run contract, #2396). Agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026 (#2030 7308831362).
 
 **Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits.
 

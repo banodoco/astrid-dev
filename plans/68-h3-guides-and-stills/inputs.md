@@ -14,7 +14,7 @@
 
 **Proof and limits:** CPU only (D1). CPU tests prove compiled graphs, refusals, dry-run records and exact delivery; quality is judged in the owner's live check afterwards.
 
-**Review rounds:** None of its own beyond the focused proofs; the integrated review after [Plan 70](../70-h3-continuation-bridges-inserts/plan.md) covers it. Next: the owner confirms.
+**Review rounds:** None of its own beyond the focused proofs; the integrated review after [Plan 70](../70-h3-continuation-bridges-inserts/plan.md) covers it. Agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026 (#2030 7308831362).
 
 **Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits.
 

@@ -1,0 +1,15 @@
+{
+  "provenance": "Positive responses are synthetic REST-shaped examples, not real release approvals. PR 2099 metadata and filenames are recorded projections from the GitHub connector (2026-11-29).",
+  "good": {
+    "pr": {"number": 42, "merged": true, "state": "closed", "base": {"ref": "main", "repo": {"full_name": "banodoco/astrid-dev"}}, "head": {"sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "merge_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "changed_files": 1},
+    "files": [[{"filename": "releases/16.md", "status": "modified", "patch": "@@ -2,3 +2,3 @@\n **Release:** 16\n-**State:** Draft\n+**State:** Final\n **Kind:** minor"}]],
+    "commit": {"sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "parents": [{"sha": "cccccccccccccccccccccccccccccccccccccccc"}]},
+    "before": "# Release 16\n\n**Release:** 16\n**State:** Draft\n**Kind:** minor\n\n## Highlight\nDraft\n",
+    "after": "# Release 16\n\n**Release:** 16\n**State:** Final\n**Kind:** minor\n\n## Highlight\nFinal\n",
+    "reviews": [[{"user": {"login": "peteromallet"}, "state": "APPROVED", "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]]
+  },
+  "pr2099": {
+    "pr": {"number": 2099, "merged": true, "state": "closed", "base": {"ref": "main", "repo": {"full_name": "banodoco/astrid-dev"}}, "head": {"sha": "3b723c5d619b61a8036e85764dc72c7a9a06761d"}, "merge_commit_sha": "ccfcf223e440a4a9f80977b158e6028dde5f3631", "changed_files": 2},
+    "files": [[{"filename": "plans/79-local-media-any-size/tasks.md"}, {"filename": "releases/16/briefs/dependable.md"}]]
+  }
+}

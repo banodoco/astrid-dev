@@ -109,7 +109,7 @@ The owner agreed the restructure and asked for tasks to be refined and issues co
 
 **Proof and limits:** The plan's [Completion](plan.md#completion). The measure is the first-hour handoff (TP-7): actual files written from a real issue, and a fresh agent finding the rationale, evidence and next action, with the elapsed time recorded; then the owner standing up Marketing (TP-9). Limits: one real second workspace, not many teams; a stand-up by a fresh agent tests understanding, not sustained work.
 
-**Review rounds:** Recommended: a final review (R, at most two rounds), because Otto's starter becomes other teams' starting point; it also covers Plan 109's review. No review stop: the first-hour handoff (TP-7) is the mid-plan check, followed by a re-estimate. Next: the owner confirms.
+**Review rounds:** Recommended: a final review (R, at most two rounds), because Otto's starter becomes other teams' starting point; it also covers Plan 109's review. No review stop: the first-hour handoff (TP-7) is the mid-plan check, followed by a re-estimate. Agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026 (#2030 7308831362).
 
 **Run start:** Lane [workspaces](../../releases/17/briefs/workspaces.md): the brief records the owner's go, authority and limits.
 

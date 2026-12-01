@@ -127,7 +127,7 @@ Two owner choices raised by the pass were decided the same day: Plan 64 D4 (audi
 - guide adherence;
 - how well Event Curve audio guides work.
 
-**Review rounds:** Recommend 1. This replaces the pack's compiler and request identity, and it's the base for every future H3 skill. Next: the owner confirms.
+**Review rounds:** Recommend 1 (at most 1 round). This replaces the pack's compiler and request identity, and it's the base for every future H3 skill. Agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026 (#2030 7308831362).
 
 **Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits.
 

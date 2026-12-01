@@ -82,6 +82,7 @@ When the lane brief's How it runs names the `chatgpt` option, hand over each pla
    - **Fix the scope when the run starts.** If the owner adds scope to a running release, say what it reopens (tests, re-pins, review) and offer the next release instead; add it only if the owner decides to.
 2. **Check the cloud setup** (next sections) for each repository the plan changes.
 3. **Farm it out.** For a plan outside a lane, use the [start-session preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane). It records the run authority in `Run start` and hands over the manager's start message after that record is merged. In a lane, follow the lane brief and its existing manager handoff.
+   **Before you launch a manager, check it can decide alone.** Its cards meet the plan workstream's [card its runner can decide alone](../shared/workstreams/plan.md) rule, and its `Run start` May do alone lets it correct a card that contradicts verified source while keeping the card's outcome. A manager that has to ask what the plan could have settled is a plan defect, not a question. **Then check its reviews.** The plan passes `python3 scripts/astrid_dev.py check` (`review-limits`): a maximum on every `RS` and `R` row, an agreed `**Review rounds:**` line, and `rounds used: <k> of <n>` current on each row. The launch or start message names those rows, each one's maximum and the rounds already used, so the manager knows its budget from the start ([review workstream](manager/review.md#steps), step 5). Never launch a manager on a plan that fails it.
 4. **Check-ins.** Every manager, and you, sets its hourly check-in at start-up by [start-session step 6](../shared/workstreams/start-session.md#procedure); [check-in](../shared/workstreams/check-in.md) says what each covers.
 
 ## Choose the manager's route
@@ -133,7 +134,7 @@ The Codex Cloud environment workstreams select **how sessions run** and can acco
 
 ## Use Codex from Claude Cloud
 
-For the choice between hosted **Codex workers** and a **Codex manager**, including keep-alive, mailbox and recovery, follow the [Codex-in-Claude workstream](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). This anchor is retained for existing references.
+For the choice between hosted **Codex workers** and a **Codex manager**, including keep-alive, the run board and recovery, follow the [Codex-in-Claude workstream](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). This anchor is retained for existing references.
 
 ## Path 2: advise
 
@@ -144,6 +145,7 @@ Answer the [one bounded advice question, not routine per-task approval](https://
 - **[Question the question](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
 - **Unblock it once and for all.** Behind every question is a cause: a missing rule, a thin card, a misleading tool, or authority it wasn't given. Answer, then fix that cause at its source in the same turn (the task card, the plan, or a skill by PR) and say how they could have settled it themselves. If you can't fix it now, file a [`meta` issue](../../docs/contribution-workflow.md#issues). A question answered twice is a fix you still owe.
 - **[Return one concrete next action and challenge over-engineering](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
+- **Merges need a reviewer's ACCEPT only at the plan's declared `RS` and `R` rows.** A route label never requires one. Neither you nor the Lead adds a round or orders a review outside those rows ([review workstream](manager/review.md)); at a limit, take the [open blocking finding](manager/review.md#steps) (step 7): rule on it, cut the scope, or take it to the owner.
 - **Stay inside the run contract's limits** ([review and promotion boundaries](../shared/run-contract.md#review-and-promotion-boundaries), [checks and failure repair](../shared/run-contract.md#checks-and-failure-repair)), and never invent a model ID.
 
 ## Path 3: check in

@@ -14,7 +14,7 @@
 
 **Proof and limits:** CPU only (D1). CPU tests prove compiled graphs, refusals, dry-run records and exact delivery; quality is judged in the owner's live check afterwards.
 
-**Review rounds:** Recommend 1: the integrated review (R) of Plans 66, 68 and 70 together, at the end of this plan. Next: the owner confirms.
+**Review rounds:** Recommend 1 (R, at most 1 round): the integrated review (R) of Plans 66, 68 and 70 together, at the end of this plan. Agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026 (#2030 7308831362).
 
 **Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits.
 

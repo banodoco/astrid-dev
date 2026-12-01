@@ -51,7 +51,7 @@ The published [Release 15 manifest](https://github.com/banodoco/astrid-app/blob/
 
 **Proof and limits:** CPU only (D1). Proof covers compiled graphs, table status, refusals, dry-run strings and bindings, and recipe admission. How well timed prompts, guide phase, curves, ControlNet and two-actor direction are followed needs the owner's live test.
 
-**Review rounds:** Recommend 1 at the end. Next: the owner confirms.
+**Review rounds:** Recommend 1 at the end (R, at most 1 round). Agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026 (#2030 7308831362).
 
 **Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits.
 
