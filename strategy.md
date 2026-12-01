@@ -64,7 +64,7 @@ Proven by real remote and browser-first creative journeys with durable work, per
 
 ### Version 0.5
 
-**Aim:** Second modality image — Image becomes the second mature creative modality alongside video, with a powerful, extensible editing foundation.
+**Aim:** Second modality: image — Image becomes the second mature creative modality alongside video, with a powerful, extensible editing foundation.
 
 Proven through real image projects, agent collaboration, independent tools and reuse of the shared foundation.
 
@@ -75,7 +75,7 @@ Proven through real image projects, agent collaboration, independent tools and r
 
 ### Version 0.6
 
-**Aim:** Creative primitives — Writing, 3D, music and sound join video and image as useful native creative primitives with editable resources and shared contracts.
+**Aim:** Additional primitives — Writing, 3D, music and sound join video and image as useful native creative primitives with editable resources and shared contracts.
 
 Proven by real tasks in each domain, including revision, save/reopen, recovery, output and extension. Not three complete professional applications.
 
