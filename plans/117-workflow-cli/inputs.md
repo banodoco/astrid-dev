@@ -1,0 +1,35 @@
+# Inputs — Workflow transitions
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Accepted — On 1 December 2026 the owner asked for "light-level automation, just to make sure that everything's in the right place, structured the right way": a small CLI for shell-capable agents at the major checkpoints, doing the bookkeeping and repetitive bureaucratic steps so records and boards cannot drift, and not new process. The commands are listed in the [plan](plan.md#outcome-and-scope). The request was relayed in the [Release 16 Lead's session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG).
+
+**Prior art:** Read on 1 December 2026 against astrid-dev `main` at `19d24d8d` and Otto `v0.1.0` (`0f908d140aeee491bf5f5985725ec4fda03891b2`, installed from `banodoco/otto` by `env/otto-setup.sh`; in this session at `/usr/local/lib/python3.13/site-packages/otto/`, with `checks.py`, `views.py`, `config.py`, `records.py`, `templates.py`; the repository's own source layout was not inspected from here, so WF-1 confirms the paths at dispatch). Otto has two registries, checks and views, registered from `otto.toml` (`checks.register`, `views.register`) as astrid-dev does with `register_dev_checks` and `register_dev_views` (`scripts/test_otto_delivery_pipelines.py`). astrid-dev already has the guards as checks (`checks._review_limits`, `release_carry`) and readers (`boards.py`). Nothing writes plans, task rows or board posts; [start-session](../../agent/shared/workstreams/start-session.md), [close-task](../../agent/shared/workstreams/close-task.md), the [review workstream](../../agent/roles/manager/review.md), [move-to-release](../../agent/shared/workstreams/move-to-release.md) and the [orchestrator](../../agent/roles/orchestrator.md) describe the formats and sessions write them by hand.
+
+**Approach:** Owner refinement, 1 Dec 2026: the abstraction is a generic transition registry in Otto (arguments, guards, effects, `--dry-run`, receipt), and astrid-dev only declares its transitions. Alternatives: astrid-dev-only commands (works, but every workspace would rebuild the engine and astrid-dev would carry it); only a stricter check (finds drift after it happens, writes nothing); a GitHub Action (cannot see a session's local edits); doing nothing.
+
+**Challenge:** Reuse over new, and elegance as the bar: extend Otto's existing registry pattern instead of a new tool; the engine has four concepts (transition, guard, effect, receipt) and no workflow language, conditions or loops; a guard is a registered check or a small predicate; an effect is idempotent. Anything needing judgment stays a role decision and is not a transition. A separate sense check is skipped: the engine is the load-bearing part and gets RS1. Re-check at dispatch that `workspace.py` (Plan 114) has not moved the paths the cards name.
+
+**Proof and limits:** Acceptance evidence is the round trip, negative cases, REST-only posting and docs coverage in the [plan's Completion](plan.md#completion). Live GitHub is exercised on one scratch issue; boards in use are not rewritten by tests.
+
+**Review rounds:** RS1 at most 1, R at most 1; agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026. RS1 protects WF-3 to WF-9: a wrong guard or idempotence rule in the engine would be redone in every transition and in a released Otto, and would write bad records to live boards. The total review budget is 2 rounds.
+
+**Run start:** Pending — No run is authorized. Next: the release 17 Lead assigns an owner, then the owner's go and the accountable session are recorded in this line.
+
+## Owner decisions
+
+Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this plan adds or narrows.
+
+- Owner, 1 Dec 2026: scope as in the Scope decision above; no new process, judgment stays with the roles.
+- **D1 (recommended: alias).** `manager launch` is an alias of `plan claim`; one transition.
+- **D2 (recommended: Otto first).** The engine lands in Otto and is released before astrid-dev pins it; Plan 113 owns Otto's release process.
+
+## Source identities
+
+astrid-dev `main` at `19d24d8d`; Otto `v0.1.0`. Destinations: a plan branch of astrid-dev (`release/17/plan-117`) and Otto `main` by PR, as Plan 113 does.
+
+## References
+
+[Planning workstream](../../agent/shared/workstreams/plan.md), [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins), [Plan 114](../114-dev-declares-its-structure-once/plan.md).
