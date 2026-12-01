@@ -294,3 +294,174 @@ Run the repository's documented `python3 scripts/astrid_dev.py check` with its p
 **Claims left:** final RS1.4 compatibility and joined proof; trusted admission/journal implementation; real producer-to-apply transition verification; current grant/restore seam where required; selected-target restart evidence; entry serialization and atomic member publication on the actual product path; focused hosted Linux proof and release gates. No product tests, real installs/downloads/restarts, machine/GPU/paid activity, full transitive lock, automatic pip rollback, whole-system transaction, pin change, PR or merge is claimed by this report.
 
 Signed: **r16-p90-rs1-5-author**
+
+## 11. Typed custody and loss/recovery addendum — paper contract
+
+**Author:** r16-p90-rs15-recheck · **Date:** 2 December 2026 (Europe/Berlin). This append-only addendum acts on [follow-up 7327352178](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327352178), [orchestrator disposition 7327212095](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327212095), the [source investigation](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7325926608), and the [Lead's grant boundary](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7327237765). Sections 1–10 and the original fixture remain unchanged. The new [custody/loss fixture](fixtures/rs1-5-custody-loss-cases.json) is a symbolic specification; neither it nor its consistency checks execute the product or supply an admission capability.
+
+### 11.1 Current boundary and concrete receiving facts
+
+The public-contract recheck [7324492747](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7324492747) found no public representation/digest/consent correction necessary. Its original P0/D0 and P56/refusal bindings remain mandatory. Subsequent [entry selection landing](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7328512124) at VibeComfy `eb08a3fa6be26530c7bf68888d6411daf6f3844f` adds compare-and-swap under a persistent per-entry lock for participating `import_as_entry` publishers. [Its disposition](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327336449) covers atomic selection visibility; it does not establish trusted operation storage, full receipt recovery, nonparticipating-writer exclusion or power-loss durability. The exact root manifest bytes/absence token is a comparison condition, not consent or evidence that old bundle contents are valid.
+
+[F4's landed selected-write capability](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7328511727) likewise supplies no new admission or grant authority. The [stopped WS-3 draft](https://github.com/banodoco/astrid-agent/blob/2218b3da6a4e14e3f9673cc9446ac03b1e67e15a/astrid/core/generation/requirements_apply.py) still has injected storage and authority interfaces; `load_progress` treating `None` as a fresh in-memory journal must not become the real store's missing-record policy.
+
+The Lead has ruled the grant-dependent path **fail-closed until revocation-aware action and publication are proven, including concurrent revoke versus an external write**. A current-looking status response, a second GET, an authenticated journal or entry CAS does not meet that boundary. Independently approved entries retain only their existing explicitly admitted scope. This paper defines no Runtime endpoint, schema migration, deployment, lock move, grant expansion or enabled apply route.
+
+### 11.2 Issuer, home and authenticated context
+
+The proposed **issuer** is the named generation-admission component that actually verifies the original public plan, required existing consent, selected target and entry, and the applicable authority policy. Issuer identity and policy/implementation version must be enrolled by the receiving owner and verified through the designated custody authority. A caller's `issuer_id` string, an authenticated actor alone, or a successful generic JSON write does not prove that component admitted the operation.
+
+The proposed **operation home** is one issuer-controlled, actor/realm-bound typed store, outside authored source trees and selected immutable entry revisions. It must own the operation index, immutable admission, event history and an independently retained current-state witness. Its `home_id` and `home_epoch` come from trusted bootstrap/configuration checked against the authenticated connection; the request cannot select a different home to obtain an empty index. No physical directory or new Runtime API is selected by this addendum. A typed store reusing Runtime transaction/CAS machinery is a receiving proposal, not permission to promote generic app-state into authority or silently shard larger records across its keys.
+
+The existing [Agent client handshake](https://github.com/banodoco/astrid-agent/blob/14e6eee068c5b4762c9be4a8c1644a141ebaf882/astrid/sdk/client.py) verifies the expected session, realm, actor, scopes and capabilities. Bind each invocation to that verified context; a new authenticated session may resume only with the same bound realm/actor and sufficient existing scope. Do not copy identity from workflow JSON. [Agent `user_state.Document`](https://github.com/banodoco/astrid-agent/blob/14e6eee068c5b4762c9be4a8c1644a141ebaf882/astrid/core/user_state.py) exposes content/version, not a custody proof. Runtime's actor-scoped app-state CAS and 16 KiB content bound do not establish immutable admission, append-only history, operation uniqueness or rollback resistance.
+
+Home verification must reject foreign ownership, untrusted redirects/symlinks, replaced home/key identity and unavailable custody before effectful access. References are opaque identifiers resolved only by the enrolled home; they are not arbitrary caller URLs or source-relative paths to follow. Stored hashes detect altered bytes; authenticated custody must independently establish who issued them and whether they are current. Choosing the actual protected store, authenticator/key custody and restore domain requires orchestrator disposition before implementation.
+
+### 11.3 Immutable admission and separate current custody view
+
+The following are proposed closed logical records, not an installed API. Every required field is present; unknown versions/fields refuse. P0 retains its complete original producer JSON, with no rewritten observations, approval inputs or actions. Its own digest is verified with the unchanged producer function before the new record is considered.
+
+```text
+AdmissionHeader (schema = astrid.requirements-admission.draft1) {
+  operation_id, request_id,
+  issuer_id, issuer_policy_version, producer_adapter_identity,
+  home_id, home_epoch, realm_id, actor_id,
+  original_plan: P0, original_digest: D0,
+  source_capture, selected_target_binding, expected_entry_binding,
+  authority_basis, required_grant_bindings,
+  action_mapping, lookup_binding
+}
+AdmissionEnvelope {
+  header, header_sha256, custody_receipt_ref
+}
+CustodyView (schema = astrid.requirements-custody.draft1) {
+  home_id, home_epoch, realm_id, actor_id, lookup_binding,
+  issuance_state, operation_id | null, header_sha256 | null,
+  committed_sequence | null, committed_event_sha256 | null,
+  committed_phase | null, publication_ref | null, retained_witness_ref
+}
+```
+
+The header and its authenticated issuance receipt are immutable. The custody view is obtained freshly from the enrolled home and verified against independently retained state; supplying a JSON copy is insufficient. Event progress never changes the header. Each binding has the following minimum contents:
+
+| Binding | Required meaning |
+| --- | --- |
+| Source | Exact original member hashes/sizes and public semantic binding, trustworthy immutable capture locator, effective resolved full commits, ordered recipes and model declarations. Missing captures cannot be reconstructed from a changed live source. |
+| Selected target | Actual selected installation/host identity, placement/owner, roots and destinations, selected interpreter path and executable bytes, environment recipe/receipt/lock identities. Same endpoint with another installation is a mismatch. |
+| Expected entry | Logical entry and namespace, exact destination, selected revision/manifest/bundle identity or explicit original absence. Retain the publisher's expected manifest bytes/absence token without treating it as authority or substituting it for complete bundle verification. |
+| Authority | Proven origin and exact scope of existing consent/entry/shipped-review evidence, separate `user_env`, and every required grant's realm/actor/kind/subject/digest/ID/generation. The issuer derives which grants are required; a caller cannot choose an empty list. No source-authored or historical receipt manufactures an independent origin. |
+| Actions | A one-to-one mapping to every original executable intent: original index, full requirement identity, kind and complete descriptor in P0, plus frozen dependency order. No dropped/extra/duplicate action or changed arguments. |
+| Lookup | Full canonical tuple of enrolled home/epoch, authenticated realm/actor, original D0, exact source capture, selected target and expected entry binding. Compare the full tuple even if a digest indexes it. Invocation IDs and progress are not substitutes for those bindings. |
+
+Header scalar identities are bounded nonempty strings; `home_epoch` is a bounded integer, P0 and the named bindings are objects, and action/grant mappings are bounded arrays of closed records. `issuance_state` is one of `never_issued`, `reserved_incomplete`, `active`, `terminal` or `lost_or_corrupt`. Only authenticated `never_issued` has all operation/history fields null; `reserved_incomplete` may lack its not-yet-committed header/history but retains its allocated operation ID and reservation. Active/terminal views require every committed-history field; `publication_ref` is null until a publication is actually observed. A lost/corrupt view reports only trusted retained values, with unknown fields null; it never enables a write. Missing/unavailable verification is a refusal, not another permissive state. The new fixture lists the exact record fields and event vocabulary for this proposed profile.
+
+`operation_id` is an issuer-allocated 128-bit identifier, with collisions rejected by the home. `request_id` supplies idempotent initial-request identity within that authenticated context; replay must resolve the same full request and operation, never create another. An operation ID, request ID, lookup hash, header hash, P56 code or the older attached-model wanted-set digest grants no permission.
+
+The header integrity reference is SHA-256 over domain `astrid.requirements-admission.draft1` followed by NUL and canonical header JSON. Canonical encoding uses sorted keys, compact separators, ASCII escaping and no non-finite numbers, retaining all array order and exact JSON values. This new integrity reference does not replace, reinterpret or exclude any field from D0. A changed P0/D0 pair with a recomputed header/hash chain still fails the immutable authenticated issuance binding. Do not put keys, bearer credentials or raw refused values in these records or public errors.
+
+Any fact needed to distinguish authorized writes must already be bound by the approved public result and accepted authority path. A private header may record its verified provenance; it cannot add an undisplayed target, destination, selection or grant generation to an old confirmation. Missing required public binding refuses pending the authorized producer/consumer join.
+
+### 11.4 Explicit draft encoding and resource limits
+
+These are finite proposed custody-profile limits. They do not narrow the existing read-only public preview or silently change its schema. Before implementing a larger profile or a different storage contract, obtain the owning disposition; never truncate, omit a bound field, split into unbounded generic keys or silently upgrade a record to fit.
+
+| Bound | Maximum, inclusive |
+| --- | ---: |
+| Complete admission envelope, raw and canonical bytes | 2,097,152 |
+| Canonical original P0 bytes | 1,048,576 |
+| One event record, excluding its LF terminator | 65,536 |
+| Complete serialized journal, including terminators | 8,388,608 |
+| Events, including sequence-zero admission | 8,192 |
+| Original actions | 256 |
+| Attempts per action | 16 |
+| Container nesting depth; outer object is depth 1 | 32 |
+| Members of any one array or object | 4,096 |
+| Any decoded string's UTF-8 bytes | 4,096 |
+| Opaque identifier's decoded UTF-8 bytes | 256 |
+
+All limits apply together, before authority is acted on. Apply a raw-byte cap before decoding and depth/container caps during parsing. Reject invalid UTF-8, BOM, duplicate keys at any depth, non-finite numbers, trailing content, malformed lengths, unknown record version/field and wrong field types. New control counters are exact nonnegative JSON-safe integers at most `2**53-1`, excluding booleans; required attempts start at 1. Embedded P0 keeps its producer-validated finite JSON types without coercion. Operation/request IDs encode 16 bytes as 32 lowercase hex characters; SHA-256 references are 64 lowercase hex characters; other nonempty opaque IDs obey the smaller bound above.
+
+The proposed journal framing is one canonical JSON event followed by LF. The complete admission is one bounded JSON envelope. A missing event terminator is a torn record even if a JSON prefix parses. No salvage/truncate-last-line path admits resume. External source/model bytes are not embedded in events: bounded references must resolve exact independently verifiable evidence. If history or evidence reaches a limit, stop before the next effect or publication; no compaction or rollover that loses history is approved by this draft.
+
+### 11.5 Initial versus resume lookup and uniqueness
+
+`initial`, `resume` and `inspect` below are authenticated internal intents; this paper adds no CLI flag. The receiving CLI/API owner must preserve their distinction. Bare `--apply D0`, a caller's fresh flag, a missing app-state key or `load_journal() is None` cannot decide that no previous effects exist.
+
+| Trusted lookup result | Required disposition |
+| --- | --- |
+| Initial request; enrolled current home proves never-issued lookup/request binding | Revalidate exact fresh P0/D0 and all existing authority; conditionally issue one operation. All admission prerequisites still apply. |
+| Replay of the same initial request and exact complete binding | Resolve the already-issued operation and report its state; no second admission or automatic action replay. |
+| Initial request conflicts with an active, incomplete, terminal or uncertain matching operation | Refuse fresh creation; require exact existing-operation inspection/resume or a separately authorized recovery decision. A new request ID is not a reset. |
+| Resume; exactly one operation, index/header/current witness all agree | Candidate for complete revalidation and remaining-only execution under the existing rules. Lookup success is not action authority. |
+| Resume with zero records, missing index or missing header/history | Refuse lost/unknown custody; never fall back to initial. |
+| Duplicate matches, index/header mismatch, foreign context or unsupported version | Refuse without selecting newest/first or exposing a foreign record. |
+| Home/epoch/current witness missing or restored state cannot prove currentness | Refuse both initial and resume; an empty directory/database is not verified never-issued state. |
+| Completed operation with exact selected receipt and valid custody | Read-only historical recognition; no second target action, restart or publication. Current readiness is separate. |
+
+Issuance must conditionally reserve the complete lookup/request binding under the home serializer. Before any target effect, immutable A0, its trusted receipt, the unique index, admitted event and retained current-state witness must all be durably consistent. Interrupted issuance remains a reserved/incomplete claim; it is not erased to manufacture absence. Concurrent claimants cannot both issue or execute the same operation. After acquiring serialization, reload the index, header, journal and witness rather than using a pre-lock cached result.
+
+A newly proposed operation after loss or uncertain effects requires explicit recovery disposition, a fresh applicable plan and its real authority. Preserve the old claim/history and disclose known and uncertain effects. Changing D0, home, actor, epoch or operation ID must not route around unresolved custody. This draft authorizes neither a reset command nor deletion of a terminal or damaged record.
+
+### 11.6 Append-only transitions, receipts and rollback refusal
+
+An event uses schema `astrid.requirements-event.draft1` and binds operation/home/epoch/realm/actor, immutable header reference and D0, sequence, predecessor hash, event kind, original action reference or null, attempt, input/target/writer references, bounded evidence references, known effects, fixed error code and retry disposition. Sequence zero is `admitted` with null predecessor; subsequent sequences are contiguous. Each event's SHA-256 covers domain `astrid.requirements-event.draft1` plus NUL and its canonical content except its own hash. The allowed kinds are `admitted`, `action_started`, `action_verified`, `action_failed`, `action_indeterminate`, `restart_required`, `restart_observed`, `recovery_observed`, `publication_prepared` and `publication_observed`. Unknown kinds refuse. Recovery observations are limited to independently verified completion, independently established safe retry, or historic publication; they preserve prior events and supply no new action/authority. Admission/publication events have null action and attempt zero; action events identify the exact original action and a positive attempt. Restart/recovery events bind the original action/attempt when they concern an action, otherwise the exact operation/publication reference.
+
+| Transition | Required evidence / refusal |
+| --- | --- |
+| Admitted → action started | Exact original action/dependencies, current applicability/authority, selected target lock and durable intent/current witness before the first effect. |
+| Started → verified | That attempt's complete independently observed postcondition and durable receipt; expected hashes, listings and a `done` flag are insufficient. |
+| Started → failed/indeterminate | Retain actual known effects. No generic retry permission; a node/pip uncertainty stays manual. |
+| Failed → later attempt | Explicit writer recovery proof for the original intent and a new monotone attempt, within its bound; retain failure history. |
+| Verified → restart required → restart observed | Same bound installation and explicit new live process/schema/readiness witness; no automatic restart or target switch. |
+| All effects verified → publication prepared → publication observed | Exact complete staged bundle/receipts and expected selection, then independent observation of the matching selected revision. Final receipt is frozen before selection and never rewritten to acknowledge itself. |
+
+Reject missing starts, unmatched attempts, out-of-order/duplicate sequences, a changed predecessor/header/operation, extra actions, evidence for another destination, completion without full verification, or new target/publication work after terminal completion. Receipts and effect rules must independently derive the complete structural difference from P0 to Pt as in §3.3, retaining truthful D0 and Dt. A matching chain does not explain an external change or allow broad ignored subtrees.
+
+**A valid older history is still a rollback.** A separate authenticated current-state witness must bind the issued operation/header and at least its latest committed sequence, event hash and phase/publication reference. It must survive the restore/loss domain of the ordinary operation records and index. Journal, index and witness must agree exactly; any side ahead/behind or unavailable freezes ordinary execution. Do not choose the longest copy, repair a checksum, silently discard a tail, lower the witness, or treat a rolled-back terminal operation as pending. The owner must prove the concrete update/durability protocol before live use; this paper does not assume a cross-file atomic transaction.
+
+Runtime's protected [revocation journal](https://github.com/banodoco/astrid-runtime/blob/b1ba26e86ba284193dfd3461110aefc30192cfe3/runtime_protocol/revocation_journal.py) is a narrower analogy, not a WS-3 store or borrowed lock/key. Ordinary checksums or a MAC on an old checkpoint do not establish freshness. If every independently trusted issuance/current-state witness is lost or rolled back, automated recovery cannot prove absence or reconstruct authority. Refuse further effects and report the last verifiable facts; an explicit owner-routed recovery decision is required. No absolute rollback protection is claimed without that surviving authority.
+
+### 11.7 Locks and effect boundaries
+
+Read-only identity, authority and format checks precede any effectful lock acquisition. The existing target lock can create/write lock metadata; it must not be used to initialize an unauthorized target. When locks coexist, use **existing selected target lock → distinct operation/journal serialization → short common entry-selection lock**. Release any home transaction used only for a preliminary lookup before acquiring an earlier lock, then reload under the required order. Never nest the non-reentrant target lock by calling unchanged `align(apply=True)` from inside it; that path also persists approval before its own lock. The already-locked selected writer remains an explicitly coordinated receiving seam.
+
+The existing entry publisher stages and calls its hook outside the final selection lock. The new operation adapter must respect that order, preserve actual staged P56 validation, and verify exact selection plus complete receipt identities at publication. Do not hold Runtime's private revocation lock across an API call or use it as operation serialization. No one of these locks is an enforceable grant-revoke fence for external target writes. Release all target/operation/entry locks while waiting for an operator restart; reacquire and revalidate everything before continuing.
+
+### 11.8 Loss, crash and post-publication recovery
+
+Recovery starts with authenticated read-only inspection of the exact operation, its surviving current-state witness and relevant target/entry evidence. It does not initialize missing state. A refusal preserves trusted records and selected entry; after prior effects it reports those effects and uncertainty rather than claiming zero historical writes. The table specifies paper behavior, not an available live recovery implementation.
+
+| Crash/loss point | Required result |
+| --- | --- |
+| Before complete durable admission | No target effects are permitted. An incomplete issuance stays reserved and blocks fresh fallback; absence can be used only when independently proved by the home. |
+| After durable action intent, before terminal receipt | Treat the attempt as indeterminate. Only that writer's exact recovery verifier may establish the complete postcondition or proven safe retry; never infer no effect from no receipt. |
+| Effect completed, receipt/checkpoint lost | With intact admission/intent/custody, independently reverify all effects and append a recovery observation under the approved storage protocol before skipping work. Unknown pip effects remain manual. |
+| Admission, intent or current-state witness lost after possible effects | Refuse action/republication. Target bytes, P56 or a copied final receipt cannot recreate A0. Report known/uncertain effects for explicit recovery. |
+| Valid older journal/index restored | Refuse against the retained current witness, including an old pre-start or pre-publication state; no automatic replay or new epoch. |
+| Waiting for restart, including journal loss or wrong/new unrelated process | No action or publication. A changed PID/schema alone does not recreate custody or prove the required same-target restart. |
+| Staged members complete, selection not changed | R0 remains selected. Do not treat the stage as published; any later attempt needs full current admission/effect/stage/selection revalidation. |
+| R1 selected, publication acknowledgement missing | With intact custody and complete matching frozen admission/action/P56/lock/bundle receipts, recognize the historic commit read-only; no target replay or second selection. Any later bookkeeping append requires independently admitted storage permission and cannot authorize new effects. |
+| R1 selected, any required receipt absent/mismatched, or custody missing | Refuse automatic completion/republication and report inconsistent or untrusted publication. Do not inherit root/older sidecars or rewrite selected receipts. |
+| R-other selected by a concurrent publisher | Preserve R-other exactly. Report the operation's verified history and selection conflict; never restore R0 over it or force R1. |
+
+Complete old-or-new visibility among participating publishers does not prove file/directory power-loss durability. Before claiming recoverable committed publication, the receiving owners must qualify the complete member flush/order and retained witness behavior. Failure at a resource bound, persistence step or authority boundary stops new effects; it does not undo prior target changes or certify that the previous environment still runs.
+
+### 11.9 Grant linearization remains a separate blocked dependency
+
+The required cross-plan contract must name and prove the authorization linearization point for **each external effect and final selection commit**, including a slow transfer, revoke after a status read, revoke after the last pre-publication check, actor/realm changes, restore, and loss of the enforcing authority. [Runtime candidate `grant_status`](https://github.com/banodoco/astrid-runtime/blob/b1ba26e86ba284193dfd3461110aefc30192cfe3/runtime_protocol/service.py) releases its mutex before returning; it supplies no lease, action reservation or external-write fence. Historical approve/reapprove replay is not current status. An operation lock, extra GET, local boolean, event hash, F4 capability or entry CAS cannot close the race.
+
+Until the orchestrator-owned P35/TR-1/P90 boundary is implemented and proved, a grant-dependent route performs no new target effect, staging/approval publication or selection commit. It also cannot bypass that gate by reclassifying the operation as an independently approved entry. The original authority origin and required grants stay bound; ambiguous or mixed-origin substitution refuses. Existing independently approved entries retain only their already-admitted scope; this paper creates no broader precedence rule. Read-only inspection may truthfully report earlier effects without reviving or extending permission.
+
+No endpoint, token/lease type, new scope, Runtime schema, backup expansion or lock move is approved here. The concrete custody store/authenticator/current-state witness and any revocation-aware action/publication mechanism must be separately scoped and dispositioned by the orchestrator before product implementation. Successful receipt visibility alone must not enable the blocked path.
+
+### 11.10 Preservation, fixtures and receiving claims
+
+The new fixture separates positive **paper traces**, refusal scenarios and maximum/maximum-plus-one format boundaries. It preserves the original five-action partial/resume/restart outcomes and every original refusal oracle; the original JSON file remains byte-identical. All cases retain the exact original P0/D0/header, original action identities and P56 rules, and forbid fresh fallback or invented authority after loss. A positive shape or trace is conditional on the specified verified evidence; no fixture field is a live verifier or a collected product test.
+
+The concrete `FixturePack` source remains unidentified: the original fixture contains no repository/full commit/source capture/model hash-size declaration. Neither an existing ignore rule nor its absence has been established. A future real producer-backed witness must show both ordinary untracked nested A5 refusal and an already-pinned compatible source plus independent full A5 byte verification for the positive case. No apply-created `.gitignore`/local exclude, suppressed dirty observation, moved bound destination or unproved custom-node writer is authorized.
+
+**Receiving claims:** issuer enrollment and typed home/restore ownership; authenticated context and operation lookup wiring; retained issuance/current-state witness and bounded durable encoding; actual effect reconciliation and already-locked selected writers; same-target restart evidence; complete staged receipt/durability/recovery integration; the separately proven grant linearization boundary; concrete pinned A5 source/writer; actual joined Linux product proof. The newly landed entry-selection and F4 seams retain their published limits. This addendum is ready for contract consideration without claiming those implementations or another RS1 review round.
+
+**Validation for this append:** Dev documentation check with the repository-pinned Otto, strict JSON parsing, cross-reference/limit/state consistency of the new paper fixture, and exact preservation of the old document prefix and original fixture. The handoff records commands, counts and the sole-parent successor. Product tests and live operations are not run for this paper task.
+
+Signed: **r16-p90-rs15-recheck**

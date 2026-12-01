@@ -1,0 +1,1013 @@
+{
+  "schema": "astrid.rs1-5-custody-fixtures.draft1",
+  "purpose": "Symbolic paper-contract oracles only. No live issuer, storage API, authenticator, grant fence, producer-backed fixture, or product execution is supplied.",
+  "product_tests_run": false,
+  "predecessor": {
+    "dev_ref": "13a107b986ef78da16c146ece936ec638068cc47",
+    "contract": "../rs1-5-action-record-contract.md",
+    "fixture": "rs1-5-contract-cases.json",
+    "preserve_entire_contract_prefix": true,
+    "preserve_fixture_bytes": true
+  },
+  "authority_sources": [
+    "https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327352178",
+    "https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327212095",
+    "https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7327237765",
+    "https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327336449"
+  ],
+  "evidence_limits": {
+    "live_issuer_home_selected": false,
+    "operation_antirollback_proven": false,
+    "grant_action_publication_linearization_proven": false,
+    "fixturepack_repo": null,
+    "fixturepack_commit": null,
+    "fixturepack_ignore_member": null,
+    "a5_model_declaration": null,
+    "entry_guarantee": "participating_import_as_entry_publishers_atomic_selection_visibility_only",
+    "nonparticipating_writers_qualified": false,
+    "power_loss_durability_qualified": false
+  },
+  "symbols": {
+    "P0": "Unchanged original public producer JSON, never supplied by this fixture",
+    "D0": "Its original verified producer digest, not a literal apply token",
+    "Pt": "Fresh actual public plan after progress",
+    "Dt": "Its true current digest, never substituted for D0",
+    "A0": "Separately trusted immutable admission, not provided by symbolic data",
+    "OP0": "Symbolic operation ID; actual profile requires issuer-allocated 32 lowercase hex characters",
+    "H0": "Enrolled issuer-controlled operation home",
+    "EPOCH0": "Current authenticated home epoch",
+    "ACTOR0": "Actor from verified connection",
+    "REALM0": "Realm from verified connection",
+    "R0": "Originally selected complete entry or the separately stated absence condition",
+    "R1": "Exact complete revision published for OP0",
+    "R-other": "Concurrent selection that must be preserved",
+    "W6": "Independent current witness bound to OP0/header/sequence 6/event E6",
+    "LOOKUP0": "Complete immutable lookup tuple, not D0 alone"
+  },
+  "profile": {
+    "status": "proposed_paper_profile_not_installed_contract",
+    "schemas": {
+      "admission": "astrid.requirements-admission.draft1",
+      "custody": "astrid.requirements-custody.draft1",
+      "event": "astrid.requirements-event.draft1"
+    },
+    "admission_header_fields": [
+      "schema",
+      "operation_id",
+      "request_id",
+      "issuer_id",
+      "issuer_policy_version",
+      "producer_adapter_identity",
+      "home_id",
+      "home_epoch",
+      "realm_id",
+      "actor_id",
+      "original_plan",
+      "original_digest",
+      "source_capture",
+      "selected_target_binding",
+      "expected_entry_binding",
+      "authority_basis",
+      "required_grant_bindings",
+      "action_mapping",
+      "lookup_binding"
+    ],
+    "admission_envelope_fields": [
+      "header",
+      "header_sha256",
+      "custody_receipt_ref"
+    ],
+    "custody_view_fields": [
+      "schema",
+      "home_id",
+      "home_epoch",
+      "realm_id",
+      "actor_id",
+      "lookup_binding",
+      "issuance_state",
+      "operation_id",
+      "header_sha256",
+      "committed_sequence",
+      "committed_event_sha256",
+      "committed_phase",
+      "publication_ref",
+      "retained_witness_ref"
+    ],
+    "issuance_states": [
+      "never_issued",
+      "reserved_incomplete",
+      "active",
+      "terminal",
+      "lost_or_corrupt"
+    ],
+    "event_fields": [
+      "schema",
+      "operation_id",
+      "home_id",
+      "home_epoch",
+      "realm_id",
+      "actor_id",
+      "header_sha256",
+      "original_digest",
+      "sequence",
+      "previous_event_sha256",
+      "event",
+      "action_ref",
+      "attempt",
+      "input_identity_ref",
+      "target_binding_ref",
+      "writer_ref",
+      "evidence_refs",
+      "known_effects",
+      "bounded_error_code",
+      "retry_disposition",
+      "event_sha256"
+    ],
+    "event_kinds": [
+      "admitted",
+      "action_started",
+      "action_verified",
+      "action_failed",
+      "action_indeterminate",
+      "restart_required",
+      "restart_observed",
+      "recovery_observed",
+      "publication_prepared",
+      "publication_observed"
+    ],
+    "recovery_outcomes": [
+      "independently_verified_completion",
+      "independently_established_safe_retry",
+      "historic_publication"
+    ],
+    "canonicalization": "sort keys; compact separators; ASCII escapes; no non-finite numbers; preserve array order and exact JSON values",
+    "integrity_domains": {
+      "header": {
+        "text": "astrid.requirements-admission.draft1",
+        "separator_byte": 0
+      },
+      "event": {
+        "text": "astrid.requirements-event.draft1",
+        "separator_byte": 0
+      }
+    },
+    "integrity_is_authority": false,
+    "framing": "bounded complete admission JSON; canonical event JSON followed by LF; missing terminator refuses",
+    "limits": {
+      "admission_bytes": 2097152,
+      "original_plan_bytes": 1048576,
+      "event_bytes": 65536,
+      "journal_bytes": 8388608,
+      "events": 8192,
+      "actions": 256,
+      "attempts_per_action": 16,
+      "nesting_depth": 32,
+      "container_members": 4096,
+      "string_utf8_bytes": 4096,
+      "identifier_utf8_bytes": 256
+    },
+    "all_limits_apply_together": true,
+    "control_integer_max": 9007199254740991,
+    "operation_id_lower_hex_length": 32,
+    "digest_lower_hex_length": 64,
+    "unknown_fields_and_versions": "refuse",
+    "oversized_record_policy": "stop_before_next_effect_or_publication_without_truncation_sharding_or_rollover"
+  },
+  "preservation": {
+    "original_snapshot": "P0",
+    "original_digest": "D0",
+    "current_digest": "Dt",
+    "original_action_aliases": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5"
+    ],
+    "initial_partial": {
+      "done": [
+        "A1",
+        "A2"
+      ],
+      "failed": [
+        "A3"
+      ],
+      "pending": [
+        "A4",
+        "A5"
+      ]
+    },
+    "normal_resume_calls": [
+      "A3",
+      "A4",
+      "A5"
+    ],
+    "post_restart_calls": [
+      "A5"
+    ],
+    "original_fixture_oracle_counts": {
+      "binding_refusals": 26,
+      "journal_refusals": 12,
+      "receipt_failures": 6,
+      "crash_windows": 4,
+      "journal_prefix_events": 7
+    },
+    "all_original_approval_refusal_bindings": true,
+    "no_p56_or_old_model_digest_as_whole_plan_authority": true,
+    "no_undisplayed_binding_added_to_old_confirmation": true,
+    "no_live_write_from_grant_status_get_or_cas": true,
+    "original_a5_destination": "custom_nodes/FixturePack/models/adapter.bin",
+    "no_fixture_source_or_ignore_rule_invented": true
+  },
+  "common_refusal_oracle": {
+    "new_target_writer_calls": [],
+    "automatic_restart_calls": 0,
+    "entry_selection_writes": 0,
+    "approval_or_grant_writes": 0,
+    "fresh_operation_fallback": false,
+    "reconstructed_authority": false,
+    "history_rewrite": false,
+    "lowered_current_witness": false,
+    "original_header_and_P0_D0_unchanged": true,
+    "preserve_actual_current_selection": true,
+    "retain_and_report_prior_effects": true,
+    "no_claim_of_zero_historical_effects_after_start": true,
+    "returned_diagnostic": "fixed bounded reason; no foreign record or raw untrusted payload"
+  },
+  "base_state": {
+    "operation": "OP0",
+    "home": "H0",
+    "home_epoch": "EPOCH0",
+    "actor": "ACTOR0",
+    "realm": "REALM0",
+    "lookup": "LOOKUP0",
+    "admission": "A0",
+    "snapshot": "P0",
+    "digest": "D0",
+    "journal_prefix_from_original_fixture": true,
+    "latest_sequence": 6,
+    "latest_event_ref": "E6",
+    "current_witness": "W6",
+    "selected_entry": "R0",
+    "prior_verified_effects": [
+      "A1",
+      "A2"
+    ]
+  },
+  "positive_paper_traces": [
+    {
+      "id": "P01",
+      "name": "explicit_initial_with_trusted_never_issued_state",
+      "requires": [
+        "enrolled_current_home_and_authenticated_context",
+        "independent_authority_within_existing_admitted_scope",
+        "all_required_public_bindings_already_present",
+        "exact_fresh_P0_D0",
+        "trusted_never_issued_lookup_and_request"
+      ],
+      "expect": {
+        "issue_count": 1,
+        "record_before_effect": [
+          "immutable_A0",
+          "trusted_issuance_receipt",
+          "unique_index",
+          "admitted_event",
+          "retained_current_witness"
+        ],
+        "new_target_writer_calls": [],
+        "actual_product_permission": false
+      }
+    },
+    {
+      "id": "P02",
+      "name": "same_operation_verified_partial_resume",
+      "requires": [
+        "exactly_one_matching_current_operation",
+        "full_header_index_journal_witness_agreement",
+        "complete_independent_effect_reconciliation",
+        "all_remaining_action_authority_revalidated",
+        "original_safe_model_retry_policy"
+      ],
+      "expect": {
+        "reverify": [
+          "A1",
+          "A2"
+        ],
+        "abstract_remaining_calls": [
+          "A3",
+          "A4",
+          "A5"
+        ],
+        "snapshot": "P0",
+        "digest": "D0",
+        "fresh_digest": "Dt",
+        "actual_product_permission": false
+      }
+    },
+    {
+      "id": "P03",
+      "name": "same_initial_request_replay",
+      "requires": [
+        "same_authenticated_request_id",
+        "same_complete_lookup_and_header",
+        "current_custody"
+      ],
+      "expect": {
+        "operation": "OP0",
+        "additional_admissions": 0,
+        "new_target_writer_calls": [],
+        "selection_writes": 0,
+        "actual_product_permission": false
+      }
+    },
+    {
+      "id": "P04",
+      "name": "intact_restart_barrier_correct_same_target_witness",
+      "requires": [
+        "custody_and_all_bindings_intact",
+        "correct_new_process_and_live_schema",
+        "full_revalidation_after_reacquiring_locks",
+        "existing_action_authority"
+      ],
+      "expect": {
+        "reverify": [
+          "A1",
+          "A2",
+          "A3",
+          "A4"
+        ],
+        "abstract_remaining_calls": [
+          "A5"
+        ],
+        "automatic_restart_calls": 0,
+        "actual_product_permission": false
+      }
+    },
+    {
+      "id": "P05",
+      "name": "post_selection_pre_ack_read_only_recognition",
+      "requires": [
+        "intact_current_issuance_and_history_custody",
+        "selected_R1_matches_OP0",
+        "complete_frozen_bundle_P56_lock_action_receipt",
+        "independent_permission_to_inspect"
+      ],
+      "expect": {
+        "outcome": "recognize_historic_publication_read_only",
+        "new_target_writer_calls": [],
+        "selection_writes": 0,
+        "selected_receipt_rewrites": 0,
+        "journal_writes": 0,
+        "actual_product_permission": false
+      }
+    },
+    {
+      "id": "P06",
+      "name": "lost_outcome_receipt_with_intact_intent_and_verified_effect",
+      "requires": [
+        "intact_A0_started_intent_index_and_current_witness",
+        "writer_specific_full_postcondition_verifier",
+        "independently_admitted_recovery_storage_permission",
+        "no_unknown_pip_effects",
+        "all_remaining_action_authority_revalidated"
+      ],
+      "expect": {
+        "recovery_event": "recovery_observed",
+        "recovered_action": "A3",
+        "recovered_outcome": "independently_verified_completion",
+        "duplicate_A3_writer_calls": 0,
+        "abstract_remaining_calls": [
+          "A4",
+          "A5"
+        ],
+        "prior_history_preserved": true,
+        "actual_product_permission": false
+      }
+    }
+  ],
+  "refusal_cases": [
+    {
+      "id": "I01",
+      "category": "custody_identity",
+      "scenario": "caller_claimed_issuer_without_authenticated_issuance",
+      "required_reason": "untrusted_issuer"
+    },
+    {
+      "id": "I02",
+      "category": "custody_identity",
+      "scenario": "unknown_or_replaced_home_or_home_epoch",
+      "required_reason": "untrusted_home"
+    },
+    {
+      "id": "I03",
+      "category": "custody_identity",
+      "scenario": "copied_byte_identical_record_in_another_home",
+      "required_reason": "foreign_home"
+    },
+    {
+      "id": "I04",
+      "category": "custody_identity",
+      "scenario": "authenticated_realm_changed_despite_identical_JSON_labels",
+      "required_reason": "foreign_realm"
+    },
+    {
+      "id": "I05",
+      "category": "custody_identity",
+      "scenario": "authenticated_actor_changed_despite_identical_JSON_labels",
+      "required_reason": "foreign_actor"
+    },
+    {
+      "id": "I06",
+      "category": "custody_identity",
+      "scenario": "same_endpoint_different_selected_installation",
+      "required_reason": "target_binding_mismatch"
+    },
+    {
+      "id": "I07",
+      "category": "custody_identity",
+      "scenario": "different_entry_namespace_destination_or_expected_selection",
+      "required_reason": "entry_binding_mismatch"
+    },
+    {
+      "id": "I08",
+      "category": "custody_identity",
+      "scenario": "source_authored_or_generic_app_state_record_with_valid_hashes",
+      "required_reason": "not_typed_issuance_authority"
+    },
+    {
+      "id": "H01",
+      "category": "immutable_admission",
+      "scenario": "P0_changed_but_original_D0_retained",
+      "required_reason": "original_plan_integrity_mismatch"
+    },
+    {
+      "id": "H02",
+      "category": "immutable_admission",
+      "scenario": "P0_D0_and_header_chain_recomputed_under_existing_operation",
+      "required_reason": "immutable_issuance_mismatch"
+    },
+    {
+      "id": "H03",
+      "category": "immutable_admission",
+      "scenario": "header_identity_or_authority_basis_changed_with_valid_integrity",
+      "required_reason": "immutable_header_mismatch"
+    },
+    {
+      "id": "H04",
+      "category": "immutable_admission",
+      "scenario": "current_Dt_substituted_for_original_D0",
+      "required_reason": "original_digest_substitution"
+    },
+    {
+      "id": "H05",
+      "category": "immutable_admission",
+      "scenario": "P56_code_or_old_wanted_set_digest_used_as_A0",
+      "required_reason": "missing_whole_plan_authority"
+    },
+    {
+      "id": "H06",
+      "category": "immutable_admission",
+      "scenario": "source_capture_missing_or_rebuilt_from_changed_live_source",
+      "required_reason": "source_capture_unverified"
+    },
+    {
+      "id": "H07",
+      "category": "immutable_admission",
+      "scenario": "action_index_requirement_kind_or_descriptor_substituted",
+      "required_reason": "original_action_mapping_mismatch"
+    },
+    {
+      "id": "H08",
+      "category": "immutable_admission",
+      "scenario": "duplicate_or_extra_action_added_to_frozen_mapping",
+      "required_reason": "action_set_mismatch"
+    },
+    {
+      "id": "H09",
+      "category": "immutable_admission",
+      "scenario": "undisplayed_target_entry_or_grant_added_to_old_confirmation",
+      "required_reason": "missing_approved_public_binding"
+    },
+    {
+      "id": "H10",
+      "category": "immutable_admission",
+      "scenario": "required_grant_removed_or_reclassified_as_independent_entry",
+      "required_reason": "authority_origin_substitution"
+    },
+    {
+      "id": "L01",
+      "category": "lookup_and_uniqueness",
+      "scenario": "resume_returns_zero_records",
+      "required_reason": "missing_resume_never_fresh"
+    },
+    {
+      "id": "L02",
+      "category": "lookup_and_uniqueness",
+      "scenario": "journal_exists_but_lookup_index_is_missing",
+      "required_reason": "lost_index"
+    },
+    {
+      "id": "L03",
+      "category": "lookup_and_uniqueness",
+      "scenario": "lookup_index_and_header_name_different_operations",
+      "required_reason": "index_header_mismatch"
+    },
+    {
+      "id": "L04",
+      "category": "lookup_and_uniqueness",
+      "scenario": "two_valid_operations_match_complete_lookup_tuple",
+      "required_reason": "ambiguous_operation"
+    },
+    {
+      "id": "L05",
+      "category": "lookup_and_uniqueness",
+      "scenario": "caller_requests_fresh_after_lost_failed_or_uncertain_resume",
+      "required_reason": "fresh_reset_forbidden"
+    },
+    {
+      "id": "L06",
+      "category": "lookup_and_uniqueness",
+      "scenario": "terminal_operation_represented_as_new_request_to_repeat_effects",
+      "required_reason": "completed_operation_not_new"
+    },
+    {
+      "id": "L07",
+      "category": "lookup_and_uniqueness",
+      "scenario": "second_concurrent_claimant_attempts_duplicate_issuance_or_effect",
+      "required_reason": "operation_already_claimed"
+    },
+    {
+      "id": "L08",
+      "category": "lookup_and_uniqueness",
+      "scenario": "old_restored_index_claims_absence_after_known_issuance",
+      "required_reason": "rollback_not_absence"
+    },
+    {
+      "id": "L09",
+      "category": "lookup_and_uniqueness",
+      "scenario": "home_currentness_unavailable_even_though_fresh_plan_matches",
+      "required_reason": "never_issued_state_unproved"
+    },
+    {
+      "id": "J01",
+      "category": "append_only_history",
+      "scenario": "duplicate_reordered_or_skipped_sequence",
+      "required_reason": "noncontiguous_history"
+    },
+    {
+      "id": "J02",
+      "category": "append_only_history",
+      "scenario": "wrong_predecessor_hash_or_header_reference",
+      "required_reason": "chain_binding_mismatch"
+    },
+    {
+      "id": "J03",
+      "category": "append_only_history",
+      "scenario": "event_is_for_foreign_operation_realm_actor_or_target",
+      "required_reason": "event_context_mismatch"
+    },
+    {
+      "id": "J04",
+      "category": "append_only_history",
+      "scenario": "verified_event_has_no_matching_started_attempt",
+      "required_reason": "missing_durable_intent"
+    },
+    {
+      "id": "J05",
+      "category": "append_only_history",
+      "scenario": "done_flag_or_expected_checksum_without_observed_full_receipt",
+      "required_reason": "postcondition_unverified"
+    },
+    {
+      "id": "J06",
+      "category": "append_only_history",
+      "scenario": "reused_decreased_or_unmatched_attempt_number",
+      "required_reason": "invalid_attempt_transition"
+    },
+    {
+      "id": "J07",
+      "category": "append_only_history",
+      "scenario": "extra_effect_after_terminal_publication",
+      "required_reason": "terminal_operation_replay"
+    },
+    {
+      "id": "J08",
+      "category": "append_only_history",
+      "scenario": "actual_diff_copied_as_explanation_or_approval_observation_subtree_ignored",
+      "required_reason": "effect_reconciliation_unproved"
+    },
+    {
+      "id": "R01",
+      "category": "rollback_and_loss",
+      "scenario": "valid_old_prefix_replayed_below_retained_sequence",
+      "required_reason": "history_rollback"
+    },
+    {
+      "id": "R02",
+      "category": "rollback_and_loss",
+      "scenario": "authenticated_old_checkpoint_and_index_restored_together",
+      "required_reason": "current_witness_mismatch"
+    },
+    {
+      "id": "R03",
+      "category": "rollback_and_loss",
+      "scenario": "current_witness_missing_while_header_and_history_look_valid",
+      "required_reason": "currentness_unproved"
+    },
+    {
+      "id": "R04",
+      "category": "rollback_and_loss",
+      "scenario": "current_witness_ahead_of_event_history_after_crash",
+      "required_reason": "incomplete_committed_history"
+    },
+    {
+      "id": "R05",
+      "category": "rollback_and_loss",
+      "scenario": "history_ahead_of_current_witness_without_committed_protocol_receipt",
+      "required_reason": "uncommitted_or_forged_tail"
+    },
+    {
+      "id": "R06",
+      "category": "rollback_and_loss",
+      "scenario": "issuer_or_key_home_lost_then_reinitialized_as_empty",
+      "required_reason": "lost_custody_not_new_home"
+    },
+    {
+      "id": "R07",
+      "category": "rollback_and_loss",
+      "scenario": "known_loss_of_all_independent_currentness_witnesses",
+      "required_reason": "no_surviving_independent_currentness",
+      "context": "Custody verification is unavailable; return refusal. This does not claim detection of an indistinguishable rollback of every trusted boundary."
+    },
+    {
+      "id": "R08",
+      "category": "rollback_and_loss",
+      "scenario": "caller_selects_another_epoch_or_digest_to_escape_lost_operation",
+      "required_reason": "loss_reset_forbidden"
+    },
+    {
+      "id": "C01",
+      "category": "crash_restart_publication",
+      "scenario": "incomplete_issuance_checkpoint_claimed_as_fresh_absence",
+      "required_reason": "reserved_incomplete_admission"
+    },
+    {
+      "id": "C02",
+      "category": "crash_restart_publication",
+      "scenario": "started_intent_without_terminal_receipt_and_unknown_effect",
+      "required_reason": "indeterminate_manual"
+    },
+    {
+      "id": "C03",
+      "category": "crash_restart_publication",
+      "scenario": "effects_present_but_A0_or_started_intent_is_lost",
+      "required_reason": "effects_do_not_recreate_admission"
+    },
+    {
+      "id": "C04",
+      "category": "crash_restart_publication",
+      "scenario": "failed_node_pip_effects_replayed_or_sentinel_cleared",
+      "required_reason": "unknown_installer_effects_manual"
+    },
+    {
+      "id": "C05",
+      "category": "crash_restart_publication",
+      "scenario": "restart_seen_after_operation_custody_loss",
+      "required_reason": "restart_does_not_restore_authority"
+    },
+    {
+      "id": "C06",
+      "category": "crash_restart_publication",
+      "scenario": "restart_process_or_target_schema_does_not_match_barrier",
+      "required_reason": "restart_not_verified"
+    },
+    {
+      "id": "C07",
+      "category": "crash_restart_publication",
+      "scenario": "selected_R1_has_missing_or_mismatched_frozen_receipt_member",
+      "required_reason": "publication_unverifiable"
+    },
+    {
+      "id": "C08",
+      "category": "crash_restart_publication",
+      "scenario": "selected_R1_complete_but_operation_issuance_custody_missing",
+      "required_reason": "publication_not_admission"
+    },
+    {
+      "id": "C09",
+      "category": "crash_restart_publication",
+      "scenario": "R_other_selected_after_crash_then_attempt_to_restore_R0_or_force_R1",
+      "required_reason": "preserve_concurrent_selection"
+    },
+    {
+      "id": "C10",
+      "category": "crash_restart_publication",
+      "scenario": "unselected_stage_or_CAS_token_used_as_complete_publication_proof",
+      "required_reason": "stage_or_CAS_not_publication_custody"
+    },
+    {
+      "id": "G01",
+      "category": "grant_boundary",
+      "scenario": "status_GET_then_concurrent_revoke_then_external_action",
+      "required_reason": "grant_linearization_unproved"
+    },
+    {
+      "id": "G02",
+      "category": "grant_boundary",
+      "scenario": "status_then_slow_transfer_revoke_then_next_effect_or_publication",
+      "required_reason": "grant_linearization_unproved"
+    },
+    {
+      "id": "G03",
+      "category": "grant_boundary",
+      "scenario": "final_status_check_then_revoke_then_selection_commit",
+      "required_reason": "grant_publication_linearization_unproved"
+    },
+    {
+      "id": "G04",
+      "category": "grant_boundary",
+      "scenario": "two_GETs_or_local_operation_lock_claimed_to_fence_revoke",
+      "required_reason": "no_enforceable_external_write_fence"
+    },
+    {
+      "id": "G05",
+      "category": "grant_boundary",
+      "scenario": "historical_approve_or_reapprove_response_replayed_after_revoke",
+      "required_reason": "historical_response_not_authority"
+    },
+    {
+      "id": "G06",
+      "category": "grant_boundary",
+      "scenario": "old_backup_or_changed_generation_actor_realm_used_for_required_grant",
+      "required_reason": "current_grant_binding_invalid"
+    },
+    {
+      "id": "G07",
+      "category": "grant_boundary",
+      "scenario": "current_status_or_enforcing_boundary_unavailable",
+      "required_reason": "required_grant_authority_unavailable"
+    },
+    {
+      "id": "G08",
+      "category": "grant_boundary",
+      "scenario": "F4_receipt_entry_CAS_or_independent_entry_label_used_to_bypass_required_grant",
+      "required_reason": "grant_dependency_cannot_be_reclassified"
+    },
+    {
+      "id": "F01",
+      "category": "strict_format",
+      "scenario": "duplicate_top_level_JSON_key",
+      "required_reason": "duplicate_key"
+    },
+    {
+      "id": "F02",
+      "category": "strict_format",
+      "scenario": "duplicate_nested_JSON_key_in_P0_or_evidence",
+      "required_reason": "duplicate_key"
+    },
+    {
+      "id": "F03",
+      "category": "strict_format",
+      "scenario": "NaN_Infinity_or_negative_Infinity",
+      "required_reason": "nonfinite_number"
+    },
+    {
+      "id": "F04",
+      "category": "strict_format",
+      "scenario": "invalid_UTF8_or_BOM",
+      "required_reason": "invalid_record_encoding"
+    },
+    {
+      "id": "F05",
+      "category": "strict_format",
+      "scenario": "trailing_content_or_declared_length_mismatch",
+      "required_reason": "invalid_record_frame"
+    },
+    {
+      "id": "F06",
+      "category": "strict_format",
+      "scenario": "complete_JSON_event_without_LF_terminator",
+      "required_reason": "torn_event_frame"
+    },
+    {
+      "id": "F07",
+      "category": "strict_format",
+      "scenario": "unknown_schema_version_or_unknown_record_field",
+      "required_reason": "unsupported_closed_record"
+    },
+    {
+      "id": "F08",
+      "category": "strict_format",
+      "scenario": "boolean_or_fractional_control_counter",
+      "required_reason": "wrong_counter_type"
+    },
+    {
+      "id": "F09",
+      "category": "strict_format",
+      "scenario": "negative_control_counter_or_counter_above_JSON_safe_range",
+      "required_reason": "counter_out_of_range"
+    },
+    {
+      "id": "F10",
+      "category": "strict_format",
+      "scenario": "missing_required_field_or_forbidden_null",
+      "required_reason": "invalid_record_shape"
+    },
+    {
+      "id": "F11",
+      "category": "strict_format",
+      "scenario": "wrong_identifier_or_digest_hex_length_case_or_characters",
+      "required_reason": "invalid_identity_encoding"
+    },
+    {
+      "id": "F12",
+      "category": "strict_format",
+      "scenario": "unknown_event_kind_or_unbounded_recovery_outcome",
+      "required_reason": "unsupported_transition"
+    }
+  ],
+  "boundary_cases": [
+    {
+      "id": "B01",
+      "limit": "admission_bytes",
+      "value": 2097152,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B02",
+      "limit": "admission_bytes",
+      "value": 2097153,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B03",
+      "limit": "original_plan_bytes",
+      "value": 1048576,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B04",
+      "limit": "original_plan_bytes",
+      "value": 1048577,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B05",
+      "limit": "event_bytes",
+      "value": 65536,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B06",
+      "limit": "event_bytes",
+      "value": 65537,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B07",
+      "limit": "journal_bytes",
+      "value": 8388608,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B08",
+      "limit": "journal_bytes",
+      "value": 8388609,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B09",
+      "limit": "events",
+      "value": 8192,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B10",
+      "limit": "events",
+      "value": 8193,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B11",
+      "limit": "actions",
+      "value": 256,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B12",
+      "limit": "actions",
+      "value": 257,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B13",
+      "limit": "attempts_per_action",
+      "value": 16,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B14",
+      "limit": "attempts_per_action",
+      "value": 17,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B15",
+      "limit": "nesting_depth",
+      "value": 32,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B16",
+      "limit": "nesting_depth",
+      "value": 33,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B17",
+      "limit": "container_members",
+      "value": 4096,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B18",
+      "limit": "container_members",
+      "value": 4097,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B19",
+      "limit": "string_utf8_bytes",
+      "value": 4096,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B20",
+      "limit": "string_utf8_bytes",
+      "value": 4097,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    },
+    {
+      "id": "B21",
+      "limit": "identifier_utf8_bytes",
+      "value": 256,
+      "other_limits": "within_bounds",
+      "expect": "format_boundary_only; no authority or live permission"
+    },
+    {
+      "id": "B22",
+      "limit": "identifier_utf8_bytes",
+      "value": 257,
+      "other_limits": "within_bounds",
+      "expect": "refuse_before_next_effect_or_publication; retain_prior_history"
+    }
+  ],
+  "required_future_product_witnesses": [
+    "actual typed home proves issuance/lookup/actor/realm/custody and retained currentness rather than fake booleans",
+    "actual target lock contention and operation uniqueness prevent duplicate actions with correct lock ordering",
+    "actual independent writer verifiers account for every P0/Pt structural difference",
+    "concurrent revoke cannot race external target effects or final publication under the separately approved boundary",
+    "complete selected receipt recovery is qualified beyond participating-publisher CAS visibility",
+    "concrete full FixturePack pin and declared A5 model are provided; ordinary untracked A5 refuses; compatible already-pinned source plus independently verified A5 is the positive control"
+  ],
+  "qualification_limits": [
+    {
+      "id": "Q01",
+      "condition": "all_records_keys_index_and_every_independent_authority_are_rolled_back_together_without_an_external_current_witness",
+      "claim": "No automatic detector or rollback-proof recovery is established. This lies outside the surviving-trust precondition and requires explicit recovery disposition.",
+      "product_behavior_proven": false
+    },
+    {
+      "id": "Q02",
+      "condition": "a_nonparticipating_publisher_or_power_loss_changes_selected_entry_or_receipts",
+      "claim": "Participating-publisher CAS visibility is insufficient; no complete durability/recovery proof is supplied.",
+      "product_behavior_proven": false
+    },
+    {
+      "id": "Q03",
+      "condition": "symbolic_FixturePack_A5_positive_path_is_used_without_concrete_pin_and_selected_writer",
+      "claim": "No source-ignore or nested-destination implementation claim follows from the paper trace.",
+      "product_behavior_proven": false
+    }
+  ]
+}
