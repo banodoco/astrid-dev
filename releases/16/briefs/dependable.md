@@ -2,7 +2,7 @@
 
 **Lane:** dependable
 **Releases:** 16
-**State:** running; Plan 93 base landed, with Desktop evidence before and after publication, Plan 94 landed, Plan 38 Agent blocked, Plan 79 App and Agent landed, Plan 90 reconciliation landed and WS-2 needs one candidate, Plan 31 waits for the freeze tuple (Thu 3 Dec 2026, 08:00Z)
+**State:** running; Plan 93 base landed, with Desktop evidence before and after publication, Plan 94 landed, Plan 38 Agent blocked, Plan 79 App and Agent landed, Plan 90 reconciliation landed and WS-2 continues on #224, Plan 31 waits for the freeze tuple (Thu 3 Dec 2026, 08:00Z)
 **Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026. The owner added Plan 90 on [1 December](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069).
 **Orchestrator:** Codex app chat `Set up dependable orchestrator` on the owner's computer, route S (Sol), mailbox `dependable-orchestrator` (owner, 28 Nov 2026)
 **Reviewer:** started by each plan's manager, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
@@ -22,7 +22,7 @@ By the cut, Plans 93, 94, 38 and 79 are in `release/16/main` with their CPU and 
 | [94 Dependable environment setup and recovery](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 16 | Landed in Agent `release/16/main`; closed for Release 16 | astrid-agent `release/16/plan-94` |
 | [38 One process identity](../../../plans/38-one-process-identity/plan.md) | 16 | Agent adoption remains blocked. [Lead checkpoints](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7299233990): Runtime follow-up Tue Dec 1 at 12:00Z, aligned 38-06 proof at 18:00Z, and 38-07 slot Wed Dec 2 at 06:00Z | astrid-runtime and astrid-agent `release/16/plan-38` |
 | [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 16 | [App #418](https://github.com/banodoco/astrid-app/pull/418) landed. [Agent #714](https://github.com/banodoco/astrid-agent/pull/714) awaits the Lead gate. LM-6 and LM-R run on the frozen tuple | astrid-runtime, astrid-agent and astrid-app `release/16/plan-79`, cut from `release/16/main` |
-| [90 Workflow set-up exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 16 | R16-90-0 evidence landed. Reconcile open WS-2 candidates before RS1. Unlanded cards continue in Release 17 | Agent, Runtime and VibeComfy `release/16/plan-90` |
+| [90 Workflow set-up exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 16 | R16-90-0 evidence landed. WS-2 follows [VibeComfy #224](https://github.com/banodoco/VibeComfy/pull/224) before RS1. Unlanded cards continue in Release 17 | Agent, Runtime and VibeComfy `release/16/plan-90` |
 | [31 Releases from astrid-dev](../../../plans/31-releases-from-astrid-dev/plan.md) | 16 | The freeze tuple: R16-31-6 on it, then R16-31-R; R16-31-G is the Lead's | astrid-dev and astrid-app `release/16/plan-31` |
 
 ## Queue

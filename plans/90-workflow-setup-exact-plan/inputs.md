@@ -16,7 +16,7 @@
 
 **Proof and limits:** Completion is in [plan.md](plan.md#completion). Estimates are inferred.
 
-**Review rounds:** Pending — recommended: RS1 after the plan and approval contract, plus two final rounds; cross-repository security work. Next: the owner confirms.
+**Review rounds:** Agreed under the [Lead decision](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7299326401) (1 December 2026). One RS1 contract review after WS-2 and up to two final integrated rounds. The first reviews the integrated result. The second runs only to verify fixes from the first.
 
 **Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. Release 16 (owner, 1 Dec 2026: "Get it queued ASAP … via chatgpt"; [#2086 7297204069](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069), [7297267289](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297267289)). One Codex manager; ChatGPT task chats for workers.
 
