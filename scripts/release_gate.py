@@ -1,0 +1,106 @@
+"""Read-only account approval gate for a merged Final release PR."""
+import argparse
+import json
+import re
+import subprocess
+import sys
+
+
+class Refused(Exception):
+    pass
+
+
+def api(path, *, pages=False, raw=False):
+    command = ["gh", "api", "-X", "GET", path]
+    if pages:
+        command += ["--paginate", "--slurp"]
+    if raw:
+        command += ["-H", "Accept: application/vnd.github.raw+json"]
+    output = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    if raw:
+        return output
+    value = json.loads(output)
+    if pages:
+        if not isinstance(value, list) or not value or not all(isinstance(p, list) for p in value):
+            raise Refused("invalid paginated API response")
+        return [item for page in value for item in page]
+    return value
+
+
+def sha(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}", value):
+        raise Refused("missing or invalid commit SHA")
+    return value
+
+
+def state(record, release):
+    # The release record's metadata is before the first section heading.
+    header = record.split("\n## ", 1)[0]
+    numbers = re.findall(r"^\*\*Release:\*\* (.+)$", header, re.M)
+    states = re.findall(r"^\*\*State:\*\* (.+)$", header, re.M)
+    if numbers != [str(release)] or len(states) != 1:
+        return None
+    return states[0]
+
+
+def approval(repo, pr, release, owner):
+    root = f"repos/{repo}"
+    pull = f"{root}/pulls/{pr}"
+    info = api(pull)
+    if (info["number"] != pr or info["merged"] is not True or info["state"] != "closed"
+            or info["base"]["ref"] != "main" or info["base"]["repo"]["full_name"].lower() != repo.lower()):
+        raise Refused("PR is not merged into main")
+    path = f"releases/{release}.md"
+    files = api(f"{pull}/files?per_page=100", pages=True)
+    matches = [f for f in files if f["filename"] == path]
+    failure = f"PR does not finalize {path}"
+    if len(files) != info["changed_files"] or len(matches) != 1 or matches[0]["status"] != "modified":
+        raise Refused(failure)
+    patch = matches[0].get("patch", "")
+    if (patch.splitlines().count("-**State:** Draft") != 1
+            or patch.splitlines().count("+**State:** Final") != 1):
+        raise Refused(failure)
+    head = sha(info["head"]["sha"])
+    merged = sha(info["merge_commit_sha"])
+    commit = api(f"{root}/commits/{merged}")
+    if commit["sha"] != merged or not commit["parents"]:
+        raise Refused("merge commit identity is unavailable")
+    parent = sha(commit["parents"][0]["sha"])
+    def record(ref):
+        return api(f"{root}/contents/{path}?ref={ref}", raw=True)
+    before, after, approved = record(parent), record(merged), record(head)
+    if state(before, release) != "Draft" or state(after, release) != "Final" or after != approved:
+        raise Refused(failure)
+    # GitHub returns reviews in chronological order; retain every owner review,
+    # including comments and dismissals, rather than searching for any approval.
+    reviews = api(f"{pull}/reviews?per_page=100", pages=True)
+    owned = [r for r in reviews if r["user"]["login"].lower() == owner.lower()]
+    if not owned or owned[-1]["state"] != "APPROVED":
+        raise Refused("owner's latest review is not APPROVED")
+    if owned[-1]["commit_id"] != head:
+        raise Refused("owner's approval is not on the PR's final head")
+    return merged
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    check = sub.add_parser("approval")
+    check.add_argument("--repo", required=True)
+    check.add_argument("--pr", required=True, type=int)
+    check.add_argument("--release", required=True, type=int)
+    check.add_argument("--owner", required=True)
+    args = parser.parse_args(argv)
+    if (not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repo)
+            or not re.fullmatch(r"[A-Za-z0-9-]+", args.owner) or min(args.pr, args.release) < 1):
+        parser.error("invalid repository, owner, PR or release")
+    try:
+        print(approval(args.repo, args.pr, args.release, args.owner))
+    except (Refused, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        print(f"approval refused: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -78,6 +78,7 @@ def _unique_project_numbers(context):
 def _release_documents(context):
     from check_docs import read, release_errors
     from otto.git import git_show
+    from release_record import FIRST_RELEASE, final_errors, final_version, change_errors
     from release_status import validate_change
     root = context.root
     if not _catalog_ready(context):
@@ -88,13 +89,42 @@ def _release_documents(context):
         errors.append('templates/release/release.md: missing canonical release template')
     release_docs = {p.name: read(root, p.relative_to(root))
                     for p in release_folder.glob('[0-9]*.md') if p.stem.isdigit()}
-    for filename, body in release_docs.items():
+    previous_version = None
+    for filename in sorted(release_docs, key=lambda name: int(Path(name).stem)):
+        body = release_docs[filename]
+        number = int(Path(filename).stem)
+        path = f"releases/{filename}"
         errors.extend(release_errors(filename, body))
+        if number >= FIRST_RELEASE:
+            errors.extend(f"{path}: {message}" for message in
+                          final_errors(number, body, previous_version))
+        if (version := final_version(body)) is not None:
+            previous_version = version
         if context.base:
-            path = f"releases/{filename}"
             before = git_show(root, context.base, path, missing="none")
             errors.extend(f"{path}: {message}" for message in
-                          validate_change(root, int(Path(filename).stem), before, body))
+                          validate_change(root, number, before, body))
+    if context.base:
+        # Inspect the base's records, not just the files that survived in the
+        # working tree. Compare bytes so even whitespace/line endings are frozen.
+        listing = subprocess.run(["git", "ls-tree", "-r", "--name-only", context.base, "--", "releases"],
+                                 cwd=root, capture_output=True, text=True, check=False)
+        if listing.returncode:
+            errors.append(f"releases: cannot read base records: {listing.stderr.strip()}")
+        else:
+            for path in listing.stdout.splitlines():
+                match = re.fullmatch(r"releases/([1-9][0-9]*)\.md", path)
+                if not match or int(match.group(1)) < FIRST_RELEASE:
+                    continue
+                before = subprocess.run(["git", "show", f"{context.base}:{path}"],
+                                        cwd=root, capture_output=True, check=False)
+                if before.returncode:
+                    errors.append(f"{path}: cannot read base release record")
+                    continue
+                current = root / path
+                after = current.read_bytes() if current.is_file() else None
+                errors.extend(f"{path}: {message}" for message in
+                              change_errors(int(match.group(1)), before.stdout, after))
     return errors
 
 
