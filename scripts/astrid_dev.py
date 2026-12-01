@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
 """List or run Astrid repository checks, generate views and build agent skills."""
 import argparse
+import re
 from pathlib import Path
 import subprocess
 import sys
 
-import checks
 from otto.checks import list_registry, run_registry
+from otto.ids import LocatedError
+
+try:
+    import checks
+except LocatedError as exc:
+    # The declaration is loaded while importing the checks. A missing required
+    # directory must be a diagnostic even before the check parser exists.
+    if __name__ == "__main__" and sys.argv[1:2] == ["check"]:
+        print(f"ERROR workspace: {exc}")
+        raise SystemExit(1) from None
+    raise
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -66,13 +77,25 @@ def main(argv=None, *, root=ROOT, registry=None):
                 def git_read(*command):
                     return subprocess.run(["git", *command], cwd=checkout, capture_output=True, timeout=10)
 
-                origin = git_read("remote", "get-url", "origin")
+                from workspace import get_workspace, repository_identity
                 from run_prepare import github_identity
-                if origin.returncode:
-                    print("ERROR run check-start: checkout has no origin for banodoco/astrid-dev")
+
+                settings = get_workspace()
+                project_root = settings.relative_path("projects")
+                expected = repository_identity()
+                if expected is None:
+                    print("ERROR run check-start: workspace repository identity unavailable; set ASTRID_DEV_REPOSITORY")
                     return 1
-                if github_identity(origin.stdout.decode("utf-8")) != "banodoco/astrid-dev":
-                    print("ERROR run check-start: origin does not match banodoco/astrid-dev")
+                origin = git_read("remote", "get-url", "origin")
+                if origin.returncode:
+                    print(f"ERROR run check-start: checkout has no origin for {expected}")
+                    return 1
+                if github_identity(origin.stdout.decode("utf-8")) != expected:
+                    print(f"ERROR run check-start: origin does not match {expected}")
+                    return 1
+                top = git_read("rev-parse", "--show-toplevel")
+                if top.returncode or Path(top.stdout.decode("utf-8").strip()).resolve() != checkout:
+                    print("ERROR run check-start: selected checkout is not the Git root")
                     return 1
 
                 pinned = git_read("rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
@@ -80,16 +103,23 @@ def main(argv=None, *, root=ROOT, registry=None):
                     print("ERROR run check-start: cannot resolve fetched origin/main; fetch the Run start first")
                     return 1
                 revision = pinned.stdout.decode("ascii").strip()
-                tree = git_read("ls-tree", "-r", "--name-only", revision, "--", "plans")
+                tree = git_read("ls-tree", "-r", "--name-only", revision, "--", project_root.as_posix())
                 if tree.returncode:
-                    print("ERROR run check-start: cannot read plans from fetched origin/main")
+                    print(f"ERROR run check-start: cannot read {project_root.as_posix()} from fetched origin/main")
                     return 1
                 folders = set()
                 for item in tree.stdout.decode("utf-8").splitlines():
-                    parts = item.split("/")
-                    if len(parts) >= 3 and parts[0] == "plans" and parts[1].split("-", 1)[0].isdigit():
-                        if int(parts[1].split("-", 1)[0]) == args.number:
-                            folders.add(parts[1])
+                    path = Path(item)
+                    if not path.is_relative_to(project_root):
+                        continue
+                    parts = path.relative_to(project_root).parts
+                    if len(parts) < 2:
+                        continue
+                    # Count malformed numeric lookalikes as well, so they cannot
+                    # hide an ambiguity. Validate the selected component below.
+                    number = parts[0].split("-", 1)[0]
+                    if number.isdecimal() and int(number) == args.number:
+                        folders.add(parts[0])
                 matches = sorted(folders)
                 if not matches:
                     print(f"ERROR run check-start: no plan folder found for {args.number:02d} in fetched origin/main")
@@ -99,22 +129,22 @@ def main(argv=None, *, root=ROOT, registry=None):
                     print(f"ERROR run check-start: expected exactly one plan for {args.number:02d} in fetched origin/main, found {len(matches)}: {names}")
                     return 1
                 folder_name = matches[0]
-                from project_contract import PLAN_FOLDER
-                if not PLAN_FOLDER.fullmatch(folder_name):
-                    print(f"ERROR run check-start: invalid plan folder plans/{folder_name}; use <PP>-<lowercase-slug>")
+                relative_folder = project_root / folder_name
+                if not re.fullmatch(settings.id_pattern("project", component=True), folder_name):
+                    print(f"ERROR run check-start: invalid plan folder {relative_folder.as_posix()}; use <PP>-<lowercase-slug>")
                     return 1
-                plans = checkout / "plans"
-                if plans.is_symlink() or not plans.is_dir() or plans.resolve().parent != checkout:
-                    print("ERROR run check-start: plans/ must be a normal directory inside the checkout")
+                plans = checkout / project_root
+                if plans.is_symlink() or not plans.is_dir() or plans.resolve() != plans:
+                    print(f"ERROR run check-start: {project_root.as_posix()}/ must be a normal directory inside the checkout")
                     return 1
                 folder = plans / folder_name
-                if folder.is_symlink() or not folder.is_dir() or folder.resolve().parent != (checkout / "plans").resolve():
-                    print(f"ERROR run check-start: plan folder plans/{folder_name} must be a normal directory inside plans/")
+                if folder.is_symlink() or not folder.is_dir() or folder.resolve().parent != plans:
+                    print(f"ERROR run check-start: plan folder {relative_folder.as_posix()} must be a normal directory inside {project_root.as_posix()}/")
                     return 1
-                relative_plan = f"plans/{folder_name}/plan.md"
-                relative_inputs = f"plans/{folder_name}/inputs.md"
+                relative_plan = (relative_folder / "plan.md").as_posix()
+                relative_inputs = (relative_folder / "inputs.md").as_posix()
                 contents = {}
-                relative_tasks = f"plans/{folder_name}/tasks.md"
+                relative_tasks = (relative_folder / "tasks.md").as_posix()
                 for relative in (relative_plan, relative_inputs, relative_tasks):
                     entry = git_read("ls-tree", revision, "--", relative)
                     entry_text = entry.stdout.decode("utf-8").strip() if not entry.returncode else ""
@@ -145,7 +175,7 @@ def main(argv=None, *, root=ROOT, registry=None):
 
                 errors = checks.run_start_record_errors(checkout, relative_inputs, text,
                                                         require_authorized=True, lane_brief_loader=load_pinned_lane)
-            except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
+            except (ValueError, OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
                 print(f"ERROR run check-start: cannot read selected records from fetched origin/main: {exc}")
                 return 1
             for error in errors:
@@ -226,7 +256,7 @@ def main(argv=None, *, root=ROOT, registry=None):
     context = checks.Context(Path(root), args.base, args.event, args.body_file)
     if not args.base and not checks._ledger_git_root(Path(root)):
         print("WARNING ledger: Git history unavailable; Resolved by reversal protection is unavailable", file=sys.stderr)
-    return run_registry(context, entries, ordered=False)
+    return run_registry(context, entries, ordered=True)
 
 
 if __name__ == "__main__":

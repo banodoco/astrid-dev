@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+import posixpath
 import hashlib
 import re
 import subprocess
 from pathlib import Path
-from urllib.parse import unquote
+from otto.checks import LINK, local_links as _otto_local_links
 
 from gap_relationships import parse_gap_relationships
 from otto import lifecycle
@@ -17,11 +18,13 @@ from records import (PLACEHOLDERS_ACTIVE_OWNER, release_brief, release_branch_er
 from otto.markdown import (heading_present, is_placeholder, key_value_lines, read_text,
                            section_by_heading as record_section)
 from vision_subject import parse_subject
+from workspace import CheckedPattern, get_workspace
+from records import (PROJECTS, RELEASES, GAPS, PROJECT_ID, PROJECT_COMPONENT, RELEASE_ID,
+                     TEMPLATE_LIBRARY)
 
-ROOT = Path(__file__).resolve().parents[1]
-CATALOG = Path('plans/index.md')
+ROOT = get_workspace().root
+CATALOG = Path(f'{PROJECTS}/index.md')
 README = Path('README.md')
-LINK = re.compile(r'(?<!!)\[[^\]\n]+\]\(([^)\n]+)\)')
 
 
 def read(root: Path, path: Path) -> str:
@@ -29,20 +32,13 @@ def read(root: Path, path: Path) -> str:
 
 
 def local_links(root: Path, path: Path) -> list[str]:
-    """Check paths, not GitHub-generated anchor fragments or external URLs."""
-    if path.parts[:2] == ('docs', 'ledger'):
+    """Apply Otto's link engine with Dev's frozen-history and source policy."""
+    if path.parts[:2] in (('docs', 'ledger'), ('docs', 'handoffs')):
         return []  # frozen entries cannot be repaired when a document they cite is retired
-    text = read(root, path)
-    text = re.sub(r'(?ms)^\s*```.*?^\s*```[^\n]*$', '', text)
-    missing = []
-    for hit in LINK.finditer(text):
-        target = hit.group(1).strip().split(' "', 1)[0].strip('<>')
-        if target.startswith(('#', '/', '//')) or re.match(r'^[a-z][\w+.-]*:', target, re.I):
-            continue
-        target = unquote(target.split('#', 1)[0].split('?', 1)[0])
-        if target and not (root / path.parent / target).exists():
-            missing.append(f'{path}: missing link target {target}')
-    return missing
+    try:
+        return _otto_local_links(root, path)
+    except FileNotFoundError:
+        return [f'{path}: missing Markdown source']
 
 
 def unnamed_active_owners(rows: list[list[str]]) -> list[str]:
@@ -60,13 +56,16 @@ def obsolete_template_paths(root: Path) -> list[str]:
     issues: list[str] = []
     for path in root.rglob("*.md"):
         if ".git" not in path.relative_to(root).parts and "strategy/projects/" in read(root, path.relative_to(root)):
-            issues.append(f"{path.relative_to(root)}: obsolete strategy/projects path; use plans/")
-    for obsolete in ("templates/bug-issue.md", "templates/bug-pr.md", "templates/review-submission.md"):
+            issues.append(f"{path.relative_to(root)}: obsolete strategy/projects path; use {PROJECTS}/")
+    for obsolete in (f"{TEMPLATE_LIBRARY}/bug-issue.md", f"{TEMPLATE_LIBRARY}/bug-pr.md", f"{TEMPLATE_LIBRARY}/review-submission.md"):
         if (root / obsolete).exists():
             issues.append(f"{obsolete}: obsolete duplicate or ungrouped template")
     return issues
 
-ROUTE_PLAN = re.compile(r"\[Plan (\d{2})\]\(\.\./\.\./plans/([0-9]{2}-[a-z0-9-]+)/plan\.md\)")
+_ROUTE_PROJECTS = re.escape(posixpath.relpath(PROJECTS, GAPS))
+ROUTE_PLAN = CheckedPattern(
+    rf"\[Plan ([^\]\s]+)\]\({_ROUTE_PROJECTS}/([^/)\s]+)/plan\.md\)",
+    {1: PROJECT_ID, 2: PROJECT_COMPONENT})
 def gap_section(text: str, title: str) -> str | None:
     return record_section(text, title, missing='none', boundary=r'^## ', strip=True)
 
@@ -277,64 +276,64 @@ VERSION_FIELD = re.compile(r'^\*\*(Aim):\*\*[ \t]*(.*)$', re.M)
 VERSION_OPEN = 'Open'
 
 
-def release_errors(filename: str, body: str) -> list[str]:
+def release_errors(filename: str, body: str, *, root: Path | None = None) -> list[str]:
     """A release brief is valid as a draft, without publication pins."""
     issues = []
     stem = Path(filename).stem
-    brief = release_brief(body, strict=False)
-    if not stem.isdigit() or not re.fullmatch(r'[1-9]\d*', brief['number'] or '') or brief['number'] != stem:
-        issues.append(f'releases/{filename}: Release must equal the numeric filename')
+    brief = release_brief(body, strict=False, root=root)
+    if not re.fullmatch(RELEASE_ID, stem) or not re.fullmatch(RELEASE_ID, brief['number'] or '') or brief['number'] != stem:
+        issues.append(f'{RELEASES}/{filename}: Release must equal the numeric filename')
     if brief['title_number'] != stem:
-        issues.append(f'releases/{filename}: title must be # Release {stem} — <title>')
+        issues.append(f'{RELEASES}/{filename}: title must be # Release {stem} — <title>')
     state = brief['state'] if brief['state'] in ('Draft', 'Final') else None
     if not state:
-        issues.append(f'releases/{filename}: State must be Draft or Final')
+        issues.append(f'{RELEASES}/{filename}: State must be Draft or Final')
     sections = brief['sections']
     for name, content in sections.items():
         if not content:
-            issues.append(f'releases/{filename}: missing or empty ## {name}')
+            issues.append(f'{RELEASES}/{filename}: missing or empty ## {name}')
     highlight = sections['Highlight'].splitlines()
     if highlight and (len(highlight) != 1 or len(highlight[0]) < 15):
-        issues.append(f'releases/{filename}: Highlight must be one substantive sentence on one line')
+        issues.append(f'{RELEASES}/{filename}: Highlight must be one substantive sentence on one line')
     plans = brief['plan_links']
     none_yet = sections['Included plans'] == 'None yet' and state == 'Draft'
     if not plans and not none_yet:
-        issues.append(f'releases/{filename}: Included plans must link project plan.md files')
+        issues.append(f'{RELEASES}/{filename}: Included plans must link project plan.md files')
     if len({folder for _, folder in plans}) != len(plans):
-        issues.append(f'releases/{filename}: duplicated included plan')
+        issues.append(f'{RELEASES}/{filename}: duplicated included plan')
     if any(number != folder.split('-', 1)[0] for number, folder in plans):
-        issues.append(f'releases/{filename}: included plan number does not match its link')
+        issues.append(f'{RELEASES}/{filename}: included plan number does not match its link')
     for error in brief['errors']:
         # Preserve the existing no-links diagnostic without adding a duplicate.
         if error.startswith('Included plans') and not plans:
             continue
-        issues.append(f'releases/{filename}: {error}')
-    if stem.isdigit() and int(stem) >= BRANCH_FIRST_RELEASE:
-        issues.extend(f'releases/{filename}: {e}' for e in release_branch_errors(
+        issues.append(f'{RELEASES}/{filename}: {error}')
+    if re.fullmatch(RELEASE_ID, stem) and int(stem) >= BRANCH_FIRST_RELEASE:
+        issues.extend(f'{RELEASES}/{filename}: {e}' for e in release_branch_errors(
             body, stem, [number for number, _ in plans]))
-        issues.extend(f'releases/{filename}: {e}' for e in release_fix_issue_errors(body, stem))
+        issues.extend(f'{RELEASES}/{filename}: {e}' for e in release_fix_issue_errors(body, stem, root=root))
     if state == 'Final' and brief['issues_present'] and not brief['issues_frozen']:
-        issues.append(f'releases/{filename}: Final Issues block must be frozen')
+        issues.append(f'{RELEASES}/{filename}: Final Issues block must be frozen')
     if state:
         if state == 'Draft':
             if 'Not pinned.' not in sections['Publication']:
-                issues.append(f'releases/{filename}: draft publication must say Not pinned.')
+                issues.append(f'{RELEASES}/{filename}: draft publication must say Not pinned.')
         else:
             payload = re.search(r'^\x60{3}json\s*\n(\{.*?\})\s*\n\x60{3}', sections['Publication'], re.S | re.M)
             if not payload:
-                issues.append(f'releases/{filename}: final publication needs a JSON payload')
+                issues.append(f'{RELEASES}/{filename}: final publication needs a JSON payload')
             else:
                 try:
                     record = json.loads(payload.group(1))
                     required = {'version', 'kind', 'required', 'app', 'agent', 'runtime', 'runtime_schema_digest', 'tools'}
                     if not isinstance(record, dict) or not required <= record.keys():
-                        issues.append(f'releases/{filename}: final payload missing manifest fields')
+                        issues.append(f'{RELEASES}/{filename}: final payload missing manifest fields')
                 except json.JSONDecodeError:
-                    issues.append(f'releases/{filename}: invalid JSON publication payload')
+                    issues.append(f'{RELEASES}/{filename}: invalid JSON publication payload')
     return issues
 
 
-def strategy_errors(text: str, release_docs: dict[str, str] | None = None) -> list[str]:
+def strategy_errors(text: str, release_docs: dict[str, str] | None = None, *, root: Path | None = None) -> list[str]:
     """Validate authored structure and release kinds, excluding generated regions."""
     errors = []
     for version in [*(f'0.{n}' for n in range(1, 10)), '1.0']:
@@ -348,8 +347,8 @@ def strategy_errors(text: str, release_docs: dict[str, str] | None = None) -> li
     if not re.search(r'^\*\*Last reviewed:\*\* \d{4}-\d{2}-\d{2}', text, re.M):
         errors.append('strategy.md: needs a "**Last reviewed:** YYYY-MM-DD" line')
     if release_docs is not None:
-        ordered = sorted(((int(Path(name).stem), release_brief(body, strict=False))
-                          for name, body in release_docs.items() if Path(name).stem.isdigit()))
+        ordered = sorted(((int(Path(name).stem), release_brief(body, strict=False, root=root))
+                          for name, body in release_docs.items() if re.fullmatch(RELEASE_ID, Path(name).stem)))
         if sum(brief['kind'] == 'minor' for _, brief in ordered) > 9:
             errors.append('strategy.md: release briefs declare more than nine minor releases')
         if any(brief['kind'] == 'major' and i != len(ordered) - 1

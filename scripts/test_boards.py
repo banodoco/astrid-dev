@@ -87,6 +87,15 @@ class BoardsTest(unittest.TestCase):
                 self.assertEqual(boards.lane_names("17", root), ["h3", "later"])
                 self.assertFalse(any("later" in q for q in queries))
 
+    def test_repository_override_controls_board_queries(self):
+        with mock.patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "other-owner/workspace-dev"}):
+            with mock.patch.object(boards, "api", return_value={"items": []}) as api:
+                self.assertEqual(boards.find_boards("15"), [])
+                self.assertIn("repo:other-owner%2Fworkspace-dev", api.call_args[0][0])
+            with mock.patch.object(boards, "api", return_value=[]) as api:
+                self.assertEqual(boards.comments(5), [])
+                self.assertIn("/repos/other-owner/workspace-dev/issues/5/comments", api.call_args[0][0])
+
     def test_comments_pages_until_short_page(self):
         pages = [[{"n": i} for i in range(100)], [{"n": 100}]]
         with mock.patch.object(boards, "api", side_effect=pages) as m:

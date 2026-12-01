@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import subprocess
 from pathlib import Path
 
 import records
+from workspace import get_workspace, repository_identity, _origin_identity
 
 
 REPOSITORY_ALIASES = {
@@ -15,7 +17,6 @@ REPOSITORY_ALIASES = {
     'poms_packs': 'poms_packs', 'astrid-dev': 'astrid-dev',
     'astrid-marketing': 'astrid-marketing',
 }
-GITHUB_REMOTE = re.compile(r'(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?', re.I)
 GITHUB_REFERENCE = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?(?=/|[\s)>\x60]|$)', re.I)
 REPOSITORY_ID = re.compile(r'(?<![\w./-])([\w.-]+/[\w.-]+)(?![\w./-])')
 SCOPE_REPOSITORY_ID = re.compile(r'(?:^|;)\s*`?([\w.-]+/[\w.-]+)`?(?=\s*:|\s+`)')
@@ -25,7 +26,7 @@ SCOPE_VARIABLE = re.compile(r'`(\$[A-Z][A-Z0-9_]*)/')
 
 
 class Probe:
-    planning_repository = 'banodoco/astrid-dev'
+    planning_repository = None  # Explicit injection for a probe; otherwise use the workspace.
 
     def git(self, root, *args):
         try:
@@ -126,8 +127,10 @@ def scopes(text):
 
 
 def github_identity(url):
-    match = GITHUB_REMOTE.fullmatch(url.strip())
-    return match[1].casefold() if match else None
+    try:
+        return _origin_identity(url.strip())
+    except ValueError:
+        return None
 
 
 def remote_heads(result):
@@ -153,7 +156,8 @@ def task_repositories(task, cell, aliases, full_ids):
     qualified = {name.casefold() for name in REPOSITORY_ID.findall(code_labels)} & full_ids
     prose = REPOSITORY_ID.sub('', code_labels)
     explicit = {repo for name, repo in aliases.items() if re.search(rf'(?<![\w/-]){re.escape(name)}(?![\w/-])', prose, re.I)}
-    explicit.update(identity.rsplit('/', 1)[1] for identity in qualified)
+    explicit.update(aliases.get(identity.rsplit('/', 1)[1], identity.rsplit('/', 1)[1])
+                    for identity in qualified)
     if explicit:
         return explicit, qualified
     title = CODE.sub('', task)
@@ -224,13 +228,17 @@ def challenge_status(inputs):
     return summary, None
 
 
-def release_membership(text, release, number, folder):
-    brief = records.release_brief(text, strict=False)
+def release_membership(text, release, number, folder, *, root=None):
+    brief = records.release_brief(text, strict=False, root=root)
     members = [plan for plan in brief['plans'] if int(plan['number']) == int(number)]
     # Detect a target membership even when its row has malformed Markdown.
     headings = records.matching_sections(text, r'^## Included plans[ \t]*$')
     included = '\n'.join(records.section_after_match(text, heading, boundary=r'^## ') for heading in headings)
-    references_plan = re.search(rf'\bPlan\s+0*{number}\b|plans/0*{number}-[^/)\s]+/plan\.md', included, re.I)
+    settings = get_workspace()
+    project_dir = settings.relative_path("projects").as_posix()
+    link_dir = posixpath.relpath(project_dir, settings.relative_path("releases").as_posix())
+    roots = "|".join(re.escape(path) for path in {project_dir, link_dir})
+    references_plan = re.search(rf'\bPlan\s+0*{number}\b|(?:{roots})/0*{number}-[^/)\s]+/plan\.md', included, re.I)
     if not members and not references_plan:
         return None, False
     header = re.split(r'^## ', text, maxsplit=1, flags=re.M)[0]
@@ -244,15 +252,20 @@ def release_membership(text, release, number, folder):
 
 
 def release_placements(root, probe, main_sha, live_verified, number, folder, blockers, info):
-    files = {path.relative_to(root).as_posix() for path in (root / 'releases').glob('*.md')
-             if re.fullmatch(r'\d+\.md', path.name)}
+    settings = get_workspace()
+    release_dir = settings.relative_path("releases")
+    release_id = settings.id_pattern("release")
+    files = {path.relative_to(root).as_posix() for path in (root / release_dir).glob('*.md')
+             if re.fullmatch(release_id, path.stem)}
     tracked_files = set()
     if main_sha:
-        tracked = probe.git(root, 'ls-tree', '-r', '--name-only', main_sha, '--', 'releases/')
+        tracked = probe.git(root, 'ls-tree', '-r', '--name-only', main_sha, '--', release_dir.as_posix() + '/')
         if tracked.returncode:
             blockers.append('release placement on main cannot be enumerated')
         else:
-            tracked_files.update(name for name in tracked.stdout.splitlines() if re.fullmatch(r'releases/\d+\.md', name))
+            tracked_files.update(name for name in tracked.stdout.splitlines()
+                                 if Path(name).parent == release_dir and Path(name).suffix == '.md'
+                                 and re.fullmatch(release_id, Path(name).stem))
     placements = []
     for name in sorted(files | tracked_files):
         path = root / name
@@ -264,13 +277,13 @@ def release_placements(root, probe, main_sha, live_verified, number, folder, blo
                 blockers.append(f'{name}: release record on main could not be checked')
             else:
                 merged_text = recorded.stdout
-                merged_state, merged_ambiguous = release_membership(merged_text, path.stem, number, folder)
+                merged_state, merged_ambiguous = release_membership(merged_text, path.stem, number, folder, root=root)
         try:
             current_text = path.read_text() if name in files else None
         except (OSError, UnicodeError):
             blockers.append(f'{name}: working-tree release record could not be read')
             current_text = None
-        current_state, current_ambiguous = release_membership(current_text, path.stem, number, folder) if current_text is not None else (None, False)
+        current_state, current_ambiguous = release_membership(current_text, path.stem, number, folder, root=root) if current_text is not None else (None, False)
         if merged_ambiguous or current_ambiguous:
             blockers.append(f'{name}: release placement or plan identity is ambiguous')
         if (merged_state or merged_ambiguous) and current_text != merged_text:
@@ -291,11 +304,20 @@ def release_placements(root, probe, main_sha, live_verified, number, folder, blo
 def run(root: Path, number: int, *, probe=None):
     probe = probe or Probe()
     blockers, warnings, info = [], [], []
-    # Plan folder numbers are numeric identifiers; their display form may be
-    # zero-padded (for example, plans/01-installer-consent).
+    settings = get_workspace()
+    project_dir = settings.relative_path("projects")
+    release_dir = settings.relative_path("releases")
+    release_id = settings.id_pattern("release")
+    try:
+        planning_repository = probe.planning_repository or repository_identity()
+    except ValueError as exc:
+        print(f'BLOCKER: {exc}')
+        return 1
+    # Count numeric lookalikes as well as valid components to preserve the
+    # ambiguity guard; only the declared component can be selected.
     matches = sorted(
-        path for path in (root / 'plans').glob('*/plan.md')
-        if re.fullmatch(r'\d+', path.parent.name.split('-', 1)[0])
+        path for path in (root / project_dir).glob('*/plan.md')
+        if path.parent.name.split('-', 1)[0].isdecimal()
         and int(path.parent.name.split('-', 1)[0]) == number
         and '-' in path.parent.name
     )
@@ -303,6 +325,9 @@ def run(root: Path, number: int, *, probe=None):
         print(f'BLOCKER: expected one plan {number}, found {len(matches)}')
         return 1
     folder = matches[0].parent
+    if not re.fullmatch(settings.id_pattern("project", component=True), folder.name):
+        print(f'BLOCKER: invalid plan folder {folder.relative_to(root).as_posix()}')
+        return 1
     try:
         plan = matches[0].read_text()
         inputs = (folder / 'inputs.md').read_text()
@@ -316,8 +341,8 @@ def run(root: Path, number: int, *, probe=None):
     main_sha = main.stdout.strip() if not main.returncode else None
     origin = probe.git(root, 'remote', 'get-url', 'origin')
     origin_url = origin.stdout.strip() if not origin.returncode else ''
-    if origin_url and github_identity(origin_url) != probe.planning_repository:
-        blockers.append(f'astrid-dev origin does not match the planning repository {probe.planning_repository}')
+    if origin_url and (planning_repository is None or github_identity(origin_url) != planning_repository):
+        blockers.append(f'astrid-dev origin does not match the planning repository {planning_repository}')
         origin_url = ''
         main_sha = None
     live_main = probe.git(root, 'ls-remote', '--heads', origin_url, 'refs/heads/main') if origin_url else None
@@ -379,6 +404,12 @@ def run(root: Path, number: int, *, probe=None):
         if challenge.casefold().startswith('reviewed'):
             warnings.append('Challenge free-text review provenance and reviewed version need human verification')
 
+    planning_name = planning_repository.rsplit('/', 1)[1] if planning_repository else 'astrid-dev'
+
+    def repository_key(identity):
+        basename = identity.rsplit('/', 1)[-1]
+        return 'astrid-dev' if basename == planning_name else basename
+
     identities = records.section(inputs, 'Source identities', missing='none') or ''
     sources, remote_identities = {}, {}
     for line in identities.splitlines():
@@ -391,7 +422,7 @@ def run(root: Path, number: int, *, probe=None):
         sha = re.fullmatch(r'`?([0-9a-f]{40})`?', cells[1])
         if name and sha:
             identity = name[1].strip('`').casefold()
-            repo = identity.rsplit('/', 1)[-1]
+            repo = repository_key(identity)
             sources.setdefault(repo, set()).add((identity, name[2].strip('`'), sha[1]))
             if '/' in identity:
                 remote_identities.setdefault(repo, set()).add(identity)
@@ -399,7 +430,7 @@ def run(root: Path, number: int, *, probe=None):
         warnings.append('Source identities missing or unparseable; scope history not checked')
     for identity in GITHUB_REFERENCE.findall(inputs + '\n' + plan):
         identity = identity.casefold()
-        remote_identities.setdefault(identity.rsplit('/', 1)[1], set()).add(identity)
+        remote_identities.setdefault(repository_key(identity), set()).add(identity)
     dev_identity = github_identity(origin_url)
     if dev_identity:
         remote_identities.setdefault('astrid-dev', set()).add(dev_identity)
@@ -408,11 +439,12 @@ def run(root: Path, number: int, *, probe=None):
     route_fields = re.findall(r'^\*\*Run route:\*\*\s*([^\n]*)$', header, re.M)
     dev_only = route_fields == ['astrid-dev-only']
     aliases = REPOSITORY_ALIASES | {name: name for name in remote_identities.keys() | sources.keys()}
+    aliases[planning_name] = 'astrid-dev'
     cells, scope_errors = scope_cells(tasks)
     full_ids = set().union(*remote_identities.values())
     for _, cell in cells:
         full_ids.update(identity.casefold() for identity in SCOPE_REPOSITORY_ID.findall(cell)
-                        if identity.casefold().rsplit('/', 1)[1] in aliases.values())
+                        if repository_key(identity.casefold()) in aliases.values())
     variables = scope_variables(tasks)
     paths, unresolved, expansions = scope_paths(cells, full_ids, variables)
     blockers.extend('scope not checkable: ' + item for item in scope_errors)
@@ -421,7 +453,7 @@ def run(root: Path, number: int, *, probe=None):
         named, qualified = task_repositories(task, cell, aliases, full_ids)
         task_owners.setdefault(task, set()).update(named or ({'astrid-dev'} if dev_only else set()))
         for identity in qualified:
-            scoped_identities.setdefault(identity.rsplit('/', 1)[1], set()).add(identity)
+            scoped_identities.setdefault(repository_key(identity), set()).add(identity)
     variable_owners = {}
     for task, cell in cells:
         for variable in set(SCOPE_VARIABLE.findall(cell)) & variables.keys():
@@ -489,7 +521,7 @@ def run(root: Path, number: int, *, probe=None):
         remote_refs = remote_heads(probe.git(root, 'ls-remote', '--heads', url))
         reachable = remote_refs is not None
         heads = set(remote_refs) if reachable else set()
-        release_heads = sorted(head for head in heads if re.fullmatch(r'release/\d+/main', head))
+        release_heads = sorted(head for head in heads if re.fullmatch(rf'release/(?:{release_id})/main', head))
         if not reachable:
             blockers.append(f'{repo}: remote unreachable or uncheckable')
         else:
@@ -500,7 +532,8 @@ def run(root: Path, number: int, *, probe=None):
             else:
                 info.append(f'{repo}: no release branches advertised; the landing rule requires a PR to main and the release pins the shipped commit')
         if (not releases or not live_verified) and not dev_only and reachable:
-            proposed = sorted(set(re.findall(r'release/(\d+)/main', decisions or '')), key=int)
+            proposed = sorted({m.group("number") for m in re.finditer(rf'release/(?P<number>{release_id})/main', decisions or '')
+                               if m.group("number").isdecimal()}, key=int)
             for candidate in proposed:
                 branch = f'release/{candidate}/main'
                 info.append(f'{repo}: proposed {branch} ' + ('exists' if branch in heads else 'absent') + ' (proposal, not placement)')
@@ -513,7 +546,10 @@ def run(root: Path, number: int, *, probe=None):
                 else:
                     info.append(f'{repo}: landing {landing} exists' + provisional)
             info.append(f'{repo}: plan branches are to be created; their absence is not a blocker')
-        source = {item for item in sources.get(repo, set()) if item[0] in {repo, identity}}
+        source_names = {repo, identity}
+        if repo == 'astrid-dev':
+            source_names.add(planning_name)
+        source = {item for item in sources.get(repo, set()) if item[0] in source_names}
         checkouts = [root] if repo == 'astrid-dev' else [p / repo for p in (root.parent, root.parent.parent) if (p / repo / '.git').exists()]
         if len(source) != 1 or not checkouts:
             warnings.append(f'{repo}: scope history not checked (source identity or attached checkout unavailable)')
@@ -553,10 +589,10 @@ def run(root: Path, number: int, *, probe=None):
     # checkout can lag behind a fetched remote ref while plan records match.
     lane_sources = set()
     if main_sha:
-        listed = probe.git(root, 'ls-tree', '-r', '--name-only', main_sha, '--', 'releases')
+        listed = probe.git(root, 'ls-tree', '-r', '--name-only', main_sha, '--', release_dir.as_posix())
         if not listed.returncode:
             for lane_path in listed.stdout.splitlines():
-                if not re.fullmatch(r'releases/[^/]+/briefs/[^/]+\.md', lane_path):
+                if not re.fullmatch(rf'{re.escape(release_dir.as_posix())}/[^/]+/briefs/[^/]+\.md', lane_path):
                     continue
                 content = probe.git(root, 'show', f'{main_sha}:{lane_path}')
                 if content.returncode:
@@ -567,7 +603,7 @@ def run(root: Path, number: int, *, probe=None):
             blockers.append('origin/main lane membership cannot be verified: lane briefs could not be listed')
     # Also include local additions and edits: prepare runs against the user's
     # working tree, whose uncommitted lane state must remain visible.
-    for path in sorted((root / 'releases').glob('*/briefs/*.md')):
+    for path in sorted((root / release_dir).glob('*/briefs/*.md')):
         try:
             lane_sources.add((path.relative_to(root).as_posix(), path.read_text()))
         except (OSError, UnicodeError) as exc:
@@ -592,10 +628,10 @@ def run(root: Path, number: int, *, probe=None):
     overlapping_plans = set()
     plan_observations = set()
     if main_sha:
-        listed = probe.git(root, 'ls-tree', '-r', '--name-only', main_sha, '--', 'plans')
+        listed = probe.git(root, 'ls-tree', '-r', '--name-only', main_sha, '--', project_dir.as_posix())
         if not listed.returncode:
             main_plan_paths = [path for path in listed.stdout.splitlines()
-                               if re.fullmatch(r'plans/[^/]+/plan\.md', path)]
+                               if re.fullmatch(rf'{re.escape(project_dir.as_posix())}/[^/]+/plan\.md', path)]
             for plan_path in main_plan_paths:
                 plan_result = probe.git(root, 'show', f'{main_sha}:{plan_path}')
                 if plan_result.returncode:
@@ -609,7 +645,7 @@ def run(root: Path, number: int, *, probe=None):
             warnings.append('origin/main plan records could not be listed; overlap results may be incomplete')
     # Retain both distinct snapshots: a stale local record must not hide a
     # newer active state on main, and local edits remain useful diagnostics.
-    for plan_file in sorted((root / 'plans').glob('*/plan.md')):
+    for plan_file in sorted((root / project_dir).glob('*/plan.md')):
         plan_path = plan_file.relative_to(root).as_posix()
         try:
             plan_text = plan_file.read_text()

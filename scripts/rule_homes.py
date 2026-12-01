@@ -9,8 +9,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-LANE_TEMPLATE = Path("templates/release/lane.md")
-README = Path("agent/README.md")
+from records import RELEASES, TEMPLATE_LIBRARY, TEMPLATE_ROOTS
+from workspace import get_workspace
+
+_AGENT = get_workspace().relative_path("agent")
+LANE_TEMPLATE = Path(TEMPLATE_LIBRARY) / "release/lane.md"
+README = _AGENT / "README.md"
 # Each of these lane-brief bullets states a shared rule; the template must link its home.
 LANE_SECTIONS = ("Start.", "Dispatch.", "Proof.", "Reviews.", "Merges.", "Check-ins.",
                  "Orchestrator:", "Manager or chat sessions:", "Reviewer:", "Advisor:")
@@ -24,7 +28,7 @@ REFERENCES = {"README.md", "start.md", "shared/run-contract.md", "shared/glossar
 
 
 def layout_errors(root: Path) -> list[str]:
-    agent = root / "agent"
+    agent = root / _AGENT
     if not agent.is_dir():
         return []
     found = []
@@ -42,8 +46,8 @@ def layout_errors(root: Path) -> list[str]:
         folder = path.parent
         if folder != agent and (folder.parent / f"{folder.name}.md").exists():
             continue
-        found.append(f"agent/{rel}: the agent tree holds roles and workstreams only; put this file in a folder named "
-                     f"after the document it belongs to (agent/README.md, 'Link, don't restate')")
+        found.append(f"{_AGENT.as_posix()}/{rel}: the agent tree holds roles and workstreams only; put this file in a folder named "
+                     f"after the document it belongs to ({README.as_posix()}, 'Link, don't restate')")
     return found
 
 
@@ -51,7 +55,7 @@ def layout_errors(root: Path) -> list[str]:
 # (owner, 30 November 2026). These phrases tie a review to a unit's route, which is how the rule drifted.
 ROUTE_REVIEW_PHRASES = ("an `S` card's own review", "every S-route unit", "S-route unit or review stop",
                         "the card's route needs a review", "S-route merges")
-ROUTE_REVIEW_PATHS = ("agent", "templates", "releases/*/briefs")
+ROUTE_REVIEW_PATHS = (_AGENT.as_posix(), *TEMPLATE_ROOTS, f"{RELEASES}/*/briefs")
 
 
 def route_review_errors(root: Path) -> list[str]:
@@ -64,7 +68,7 @@ def route_review_errors(root: Path) -> list[str]:
                         if phrase.lower() in line.lower():
                             found.append(f"{path.relative_to(root)}:{number}: ties a review to a route ('{phrase}'); "
                                          f"reviews follow the plan's review stops, not a card's route "
-                                         f"(agent/shared/run-contract.md#review-and-promotion-boundaries)")
+                                         f"({_AGENT.as_posix()}/shared/run-contract.md#review-and-promotion-boundaries)")
     return found
 
 

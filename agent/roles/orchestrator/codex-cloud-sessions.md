@@ -53,7 +53,7 @@ Follow Otto's [filesystem skill fallback, existing-skill and credential protecti
 
 1. Each session's creator opens its board ([start-session step 4](../../shared/workstreams/start-session.md#procedure)) and gives it its board's URL and its creator's, the run ID, role names and scope. Confirm each session can open the issue and comment. A public repo's issue and comments are public: never post credentials, private logs, prompts or sensitive account data; use a private location if required.
 2. Give every session a unique, non-secret `session_id` for this run (for example `p29-manager-1` and `p32-manager-1`) and record the role-to-session mapping in the run record and each manager's initial brief. Keep the ID on resume; assign a new one and record the handoff when replacing a session. A role identifies the job; a session ID identifies the chat doing it. Each brief includes task scope, model routing, budget, completion rule and issue URL. Record the issue URL and last processed comment ID in durable run records; cursors are per session.
-3. Use a distinct `message_id` (UUID) per logical message and append a new comment for each message or correction. Never rely on edits of earlier comments. Suggested format:
+3. Use a distinct `message_id` (UUID) per logical message and append a new comment for each message or correction. Never rely on edits of earlier comments. Use [Otto's canonical message format](https://github.com/banodoco/otto/blob/3518cfada9c412b762cca59939adad81da3b2213/guidance/workstreams/boards.md#message-format) with the additional Dev types in [`otto.toml`](../../../otto.toml) (`[boards.types]`). Example:
 
    ```text
    run: <run-id>
@@ -62,7 +62,7 @@ Follow Otto's [filesystem skill fallback, existing-skill and credential protecti
    from_session: <session-id>
    to: <role or all>
    to_session: <session-id or all>
-   type: STATUS | REQUEST | DECISION | ACK | DONE | BLOCKED
+   type: STATUS
    reply_to: <message-id or none>
 
    <short message, exact SHA / evidence link / requested action>

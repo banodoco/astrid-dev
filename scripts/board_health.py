@@ -17,13 +17,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
-ROOT = Path(__file__).resolve().parents[1]
+from otto.boards import BoardFormatError, REQUIRED_HEADER_FIELDS, parse_message
 
-TYPES = ("READY-PROOF", "STATUS", "REQUEST", "BLOCKED", "DECISION", "RESUME", "MERGED", "ACCEPT", "HOLD",
-         "REVIEW", "PROOF", "ADHERENCE", "UNBLOCK")
+from workspace import ROOT, get_workspace
+
 ASKS = {"REQUEST", "BLOCKED"}
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
-HEADER = re.compile(r"^(from|to|type|reply_to|message_id):\s*(\S.*?)\s*$", re.M)
 HOURLY = re.compile(r"(lead|orchestrator|manager|qualifier)$")
 ID = re.compile(r"\b\d{10}\b")
 REVIEW_STOP = re.compile(r"(?:\d{2}-)?(?:RS\d*|R\d*)")  # a plan's review rows: RS1, 38-RS, R
@@ -64,26 +63,52 @@ class Context:
 
 
 def parse(comment: dict, board: int) -> Post:
-    """Read sender, addressee and type from either board format: mailbox headers, or a first line
-    such as `REQUEST Plan 38 dependable-orchestrator to: release-16-lead — ...`."""
+    """Read canonical mailboxes through Otto and retain Dev's older first-line posts.
+
+    Classification is for read-only health signals, never authorization. A refused
+    canonical header is unclassified, not reinterpreted as a first-line message.
+    """
     body = comment.get("body") or ""
-    head = {k: v for k, v in HEADER.findall(body)}
     first = next((line for line in body.splitlines() if line.strip()), "")
-    kind = head.get("type", "")
-    if not kind:
-        hit = re.search(r"\b(" + "|".join(map(re.escape, TYPES)) + r")\b", first)
+    config = get_workspace().config
+    sender, to, kind, reply_to, message_id = "?", "", "", "", ""
+    if first.partition(":")[0] in (*REQUIRED_HEADER_FIELDS, "from_session", "to_session"):
+        text = body.lstrip("\r\n")
+        # Old mailbox posts could leave message_id blank. Keep that legacy
+        # input readable for health counts, without inventing a reply identity.
+        separator = re.search(r"\r?\n\r?\n", text)
+        legacy_no_id = False
+        if separator:
+            header = text[:separator.start()]
+            # The compatibility case predates paired session routing. Do not
+            # repair a modern session mailbox's missing required identity.
+            if not re.search(r"(?m)^(?:from_session|to_session):", header):
+                header, count = re.subn(r"(?m)^message_id:[ \t]*(?=\r?$)",
+                                        "message_id: legacy-no-id", header)
+                if count == 1:
+                    legacy_no_id = True
+                    text = header + text[separator.start():]
+        try:
+            message = parse_message(text, extra_types=config.board_type_extensions)
+        except BoardFormatError:
+            pass  # Keep the raw comment, but do not infer a type or sender.
+        else:
+            sender, to, kind = message.from_role, message.to_role, message.message_type
+            reply_to = message.reply_to or "none"
+            message_id = "" if legacy_no_id else message.message_id
+    else:
+        # Legacy human shorthand has no mailbox header. Only match complete
+        # declared type tokens, so an unknown FOO-PROOF is not a PROOF.
+        types = "|".join(map(re.escape, sorted(config.board_types, key=len, reverse=True)))
+        hit = re.search(r"(?<![\w-])(" + types + r")(?![\w-])", first)
         kind = hit.group(1) if hit else ""
-    to = head.get("to", "")
-    if not to:
         hit = re.search(r"\bto:\s*(" + NAME + r")", first) or re.search(r"\b(?:REQUEST|BLOCKED)\s+(" + NAME + r"):", first)
         to = hit.group(1) if hit else ""
-    sender = head.get("from", "")
-    if not sender:
         signed = re.search(r"^Signed:\s*(" + NAME + r")", body, re.M)
         names = [n for n in re.findall(NAME, first.split("to:")[0]) if n != to]
         sender = signed.group(1) if signed else (names[0] if names else "?")
     return Post(int(comment.get("id") or 0), board, datetime.fromisoformat(comment["created_at"].replace("Z", "+00:00")),
-                sender, to, kind.upper(), head.get("reply_to", ""), head.get("message_id", ""), body)
+                sender, to, kind, reply_to, message_id, body)
 
 
 def _answered(ask: Post, later: list[Post]) -> Post | None:
@@ -155,19 +180,17 @@ def routes(root: Path, release: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for path in included_plans(root, release):
         number = path.parent.name.split("-")[0]
-        col = None
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.startswith("|"):
-                col = None
+        text = path.read_text(encoding="utf-8")
+        rows = {row.line: row for row in read_task_rows(text)}
+        for header, _, cells_by_line in _tables(text):
+            if "Route" not in header:
                 continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if "Route" in cells:
-                col = cells.index("Route")
-                continue
-            hit = TASK_ID.match(line)
-            if col is not None and hit and len(cells) > col:
-                out.setdefault(hit.group(1), cells[col])
-                out.setdefault(f"{number}-{hit.group(1)}", cells[col])
+            col = header.index("Route")
+            for line, cells in cells_by_line:
+                row = rows.get(line)
+                if row is not None and row.task_id is not None and len(cells) > col:
+                    out.setdefault(row.task_id, row.route)
+                    out.setdefault(f"{number}-{row.task_id}", row.route)
     return out
 
 
@@ -200,12 +223,45 @@ def closed_line(ctx: Context) -> list[Finding]:
             for p in ctx.posts if p.type == "MERGED" and p.at >= ctx.closed_since and not re.search(r"(?mi)^\s*closed:", p.body)]
 
 
-from release_carry import MOVED, TASK_ID, plan_folders, plan_rows
+# Otto 0.2.0's TaskRow does not expose its source header. Reuse its
+# table metadata for the report-specific column selection, not a local parser.
+from otto.templates import _tables, read_task_rows
+from release_carry import MOVED, plan_folders
+
+
+def plan_rows(path: Path) -> dict[str, tuple[str, str]]:
+    """Task ID -> (dependency text, Progress), keeping the first authored row.
+
+    Otto owns row identity and Markdown table parsing. The table metadata
+    preserves the older Depends column spelling and Progress-only selection.
+    """
+    text = path.read_text(encoding="utf-8")
+    rows = {row.line: row for row in read_task_rows(text)}
+    out: dict[str, tuple[str, str]] = {}
+    for header, _, cells_by_line in _tables(text):
+        if "Progress" not in header:
+            continue
+        prog = header.index("Progress")
+        dep = next((i for i, name in enumerate(header) if name.startswith("Depends")), None)
+        for line, cells in cells_by_line:
+            row = rows.get(line)
+            if row is None or row.task_id is None or len(cells) <= prog:
+                continue
+            # Legacy tables can name this column "Depends" instead of "Depends on".
+            depends = row.depends_on
+            if dep is not None and header[dep] != "Depends on" and dep < len(cells):
+                depends = cells[dep]
+            out.setdefault(row.task_id, (depends, row.progress))
+    return out
 
 
 def included_plans(root: Path, release: str) -> list[Path]:
-    text = (root / "releases" / f"{release}.md").read_text(encoding="utf-8")
-    return [root / "plans" / n / "tasks.md" for n in plan_folders(text) if (root / "plans" / n / "tasks.md").exists()]
+    settings = get_workspace()
+    if not re.fullmatch(settings.id_pattern("release"), release):
+        raise ValueError("invalid release number")
+    text = (root / settings.relative_path("releases") / f"{release}.md").read_text(encoding="utf-8")
+    projects = root / settings.relative_path("projects")
+    return [projects / n / "tasks.md" for n in plan_folders(text) if (projects / n / "tasks.md").exists()]
 
 
 def moved_dependency(ctx: Context) -> list[Finding]:
@@ -268,13 +324,14 @@ def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
 
 def collect(release: str, root: Path = ROOT, days: float = 1.0) -> list[Post]:
     """Every post on the release's open boards in the last `days`, oldest first."""
-    from boards import api, find_boards, REPO
+    from boards import api, find_boards, planning_repository
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     posts = []
+    repository = planning_repository(root)
     for board in find_boards(release, root):
         page = 1
         while True:
-            chunk = api(f"/repos/{REPO}/issues/{board['number']}/comments?since={since}&per_page=100&page={page}")
+            chunk = api(f"/repos/{repository}/issues/{board['number']}/comments?since={since}&per_page=100&page={page}")
             posts += [parse(c, board["number"]) for c in chunk]
             if len(chunk) < 100:
                 break

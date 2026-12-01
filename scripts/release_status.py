@@ -1,10 +1,13 @@
 """Read-only release status, with an explicit draft brief snapshot refresh."""
 from pathlib import Path
+import posixpath
 import re
 
 from otto.lifecycle import names
+from workspace import get_workspace
 from records import is_lane_brief, lane_brief, project_fields, release_brief
 from otto.markdown import section_by_heading as section, split_table_row
+from otto.templates import _tables, read_task_rows
 
 START = "<!-- release-status:start -->"
 END = "<!-- release-status:end -->"
@@ -22,28 +25,33 @@ def progress(text):
     counts = {"ticked": 0, "open": 0, "other": 0}
     pending = []
     found = False
-    in_table = False
-    for line in text.splitlines():
-        if not line.strip().startswith("|"):
-            in_table = False
+    rows = {row.line: row for row in read_task_rows(text)}
+    # The shared reader also recognizes Unit and other Progress tables.
+    # Its pinned table metadata preserves this report's narrower selection
+    # and distinguishes an empty readable table from no task table.
+    for header, _, cells_by_line in _tables(text):
+        if header[0] != "Task / outcome" or header[-1] != "Progress":
             continue
-        cells = split_table_row(line)
-        if cells and cells[0] == "Task / outcome" and cells[-1] == "Progress":
-            found = in_table = True
-            continue
-        if not in_table or not cells or all(re.fullmatch(r":?-+:?", c) for c in cells):
-            continue
-        item = cells[0].strip("*").split()
-        task = item[0].strip("*\x60") if item else "unnamed row"
-        state = cells[-1]
-        if re.match(r"^\[[xX]\](?:\s|$)", state):
-            counts["ticked"] += 1
-        elif re.match(r"^\[ \](?:\s|$)", state):
-            counts["open"] += 1
-            pending.append(task)
-        else:
-            counts["other"] += 1
-            pending.append(task)
+        found = True
+        for line, cells in cells_by_line:
+            row = rows.get(line)
+            if row is None:
+                continue
+            # Non-ID descriptive rows still count. Keep their old display
+            # label, but never treat it as an Otto task identity.
+            label = cells[0].strip("*").split() if row.task_id is None else []
+            task = row.task_id or (label[0].strip("*\x60") if label else "unnamed row")
+            # Legacy task tables can contain literal/escaped pipes in prose
+            # or commands. Keep the final-cell counting rule for those rows.
+            state = row.progress if row.well_formed else cells[-1]
+            if re.match(r"^\[[xX]\](?:\s|$)", state):
+                counts["ticked"] += 1
+            elif re.match(r"^\[ \](?:\s|$)", state):
+                counts["open"] += 1
+                pending.append(task)
+            else:
+                counts["other"] += 1
+                pending.append(task)
     return counts if found else None, pending
 
 
@@ -72,8 +80,10 @@ def lanes_for_release(root, number):
 
     A plan belongs to the lane whose brief lists it with Release `number`. Returns {folder: lane}.
     """
+    settings = get_workspace()
+    project_root = settings.relative_path("projects")
     lanes = {}
-    for path in sorted((root / "releases").glob("*/briefs/*.md")):
+    for path in sorted((root / settings.relative_path("releases")).glob("*/briefs/*.md")):
         text = path.read_text(encoding="utf-8")
         if not is_lane_brief(text):
             continue
@@ -81,9 +91,12 @@ def lanes_for_release(root, number):
         for plan in brief["plans"]:
             if plan["release"] != number or not plan["path"]:
                 continue
-            parts = plan["path"].split("/")
-            if len(parts) == 3 and parts[0] == "plans" and parts[2] == "plan.md" and brief["lane"]:
-                lanes.setdefault(parts[1], set()).add(brief["lane"])
+            target = Path(plan["path"])
+            if not target.is_relative_to(project_root):
+                continue
+            parts = target.relative_to(project_root).parts
+            if len(parts) == 2 and parts[1] == "plan.md" and brief["lane"]:
+                lanes.setdefault(parts[0], set()).add(brief["lane"])
     return {folder: ", ".join(sorted(names)) for folder, names in lanes.items()}
 
 
@@ -93,10 +106,13 @@ def cell(value):
 
 
 def report(root, number, text):
-    brief = release_brief(text)
+    brief = release_brief(text, root=root)
     if brief["number"] != str(number) or brief["state"] not in ("Draft", "Final"):
         raise ValueError("release number or state does not match brief")
     lanes = lanes_for_release(root, int(number))
+    settings = get_workspace()
+    project_root = settings.relative_path("projects")
+    project_link_root = posixpath.relpath(project_root.as_posix(), settings.relative_path("releases").as_posix())
     lines = [
         "Generated from the current included plan headers, task Progress tables, recorded branch rows and lane briefs.",
         "Counts are task-table rows (ticked / open / other), not percentage complete. Landing is recorded, not live-verified. No state implies qualification or publication.",
@@ -111,7 +127,7 @@ def report(root, number, text):
         if n in seen or folder.split("-", 1)[0] != n:
             raise ValueError(f"ambiguous release membership for Plan {n}")
         seen.add(n)
-        path = root / "plans" / folder
+        path = root / project_root / folder
         fields = project_fields((path / "plan.md").read_text(encoding="utf-8"))
         status, owner = fields["Status"], fields["Owner"]
         if status not in names():
@@ -124,9 +140,9 @@ def report(root, number, text):
         # owner as readable text without misdirected relative links.
         owner_text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", owner)
         lane = lanes.get(folder, "—")
-        lines.append(f"| [Plan {n}](../plans/{folder}/plan.md) | {cell(lane)} | {status} | {cell(owner_text)} | {row} | {branch} |")
+        lines.append(f"| [Plan {n}]({project_link_root}/{folder}/plan.md) | {cell(lane)} | {status} | {cell(owner_text)} | {row} | {branch} |")
         if lane == "—":
-            findings.append(f"- Plan {n} has no lane: the Lead proposes lanes with the owner (agent/roles/leader.md#divide-the-release-into-lanes).")
+            findings.append(f"- Plan {n} has no lane: the Lead proposes lanes with the owner ({settings.relative_path('agent').as_posix()}/roles/leader.md#divide-the-release-into-lanes).")
         flags = []
         if owner.lower().startswith("unassigned") and (status == "active" or branch in ("open", "partial", "merged")):
             flags.append("check accountable owner")
@@ -188,8 +204,8 @@ def validate_change(root: Path, number: int, before: str | None, after: str):
     try:
         previous = snapshot(before or "")
         current = snapshot(after)
-        old_state = release_brief(before, strict=False)["state"] if before else None
-        new_state = release_brief(after, strict=False)["state"]
+        old_state = release_brief(before, strict=False, root=root)["state"] if before else None
+        new_state = release_brief(after, strict=False, root=root)["state"]
         if old_state == "Final":
             if previous != current:
                 return ["Final plan status snapshot is historical; restore it"]
@@ -209,11 +225,12 @@ def validate_change(root: Path, number: int, before: str | None, after: str):
 
 
 def run(root: Path, number: int, *, refresh=False, check=False):
-    if number < 1:
-        raise ValueError("release number must be positive")
-    path = root / "releases" / f"{number}.md"
+    settings = get_workspace()
+    if not re.fullmatch(settings.id_pattern("release"), str(number)):
+        raise ValueError("invalid release number")
+    path = root / settings.relative_path("releases") / f"{number}.md"
     text = path.read_text(encoding="utf-8")
-    brief = release_brief(text)
+    brief = release_brief(text, root=root)
     if brief["number"] != str(number):
         raise ValueError("release number does not match brief")
     if brief["state"] == "Final":
