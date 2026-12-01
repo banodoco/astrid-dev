@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import posixpath
 import re
 from pathlib import Path
 from urllib.parse import quote
@@ -12,12 +13,19 @@ from check_docs import ROOT, read
 from gap_relationships import gap_metadata, parse_gap_aspirations, parse_gap_relationships
 from project_contract import plan_gap_ids
 from project_delivery import GAP_FILE as GAP_ID
-from records import PLAN_CELL
+from records import (PLAN_CELL, PROJECTS, RELEASES, VISION, GAPS,
+                     GAP_ID as GAP_ID_PATTERN, source_repository)
 from otto.git import git_output
 from otto.markdown import heading as record_heading, section_by_heading as record_section
 from vision_subject import parse_subject, render_subject_markdown
 
-REPO_URL = "https://github.com/banodoco/astrid-dev"
+def repository_url(root: Path) -> str:
+    repository = source_repository(root)
+    if repository is None:
+        raise ValueError("workspace repository identity unavailable; set ASTRID_DEV_REPOSITORY")
+    return f"https://github.com/{repository}"
+
+
 PILLAR = re.compile(r"^### \[([^\]]+)\]\((pillars/[^)]+\.md)\)\s*$", re.M)
 PRINCIPLE = re.compile(r"^### \[([^\]]+)\]\((principles/[^)]+\.md)\)\s*$", re.M)
 MD_LINK = re.compile(r"(?<!!)\[([^\]\n]+)\]\(([^)\n]+)\)")
@@ -37,7 +45,7 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower().replace("'", "")).strip("-")
 
 
-def rewrite_links(text: str, source: Path, revision: str, root: Path) -> str:
+def rewrite_links(text: str, source: Path, revision: str, root: Path, *, repo_url: str | None = None) -> str:
     """Internal Markdown links go to the exact GitHub source revision."""
     def replace(match: re.Match[str]) -> str:
         label, target = match.groups()
@@ -52,24 +60,25 @@ def rewrite_links(text: str, source: Path, revision: str, root: Path) -> str:
         if not destination.exists():
             raise ValueError(f"{source}: nonexistent link: {target}")
         kind = "tree" if destination.is_dir() else "blob"
-        url = f"{REPO_URL}/{kind}/{revision}/{quote(relative.as_posix(), safe='/')}"
+        url = f"{repo_url or repository_url(root)}/{kind}/{revision}/{quote(relative.as_posix(), safe='/')}"
         if fragment:
             url += f"#{fragment}"
         return f"[{label}]({url})"
     return MD_LINK.sub(replace, text)
 
 
-def project_subject(text: str, path: Path, revision: str, root: Path) -> dict:
+def project_subject(text: str, path: Path, revision: str, root: Path, *, repo_url: str | None = None) -> dict:
     """One canonical Markdown shape for pillars and principles alike."""
     parsed = parse_subject(text, path.as_posix())
+    repo_url = repo_url or repository_url(root)
     return {
         "statement": parsed["statement"],
-        "explanationMarkdown": rewrite_links(parsed["explanationMarkdown"], path, revision, root),
+        "explanationMarkdown": rewrite_links(parsed["explanationMarkdown"], path, revision, root, repo_url=repo_url),
         "characteristics": [
-            {**c, "detailsMarkdown": rewrite_links(c["detailsMarkdown"], path, revision, root)}
+            {**c, "detailsMarkdown": rewrite_links(c["detailsMarkdown"], path, revision, root, repo_url=repo_url)}
             for c in parsed["characteristics"]
         ],
-        "bodyMarkdown": rewrite_links(render_subject_markdown(parsed), path, revision, root),
+        "bodyMarkdown": rewrite_links(render_subject_markdown(parsed), path, revision, root, repo_url=repo_url),
     }
 
 
@@ -82,12 +91,13 @@ def canonical_agent_prompt(root: Path) -> str:
     return blocks[0].strip()
 
 
-INTRO_FILE = Path("vision/intro.md")  # hand-written Ambition and "Build Astrid with us" text
+INTRO_FILE = Path(f"{VISION}/intro.md")  # hand-written Ambition and "Build Astrid with us" text
 
 
 def build(root: Path, revision: str) -> dict:
     if not REVISION.fullmatch(revision):
         raise ValueError("revision must be an immutable 40-character commit SHA")
+    repo_url = repository_url(root)
     intro_text = read(root, INTRO_FILE)
     if not intro_text.startswith("# Astrid — "):
         raise ValueError("vision intro must have '# Astrid — <headline>'")
@@ -97,11 +107,11 @@ def build(root: Path, revision: str) -> dict:
     pillars = []
     for m in PILLAR.finditer(pillar_index):
         name, relative_path = m.groups()
-        path = Path("vision") / relative_path
+        path = Path(VISION) / relative_path
         body = read(root, path)
         if heading(body) != f"Pillar {len(pillars)+1} — {name}":
             raise ValueError(f"{path}: heading must match intro and order")
-        structured = project_subject(body, path, revision, root)
+        structured = project_subject(body, path, revision, root, repo_url=repo_url)
         pillars.append({
             "id": path.stem, "title": name, "descriptor": structured["statement"],
             **structured,
@@ -112,13 +122,13 @@ def build(root: Path, revision: str) -> dict:
     principles = []
     for m in PRINCIPLE.finditer(section(intro_text, "Four driving principles")):
         name, relative_path = m.groups()
-        path = Path("vision") / relative_path
+        path = Path(VISION) / relative_path
         source = read(root, path)
         if heading(source) != name:
             raise ValueError(f"{path}: principle heading must match the intro")
         principles.append({
             "id": path.stem, "title": name,
-            **project_subject(source, path, revision, root),
+            **project_subject(source, path, revision, root, repo_url=repo_url),
         })
     if len(principles) != 4 or len({p["id"] for p in principles}) != 4:
         raise ValueError("the vision must reference four distinct principles")
@@ -126,11 +136,12 @@ def build(root: Path, revision: str) -> dict:
 
     gaps = []
     seen = set()
-    for gap_file in sorted((root / "vision/gaps").glob("*.md")):
+    for gap_file in sorted((root / GAPS).glob("*.md")):
         path = gap_file.relative_to(root)
         contents = read(root, path)
-        match = re.match(r"^# ([A-Z]{1,3}-\d{3}) — (.+)$", contents, re.M)
-        if not match or not GAP_ID.fullmatch(gap_file.name) or GAP_ID.fullmatch(gap_file.name).group(1) != match.group(1):
+        match = re.match(r"^# (\S+) — (.+)$", contents, re.M)
+        if (not match or not re.fullmatch(GAP_ID_PATTERN, match[1], re.M)
+                or not GAP_ID.fullmatch(gap_file.name) or GAP_ID.fullmatch(gap_file.name).group(1) != match.group(1)):
             raise ValueError(f"{path}: invalid gap heading/name")
         gap_id, name = match.groups()
         if gap_id in seen:
@@ -140,13 +151,13 @@ def build(root: Path, revision: str) -> dict:
         assessment = metadata.split("**Assessment:**", 1)
         if len(assessment) != 2 or not (status := STATUS.match(assessment[1].strip())):
             raise ValueError(f"{path}: Assessment must begin with an allowed status")
-        relationships, primary_relationship = parse_gap_relationships(metadata, root / "vision")
-        aspiration_refs, primary_aspiration = parse_gap_aspirations(metadata, root / "vision")
+        relationships, primary_relationship = parse_gap_relationships(metadata, root / VISION)
+        aspiration_refs, primary_aspiration = parse_gap_aspirations(metadata, root / VISION)
         for relationship in relationships:
             if relationship not in valid_anchors:
                 raise ValueError(f"{path}: unknown vision relationship {relationship}")
         gap = {"id": gap_id, "title": name,
-               "githubUrl": f"{REPO_URL}/blob/{revision}/{path.as_posix()}",
+               "githubUrl": f"{repo_url}/blob/{revision}/{path.as_posix()}",
                "assessment": status.group(1).lower(),
                "assessmentDetail": assessment[1].strip(),
                "appliesTo": relationships,
@@ -162,7 +173,7 @@ def build(root: Path, revision: str) -> dict:
             value = section(contents, source_title)
             if not value:
                 raise ValueError(f"{path}: empty {source_title}")
-            gap[out_key] = rewrite_links(value, path, revision, root)
+            gap[out_key] = rewrite_links(value, path, revision, root, repo_url=repo_url)
         gaps.append(gap)
 
     projects = []
@@ -170,8 +181,8 @@ def build(root: Path, revision: str) -> dict:
     from views import rebase_links
     for i, row in enumerate(project_records(root)):
         link = row[6]
-        plan = Path("plans") / PLAN_CELL.fullmatch(link).group(1)
-        row = [rebase_links(value, plan.parent, Path("plans")) for value in row[:6]] + [link]
+        plan = Path(PROJECTS) / PLAN_CELL.fullmatch(link).group(1)
+        row = [rebase_links(value, plan.parent, Path(PROJECTS)) for value in row[:6]] + [link]
         name, goal, status, owner, estimate, waiting, link = row
         plan_text = read(root, plan)
         linked = plan_gap_ids(plan_text)
@@ -181,14 +192,14 @@ def build(root: Path, revision: str) -> dict:
             "id": plan.parent.name, "title": name, "goalMarkdown": goal,
             "status": status, "owner": owner, "estimate": estimate,
             "waitingOn": waiting, "priorityOrder": i + 1,
-            "gapIds": linked, "primaryGapId": linked[0] if linked else None, "githubUrl": f"{REPO_URL}/blob/{revision}/{plan.as_posix()}",
+            "gapIds": linked, "primaryGapId": linked[0] if linked else None, "githubUrl": f"{repo_url}/blob/{revision}/{plan.as_posix()}",
         })
 
     return {
         "schemaVersion": 1,
-        "source": {"repository": "banodoco/astrid-dev", "revision": revision},
-        "vision": {"title": title, "introMarkdown": rewrite_links(intro, INTRO_FILE, revision, root),
-                   "contributeMarkdown": rewrite_links(section(intro_text, "Build Astrid with us"), INTRO_FILE, revision, root),
+        "source": {"repository": repo_url.removeprefix("https://github.com/"), "revision": revision},
+        "vision": {"title": title, "introMarkdown": rewrite_links(intro, INTRO_FILE, revision, root, repo_url=repo_url),
+                   "contributeMarkdown": rewrite_links(section(intro_text, "Build Astrid with us"), INTRO_FILE, revision, root, repo_url=repo_url),
                    "agentPrompt": canonical_agent_prompt(root)},
         "pillars": pillars, "principles": principles, "gaps": gaps, "projects": projects,
     }
@@ -202,7 +213,6 @@ def render_readme(root: Path, page: dict) -> str:
     synopsis is derived from its own evidence criteria, not a separate summary
     maintained by an author.
     """
-    vision_root = Path("vision")
     intro_text = read(root, INTRO_FILE)
     intro = section(intro_text, "Ambition")
     contribution = section(intro_text, "Build Astrid with us")
@@ -251,7 +261,7 @@ def render_readme(root: Path, page: dict) -> str:
         "",
     ])
     for gap in page["gaps"]:
-        matches = sorted((root / vision_root / "gaps").glob(gap["id"] + "-*.md"))
+        matches = sorted((root / GAPS).glob(gap["id"] + "-*.md"))
         if len(matches) != 1:
             raise ValueError(f"{gap['id']}: expected one canonical gap document")
         path = matches[0].relative_to(root)
@@ -260,7 +270,7 @@ def render_readme(root: Path, page: dict) -> str:
         synopsis = re.split(r"(?<=[.!?])\s+", closure, maxsplit=1)[0]
         synopsis = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", synopsis)
         lines.append(
-            f"- **[{gap['id']} — {gap['title']}](gaps/{path.name})** — "
+            f"- **[{gap['id']} — {gap['title']}]({posixpath.relpath(path.as_posix(), VISION)})** — "
             f"{gap['assessment'].capitalize()}. {synopsis}"
         )
 
@@ -270,8 +280,8 @@ def render_readme(root: Path, page: dict) -> str:
         "",
         "Each project pack holds its own status, owner and estimate (at the "
         "top of its `plan.md`) and its scope, sources, tasks and proof; "
-        "[plans/priority.md](../plans/priority.md) sets the order, and the "
-        "[project catalog](../plans/index.md) lists every project. [How to contribute](../docs/contribution-workflow.md) "
+        f"[{PROJECTS}/priority.md]({posixpath.relpath(PROJECTS, VISION)}/priority.md) sets the order, and the "
+        f"[project catalog]({posixpath.relpath(PROJECTS, VISION)}/index.md) lists every project. [How to contribute]({posixpath.relpath('docs', VISION)}/contribution-workflow.md) "
         "covers issues, claims, scope review, PRs, writing and completion. "
         "Individual gap records hold their own evidence and closure criteria.",
         "",
@@ -288,11 +298,11 @@ def render_root_summary(page: dict) -> str:
     """Keep navigation compact; only the gap anchor depends on source data."""
     gaps = len(page["gaps"])
     return (
-        "- [Vision](vision/README.md) — What we aspire to achieve.\n"
+        f"- [Vision]({VISION}/README.md) — What we aspire to achieve.\n"
         "- [Strategy](strategy.md) — Our path to 1.0.\n"
-        f"- [Gaps](vision/README.md#gaps--{gaps}-assessed-outcomes) — What's still missing.\n"
-        "- [Projects](plans/index.md) — The work underway and ahead of us.\n"
-        "- [Releases](releases/) — How that work reaches creators."
+        f"- [Gaps]({VISION}/README.md#gaps--{gaps}-assessed-outcomes) — What's still missing.\n"
+        f"- [Projects]({PROJECTS}/index.md) — The work underway and ahead of us.\n"
+        f"- [Releases]({RELEASES}/) — How that work reaches creators."
     )
 
 def render_root_readme(source: str, page: dict) -> str:
@@ -301,9 +311,10 @@ def render_root_readme(source: str, page: dict) -> str:
         raise ValueError("README.md needs exactly one vision summary marker pair")
     before, remainder = source.split(ROOT_SUMMARY_START, 1)
     _, after = remainder.split(ROOT_SUMMARY_END, 1)
-    marker = ""
-    if "<!-- Generated by Astrid Dev view: root-vision-summary;" in source:
-        marker = next(line for line in source.splitlines() if line.startswith("<!-- Generated by Astrid Dev view: root-vision-summary;")) + "\n"
+    from views import VIEWS
+    view = next(view for view in VIEWS if view.name == "root-vision-summary")
+    prefix = f"{view._marker_prefix}{view.name};"
+    marker = next((line + "\n" for line in source.splitlines() if line.startswith(prefix)), "")
     return before + ROOT_SUMMARY_START + "\n" + marker + render_root_summary(page) + "\n" + ROOT_SUMMARY_END + after
 
 

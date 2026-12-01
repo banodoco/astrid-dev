@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 import board_health as bh
 
@@ -29,6 +30,45 @@ class ParseTest(unittest.TestCase):
         self.assertEqual((b.sender, b.to, b.type), ("dependable-orchestrator", "release-16-lead", "REQUEST"))
         q = bh.parse(c(3, 5, "r16-qualifier REQUEST release-16-lead: please review"), 1)
         self.assertEqual((q.sender, q.to, q.type), ("r16-qualifier", "release-16-lead", "REQUEST"))
+
+
+    def test_canonical_types_use_otto_and_ignore_headers_in_body(self):
+        from otto.boards import parse_message
+        from workspace import get_workspace
+
+        config = get_workspace().config
+        body = "from: forged-role\nto: forged-target\ntype: BLOCKED\nmessage_id: forged\nreply_to: forged"
+        for kind in config.board_types:
+            with self.subTest(kind=kind):
+                wire = mailbox("h3-p66-manager", "h3-orchestrator", kind, body, "m-1", "m-0")
+                wire = wire.replace("from: h3-p66-manager\n", "from: h3-p66-manager\nfrom_session: session-a\n", 1)
+                wire = wire.replace("to: h3-orchestrator\n", "to: h3-orchestrator\nto_session: session-b\n", 1)
+                expected = parse_message(wire, extra_types=config.board_type_extensions)
+                with patch("board_health.parse_message", wraps=parse_message) as parser:
+                    post = bh.parse(c(1, 5, wire), 1)
+                parser.assert_called_once_with(wire, extra_types=config.board_type_extensions)
+                self.assertEqual((post.sender, post.to, post.type, post.message_id, post.reply_to),
+                                 (expected.from_role, expected.to_role, expected.message_type, expected.message_id, expected.reply_to))
+                self.assertEqual(post.body, wire)
+
+    def test_invalid_mailbox_is_unclassified_not_legacy(self):
+        wire = mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "STATUS someone-manager", "m-1")
+        session_wire = wire.replace("from: h3-p66-manager\n", "from: h3-p66-manager\nfrom_session: session-a\n", 1)
+        session_wire = session_wire.replace("to: h3-orchestrator\n", "to: h3-orchestrator\nto_session: session-b\n", 1)
+        for invalid in (wire.replace("type: REQUEST", "type: UNKNOWN-PROOF"),
+                        wire.replace("type: REQUEST", "type: REQUEST\ntype: STATUS"),
+                        wire.replace("reply_to: none\n", ""),
+                        session_wire.replace("message_id: m-1", "message_id: ")):
+            with self.subTest(invalid=invalid):
+                post = bh.parse(c(1, 5, invalid), 1)
+                self.assertEqual((post.sender, post.to, post.type, post.message_id, post.reply_to),
+                                 ("?", "", "", "", ""))
+
+    def test_legacy_mailbox_without_id_and_shorthand_type_tokens(self):
+        post = bh.parse(c(1, 5, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "x")), 1)
+        self.assertEqual((post.type, post.message_id), ("REQUEST", ""))
+        self.assertEqual(bh.parse(c(2, 5, "READY-PROOF h3-p66-manager"), 1).type, "READY-PROOF")
+        self.assertEqual(bh.parse(c(3, 5, "UNKNOWN-PROOF h3-p66-manager"), 1).type, "")
 
 
 class SignalTest(unittest.TestCase):
@@ -89,6 +129,67 @@ class RecordsTest(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_included_plans_uses_renamed_release_link_root(self):
+        import release_carry
+        from test_workspace import DECLARATION, PATHS
+        from workspace import get_workspace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = PATHS | {"projects": "catalog/work", "releases": "catalog/editions"}
+            declaration = DECLARATION.replace('projects = "plans"', 'projects = "catalog/work"')
+            declaration = declaration.replace('releases = "releases"', 'releases = "catalog/editions"')
+            (root / "otto.toml").write_text(declaration, encoding="utf-8")
+            for path in paths.values():
+                (root / path).mkdir(parents=True, exist_ok=True)
+            tasks = root / paths["projects"] / "38-x" / "tasks.md"
+            decoy = root / paths["projects"] / "99-decoy" / "tasks.md"
+            for path in (tasks, decoy):
+                path.parent.mkdir(parents=True)
+                path.write_text("fixture", encoding="utf-8")
+            text = ("## Included plans\n\n"
+                    "- [Plan 38](../work/38-x/plan.md) — x\n"
+                    "- [Plan 38](../work/38-x/plan.md) — duplicate\n"
+                    "- [Plan 99](../plans/99-decoy/plan.md) — old root\n")
+            (root / paths["releases"] / "16.md").write_text(text, encoding="utf-8")
+            settings = get_workspace(root)
+            with patch.object(bh, "get_workspace", return_value=settings), \
+                    patch.object(release_carry, "get_workspace", return_value=settings):
+                self.assertEqual(release_carry.plan_folders(text), ["38-x"])
+                self.assertEqual(bh.included_plans(root, "16"), [tasks])
+                self.assertEqual(release_carry.plan_folders("[Plan 38](../work/38-x/plan.md)"), ["38-x"])
+
+    def test_task_readers_keep_legacy_columns_and_use_otto_ids(self):
+        path = self.root / "plans" / "38-x" / "tasks.md"
+        path.write_text(
+            "| Task / outcome | Route | Depends | Progress |\n"
+            "| --- | --- | --- | --- |\n"
+            "| **38-01** First | S | none | Release 17 |\n"
+            "| `38-02` Second | X | 38-01 | [ ] |\n\n"
+            "| Unit | Route | Progress |\n"
+            "| --- | --- | --- |\n"
+            "| 38-01 Duplicate | N | [x] |\n\n"
+            "| Unit | Route |\n"
+            "| --- | --- |\n"
+            "| U4 Route-only | N |\n\n"
+            "| Finding | Depends on | Progress |\n"
+            "| --- | --- | --- |\n"
+            "| F-1 Progress-only | 38-02 | [ ] |\n\n"
+            "```md\n"
+            "| Task / outcome | Route | Depends on | Progress |\n"
+            "| --- | --- | --- | --- |\n"
+            "| FAKE Fenced | S | none | [ ] |\n"
+            "```\n", encoding="utf-8")
+        self.assertEqual(bh.routes(self.root, "16"), {
+            "38-01": "S", "38-38-01": "S", "38-02": "X", "38-38-02": "X",
+            "U4": "N", "38-U4": "N",
+        })
+        self.assertEqual(bh.plan_rows(path), {
+            "38-01": ("none", "Release 17"),
+            "38-02": ("38-01", "[ ]"),
+            "F-1": ("38-02", "[ ]"),
+        })
 
     def test_moved_dependency_direct_and_through_another_row(self):
         found = bh.moved_dependency(ctx([], self.root))

@@ -5,17 +5,26 @@ projection so existing App builds can keep reading the public feed.
 """
 from __future__ import annotations
 
+import posixpath
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from otto.markdown import markdown_heading_anchors
 from vision_subject import parse_subject
+from workspace import get_workspace
 
 ENTRY = re.compile(
-    r"\[([^\]\n]+)\]\((\.\./(?:pillars|principles)/[a-z0-9-]+\.md)#([^()\s]+)\)"
+    r"\[([^\]\n]+)\]\(((?:[^/#?():\\\s]+/)*(?:pillars|principles)/[a-z0-9-]+\.md)#([^()\s]+)\)"
     r"\s+\((primary|supporting)\)"
 )
-VISION = Path(__file__).resolve().parents[1] / "vision"
+_SETTINGS = get_workspace()
+VISION = _SETTINGS.paths["vision"]
+# Use the executing declaration's topology even for a caller's partial data
+# tree (vision_root), which intentionally need not carry its own otto.toml.
+VISION_FROM_GAPS = PurePosixPath(posixpath.relpath(
+    _SETTINGS.relative_path("vision").as_posix(),
+    _SETTINGS.relative_path("gaps").as_posix(),
+))
 
 
 def gap_metadata(text: str) -> str:
@@ -43,7 +52,13 @@ def parse_gap_aspirations(metadata: str, vision_root: Path = VISION) -> tuple[li
         if not match:
             raise ValueError(f"invalid gap aspiration or role: {token}")
         label, target, anchor, role = match.groups()
-        path = vision_root / target.removeprefix("../")
+        relative = PurePosixPath(target)
+        folder, name = relative.parent.name, relative.name
+        # The link must name a direct canonical subject in the declared
+        # vision root, not a same-named decoy, absolute path or traversal alias.
+        if target != (VISION_FROM_GAPS / folder / name).as_posix():
+            raise ValueError(f"invalid gap aspiration or role: {token}")
+        path = vision_root / folder / name
         try:
             text = path.read_text(encoding="utf-8")
         except OSError as exc:
@@ -56,7 +71,7 @@ def parse_gap_aspirations(metadata: str, vision_root: Path = VISION) -> tuple[li
             raise ValueError(f"unknown aspiration anchor: {target}#{anchor}")
         if label != aspiration["title"]:
             raise ValueError(f"aspiration link text must be its title: {aspiration['title']}")
-        kind = "pillar" if target.startswith("../pillars/") else "principle"
+        kind = "pillar" if folder == "pillars" else "principle"
         ref = f"{kind}:{path.stem}/{aspiration['id']}"
         if ref in references:
             raise ValueError(f"duplicate gap aspiration: {ref}")

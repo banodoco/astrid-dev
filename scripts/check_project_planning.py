@@ -11,13 +11,14 @@ import subprocess
 from pathlib import Path
 
 from check_docs import ROOT
+from records import PROJECTS
 from project_contract import PLAN_FOLDER
 from records import PLACEHOLDERS_PLANNING
 from otto.git import git_result, git_show
 from otto.markdown import (is_placeholder, named_field_matches, read_text,
                            section_by_heading as record_section)
 
-PLAN = re.compile(r"^plans/(" + PLAN_FOLDER.pattern + r")/(plan|inputs)\.md$")
+PLAN = re.compile(rf"^{re.escape(PROJECTS)}/({PLAN_FOLDER.pattern})/(plan|inputs)\.md$")
 LABELS = ("Scope decision", "Prior art", "Approach", "Challenge", "Proof and limits")
 REFERENCE = re.compile(
     r"https?://[^\s)]+|(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])|\]\((?:\.\.?/)[^)]+\)", re.I
@@ -87,21 +88,21 @@ def changed_projects(base: str, root: Path) -> set[str]:
 
     if git("cat-file", "-e", f"{base}^{{commit}}").returncode:
         raise ValueError(f"base revision {base!r} is unavailable")
-    changed = git("diff", "--name-only", base, "--", "plans/")
+    changed = git("diff", "--name-only", base, "--", PROJECTS + "/")
     if changed.returncode:
         raise ValueError(f"can't compare project changes: {changed.stderr.strip()}")
-    untracked = git("ls-files", "--others", "--exclude-standard", "--", "plans/")
+    untracked = git("ls-files", "--others", "--exclude-standard", "--", PROJECTS + "/")
     paths = set(changed.stdout.splitlines()) | set(untracked.stdout.splitlines())
     selected = set()
     for name in set(path for path in paths if PLAN.fullmatch(path)):
         match = PLAN.fullmatch(name)
         project = match.group(1)
-        path = root / "plans" / project / "inputs.md"
+        path = root / PROJECTS / project / "inputs.md"
         if not path.exists():
             continue  # check_docs.py reports missing project files
-        previous_plan = git("cat-file", "-e", f"{base}:plans/{project}/plan.md")
-        previous_inputs = git_show(root, base, f"plans/{project}/inputs.md", missing="none")
-        opted_in = planning_block(read_text(root, Path("plans") / project / "inputs.md")) is not None or (
+        previous_plan = git("cat-file", "-e", f"{base}:{PROJECTS}/{project}/plan.md")
+        previous_inputs = git_show(root, base, f"{PROJECTS}/{project}/inputs.md", missing="none")
+        opted_in = planning_block(read_text(root, Path(PROJECTS) / project / "inputs.md")) is not None or (
             previous_inputs is not None and planning_block(previous_inputs) is not None
         )
         if previous_plan.returncode != 0 or opted_in:

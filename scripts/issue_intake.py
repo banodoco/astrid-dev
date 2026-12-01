@@ -12,19 +12,21 @@ import json
 import os
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
-import contribution_api as api
+from otto.ids import identity_from_path, LocatedError
 
-ROOT = Path(__file__).resolve().parents[1]
-TYPES = ("observation", "bug", "question", "idea", "usertest", "meta")
-TYPE_TITLE = re.compile(r"^\s*(?:(" + "|".join(TYPES) + r")\s*:|\[(bug)\])", re.I)
+import contribution_api as api
+from workspace import ROOT, WorkspaceSettings, get_workspace
+
+# Trusted checkout declaration, resolved once by workspace through Otto.
+TYPES = tuple(get_workspace().config.issue_types)
+TYPE_TITLE = re.compile(r"^\s*(?:(" + "|".join(map(re.escape, TYPES)) + r")\s*:|\[(bug)\])", re.I)
 # The section ends at the next heading, a line that is only "---" (the footer a session's
 # GitHub access appends), or the end of the body.
 ABOUT = re.compile(r"^###[ \t]+About[ \t]*\n(.*?)(?=^#{1,6}[ \t]|^---[ \t]*$|\Z)", re.I | re.M | re.S)
 BOLD_ABOUT = re.compile(r"^\*\*About:\*\*[ \t]*(.*)$", re.I | re.M)  # the rest of that line, before any footer
-PLAN_ID = re.compile(r"\bPlan\s+(\d{2,})\b", re.I | re.A)
-GAP_ID = re.compile(r"\b([A-Z]{1,3}-\d{3})\b", re.A)
 MAX_ABOUT_LABELS = 5
 
 
@@ -33,15 +35,56 @@ def type_label(title: str) -> str | None:
     return (match.group(1) or match.group(2)).lower() if match else None
 
 
+def _known_ids(settings: WorkspaceSettings, root: Path, kind: str) -> set[str]:
+    """Resolve actual record locations, not paths interpolated from issue text."""
+    # Dev's adapter obtains these identities from the pack folder / gap stem.
+    # Ask Otto to interpret those components using the same declared policies.
+    if kind == "project":
+        source = "parent"
+        paths = (root / settings.relative_path("projects")).glob("*/plan.md")
+    else:
+        source = "stem"
+        paths = (root / settings.relative_path("gaps")).glob("*.md")
+    policy = replace(settings.ids[kind], source=source)
+    ids = set()
+    for path in paths:
+        if not path.is_file():
+            continue
+        try:
+            ident = identity_from_path(kind, policy, path.relative_to(root).as_posix())
+        except LocatedError:
+            continue
+        # The existing Dev gap adapter and About lookup require a named
+        # XX-NNN gap document, not a bare XX-NNN.md (Otto's preset permits both).
+        if kind == "gap" and policy.policy == "XX-NNN" and path.stem == ident:
+            continue
+        ids.add(ident)
+    return ids
+
+
 def about_labels(body: str, root: Path = ROOT) -> list[str]:
     labels = []
     text = body.replace("\r\n", "\n")
     sections = ABOUT.findall(text) + BOLD_ABOUT.findall(re.split(r"^---[ \t]*$", text, maxsplit=1, flags=re.M)[0])
+    if not sections:
+        return labels
+    # The executing trusted checkout owns the declaration. A partial source
+    # tree supplied by the caller need not contain its own otto.toml.
+    settings = get_workspace()
+    known = {"plan": _known_ids(settings, root, "project"),
+             "gap": _known_ids(settings, root, "gap")}
+    # Known identities have already passed Otto's isolated path/ID checks.
+    # Match escaped complete IDs, never embed their declaration expressions.
+    def alternatives(ids):
+        return "|".join(re.escape(ident) for ident in sorted(ids, key=lambda x: (-len(x), x))) or r"(?!)"
+
+    plan_id = re.compile(r"\bPlan\s+(" + alternatives(known["plan"]) + r")\b", re.I | re.A)
+    gap_id = re.compile(r"\b(" + alternatives(known["gap"]) + r")\b", re.A)
     for section in sections:
-        found = [("plan", f"plans/{n}-*/plan.md", n) for n in PLAN_ID.findall(section)]
-        found += [("gap", f"vision/gaps/{g}-*.md", g) for g in GAP_ID.findall(section)]
-        for kind, pattern, ident in found:
-            if any(root.glob(pattern)) and f"{kind}:{ident}" not in labels:
+        found = [("plan", m[1]) for m in plan_id.finditer(section)]
+        found += [("gap", m[1]) for m in gap_id.finditer(section)]
+        for kind, ident in found:
+            if ident in known[kind] and f"{kind}:{ident}" not in labels:
                 labels.append(f"{kind}:{ident}")
     return labels
 

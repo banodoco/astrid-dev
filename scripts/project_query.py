@@ -7,9 +7,11 @@ this is the Dev query/projection adapter, not an additional record format.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import lifecycle
+from workspace import get_workspace
 from records import (PLACEHOLDERS_ACTIVE_OWNER, project_target_milestone,
                      projects, release_brief, strategy_milestones)
 
@@ -21,9 +23,12 @@ def _version_key(value):
 def load_projects(root: Path, *, briefs=None):
     from views import release_membership
     root = Path(root)
+    settings = get_workspace()
+    projects_path = settings.relative_path("projects")
     if briefs is None:
-        briefs = [release_brief(path.read_text(encoding="utf-8"))
-                  for path in sorted((root / "releases").glob("[0-9]*.md")) if path.stem.isdigit()]
+        briefs = [release_brief(path.read_text(encoding="utf-8"), root=root)
+                  for path in sorted((root / settings.relative_path("releases")).glob("*.md"))
+                  if re.fullmatch(settings.id_pattern("release"), path.stem)]
     membership = {}
     for milestone, group in release_membership(briefs).items():
         for brief in group:
@@ -36,10 +41,10 @@ def load_projects(root: Path, *, briefs=None):
     result = []
     for name, goal, status, owner, estimate, waiting, link in projects(root):
         folder = link.rsplit("(", 1)[1].removesuffix("/plan.md)")
-        path = root / "plans" / folder / "plan.md"
+        path = root / projects_path / folder / "plan.md"
         explicit = project_target_milestone(path.read_text(encoding="utf-8"))
         if explicit is not None and explicit not in allowed:
-            raise ValueError(f"plans/{folder}/plan.md: Target milestone {explicit} has no authored strategy milestone")
+            raise ValueError(f"{path.relative_to(root).as_posix()}: Target milestone {explicit} has no authored strategy milestone")
         allocations = sorted(membership.get(folder, []), key=lambda row: row["number"])
         drafts = [row for row in allocations if row["state"] == "Draft"]
         # Open work may span several briefs. The latest draft is its
@@ -118,6 +123,7 @@ def run(root, args):
         return 0
     print("| Plan | Project | Status | Owner | Target | Releases |")
     print("| --- | --- | --- | --- | --- | --- |")
+    project_dir = get_workspace().relative_path("projects").as_posix()
     for row in rows:
         target = row["target_milestone"] or "—"
         if row["target_source"] == "release":
@@ -125,6 +131,6 @@ def run(root, args):
         if row["late_allocation"]:
             target += " (review: later allocation)"
         releases = ", ".join(f"{r['number']} ({r['state']})" for r in row["releases"]) or "—"
-        print(f"| [{row['id']}](plans/{row['folder']}/plan.md) | {row['project']} | {row['status']} | {row['owner']} | {target} | {releases} |")
+        print(f"| [{row['id']}]({project_dir}/{row['folder']}/plan.md) | {row['project']} | {row['status']} | {row['owner']} | {target} | {releases} |")
     print(f"\n{len(rows)} projects")
     return 0

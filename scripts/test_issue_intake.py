@@ -90,6 +90,20 @@ class TitleTests(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertIsNone(type_label(title))
 
+    def test_one_vocabulary_contains_every_issue_template(self):
+        from workspace import get_workspace
+
+        directory = ROOT / ".github" / "ISSUE_TEMPLATE"
+        forms = {path.stem for path in directory.iterdir()
+                 if path.is_file() and path.suffix in {".yml", ".yaml", ".md"}
+                 and path.stem != "config"}
+        self.assertTrue(forms)
+        self.assertEqual(set(TYPES), forms)
+        self.assertEqual(set(get_workspace().config.issue_types), forms)
+        for word in forms:
+            with self.subTest(word=word):
+                self.assertEqual(type_label(f"{word}: a report"), word)
+
     def test_type_words_match_the_forms(self):
         forms = {t: ROOT / ".github" / "ISSUE_TEMPLATE" / f"{t}.yml" for t in TYPES}
         for word, path in forms.items():
@@ -138,7 +152,89 @@ class IssuesSectionTests(unittest.TestCase):
         self.assertNotIn("triaged", " ".join(re.findall(r"label:\S+", section)))
 
 
+def prepare_declared_tree(root: Path) -> None:
+    """Supply the declaration's ancillary directories without adding records."""
+    from test_workspace import PATHS
+    for name, path in PATHS.items():
+        if name not in {"projects", "gaps"}:
+            (root / path).mkdir(parents=True, exist_ok=True)
+
+
 class AboutTests(unittest.TestCase):
+    def test_configured_roots_find_only_real_named_records(self):
+        from test_workspace import DECLARATION
+        from workspace import get_workspace
+
+        holder, root = tree(plans=["99"], gaps=["F-099"])
+        with holder:
+            prepare_declared_tree(root)
+            (root / "otto.toml").write_text(
+                DECLARATION.replace('projects = "plans"', 'projects = "renamed/packs"')
+                .replace('gaps = "vision/gaps"', 'gaps = "renamed/gap-records"'),
+                encoding="utf-8")
+            packs = root / "renamed/packs"
+            gaps = root / "renamed/gap-records"
+            (packs / "32-name").mkdir(parents=True)
+            (packs / "32-name/plan.md").write_text("# Plan\n")
+            (packs / "33-name").mkdir()
+            (packs / "34-name").mkdir()
+            (packs / "34-name/plan.md").mkdir()
+            gaps.mkdir()
+            (gaps / "F-008-name.md").write_text("# Gap\n")
+            (gaps / "F-009.md").write_text("# Not a named Dev gap\n")
+            settings = get_workspace(root)
+            with patch("issue_intake.get_workspace", return_value=settings):
+                body = ("### About\n\nPlan 32, Plan 33, Plan 34, Plan 99, "
+                        "F-008, F-009, F-099, Plan 32\n")
+                self.assertEqual(about_labels(body, root), ["plan:32", "gap:F-008"])
+                recorder, _ = run(issue(body=body), root)
+                self.assertEqual(recorder.calls[-1][2],
+                                 {"labels": ["observation", "plan:32", "gap:F-008"]})
+
+    def test_anchored_captured_identity_patterns_label_complete_known_ids(self):
+        from test_workspace import DECLARATION
+        from workspace import get_workspace
+
+        holder, root = tree(plans=["32"], gaps=["F-008"])
+        with holder:
+            prepare_declared_tree(root)
+            declaration = DECLARATION.replace(
+                'project = { policy = "NN-slug", source = "adapter" }',
+                'project = { policy = "regex", source = "adapter", pattern = "^P([0-9]{2})$" }'
+            ).replace(
+                'gap = { policy = "XX-NNN", source = "adapter" }',
+                'gap = { policy = "regex", source = "adapter", pattern = "^G-([0-9]{2})$" }'
+            )
+            (root / "otto.toml").write_text(declaration, encoding="utf-8")
+            (root / "plans/P42").mkdir()
+            (root / "plans/P42/plan.md").write_text("# Plan\n")
+            (root / "vision/gaps/G-17.md").write_text("# Gap\n")
+            with patch("issue_intake.get_workspace", return_value=get_workspace(root)):
+                body = "### About\n\nPlan P42, Plan P99, Plan P421, G-17, G-170, G-99, F-008"
+                self.assertEqual(about_labels(body, root), ["plan:P42", "gap:G-17"])
+
+    def test_configured_identity_patterns_apply_to_mentions_and_components(self):
+        from test_workspace import DECLARATION
+        from workspace import get_workspace
+
+        holder, root = tree(plans=["32"], gaps=["F-008"])
+        with holder:
+            prepare_declared_tree(root)
+            declaration = DECLARATION.replace(
+                'project = { policy = "NN-slug", source = "adapter" }',
+                'project = { policy = "regex", source = "adapter", pattern = "P([0-9]{2})" }'
+            ).replace(
+                'gap = { policy = "XX-NNN", source = "adapter" }',
+                'gap = { policy = "regex", source = "adapter", pattern = "G-([0-9]{2})" }'
+            )
+            (root / "otto.toml").write_text(declaration, encoding="utf-8")
+            (root / "plans/P42").mkdir()
+            (root / "plans/P42/plan.md").write_text("# Plan\n")
+            (root / "vision/gaps/G-17.md").write_text("# Gap\n")
+            with patch("issue_intake.get_workspace", return_value=get_workspace(root)):
+                body = "### About\n\nPlan P42, Plan P99, Plan 32, G-17, G-99, F-008"
+                self.assertEqual(about_labels(body, root), ["plan:P42", "gap:G-17"])
+
     def test_real_ids_under_about_become_labels_and_unknown_ones_do_not(self):
         holder, root = tree(plans=["32"], gaps=["F-008"])
         with holder:
@@ -261,6 +357,15 @@ class CallTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_pinned_otto_is_installed_from_trusted_main_before_intake(self):
+        text = (ROOT / ".github/workflows/issue-intake.yml").read_text(encoding="utf-8")
+        checkout = ("      - uses: actions/checkout@v4\n"
+                    "        with:\n"
+                    "          ref: main\n"
+                    "          persist-credentials: false\n")
+        install = "      - name: Install pinned Otto\n        run: bash env/otto-setup.sh\n"
+        self.assertIn(checkout + install + "      - name: Add type and plan/gap labels\n", text)
+
     def test_the_workflow_can_only_read_the_repository_and_write_issues(self):
         text = (ROOT / ".github/workflows/issue-intake.yml").read_text(encoding="utf-8")
         self.assertIn("  issues:\n    types: [opened, edited]\n", text)

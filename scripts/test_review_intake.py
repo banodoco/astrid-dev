@@ -43,8 +43,40 @@ def proposal_files():
 
 
 class ReviewIntakeTests(unittest.TestCase):
+    def test_equivalent_project_id_preserves_completion_routing_and_refusals(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from review_intake import classify
+from test_review_intake import REPO, PLAN, submission, modified_plan
+pr = submission("completion")
+pr["body"] += "## Completion assessment — Plan 25\n"
+assert classify(pr, REPO, PLAN, modified_plan()) == "completion"
+assert classify({**pr, "body": pr["body"].replace("Plan 25", "Plan 26")},
+                REPO, PLAN, modified_plan()) is None
+assert classify({**pr, "base": {"ref": "main", "repo": {"full_name": "other/repo"}}},
+                REPO, PLAN, modified_plan()) is None
+""")
+
     def test_existing_project_owner_can_request_review(self):
         self.assertEqual(classify(BASE, REPO, PLAN, []), "implementation")
+
+    def test_review_uses_configured_project_root_for_intent_and_changed_files(self):
+        path = f"renamed/project-packs/{FOLDER}/plan.md"
+        with patch("workspace.get_workspace") as settings:
+            settings.return_value.relative_path.return_value = Path("renamed/project-packs")
+            settings.return_value.id_pattern.return_value = r"(\d{2,})-[a-z0-9-]+"
+            pr = {**BASE, "body": f"Project: {path}\nReview request: completion\n"
+                  "## Completion assessment — Plan 25\n"}
+            self.assertEqual(parse_intent(pr["body"]), (FOLDER, "completion"))
+            self.assertEqual(classify(pr, REPO, PLAN, [{"filename": path, "status": "modified"}]),
+                             "completion")
+            self.assertIsNone(classify(pr, REPO, PLAN, modified_plan()))
+            scope = {**BASE, "body": f"Project: {path}\nReview request: scope\n"}
+            files = [{"filename": str(Path(path).with_name(name)), "status": "added"}
+                     for name in ("plan.md", "inputs.md", "tasks.md")]
+            self.assertEqual(classify(scope, REPO, None, files), "scope")
+            with self.assertRaises(ValueError):
+                parse_intent(BASE["body"])
 
     def test_owner_comparison_ignores_case(self):
         pr = {**BASE, "user": {"login": "Casey", "type": "User"}}
