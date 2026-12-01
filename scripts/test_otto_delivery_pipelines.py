@@ -84,7 +84,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
                           "project-planning-evidence", "pack-shape"])
         entries = register_dev_checks(workspace)
         self.assertEqual([entry.id for entry in entries], [
-            "dev-record-contracts", "dev-project-addresses", "dev-run-start-structure", "dev-release-carry", "dev-lane-briefs",
+            "dev-record-contracts", "dev-project-addresses", "dev-workspace-roots", "dev-run-start-structure", "dev-release-carry", "dev-lane-briefs",
             "dev-obsolete-sources", "dev-obsolete-templates", "dev-agent-tests",
             "dev-ledger", "dev-rule-homes", "dev-mandatory-markdown-links", "dev-workstream-structure",
             "dev-generated-skills-untracked", "dev-completion-assessment",
