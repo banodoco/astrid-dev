@@ -6,24 +6,24 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — this is the original scope of [Plan 56](../56-workflow-setup/plan.md), accepted 15 November 2026 (D1–D3) and extended on 23 November 2026 with the exact-plan approval the owner described in [issue 1731](https://github.com/banodoco/astrid-dev/issues/1731); Plan 56 took the 90/10 for Release 15 and this plan is its follow-up. The owner agreed the numbering on 23 November 2026; Next: the owner picks its release (D1).
+**Scope decision:** Accepted — this follow-up is in Release 17 (D1, by its placement). (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)) This is the original scope of [Plan 56](../56-workflow-setup/plan.md), accepted 15 November 2026 (D1–D3) and extended on 23 November 2026 with the exact-plan approval the owner described in [issue 1731](https://github.com/banodoco/astrid-dev/issues/1731); Plan 56 took the 90/10 for Release 15 and this plan is its follow-up. The owner agreed the numbering on 23 November 2026.
 
 **Prior art:** Plan 56's [inputs](../56-workflow-setup/inputs.md#planning-evidence) (code readings of 15–16 and 23 November 2026, the lookup, version and consent findings). Plan 35 owns where user choices live; Plan 32 owns the manifest and F4.
 
 **Approach:** One plan function and digest over Plan 56's approval record; reuse `fetch-models`, `align` and the controlled installer. Alternatives: only the 90/10 (no exact-plan approval, no reusable trust); a per-user trust store first (little value before the plan exists).
 
-**Challenge:** Codex Astra reviewed the 80/20 on 23 November 2026 (critique recorded in Plan 56's inputs). Accepted: terminal approval is a speed bump; one immutable approval record; reusable trust deferred to Plan 35; conflicting pins refused; first-use hashing reduced to saving the download receipt.
+**Challenge:** Reviewed — critique recorded in [Plan 56's inputs](../56-workflow-setup/inputs.md): Codex Astra reviewed the 80/20 on 23 November 2026 (critique recorded in Plan 56's inputs). Accepted: terminal approval is a speed bump; one immutable approval record; reusable trust deferred to Plan 35; conflicting pins refused; first-use hashing reduced to saving the download receipt.
 
 **Proof and limits:** Completion is in [plan.md](plan.md#completion). Estimates are inferred.
 
-**Review rounds:** Pending — recommended: RS1 after the plan and approval contract, plus two final rounds; cross-repository security work. Next: the owner confirms.
+**Review rounds:** Agreed under the [Lead decision](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7299326401) (1 December 2026). One RS1 contract review after WS-2 and up to two final integrated rounds. The first reviews the integrated result. The second runs only to verify fixes from the first.
 
-**Run start:** Pending — prepared brief releases/17/briefs/hardening.md; the owner's go pending
+**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. Release 16 (owner, 1 Dec 2026: "Get it queued ASAP … via chatgpt"; [#2086 7297204069](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069), [7297267289](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297267289)). One Codex manager; ChatGPT task chats for workers.
 
 ## Owner decisions
 
-- **D1 Release.** Which release carries this follow-up? Recommendation: the one after Release 15, once Plan 56 has landed.
-- **D2 Reusable trust.** Does it wait for Plan 35? Recommendation: yes.
+- **D1 Release.** **Decided (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)): this follow-up is in Release 17.
+- **D2 Reusable trust.** **Decided (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):** it does not wait for all of Plan 35.
 
 ## Source identities
 
@@ -40,4 +40,4 @@ Draft pending independent review and owner scope agreement; preserve existing ta
 
 Preserve P56 D1/D6/D7/D8/D12 and reconcile current sources and the proposed P35 grant revoke/restore seam. Full donor mapping and proof joins are in tasks.md; consent is not a new human-authentication service.
 
-**D-SYN-3 — proposed, owner decision pending:** preserve the existing P56 D7 terminal consent rule and accepted D1/D6/D8/D12. Bind plan and apply to exact source, target, writes and current grant; restore or revoke decisions require the P35 seam. No claim of new human authentication or authorization for unspecified targets.
+**D-SYN-3 — accepted as written (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):** preserve the existing P56 D7 terminal consent rule and accepted D1/D6/D8/D12. Bind plan and apply to exact source, target, writes and current grant; restore or revoke decisions require the P35 seam. No claim of new human authentication or authorization for unspecified targets.

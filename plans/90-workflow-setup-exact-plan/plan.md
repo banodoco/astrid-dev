@@ -6,13 +6,13 @@
 
 **Goal:** A person or agent sees one plan of every node pack and model a workflow lacks, approves exactly that plan once, and the saved workflow remembers it; packs they have trusted before install without asking again.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** Plan 90 Codex manager in the Release 16 dependable lane (dependable-orchestrator); release-16-lead accountable
 
 **Estimate:** TBD — R16 exact-plan plus inherited P56 residual only; historical estimate about 10 engineering days after P56
 
-**Waiting on:** P56 stage 1 (17 checked rows) landed in published R15, including recipe/approval/consent primitives; see [P56 task handoff](../56-workflow-setup/tasks.md#proposed-release-16-reconciliation--25-november-2026). [SC-90](https://github.com/banodoco/astrid-dev/blob/1bd93cf70f169e0db52f95ced5b8f9d189865539/plans/90-workflow-setup-exact-plan/evidence/release-16-scoping/SC-90.md) maps unfinished exact plan/apply, trust, safe recovery and producer seams; preserve P56 owner-run SAM proof. P35 CPU grant methods landed in R16, public grant route/consumer remains; await scope and manager.
+**Waiting on:** nothing to start. Release 16 (owner, 1 Dec 2026): continuing work; core chain targets Wed 2 Dec 22:00Z, the rest continues in Release 17 on the same branch.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

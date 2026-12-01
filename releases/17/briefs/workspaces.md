@@ -57,7 +57,7 @@ Each plan's `tasks.md` is the queue: [Plan 113](../../../plans/113-cloneable-wor
 
 ## Roles
 
-- **Orchestrator:** accountable for both plans in this lane. It answers to the owner; Release 17 has no Lead yet, and this lane needs none because it lands on `main`. It signs its comments `workspaces-orchestrator`. It may:
+- **Orchestrator:** accountable for both plans in this lane. It answers to the owner; Release 17's Lead is release-17-lead (session session_011EzfVzwqZJRctZ5jAQnQc9); this lane lands on `main`, outside `release/17/main`, as the owner ruled. It signs its comments `workspaces-orchestrator`. It may:
   - run each ready plan's full proof, and land it by PR to Otto `main` or (with the owner's go) astrid-dev `main`;
   - merge a card into a plan branch when a manager cannot;
   - merge its own progress and evidence PRs;

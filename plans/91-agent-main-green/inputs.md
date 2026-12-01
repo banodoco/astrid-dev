@@ -68,7 +68,7 @@ Rejected:
 
 **Review rounds:** RS1, at most 1 round, on the gate (AG-1), the clip-data decision (AG-A8) and the frame-rate contract (AG-A9). Every later card relies on these: a late finding in the gate would mean re-proving every landed card, and one in either contract would mean redoing the fixtures. Final R, at most 2 rounds. Both are done by the high-judgment review role. The owner confirms.
 
-**Run start:** Pending — prepared brief releases/17/briefs/green.md; the owner's go pending
+**Run start:** Lane [green](../../releases/17/briefs/green.md): the brief records the owner's go, authority and limits.
 
 **Historical Release 16 run authorization (inactive):** Authorized by Hannah on 24 November 2026 in session https://claude.ai/code/session_011EzfW1yUojAfWkGcaZNRph, confirming D1 and D3–D15 as recommended (D12 was already decided). It covered every task in [tasks.md](tasks.md): AG-0 to AG-2, AG-P1, AG-P2, Wave A, RS1, Wave B, Wave C, AG-10 and R. This session is no longer accountable for the plan.
 Historical/inactive Release 16 run details below; they do not authorize Release 17 work.
@@ -82,6 +82,8 @@ Historical/inactive Release 16 run details below; they do not authorize Release 
 - **Reports:** hourly on the Plan 91 mailbox: done, in progress, IDs cleared from the ceiling, decisions taken, the CI slot in use, and the one thing the orchestrator is least sure of.
 
 ## Owner decisions
+
+- **STOP:** The owner lifts the STOP on astrid-dev#1826; the green lane resumes astrid-agent#618 (AG-1). (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
 
 On 24 November 2026, in this plan's session, Hannah answered D12 and agreed in conversation with the other recommendations below. On the same day, in the run's launch message (session https://claude.ai/code/session_011EzfW1yUojAfWkGcaZNRph), she confirmed D1 and D3–D15 as recommended, so every row below is decided. D2 and D12 were decided earlier.
 
