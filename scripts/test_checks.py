@@ -234,6 +234,16 @@ class ProjectCatalogContractTests(unittest.TestCase):
             (root / "plans/01-alpha/tasks.md").write_text("| RS1 Review stop (at most 1 round) | S |\n| R Final (at most two rounds) | S |\n", encoding="utf-8")
             (root / "plans/01-alpha/inputs.md").write_text("**Review rounds:** One round. Agreed by the Lead.\n", encoding="utf-8")
             self.assertEqual(entry.run(checks.Context(root)), [])
+            (root / "plans/01-alpha/tasks.md").write_text(
+                "| RS1 Review stop (at most 1 round) | S | a | b | rounds used: 2 of 1 |\n"
+                "| R Final review (at most 2 rounds) | S | b | r | rounds used: 1 of 3 |\n", encoding="utf-8")
+            errors = entry.run(checks.Context(root))
+            self.assertEqual(len(errors), 2, errors)
+            self.assertIn("rounds used: 2 of 1", errors[0])
+            self.assertIn("rounds used: 1 of 3", errors[1])
+            (root / "plans/01-alpha/tasks.md").write_text(
+                "| R Final review (at most 2 rounds) | S | b | r | rounds used: 2 of 2 |\n", encoding="utf-8")
+            self.assertEqual(entry.run(checks.Context(root)), [])
 
     def test_active_plan_numbers_are_the_whole_folder_prefix(self):
         from test_records import ProjectRecordTests as Records

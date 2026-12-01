@@ -183,6 +183,12 @@ def _review_limits(context):
             if row and re.search(r"(?i)review", cell) and not re.search(r"(?i)\bat most (\d+|one|two|three|four|five)\b", line):
                 errors.append(f"{name}/tasks.md: review row {row.group(1)} states no maximum; write 'at most N rounds' in the row itself "
                               "(see the plan workstream, Write the task list)")
+            used = re.search(r"(?i)rounds used:\s*(\d+)\s*of\s*(\d+)", line) if row else None
+            limit = re.search(r"(?i)\bat most (\d+)\b", line) if row else None
+            if used and (int(used.group(1)) > int(used.group(2)) or (limit and used.group(2) != limit.group(1))):
+                errors.append(f"{name}/tasks.md: review row {row.group(1)} says 'rounds used: {used.group(1)} of {used.group(2)}'; "
+                              "rounds may not pass the row's maximum, and the 'of' number is that maximum "
+                              "(see the review workstream)")
         inputs = plan.parent / 'inputs.md'
         text = inputs.read_text(encoding='utf-8') if inputs.is_file() else ''
         rounds = re.search(r"(?m)^\*\*Review rounds:\*\*(.*)$", text)
