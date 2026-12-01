@@ -35,13 +35,13 @@ Owner, 1 Dec 2026: Plan 90 is in Release 16 and continuing. Work starts from **R
 | Order | Cards | Target |
 | --- | --- | --- |
 | 1 | R16-90-0 reconciliation | [Evidence landed](evidence/r16-90-0-reconciliation.md) via #2455. Contract proposals remain subject to review. |
-| 2 | WS-2 with producer repairs, then RS1 | Release 16 target. Ready Wed 2 Dec at 18:00Z for the 22:00Z slot |
-| 3 | WS-9, WS-3 and WS-17 | Conditional on each being complete, reviewed and clean by Wed 2 Dec at 18:00Z |
-| 4 | WS-4, WS-12, WS-16 (waits on Plan 32 F4), TR-1 (needs Plan 35 trust), UP-1 | Continue in Release 17 on the same branch |
+| 2 | WS-2 producer repairs and RS1 | Release 16 preview prerequisite. Blocking proof due Wed 2 Dec 12:00Z |
+| 3 | Read-only WS-9 JSON-FILE preview | Agent writer starts in parallel. Preview is eligible for Release 16 after paired normal and blocked transport passes and the Lead’s gate is clean by Wed 2 Dec 12:00Z. If proof is absent, WS-2, RS1 and the preview continue in Release 17 |
+| 4 | WS-3 apply, WS-17 wording, and WS-4, WS-12, WS-16, TR-1, UP-1 | Continue in Release 17 on the same branch, with their existing dependencies |
 
-[Lead scope ruling](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7303141586) (1 December 2026). Unlanded conditional cards also continue in Release 17.
+[Lead preview and cut-line ruling](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7318613896) (1 December 2026). `astrid generate requirements FILE` prints the sources, targets, packages and digest from the exact paired contract. The preview is read-only.
 
-Branches: `release/16/plan-90` cut from each repository's `release/16/main`. A card lands only when complete, reviewed and clean by the Lead's by-id gate; nothing is cut short for the date. The [Lead pin order](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7299326401) keeps the Agent VibeComfy pin at `55c39482` through eligible WS-2 and RS1. After Agent #713 lands, one separate Agent PR pins the exact reviewed VibeComfy head and leaves the Runtime lock untouched. WS-9 waits for that PR.
+Branches: `release/16/plan-90` cut from each repository's `release/16/main`. A card lands only when complete, reviewed and clean by the Lead's by-id gate; nothing is cut short for the date. The [Lead pin order](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7299326401) keeps the Agent VibeComfy pin at `55c39482` through eligible WS-2 and RS1. After Agent #713 lands, one separate Agent PR pins the exact reviewed VibeComfy head and leaves the Runtime lock untouched. WS-9 preview authoring runs in parallel. Release landing waits for that PR and paired proof.
 
 ## Proposed Release 16 reconciliation — 25 November 2026
 
