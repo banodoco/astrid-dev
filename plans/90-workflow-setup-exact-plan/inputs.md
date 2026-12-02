@@ -25,6 +25,14 @@
 - **D1 Release.** **Decided (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)): this follow-up is in Release 17.
 - **D2 Reusable trust.** **Decided (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):** it does not wait for all of Plan 35.
 
+## Open Release 17 custody decisions
+
+[RS1.5 receiving report](evidence/rs1-5-custody-receiving-design.md) remains paper evidence. The [Lead's ruling](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7332582068) accepts managed-only ordinary realm restore detection while the independent witness survives. Whole-host rollback or total witness loss needs explicit recovery. Automatic admission and resume stay closed.
+
+- **Open — issuer enrollment.** Decide whether Release 17 includes the typed Agent admission issuer, how its authority is isolated, and which enrollment and recovery paths are in scope. Plan 90 owns the admission/consumer design.
+- **Open — typed storage and restore hooks.** Resolve the shared [Plan 35 decisions](../35-one-home-for-user-state/inputs.md#open-release-17-custody-decisions) before implementation. Plan 35 receives Runtime/restore alongside S35-4b. The dependable orchestrator owns the Plan 35/TR-1 grant-write boundary.
+- Independent security review uses the next declared Plan 35 or Plan 90 stop in the owner's review order. Grant-dependent writes stay fail-closed pending proof. The Release 17 Lead owns carrying these decisions; scope follows the owner.
+
 ## Source identities
 
 Planning read: as in [Plan 56](../56-workflow-setup/inputs.md#source-identities). Code work: `release/<NN>/plan-90` from each repository's `release/<NN>/main` for the release D1 picks, recorded at run start.
