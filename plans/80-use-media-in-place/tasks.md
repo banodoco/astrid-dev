@@ -1,5 +1,7 @@
 # Tasks — Use media in place
 
+Release 17 scope locked 2 Dec 2026: see [scope review](evidence/2026-12-02-scope-review.md); this plan's manager rewrites the cards to it as its first unit (R17-0)
+
 [Plan](plan.md) · [Inputs](inputs.md)
 
 **Task ids:** `IP-1` to `IP-6`, `RS1`, `R`. **Critical path:** Plan 79 LM-1 to LM-3, then IP-2, RS1, IP-3, IP-6, R; IP-1 runs beside IP-2 and IP-3 needs it. **Test inventory:**
