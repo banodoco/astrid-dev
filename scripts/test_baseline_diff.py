@@ -98,6 +98,10 @@ class SummarySectionTests(unittest.TestCase):
         self.assertEqual(got["tests/a.py::test_param[a b - c]"], "failed")
         self.assertEqual(got["tests/a.py::test_ok"], "passed")
 
+    def test_leading_bom_preserves_github_summary_results(self):
+        marked = JOB.replace("2026-11-24T08:00:03.", "\ufeff2026-11-24T08:00:03.")
+        self.assertEqual(self._parse(marked), self._parse(JOB))
+
     def test_inner_pytest_output_is_not_read(self):
         got = self._parse(INNER)
         self.assertEqual(got, {"tests/a.py::test_ok": "passed", "tests/a.py::test_real": "failed"})
