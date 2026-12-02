@@ -22,4 +22,4 @@ Include at least one negative, abandoned, or changed approach without presenting
 
 ## Sources and reassessment
 
-[Vision and gaps](../README.md) · [Public Vision page](https://astrid.haus/vision) · [project catalog](../../plans/index.md) · [documentation contribution workflow](../../docs/contribution-workflow.md). Reassess when real experiments, decisions and implementation results are traceable and readers can follow them, not merely when a page or feature launches. [Plan 44](../../plans/44-vision-execution-trail/plan.md) now proposes a bounded evidence trail, but a documented plan or a published page is not itself proof of the connection.
+[Vision and gaps](../README.md) · [Public Vision page](https://astrid.haus/vision) · [project catalog](../../plans/index.md) · [documentation contribution workflow](../../agent/start.md). Reassess when real experiments, decisions and implementation results are traceable and readers can follow them, not merely when a page or feature launches. [Plan 44](../../plans/44-vision-execution-trail/plan.md) now proposes a bounded evidence trail, but a documented plan or a published page is not itself proof of the connection.

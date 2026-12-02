@@ -4,7 +4,7 @@ description: Mechanics every Codex manager hosted in a Claude cloud session shar
 
 # Codex manager mechanics
 
-**Environment:** a Codex manager hosted in a Claude Code cloud session ([workstream](../codex-in-claude-cloud.md)); for Codex Cloud chats see the [Codex Cloud guide](../../../roles/orchestrator/codex-cloud-sessions.md). Which shape a run uses is in the [orchestrate skill](../../../roles/orchestrator.md#use-codex-from-claude-cloud). Use this file only when a Codex manager was chosen, for a reason the lane brief records.
+**Environment:** a Codex manager hosted in a Claude Code cloud session ([environment guide](../codex-in-claude-cloud.md)); for Codex Cloud chats see the [Codex Cloud guide](../codex-cloud-sessions.md). Which shape a run uses is in the [host guide](../codex-in-claude-cloud.md#use-codex-from-claude-cloud). Use this file only when a Codex manager was chosen, for a reason the lane brief records.
 
 This file is not a per-run brief and is never copied or filled in. Your start message is one line: it names the lane brief, whose Roles and Merges grant your authority, and the plan's `tasks.md`. The plan, its branches, its timing and its limits come from those two files.
 
@@ -18,7 +18,7 @@ You are a Codex manager. Follow the `astrid-dev-manager` skill exactly, except w
 
 ## Your host
 The Claude session hosting you (the lane's orchestrator) answers for this run: it keeps you running, speaks to the owner, and reads the run board. You dispatch, judge and integrate the tasks.
-- **Questions:** first decide what is yours by the table below and the [flags workstream](../flags.md#raising-a-flag): a card whose wording contradicts the verified source is yours to correct, keeping its outcome, recorded on the card and in a STATUS. Send your host only what the table puts above you, with the decision, the options, your default and when you'll take it, and carry on meanwhile. Progress goes in the plan's `tasks.md`.
+- **Questions:** first decide what is yours by the table below and the [flags workstream](../../workstreams/flags.md#raising-a-flag): a card whose wording contradicts the verified source is yours to correct, keeping its outcome, recorded on the card and in a STATUS. Send your host only what the table puts above you, with the decision, the options, your default and when you'll take it, and carry on meanwhile. Progress goes in the plan's `tasks.md`.
 - **Tasks you can't run:** the lane brief's How it runs names the tasks your host runs itself (a route bound to a Claude model, including a Claude Opus reviewer you ask for). When one's inputs have landed, post `READY: <task id>` and the merge SHA on the run board, and carry on with the rest.
 
 ## Routes and models
@@ -32,7 +32,7 @@ Send X and S work to sub-agents, and run independent tasks at the same time. **K
 
 ## Timing and branches
 - **What can start now, and what waits for which event:** the lane brief and your host's posts on the run board say which.
-- **Plan branches:** the lane brief's Branches names each repository's base. Create `release/<NN>/plan-<PP>` from it in each product repo, and keep it current; landing is [Manage](../../../roles/manager.md#steps) step 4.
+- **Plan branches:** the lane brief's Branches names each repository's base. Create `release/<NN>/plan-<PP>` from it in each product repo, and keep it current; landing is [Manage](../../../roles/manager/whole-project.md#steps) step 4.
 
 ## Hard rules
 - **Main and releases:** never push to `main` in any repo, and never publish or tag a release.
@@ -40,11 +40,11 @@ Send X and S work to sub-agents, and run independent tasks at the same time. **K
 - **Add commits only:** follow Otto's [add-only history and commit-message model-name prohibition](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#scope-source-identity-and-state). ([Run contract](../../run-contract.md#scope-source-identity-and-state), for reference.)
 - **Manage skill under Codex:** its cloud-session rules (one-repo sessions, allow lists, `list_sessions`, `send_message`, `AskUserQuestion`) don't apply; their intent does: one repository's scope per brief, one worktree per task, commits only, evidence for every claim. The run board stands in for `send_message`.
 - **Checks:** never edit, skip or weaken a test, a fixture or a check to get a pass. If a card would make a pinned test untrue, the worker stops and reports the lines; you rule at once.
-- **Worktrees:** every worker brief names its own `git worktree add` path and `<worktree>.env` under this directory. Delete them once the task lands, by [close a task](../close-task.md). Write proof logs and diffs outside every `<worktree>.env`, and never run `agent-setup` or any environment reset from a worktree that owns an environment (it deletes everything inside it, including the raw evidence behind a reported count); a proof helper that needs a clean environment makes its own.
+- **Worktrees:** every worker brief names its own `git worktree add` path and `<worktree>.env` under this directory. Delete them once the task lands, by [close a task](../../workstreams/close-task.md). Write proof logs and diffs outside every `<worktree>.env`, and never run `agent-setup` or any environment reset from a worktree that owns an environment (it deletes everything inside it, including the raw evidence behind a reported count); a proof helper that needs a clean environment makes its own.
 - **Tests** (the [run contract's table](../../run-contract.md#when-a-test-run-is-load-bearing) says when; the plan says which):
   - A worker runs only its task's focused proof.
   - The local baseline covers only the plan's test inventory and the focused-proof files, at the starting SHAs, with `-rA`, sorted by `astrid-dev/env/baseline-diff.py`.
-  - The full suite runs on CI only, once per repo before each review: dispatch it with `curl -sS -X POST https://api.github.com/repos/banodoco/<repo>/actions/workflows/ci.yml/dispatches -d '{"ref":"release/<NN>/plan-<PP>"}'`. [What else starts CI](../green.md#using-github-actions): batch task merges (several per push) and cancel your own superseded runs; during a release gate, push to `release/*/main` only when the release lead says runners are free.
+  - The full suite runs on CI only, once per repo before each review: dispatch it with `curl -sS -X POST https://api.github.com/repos/banodoco/<repo>/actions/workflows/ci.yml/dispatches -d '{"ref":"release/<NN>/plan-<PP>"}'`. [What else starts CI](../../workstreams/green.md#using-github-actions): batch task merges (several per push) and cancel your own superseded runs; during a release gate, push to `release/*/main` only when the release lead says runners are free.
   - Use Otto's [regression definition](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#when-a-test-run-is-load-bearing), with Dev's [baseline and failure rules](../../run-contract.md#when-a-test-run-is-load-bearing). The plan's `tasks.md` names any known pre-existing failures.
 - **Spending:** what the lane brief's Owner only and How it runs allow, and nothing more. A paid call, a GPU or a budget needs the owner's go recorded in the brief.
 - **Questions:** never ask the owner directly. If you can't continue, post the question on the run board and end with `RUN-STATUS: WAITING`.
@@ -52,7 +52,7 @@ Send X and S work to sub-agents, and run independent tasks at the same time. **K
 **Who decides what** (one table, for every level: decide what is yours and record it; send up only what is above you):
 
 <!-- block:who-decides:start -->
-<!-- Generated by Astrid Dev view: block-who-decides-agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md; sources: agent/shared/run-contract.md. Do not edit. -->
+<!-- Generated by Astrid Dev view: block-who-decides-agent/shared/environments/codex-in-claude-cloud/manager-brief.md; sources: agent/shared/run-contract.md. Do not edit. -->
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
@@ -71,4 +71,4 @@ If you're resumed after a restart, rebuild your state from durable records first
 ## Report
 - Keep `tasks.md` current. Push it as an astrid-dev PR that touches only the plan's `tasks.md`, and merge it yourself once `python3 scripts/astrid_dev.py check` passes (manage skill, "Progress is always current"; [the rule](../../run-contract.md#who-answers-for-a-run)): `curl -sS -X PUT https://api.github.com/repos/banodoco/astrid-dev/pulls/<n>/merge -d '{"merge_method":"squash"}'`. Don't post it to the orchestrator. Any astrid-dev PR that touches more than that one file goes to the orchestrator.
 - At each milestone, post a STATUS on the run board: what landed and its SHA, what's next, and what's blocked.
-- End with `RUN-STATUS: DONE` (the plan's phase is complete and reviewed), `RUN-STATUS: BLOCKED: <reason>`, or `RUN-STATUS: WAITING`. Before you end, file a `meta` issue for any friction in astrid-dev's skills or runner; follow the [improve workstream](../improve.md).
+- End with `RUN-STATUS: DONE` (the plan's phase is complete and reviewed), `RUN-STATUS: BLOCKED: <reason>`, or `RUN-STATUS: WAITING`. Before you end, file a `meta` issue for any friction in astrid-dev's skills or runner; follow the [improve workstream](../../workstreams/improve.md).

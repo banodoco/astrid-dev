@@ -11,7 +11,7 @@
 *The strategy page and its checks.*
 - [`strategy.md`](../../strategy.md) repeats each release brief's state, highlight and plan list in its Sequence table, and `strategy_errors` in [`scripts/check_docs.py`](../../scripts/check_docs.py) compares the copies. It then builds its version rules from the table's rows, so a copy is read back as a source.
 - Which release belongs to which version is written only on the strategy page. No release brief and no plan says it.
-- A generated region already exists for the plan catalog ([`scripts/views.py`](../../scripts/views.py), [extending](../../docs/extending.md#add-a-generated-view)). One view owns one region; several views may share a file. A registered region view whose markers are missing raises, and `sync` does not catch it.
+- A generated region already exists for the plan catalog ([`scripts/views.py`](../../scripts/views.py), [extending](https://github.com/banodoco/astrid-dev/blob/9f4de6a880083130732e1a885b7b5dbb5bd915f0/docs/extending.md#add-a-generated-view)). One view owns one region; several views may share a file. A registered region view whose markers are missing raises, and `sync` does not catch it.
 - Every pull request runs `sync` and then the always-on checks. A generated page is compared with its sources only when the pull request touched it; otherwise the refresh job commits it on `main` after merge. That job is live: it committed refreshed views on 13 and 15 November 2026.
 - A plan completion must change `strategy.md` (`check_completion.py:strategy_errors`). No check reads the completion form's `Strategy:` line, though a test requires the form to have exactly one.
 - [Plan 48](../48-one-record-model/plan.md) recorded the hand copy and deferred "generating the strategy release table" to Plan 31.
@@ -27,7 +27,7 @@
 - [Plan 31](../31-releases-from-astrid-dev/plan.md) is queued and unassigned with no task done. It plans the final record, the release contract, publishing and versions on screen, and one legacy record it validates against the served manifest. It plans checks that the strategy page agrees with the release briefs, not generation, and no issue list. It would make the owner the code owner of all of `releases/`.
 
 *Issues.*
-- [The issue rules](../../docs/contribution-workflow.md#issues): four types, seven states, labels `plan:NN` and `gap:ID`, a closed list of triage actions, and "an issue becomes work only through a task row".
+- [The issue rules](https://github.com/banodoco/astrid-dev/blob/9f4de6a880083130732e1a885b7b5dbb5bd915f0/docs/contribution-workflow.md#issues): four types, seven states, labels `plan:NN` and `gap:ID`, a closed list of triage actions, and "an issue becomes work only through a task row".
 - Plan 52's [first triage](../52-issue-intake/evidence/triage-first-run.md): "No task row in any plan cites an open issue."
 - On GitHub on 15 November 2026, at the planning read: 60 open issues; 43 carry a `plan:NN` label and 17 carry none; none is `planned`; Plans 39, 50 and 40, which Release 15 includes, have 35 between them. Later the same day 76 were open, 23 with no type label and five with more than one `plan:` label.
 - The issues endpoint is reachable from a cloud session through `contribution_api.request`; it also returns pull requests.

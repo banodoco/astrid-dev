@@ -19,42 +19,40 @@ The recorded failure or need, one authoritative source, neighboring references, 
 
 ## Procedure
 
-Identify the owning source, make the smallest coherent change, run the relevant checks and record the fix without duplicating policy.
-
-## Completion
-
-Documentation and generated views remain consistent, original regressions are covered and the change's proof is recorded.
-
 Enter through [astrid-dev](../../start.md). Words follow the [glossary](../glossary.md).
 
-## Where things go
+### Where things go
 
 Classify instructions by responsibility or trigger using [Otto's author guidance](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance). A procedure belongs to the role that performs it, not the role that dispatches it; shared policy has one home. Regenerate both indexes in each role after moving a workstream.
 
 | Kind of thing | Its one home | Enforced by |
 | --- | --- | --- |
 | A run rule: [routes and families](../run-contract.md#routing-and-bindings); [taste tasks](../run-contract.md#who-answers-for-a-run); [stopping thresholds](../run-contract.md#cheapest-model-first); [authority, Run start, merges of progress PRs](../run-contract.md#who-answers-for-a-run); [commits only, credentials, rented machines](../run-contract.md#scope-source-identity-and-state); [no test edited to pass](../run-contract.md#checks-and-failure-repair); [merge-case test scope, check before commit](../run-contract.md#when-a-test-run-is-load-bearing); [blocking findings, review rounds](../run-contract.md#review-and-promotion-boundaries); [boards, who checks in, milestones, liveness](../run-contract.md#coordination-boards-and-check-ins) | [run contract](../run-contract.md) | judgment |
-| A role's own steps and selected workstreams: a [Release Lead](../../roles/leader.md) and its [lane workstream](../../roles/leader/lane-orchestrators.md); a manager's [progress](../../roles/manager.md#the-answer), [plan branch and worker cards](../../roles/manager.md#steps) (including `AskUserQuestion`); an orchestrator's [workstreams](../../roles/orchestrator.md#workstreams) and [closing](../../roles/orchestrator/supervise-check-in.md#close-the-run) | that role's document and sibling workstream folder | judgment |
-| Running Codex from a Claude session: workers are the default; a Codex manager's check-in | [Codex-in-Claude workstream](codex-in-claude-cloud.md#use-codex-from-claude-cloud) | judgment |
-| Reading CI results, getting them complete, using GitHub Actions for tests | [green skill](green.md) | judgment |
-| Installing skills for Codex | the guide for that environment: [Claude cloud](codex-in-claude-cloud.md) or [Codex cloud](../../roles/orchestrator/codex-cloud-sessions.md) | judgment |
-| Vision wording: an element, an aspiration, its lists | [contribution workflow](../../../docs/contribution-workflow.md#write-or-improve-documentation) | `subjects`, owner review |
+| A role's own steps and selected workstreams: a [Release Lead](../../roles/leader.md) and its [lane workstream](../../roles/leader/lane-orchestrators.md); a manager's [progress](../../roles/manager.md#the-answer), [plan branch and worker cards](../../roles/manager/whole-project.md#steps) (including `AskUserQuestion`); an orchestrator's [workstreams](../../roles/orchestrator.md#workstreams) and [closing](../../roles/orchestrator/supervise-check-in.md#close-the-run) | that role's document and sibling workstream folder | judgment |
+| Running Codex from a Claude session: workers are the default; a Codex manager's check-in | [Codex-in-Claude environment guide](../environments/codex-in-claude-cloud.md#use-codex-from-claude-cloud) | judgment |
+| Reading CI results, getting them complete, using GitHub Actions for tests | [green workstream](green.md) | judgment |
+| Installing skills for Codex | the guide for that environment: [Claude cloud](../environments/codex-in-claude-cloud.md) or [Codex cloud](../environments/codex-cloud-sessions.md) | judgment |
+| Vision wording: an element, an aspiration, its lists | [documentation routing](improve/documentation-routing.md#write-or-improve-documentation) | `subjects`, owner review |
 | Release rationale, scope and contributions | the [release brief](../../../templates/release/release.md) | `release-documents` |
-| Version and major-version decisions, with generated release material | [strategy](../../../strategy.md); [hierarchy](../../../docs/contribution-workflow.md#review-the-strategy) | `strategy-consistency`, `generated-views` |
+| Version and major-version decisions, with generated release material | [strategy](../../../strategy.md); [hierarchy](../pipeline.md#review-the-strategy) | `strategy-consistency`, `generated-views` |
 | A term | [glossary](../glossary.md) | judgment |
-| A record of decisions | the glossary names three: a manager's [decision log](../../roles/manager.md#decide), the [decisions ledger](../run-contract.md#decisions-ledger-when-the-owner-is-unavailable), `inputs.md` Owner decisions | judgment |
+| A record of decisions | the glossary names three: a manager's [decision log](../../roles/manager/whole-project.md#decide), the [decisions ledger](../run-contract.md#decisions-ledger-when-the-owner-is-unavailable), `inputs.md` Owner decisions | judgment |
 | A pack's shape; what a card holds | the [plan](../../../templates/project/plan.md), [inputs](../../../templates/project/inputs.md) and [tasks](../../../templates/project/tasks.md) templates | `pack-shape` |
 | A project fact: name, goal, status, owner, estimate, waiting | the six lines of its `plan.md` | `plan-catalog` |
 | Priority | [`plans/priority.md`](../../../plans/priority.md) | `plan-catalog` |
-| Claiming, proposing or finishing a project | the [contribution workflow](../../../docs/contribution-workflow.md#claim-a-project) | the claim bot, `completion-assessment` |
-| A check | `scripts/checks.py`; how: [extending guide](../../../docs/extending.md#add-a-check) | its tests, `list` |
-| A generated page | `scripts/views.py`; how: [extending guide](../../../docs/extending.md#add-a-generated-view) | `generated-views` |
+| Claiming, proposing or finishing a project | [Claim](claim-project.md), [Plan](plan.md#propose-and-greenlight-new-work), [completion](../../roles/manager/whole-project/completion-submission.md) | the claim bot, `completion-assessment` |
+| A check | `scripts/checks.py`; how: [extending guide](improve/extension-recipes.md#add-a-check) | its tests, `list` |
+| A generated page | `scripts/views.py`; how: [extending guide](improve/extension-recipes.md#add-a-generated-view) | `generated-views` |
 | Who owns a project; who merges; accountability, not permission | principle 5 in the [principles](../../../docs/contribution-design-principles.md#the-principles); the [glossary](../glossary.md)'s project owner | `catalog-paths`, judgment |
 | A principle | the [principles](../../../docs/contribution-design-principles.md#the-principles) | judgment |
-| A question, bug, observation or idea about Astrid | the [Issues section](../../../docs/contribution-workflow.md#issues) and each type's [form](../../../.github/ISSUE_TEMPLATE) | GitHub's forms, judgment |
-| Friction in astrid-dev | a [`meta` issue](../../../docs/contribution-workflow.md#issues) | search-first issue filing |
+| A question, bug, observation or idea about Astrid | the [Issues section](report-issue.md#issues) and each type's [form](../../../.github/ISSUE_TEMPLATE) | GitHub's forms, judgment |
+| Friction in astrid-dev | a [`meta` issue](report-issue.md#issues) | search-first issue filing |
 
-## Steps
+### Supporting recipes
+
+Load only the recipe needed: [documentation routing](improve/documentation-routing.md), [extension recipes](improve/extension-recipes.md) for checks, views, fields, guidance and delivery compositions, or [contribution automation setup](improve/contribution-automation.md) for authorized maintainers. References are not separately published skills.
+
+### Steps
 
 1. Start from a [recorded failure](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#scope); a `meta` issue or an accepted card; no failure, no change.
 2. Find the Dev rule's home in the table above; follow Otto's [change only that home and link any copies to its heading](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#scope).
@@ -64,11 +62,11 @@ Classify instructions by responsibility or trigger using [Otto's author guidance
    For a change to a role, workstream, start message or brief, also run the [agent tests](#agent-tests) that cover it (`agent-test status` lists them) and commit the run sheet; a changed document with no case gets one.
 6. Close or comment on the `meta` issue with the fix PR.
 
-## Audit
+### Audit
 
 Run it when a `meta` issue from a run names friction in the skills, or the owner asks; never on a schedule. Follow Otto's [read-only N-helper mapping and high-judgment critic verification against the code](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/improve.md#evidence-and-handoff). The output is `meta` issues and at most one proposal, not edits.
 
-## Agent tests
+### Agent tests
 
 An agent test checks that a fresh session, given a role's documents and one starting message, does what its documents say, resting on the [golden path's](../../../agent-tests/golden-path.md) parent rules. The format is in [agent-tests/README.md](../../../agent-tests/README.md). Run them when a covered document, brief or start message changes, and as an audit. An audit's inventories feed the golden path.
 
@@ -82,7 +80,7 @@ An agent test checks that a fresh session, given a role's documents and one star
 
 Run independent cases side by side; run a chain in order.
 
-### Synthesize, don't react
+#### Synthesize, don't react
 
 A run's findings are evidence about the documents, not a to-do list. Thirty misses answered one by one become thirty patches and a longer, less coherent skill. The person running the tests reads them for causes:
 
@@ -97,3 +95,7 @@ A run's findings are evidence about the documents, not a to-do list. Thirty miss
 4. **Write it as a pyramid.** Lead with the governing thought. Under it, the few parent ideas, ranked by consequence times likelihood. Under each, only the findings it settles, as evidence. A finding no parent explains is the only kind fixed on its own.
 5. **Fix the parents, then re-run.** A parent fix is right when re-running the same cases clears its whole group. Misses that survive point to a different parent.
 6. **Bring the owner the pyramid,** not the list: the governing thought, the parent ideas with the choice each needs, and what each removes.
+
+## Completion
+
+Documentation and generated views remain consistent, original regressions are covered and the change's proof is recorded.

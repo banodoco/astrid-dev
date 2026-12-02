@@ -99,7 +99,7 @@ def route_event(event: dict, repo: str) -> str:
         f"Accepted into the **{lane} review queue**, not approved for merge. "
         "A reviewer still examines the actual scope/code, exact candidate, model "
         "provenance, focused checks, negative cases and required integration authority. "
-        f"See [the contribution guide](https://github.com/{repo}/blob/main/docs/contribution-workflow.md)."})
+        f"See [the contribution guide](https://github.com/{repo}/blob/main/{get_workspace().relative_path('agent').as_posix()}/shared/workstreams/iterate/review-submission.md)."})
     return f"Queued PR #{number} for {lane} review"
 
 

@@ -20,13 +20,9 @@ The finding and its evidence, the plan catalog and the release briefs, and the o
 
 Look for an owner among existing plans and open issues first. For each finding, choose a plan task or an issue, or do structural work now with the owner's agreement. Log anything not yet actioned, check its release placement, and record the decisions.
 
-## Completion
-
-The plan-or-issue choice, evidence and release placement decision are recorded on the plan's board; the receiving task or issue links back to the evidence, and the owner agreed where scope changed.
-
 Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). Terms follow the [glossary](../glossary.md).
 
-## Steps
+### Steps
 
 1. **Find an existing owner first.** Search the [plan catalog](../../../plans/index.md), the open release briefs and the open issues, by the code it touches and by its outcome, not only by name. A paused or queued plan whose task covers the finding is an owner too. An open issue that covers it is an owner too; add the evidence there.
 2. **Choose a plan or issue.** Route covered work to its existing task or issue first. Reassign it here only on an explicit owner decision. For each finding, choose an existing plan's task, a new follow-up plan, or an issue. An issue is for a bounded fix with a known check. Structural work belongs in a plan, or can be done now with the owner's agreement:
@@ -42,4 +38,8 @@ Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). 
 4. **Consider release placement every time.** For the receiving issue or plan, check whether it is already in an upcoming release: an issue has the `release:<NN>` label, or a plan is listed under that brief's Included plans. If not, decide whether it should be. For an issue, add the next release's label when it fits that release's theme; otherwise record why it waits. For a plan, propose placement to the owner; only with the owner's agreement add it to the brief's Included plans and Branches table. Record the decision either way.
 5. **Record the route** on the plan's board, with its link.
 
-Never drop a finding silently. Filing and labelling follow the [contribution workflow](../../../docs/contribution-workflow.md#issues).
+Never drop a finding silently. Filing and labelling follow the [contribution workflow](report-issue.md#issues).
+
+## Completion
+
+The plan-or-issue choice, evidence and release placement decision are recorded on the plan's board; the receiving task or issue links back to the evidence, and the owner agreed where scope changed.

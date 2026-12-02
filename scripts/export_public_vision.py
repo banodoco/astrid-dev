@@ -18,6 +18,7 @@ from records import (PLAN_CELL, PROJECTS, RELEASES, VISION, GAPS,
 from otto.git import git_output
 from otto.markdown import heading as record_heading, section_by_heading as record_section
 from vision_subject import parse_subject, render_subject_markdown
+from workspace import get_workspace
 
 def repository_url(root: Path) -> str:
     repository = source_repository(root)
@@ -353,7 +354,7 @@ def render_readme(root: Path, page: dict) -> str:
         "Each project pack holds its own status, owner and estimate (at the "
         "top of its `plan.md`) and its scope, sources, tasks and proof; "
         f"[{PROJECTS}/priority.md]({posixpath.relpath(PROJECTS, VISION)}/priority.md) sets the order, and the "
-        f"[project catalog]({posixpath.relpath(PROJECTS, VISION)}/index.md) lists every project. [How to contribute]({posixpath.relpath('docs', VISION)}/contribution-workflow.md) "
+        f"[project catalog]({posixpath.relpath(PROJECTS, VISION)}/index.md) lists every project. [How to contribute]({posixpath.relpath(get_workspace().relative_path('agent').as_posix(), VISION)}/start.md) "
         "covers issues, claims, scope review, PRs, writing and completion. "
         "Individual gap records hold their own evidence and closure criteria.",
         "",

@@ -24,27 +24,27 @@ The same four steps serve every receiver:
 3. **Post one HANDOVER** on the board. For each open item it names the head, `claims left:` and the next step.
 4. **The old session stops.** The new one starts from the master document and that post, never from memory.
 
-## Completion
-
-The HANDOVER is on the board, every open row names its `continue` ref, and the old session or author has stopped pushing.
-
-## Steps
+### Steps
 
 Choose the receiver, then run the four steps above.
 
-### Another release
+#### Another release
 
 Run [move work to another release](move-to-release.md): its marker is the `continue` ref of step 2, and the HANDOVER is the post of step 3.
 
-### Another session
+#### Another session
 
 Replace a session only at a landing or a breakpoint, never mid-card, and only when the current one has drifted (going round in circles, or about half its context used). The replacement gets the same launch line as the session it replaces ([start a session](start-session.md#procedure)), plus the last STATUS and the HANDOVER.
 
-### Another author
+#### Another author
 
 When an author has stalled or refuses a task, the route and author change is the orchestrator's decision ([who answers for a run](../run-contract.md#who-answers-for-a-run)). Never put a second writer on a branch whose session may still push: the old author stops first, or the unit waits ([liveness](../run-contract.md#coordination-boards-and-check-ins), item 8). Then the new author starts from the card, the branch head and the HANDOVER.
 
-## Limits
+### Limits
 
 - A hand-over moves work. It doesn't change scope, which is the owner's.
 - It doesn't replace the master document: the HANDOVER cites it and adds only what the document doesn't hold.
+
+## Completion
+
+The HANDOVER is on the board, every open row names its `continue` ref, and the old session or author has stopped pushing.

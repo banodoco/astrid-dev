@@ -1,30 +1,12 @@
 ---
-description: Steps for the Codex app toolkit rows: creating a thread, the hourly automation, opening and naming a ChatGPT chat in Chrome, and resuming one.
+description: Operate the authorized Codex desktop and Chrome toolkit, including its recorded lease and session mechanics.
 ---
 
-# run codex from the codex app
+# Codex desktop and ChatGPT environment
 
-## When to use
+Use only for an authorized Lead or manager operating the Codex desktop or ChatGPT web toolkit. Start with the approved brief, board, route and any authorized resume message; record the resulting session identity and verify the result on screen.
 
-When a Lead or manager session drives the Codex app and ChatGPT on the web, for the toolkit rows recorded on the Lead board.
-
-## Outcome
-
-A Codex thread, hourly automation or named ChatGPT chat created or resumed exactly as the recorded row says.
-
-## Inputs
-
-The manager brief text, the plan board URL, the task's route mode, the recorded conversation URL and any owner-authorized resume message.
-
-## Procedure
-
-Follow the steps below as recorded; a row not yet recorded is first tried once and then recorded on the Lead board.
-
-## Completion
-
-The session ID or chat name is recorded on the Lead board and the result is checked on screen.
-
-**Environment:** the Codex app and ChatGPT on the web, driven from a Lead or manager session. The steps below are the ones recorded in the `TOOLKIT` comments on the Lead board ([banodoco/astrid-dev#2030](https://github.com/banodoco/astrid-dev/issues/2030)). For Codex Cloud chats, use [separate Codex Cloud sessions](../../roles/orchestrator/codex-cloud-sessions.md) instead.
+**Environment:** the Codex app and ChatGPT on the web, driven from a Lead or manager session. The steps below are the ones recorded in the `TOOLKIT` comments on the Lead board ([banodoco/astrid-dev#2030](https://github.com/banodoco/astrid-dev/issues/2030)). For Codex Cloud chats, use [separate Codex Cloud sessions](codex-cloud-sessions.md) instead.
 
 The rows are the `TOOLKIT` comments on the Lead board. Each row is followed as recorded; a row not yet recorded is first tried once and then recorded on the Lead board.
 
@@ -32,7 +14,7 @@ The rows are the `TOOLKIT` comments on the Lead board. Each row is followed as r
 
 Create a session from the Codex app, at the owner's explicit request. Otherwise the owner pastes the `LAUNCH` line into a new thread.
 
-1. Take the launch for the session from [start a session](start-session.md#procedure)'s launch table, with its board already open.
+1. Take the launch for the session from [start a session](../workstreams/start-session.md#procedure)'s launch table, with its board already open.
 2. Call `create_thread` with `title`, `model` set to the session's route, bound to its Codex model in the [routing table](../run-contract.md#routing-and-bindings), `target={type:projectless}`, and the launch as the `prompt`.
 
 Record the session ID the call returns on your own board.

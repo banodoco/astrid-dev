@@ -56,14 +56,14 @@ One home, and one link from everywhere else. Nothing but the home states the for
 
 | Place | What changes | In this plan |
 | --- | --- | --- |
-| `docs/contribution-workflow.md`, new section "Issues" | The home: how to file each type, the `About` line, triage, close reasons, the untrusted-text rule | II-5 |
+| `agent/shared/workstreams/report-issue.md`, section "Issues" | The home: how to file each type, the `About` line, triage, close reasons, the untrusted-text rule | II-5 |
 | `.github/ISSUE_TEMPLATE/*.yml` | The home of each type's questions | II-3 |
 | `skills/astrid-dev/SKILL.md` route table | One row, "Noticed something, or have a question" | II-5 |
 | `skills/capabilities/astrid-dev-bugfix/SKILL.md` | Its template link becomes the bug form; the incident record is a comment on the issue | II-5 |
 | `skills/roles/astrid-dev-manage/SKILL.md`, `skills/roles/astrid-dev-orchestrate/SKILL.md` | One link each: a product finding from a run is an issue the manager files; triage happens at check-ins | II-5 |
 | `skills/shared/glossary.md` | `issue`, `observation` | II-5 |
 | `skills/capabilities/astrid-dev-improve/SKILL.md` table of homes | One row | II-5 |
-| `CONTRIBUTING.md`, root `README.md` (hand-written text), `docs/ledger/README.md`, `docs/contribution-automation-setup.md` | One link or one table row each | II-5 |
+| `CONTRIBUTING.md`, root `README.md` (hand-written text), `docs/ledger/README.md`, `agent/shared/workstreams/improve/contribution-automation.md` | One link or one table row each | II-5 |
 | astrid-app, astrid-agent, astrid-runtime, astrid-pinokio: `.github/ISSUE_TEMPLATE/config.yml` | The redirect | II-8 |
 | astrid-agent `docs/setup/troubleshooting.md#asking-for-help` (the App's help link points here) and astrid-pinokio `README.md` ("tell us") | The issue link | II-8 |
 | astrid-app and astrid-agent `AGENTS.md` | One sentence, which is the redirect for agents | II-8 |

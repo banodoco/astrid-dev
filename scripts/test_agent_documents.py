@@ -184,8 +184,8 @@ class AgentDocumentTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         documents = discover_documents(root)
         by_path = {doc.relative.as_posix(): doc for doc in documents}
-        # Preserve every migrated original source and its required skill identity,
-        # while allowing MS-10 to add well-formed Markdown and opted-in skills.
+        # Preserve published entry points and explicitly test the owner-approved
+        # distinction between linked-only workstreams and published skills.
         required_skills = {
             "start.md": "astrid-dev-start",
             "roles/leader.md": "astrid-dev-leader",
@@ -194,13 +194,14 @@ class AgentDocumentTests(unittest.TestCase):
             "roles/worker.md": "astrid-dev-worker",
             "shared/workstreams/bugfix.md": "astrid-dev-bugfix",
             "shared/workstreams/gap.md": "astrid-dev-gap",
-            "shared/workstreams/gpu-validate.md": "astrid-dev-gpu-validate",
             "shared/workstreams/green.md": "astrid-dev-green",
             "shared/workstreams/improve.md": "astrid-dev-improve",
-            "shared/workstreams/iterate.md": "astrid-dev-iterate",
             "shared/workstreams/merge.md": "astrid-dev-merge",
             "shared/workstreams/plan.md": "astrid-dev-plan",
             "shared/workstreams/release.md": "astrid-dev-release",
+            "shared/workstreams/scope-release.md": "astrid-dev-scope-release",
+            "shared/workstreams/sense-check.md": "astrid-dev-sense-check",
+            "shared/workstreams/triage.md": "astrid-dev-triage",
         }
         required_references = {
             "README.md",
@@ -211,10 +212,10 @@ class AgentDocumentTests(unittest.TestCase):
             "roles/orchestrator/advise.md",
             "roles/orchestrator/supervise-check-in.md",
             "roles/manager/whole-project.md",
-            "roles/orchestrator/codex-cloud-sessions.md",
-            "shared/workstreams/codex-app.md",
-            "shared/workstreams/codex-in-claude-cloud.md",
-            "shared/workstreams/codex-in-claude-cloud/manager-brief.md",
+            "shared/environments/codex-cloud-sessions.md",
+            "shared/environments/codex-app.md",
+            "shared/environments/codex-in-claude-cloud.md",
+            "shared/environments/codex-in-claude-cloud/manager-brief.md",
             "shared/workstreams/measurement.md",
             "shared/workstreams/release-qualification.md",
             "shared/workstreams/release/sources.md",
@@ -225,11 +226,30 @@ class AgentDocumentTests(unittest.TestCase):
         }
         self.assertTrue(set(required_skills).issubset(by_path), sorted(set(required_skills) - set(by_path)))
         self.assertTrue(required_references.issubset(by_path), sorted(required_references - set(by_path)))
-        self.assertNotIn("roles/manager/chatgpt-task.md", by_path)
+        for retired in ("roles/manager/chatgpt-task.md", "roles/orchestrator/codex-cloud-sessions.md",
+                        "shared/workstreams/codex-app.md", "shared/workstreams/codex-in-claude-cloud.md"):
+            self.assertNotIn(retired, by_path)
+        for retired in ("docs/contribution-workflow.md", "docs/extending.md",
+                        "docs/contribution-automation-setup.md"):
+            self.assertFalse((root / retired).exists(), retired)
         self.assertEqual(by_path["roles/worker/chatgpt-task.md"].kind, "workstream")
         for path, skill_name in required_skills.items():
             with self.subTest(path=path):
                 self.assertEqual(by_path[path].skill_name, skill_name)
+        for name in ("iterate", "gpu-validate", "start-session", "land", "claim-project", "report-issue"):
+            with self.subTest(linked_only=name):
+                document = by_path[f"shared/workstreams/{name}.md"]
+                self.assertEqual(document.kind, "workstream")
+                self.assertIsNone(document.skill_name)
+        for path in ("shared/environments/codex-app.md",
+                     "shared/environments/codex-cloud-sessions.md",
+                     "shared/environments/codex-in-claude-cloud.md",
+                     "shared/workstreams/gap/boundary-rubric.md",
+                     "shared/workstreams/improve/extension-recipes.md",
+                     "shared/workstreams/improve/contribution-automation.md"):
+            with self.subTest(reference=path):
+                self.assertEqual(by_path[path].kind, "reference")
+                self.assertIsNone(by_path[path].skill_name)
         self.assertEqual(validate_documents(root), [])
 
     def test_valid_workstream_extension_adds_a_skill_without_removing_any(self):
@@ -365,14 +385,24 @@ class AgentDocumentTests(unittest.TestCase):
         self.assertEqual(len([doc for doc in discover_documents(self.root) if doc.kind == "workstream"]), 2)
 
     def test_real_workstreams_all_keep_five_substantive_sections(self):
-        from otto.markdown import section
+        from otto.markdown import headings, section
         root = Path(__file__).resolve().parents[1]
         streams = [doc for doc in discover_documents(root) if doc.kind == "workstream"]
         self.assertGreaterEqual(len(streams), 15)
         for document in streams:
-            for heading in ("When to use", "Outcome", "Inputs", "Procedure", "Completion"):
+            required = ["When to use", "Outcome", "Inputs", "Procedure", "Completion"]
+            with self.subTest(source=document.relative):
+                self.assertEqual(headings(document.body, 2), required)
+            for heading in required:
                 with self.subTest(source=document.relative, heading=heading):
                     self.assertGreaterEqual(len(section(document.body, heading)), 12)
+
+    def test_role_navigation_has_no_forwarding_only_sections(self):
+        from otto.markdown import headings
+        root = Path(__file__).resolve().parents[1]
+        docs = {doc.relative.as_posix(): doc for doc in discover_documents(root)}
+        self.assertTrue({"Decide", "Steps", "Report"}.isdisjoint(headings(docs["roles/manager.md"].body, 2)))
+        self.assertNotIn("Divide the release into lanes", headings(docs["roles/leader.md"].body, 2))
 
     def test_routing_table_detection_ignores_fences_role_routes_and_mode_tables(self):
         from agent_documents import routing_table_headers

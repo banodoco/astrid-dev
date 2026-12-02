@@ -149,7 +149,7 @@ trigger = "always"
 description = "Validate markdown links"
 files = ["**/*.md"]
 exclude = ["docs/ledger/**", "docs/handoffs/**"]
-required_files = ["README.md", "plans/index.md", "vision/README.md", "vision/templates/subject.md", "CONTRIBUTING.md", "templates/project/plan.md", "docs/project-format.md", "docs/contribution-design-principles.md", "docs/contribution-workflow.md", "docs/contribution-automation-setup.md", "templates/product-pr/review.md"]
+required_files = ["README.md", "plans/index.md", "vision/README.md", "vision/templates/subject.md", "CONTRIBUTING.md", "templates/project/plan.md", "docs/project-format.md", "docs/contribution-design-principles.md", "agent/start.md", "agent/shared/workstreams/report-issue.md", "agent/shared/workstreams/improve/contribution-automation.md", "templates/product-pr/review.md"]
 located = false
 
 [check_policies.link-anchors]

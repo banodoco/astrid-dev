@@ -1,8 +1,12 @@
-# Extending Astrid-dev
+---
+description: Extend the check registry, generated views, project fields, guidance sources and delivery compositions with focused regression proof.
+---
 
-This guide covers the repository's standard-library check registry, generated views, project record, and Markdown-first agent documents. Examples are from PM-3 (`20ccde8`, `3e39d01`) and PM-6a/6b (`45ea4e0`, `cae89a9`). Start from the real implementation and tests in [`checks.py`](../scripts/checks.py), [`views.py`](../scripts/views.py), and [`records.py`](../scripts/records.py).
+# Astrid Dev extension recipes
 
-Scripts read the workspace's structure from [`scripts/workspace.py`](../scripts/workspace.py), never from literal paths.
+This guide covers the repository's standard-library check registry, generated views, project record, and Markdown-first agent documents. Examples are from PM-3 (`20ccde8`, `3e39d01`) and PM-6a/6b (`45ea4e0`, `cae89a9`). Start from the real implementation and tests in [`checks.py`](../../../../scripts/checks.py), [`views.py`](../../../../scripts/views.py), and [`records.py`](../../../../scripts/records.py).
+
+Scripts read the workspace's structure from [`scripts/workspace.py`](../../../../scripts/workspace.py), never from literal paths.
 
 ## Add a check
 
@@ -13,7 +17,7 @@ A check is a `checks.Check` with a one-line id, trigger (`always` or `pr`), desc
 Check('generated-views', 'pr', 'Validate generated views that a pull request changes', _generated_views),
 ```
 
-PM-3's corresponding test in [`test_views.py`](../scripts/test_views.py) checks the registry entry's id, trigger, description, and callable:
+PM-3's corresponding test in [`test_views.py`](../../../../scripts/test_views.py) checks the registry entry's id, trigger, description, and callable:
 
 ```python
 registered = [entry for entry in checks.REGISTRY if entry.id == "generated-views"]
@@ -21,7 +25,7 @@ self.assertEqual(len(registered), 1)
 self.assertEqual(registered[0].trigger, "pr")
 ```
 
-Put the tests for a new check in [`test_checks.py`](../scripts/test_checks.py): a registration test like the one above, one case where the rule passes and one where it fails (build a small temporary tree for each and call the registered rule with `checks.Context(root=tree)`; `ProjectCatalogContractTests` in `test_checks.py` is a model), and `python3 scripts/astrid_dev.py list` must show the id. Start the rule with `if not _catalog_ready(context): return []` when it reads plans, so it stays quiet while the catalog itself is broken (a rule that only reads Markdown files needs no gate). Run:
+Put the tests for a new check in [`test_checks.py`](../../../../scripts/test_checks.py): a registration test like the one above, one case where the rule passes and one where it fails (build a small temporary tree for each and call the registered rule with `checks.Context(root=tree)`; `ProjectCatalogContractTests` in `test_checks.py` is a model), and `python3 scripts/astrid_dev.py list` must show the id. Start the rule with `if not _catalog_ready(context): return []` when it reads plans, so it stays quiet while the catalog itself is broken (a rule that only reads Markdown files needs no gate). Run:
 
 ```sh
 python3 -m unittest discover -s scripts -p "test_checks.py"
@@ -37,9 +41,9 @@ Registering a check changes a generated page: `docs/checks.md` lists every check
 
 ## Add a generated view
 
-A `views.View` names its sources and target, and has a render function taking the repository `Path` and returning text. Register it in `views.VIEWS`. For a generated region, set `region` to its marker name and keep the surrounding target text intact. PM-6b added the plan catalog as a `plan-catalog` region sourced from project plans and priority, with its renderer and registry entry in [`views.py`](../scripts/views.py); PM-3's focused tests in [`test_views.py`](../scripts/test_views.py) establish the smaller pattern: render a temporary view, generate it, verify it, then hand-edit it and assert a failure.
+A `views.View` names its sources and target, and has a render function taking the repository `Path` and returning text. Register it in `views.VIEWS`. For a generated region, set `region` to its marker name and keep the surrounding target text intact. PM-6b added the plan catalog as a `plan-catalog` region sourced from project plans and priority, with its renderer and registry entry in [`views.py`](../../../../scripts/views.py); PM-3's focused tests in [`test_views.py`](../../../../scripts/test_views.py) establish the smaller pattern: render a temporary view, generate it, verify it, then hand-edit it and assert a failure.
 
-A **shared block** is a rule written once and copied to every place that needs it. Wrap the rule in its owner file between `<!-- block-source:NAME:start -->` and `<!-- block-source:NAME:end -->` (exactly one owner per name, hand-written, never a target). Put an empty `<!-- block:NAME:start -->` / `<!-- block:NAME:end -->` pair, each on its own line, in any Markdown file that needs the rule at the point of action, and run `views generate`: `views.block_views` scans the tracked Markdown files and registers one view per copy, filling it with the owner's text, links rebased for the copy's directory, and a closing "From ..." link to the owner's heading. A copy is generated output like any other region: edit the owner. A copy with no owner, two owners, a copy inside its owner file, or unpaired markers is an error that names the file. Copies are allowed only under `agent/`, `templates/` and `docs/`, never `docs/ledger/` or `docs/handoffs/`. Markers inside code fences are ignored. `check` and `views generate` report these errors instead of failing at import. Tests are in `SharedBlockTests` in [`test_views.py`](../scripts/test_views.py).
+A **shared block** is a rule written once and copied to every place that needs it. Wrap the rule in its owner file between `<!-- block-source:NAME:start -->` and `<!-- block-source:NAME:end -->` (exactly one owner per name, hand-written, never a target). Put an empty `<!-- block:NAME:start -->` / `<!-- block:NAME:end -->` pair, each on its own line, in any Markdown file that needs the rule at the point of action, and run `views generate`: `views.block_views` scans the tracked Markdown files and registers one view per copy, filling it with the owner's text, links rebased for the copy's directory, and a closing "From ..." link to the owner's heading. A copy is generated output like any other region: edit the owner. A copy with no owner, two owners, a copy inside its owner file, or unpaired markers is an error that names the file. Copies are allowed only under `agent/`, `templates/` and `docs/`, never `docs/ledger/` or `docs/handoffs/`. Markers inside code fences are ignored. `check` and `views generate` report these errors instead of failing at import. Tests are in `SharedBlockTests` in [`test_views.py`](../../../../scripts/test_views.py).
 
 A view is either a whole file (`region` unset: the render function returns the entire target) or one region between markers. Add a test for the new view in `test_views.py` that checks its registered definition and source/target, its expected rendered content, generation idempotence, and stale or hand-edited output; a temporary tree for the test must start without the target file, or generation has nothing to write. If it owns a region, also verify text outside the markers is preserved. Generated targets are outputs: change their sources or renderer, not the generated content; the target refreshes itself on `main` after merge. Run `views generate` locally to see what it writes; a generated file in your PR must equal that output. Run:
 
@@ -51,7 +55,7 @@ python3 scripts/astrid_dev.py check
 
 ## Add a project field
 
-Project facts are bold, single-line fields in the `plan.md` header, before its first `## ` heading. PM-6a declared the required field tuple and pinned the contract; PM-6b implemented the reader and moved consumers. The real test in [`test_records.py`](../scripts/test_records.py) checks the declared fields and that header values are read while same-named body fields are ignored:
+Project facts are bold, single-line fields in the `plan.md` header, before its first `## ` heading. PM-6a declared the required field tuple and pinned the contract; PM-6b implemented the reader and moved consumers. The real test in [`test_records.py`](../../../../scripts/test_records.py) checks the declared fields and that header values are read while same-named body fields are ignored:
 
 ```python
 PROJECT_FIELDS = ("Project", "Goal", "Status", "Owner", "Estimate", "Waiting on")
@@ -75,13 +79,13 @@ The project field list is a contract shared by the plan, catalog, feed, and chec
 
 ## Add or edit a workstream
 
-Write the instruction once as a regular Markdown document in `agent/`. The [workstream authoring convention](../agent/README.md) describes the shared purpose; the steps below are the Markdown-first authoring procedure. The source reader is `scripts/agent_documents.py`, backed by reusable [Markdown structure checks](https://github.com/banodoco/otto/blob/223086a92e9ce0dc8c01d02278f84b08330df243/otto/markdown.py). The former dual-format parser is [`workstreams.py`](https://github.com/banodoco/astrid-dev/blob/c49701679d3edb344c3c6638109d1be7ca1f01e8/scripts/workstreams.py) (migration history, not the new authoring format).
+Write the instruction once as a regular Markdown document in `agent/`. The [workstream authoring convention](../../../README.md) describes the shared purpose; the steps below are the Markdown-first authoring procedure. The source reader is `scripts/agent_documents.py`, backed by reusable [Markdown structure checks](https://github.com/banodoco/otto/blob/223086a92e9ce0dc8c01d02278f84b08330df243/otto/markdown.py). The former dual-format parser is [`workstreams.py`](https://github.com/banodoco/astrid-dev/blob/c49701679d3edb344c3c6638109d1be7ca1f01e8/scripts/workstreams.py) (migration history, not the new authoring format).
 
 **1. Choose the document's home.**
 
 - A continuing role belongs in `agent/roles/<role>.md`; use the ordered `## Responsibility`, `## Authority`, `## Responsibilities`, and `## Handoff` sections.
-- A procedure owned by a role belongs in `agent/roles/<role>/<name>.md`; an independently callable shared procedure belongs in `agent/shared/workstreams/<name>.md`. Both use the ordered `## When to use`, `## Outcome`, `## Inputs`, `## Procedure`, and `## Completion` sections.
-- A guide or shared reference belongs in the appropriate `agent/` reference location, such as `agent/shared/workstreams/` or `agent/shared/`. It does not need the role or workstream headings.
+- A procedure owned by a role belongs in `agent/roles/<role>/<name>.md`; an independently callable shared procedure belongs in `agent/shared/workstreams/<name>.md`. Both use exactly the ordered `## When to use`, `## Outcome`, `## Inputs`, `## Procedure`, and `## Completion` top-level sections. Nest actual steps beneath Procedure and finish with Completion; a redundant procedure summary or forwarding heading does not earn its own section.
+- A guide or shared reference belongs beside its owning document, or in a named shared reference or environment directory when several procedures consume it. Do not put it at the top level of `shared/workstreams/` (that declares a procedure). It does not need role or workstream headings.
 
 Reuse an existing instruction where possible. Give each required section real content, state authority and boundaries in the relevant document, and keep the actual steps in the procedure rather than duplicating them in a five-field preamble. A role's linked summary is not another source of the procedure.
 
@@ -120,7 +124,7 @@ The repository checkout, the review assignment and the shared run contract (link
 The report names the commit, observed working-tree state and any limit; it does not claim tests passed or authorize a merge.
 ~~~
 
-A generated skill links only what its source links, so link the shared rules a procedure depends on (for example the [shared run contract](../agent/shared/run-contract.md); from a file in `agent/shared/workstreams/` the relative target is `../run-contract.md`) or the installed skill has no route to them. The opted-in filename stem must be lowercase kebab-case, unique across all opted-in documents, and at most 53 characters (the 11-character `astrid-dev-` prefix leaves 53 of the standard's 64 characters). Here the generated name is `astrid-dev-record-checkout-identity`, irrespective of the folder. A duplicate name fails rather than silently selecting a source. There is no hand-maintained package registry and no separately authored `SKILL.md`. Keep role-specific procedures linked from their role by default. Opting in changes discovery only: the active assignment and owner still govern authority.
+A generated skill links only what its source links, so link the shared rules a procedure depends on (for example the [shared run contract](../../run-contract.md); from a file in `agent/shared/workstreams/` the relative target is `../run-contract.md`) or the installed skill has no route to them. The opted-in filename stem must be lowercase kebab-case, unique across all opted-in documents, and at most 53 characters (the 11-character `astrid-dev-` prefix leaves 53 of the standard's 64 characters). Here the generated name is `astrid-dev-record-checkout-identity`, irrespective of the folder. A duplicate name fails rather than silently selecting a source. There is no hand-maintained package registry and no separately authored `SKILL.md`. Keep role-specific procedures linked from their role by default. Opting in changes discovery only: the active assignment and owner still govern authority.
 
 **3. Regenerate declared views, build and check.** From the repository root, run:
 
@@ -145,9 +149,9 @@ The dry run requires current packages and displays intended link changes. The re
 
 Only install into real Claude, Codex or other supported agent skill roots when the owner authorizes that installation. With no explicit destination, the installer uses existing supported skill roots. Use an explicit authorized destination and review the dry run first; verify the agent can discover the expected skill and read its references. Building or installing packages never grants execution, spending, merge or publishing authority.
 
-**5. Add or update its agent test.** Declare at least one case in `agent-tests/cases/` that covers the document, and run every case that covers a changed document ([agent tests](../agent-tests/README.md), [improve](../agent/shared/workstreams/improve.md#agent-tests)).
+**5. Add or update its agent test.** Declare at least one case in `agent-tests/cases/` that covers the document, and run every case that covers a changed document ([agent tests](../../../../agent-tests/README.md), [improve](../improve.md#agent-tests)).
 
-**6. Verify discovery from a client.** A newly started session must list the skill and be able to read its procedure and the run contract. For Claude Code, expose the disposable destination as a project skills directory and start a fresh non-interactive session that reads nothing from your own user settings:
+**6. Verify discovery from a client.** For a published skill, a newly started session must list it and be able to read its procedure and run contract. For a linked-only workstream or reference, prove that the owning role or workstream can discover and load it without publishing a separate skill. For Claude Code, expose the disposable destination as a project skills directory and start a fresh non-interactive session that reads nothing from your own user settings:
 
 ~~~sh
 proj=$(mktemp -d) && mkdir "$proj/.claude" && ln -s "$demo" "$proj/.claude/skills" &&
@@ -159,29 +163,29 @@ The `--` stops `--allowedTools` swallowing the prompt and `< /dev/null` avoids t
 
 ## Compose existing delivery relationships
 
-Plan 72's [project-delivery reader](../scripts/project_delivery.py) assembles a
+Plan 72's [project-delivery reader](../../../../scripts/project_delivery.py) assembles a
 **read-only** typed snapshot of canonical Markdown records. The authored records
 are still the sources of truth: aspirations in the subject pages, gap metadata,
 project headers, release briefs and *frozen* release issue lists. The
-[relationship types](../scripts/relationships.py) own only a small shared
+[relationship types](../../../../scripts/relationships.py) own only a small shared
 mechanism (record identity, typed endpoints, roles, provenance, deterministic
 traversal and structural refusals), not domain interpretation or a new registry.
 
 **To extend an existing delivery composition:**
 
-1. Find the owning reader first: [vision_subject.py](../scripts/vision_subject.py),
-   [gap_relationships.py](../scripts/gap_relationships.py),
-   [project_contract.py](../scripts/project_contract.py) or
-   [records.py](../scripts/records.py). Do not duplicate its parsing rules.
+1. Find the owning reader first: [vision_subject.py](../../../../scripts/vision_subject.py),
+   [gap_relationships.py](../../../../scripts/gap_relationships.py),
+   [project_contract.py](../../../../scripts/project_contract.py) or
+   [records.py](../../../../scripts/records.py). Do not duplicate its parsing rules.
 2. Define a typed link only when both ends have canonical stable identities,
    a source declaration and a meaningful, provable direction. The relationship
    module's kind/endpoint rules are deliberately small.
-3. Add the source adapter to [project_delivery.py](../scripts/project_delivery.py)
+3. Add the source adapter to [project_delivery.py](../../../../scripts/project_delivery.py)
    or the existing appropriate reader, with positive, missing, contradictory
-   and duplicate fixtures in [test_project_delivery.py](../scripts/test_project_delivery.py).
+   and duplicate fixtures in [test_project_delivery.py](../../../../scripts/test_project_delivery.py).
 4. Prove existing public feeds and generated pages retain their shapes and
-   classification. New generated views belong in [views.py](../scripts/views.py);
-   repository checks belong in [checks.py](../scripts/checks.py), not a new
+   classification. New generated views belong in [views.py](../../../../scripts/views.py);
+   repository checks belong in [checks.py](../../../../scripts/checks.py), not a new
    pipeline-specific validation framework.
 
 For example, a `project:53` **addresses** the `gap:CA-003` it names in its own
@@ -205,7 +209,7 @@ python3 scripts/project_delivery.py issue 578
   the gap and the project. The query takes the aspiration ID without the
   `goal:` prefix; the printed goal ID includes it.
 - `issue` prints recorded frozen release membership. Issue 578 appears in
-  the [frozen Release 14 issue ledger](../releases/14.md#issues), so the
+  the [frozen Release 14 issue ledger](../../../../releases/14.md#issues), so the
   output includes `issue:578 -> release:14`. A GitHub label or a non-frozen
   issue listing alone does not establish membership; even frozen membership
   does not prove the issue shipped or was fixed.

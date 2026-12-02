@@ -69,7 +69,7 @@ Worker tiers for briefs (Hannah's rule):
 - **Sol** (`gpt-6.1-sol`): very hard work, including every Direct Journey round;
 - **Astra** (`gpt-6-astra`): reviews and the hardest problems.
 
-The tooling is [codex-in-cloud](../../agent/shared/workstreams/codex-in-claude-cloud.md).
+The tooling is [codex-in-cloud](https://github.com/banodoco/astrid-dev/blob/9f4de6a880083130732e1a885b7b5dbb5bd915f0/agent/shared/workstreams/codex-in-claude-cloud.md).
 
 ## 5. What is in flight now
 

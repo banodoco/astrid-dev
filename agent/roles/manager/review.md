@@ -18,20 +18,14 @@ The plan's `plan.md` (its outcome and Completion), `tasks.md` (what was executed
 
 ## Procedure
 
-The plan's manager starts each round with the reviewer brief below, disposes each finding as a task or a recorded decline, and runs the next round on the new head until ACCEPT or the plan's round limit.
-
-## Completion
-
-The review row is ticked with its verdict's link, and every finding is a row: merged, dispatched, or `declined: <reason>`.
-
 This is the one home for how a plan's reviews run. The [plan workstream](../../shared/workstreams/plan.md#write-the-task-list) declares how many rounds; the [run contract](../../shared/run-contract.md#review-and-promotion-boundaries) says which cards need one and binds the high-judgment role. Every other page links here rather than restating it.
 
-## Who
+### Who
 
 - **The plan's manager runs its reviews,** in every delivery mode: a whole-project manager, a lane's plan manager, or a plan's ChatGPT manager. Where a plan has no manager, its accountable agent does. The Lead and the orchestrator do not review a plan; the orchestrator acts only on a blocking finding left after the last round.
 - **The reviewer** is a fresh session that wrote none of the plan's code, on the high-judgment route: ChatGPT Pro, Codex Astra or Claude Opus ([routes](../../shared/run-contract.md#routing-and-bindings), [ChatGPT modes](../../shared/run-contract.md#chatgpt-session-modes)). One session per round. It reads; it never edits, merges or widens scope.
 
-## Steps
+### Steps
 
 **A review exists only as a row.** Never start a review of a card with no `RS` or `R` row, whoever asks (the orchestrator, the Lead, a route label); only the owner can raise a limit or add a row, recorded in `inputs.md`. Checking a finding's fix against its focused proof (a bounded-fix check) is not a review and is how fixes are normally proved; a re-check by a fresh reviewer is a round.
 
@@ -48,7 +42,7 @@ This is the one home for how a plan's reviews run. The [plan workstream](../../s
 6. **At the limit, the row closes on its rows, not on a new review.** Once every kept blocking row of the last round is merged with its proof, tick the review row with the verdict's link and those rows; no further round runs. Kept rows that do not block may land later, or move to an issue.
 7. **A blocking finding that cannot be closed** after the last round goes to the orchestrator, who rules under its brief or the owner's delegation, or brings it to the owner; a run with no orchestrator takes it to the owner. Nothing lands or closes past an open blocking finding.
 
-## The reviewer brief
+### The reviewer brief
 
 ```text
 You are the independent reviewer for <review row> of Plan <PP>, round <r> of at most <n>. You wrote none of this code. Read only; do not edit code, merge or widen scope.
@@ -58,3 +52,7 @@ Check the end state against what was promised: each Completion item and task cla
 Run the focused proofs if you can: <commands>. Say what you ran and the counts, or why you could not.
 Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Post it on <your manager's board URL>, to: <manager name>, signed <plan>-reviewer, then stop.
 ```
+
+## Completion
+
+The review row is ticked with its verdict's link, and every finding is a row: merged, dispatched, or `declined: <reason>`.

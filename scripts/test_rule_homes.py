@@ -49,8 +49,23 @@ class RouteReviewTests(unittest.TestCase):
 
 
 class LayoutTests(unittest.TestCase):
-    def test_real_tree_has_only_roles_and_workstreams(self):
+    def test_real_tree_has_only_declared_guidance_homes(self):
         self.assertEqual(rule_homes.layout_errors(ROOT), [])
+
+    def test_shared_reference_and_environment_homes_are_explicit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("shared/references/format.md", "shared/environments/host.md",
+                         "shared/environments/host/tool.sh"):
+                path = root / "agent" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("example", encoding="utf-8")
+            self.assertEqual(rule_homes.layout_errors(root), [])
+            loose = root / "agent/shared/environments/unowned/tool.sh"
+            loose.parent.mkdir()
+            loose.write_text("unowned", encoding="utf-8")
+            self.assertEqual(len(rule_homes.layout_errors(root)), 1)
+            self.assertIn("shared/environments/unowned/tool.sh", rule_homes.layout_errors(root)[0])
 
     def test_a_loose_folder_fails_and_an_owner_folder_passes(self):
         with tempfile.TemporaryDirectory() as tmp:

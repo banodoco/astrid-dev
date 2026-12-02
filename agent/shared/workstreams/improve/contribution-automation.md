@@ -1,6 +1,10 @@
-# Maintainer setup for contribution automation
+---
+description: Configure, verify and recover the authorized maintainer contribution automation without bypassing branch protection.
+---
 
-The [contributor workflow](contribution-workflow.md) is public and works without automation. This document is **operational setup for maintainers**, not another approval process.
+# Contribution automation setup
+
+The [contributor workflow](../../../start.md) is public and works without automation. This document is **operational setup for maintainers**, not another approval process.
 
 ## Security boundary
 
@@ -8,10 +12,10 @@ The contribution workflows have separate responsibilities:
 
 | Workflow | Runs when | Permission | May do |
 | --- | --- | --- | --- |
-| [Review intake](../.github/workflows/review-intake.yml) | A PR opens or changes | `contents:read`, `pull-requests:write`, `issues:write` | Check an owner against the project's `plan.md` on live `main`; label a valid request `needs-review`; comment. **Never merge, approve or deploy.** |
-| [Issue intake](../.github/workflows/issue-intake.yml) | An issue opens or is edited | `contents:read`, `issues:write` | Add the type label and `plan:`/`gap:` labels, nothing else; triage applies release candidate labels. |
-| [Claim merger](../.github/workflows/claim-project.yml) | Unprivileged documentation CI succeeds on a PR | Dedicated repository-scoped GitHub App | Auto-merge **only** a validated change to the Owner line of a queued, unassigned project's `plan.md`. Never checkout or execute fork code. |
-| [Planning auto-merge](../.github/workflows/auto-merge.yml) | A PR opens or changes | Dedicated repository-scoped GitHub App: `contents:write`, `pull-requests:write` | Enable squash auto-merge for eligible planning content; remove only this App's request when eligibility is lost. |
+| [Review intake](../../../../.github/workflows/review-intake.yml) | A PR opens or changes | `contents:read`, `pull-requests:write`, `issues:write` | Check an owner against the project's `plan.md` on live `main`; label a valid request `needs-review`; comment. **Never merge, approve or deploy.** |
+| [Issue intake](../../../../.github/workflows/issue-intake.yml) | An issue opens or is edited | `contents:read`, `issues:write` | Add the type label and `plan:`/`gap:` labels, nothing else; triage applies release candidate labels. |
+| [Claim merger](../../../../.github/workflows/claim-project.yml) | Unprivileged documentation CI succeeds on a PR | Dedicated repository-scoped GitHub App | Auto-merge **only** a validated change to the Owner line of a queued, unassigned project's `plan.md`. Never checkout or execute fork code. |
+| [Planning auto-merge](../../../../.github/workflows/auto-merge.yml) | A PR opens or changes | Dedicated repository-scoped GitHub App: `contents:write`, `pull-requests:write` | Enable squash auto-merge for eligible planning content; remove only this App's request when eligibility is lost. |
 
 The merge bots are disabled by default. They cannot skip GitHub's first-time contributor CI approval. All use trusted `main` code; PR code and metadata are untrusted input.
 
@@ -50,6 +54,6 @@ Check the GitHub workflow logs, repository ruleset history and generated vision 
 
 If protection, App credentials or GitHub Actions policies prevent claiming, the exact same owner-only PR can be merged by an authorized maintainer. No separate claim database is needed. If intake fails or a label isn't applied, the PR stays open for normal manual review; **nothing should be auto-approved because routing failed**. An existing label doesn't prove the current commit is qualified.
 
-**Cross-repository scope:** the current `needs-review` automation runs on **Astrid-dev PRs**. Implementation PRs in Runtime, Agent, App or other product repositories use their own native GitHub review/branch protections and the [common review submission](../templates/product-pr/review.md). Do not mistake this single-repository workflow for product-wide automated review. A final Astrid-dev completion PR links the externally reviewed and integrated work.
+**Cross-repository scope:** the current `needs-review` automation runs on **Astrid-dev PRs**. Implementation PRs in Runtime, Agent, App or other product repositories use their own native GitHub review/branch protections and the [common review submission](../../../../templates/product-pr/review.md). Do not mistake this single-repository workflow for product-wide automated review. A final Astrid-dev completion PR links the externally reviewed and integrated work.
 
-Do not create a mandatory conversation issue for each project; [Issues](contribution-workflow.md#issues) says where questions go.
+Do not create a mandatory conversation issue for each project; [Issues](../report-issue.md#issues) says where questions go.

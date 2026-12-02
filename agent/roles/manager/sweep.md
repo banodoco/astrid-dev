@@ -18,15 +18,9 @@ The accepted sweep plan, its `items.md` board, its plan branch, the release's fr
 
 ## Procedure
 
-Fill the open slots from the board, make each item's check fail on the base, fix it, review and merge it, then refill the slot. Stop dispatching at the freeze.
-
-## Completion
-
-No item is left before `landed` other than ones waiting on an owner decision or an authorized GPU or paid run. Every cause has a route.
-
 Everything in [whole project](whole-project.md) still applies: progress, decisions, dispatch, review. This adds the slots. New items arrive only through [Triage](../../shared/workstreams/triage.md).
 
-## The board
+### The board
 
 - **Fixed-check.** Each item has one rebuildable check: a test, a command and its expected output, a render, or a message that must no longer appear. A documentation fix is checked by an [agent-test](../../../agent-tests/README.md) case.
   - The check never needs the owner's projects, a real GPU or paid services. An item that does is marked `needs-gpu` or `needs-paid`, and waits for an authorized run.
@@ -35,7 +29,7 @@ Everything in [whole project](whole-project.md) still applies: progress, decisio
 - **Route.** The item's route is where its first attempt starts. Begin one band below your estimate, never below `N`. The bands are those of the [run contract](../../shared/run-contract.md#routing-and-bindings).
 - **States.** `triaged` → `red` → `fixing` → `verified` → `landed`. An item can also be `reclassified`, with a note saying where it went.
 
-## Escalate, don't repeat
+### Escalate, don't repeat
 
 Each attempt runs on its own branch and worktree, cut from the plan branch's current head. A worker that meets a missing dependency may stop without a change.
 - **If the attempt turns the check green,** it goes to verification.
@@ -70,7 +64,7 @@ Each attempt leaves a record the next one starts from. An item that takes more t
 
 The manager writes or checks each section from the worker's report and the check output. The next attempt's brief includes the whole file verbatim, and tells the worker to start from **Next** and not to retry anything under **Ruled out**. The board's Attempts table indexes the record: one row per attempt, linking its section.
 
-## Branches and worktrees
+### Branches and worktrees
 
 - Merge the latest `release/<NN>/main` into the plan branch at the start and again right before the plan PR. In between, merge it only when `main` lands something touching the same files. Never rebase.
 - Name task branches `task/<P>/<id>`. Merge each into the plan branch with `git merge --no-ff -m "Merge P<P>-<id>: <title>"` and push. Never force-push.
@@ -80,7 +74,7 @@ The manager writes or checks each section from the worker's report and the check
 - Remove a slot's worktree once its task branch is merged and pushed.
 - If a repository has no plan branch, astrid-dev fixes land by pull request to `main`. Any other repository needs a plan-branch row in the release brief first.
 
-## The slots
+### The slots
 
 Keep four slots full while eligible work remains. When a worker finishes, review its verdict and diff, merge the fix if it holds up, and start the next board item at once. Nobody waits for a batch.
 
@@ -99,7 +93,7 @@ Keep four slots full while eligible work remains. When a worker finishes, review
 
 **Test in CI's environment.** Install what CI installs (for astrid-agent, the `dev` extra: `pip install -e '.[dev]'`) and set its variables (for example `ASTRID_RUNTIME_CHECKOUT`). A collection error, such as a missing module, is a gap in coverage to close before the comparison counts. Before the first dispatch, run the release branch once and record its failures: that is the only list a worker may call pre-existing.
 
-## Check-ins
+### Check-ins
 
 Schedule a check-in in the manager's session every 30 minutes while the plan runs, or hourly if the platform minimum is an hour. Check in whenever a worker finishes too. At each check-in:
 
@@ -112,14 +106,18 @@ The template's `Waves` heading records check-ins and merges.
 
 The plan branch lands in `release/<NN>/main` by [release steps 5–6](../../shared/workstreams/release.md#how-a-release-runs). When the plan PR lands, close each `verified` issue with its SHA and proof.
 
-## The later list
+### The later list
 
 Record each later item or cause, its evidence and why it waited on the board as it happens. Before the plan PR, route each entry by the [follow-up workstream](../../shared/workstreams/follow-up.md) and record its disposition and link.
 
-## Stop
+### Stop
 
 - **Freeze.** Stop dispatching at the release's freeze. Route open items by the [follow-up workstream](../../shared/workstreams/follow-up.md). A sweep does not gate qualification.
 - **Ask the owner** when:
   - two consecutive check-ins verify nothing;
   - three items in one cluster bounce back from verification, because that cluster is a cause;
   - the remaining items all wait on decisions.
+
+## Completion
+
+No item is left before `landed` other than ones waiting on an owner decision or an authorized GPU or paid run. Every cause has a route.

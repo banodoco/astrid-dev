@@ -20,4 +20,4 @@ The principles themselves live in Otto: [Otto's design principles](https://githu
 
 ## Where to apply them
 
-Routing: the [agent start document](../agent/start.md). Runs: the [run contract](../agent/shared/run-contract.md) and product repositories' instructions. GitHub steps, records and bots: the [contribution workflow](contribution-workflow.md), [project format](project-format.md) and [maintainer setup](contribution-automation-setup.md).
+Routing: the [agent start document](../agent/start.md). Runs: the [run contract](../agent/shared/run-contract.md) and product repositories' instructions. GitHub steps, records and bots: the [contribution workflow](../agent/start.md), [project format](project-format.md) and [maintainer setup](../agent/shared/workstreams/improve/contribution-automation.md).

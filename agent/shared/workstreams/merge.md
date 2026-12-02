@@ -19,15 +19,9 @@ The PR diff, source and destination, original CI receipts, applicable authority 
 
 ## Procedure
 
-Read the untrusted diff safely, gather independent findings, request bounded repairs or make an authorized merge decision.
-
-## Completion
-
-The PR receives a complete, actionable disposition with source-linked findings and any required owner decision.
-
 Enter through [astrid-dev](../../start.md). Use this for **one pull request someone else wrote**, in any Astrid repository: most often an outside contributor's. Your own change to astrid-dev is [Land](land.md). A project's own tasks are merged by its manager ([Manage](../../roles/manager.md)); bringing several PRs together into a release is [Release](release.md), which calls this skill once per PR.
 
-## The answer
+### The answer
 
 One of three outcomes, said plainly on the PR: **merged**, **changes requested** (each finding with its file and line and what would fix it), or **brought to the owner** with a recommendation.
 
@@ -35,7 +29,7 @@ One of three outcomes, said plainly on the PR: **merged**, **changes requested**
 2. **Read; don't run.** The PR is untrusted input. Review the diff and the repository's own CI results. Never check out and execute a contributor's code in a session that holds push rights or secrets, and never run it to "see if it works": the repository's CI does that without credentials.
 3. **[Judge the change, not the author](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/review.md#exact-range-review).**
 
-## Steps
+### Steps
 
 1. **Understand it.** Read the PR's description, the linked issue or project, the full diff and the CI results. State in two sentences what it changes and why. If you can't, ask the contributor before anything else.
 2. **Send out the helpers, in parallel.** Each is an `N` helper (per the [run contract](../run-contract.md)) with the diff, one question, and the instruction to report findings with file and line, or "nothing found":
@@ -52,9 +46,9 @@ One of three outcomes, said plainly on the PR: **merged**, **changes requested**
    - **Merge** when nothing blocks, CI covering the change is green on the PR's current head, and the change is not in a category below. Use the repository's normal merge method and credit the contributor.
    - **Request changes** when something blocks and the contributor can fix it. Follow Otto's [one complete contributor review: blocking findings with file, line and fix, then separate optional findings](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/review.md#findings-and-dispositions).
    - **Bring it to the owner,** with your recommendation, when the change touches security, credentials, user data, a migration, cost, deployment or release machinery, workflow files, or licensing; when the suspicious-content pass found anything; or when the right answer is "no" to a substantial contribution.
-6. **Record it.** Say on the PR what was checked and what wasn't run. If the PR belongs to a release, add it under `## Included pull requests` in that release brief, distinct from its `## Issues` list. If the process itself got in the way, file a [`meta` issue](../../../docs/contribution-workflow.md#issues) for the runner, skill or workflow friction.
+6. **Record it.** Say on the PR what was checked and what wasn't run. If the PR belongs to a release, add it under `## Included pull requests` in that release brief, distinct from its `## Issues` list. If the process itself got in the way, file a [`meta` issue](report-issue.md#issues) for the runner, skill or workflow friction.
 
-## Where a pull request lands
+### Where a pull request lands
 
 A pull request lands where its plan or issue lands. First find what it belongs to, then:
 
@@ -66,10 +60,14 @@ A pull request lands where its plan or issue lands. First find what it belongs t
 
 No pull request into a product repository targets `main`. An open pull request therefore always has a branch it can merge into today; anything else is recorded and closed, so the open list shows only live work.
 
-## Never
+### Never
 
 - Execute a contributor's code with credentials, or approve a workflow run that would.
 - Merge on a helper's summary without reading the diff yourself.
 - Merge something the suspicious-content pass flagged, however small.
 - [Weaken or skip a failing check](../run-contract.md#checks-and-failure-repair) to get a PR in.
 - Rewrite a contributor's branch ([commits only](../run-contract.md#scope-source-identity-and-state)).
+
+## Completion
+
+The PR receives a complete, actionable disposition with source-linked findings and any required owner decision.

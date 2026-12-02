@@ -19,30 +19,24 @@ The exact source and baseline revisions, original test inventories, runner and d
 
 ## Procedure
 
-Measure original jobs and identities, compare real failures, repair causes within scope and retain all regressions and gate evidence.
-
-## Completion
-
-Native outcomes and raw exits reconcile with the stated claim, including blockers and any remaining red.
-
 Terms follow the [glossary](../glossary.md). This skill owns how to **read, complete and act on** CI results. These rules have their own homes, and this skill links to them:
 - the [regression rule and when a run bears load](../run-contract.md#when-a-test-run-is-load-bearing);
 - [never weakening a check](../run-contract.md#checks-and-failure-repair), and where local runs stop;
-- [dispatch, integration and pushes](../../roles/manager.md#steps);
+- [dispatch, integration and pushes](../../roles/manager/whole-project.md#steps);
 - the [publish gate](release.md);
 - the green-mains projects' order, quarantine and completion: [Plan 91](../../../plans/91-agent-main-green/plan.md) for the Agent, [Plan 39](../../../plans/39-green-mains/plan.md) for the Runtime and the App;
 - the [tools in `env/`](../../../env/README.md).
 
 Each single fix is one [Iterate](iterate.md) card.
 
-## Page one
+### Page one
 
 - **Measure before you judge.** A comparison is only as good as its least complete side.
 - **No result is not a pass.** A required job that was cancelled, timed out, skipped when it should have run, or stopped in setup has **NO-RESULT**, as does a test job that ran zero tests. Never count it as green, and never count its tests as missing. A log that omits passes (pytest `-ra`) shows its failures, but can never support a complete comparison or a claim of zero regressions.
 - **Diagnose freely; qualify once.** A NON-PROOF run tells you what is there, and never counts for a gate. Only an ordinary run of the exact candidate, with complete reporting, qualifies ([Iterate](iterate.md#iterate-freely-qualify-once)).
 - **Full suites run on hosted CI** ([where local runs stop](../run-contract.md#checks-and-failure-repair)).
 
-## 1. Name the question
+### 1. Name the question
 
 | Question | Mode | Ends in |
 | --- | --- | --- |
@@ -51,7 +45,7 @@ Each single fix is one [Iterate](iterate.md) card.
 
 Both start at step 2. If step 2 can't complete, the first card in either mode is to fix the reporting.
 
-## 2. Measure
+### 2. Measure
 
 For each side, and each workflow in scope:
 1. **Inventory the jobs** of the exact run, and sort each one into a kind:
@@ -66,7 +60,7 @@ For each side, and each workflow in scope:
 
 | Stop | NON-PROOF way through |
 | --- | --- |
-| A hang ([manage's threshold](../../roles/manager.md#steps)) | Cancel it; don't wait. Name the test: collect the shard exactly as CI does (the same command, `--splits`, `--group` and `--durations-path`), map the last progress line's characters onto that order, and read the pytest-timeout dumps. Run that test alone on both sides with `-o faulthandler_timeout=300`. A scratch run that leaves out the hanging file changes coverage, and the shards' membership with it. So compare by test id, account for every id of the original inventory, and keep the left-out ids unsorted |
+| A hang ([manage's threshold](../../roles/manager/whole-project.md#steps)) | Cancel it; don't wait. Name the test: collect the shard exactly as CI does (the same command, `--splits`, `--group` and `--durations-path`), map the last progress line's characters onto that order, and read the pytest-timeout dumps. Run that test alone on both sides with `-o faulthandler_timeout=300`. A scratch run that leaves out the hanging file changes coverage, and the shards' membership with it. So compare by test id, account for every id of the original inventory, and keep the left-out ids unsorted |
 | A setup step fails, so no tests run | Fix the setup; it is usually one card. Then run again |
 | A suite stops at its first failure (`-x`, `--maxfail`, a serial chain) | Override only the stop. Append `--maxfail=0` after the job's own options, or run a serial chain one test at a time with an isolating filter |
 | A failing gate skips the job's later steps | Run the skipped steps once on a scratch ref |
@@ -79,7 +73,7 @@ For each side, and each workflow in scope:
 
 **What the sorter reads.** [`env/baseline-diff.py`](../../../env/README.md) reads pytest `-rA` summary lines only. App test runners (Vitest, Playwright) report per test, but nothing compares them yet. Until an adapter exists, App per-test qualification is unresolved: say so on the gate, and never stand in a by-name comparison for it.
 
-## 3A. No new failures
+### 3A. No new failures
 
 1. Sort with `baseline-diff.py`, never by hand. Give it each same-commit baseline run under its own label.
 2. **Flips:** compare those baseline runs with each other. A test that flips between runs of one commit gets its own row, with both runs, and is never retried until green. **A flip excuses nothing:** a candidate failure that passed on any baseline run is still a regression, and still blocks.
@@ -93,7 +87,7 @@ For each side, and each workflow in scope:
 6. **A packet or task** is judged on what its own change does. A failure that also fails or flips on its base is not caused by it: it gets its own row and does not block that merge. It is not excused, and its row still blocks the release candidate under step 2. To tell a suspected flip, run that one test in isolation three times on the base and three on the head. If it fails on any head run and on no base run, it is the change's. Never rerun until green.
 7. **To get a release branch green,** run this mode on the head of `release/<NN>/main` ([the stage](release.md#get-the-release-branch-green)); a regression goes to the plan that brought it, and old red is mode B.
 
-## 3B. Retire old red
+### 3B. Retire old red
 
 1. **Fix in layers, top first,** because each layer hides the one below:
    1. reporting: complete runs, `-rA`, real aggregates;
@@ -112,8 +106,8 @@ For each side, and each workflow in scope:
 4. **Cluster by cause, not by file.** The key is the exception type plus the first frame in product code. Rank clusters by the tests a fix would unblock. [`cluster_failures.py`](../../../plans/91-agent-main-green/evidence/cluster_failures.py) does this from job logs; it is the next tool to move into `env/`.
 5. **Name the kind of each cause, with evidence,** and fix it by kind: env, stale test, retired, redundant, product bug, flaky or unknown. [Plan 91's triage rules](../../../plans/91-agent-main-green/tasks.md#triage-rules) give the allowed fix and the proof for each. A stale-test fix quotes a source that states the new behaviour and postdates the test's last change; without one, the kind is unknown.
 6. **Batch.**
-   - One cause is one Iterate card. Run every card whose scope doesn't overlap another's at the same time ([scopes](../../roles/manager.md#steps)).
-   - Land them in batches ([pushes start CI](../../roles/manager.md#steps)), and re-sort once per batch.
+   - One cause is one Iterate card. Run every card whose scope doesn't overlap another's at the same time ([scopes](../../roles/manager/whole-project.md#steps)).
+   - Land them in batches ([pushes start CI](../../roles/manager/whole-project.md#steps)), and re-sort once per batch.
    - A pull request into a release branch runs only a subset, and a push to a plan branch starts nothing in the Agent or the App, so the batch run is dispatched on the plan branch and compared with the ceiling.
 7. **Stop patching and spec a project** ([Plan](plan.md)) when any of these holds:
    - a cause needs a contract or schema decision;
@@ -122,13 +116,13 @@ For each side, and each workflow in scope:
 8. **A real bug** gets its own fix card. A test that can't be fixed in its card follows its project's quarantine rule ([Plan 39's](../../../plans/39-green-mains/plan.md#quarantine-rule) for the Runtime and the App), and only once that rule's guard exists in the repository. The Agent's guard fails every xfail (`tests/lanes.py`), so an Agent defect stays visibly red on the ceiling, with an issue and the owner's acceptance ([Plan 91's D6](../../../plans/91-agent-main-green/inputs.md#owner-decisions)).
 9. **Fix where the change will ship:** a fix branch under the release in progress, or a fix release for the published one ([which](release.md#how-a-release-runs), step 5).
 
-## Using GitHub Actions
+### Using GitHub Actions
 
 - **REST through the session proxy, no token.**
   - List runs: `GET /repos/<o>/<r>/actions/runs?branch=<b>` or `?head_sha=<sha>`.
   - List jobs: `.../runs/<id>/jobs?per_page=100`, or `.../runs/<id>/attempts/<n>/jobs` for an earlier attempt.
   - Fetch a log: `.../actions/jobs/<id>/logs` (follow the redirect).
-  - Fetch artifacts: [`fetch-artifacts.sh`](codex-in-claude-cloud/fetch-artifacts.sh).
+  - Fetch artifacts: [`fetch-artifacts.sh`](../environments/codex-in-claude-cloud/fetch-artifacts.sh).
   - Cancel your own run: `POST .../runs/<id>/cancel`.
 - **Timestamps.** A job log prefixes every line with a timestamp. Strip it with the regex `^\S+Z ` (for example, Python `re.sub`) before sorting, or the sorter finds nothing. Grep for the failing ids rather than reading whole logs. Logs and artifacts expire (test durations after 3 days, and some logs vanish), so commit the evidence when you take it.
 - **Know each workflow's trigger.** Read its `on:` block before relying on a run. This is the one statement of what CI runs:
@@ -141,16 +135,20 @@ For each side, and each workflow in scope:
   - Before a gate, list every required workflow and where the candidate's run of each comes from.
 - **Schedules fire only on the default branch.** A `schedule:` trigger runs on `main` alone, so the Agent's nightly Lanes and journey, the Runtime's `Nightly` and the App's `Direct Journey` never run on a release or plan branch by themselves. Dispatch them there.
 - **A scratch ref** is your own branch, started with `POST .../actions/workflows/<file>/dispatches`, the header `Content-Type: application/json` (the proxy refuses the call without it) and `{"ref": "<branch>"}`. Then find its run by listing runs for that branch. It never enters a candidate.
-- **Concurrency is set per workflow.** Read its `concurrency:` block. Where `cancel-in-progress` is on, a new run on the same group cancels the one in flight. The Agent's `ci.yml` groups by workflow and ref; manual journey dispatches never cancel each other. The coordination rule is [manage's](../../roles/manager.md#steps).
+- **Concurrency is set per workflow.** Read its `concurrency:` block. Where `cancel-in-progress` is on, a new run on the same group cancels the one in flight. The Agent's `ci.yml` groups by workflow and ref; manual journey dispatches never cancel each other. The coordination rule is [manage's](../../roles/manager/whole-project.md#steps).
 - **An unexplained cancellation is NO-RESULT.** A run cancelled where `cancel-in-progress` is off was cancelled by someone or something else. On 22–24 November 2026 that happened to most started Agent runs on `release/15/main`, three Runtime runs and every job of one App run before a runner took it. Find the cause before relying on that branch's runs.
 - **Paid workflows.** VibeComfy's `nightly-runpod.yml` and `e2e_matrix.yml` can rent RunPod pods. Never dispatch them without paid authorization.
 - **Run less to learn more.** Diagnose on one shard or one file, not the whole matrix. Re-run a cancelled shard only after you have changed or diagnosed its cause ([two-same-signature rule](../run-contract.md#checks-and-failure-repair)).
 
-## Keep it moving
+### Keep it moving
 
 The loop runs at CI's pace, about two hours a cycle at Agent scale, so:
 - **Never wait on a run.** While it runs, cluster the last results and brief the next batch.
 - **Run everything independent at once:** measurement, clustering and disjoint fix cards, using cheap helpers for the mechanical parts ([routes](../run-contract.md#cheapest-model-first)).
 - **Turn repeated judgment into a tool** in `env/`. A recipe you have run twice by hand is the next tool card.
 - **Spend review where it bears load:** a disputed bucket, a change to an assertion, the decision to spec a project, and the qualifying run.
-- **Record every friction** in a [`meta` issue](../../../docs/contribution-workflow.md#issues), so the next run starts from a better skill.
+- **Record every friction** in a [`meta` issue](report-issue.md#issues), so the next run starts from a better skill.
+
+## Completion
+
+Native outcomes and raw exits reconcile with the stated claim, including blockers and any remaining red.

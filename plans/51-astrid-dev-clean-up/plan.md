@@ -58,7 +58,7 @@ This builds on what is already here:
 - **The run contract** already calls itself the single owner of run policy. Most duplicated rules move there.
 - **The three project templates** are already the one definition of a pack, and a check enforces it. The same idea is applied to rules and terms.
 - **[Plan 48](../48-one-record-model/plan.md)** built the one command, the check list, the generated pages and the oracle that pins the verdicts of the always-run checks. Part 2 uses them and adds no new mechanism.
-- **[The extending guide](../../docs/extending.md)** already shows how to add a check, a page and a field. The new skill points to it and does not copy it.
+- **[The extending guide](https://github.com/banodoco/astrid-dev/blob/9f4de6a880083130732e1a885b7b5dbb5bd915f0/docs/extending.md)** already shows how to add a check, a page and a field. The new skill points to it and does not copy it.
 - **The process ledger** records what went wrong in recent runs. Each task here starts from one of those records or from a verified finding.
 
 Seven fact-finders read the repository on 12 Nov 2026. The planner checked each finding in the code. Fourteen were wrong, weaker than reported or already handled, and were dropped. An independent critic then read this pack against the code; one design was dropped and most of its seventeen findings changed a card or a claim. The smallest sound approach is to fix what has caused a real failure and cut the rest. The findings, the alternatives, the critique and the open decisions are in [inputs.md](inputs.md#planning-evidence).

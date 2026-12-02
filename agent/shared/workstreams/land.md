@@ -1,6 +1,5 @@
 ---
 description: Get your own change into astrid-dev main and leave no pull request behind. Planning PRs merge automatically once checks pass; everything else is merged, closed or handed to the owner before the session ends.
-skill: true
 ---
 
 # Land a change in astrid-dev
@@ -29,6 +28,8 @@ A pull request **merges itself** once its required checks pass, when all of thes
 - if it edits `releases/<N>.md`, it does not change `## Included plans`, a plan line in that list, `**Kind:**` or `**State:**`, and it does not rename a release brief.
 
 The [planning auto-merge workflow](../../../.github/workflows/auto-merge.yml) applies these rules using [`scripts/auto_merge.py`](../../../scripts/auto_merge.py), and enables a squash merge. Required checks still gate it.
+
+**Open decisions inside an already queued plan, including its own `Pending` lines, do not hold its PR; resolve them before affected work starts.** Use a hold only when the PR itself would accept new scope, grant run authority, place a plan in a release or change priority. The workflow removes only its own App's auto-merge request. Product code is unaffected.
 
 So for planning content: **open it ready for review, not as a draft, and don't merge it by hand.** It lands within minutes of going green.
 
@@ -61,6 +62,10 @@ A PR left open with no owner is how astrid-dev reached 72 open PRs in November 2
 - **Evidence goes on `main`.** Commit reports, receipts and run summaries into the plan's or release's `evidence/` folder through a planning PR, which lands automatically. Don't keep a report on a draft PR as storage.
 - **Raw data stays out of git.** Raw profiles, traces and large logs (anything over about 1 MB, or thousands of files) are not committed. Land the run's `README.md` or summary, and link the full output at a commit or in external storage.
 - **Keep cited branches.** When you close a PR whose commits are linked from `main`, keep its branch.
+
+### Before pushing
+
+Before pushing a change to `scripts/` or adding a release brief or plan, run `python3 -m unittest discover -s scripts -p "test_*.py"` and `python3 scripts/astrid_dev.py check`. Follow [Improve](improve.md) for changes to guidance and the relevant generated views and skills.
 
 ### When a check fails
 

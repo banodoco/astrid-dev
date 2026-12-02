@@ -18,13 +18,7 @@ The release page and its lane briefs, the served release's runs and heads, each 
 
 ## Procedure
 
-Write the bar, map coverage, build only gaps, re-run the rest on the frozen candidate.
-
-## Completion
-
-Every row of the plan's `checks.md` is closed by evidence and the Lead holds the verdict.
-
-## Who
+### Who
 
 The **Qualifier** is the manager of the release's qualification plan, a project of the `qualification` template. It reports to the release [Lead](../../roles/leader.md) and runs the plan as any [manager](../../roles/manager/whole-project.md) does, with these places:
 
@@ -37,7 +31,7 @@ The Qualifier finds, measures, records and reports. It never decides that a fail
 
 **What it reads.** At each check-in it lists the open and merged pull requests into `release/<N>/main` itself; GitHub is the record of what is landing, so nobody relays it. A plan PR opening is its cue to write that plan's row. It reports to the Lead on the Lead's board (one line per landing: pass, fail, or the new failure ids), and sends a failure in a plan's code to that plan's manager's board (a lane that keeps one board for all its plans names it in its brief). The Lead answers on the qualification board.
 
-## The bar
+### The bar
 
 Each release records its bar in its qualification plan's `checks.md` ([Release 16's](../../../plans/115-release-16-qualification/checks.md) is the model).
 
@@ -53,7 +47,7 @@ Each release records its bar in its qualification plan's `checks.md` ([Release 1
 
 **Rolled back** means the product's own rollback, not a reinstall, restores the previous release's exact App, Agent and Runtime versions. Its Runtime starts and opens a project saved under the new release, timeline identical wherever it can represent it; one edit saves; updating again works.
 
-## The coverage map is the backlog
+### The coverage map is the backlog
 
 Each row of the `checks.md` checklist has **Covered by** (plan, task, evidence), **Gap**, a **State** and a kind:
 - **re-run:** the plan's own tool, wrapped, on the candidate, so numbers stay comparable (same method);
@@ -64,7 +58,7 @@ Each row of the `checks.md` checklist has **Covered by** (plan, task, evidence),
 
 Order rows by user harm, then freeze risk. Name the row before writing any script; a re-run row needs no new code. A new row's building is a unit in the plan's `tasks.md`: a no-network packet, or it stays with the Qualifier (installed runs, hosted CI, harm).
 
-## Phases
+### Phases
 
 Each part starts when what it depends on stops moving:
 
@@ -75,7 +69,7 @@ Each part starts when what it depends on stops moving:
 - **Phase 1**, on the frozen candidate: everything, timing-sensitive journeys twice, then the one-page verdict. Run the [install and update harness](#install-and-update-harness) twice.
 
 
-## Install and update harness
+### Install and update harness
 
 The Agent [installed update journey](https://github.com/banodoco/astrid-agent/blob/release/16/main/docs/qualification/update-rollback-leg.md) starts with a fresh install of the served release, saves a project, and uses Update now to reach the candidate. While the candidate is live it saves the project, then forces a worker-scoped health failure. The update worker's own records must show that its candidate health check failed and the product's rollback ran. The restored App, Agent and Runtime identities must match the served installation; the restored App must reopen the candidate-saved project with its comparable projection intact. An old-Runtime edit and a distinct successful re-update complete the journey. Each stage is gated by receipts; missing evidence, cleanup or the final lifecycle gate fails closed. This Linux installed journey does not prove other platforms or a different tuple, and offline tests or partial stages do not prove a hosted pass.
 
@@ -104,12 +98,16 @@ Triage the first failed gate as harness, product, or venue. The workflow prepare
 
 The [PR's hosted evidence](https://github.com/banodoco/astrid-agent/pull/708) uses an interim tuple, not the frozen candidate, and exercises only served release 15, the required floor; older served releases remain untested. The Lead accepted the replacement of `last-run.json` with linked worker, transaction, traceback, refusal and printed-outcome evidence as a claim left. The legacy `post_update_identity` field in `report.json` remains `not-run`; receipt validation covers identity.
 
-## Autonomy
+### Autonomy
 
 The Qualifier orders its own backlog, cuts its own issue cards, and takes free CI slots, landing gates first. It escalates only landing into the release branch, a failure it judges harmful, freeze risk, and disagreement with a plan's numbers (post both numbers). It never fixes plan code; findings go to the owning plan's manager's board.
 
-## Lessons from Release 15
+### Lessons from Release 15
 
 - Check which version is actually installed before trusting a measurement: the App's pins can install another plan's Runtime.
 - Rebuild fixtures from a recipe in a repository; never hold one only in a session's container.
 - Forward the previous release's harness fixes, or its journey workflows cannot pass.
+
+## Completion
+
+Every row of the plan's `checks.md` is closed by evidence and the Lead holds the verdict.

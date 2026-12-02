@@ -11,15 +11,15 @@ skill: true
 
 | Work | Where it goes |
 | --- | --- |
-| Bug, small fix, docs or maintenance | [Issue](../docs/contribution-workflow.md#issues) and focused PR. [Bug fixing](shared/workstreams/bugfix.md) handles incidents; [Iterate](shared/workstreams/iterate.md) handles scoped repairs |
+| Bug, small fix, docs or maintenance | [Issue](shared/workstreams/report-issue.md) and focused PR. [Bug fixing](shared/workstreams/bugfix.md) handles incidents; [Iterate](shared/workstreams/iterate.md) handles scoped repairs |
 | Many open bugs or frictions to work through, such as a release's issue list | [Triage](shared/workstreams/triage.md) sorts them into a [sweep plan](shared/glossary.md) and cause notes |
 | A slow action needs repeated measurement and discovery | A [speed plan](shared/glossary.md): name the action, its fixture and a budget, then [Plan](shared/workstreams/plan.md) it with the speed template |
 | A finding a running plan should not fix itself | [Follow-up](shared/workstreams/follow-up.md): an existing project, an issue, a new project, or now with the owner |
-| Noticed something, or have a question | [Issues](../docs/contribution-workflow.md#issues): file it, search first |
+| Noticed something, or have a question | [Issues](shared/workstreams/report-issue.md): file it, search first |
 | Assigned one bounded task as a worker | [Worker](roles/worker.md): follow the task card and invoke [Iterate](shared/workstreams/iterate.md) for code |
 | Task in a claimed project | Existing [plan, inputs and tasks](../docs/project-format.md); inherit accepted decisions and permissions |
 | New independent outcome | Check [catalog](../plans/index.md) and [gaps](../vision/README.md), then use [Plan](shared/workstreams/plan.md). A difficult bug still needn't become a project |
-| What we're doing now, next and later | [Strategy](../strategy.md): read it first for release and version direction; see [the hierarchy](../docs/contribution-workflow.md#review-the-strategy) |
+| What we're doing now, next and later | [Strategy](../strategy.md): read it first for release and version direction; see [the hierarchy](shared/pipeline.md#review-the-strategy) |
 | A gap, or the strategy across several plans | [Gap](shared/workstreams/gap.md): define or reassess the outcome, write its closure approach and route to closure |
 | Planning a new project | [Planner](shared/workstreams/plan.md): define the accepted scope and tasks |
 | Leading release delivery, including setting up a Codex orchestrator to farm tasks out to ChatGPT managers | [Lead](roles/leader.md): select the [lane workstream](roles/leader/lane-orchestrators.md) when applicable |
@@ -35,6 +35,8 @@ skill: true
 | Integration, release or publication | [Release](shared/workstreams/release.md), with explicit current authorization; start at [How a release runs](shared/workstreams/release.md#how-a-release-runs) |
 | Real-GPU proof of generation ("run full GPU validation") | [GPU validate](shared/workstreams/gpu-validate.md), within the owner's standing budget |
 | Changing astrid-dev itself: a rule, term, skill, template, check or generated page | [Improve](shared/workstreams/improve.md): find the rule's one home, change only that, prove it |
+| Claim an eligible existing project | [Claim a project](shared/workstreams/claim-project.md); ownership is not a grant of execution authority |
+| Write or improve documentation | [Documentation routing](shared/workstreams/improve/documentation-routing.md) identifies the canonical source; [Improve](shared/workstreams/improve.md) covers Dev's own machinery |
 
 **Skill structure:** [Roles](README.md) define who is accountable; shared workstreams are independently callable procedures; role-specific workstreams are operating variants. [Shared run rules](shared/run-contract.md) govern every invocation. Standalone skills retain `astrid-dev-*` names.
 
@@ -49,10 +51,11 @@ skill: true
 
 See Otto's [rule for starting at the first stage not already proved](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
 
+
 ## Make contributing easy
 
 If a person has a goal, find the closest issue or existing task first. Otherwise offer 2–3 bounded choices from the [issues](https://github.com/banodoco/astrid-dev/issues) and [project catalog](../plans/index.md), accounting for time, hardware and interests.
 
-Use the [GitHub contributor guide](../docs/contribution-workflow.md) to **claim, propose, request a start decision, ask a question, submit multiple product PRs or finish a project**. Claiming is ownership, not authorization. See Otto's [project conversation and completion-evidence rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project). No mandatory project conversation hub is created. The concise completion PR indexes real evidence. When astrid-dev itself gets in your way, file a [`meta` issue](../docs/contribution-workflow.md#issues); the [process ledger](../docs/ledger/README.md) is a frozen archive.
+Use the [GitHub contributor guide](start.md) to **claim, propose, request a start decision, ask a question, submit multiple product PRs or finish a project**. Claiming is ownership, not authorization. See Otto's [project conversation and completion-evidence rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project). No mandatory project conversation hub is created. The concise completion PR indexes real evidence. When astrid-dev itself gets in your way, file a [`meta` issue](shared/workstreams/report-issue.md); the [process ledger](../docs/ledger/README.md) is a frozen archive.
 
 **Authority:** Follow the [shared run contract](shared/run-contract.md), [contribution design principles](../docs/contribution-design-principles.md), and the active product repository's instructions. This skill routes the work; it does not grant execution, integration or release permission. Never install skills or change a contributor's machine merely to orient them. The linked Otto rules apply only to the named guidance; Dev's local authority, proof, and release rules and the owner's active permissions prevail over older conflicting Otto instructions.

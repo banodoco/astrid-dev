@@ -26,4 +26,4 @@ Strategy: Reviewed — describe any source changes to affected release briefs, a
 
 Independent review of the real integrated result, claims and evidence. This PR is the **evidence-pack summary**, not an extra evidence database. A label/CI success does not approve the work or grant publishing authority.
 
-[Completion review](https://github.com/banodoco/astrid-dev/blob/main/docs/contribution-workflow.md#submit-a-completed-project)
+[Completion review](https://github.com/banodoco/astrid-dev/blob/main/agent/roles/manager/whole-project/completion-submission.md#submit-a-completed-project)

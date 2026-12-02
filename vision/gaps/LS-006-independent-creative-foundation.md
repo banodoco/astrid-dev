@@ -40,4 +40,4 @@ Critical path: reviewed Plan 106 investigation → contract and reference proof 
 
 ## Sources and reassessment
 
-Source links above; [architecture and evidence](../../plans/100-language-independent-foundation/architecture.md), [strategy](../../strategy.md), [gap definition](../../docs/contribution-workflow.md#define-or-reassess-a-vision-gap). Reassess against exact integrated revisions and the six journeys, with both positive and negative cases. An inability to recover work independently, differing authoritative edits, or a second writer overturns closure. Do not close on language adoption, a plan status or compilation alone.
+Source links above; [architecture and evidence](../../plans/100-language-independent-foundation/architecture.md), [strategy](../../strategy.md), [gap definition](../../agent/shared/workstreams/gap/boundary-rubric.md#define-or-reassess-a-vision-gap). Reassess against exact integrated revisions and the six journeys, with both positive and negative cases. An inability to recover work independently, differing authoritative edits, or a second writer overturns closure. Do not close on language adoption, a plan status or compilation alone.

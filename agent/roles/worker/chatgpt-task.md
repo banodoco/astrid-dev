@@ -18,12 +18,6 @@ The start message, the task's card in `tasks.md`, the lane brief and its Standin
 
 ## Procedure
 
-Receive and check the task, write its code and tests on the task branch, prove the card, and hand back READY-PROOF; then stop.
-
-## Completion
-
-The task has a pushed head, its focused proof with a run id, its adjacent edits and `claims left:` listed in READY-PROOF, and nothing merged by the chat.
-
 Follow [Worker](../worker.md) for role authority and handoff, and [the engineering-quality principles](../manager.md#the-answer) for scoped engineering and proof. Your plan's manager runs the plan's reviews ([review workstream](../manager/review.md)), so commission none. **You do this task's engineering yourself.** You do not own the plan, and you take no second task.
 
 **Who decides what** (one table, for every level: decide what is yours and record it; send up only what is above you):
@@ -42,7 +36,7 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 *From [Who answers for a run](../../shared/run-contract.md#who-answers-for-a-run); edit it there.*
 <!-- block:who-decides:end -->
 
-## Receive → implement → submit
+### Receive → implement → submit
 
 0. **Check your mode** against your task's route ([ChatGPT session modes](../../shared/run-contract.md#chatgpt-session-modes)). If it differs, say so in your first STATUS.
 1. **Receive.**
@@ -61,3 +55,7 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 4. **If blocked**, post `BLOCKED` with the failure, what you tried and the action needed, and carry on with independent work.
 
 **Do not merge, update `tasks.md` or claim the plan is finished:** those belong to your manager. A row the plan lacks goes in STATUS as a proposal.
+
+## Completion
+
+The task has a pushed head, its focused proof with a run id, its adjacent edits and `claims left:` listed in READY-PROOF, and nothing merged by the chat.

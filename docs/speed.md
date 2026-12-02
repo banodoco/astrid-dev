@@ -1,13 +1,6 @@
-# Speed: what we know, how we measure, what is next
+# Speed: what we know and what is next
 
-A living summary of Astrid's speed work, so findings outlive the sessions that made them. Each section links to the evidence it rests on; the evidence is the record, this page is the map. Update it when a measurement changes the picture. [Plan 85](../plans/85-one-place-to-measure/plan.md) will give measurement one shared home; until then, this page is it.
-
-## How we measure
-
-- **Profile the real installed path before building a speed fix.** A stand-in measurement (bytes hashed in a development setup, a unit benchmark) can point at the wrong cost: Plan 81's first Part 2 cut hashing by two thirds in development and saved nothing installed, because the installed command took a path the memo switched itself off on.
-- **Account for the whole time.** A stage table (`astrid generate --timings`) or a sampling profiler (`py-spy`, 100 Hz, idle frames included) on the installed build; report seconds by function group covering at least 95% of the wall time, and say what is unattributed.
-- **Compare arms on the same machine, same instrumentation, alternating samples,** five after a warm-up, medians. Absolute times differ between machines; the saving is what counts.
-- **Prove speed and behaviour before hosted CI.** A full Agent CI run takes about three hours; it is the final check on something already shown to work.
+A living summary of Astrid's speed work, so findings outlive the sessions that made them. Each section links to the evidence it rests on; the evidence is the record, this page is the map. Update it when a measurement changes the picture.
 
 ## Generate (`astrid generate`, installed, to "task queued", stand-in ComfyUI)
 

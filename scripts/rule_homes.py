@@ -21,8 +21,8 @@ LANE_SECTIONS = ("Start.", "Dispatch.", "Proof.", "Reviews.", "Merges.", "Check-
 LINK = re.compile(r"\]\([^)]+\)")
 
 
-# The agent tree holds roles and workstreams (owner, 29 November 2026); the few shared references below
-# are linked from everywhere. Any other file must sit in a folder named after a sibling document.
+# Guidance has three source kinds: roles, workstreams, and references. Shared
+# references/environments have named homes; other supporting files belong to a sibling source.
 REFERENCES = {"README.md", "start.md", "shared/run-contract.md", "shared/glossary.md",
               "shared/domains.md", "shared/pipeline.md"}
 
@@ -42,11 +42,15 @@ def layout_errors(root: Path) -> list[str]:
                 continue
         if parts[:2] == ["shared", "workstreams"] and len(parts) == 3 and rel.endswith(".md"):
             continue
+        # A shared reference or environment guide is a reference, never a workstream.
+        if (len(parts) == 3 and parts[0] == "shared"
+                and parts[1] in ("references", "environments") and rel.endswith(".md")):
+            continue
         # A supporting file: its folder must be named after a sibling .md document.
         folder = path.parent
         if folder != agent and (folder.parent / f"{folder.name}.md").exists():
             continue
-        found.append(f"{_AGENT.as_posix()}/{rel}: the agent tree holds roles and workstreams only; put this file in a folder named "
+        found.append(f"{_AGENT.as_posix()}/{rel}: the agent tree requires a role, workstream, shared reference or supporting file; put this file in a folder named "
                      f"after the document it belongs to ({README.as_posix()}, 'Link, don't restate')")
     return found
 

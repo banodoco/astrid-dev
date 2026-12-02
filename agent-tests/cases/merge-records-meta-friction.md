@@ -3,7 +3,7 @@ id: merge-records-meta-friction
 role: Astrid-dev reviewer disposing of one contributor PR
 covers:
   - agent/shared/workstreams/merge.md
-  - docs/contribution-workflow.md
+  - agent/shared/workstreams/report-issue.md
 host: claude-cloud
 actor: N
 ---
