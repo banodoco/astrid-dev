@@ -20,6 +20,8 @@
 
 - 2026-11-16: the owner said the OpenShell work is wanted. [Agent PR #109](https://github.com/banodoco/astrid-agent/pull/109) (head `20530b07d7f225f85b2be5bb51c83325db810aed`) was closed and stays this plan's recorded starting point. Its general fixes that are not specific to the sandbox are tracked as their own issue, [#746](https://github.com/banodoco/astrid-dev/issues/746), so they do not wait for this plan.
 
+- 2026-12-02: attack routes from the box recorded, not scheduled (owner: "please just record this, but you don't have to actually act on it, just record it", [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). The main route is pack rendering-element code that the editor runs inside the astrid.haus page; others are the host-ComfyUI opt-in, the outside updater, writable folder shares and keys usable on allowed hosts. See [attack routes](evidence/2026-12-02-attack-routes.md). Taking any of it up is a scope change for the owner.
+
 ## At implementation start
 
 Current repositories, base branches and SHAs, retained changes, verified predecessor inputs, fresh candidate branches, and intended `pre-main` destinations: **TBD**. Record actual identities before work; historical evidence does not establish them. Define task dependencies and selectors from inspected source. Follow the existing branch, execution, and publication limits in the [shared run contract](../../agent/shared/run-contract.md).
