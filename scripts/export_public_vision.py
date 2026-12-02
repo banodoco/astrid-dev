@@ -96,7 +96,6 @@ INTRO_FILE = Path(f"{VISION}/intro.md")  # hand-written Ambition and "Build Astr
 
 
 def build_roadmap(root: Path, revision: str) -> list[dict] | None:
-    repo_url = repository_url(root)
     """Project authored strategy aims and canonical release membership, never copy the generated links."""
     from records import release_brief, strategy_milestones
     from views import release_membership
@@ -112,11 +111,15 @@ def build_roadmap(root: Path, revision: str) -> list[dict] | None:
     expected = tuple([*(f"0.{n}" for n in range(1, 10)), "1.0"])
     if versions != expected:
         raise ValueError("strategy.md: expected the ordered 0.1–1.0 milestones")
-    briefs = [
-        release_brief(read(root, file.relative_to(root)))
-        for file in sorted((root / "releases").glob("[0-9]*.md"))
-        if file.stem.isdigit()
-    ]
+    repo_url = repository_url(root)
+    briefs = []
+    for file in sorted((root / RELEASES).glob("[0-9]*.md")):
+        if not file.stem.isdigit():
+            continue
+        try:
+            briefs.append(release_brief(read(root, file.relative_to(root))))
+        except ValueError:
+            continue  # The release checks report a malformed brief; the roadmap omits it.
     grouped = release_membership(briefs)
     targets = load_projects(root, briefs=briefs)
     result = []
@@ -135,7 +138,7 @@ def build_roadmap(root: Path, revision: str) -> list[dict] | None:
         releases = []
         for brief in grouped.get(version, []):
             number = int(brief["number"])
-            release_path = Path(f"releases/{number}.md")
+            release_path = Path(RELEASES) / f"{number}.md"
             releases.append({
                 "number": number,
                 "title": brief["title"],
