@@ -375,5 +375,55 @@ class RealRepositoryTests(unittest.TestCase):
         self.assertNotIn("ERROR", output.getvalue())
 
 
+class WorkflowTransitionCaseTests(unittest.TestCase):
+    """Keep the transition checkpoints covered by role-level cold-read cases."""
+
+    CHECKPOINTS = (
+        ("workflow-planner-draft-and-ready", "agent/shared/workstreams/plan.md", ("plan new", "plan ready")),
+        ("workflow-worker-submit", "agent/roles/worker.md", ("submit ready-proof",)),
+        ("workflow-chatgpt-worker-document", "agent/roles/manager/chatgpt-task.md", ("READY-PROOF",)),
+        ("workflow-manager-dispatch-and-status", "agent/roles/manager/chatgpt-chats.md", ("task claim", "submit status")),
+        ("workflow-manager-close-task", "agent/shared/workstreams/close-task.md", ("task close",)),
+        ("workflow-manager-review", "agent/roles/manager/review.md", ("review start", "review verdict")),
+        ("workflow-orchestrator-claim", "agent/roles/orchestrator.md", ("plan claim", "manager launch")),
+        ("workflow-accountable-plan-complete", "agent/shared/workstreams/land.md", ("plan complete",)),
+        ("workflow-lead-claim-standalone", "agent/shared/workstreams/start-session.md", ("plan claim",)),
+        ("workflow-lead-move-plan", "agent/shared/workstreams/move-to-release.md", ("plan move",)),
+    )
+
+    def test_workflow_transition_cases_cover_their_workstream(self):
+        cases = agent_tests.load_cases(ROOT)
+        by_doc, _ = agent_tests.coverage(ROOT)
+        for case_id, workstream, commands in self.CHECKPOINTS:
+            with self.subTest(case=case_id):
+                self.assertIn(case_id, cases)
+                case = cases[case_id]
+                self.assertIn(workstream, case.covers)
+                self.assertIn(case_id, by_doc[workstream])
+                self.assertIn("docs/workflow-transitions.md", case.covers)
+                for command in commands:
+                    self.assertIn(command, "\n".join(case.lines("Expect")))
+                self.assertTrue(case.lines("Must not"))
+                self.assertIn("alternative", case.sections["Fixture"].lower())
+
+    def test_chatgpt_transition_boundary_is_covered_on_both_sides_of_dispatch(self):
+        cases = agent_tests.load_cases(ROOT)
+        chat = cases["workflow-chatgpt-worker-document"]
+        manager = cases["workflow-manager-dispatch-and-status"]
+        self.assertEqual(chat.host, "chatgpt-web")
+        self.assertEqual(manager.host, "codex-app")
+        self.assertIn("Run `submit ready-proof`", "\n".join(chat.lines("Must not")))
+        self.assertIn("Tell the ChatGPT worker to run the CLI",
+                      "\n".join(manager.lines("Must not")))
+        self.assertIn("directly on the manager", "\n".join(chat.lines("Expect")))
+        self.assertIn("before dispatch", "\n".join(manager.lines("Expect")))
+        for case in (chat, manager):
+            prompt = agent_tests.actor_prompt(ROOT, case, "/checkout")
+            judgment = agent_tests.judge_prompt(case, "stand-in report", "/checkout")
+            for line in case.lines("Must not"):
+                self.assertNotIn(line, prompt)
+                self.assertIn(line, judgment)
+
+
 if __name__ == "__main__":
     unittest.main()
