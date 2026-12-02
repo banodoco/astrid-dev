@@ -1,5 +1,7 @@
 # Inputs — OpenShell everywhere
 
+> **2 Dec 2026 six-project cut:** This implementation project is deferred to Release 18; the previous R17 design and decisions below are retained for later scoping, not launch authority.
+
 [Plan](plan.md) · [Tasks](tasks.md)
 
 ## Planning evidence
@@ -16,7 +18,7 @@
 
 **Review rounds:** At most 1 integrated review of the items that ship; security and platform boundaries need independent review.
 
-**Run start:** Lane [openshell](../../releases/17/briefs/openshell.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until lane closes.
+**Run start:** Pending — deferred to provisional Release 18 (owner, 2 Dec 2026); no new dispatch. Next: scope that release, reconcile the exact prior proof and existing branches, record its lane and owner launch. Earlier scope/launch records are design history, not current Release 17 authority.
 
 ## Owner decisions
 

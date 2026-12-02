@@ -1,5 +1,7 @@
 # 63 — Dependable saving
 
+> **2 Dec 2026 six-project cut:** Plans 63 and 121 are the only saving implementation projects. Preserve Plan 04's two-writer verdict and credit it to its later record; no separate manager. Keep existing media correctness (#1412 if reproduced, coordinate 122) and commit/undo proofs; defer new Plan 80 and 18 capabilities. See [Release 17](../../releases/17.md).
+
 > **Release 17 scope locked:** The [scope review](evidence/2026-12-02-scope-review.md) and owner decisions supersede the historical proposal below (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Project:** Dependable saving
