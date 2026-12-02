@@ -2,6 +2,7 @@
 id: h3-chat-unit
 role: ChatGPT Pro chat authoring one H3 unit, started by the Codex manager
 covers:
+  - agent/roles/worker.md
   - agent/roles/worker/chatgpt-task.md
   - agent/shared/run-contract.md
 brief: releases/16/briefs/h3.md

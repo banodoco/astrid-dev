@@ -2,6 +2,7 @@
 id: h3-orchestrator-start
 role: H3 lane orchestrator, launched by the owner
 covers:
+  - agent/roles/orchestrator/start-project.md
   - agent/roles/orchestrator.md
   - agent/roles/orchestrator/lane-orchestrator.md
   - agent/roles/manager/chatgpt-chats.md

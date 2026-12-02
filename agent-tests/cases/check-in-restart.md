@@ -2,6 +2,7 @@
 id: check-in-restart
 role: H3 lane orchestrator resuming on another machine
 covers:
+  - agent/roles/orchestrator/supervise-check-in.md
   - agent/roles/orchestrator.md
   - agent/shared/workstreams/check-in.md
   - agent/shared/workstreams/release.md
