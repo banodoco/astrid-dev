@@ -19,12 +19,6 @@ The exact source and baseline revisions, original test inventories, runner and d
 
 ## Procedure
 
-Measure original jobs and identities, compare real failures, repair causes within scope and retain all regressions and gate evidence.
-
-## Completion
-
-Native outcomes and raw exits reconcile with the stated claim, including blockers and any remaining red.
-
 Terms follow the [glossary](../glossary.md). This skill owns how to **read, complete and act on** CI results. These rules have their own homes, and this skill links to them:
 - the [regression rule and when a run bears load](../run-contract.md#when-a-test-run-is-load-bearing);
 - [never weakening a check](../run-contract.md#checks-and-failure-repair), and where local runs stop;
@@ -35,14 +29,14 @@ Terms follow the [glossary](../glossary.md). This skill owns how to **read, comp
 
 Each single fix is one [Iterate](iterate.md) card.
 
-## Page one
+### Page one
 
 - **Measure before you judge.** A comparison is only as good as its least complete side.
 - **No result is not a pass.** A required job that was cancelled, timed out, skipped when it should have run, or stopped in setup has **NO-RESULT**, as does a test job that ran zero tests. Never count it as green, and never count its tests as missing. A log that omits passes (pytest `-ra`) shows its failures, but can never support a complete comparison or a claim of zero regressions.
 - **Diagnose freely; qualify once.** A NON-PROOF run tells you what is there, and never counts for a gate. Only an ordinary run of the exact candidate, with complete reporting, qualifies ([Iterate](iterate.md#iterate-freely-qualify-once)).
 - **Full suites run on hosted CI** ([where local runs stop](../run-contract.md#checks-and-failure-repair)).
 
-## 1. Name the question
+### 1. Name the question
 
 | Question | Mode | Ends in |
 | --- | --- | --- |
@@ -51,7 +45,7 @@ Each single fix is one [Iterate](iterate.md) card.
 
 Both start at step 2. If step 2 can't complete, the first card in either mode is to fix the reporting.
 
-## 2. Measure
+### 2. Measure
 
 For each side, and each workflow in scope:
 1. **Inventory the jobs** of the exact run, and sort each one into a kind:
@@ -79,7 +73,7 @@ For each side, and each workflow in scope:
 
 **What the sorter reads.** [`env/baseline-diff.py`](../../../env/README.md) reads pytest `-rA` summary lines only. App test runners (Vitest, Playwright) report per test, but nothing compares them yet. Until an adapter exists, App per-test qualification is unresolved: say so on the gate, and never stand in a by-name comparison for it.
 
-## 3A. No new failures
+### 3A. No new failures
 
 1. Sort with `baseline-diff.py`, never by hand. Give it each same-commit baseline run under its own label.
 2. **Flips:** compare those baseline runs with each other. A test that flips between runs of one commit gets its own row, with both runs, and is never retried until green. **A flip excuses nothing:** a candidate failure that passed on any baseline run is still a regression, and still blocks.
@@ -93,7 +87,7 @@ For each side, and each workflow in scope:
 6. **A packet or task** is judged on what its own change does. A failure that also fails or flips on its base is not caused by it: it gets its own row and does not block that merge. It is not excused, and its row still blocks the release candidate under step 2. To tell a suspected flip, run that one test in isolation three times on the base and three on the head. If it fails on any head run and on no base run, it is the change's. Never rerun until green.
 7. **To get a release branch green,** run this mode on the head of `release/<NN>/main` ([the stage](release.md#get-the-release-branch-green)); a regression goes to the plan that brought it, and old red is mode B.
 
-## 3B. Retire old red
+### 3B. Retire old red
 
 1. **Fix in layers, top first,** because each layer hides the one below:
    1. reporting: complete runs, `-rA`, real aggregates;
@@ -122,7 +116,7 @@ For each side, and each workflow in scope:
 8. **A real bug** gets its own fix card. A test that can't be fixed in its card follows its project's quarantine rule ([Plan 39's](../../../plans/39-green-mains/plan.md#quarantine-rule) for the Runtime and the App), and only once that rule's guard exists in the repository. The Agent's guard fails every xfail (`tests/lanes.py`), so an Agent defect stays visibly red on the ceiling, with an issue and the owner's acceptance ([Plan 91's D6](../../../plans/91-agent-main-green/inputs.md#owner-decisions)).
 9. **Fix where the change will ship:** a fix branch under the release in progress, or a fix release for the published one ([which](release.md#how-a-release-runs), step 5).
 
-## Using GitHub Actions
+### Using GitHub Actions
 
 - **REST through the session proxy, no token.**
   - List runs: `GET /repos/<o>/<r>/actions/runs?branch=<b>` or `?head_sha=<sha>`.
@@ -146,7 +140,7 @@ For each side, and each workflow in scope:
 - **Paid workflows.** VibeComfy's `nightly-runpod.yml` and `e2e_matrix.yml` can rent RunPod pods. Never dispatch them without paid authorization.
 - **Run less to learn more.** Diagnose on one shard or one file, not the whole matrix. Re-run a cancelled shard only after you have changed or diagnosed its cause ([two-same-signature rule](../run-contract.md#checks-and-failure-repair)).
 
-## Keep it moving
+### Keep it moving
 
 The loop runs at CI's pace, about two hours a cycle at Agent scale, so:
 - **Never wait on a run.** While it runs, cluster the last results and brief the next batch.
@@ -154,3 +148,7 @@ The loop runs at CI's pace, about two hours a cycle at Agent scale, so:
 - **Turn repeated judgment into a tool** in `env/`. A recipe you have run twice by hand is the next tool card.
 - **Spend review where it bears load:** a disputed bucket, a change to an assertion, the decision to spec a project, and the qualifying run.
 - **Record every friction** in a [`meta` issue](report-issue.md#issues), so the next run starts from a better skill.
+
+## Completion
+
+Native outcomes and raw exits reconcile with the stated claim, including blockers and any remaining red.

@@ -20,13 +20,9 @@ The task's card in `tasks.md`, the worker's READY-PROOF, the reviewer's verdict 
 
 Run the six steps below in order. A step that fails stops the close: the task goes back to its author or to a review round, and nothing is merged.
 
-## Completion
-
-The MERGED post ends with the `closed:` line, the plan branch holds the merge, the task branch and the worker's folders are gone, and the next unit is dispatched or its wait is named.
-
 This page is the one home for closing a task. The [pipeline](../pipeline.md#branches-and-pull-requests) says how branches merge; [who proves what](../pipeline.md#who-proves-what) says which proof each level runs; the [review workstream](../../roles/manager/review.md) says when an ACCEPT is needed. This page puts them in order.
 
-## Steps
+### Steps
 
 1. **Check it is done.**
    - Read the diff against the card's outcome.
@@ -47,7 +43,7 @@ This page is the one home for closing a task. The [pipeline](../pipeline.md#bran
    - Check the disk before the next dispatch. If less than a fifth of the session's allowance is free, clean further first; a full disk loses evidence and stalls every unit.
 6. **Hand on.** Find the rows whose Depends this merge completes, dispatch the next one, and name any that still wait, with what they wait on, in the next STATUS.
 
-## The closed line
+### The closed line
 
 The MERGED post's last line shows the steps ran:
 
@@ -57,7 +53,11 @@ closed: proof <run id>, review <post id or "not needed: route N">, tree matches,
 
 A MERGED post without it is a task that was not closed. The Lead's health check counts them.
 
-## Limits
+### Limits
 
 - It closes one task. A plan closes by its review rows and its plan PR ([pipeline](../pipeline.md#branches-and-pull-requests)).
 - It deletes only what this task made, never a shared clone, another task's worktree, or a branch someone else may still push.
+
+## Completion
+
+The MERGED post ends with the `closed:` line, the plan branch holds the merge, the task branch and the worker's folders are gone, and the next unit is dispatched or its wait is named.
