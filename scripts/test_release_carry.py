@@ -31,6 +31,16 @@ def cell(text):
 
 
 class GrammarTest(unittest.TestCase):
+    def test_equivalent_project_component_preserves_release_plan_folders(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from release_carry import plan_folders
+text = ("## Included plans\n\n- [Plan 40](../plans/40-alpha/plan.md)\n"
+        "- [Plan 114](../plans/114-beta/plan.md)\n"
+        "- [Invalid](../plans/4-invalid/plan.md)\n")
+assert plan_folders(text) == ["114-beta", "40-alpha"]
+""")
+
     def test_accepts_who_date_continue_and_checkbox(self):
         for text in (MOVE, "[ ] Release 17 (Lead, 30 November 2026) — x", "[x] Release 17 (release lead, 1 Dec 2026) —  ",
                      "Release 17 (owner, 30 Nov 2026; continue task/68/68-U1 c5091cbf) — left: tests"):

@@ -1,12 +1,31 @@
 version = 1
 
 [otto]
-commit = "0f908d140aeee491bf5f5985725ec4fda03891b2"
-tag = "v0.1.0"
+commit = "3518cfada9c412b762cca59939adad81da3b2213"
+tag = "v0.2.0"
 
 [workspace]
 name = "astrid-dev"
 skill_namespace = "astrid-dev-"
+
+# Otto supplies bug, idea and question; these are Dev's additional intake forms.
+[issues.types]
+observation = "Evidence from a run or actual use, before choosing a change."
+usertest = "A report from a user test or journey."
+meta = "Friction or improvement in the development process."
+
+# Otto supplies STATUS, REQUEST, DECISION, DONE and BLOCKED.
+[boards.types]
+ACK = "Acknowledge receipt of a request (legacy mailbox; current run rules use STATUS)."
+READY-PROOF = "Present an exact task candidate with proof and remaining claims."
+RESUME = "Direct an authorized session to continue a bounded task."
+MERGED = "Record a merged unit and its closure evidence."
+ACCEPT = "Record an independent review acceptance."
+HOLD = "Record an independent review hold and its findings."
+REVIEW = "Report or hand off a review."
+PROOF = "Record an exact proof run and its result."
+ADHERENCE = "Report adherence to the run contract."
+UNBLOCK = "Record how an impediment was removed."
 
 [paths]
 agent = "agent"
@@ -120,6 +139,40 @@ records = "load_dev_records"
 
 [checks]
 register = "register_dev_checks"
+
+# Dev's authored Markdown sources are checked; frozen history and generated
+# skill output are not live documentation. Otto excludes the declared skill
+# output itself. Required file paths and anchor targets move with the workspace
+# when its source roots are relocated.
+[check_policies.markdown-links]
+trigger = "always"
+description = "Validate markdown links"
+files = ["**/*.md"]
+exclude = ["docs/ledger/**", "docs/handoffs/**"]
+required_files = ["README.md", "plans/index.md", "vision/README.md", "vision/templates/subject.md", "CONTRIBUTING.md", "templates/project/plan.md", "docs/project-format.md", "docs/contribution-design-principles.md", "docs/contribution-workflow.md", "docs/contribution-automation-setup.md", "templates/product-pr/review.md"]
+located = false
+
+[check_policies.link-anchors]
+trigger = "always"
+description = "Validate links to headings in agent documents, templates and top-level docs"
+files = ["**/*.md"]
+exclude = ["docs/ledger/**", "docs/handoffs/**"]
+located = false
+
+# Dev's existing PR checks validate touched generated targets and pack shape
+# at the PR boundary, not the freshness of an untouched generated view.
+[check_policies.generated-views]
+trigger = "pr"
+description = "Validate generated views that a pull request changes"
+changed_only = true
+
+[check_policies.pack-shape]
+trigger = "pr"
+
+# A source-only checkout is valid before its first skills build; an existing
+# output is still checked for currency and ownership.
+[check_policies.skill-packages-current]
+allow_missing_output = true
 
 [views]
 register = "register_dev_views"

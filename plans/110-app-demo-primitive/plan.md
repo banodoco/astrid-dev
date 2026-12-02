@@ -4,7 +4,7 @@
 
 **Goal:** A creator or agent writes one data spec, runs one Astrid Video command, and gets a verified video of the real Astrid App that moves the way the App moves, performing scripted chat, actions and timeline edits, ready to cut into any Astrid Video edit.
 
-**Status:** active
+**Status:** done
 
 **Owner:** The Plan 110 Codex manager, hosted in and answered for by session `session_011EzfVz36HWvaAAYCWA8ow8` (the planning session), started 29 November 2026
 

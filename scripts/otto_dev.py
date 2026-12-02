@@ -27,12 +27,14 @@ from gap_relationships import gap_metadata
 from project_contract import (
     GAP_LINK, PLAN_FOLDER, VISION_GAPS, VISION_ROLE, plan_gap_links, project_number,
 )
-from records import ISSUE_ROW, RELEASE_PLAN_LINE, release_brief
+from records import (GAP_ID, GAPS, PROJECTS, RELEASES, VISION, RELEASE_ID,
+                     RELEASE_PLAN_LINE, RELEASE_TITLE, issue_row_pattern, release_brief)
+from workspace import CheckedPattern, get_workspace
 from relationships import RecordRef, Relationship, RelationshipError, _SCHEMA
 from vision_subject import CHARACTERISTIC, SECTION, parse_subject
 
 
-GAP_FILE = re.compile(r"^([A-Z]{1,3}-\d{3})-[a-z0-9-]+\.md$")
+GAP_FILE = CheckedPattern(r"^([^/\s-]+-\d+)-[a-z0-9-]+\.md$", {1: GAP_ID})
 
 
 def _line(text: str, offset: int) -> int:
@@ -85,16 +87,16 @@ def _collect_delivery(root: Path) -> tuple[
         raise RelationshipError(f"delivery root is not an existing directory: {root}")
     # A real (possibly partial) authored tree needs at least one canonical
     # source area; an unrelated existing directory is not a valid empty graph.
-    if not any((root / name).is_dir() for name in ("vision", "plans", "releases")):
+    if not any((root / name).is_dir() for name in (VISION, PROJECTS, RELEASES, GAPS)):
         raise RelationshipError(
-            f"delivery root contains no canonical vision/, plans/, or releases/ "
+            f"delivery root contains no canonical {VISION}/, {PROJECTS}/, or {RELEASES}/ "
             f"directories: {root}")
     canonical_root = root.resolve()
 
     # An empty symlinked source area may contain no files for the per-file
     # containment check to examine; refuse escaped and dangling directories.
-    for source_name in ("vision", "vision/pillars", "vision/principles",
-                        "vision/gaps", "plans", "releases"):
+    for source_name in (VISION, f"{VISION}/pillars", f"{VISION}/principles",
+                        GAPS, PROJECTS, RELEASES):
         source_area = root / source_name
         if source_area.is_symlink():
             if not source_area.is_dir():
@@ -120,7 +122,7 @@ def _collect_delivery(root: Path) -> tuple[
 
     # The existing subject reader owns goal parsing, including stable slug IDs.
     for directory, kind in (("pillars", "pillar"), ("principles", "principle")):
-        for path in sorted((root / "vision" / directory).glob("*.md")):
+        for path in sorted((root / VISION / directory).glob("*.md")):
             require_authored_source(path)
             text = path.read_text(encoding="utf-8")
             subject = parse_subject(text, path.as_posix())
@@ -132,7 +134,7 @@ def _collect_delivery(root: Path) -> tuple[
 
     # The existing gap parser validates the *actual* subject and heading,
     # and determines the unique primary aspiration.
-    for path in sorted((root / "vision/gaps").glob("*.md")):
+    for path in sorted((root / GAPS).glob("*.md")):
         require_authored_source(path)
         matched = GAP_FILE.fullmatch(path.name)
         if not matched:
@@ -160,7 +162,7 @@ def _collect_delivery(root: Path) -> tuple[
             parse_goals = goal_links.parse_gap_aspirations  # Pending PR #1059
         try:
             metadata = gap_metadata(text)
-            aspirations, primary = parse_goals(metadata, root / "vision")
+            aspirations, primary = parse_goals(metadata, root / VISION)
         except ValueError as exc:
             raise RelationshipError(f"{provenance} ({gap}): {exc}") from exc
         metadata_line = next(i for i, line in enumerate(text.splitlines(), 1)
@@ -174,7 +176,7 @@ def _collect_delivery(root: Path) -> tuple[
     # Plan number is stable even when the folder's title changes.
     # Its own plan.md owns the gap relationship and enabler exception.
     project_folders: dict[str, str] = {}
-    for path in sorted((root / "plans").glob("*/plan.md")):
+    for path in sorted((root / PROJECTS).glob("*/plan.md")):
         if not PLAN_FOLDER.fullmatch(path.parent.name):
             continue  # Existing catalog-path check owns malformed folder names.
         require_authored_source(path)
@@ -184,7 +186,7 @@ def _collect_delivery(root: Path) -> tuple[
         if first_folder is not None:
             raise RelationshipError(
                 f"{provenance} ({project}): duplicate project number {project.id}: "
-                f"plans/{first_folder}/plan.md and {provenance}")
+                f"{PROJECTS}/{first_folder}/plan.md and {provenance}")
         project_folders[project.id] = path.parent.name
         plan_text = path.read_text(encoding="utf-8")
         try:
@@ -229,15 +231,15 @@ def _collect_delivery(root: Path) -> tuple[
 
     # A release explicitly includes projects; a project marked done doesn't
     # imply a release. Draft issue snapshots are deliberately *not* proof.
-    for path in sorted((root / "releases").glob("*.md")):
-        if not path.stem.isdigit():
+    for path in sorted((root / RELEASES).glob("*.md")):
+        if not re.fullmatch(RELEASE_ID, path.stem):
             continue
         require_authored_source(path)
         provenance = path.relative_to(root).as_posix()
         release = RecordRef("release", path.stem)
         try:
             text = path.read_text(encoding="utf-8")
-            brief = release_brief(text)
+            brief = release_brief(text, root=root)
         except ValueError as exc:
             raise RelationshipError(f"{provenance} ({release}): {exc}") from exc
         if brief["number"] != path.stem or brief["title_number"] != path.stem:
@@ -247,7 +249,7 @@ def _collect_delivery(root: Path) -> tuple[
                 f"**Release:** {brief['number'] or '<missing>'} must match "
                 f"Release {path.stem} from the filename")
         # The strict reader accepted one matching release title and field.
-        heading = re.search(r"^# Release ([1-9]\d*) — (\S.+)$", text, re.M)
+        heading = RELEASE_TITLE.search(text)
         records.append(Record(
             release, SourceLocation(provenance, _line(text, heading.start())),
             title=brief["title"], status=brief["state"]))
@@ -261,7 +263,7 @@ def _collect_delivery(root: Path) -> tuple[
                 release, "includes", RecordRef("project", number),
                 "included", provenance, line))
         if brief["issues_frozen"]:
-            issue_lines = _section_lines(text, "Issues", ISSUE_ROW)
+            issue_lines = _section_lines(text, "Issues", issue_row_pattern(root))
             for row, line in zip(brief["issues"], issue_lines, strict=True):
                 issue = RecordRef("issue", str(row["number"]))
                 if issue not in seen_issues:
@@ -286,9 +288,9 @@ def load_dev_pipeline(name: str) -> Pipeline:
     """Read a Dev pipeline from this code checkout, including for partial data roots."""
     if name not in ("delivery", "issue"):
         raise ValueError(f"unknown Dev pipeline {name!r}")
-    relative = f"pipelines/{name}.toml"
-    return load_pipeline(Path(__file__).resolve().parents[1] / relative, _SCHEMA,
-                         display_path=relative)
+    settings = get_workspace()
+    relative = (settings.relative_path("pipelines") / f"{name}.toml").as_posix()
+    return load_pipeline(settings.root / relative, _SCHEMA, display_path=relative)
 
 
 def register_dev_checks(workspace: Workspace) -> tuple[Check, ...]:

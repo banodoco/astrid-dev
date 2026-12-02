@@ -16,7 +16,11 @@ Progress cell carries a row marker. Regenerate with `python3 scripts/astrid_dev.
 `release-carry` check. See agent/shared/workstreams/release.md.
 """
 from pathlib import Path
+import posixpath
 import re
+
+from records import PROJECTS, RELEASES
+from workspace import get_workspace
 
 from otto.markdown import section_by_heading as section, split_table_row
 
@@ -33,8 +37,8 @@ PREFIX = r"(?:\[[ x~]\]\s*)?"
 # Loose test: does the cell claim to be a move at all?
 MOVED = re.compile(rf"^{PREFIX}Release (\d+)\b")
 MARKER = re.compile(rf"^{PREFIX}Release (\d+) \(([^,;()]+), ({DATE})(?:; continue ([^()]+?))?\) — (.*)$")
-PLAN_LINE = re.compile(r"^- \[Plan (\d+)\]\(\.\./plans/([0-9]{2,}-[a-z0-9-]+)/plan\.md\) [—-] (.*)$")
-PLAN_LINK = re.compile(r"\(\.\./plans/(\d+-[a-z0-9-]+)/plan\.md\)")
+_PROJECT_LINK_ROOT = posixpath.relpath(PROJECTS, RELEASES)
+PLAN_LINE = re.compile(rf"^- \[Plan (\d+)\]\({re.escape(_PROJECT_LINK_ROOT)}/([0-9]{{2,}}-[a-z0-9-]+)/plan\.md\) [—-] (.*)$")
 FROM_LOOSE = re.compile(r"^\(from Release (\d+)")
 FROM_LINE = re.compile(rf"^\(from Release (\d+), ([^,;()]+), ({DATE})(?:; continue ([^()]+?))?\) (\S.*)$")
 ROWS_LOOSE = re.compile(r"^\(rows from Release\b")
@@ -77,7 +81,13 @@ def plan_rows(path: Path) -> dict[str, tuple[str, str]]:
 def plan_folders(text: str) -> list[str]:
     """Plan folders a release page links, from its Included plans section (the whole text if it has none)."""
     body = section(text, "Included plans") or text
-    return sorted(set(PLAN_LINK.findall(body)))
+    settings = get_workspace()
+    relative = posixpath.relpath(settings.relative_path("projects").as_posix(),
+                                settings.relative_path("releases").as_posix())
+    component = settings.id_pattern("project", component=True)
+    pattern = re.compile(rf"\({re.escape(relative)}/(?P<folder>[^/)\s]+)/plan\.md\)")
+    return sorted({match["folder"] for match in pattern.finditer(body)
+                   if re.fullmatch(component, match["folder"])})
 
 
 def release_state(text: str) -> str | None:
@@ -87,7 +97,7 @@ def release_state(text: str) -> str | None:
 
 def pages(root: Path) -> dict[int, str]:
     return {int(p.stem): p.read_text(encoding="utf-8")
-            for p in sorted((root / "releases").glob("[0-9]*.md")) if p.stem.isdigit()}
+            for p in sorted((root / RELEASES).glob("[0-9]*.md")) if p.stem.isdigit()}
 
 
 def open_pages(root: Path) -> dict[int, str]:
@@ -128,10 +138,10 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
     home = homes(root)
     found: dict[tuple, dict] = {}
     problems: list[str] = []
-    candidates = set(home) | {p.parent.name for p in (root / "plans").glob("*/tasks.md")}
+    candidates = set(home) | {p.parent.name for p in (root / PROJECTS).glob("*/tasks.md")}
     open_numbers = set(open_pages(root))
     for folder in sorted(candidates):
-        tasks = root / "plans" / folder / "tasks.md"
+        tasks = root / PROJECTS / folder / "tasks.md"
         if not tasks.exists():
             continue
         own = home.get(folder, [])
@@ -142,7 +152,7 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
             target = int(lead.group(1))
             if not own or target not in open_numbers:
                 continue  # a plan in no open release page is closed history; a cell naming a closed release is no move
-            where = f"plans/{folder}/tasks.md: row {row}"
+            where = f"{PROJECTS}/{folder}/tasks.md: row {row}"
             if target in own:
                 problems.append(f"{where}: Progress starts \"Release {target}\", the plan's own release; drop the prefix")
                 continue
@@ -163,7 +173,7 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
                 continue
             if not FROM_LOOSE.match(summary):
                 continue
-            where = f"releases/{n}.md: Plan {number}"
+            where = f"{RELEASES}/{n}.md: Plan {number}"
             hit = FROM_LINE.match(summary)
             if not hit:
                 problems.append(f"{where}: the \"(from Release ...)\" note has no who and date; "
@@ -178,7 +188,7 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
             found[(folder, n, "plan", date)] = entry
     for folder, owners in sorted(home.items()):
         if len(owners) > 1:
-            problems.append(f"releases/{', releases/'.join(f'{n}.md' for n in owners)}: Plan {folder.split('-')[0]} is linked "
+            problems.append(f"{', '.join(f'{RELEASES}/{n}.md' for n in owners)}: Plan {folder.split('-')[0]} is linked "
                             f"from {len(owners)} unpublished releases; keep it in the receiving one with a "
                             f"\"(from Release <M>, <who>, <date>)\" plan line")
     return list(found.values()), problems
@@ -186,7 +196,7 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
 
 def _picked_up(root: Path, home: dict[str, list[int]], n: int, number: str, folder: str, summary: str) -> list[str]:
     """Problems with one "(rows from Release <N>: <ids>)" plan line of release page n."""
-    where = f"releases/{n}.md: Plan {number}"
+    where = f"{RELEASES}/{n}.md: Plan {number}"
     hit = ROWS_LINE.match(summary)
     if not hit:
         return [f"{where}: the \"(rows from Release ...)\" note is incomplete; "
@@ -198,12 +208,12 @@ def _picked_up(root: Path, home: dict[str, list[int]], n: int, number: str, fold
     others = [m for m in home.get(folder, []) if m != source]
     if others:
         problems.append(f"{where}: lists rows from Release {source} but is also linked from "
-                        f"{', '.join(f'releases/{m}.md' for m in others)}; a picked-up plan may carry no other claim")
-    tasks = root / "plans" / folder / "tasks.md"
+                        f"{', '.join(f'{RELEASES}/{m}.md' for m in others)}; a picked-up plan may carry no other claim")
+    tasks = root / PROJECTS / folder / "tasks.md"
     known = plan_rows(tasks) if tasks.exists() else {}
     missing = [i for i in ids if i not in known]
     if missing:
-        problems.append(f"{where}: rows {', '.join(missing)} are not in plans/{folder}/tasks.md")
+        problems.append(f"{where}: rows {', '.join(missing)} are not in {PROJECTS}/{folder}/tasks.md")
     return problems
 
 
@@ -221,7 +231,7 @@ def _line(entry: dict, side: str) -> str:
     """One table line: a plan's moved rows (or whole plan) for one destination."""
     folder = entry["plan"]
     number = folder.split("-")[0]
-    link = f"[Plan {number}](../plans/{folder}/plan.md)"
+    link = f"[Plan {number}]({_PROJECT_LINK_ROOT}/{folder}/plan.md)"
     other = f"Release {entry['to']}" if side == "deferred" else ", ".join(f"Release {n}" for n in entry["from"]) or "unlisted"
     if entry["rows"] is None:
         rows, cont, state = "whole plan", _cont(entry["cont"].get("")) or "—", _short(entry["state"][""])
@@ -269,5 +279,5 @@ def refreshed(text: str, body: str) -> str:
 
 def page(root: Path, number: int) -> str:
     """The whole release page with a current Moved in and out section; the render of the declared view."""
-    text = (root / "releases" / f"{number}.md").read_text(encoding="utf-8")
+    text = (root / RELEASES / f"{number}.md").read_text(encoding="utf-8")
     return refreshed(text, report(root, number))

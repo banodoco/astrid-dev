@@ -3,6 +3,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from check_completion import assess_completion, check_pr, transitions_to_done
 
@@ -36,6 +37,17 @@ class CompletionGateTests(unittest.TestCase):
         target.mkdir(parents=True)
         (target / "plan.md").write_text(PLAN, encoding="utf-8")
 
+    def test_equivalent_declared_ids_preserve_completion_and_gap_disposition(self):
+        from test_workspace import assert_id_probe
+        assert_id_probe(self, r"""
+from check_completion import assess_completion
+from test_check_completion import PLAN, RECEIPT
+path = "20-demo/plan.md"
+assert assess_completion(path, PLAN, RECEIPT) == []
+assert assess_completion(path, PLAN, RECEIPT.replace("Plan 20", "Plan 21"))
+assert assess_completion(path, PLAN, RECEIPT.replace("Gap F-003:", "Gap F-03:"))
+""")
+
     def test_only_new_done_transition_requires_receipt(self):
         self.assertEqual(transitions_to_done(catalog("active"), catalog("done")),
                          ["20-zero-to-first-image/plan.md"])
@@ -57,6 +69,13 @@ Completion: Yes — The plan completion criteria were tested on the reviewed sou
 
     def test_valid_assessment_passes(self):
         self.assertEqual(check_pr(["20-zero-to-first-image/plan.md"], RECEIPT, self.root), [])
+
+    def test_completion_reads_configured_project_path_in_partial_tree(self):
+        (self.root / "renamed").mkdir()
+        (self.root / "plans").rename(self.root / "renamed/project-packs")
+        with patch("check_completion.get_workspace") as settings:
+            settings.return_value.relative_path.return_value = Path("renamed/project-packs")
+            self.assertEqual(check_pr(["20-zero-to-first-image/plan.md"], RECEIPT, self.root), [])
 
     def test_placeholder_evidence_fails(self):
         body = RECEIPT.replace(
@@ -295,6 +314,26 @@ class ProjectStatusTests(unittest.TestCase):
             Records.write(root, "20-zero-to-first-image", Records.plan(Status="done"))
             self.assertEqual(transitions_to_done(project_statuses(root, base), project_statuses(root)),
                              ["20-zero-to-first-image/plan.md"])
+
+    def test_historical_statuses_use_configured_nested_project_root(self):
+        from check_completion import project_statuses
+        from test_records import ProjectRecordTests as Records
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            Records.git(root, "init", "-q")
+            Records.git(root, "config", "user.name", "Contract test")
+            Records.git(root, "config", "user.email", "contract@example.invalid")
+            Records.write(root, "20-zero-to-first-image", Records.plan(Status="done"))
+            (root / "renamed").mkdir()
+            (root / "plans").rename(root / "renamed/project-packs")
+            Records.write(root, "21-old-root", Records.plan(Status="done"))
+            Records.git(root, "add", ".")
+            Records.git(root, "commit", "-qm", "renamed project root")
+            revision = Records.git(root, "rev-parse", "HEAD")
+            with patch("check_completion.get_workspace") as settings:
+                settings.return_value.relative_path.return_value = Path("renamed/project-packs")
+                settings.return_value.id_pattern.return_value = r"(\d{2,})-[a-z0-9-]+"
+                self.assertEqual(project_statuses(root, revision), {"20-zero-to-first-image": "done"})
 
     def test_unreadable_revision_fails_closed_and_requests_fetch_of_pr_base(self):
         from check_completion import project_statuses

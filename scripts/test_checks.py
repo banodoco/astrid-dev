@@ -2,7 +2,9 @@
 import contextlib
 import io
 import json
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -68,6 +70,90 @@ class ContractTests(unittest.TestCase):
 
 
 class RegisteredRuleTests(unittest.TestCase):
+    def test_empty_and_missing_workspace_reports_without_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            golden._copy_tree(root)
+            for name in ("plans", "releases", "vision"):
+                shutil.rmtree(root / name)
+                (root / name).mkdir()
+            # Keep the declared nested root so the registry itself runs.
+            (root / "vision/gaps").mkdir()
+
+            def run():
+                result = subprocess.run(
+                    [sys.executable, str(root / "scripts/astrid_dev.py"), "check"],
+                    cwd=root, text=True, capture_output=True)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, output)
+                self.assertNotIn("Traceback", output)
+                return output
+
+            output = run()
+            self.assertIn("ERROR workspace-roots: plans: empty directory", output)
+            self.assertIn("ERROR workspace-roots: releases: empty directory", output)
+            self.assertIn("vision/README.md: missing Markdown source", output)
+
+            # A missing declared directory fails during declaration loading,
+            # before the checks are assembled.
+            shutil.rmtree(root / "vision")
+            output = run()
+            self.assertIn("ERROR workspace:", output)
+            self.assertIn("must name a directory", output)
+
+    def test_otto_declared_link_policy_and_clean_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            golden._copy_tree(root)
+            guide = root / "docs/dd3-policy-guide.md"
+            guide.write_text("# Guide\n\n## Present\n", encoding="utf-8")
+            authored = root / "docs/dd3-policy-live.md"
+            authored.write_text("[file](absent.md)\n[heading](dd3-policy-guide.md#absent)\n",
+                                encoding="utf-8")
+            for folder in ("handoffs", "ledger"):
+                frozen = root / "docs" / folder / "dd3-policy-frozen.md"
+                frozen.parent.mkdir(parents=True, exist_ok=True)
+                frozen.write_text("[file](absent.md)\n[heading](../dd3-policy-guide.md#absent)\n",
+                                  encoding="utf-8")
+            # Exercise the actual generic registrations on the copy, with no
+            # Dev wrapper or substituted check registry. A required source
+            # disappears while its declared root remains present.
+            result = subprocess.run([sys.executable, "-c", """
+import json
+from pathlib import Path
+from otto.checks import Context, workspace_registry
+from otto.config import load_workspace
+root = Path.cwd()
+workspace = load_workspace(root, validate_registrations=False)
+entries = {entry.id: entry for entry in workspace_registry(workspace)}
+context = Context(root)
+skills_missing = entries["skill-packages-current"].run(context)
+workspace.paths["skills_output"].mkdir(parents=True)
+skills_empty = entries["skill-packages-current"].run(context)
+(root / "vision/README.md").unlink()
+print(json.dumps({
+    "links": entries["markdown-links"].run(context),
+    "anchors": entries["link-anchors"].run(context),
+    "skills_missing": skills_missing,
+    "skills_empty": skills_empty,
+    "triggers": {key: entries[key].trigger for key in ("generated-views", "pack-shape")},
+}))
+"""], cwd=root, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            actual = json.loads(result.stdout)
+            self.assertIn("vision/README.md: missing Markdown source", actual["links"])
+            self.assertIn("docs/dd3-policy-live.md: missing link target absent.md", actual["links"])
+            self.assertIn(
+                "docs/dd3-policy-live.md: link to docs/dd3-policy-guide.md#absent matches no heading in that file; "
+                "point the link at a heading that exists", actual["anchors"])
+            for key in ("links", "anchors"):
+                for folder in ("handoffs", "ledger"):
+                    self.assertFalse(any(line.startswith(f"docs/{folder}/dd3-policy-frozen.md:")
+                                         for line in actual[key]), actual[key])
+            self.assertEqual(actual["skills_missing"], [])
+            self.assertTrue(actual["skills_empty"], "existing empty skill output must not pass")
+            self.assertEqual(actual["triggers"], {"generated-views": "pr", "pack-shape": "pr"})
+
     def test_generated_views_is_a_pr_check(self):
         entry = next(entry for entry in checks.REGISTRY if entry.id == "generated-views")
         self.assertEqual(entry.trigger, "pr")
@@ -610,6 +696,18 @@ class CanonicalAgentGateTests(unittest.TestCase):
             problems = checks._workstream_structure(checks.Context(root))
             self.assertTrue(any("agent documents:" in issue for issue in problems), problems)
 
+    def test_missing_mandatory_sources_are_reported_without_hiding_live_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'plans').mkdir()
+            (root / 'vision').mkdir()
+            (root / 'releases').mkdir()
+            (root / 'README.md').write_text('[broken](missing.md)\n', encoding='utf-8')
+            errors = checks._markdown_links(checks.Context(root))
+            self.assertIn('plans/index.md: missing Markdown source', errors)
+            self.assertIn('vision/README.md: missing Markdown source', errors)
+            self.assertIn('README.md: missing link target missing.md', errors)
+
     def test_derived_skill_markdown_is_not_a_source_link(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "repo"
@@ -620,6 +718,48 @@ class CanonicalAgentGateTests(unittest.TestCase):
             package.parent.mkdir(parents=True)
             package.write_text("# Derived\n\n[bad](missing.md)\n", encoding="utf-8")
             self.assertEqual(checks._markdown_links(context), baseline)
+
+    def test_relocated_generated_skill_links_and_headings_are_not_authored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            golden._copy_tree(root)
+            output = "relocated/skills"
+            declaration = root / "otto.toml"
+            text = declaration.read_text(encoding="utf-8")
+            old = 'skills_output = ".generated/skills"'
+            self.assertIn(old, text)
+            declaration.write_text(text.replace(old, f'skills_output = "{output}"'),
+                                   encoding="utf-8")
+            guide = root / "docs/rs1-3-guide.md"
+            guide.write_text("# Guide\n\n## Present\n", encoding="utf-8")
+            generated = f"{output}/example/SKILL.md"
+            authored = "relocated/authored/example/SKILL.md"
+            broken = ("[file](missing.md)\n\n"
+                      "[heading](../../../docs/rs1-3-guide.md#missing)\n")
+            for relative in (generated, authored):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(broken, encoding="utf-8")
+
+            # The declaration is loaded once per checkout/process. Import the
+            # copied scripts, not this process's default workspace settings.
+            probe = subprocess.run(
+                [sys.executable, "-c",
+                 "import json, checks; from pathlib import Path; "
+                 "context = checks.Context(Path.cwd().parent); "
+                 "print(json.dumps([checks.SKILLS_OUTPUT.as_posix(), "
+                 "checks._markdown_links(context), checks._link_anchors(context)]))"],
+                cwd=root / "scripts", text=True, capture_output=True)
+            self.assertEqual(probe.returncode, 0, probe.stdout + probe.stderr)
+            actual_output, links, anchors = json.loads(probe.stdout)
+            self.assertEqual(actual_output, output)
+            self.assertEqual([line for line in links if line.startswith(generated + ":")], [])
+            self.assertEqual([line for line in anchors if line.startswith(generated + ":")], [])
+            self.assertIn(f"{authored}: missing link target missing.md", links)
+            self.assertIn(
+                f"{authored}: link to docs/rs1-3-guide.md#missing matches no heading in that file; "
+                "point the link at a heading that exists", anchors)
+
 
 class RetiredAgentSourcesTests(unittest.TestCase):
     def test_restored_authored_skills_or_sync_script_is_refused(self):

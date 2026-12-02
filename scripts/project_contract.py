@@ -1,10 +1,16 @@
 """Shared project identity and vision-gap declarations; not a second registry."""
 from __future__ import annotations
+import posixpath
 import re
 from pathlib import Path
 
-PLAN_FOLDER = re.compile(r"\d{2,}-[a-z0-9-]+")
-GAP_LINK = re.compile(r"\]\(\.\./\.\./vision/gaps/([A-Z]{1,3}-\d{3})-[^)]+\.md\)")
+from records import PROJECT_COMPONENT, PROJECTS, GAPS, GAP_ID
+from workspace import CheckedPattern
+
+PLAN_FOLDER = re.compile(PROJECT_COMPONENT)
+_GAP_LINK_ROOT = re.escape(posixpath.relpath(GAPS, PROJECTS + "/__pack__"))
+GAP_LINK = CheckedPattern(
+    rf"\]\({_GAP_LINK_ROOT}/([^/\s)-]+-\d+)-[^)]+\.md\)", {1: GAP_ID})
 VISION_GAPS = re.compile(r"^\*\*Vision gaps:\*\*\s*(.+)$", re.M)
 VISION_ROLE = re.compile(r"^\*\*Vision role:\*\*\s*(.+)$", re.M)
 VISION_ENABLER_ROLE = re.compile(

@@ -114,7 +114,7 @@ agent/shared/workstreams/codex-in-claude-cloud/codex-hold.sh <run-dir> [<run-dir
 
 It keeps the session busy for about 55 minutes, then exits so the next check-in re-arms it. Every 30 seconds it checks each run:
 - **Runner gone:** if the runner process has disappeared while the run is unfinished, it restarts it. The runner saved its arguments in `runner.args` and `runner.env`, and resumes the same Codex session. After three failed restarts, it exits with `RESTART FAILED`.
-- **Wake the host:** it exits when the run board has a new post addressed to you, printing it, or when a run reaches `done`, `blocked`, `gave-up` or `waiting`. `host.cursor` in the run folder records the last post it printed.
+- **Wake the host:** it exits when the run board has a new post addressed to you that needs action (any type but STATUS and ACK), printing every new post, or when a run reaches `done`, `blocked`, `gave-up` or `waiting`. `host.cursor` in the run folder records the last post it printed.
 
 `fetch-artifacts.sh <owner/repo> <run-id> <dest-dir>` unpacks a GitHub Actions run's artifacts, trace.zip files included, for a worker that can't download archives.
 
@@ -146,7 +146,7 @@ Auto mode refuses Claude's own edits to its settings file ("Self-Modification"),
 The run board, one astrid-dev issue ([boards](../run-contract.md#coordination-boards-and-check-ins)), is the only channel between you and a hosted Codex manager. Every STATUS, milestone, question, READY, DECISION and answer is one comment there with the header block, from either side. Nothing is exchanged through files in the run folder.
 
 - **Codex posts** with `curl -sS -X POST https://api.github.com/repos/<repo>/issues/<n>/comments -d @<json file>`, and reads posts addressed to it with `board-read.sh new <repo> <n> <last id> <its id>` after every major step and before any paid action. The runner's prompt says so.
-- **You are woken** by `codex-hold.sh`, which reads the board for posts addressed to you. Post your replies on the board; a waiting runner resumes Codex as soon as a post addressed to it appears.
+- **You are woken** by `codex-hold.sh`, which reads the board for posts addressed to you and wakes you only for one that needs action: any `type:` but `STATUS` and `ACK`. A STATUS or ACK waits for your hourly check-in, where you read the board by cursor; so a manager that needs you uses `REQUEST`, `QUESTION`, `BLOCKED`, `READY` or `DONE`. Post your replies on the board; a waiting runner resumes Codex as soon as a post addressed to it appears.
 - A ruling stays in its one home (the brief's Standing rulings); the board post links it. Carry what the lane or Lead needs into your hourly STATUS.
 - A reviewer that can't reach astrid-dev reports to you; post its verdict verbatim on its creator's board and say you did.
 

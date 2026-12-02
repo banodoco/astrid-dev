@@ -25,10 +25,11 @@ Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release
 - Owner, 1 Dec 2026: scope as in the Scope decision above; no new process, judgment stays with the roles.
 - **D1 (recommended: alias).** `manager launch` is an alias of `plan claim`; one transition.
 - **D2 (recommended: Otto first).** The engine lands in Otto and is released before astrid-dev pins it; Plan 113 owns Otto's release process.
+- **D3 Where the astrid-dev cards land.** Decided 1 December 2026 (owner: "I'm happy for you to land everything else"): on astrid-dev `main` through plan branch `project/117-workflow-cli`, like Plans 113 and 114, not `release/17/plan-117`. Otto `v0.3.0` (`2c444949`) carries WF-1, WF-2 and RS1.
 
 ## Source identities
 
-astrid-dev `main` at `19d24d8d`; Otto `v0.1.0`. Destinations: a plan branch of astrid-dev (`release/17/plan-117`) and Otto `main` by PR, as Plan 113 does.
+astrid-dev `main` at `19d24d8d`; Otto `v0.1.0`. Destinations: astrid-dev plan branch `project/117-workflow-cli`, landing on `main` (D3), and Otto `main` by PR, as Plan 113 does.
 
 ## References
 

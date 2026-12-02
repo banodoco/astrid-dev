@@ -14,15 +14,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from contribution_api import request
-from records import is_lane_brief, lane_brief
+from records import is_lane_brief, lane_brief, source_repository
+from workspace import ROOT, get_workspace
 
-REPO = "banodoco/astrid-dev"
-ROOT = Path(__file__).resolve().parents[1]
 QUIET_HOURS, STALE_HOURS = 2, 24
 ROW = re.compile(r"^\|[^|]*\|\s*`([^`<>]+)`\s*\|(.*)\|\s*$")
 SESSION = re.compile(r"session_[A-Za-z0-9]+")
 FROM = re.compile(r"^from_session:\s*(\S+)", re.M)
 ANNOUNCE = re.compile(r"^session:\s*(session_[A-Za-z0-9]+)", re.M)
+
+
+def planning_repository(root: Path | None = None) -> str:
+    identity = source_repository(root)
+    if identity is None:
+        raise ValueError("workspace repository identity unavailable; set ASTRID_DEV_REPOSITORY")
+    return identity
 
 
 def api(path: str):
@@ -34,12 +40,15 @@ def api(path: str):
 
 def lane_names(release: str, root: Path = ROOT) -> list[str]:
     """Lanes whose lane brief lists `release` in its Releases header (contract §1, §3)."""
+    settings = get_workspace()
+    if not re.fullmatch(settings.id_pattern("release"), release):
+        return []
     try:
         number = int(release)
     except ValueError:
         return []
     names = []
-    for path in sorted((root / "releases").glob("*/briefs/*.md")):
+    for path in sorted((root / settings.relative_path("releases")).glob("*/briefs/*.md")):
         text = path.read_text(encoding="utf-8")
         if is_lane_brief(text):
             brief = lane_brief(text, path.relative_to(root).as_posix())
@@ -48,25 +57,26 @@ def lane_names(release: str, root: Path = ROOT) -> list[str]:
     return sorted(set(names))
 
 
-def search_boards(title: str, pattern: re.Pattern) -> list[dict]:
-    q = urllib.parse.quote(f'repo:{REPO} is:issue is:open in:title "{title}"', safe=":")
+def search_boards(title: str, pattern: re.Pattern, *, root: Path = ROOT) -> list[dict]:
+    q = urllib.parse.quote(f'repo:{planning_repository(root)} is:issue is:open in:title "{title}"', safe=":")
     found = api(f"/search/issues?q={q}&per_page=100")["items"]
     return [i for i in found if pattern.match(i["title"])]
 
 
 def find_boards(release: str, root: Path = ROOT) -> list[dict]:
     """Open release boards (`board: release <N> ...`) and, for each lane brief listing <N>, its `board: lane <lane>` and its managers' `board: lane <lane> plan <P>`."""
-    found = search_boards(f"board: release {release}", re.compile(rf"^board: release {re.escape(release)}( .+)?$"))
+    found = search_boards(f"board: release {release}", re.compile(rf"^board: release {re.escape(release)}( .+)?$"), root=root)
     for lane in lane_names(release, root):
-        found += search_boards(f"board: lane {lane}", re.compile(rf"^board: lane {re.escape(lane)}( plan \S+)?$"))
+        found += search_boards(f"board: lane {lane}", re.compile(rf"^board: lane {re.escape(lane)}( plan \S+)?$"), root=root)
     unique = {i["number"]: i for i in found}
     return sorted(unique.values(), key=lambda i: i["number"])
 
 
-def comments(number: int) -> list[dict]:
+def comments(number: int, *, root: Path = ROOT) -> list[dict]:
+    repository = planning_repository(root)
     out, page = [], 1
     while True:
-        chunk = api(f"/repos/{REPO}/issues/{number}/comments?per_page=100&page={page}")
+        chunk = api(f"/repos/{repository}/issues/{number}/comments?per_page=100&page={page}")
         out += chunk
         if len(chunk) < 100:
             return out

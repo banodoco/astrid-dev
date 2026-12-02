@@ -1,4 +1,11 @@
 """Focused tests for the primary/supporting gap relationship grammar."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
 import unittest
 
 from gap_relationships import gap_metadata, parse_gap_aspirations, parse_gap_relationships
@@ -8,6 +15,73 @@ SUPPORT = "[Explicit permissions and privacy](../principles/in-the-creators-cont
 
 
 class GapRelationshipTests(unittest.TestCase):
+    def test_real_ca005_in_independently_declared_gaps_root(self):
+        # The reviewer's actual reproduction, not a gapless or synthetic record.
+        source = Path(__file__).resolve().parents[1]
+        name = "CA-005-parallel-contribution.md"
+        original = (source / "vision/gaps" / name).read_text(encoding="utf-8")
+        ids = ["pillar:shared-endeavour/many-hands-one-clear-way-in",
+               "principle:open-by-design/open-decisions-and-working-knowledge"]
+        self.assertEqual(parse_gap_aspirations(gap_metadata(original)), (ids, ids[0]))
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            shutil.copytree(source / "scripts", checkout / "scripts",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            declaration = (source / "otto.toml").read_text(encoding="utf-8")
+            self.assertIn('gaps = "vision/gaps"', declaration)
+            declaration = declaration.replace('gaps = "vision/gaps"', 'gaps = "outcomes"', 1)
+            (checkout / "otto.toml").write_text(declaration, encoding="utf-8")
+            for path in tomllib.loads(declaration)["paths"].values():
+                (checkout / path).mkdir(parents=True, exist_ok=True)
+            for relative in ("pillars/shared-endeavour.md", "principles/open-by-design.md"):
+                target = checkout / "vision" / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source / "vision" / relative, target)
+                # Same content in a wrong root must not be accepted.
+                decoy = checkout / relative
+                decoy.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(target, decoy)
+            moved = (original.replace("](../pillars/", "](../vision/pillars/")
+                     .replace("](../principles/", "](../vision/principles/")
+                     .replace("](../../", "](../"))
+            (checkout / "outcomes" / name).write_text(moved, encoding="utf-8")
+            self.assertFalse((checkout / "vision/gaps").exists())
+            result = subprocess.run([sys.executable, "-c", r"""
+import sys
+import unittest
+sys.path.insert(0, "scripts")
+from gap_relationships import gap_metadata, parse_gap_aspirations, parse_gap_relationships
+from workspace import get_workspace
+
+settings = get_workspace()
+assert settings.relative_path("gaps").as_posix() == "outcomes"
+assert settings.relative_path("vision").as_posix() == "vision"
+metadata = gap_metadata((settings.paths["gaps"] / "CA-005-parallel-contribution.md").read_text(encoding="utf-8"))
+ids = ["pillar:shared-endeavour/many-hands-one-clear-way-in",
+       "principle:open-by-design/open-decisions-and-working-knowledge"]
+case = unittest.TestCase()
+case.assertEqual(parse_gap_aspirations(metadata), (ids, ids[0]))
+case.assertEqual(parse_gap_relationships(metadata),
+                 (["pillar:shared-endeavour", "principle:open-by-design"], "pillar:shared-endeavour"))
+primary, supporting = metadata.split("**Assessment:**", 1)[0].removeprefix("**Aspiration:**").strip().removesuffix("·").strip().split(" · ")
+for invalid, reason in [
+    (metadata.replace("../vision/pillars/", "../pillars/"), "invalid gap aspiration or role"),
+    (metadata.replace("../vision/principles/", "../principles/"), "invalid gap aspiration or role"),
+    (metadata.replace("../vision/pillars/", "../vision/../vision/pillars/"), "invalid gap aspiration or role"),
+    (metadata.replace("#many-hands-one-clear-way-in", "#missing"), "unknown aspiration anchor"),
+    (metadata.replace("#many-hands-one-clear-way-in", ""), "invalid gap aspiration or role"),
+    (metadata.replace("[Many hands, one clear way in]", "[Wrong title]"), "aspiration link text"),
+    ("**Aspiration:** " + primary + " · " + supporting + " · " + supporting + " · **Assessment:** Open", "duplicate gap aspiration"),
+    ("**Aspiration:** " + supporting + " · " + primary + " · **Assessment:** Open", "put the primary aspiration first"),
+    (metadata.replace("(supporting)", "(primary)"), "exactly one primary"),
+    (metadata.replace("(primary)", "(supporting)"), "exactly one primary"),
+]:
+    with case.assertRaisesRegex(ValueError, reason):
+        parse_gap_aspirations(invalid)
+"""], cwd=checkout, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_one_primary_and_optional_supporting_entries(self):
         refs, primary = parse_gap_relationships(
             "**Aspiration:** " + PRIMARY + " · " + SUPPORT + " · **Assessment:** Open")

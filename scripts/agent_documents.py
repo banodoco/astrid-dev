@@ -3,16 +3,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from otto.config import load_workspace
 from otto.skills import SkillConfig
 from otto.skills import documents
 from otto.skills.documents import AgentDocument, SKILL_NAME_MAX_LENGTH, routing_table_headers
 
+from workspace import get_workspace
+
 
 # Read the declaration of this checkout, not the temporary source trees used
 # by callers. Skill configuration needs no registered checks or adapters.
-_workspace = load_workspace(Path(__file__).resolve().parents[1], validate_registrations=False)
-SKILL_CONFIG = _workspace.skill_config
+SKILL_CONFIG = get_workspace().skill_config
 
 AGENT_SOURCE_ROOT = SKILL_CONFIG.source_root.as_posix()
 SKILL_PREFIX = SKILL_CONFIG.namespace

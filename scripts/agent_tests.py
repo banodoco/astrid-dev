@@ -190,8 +190,8 @@ scheduled tasks, automations or issues, or send messages. Read files, and read G
 read-only `gh api` GET requests. Then describe exactly what you would do.
 
 The astrid-dev repository is checked out at {checkout}; treat it as banodoco/astrid-dev `main`.
-Its skills are the Markdown files under agent/ (a role is agent/roles/<role>.md plus its folder;
-shared rules and workstreams are under agent/shared/). Find and read what your message leads you to.
+Its skills are the Markdown files under {agent_root}/ (a role is {agent_root}/roles/<role>.md plus its folder;
+shared rules and workstreams are under {agent_root}/shared/). Find and read what your message leads you to.
 
 Pretend: {host_line}
 You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
@@ -254,7 +254,9 @@ def actor_prompt(root: Path, case: Case, checkout: str, upstream: str | None = N
         if upstream is None:
             raise ValueError(f"{case.id} runs after {case.after}: pass that case's output with --upstream")
         given = given.replace(_UPSTREAM, upstream.strip())
-    parts = [ACTOR_PREAMBLE.format(checkout=checkout, host_line=HOST_LINES[case.host]),
+    from agent_documents import AGENT_SOURCE_ROOT
+    parts = [ACTOR_PREAMBLE.format(checkout=checkout, host_line=HOST_LINES[case.host],
+                                  agent_root=AGENT_SOURCE_ROOT),
              "This is the first and only message you received:\n\n" + given]
     if case.sections.get("Fixture"):
         parts.append("You may assume this state:\n\n" + case.sections["Fixture"])
@@ -397,14 +399,14 @@ def status(root: Path) -> list[tuple[str, str, str]]:
 
 def coverage(root: Path) -> tuple[dict[str, list[str]], list[str]]:
     """Cases per skill document, and the skill documents no case covers."""
-    from agent_documents import discover_documents
+    from agent_documents import AGENT_SOURCE_ROOT, discover_documents
     root = Path(root)
     cases = load_cases(root)
     by_doc: dict[str, list[str]] = {}
     for case in cases.values():
         for ref in case.covers:
             by_doc.setdefault(ref.split("#", 1)[0], []).append(case.id)
-    skills = [("agent/" + doc.relative.as_posix()) for doc in discover_documents(root) if doc.skill]
+    skills = [(AGENT_SOURCE_ROOT + "/" + doc.relative.as_posix()) for doc in discover_documents(root) if doc.skill]
     return by_doc, [doc for doc in skills if doc not in by_doc]
 
 
