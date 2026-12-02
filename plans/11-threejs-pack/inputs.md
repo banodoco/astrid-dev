@@ -22,7 +22,7 @@ The [scope review](evidence/2026-12-02-scope-review.md) inspected `origin/releas
 
 [Plan 06](../06-packs/plan.md) provides pack discovery, trust and transaction foundations. The [scope review](evidence/2026-12-02-scope-review.md) identifies the frozen renderer contract, existing Three.js paths and the default-pinned `astrid_motion` precedent. Step 0 resolves whether an installed pack can contribute an executable renderer; current evidence does not establish that.
 
-Plans 13 and 83 in the host lane edit the same host and Remotion runtime files: sequence under the shared-execution-host ruling. Plan 87's real-render check is a regression gate. Preserve stored scene references and the existing focused App and Agent checks; see the scope review for other overlaps.
+Reserve specific shared host functions with Plans 13 and 83 when touched, under the shared-execution-host ruling. Plan 87's real-render check is a regression gate. Preserve stored scene references and the existing focused App and Agent checks; see the scope review for other overlaps.
 
 ## Constraints
 
