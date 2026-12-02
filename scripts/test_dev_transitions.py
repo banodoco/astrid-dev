@@ -299,6 +299,15 @@ else:
         raise SystemExit("mutations must have JSON on stdin")
     payload = json.load(sys.stdin)
 target = urlsplit(endpoint)
+# R1.16 permits only explicitly supplied read-only Otto source evidence.
+if (not target.netloc and target.path.startswith("/repos/banodoco/otto/")
+        and method == "GET"):
+    source = json.loads(Path(os.environ["WF3_FAKE_GH_STATE"]).read_text()).get("otto_source", {})
+    path = target.path.removeprefix("/repos/banodoco/otto")
+    if path not in source:
+        raise SystemExit("Otto source evidence unavailable")
+    print(json.dumps(source[path]))
+    raise SystemExit(0)
 if target.netloc or not target.path.startswith("/repos/banodoco/astrid-dev/"):
     raise SystemExit("fake refuses every other repository or host")
 path = target.path.removeprefix("/repos/banodoco/astrid-dev")
@@ -956,6 +965,91 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         result = self.accepted("task-claim", *claim)
         self.assertEqual(len(result.posted), 1)
         self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
+
+    def test_external_otto_release_dependency_uses_recorded_source(self):
+        self.define(two_tasks=True)
+        self.claim()
+        original = self.tasks.read_text(encoding="utf-8")
+        original = original.replace("D-1", "WF-1").replace("D-2", "WF-2")
+        clause = "WF-1, WF-2, an Otto release"
+        original = original.replace("| R Review rounds",
+            f"| WF-4 Pin Otto | N | {clause} | demo.py | python3 -m unittest test_demo | [ ] |\n"
+            "| R Review rounds")
+        self.tasks.write_text(original, encoding="utf-8")
+        claim = (self.plan, "WF-4", "--session", self.MANAGER, "--holder", "worker-4")
+
+        # Close actual local cards with the normal closure path, not ticks or
+        # synthesized external cards. The external clause still has to pass.
+        parent = self.base
+        for card, worker in (("WF-1", self.WORKER), ("WF-2", "worker-2")):
+            self.reserve(card, worker)
+            head, merge = self.candidate(parent, worker, worker)
+            ready = self.ready_proof(card, worker, head)
+            proof = self.append_receipt(
+                f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+            self.accepted("task-close", *self.close_args(card, ready, merge, proof))
+            parent = merge
+        closed = self.tasks.read_text(encoding="utf-8")
+        before_inputs = self.inputs.read_text(encoding="utf-8")
+
+        self.refused("external dependency 'an Otto release': expected one recorded Otto release",
+                     "task-claim", *claim)
+        # Match the existing Plan 117 Owner decisions record: a released tag
+        # and a recorded abbreviated source revision, separate from the Dev pin.
+        decision = "- Otto \x60v0.3.0\x60 (\x602c444949\x60) carries WF-1, WF-2 and RS1."
+        recorded = before_inputs.replace("## Owner decisions\n\nNone.",
+                                         "## Owner decisions\n\n" + decision)
+        self.assertNotEqual(recorded, before_inputs)
+        self.inputs.write_text(recorded, encoding="utf-8")
+        revision = "2c444949cf8a691431345c2199ca7df08ca8b65c"
+        wrong = "1" * 40
+        commit_path = "/commits/2c444949"
+        tag_path = "/git/ref/tags/v0.3.0"
+        state = self.state()
+        source = state["otto_source"] = {commit_path: {"sha": revision}}
+
+        # A recorded release name alone is not proof of a real release.
+        self.set_state(state)
+        self.refused("external dependency 'an Otto release'", "task-claim", *claim)
+        source[tag_path] = {"ref": "refs/tags/v0.3.0",
+                            "object": {"type": "commit", "sha": wrong}}
+        self.set_state(state)
+        self.refused("does not identify recorded source revision", "task-claim", *claim)
+        source[tag_path]["object"]["sha"] = revision
+        del source[commit_path]
+        self.set_state(state)
+        self.refused("external dependency 'an Otto release'", "task-claim", *claim)
+        source[commit_path] = {"sha": wrong}
+        self.set_state(state)
+        self.refused("cannot resolve recorded Otto source revision", "task-claim", *claim)
+        source[commit_path] = {"sha": revision}
+        self.set_state(state)
+
+        # A correct release cannot mask an unknown local ID.
+        self.tasks.write_text(closed.replace(clause, "WF-1, WF-99, an Otto release"),
+                              encoding="utf-8")
+        self.refused("expected exactly one card 'WF-99'", "task-claim", *claim)
+        self.tasks.write_text(closed, encoding="utf-8")
+        # A lightweight release tag resolves correctly in dry-run.
+        before = self.snapshot()
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertTrue(result.ok, result.render())
+        self.assertEqual(result.changed, ())
+        self.assertEqual(result.posted, ())
+        self.assertEqual(self.snapshot(), before)
+
+        # The real claim also supports an annotated tag pointing at the same
+        # immutable revision; accepted() proves dry-run and idempotent retry.
+        annotation = "a" * 40
+        source[tag_path]["object"] = {"type": "tag", "sha": annotation}
+        source[f"/git/tags/{annotation}"] = {
+            "sha": annotation, "tag": "v0.3.0",
+            "object": {"type": "commit", "sha": revision}}
+        self.set_state(state)
+        result = self.accepted("task-claim", *claim)
+        self.assertEqual(len(result.posted), 1)
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"),
+                         closed.replace("test_demo | [ ] |", "test_demo | [ ] holder: worker-4 |", 1))
 
     def test_review_and_declined_dependency_dispositions(self):
         self.define()
