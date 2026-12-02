@@ -779,6 +779,104 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                         _dev_run_evidence(None, None, row, self.REPOSITORY, merge, link)
                 self.assertEqual(self.snapshot(), before)
 
+    def distinct_merge_candidate(self):
+        # The worker commit is genuinely contained in a merge whose tree has
+        # additional manager changes; the merge is itself on the plan branch.
+        head, _ = self.candidate(self.base, self.WORKER, self.WORKER)
+        file = self.root / "wf3-demo.py"
+        file.write_text(file.read_text(encoding="utf-8") + "# merge resolution\n",
+                        encoding="utf-8")
+        self.git("add", "wf3-demo.py")
+        tree = self.git("write-tree")
+        self.git("reset", "-q", "HEAD", "--", "wf3-demo.py")
+        merge = self.git("commit-tree", tree, "-p", self.base, "-p", head,
+                         "-m", "manager join with additional changes")
+        tip = self.git("commit-tree", tree, "-p", merge, "-m", "later plan commit")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", tip)
+        self.assertNotEqual(self.git("rev-parse", f"{head}^{{tree}}"),
+                            self.git("rev-parse", f"{merge}^{{tree}}"))
+        self.assertEqual(self.git("rev-parse", f"{merge}^2"), head)
+        self.assertEqual(self.git("rev-parse", f"{tip}^"), merge)
+        self.git("merge-base", "--is-ancestor", head, merge)
+        self.git("merge-base", "--is-ancestor", merge, tip)
+        return head, merge
+
+    def closure_review_receipt(self, head, identity):
+        document = self.message("ACCEPT", self.REVIEWER, "reviewer",
+                                f"ACCEPT — exact reviewed head {head}.", identity)
+        return self.append_receipt(document)
+
+    def test_candidate_review_requires_matching_merged_tree(self):
+        self.define(two_tasks=True)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.distinct_merge_candidate()
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        candidate_review = self.closure_review_receipt(head, "candidate-review-different-tree")
+        args = list(self.close_args("D-1", ready, merge, proof))
+        args[args.index("--review") + 1] = candidate_review
+        self.refused("reviewed tree differs from merged tree", "task-close", *args)
+        # Exact review evidence cannot be a substring of a different SHA.
+        embedded = self.closure_review_receipt("a" + merge, "not-exact-reviewed-head")
+        args[args.index("--review") + 1] = embedded
+        self.refused("review evidence must be ACCEPT", "task-close", *args)
+        # Review of the actual merged tree is sufficient, but it does not
+        # substitute for the separately required focused merged-head proof.
+        merged_review = self.closure_review_receipt(merge, "actual-merge-review")
+        args[args.index("--review") + 1] = merged_review
+        wrong_proof = self.append_receipt(
+            f"PROOF {head}: python3 -m unittest test_demo: 1 passed, exit 0")
+        args[args.index("--run") + 1] = wrong_proof
+        self.refused("exact merged SHA", "task-close", *args)
+        args[args.index("--run") + 1] = proof
+        result = self.accepted("task-close", *args)
+        self.assertEqual(len(result.posted), 1)
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"review {merged_review}, tree matches,", closed)
+        self.assertIn(f"closed: proof {proof}", closed)
+        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
+
+        # A reviewed candidate with a different commit identity but an
+        # identical tree remains a valid review of the merge.
+        self.reserve("D-2", "worker-2")
+        second_head, second_merge = self.candidate(merge, "worker-2", "worker-2")
+        self.assertNotEqual(second_head, second_merge)
+        self.assertEqual(self.git("rev-parse", f"{second_head}^{{tree}}"),
+                         self.git("rev-parse", f"{second_merge}^{{tree}}"))
+        second_ready = self.ready_proof("D-2", "worker-2", second_head)
+        second_proof = self.append_receipt(
+            f"PROOF {second_merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        second_review = self.closure_review_receipt(second_head, "candidate-review-equal-tree")
+        args = list(self.close_args("D-2", second_ready, second_merge, second_proof))
+        args[args.index("--review") + 1] = second_review
+        result = self.accepted("task-close", *args)
+        self.assertEqual(len(result.posted), 1)
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"review {second_review}, tree matches,", closed)
+        self.assertIn(f"closed: proof {second_proof}", closed)
+        self.assertIn(f"[x] merged {second_merge}", self.tasks.read_text(encoding="utf-8"))
+
+    def test_review_not_needed_preserves_exact_merged_proof(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.distinct_merge_candidate()
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        wrong_proof = self.append_receipt(
+            f"PROOF {head}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.refused("exact merged SHA", "task-close",
+                     *self.close_args("D-1", ready, merge, wrong_proof))
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        result = self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertEqual(len(result.posted), 1)
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn("review not needed: route N, tree matches,", closed)
+        self.assertIn(f"closed: proof {proof}", closed)
+        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
+
     def test_round_trip_and_required_refusals(self):
         self.define(two_tasks=True)
         self.claim()
