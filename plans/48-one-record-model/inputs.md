@@ -395,4 +395,4 @@ Planning read astrid-dev `e27e30a6` and wrote this pack on `b43f4e8936e668d4735b
 
 - [Contribution design principles](../../docs/contribution-design-principles.md), especially 2, 7 and 8.
 - [Process ledger archive](../../docs/process-ledger.md) rows 3, 17, 38, 44 and 50.
-- [Maintainer setup and adversarial smoke test](../../docs/contribution-automation-setup.md).
+- [Maintainer setup and adversarial smoke test](https://github.com/banodoco/astrid-dev/blob/9f4de6a880083130732e1a885b7b5dbb5bd915f0/docs/contribution-automation-setup.md).

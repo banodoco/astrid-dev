@@ -62,7 +62,7 @@ The historical planning entries below describe what was known at their dates; th
 
 ## References
 
-[Project templates](../../templates/project/) · [Plan skill](../../agent/shared/workstreams/plan.md) · [Contribution principles](../../docs/contribution-design-principles.md) · [Extending astrid-dev](../../docs/extending.md) · [CA-003](../../vision/gaps/CA-003-vision-experiments-progress.md) · [CA-005](../../vision/gaps/CA-005-parallel-contribution.md).
+[Project templates](../../templates/project/) · [Plan skill](../../agent/shared/workstreams/plan.md) · [Contribution principles](../../docs/contribution-design-principles.md) · [Extending astrid-dev](https://github.com/banodoco/astrid-dev/blob/9f4de6a880083130732e1a885b7b5dbb5bd915f0/docs/extending.md) · [CA-003](../../vision/gaps/CA-003-vision-experiments-progress.md) · [CA-005](../../vision/gaps/CA-005-parallel-contribution.md).
 
 The requester asked for this pack directly in a 20 November 2026 planning conversation. That conversation is not used as a GitHub approval record; the scope PR is the explicit review/decision boundary.
 
