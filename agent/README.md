@@ -14,7 +14,7 @@ This directory holds the authored Markdown-first agent instructions: the one sou
 - Role-specific workstreams live in the sibling folder of their role file (for example worker/chatgpt-task.md). They inherit that role's authority and are usually loaded through it.
 - [Shared workstreams](shared/workstreams/) are independently callable procedures available to roles permitted by the active assignment.
 - [Shared run policy](shared/run-contract.md), [glossary](shared/glossary.md) and [domain map](shared/domains.md) are referenced sources, not another role.
-- **Classify instructions by responsibility or trigger, not packaging.** Role obligations apply regardless of the assignment; a workstream supplies the steps for a specific objective, condition or environment. Shared policy and reference material have one home. A script, template or brief that belongs to one lives in a folder with the same name beside it (for example `shared/workstreams/codex-in-claude-cloud/` next to `codex-in-claude-cloud.md`, and `shared/run-contract/` next to `run-contract.md`). The `rule-homes` check enforces this.
+- **Classify instructions by responsibility or trigger, not packaging.** Role obligations apply regardless of the assignment; a workstream supplies the steps for a specific objective, condition or environment. Shared policy and reference material have one home. A reference supplies knowledge, criteria or tool instructions, not a second procedure or role. Place workstream-owned references in the workstream's sibling folder; shared environment and cross-procedure references use their named shared directories. Do not publish a skill merely because a document exists. A script, template or brief that belongs to one lives in a folder with the same name beside it (for example `shared/workstreams/codex-in-claude-cloud/` next to `codex-in-claude-cloud.md`, and `shared/run-contract/` next to `run-contract.md`). The `rule-homes` check enforces this.
 
 ## Shared workstreams
 
@@ -49,6 +49,8 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 <!-- shared-workstreams:end -->
 
 ## Author a document
+
+Publish only documents that a fresh agent reasonably selects as its entry point. Linked procedures remain mandatory when their trigger is met, without a generated skill. See the [extension recipe](shared/workstreams/improve/extension-recipes.md#add-or-edit-a-workstream).
 
 Write each document with a useful first-level (H1) heading. For the required frontmatter description (including length and punctuation), and the optional skill-discovery flag, see Otto's [document format](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance).
 

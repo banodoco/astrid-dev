@@ -39,3 +39,10 @@ Use a measurement session when a representative fixture takes long enough to com
 - Use a fresh headless Chrome profile per run. Give Chrome a private short temporary directory such as one created with `mktemp -d /tmp/astrid-browser.XXXXXX`. A deep stack path can exceed the Linux singleton socket length before Chrome opens a page. Stop the browser, dispose of its profile and temporary directory, and stop the owned stack after the evidence is safe.
 - Run one timed arm at a time. Pause fixture builds, installs and test workers during each arm. Keep the exact trace, exit status, revisions, verified restore receipt, disk observations, product outcomes and cleanup. Keep CPU and elapsed-time clocks separate and state the events that bound each interval.
 - After a container restart, check the durable phase receipts, active ownership, ports, operation locks, disk and any browser profiles before resuming. Keep the last verified artifact and repeat only an unfinished setup step through normal product recovery. When a gesture may have occurred, verify its authoritative result before any replacement run. Mark an interrupted observation in the record.
+
+## How we measure
+
+- **Profile the real installed path before building a speed fix.** A stand-in measurement (bytes hashed in a development setup, a unit benchmark) can point at the wrong cost: Plan 81's first Part 2 cut hashing by two thirds in development and saved nothing installed, because the installed command took a path the memo switched itself off on.
+- **Account for the whole time.** A stage table (`astrid generate --timings`) or a sampling profiler (`py-spy`, 100 Hz, idle frames included) on the installed build; report seconds by function group covering at least 95% of the wall time, and say what is unattributed.
+- **Compare arms on the same machine, same instrumentation, alternating samples,** five after a warm-up, medians. Absolute times differ between machines; the saving is what counts.
+- **Prove speed and behaviour before hosted CI.** A full Agent CI run takes about three hours; it is the final check on something already shown to work.
