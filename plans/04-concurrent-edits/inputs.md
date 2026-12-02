@@ -1,10 +1,14 @@
 # Inputs: refined concurrent editing
 
-> **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
+> **Release 17 decision:** Plan 04 folds into Plan 63; the historical proposal below is superseded where it conflicts.
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
 **Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+
+## Release 17 decision
+
+Plan 04 folds into [Plan 63](../63-dependable-saving/plan.md): its independent verdict is a Plan 63 row beside DS-R, and Plan 04 closes on that verdict. Preserve the two-writer, no-overwrite and no-blocking acceptance ([#2057](https://github.com/banodoco/astrid-dev/issues/2057)) and cooperative limit; map the seven SDK and eight hosted cases to current tests (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 ## Starting code and branch policy
 

@@ -1,3 +1,5 @@
+Release 17 scope locked 2 Dec 2026: see [scope review](evidence/2026-12-02-scope-review.md); R17-0 rewrites these cards to it. First cards DS-1 to DS-3 now; DS-4 after Release 16's #2576 fix.
+
 # Tasks — Dependable saving
 
 > **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.

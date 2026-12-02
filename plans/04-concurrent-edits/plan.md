@@ -1,6 +1,6 @@
 # 04 — Refined concurrent editing
 
-> **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
+> **Release 17 decision:** Plan 04 folds into Plan 63; the historical proposal below is superseded where it conflicts.
 
 **Project:** Refined concurrent editing
 
@@ -12,7 +12,7 @@
 
 **Estimate:** TBD — shared implementation in P63; independent acceptance and demonstrated repairs only
 
-**Waiting on:** Historical App eight-case and SDK checks passed on earlier inputs; current tuple acceptance remains unrecorded. [SC-04](https://github.com/banodoco/astrid-dev/blob/cbd951924424ecbad213d3ad999a75ade2aabb51/plans/04-concurrent-edits/evidence/release-16-scoping/SC-04.md) identifies same-actor custody, recovery and undo gaps. Use P63 as shared implementation owner per proposed R16 reconciliation, preserve CE-FINAL seven SDK/eight hosted cases and named independent verdict; no duplicate implementation or premature closure.
+**Waiting on:** Plan 63 implements the residual and carries the independent concurrency verdict as a row beside DS-R; Plan 04 closes on that verdict. Map CE-FINAL’s seven SDK and eight hosted cases, run the cooperative limit, and retain two-writer acceptance ([#2057](https://github.com/banodoco/astrid-dev/issues/2057)) (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Vision gaps:** [Trustworthy user control](../../vision/gaps/F-002-safe-user-control.md) (primary).
 
@@ -27,6 +27,8 @@ Complete the retained concurrent-editing behavior so agent edits respect user ed
 - **Build on:** retained concurrent-editing work and the promoted generation tuple. Exact historical SHAs, evidence limits, and branch rules are in [inputs.md](inputs.md).
 
 ## Sequence
+
+The following sequence is historical; R17-0 cards the verdict in Plan 63 under the accepted fold above.
 
 Run [CE-FINAL](tasks.md#ce-final) and, only for a demonstrated failure, [CE-REPAIR](tasks.md#ce-repair-only-if-required); then complete the existing [CE-END](tasks.md#ce-end) review. After generation integration is promoted, [compose](tasks.md#ce-compose) once on frozen current bases, [review](tasks.md#ce-review), and [promote](tasks.md#ce-promote) the same immutable heads. Dependencies and exact proof are in [tasks.md](tasks.md).
 
