@@ -47,7 +47,7 @@ Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master d
 2. **Supervise:** at the agreed cadence, find work that is ready, moving, submitted or stalled and take the next useful action.
 3. **Unblock:** resolve routine delivery friction; escalate real technical, cross-plan or owner decisions. Raise and answer every flag by the [flags workstream](../shared/workstreams/flags.md): send back what the sender could decide, and fix the guidance that made it necessary. Improve the brief or skill when the same question recurs, rather than adding supervision overhead.
 
-**You answer for your lane.** In a lane, you are the one [accountable agent](../shared/run-contract.md#who-answers-for-a-run) for every plan run in it, in either option, and you answer to the owner. Your managers and their ChatGPT chats are bounded delegates. Outside a lane, if you host the manager, you answer for the run too: when Codex runs the project inside your session, you are its accountable agent, not an idle advisor ([below](#use-codex-from-claude-cloud)).
+**You answer for your lane.** In a lane, you are the one [accountable agent](../shared/run-contract.md#who-answers-for-a-run) for every plan run in it, in either option, and you answer to the owner. Your managers and their ChatGPT chats are bounded delegates. Outside a lane, if you host the manager, you answer for the run too: when Codex runs the project inside your session, you are its accountable agent, not an idle advisor ([host mechanics](../shared/environments/codex-in-claude-cloud.md#use-codex-from-claude-cloud)).
 
 **Across a release, the [Release Lead](leader.md) owns the release,** and proposes lanes with the owner, who chooses them, and [sets your route](leader.md#divide-the-release-into-lanes). An orchestrator coordinates its assigned managers; an existing named release lead retains authority until the owner explicitly transfers that role.
 
@@ -98,9 +98,6 @@ Every start, in a lane or outside one, follows the [start-session workstream](..
 
 **Don't add a second accountable agent.** Outside a lane, a separate plan manager answers for its run and you advise or supervise. In a lane, you answer for the run, and its managers and their ChatGPT chats are your bounded delegates, not other plan owners. The Release Lead owns release delivery, not a second copy of the plan run.
 
-## Claude Cloud setup: no permission prompts
-
-For a Claude Cloud host, follow the [Codex-in-Claude workstream](../shared/environments/codex-in-claude-cloud.md#claude-cloud-setup-no-permission-prompts). The [run contract](../shared/run-contract.md#who-answers-for-a-run) still decides authority and permissions.
 
 ## Workstreams
 
@@ -118,11 +115,8 @@ Choose the workstream that fits the environment and assignment; these are **path
 <!-- workstreams:end -->
 
 
-The Codex Cloud environment workstreams select **how sessions run** and can accompany a lane's `chatgpt` option. The [Codex Cloud guide](../shared/environments/codex-cloud-sessions.md) and [Codex-in-Claude guide](../shared/environments/codex-in-claude-cloud.md) retain their technical commands and scripts. Live supervision remains the responsible manager's job; no board or timer by itself wakes a stopped session.
+The Codex Cloud environment guides explain **how sessions run** and can accompany a lane's `chatgpt` option. For Claude Cloud permission setup and the worker/manager choice, use the [host guide](../shared/environments/codex-in-claude-cloud.md). The [Codex Cloud guide](../shared/environments/codex-cloud-sessions.md) and [Codex-in-Claude guide](../shared/environments/codex-in-claude-cloud.md) retain their technical commands and scripts. Live supervision remains the responsible manager's job; no board or timer by itself wakes a stopped session.
 
-## Use Codex from Claude Cloud
-
-For the choice between hosted **Codex workers** and a **Codex manager**, including keep-alive, the run board and recovery, follow the [Codex-in-Claude workstream](../shared/environments/codex-in-claude-cloud.md#use-codex-from-claude-cloud). This anchor is retained for existing references.
 
 ## Shared workstreams
 

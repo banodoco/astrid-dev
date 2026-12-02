@@ -63,6 +63,10 @@ A PR left open with no owner is how astrid-dev reached 72 open PRs in November 2
 - **Raw data stays out of git.** Raw profiles, traces and large logs (anything over about 1 MB, or thousands of files) are not committed. Land the run's `README.md` or summary, and link the full output at a commit or in external storage.
 - **Keep cited branches.** When you close a PR whose commits are linked from `main`, keep its branch.
 
+### Before pushing
+
+Before pushing a change to `scripts/` or adding a release brief or plan, run `python3 -m unittest discover -s scripts -p "test_*.py"` and `python3 scripts/astrid_dev.py check`. Follow [Improve](improve.md) for changes to guidance and the relevant generated views and skills.
+
 ### When a check fails
 
 Fix the cause in your change. If a required check fails on `main` too, that is not your PR's fault. Re-run the failed job once. If it fails again, follow [Get to green](green.md) for that check, and say so on your PR. [Never weaken or skip a check](../run-contract.md#checks-and-failure-repair) to get a PR in.

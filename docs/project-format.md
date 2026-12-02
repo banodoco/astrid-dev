@@ -1,6 +1,6 @@
 # Issues and project packs
 
-[Start with Astrid's agent start document](../agent/start.md) and the [contributor/writing workflow](../agent/start.md). **Bugs, small improvements, maintenance and documentation fixes belong in an issue or an existing task**, with a focused PR and evidence. They do not need a new project folder. Create a project only for an independently useful result that merits its own priority, owner, dependencies and completion criteria.
+[Start with Astrid's agent start document](../agent/start.md) and the [documentation routing](../agent/shared/workstreams/improve/documentation-routing.md). **Bugs, small improvements, maintenance and documentation fixes belong in an issue or an existing task**, with a focused PR and evidence. They do not need a new project folder. Create a project only for an independently useful result that merits its own priority, owner, dependencies and completion criteria.
 
 Each gap-linked project declares **exactly one primary gap**, with optional secondary references. The public vision lists the project under its primary gap only, avoiding repetitive project cards across pillars and principles. Secondary links explain dependencies; they are not extra homes for the project. Foundational enablers may have no gap.
 

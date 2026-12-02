@@ -226,7 +226,12 @@ class AgentDocumentTests(unittest.TestCase):
         }
         self.assertTrue(set(required_skills).issubset(by_path), sorted(set(required_skills) - set(by_path)))
         self.assertTrue(required_references.issubset(by_path), sorted(required_references - set(by_path)))
-        self.assertNotIn("roles/manager/chatgpt-task.md", by_path)
+        for retired in ("roles/manager/chatgpt-task.md", "roles/orchestrator/codex-cloud-sessions.md",
+                        "shared/workstreams/codex-app.md", "shared/workstreams/codex-in-claude-cloud.md"):
+            self.assertNotIn(retired, by_path)
+        for retired in ("docs/contribution-workflow.md", "docs/extending.md",
+                        "docs/contribution-automation-setup.md"):
+            self.assertFalse((root / retired).exists(), retired)
         self.assertEqual(by_path["roles/worker/chatgpt-task.md"].kind, "workstream")
         for path, skill_name in required_skills.items():
             with self.subTest(path=path):

@@ -55,8 +55,8 @@ Plans tag each task with its route, and execution uses that same tag. Normally *
 |---|---|---|
 | A plan in a [lane](glossary.md), in either option | The lane's orchestrator, for every plan run in the lane | Its managers and their ChatGPT chats are bounded delegates; the Lead holds the release-level part |
 | Outside a lane: a manager in its own session for a whole plan | That manager | The orchestrator advises, and stays idle between questions |
-| Outside a lane: a Claude session with [Codex workers](../roles/orchestrator.md#use-codex-from-claude-cloud) (the default with Codex) | That session: it is the manager | Each Codex call does one card and returns |
-| Outside a lane: a Codex manager [hosted in a Claude session](../roles/orchestrator.md#use-codex-from-claude-cloud) (only by choice) | The hosting session | Codex dispatches, judges and integrates the tasks; the host does everything Codex can't |
+| Outside a lane: a Claude session with [Codex workers](environments/codex-in-claude-cloud.md#use-codex-from-claude-cloud) (the default with Codex) | That session: it is the manager | Each Codex call does one card and returns |
+| Outside a lane: a Codex manager [hosted in a Claude session](environments/codex-in-claude-cloud.md#use-codex-from-claude-cloud) (only by choice) | The hosting session | Codex dispatches, judges and integrates the tasks; the host does everything Codex can't |
 | One agent doing a small project itself | That agent | None |
 
 **How a question or blocker travels between levels,** raised and answered, is the [flags workstream](workstreams/flags.md).

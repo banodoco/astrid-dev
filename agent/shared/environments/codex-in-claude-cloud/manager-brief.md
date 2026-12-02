@@ -4,7 +4,7 @@ description: Mechanics every Codex manager hosted in a Claude cloud session shar
 
 # Codex manager mechanics
 
-**Environment:** a Codex manager hosted in a Claude Code cloud session ([environment guide](../codex-in-claude-cloud.md)); for Codex Cloud chats see the [Codex Cloud guide](../codex-cloud-sessions.md). Which shape a run uses is in the [orchestrate skill](../../../roles/orchestrator.md#use-codex-from-claude-cloud). Use this file only when a Codex manager was chosen, for a reason the lane brief records.
+**Environment:** a Codex manager hosted in a Claude Code cloud session ([environment guide](../codex-in-claude-cloud.md)); for Codex Cloud chats see the [Codex Cloud guide](../codex-cloud-sessions.md). Which shape a run uses is in the [host guide](../codex-in-claude-cloud.md#use-codex-from-claude-cloud). Use this file only when a Codex manager was chosen, for a reason the lane brief records.
 
 This file is not a per-run brief and is never copied or filled in. Your start message is one line: it names the lane brief, whose Roles and Merges grant your authority, and the plan's `tasks.md`. The plan, its branches, its timing and its limits come from those two files.
 
