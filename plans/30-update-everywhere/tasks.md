@@ -19,7 +19,7 @@ Routes: **N** = normal, **X** = very hard, **S** = super hard (see the [run cont
 | LA-5 Hosted Update now vs a running local launcher | X | LA-1 | runtime `update.py` status (local launcher reason `local-launcher`), app `resolveUpdate.ts` | With dev:local running, astrid.haus shows the local-launcher reason and the `npm run update` line | [ ] not started (Plan 30) |
 | LA-6 Define local repair | N | LA-1 | app `AstridUpdatesSection.tsx:159`, `copy.ts`, `dev-local-workspace.mjs:61-73` | A degraded Runtime under dev:local shows one repair line, then restart dev:local | [ ] not started (Plan 30) |
 | LA-7 App-half update log | N | UR-15l-2 | app `local-update-checkout.mjs`, `local-update-runner.mjs`, runtime `diagnostics.py` | A failed `npm ci` in prepare appears in Download diagnostics under its own label | [ ] not started (Plan 30) |
-| UR-R Up to two independent reviews before closing | S | UR-15–UR-18b and LA-1–LA-7 | all Plan 30 scopes (read-only review) | Same review rounds as [Plan 29](../29-update-and-release/tasks.md#ur-r-review-rounds); findings become rows `UR-R<round>.<n>` directly below this one, done before the next round | [ ] |
+| UR-R Independent reviews (at most 2 rounds) before closing | S | UR-15–UR-18b and LA-1–LA-7 | all Plan 30 scopes (read-only review) | Same review rounds as [Plan 29](../29-update-and-release/tasks.md#ur-r-review-rounds); findings become rows `UR-R<round>.<n>` directly below this one, done before the next round | [ ] rounds used: 0 of 2 |
 
 ## Task details
 

@@ -16,7 +16,7 @@ This plan holds Plan 29's second phase, split out so it can have its own priorit
 
 **Challenge:** Reviewed — the same independent reviews as Plan 29, which moved these items out of the first phase.
 
-**Review rounds:** at most two before closing (owner, 8 Nov 2026). The work is mostly lower-risk proof and schema tasks, though UR-15 is S.
+**Review rounds:** R at most 2 rounds; total review budget 2 rounds, as agreed by the owner on 8 Nov 2026.
 
 **Proof and limits:** see [plan.md](plan.md#completion). The share of users on systemd below 254 is unknown; there is no install telemetry.
 
