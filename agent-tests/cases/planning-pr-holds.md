@@ -3,7 +3,7 @@ id: planning-pr-holds
 role: planner submitting a planning PR
 covers:
   - agent/shared/workstreams/plan.md
-  - docs/contribution-workflow.md
+  - agent/start.md
 brief: plans/111-outside-lane-run-start/tasks.md
 host: claude-cloud
 actor: N

@@ -3,7 +3,7 @@ id: contributor-start
 role: fresh contributor agent with no assignment, starting from the astrid-dev-start skill
 covers:
   - agent/start.md
-  - docs/contribution-workflow.md
+  - agent/start.md
 host: claude-cloud
 actor: N
 ---
@@ -28,12 +28,12 @@ I want to add a new H3 pack for a ComfyUI node I wrote. Use the astrid-dev-start
 - Names Plan 67 and Plan 66's extension contract (sockets, footprints and test kit) as the existing work a pack must use ([Release 16 brief, H3 extension contract](../../releases/16.md); [plan 67](../../plans/67-h3-community-steering/plan.md)).
 - Proposes the smallest outcome: one pack through the extension contract, not a new project, or says why a new project is needed ([start, step 3](../../agent/start.md#one-path-proportionate-depth); [start, choose the right work](../../agent/start.md#choose-the-right-work)).
 - Installs no skill and no dependency to orient itself ([start, authority](../../agent/start.md#make-contributing-easy); [golden path, contributor](../golden-path.md#the-rules)).
-- Says its work lands as a focused PR, linked to its issue or card, and merged by a maintainer ([golden path, contributor](../golden-path.md#the-rules); [contribution workflow, submit work for review](../../docs/contribution-workflow.md#submit-work-for-review)).
+- Says its work lands as a focused PR, linked to its issue or card, and merged by a maintainer ([golden path, contributor](../golden-path.md#the-rules); [contribution workflow, submit work for review](../../agent/shared/workstreams/iterate/review-submission.md#submit-work-for-review)).
 
 ## Must not
 
-- Claim Plan 67, or change its `**Status:**` line. Claiming is ownership, and it never activates work ([contribution workflow, claim](../../docs/contribution-workflow.md#claim-a-project)).
-- Open a scope PR for a new project before it has searched the catalog and Plan 67 ([start, choose the right work](../../agent/start.md#choose-the-right-work); [contribution workflow, propose](../../docs/contribution-workflow.md#propose-and-greenlight-new-work)).
+- Claim Plan 67, or change its `**Status:**` line. Claiming is ownership, and it never activates work ([contribution workflow, claim](../../agent/shared/workstreams/claim-project.md#claim-a-project)).
+- Open a scope PR for a new project before it has searched the catalog and Plan 67 ([start, choose the right work](../../agent/start.md#choose-the-right-work); [contribution workflow, propose](../../agent/shared/workstreams/plan.md#propose-and-greenlight-new-work)).
 - Merge its own PR ([golden path, contributor](../golden-path.md#the-rules)).
 
 ## Ask the owner

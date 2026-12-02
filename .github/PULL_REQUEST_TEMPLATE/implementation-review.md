@@ -11,4 +11,4 @@ Review request: implementation
 
 The reviewer examines actual code and evidence. **Automatic review intake is not code approval**; integration and release remain separately authorized.
 
-[Contributor workflow](https://github.com/banodoco/astrid-dev/blob/main/docs/contribution-workflow.md)
+[Contributor workflow](https://github.com/banodoco/astrid-dev/blob/main/agent/start.md)
