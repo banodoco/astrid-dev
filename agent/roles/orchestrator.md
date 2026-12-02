@@ -100,7 +100,7 @@ Every start, in a lane or outside one, follows the [start-session workstream](..
 
 ## Claude Cloud setup: no permission prompts
 
-For a Claude Cloud host, follow the [Codex-in-Claude workstream](../shared/workstreams/codex-in-claude-cloud.md#claude-cloud-setup-no-permission-prompts). The [run contract](../shared/run-contract.md#who-answers-for-a-run) still decides authority and permissions.
+For a Claude Cloud host, follow the [Codex-in-Claude workstream](../shared/environments/codex-in-claude-cloud.md#claude-cloud-setup-no-permission-prompts). The [run contract](../shared/run-contract.md#who-answers-for-a-run) still decides authority and permissions.
 
 ## Workstreams
 
@@ -118,11 +118,11 @@ Choose the workstream that fits the environment and assignment; these are **path
 <!-- workstreams:end -->
 
 
-The Codex Cloud environment workstreams select **how sessions run** and can accompany a lane's `chatgpt` option. The [Codex Cloud guide](orchestrator/codex-cloud-sessions.md) and [Codex-in-Claude guide](../shared/workstreams/codex-in-claude-cloud.md) retain their technical commands and scripts. Live supervision remains the responsible manager's job; no board or timer by itself wakes a stopped session.
+The Codex Cloud environment workstreams select **how sessions run** and can accompany a lane's `chatgpt` option. The [Codex Cloud guide](../shared/environments/codex-cloud-sessions.md) and [Codex-in-Claude guide](../shared/environments/codex-in-claude-cloud.md) retain their technical commands and scripts. Live supervision remains the responsible manager's job; no board or timer by itself wakes a stopped session.
 
 ## Use Codex from Claude Cloud
 
-For the choice between hosted **Codex workers** and a **Codex manager**, including keep-alive, the run board and recovery, follow the [Codex-in-Claude workstream](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). This anchor is retained for existing references.
+For the choice between hosted **Codex workers** and a **Codex manager**, including keep-alive, the run board and recovery, follow the [Codex-in-Claude workstream](../shared/environments/codex-in-claude-cloud.md#use-codex-from-claude-cloud). This anchor is retained for existing references.
 
 ## Shared workstreams
 
