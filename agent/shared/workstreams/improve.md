@@ -35,9 +35,9 @@ Classify instructions by responsibility or trigger using [Otto's author guidance
 | --- | --- | --- |
 | A run rule: [routes and families](../run-contract.md#routing-and-bindings); [taste tasks](../run-contract.md#who-answers-for-a-run); [stopping thresholds](../run-contract.md#cheapest-model-first); [authority, Run start, merges of progress PRs](../run-contract.md#who-answers-for-a-run); [commits only, credentials, rented machines](../run-contract.md#scope-source-identity-and-state); [no test edited to pass](../run-contract.md#checks-and-failure-repair); [merge-case test scope, check before commit](../run-contract.md#when-a-test-run-is-load-bearing); [blocking findings, review rounds](../run-contract.md#review-and-promotion-boundaries); [boards, who checks in, milestones, liveness](../run-contract.md#coordination-boards-and-check-ins) | [run contract](../run-contract.md) | judgment |
 | A role's own steps and selected workstreams: a [Release Lead](../../roles/leader.md) and its [lane workstream](../../roles/leader/lane-orchestrators.md); a manager's [progress](../../roles/manager.md#the-answer), [plan branch and worker cards](../../roles/manager.md#steps) (including `AskUserQuestion`); an orchestrator's [workstreams](../../roles/orchestrator.md#workstreams) and [closing](../../roles/orchestrator/supervise-check-in.md#close-the-run) | that role's document and sibling workstream folder | judgment |
-| Running Codex from a Claude session: workers are the default; a Codex manager's check-in | [Codex-in-Claude workstream](codex-in-claude-cloud.md#use-codex-from-claude-cloud) | judgment |
+| Running Codex from a Claude session: workers are the default; a Codex manager's check-in | [Codex-in-Claude workstream](../environments/codex-in-claude-cloud.md#use-codex-from-claude-cloud) | judgment |
 | Reading CI results, getting them complete, using GitHub Actions for tests | [green workstream](green.md) | judgment |
-| Installing skills for Codex | the guide for that environment: [Claude cloud](codex-in-claude-cloud.md) or [Codex cloud](../../roles/orchestrator/codex-cloud-sessions.md) | judgment |
+| Installing skills for Codex | the guide for that environment: [Claude cloud](../environments/codex-in-claude-cloud.md) or [Codex cloud](../environments/codex-cloud-sessions.md) | judgment |
 | Vision wording: an element, an aspiration, its lists | [contribution workflow](improve/documentation-routing.md#write-or-improve-documentation) | `subjects`, owner review |
 | Release rationale, scope and contributions | the [release brief](../../../templates/release/release.md) | `release-documents` |
 | Version and major-version decisions, with generated release material | [strategy](../../../strategy.md); [hierarchy](../pipeline.md#review-the-strategy) | `strategy-consistency`, `generated-views` |
@@ -51,8 +51,8 @@ Classify instructions by responsibility or trigger using [Otto's author guidance
 | A generated page | `scripts/views.py`; how: [extending guide](improve/extension-recipes.md#add-a-generated-view) | `generated-views` |
 | Who owns a project; who merges; accountability, not permission | principle 5 in the [principles](../../../docs/contribution-design-principles.md#the-principles); the [glossary](../glossary.md)'s project owner | `catalog-paths`, judgment |
 | A principle | the [principles](../../../docs/contribution-design-principles.md#the-principles) | judgment |
-| A question, bug, observation or idea about Astrid | the [Issues section](../../../docs/contribution-workflow.md#issues) and each type's [form](../../../.github/ISSUE_TEMPLATE) | GitHub's forms, judgment |
-| Friction in astrid-dev | a [`meta` issue](../../../docs/contribution-workflow.md#issues) | search-first issue filing |
+| A question, bug, observation or idea about Astrid | the [Issues section](report-issue.md#issues) and each type's [form](../../../.github/ISSUE_TEMPLATE) | GitHub's forms, judgment |
+| Friction in astrid-dev | a [`meta` issue](report-issue.md#issues) | search-first issue filing |
 
 ## Supporting recipes
 

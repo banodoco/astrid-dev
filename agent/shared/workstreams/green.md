@@ -128,7 +128,7 @@ For each side, and each workflow in scope:
   - List runs: `GET /repos/<o>/<r>/actions/runs?branch=<b>` or `?head_sha=<sha>`.
   - List jobs: `.../runs/<id>/jobs?per_page=100`, or `.../runs/<id>/attempts/<n>/jobs` for an earlier attempt.
   - Fetch a log: `.../actions/jobs/<id>/logs` (follow the redirect).
-  - Fetch artifacts: [`fetch-artifacts.sh`](codex-in-claude-cloud/fetch-artifacts.sh).
+  - Fetch artifacts: [`fetch-artifacts.sh`](../environments/codex-in-claude-cloud/fetch-artifacts.sh).
   - Cancel your own run: `POST .../runs/<id>/cancel`.
 - **Timestamps.** A job log prefixes every line with a timestamp. Strip it with the regex `^\S+Z ` (for example, Python `re.sub`) before sorting, or the sorter finds nothing. Grep for the failing ids rather than reading whole logs. Logs and artifacts expire (test durations after 3 days, and some logs vanish), so commit the evidence when you take it.
 - **Know each workflow's trigger.** Read its `on:` block before relying on a run. This is the one statement of what CI runs:
@@ -153,4 +153,4 @@ The loop runs at CI's pace, about two hours a cycle at Agent scale, so:
 - **Run everything independent at once:** measurement, clustering and disjoint fix cards, using cheap helpers for the mechanical parts ([routes](../run-contract.md#cheapest-model-first)).
 - **Turn repeated judgment into a tool** in `env/`. A recipe you have run twice by hand is the next tool card.
 - **Spend review where it bears load:** a disputed bucket, a change to an assertion, the decision to spec a project, and the qualifying run.
-- **Record every friction** in a [`meta` issue](../../../docs/contribution-workflow.md#issues), so the next run starts from a better skill.
+- **Record every friction** in a [`meta` issue](report-issue.md#issues), so the next run starts from a better skill.

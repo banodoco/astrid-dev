@@ -42,4 +42,4 @@ Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). 
 4. **Consider release placement every time.** For the receiving issue or plan, check whether it is already in an upcoming release: an issue has the `release:<NN>` label, or a plan is listed under that brief's Included plans. If not, decide whether it should be. For an issue, add the next release's label when it fits that release's theme; otherwise record why it waits. For a plan, propose placement to the owner; only with the owner's agreement add it to the brief's Included plans and Branches table. Record the decision either way.
 5. **Record the route** on the plan's board, with its link.
 
-Never drop a finding silently. Filing and labelling follow the [contribution workflow](../../../docs/contribution-workflow.md#issues).
+Never drop a finding silently. Filing and labelling follow the [contribution workflow](report-issue.md#issues).

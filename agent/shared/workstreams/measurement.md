@@ -24,7 +24,7 @@ Prepare one fixture, then measure one arm at a time and recover from restarts as
 
 The trace, exit status, revisions, verified restore receipt, disk observations, product outcomes and cleanup are recorded, and interrupted observations are marked.
 
-Use a measurement session when a representative fixture takes long enough to compete with managers or test workers, or when browser, App and Runtime timings need quiet cores. A separate workspace on the same constrained machine still shares its CPU. Keep one active stack in the measurement session and put the result receipts in a durable directory. Follow the [hosting workstream](codex-in-claude-cloud.md) for the manager's check-ins and restart supervision.
+Use a measurement session when a representative fixture takes long enough to compete with managers or test workers, or when browser, App and Runtime timings need quiet cores. A separate workspace on the same constrained machine still shares its CPU. Keep one active stack in the measurement session and put the result receipts in a durable directory. Follow the [hosting workstream](../environments/codex-in-claude-cloud.md) for the manager's check-ins and restart supervision.
 
 ## Prepare one reusable fixture
 

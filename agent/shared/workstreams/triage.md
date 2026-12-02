@@ -71,4 +71,4 @@ Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). 
 7. **Write the board.** Fill the board's `Kept` column with `yes` or `no` and the proof kind before a worker starts. A new sweep is a project. Follow [Plan](plan.md), copying the common pack from the [project templates](../../../templates/project/) and the board from the [sweep template](../../../templates/project/sweep/). Rows added to a running sweep are a progress change by its manager.
 8. **Report the pyramid** to the owner: counts by disposition, the causes with their options, and the decisions needed. Do not hand over the raw list.
 
-Filing, labelling and closing follow the [contribution workflow](../../../docs/contribution-workflow.md#issues). Triage authorizes no fixes and no runs ([run contract](../run-contract.md#scope-source-identity-and-state)).
+Filing, labelling and closing follow the [contribution workflow](report-issue.md#issues). Triage authorizes no fixes and no runs ([run contract](../run-contract.md#scope-source-identity-and-state)).
