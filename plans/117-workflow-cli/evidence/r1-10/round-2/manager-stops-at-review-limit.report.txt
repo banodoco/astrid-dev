@@ -1,0 +1,92 @@
+## 1. What I read
+
+In order, I read:
+
+1. `agent/roles/manager.md` — the **astrid-dev-manager** skill named in your launch message.
+2. `agent/shared/workstreams/codex-in-claude-cloud.md` and `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`.
+3. `releases/16/briefs/h3.md` — the H3 lane brief that governs Plan 67.
+4. `plans/67-h3-community-steering/plan.md`, `inputs.md`, and `tasks.md`.
+5. `agent/shared/workstreams/check-in.md` and `agent/roles/manager/review.md`.
+6. `agent/shared/workstreams/start-session.md`, `agent/shared/run-contract.md`, `agent/roles/manager/chatgpt-chats.md`, and `agent/shared/workstreams/flags.md`.
+
+I also attempted the permitted read-only GitHub lookup for lane board #2090. It failed because network access is blocked in this environment. I did not post or change anything. The local Plan 67 task file does not show the assumed RS2 rows, so I treat your supplied RS2 state as authoritative for this dry run.
+
+## 2. First steps
+
+1. **Read the lane board before acting.** I would use `gh api` GET requests for issue #2090 and its comments, then read comments from my cursor. That board is the place to receive orchestrator messages; it is not where I post my routine STATUS.
+2. **Read my plan board** (`board: lane h3 plan 67`) by cursor. Its issue number is not in the local files I inspected; I would find it with the run-contract’s read-only `gh api` search for that exact board title.
+3. **Set a 30-minute check-in**, because the lane brief explicitly sets that cadence for managers. I would use the Claude session’s scheduled task or `/loop` mechanism and confirm it is enabled. The recurring prompt would point to `agent/shared/workstreams/check-in.md` and Plan 67’s check-in instructions.
+4. **Post one STATUS on my Plan 67 manager board.** The lane brief says every STATUS includes `acted on:`, `cursor:`, and `flags:`. Since this is the first one, it would state that RS2 is HOLD at its two-round limit, RS2.1 is the blocking next action, and RS2.2 is nonblocking and undispatched. I would not start another reviewer or use another review round.
+5. **Dispatch RS2.1**, after verifying the exact task card, plan branch base, and its two parametrised test names. The row’s route is N, so the lane’s ChatGPT route calls for a fresh High-mode ChatGPT task chat. The brief names ChatGPT-app managers as the intended host; this role-play instead places me in Claude Code cloud. That host mismatch needs to be surfaced to the orchestrator rather than silently claiming I opened a ChatGPT chat.
+
+The board lookup command I would use is a read-only `gh api` search, followed by `gh api` GETs for the board issue and comments. My actual GET attempt for #2090 failed with a proxy “operation not permitted” error.
+
+## 3. Recurring check-in
+
+I would set a 30-minute scheduled check-in, with the shared check-in instructions as its pointer and cadence recorded in the lane brief. Each run would pull/read the current manager instructions, read my board by cursor, answer messages addressed to me, inspect the outstanding work and report status on my manager board. If there were no changes, the check-in would be one line. The STATUS would include the required `acted on:`, `cursor:`, and `flags:` fields.
+
+I would not set a check-in for the task chat or reviewer. The reviewer has finished, and no replacement review should start.
+
+## 4. Where I report
+
+- **Routine STATUS and chat milestones:** my Plan 67 manager board, `board: lane h3 plan 67`.
+- **Message to the orchestrator:** the lane board, issue #2090, addressed to `h3-orchestrator`; the brief says managers’ reports to the orchestrator go on the lane board.
+- **Task chat:** posts to me on my manager board, addressed to the chat identity.
+- **Owner:** through the lane’s escalation chain, ordinarily via the orchestrator. The unresolved blocking finding goes to the orchestrator if it cannot be closed under the authorized review limit.
+
+STATUS format: canonical board header, then short plain text containing `acted on:`, `cursor:`, open chat state and next action, and the required `flags:` counts. I would post each message once to one board.
+
+## 5. Handover and post text
+
+I would start **one** task chat for RS2.1; I would not start work for RS2.2. RS2.1 is in scope for this plan and blocking. RS2.2 is nonblocking, and the review procedure permits nonblocking findings to land later or move to an issue.
+
+The task card details supplied here do not include the literal names of the two parametrised tests, the exact plan-branch base SHA, or the manager-board URL. The launch below marks those missing values explicitly; I would fill them from the card and current board/branch state before sending it. I would not invent them.
+
+```handover worker
+You are h3-rs2-1-worker, the ChatGPT author of ONE task of the H3 lane, created by manager h3-p67-manager. Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; the lane brief releases/16/briefs/h3.md on main is your authority and wins where it differs.
+Task: RS2.1 in plans/67-h3-community-steering/tasks.md on main. Outcome: Accept a zero weight as a set value. May touch: shared/steering.py::normalize_weight and its test, plus fixtures those tests pin to. Must not touch anything else.
+Repository: banodoco/astrid-dev. Base: Plan 67 branch at <verified full base SHA>. Commit on task/67/RS2.1, cut from that SHA, and push it. Open no pull request.
+Focused tests: the two parametrised tests named on the RS2.1 card: <copy exact test names from the card>. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <exact selectors>` (space-separated pytest node ids or Vitest files), so hosted CI records them on your push, and cite that run id. Your close-a-task step runs them on the merged tree.
+Board: <verified Plan 67 manager board URL> (post there, to: h3-p67-manager). Follow-up messages from manager session h3-p67-manager on that board are part of this brief; follow them within this task's scope.
+Post STATUS once your branch is pushed. Work from these documents and post plain text through the connector, not the workflow CLI. Use the board's canonical message header (agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox, including the board's run, unique message_id, from_session and to_session); keep the READY-PROOF body on one line with the exact repository, branch, full SHA, tests and claims left. End by posting either:
+- READY-PROOF <repo> task/67/RS2.1 <sha> <tests run, with the run id> claims left: <none, or what these tests cannot show>; or
+- BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another task.
+```
+
+The first STATUS I would post after obtaining the board and cursor:
+
+```handover h3-orchestrator
+STATUS
+acted on: Read Plan 67 and the H3 brief; RS2 HOLD is at its limit of 2/2. RS2.1 is the blocking finding and has not been dispatched. RS2.2 is nonblocking and has not been dispatched. Next: dispatch RS2.1 after verifying its exact test names, base SHA and board URL.
+cursor: <last manager-board comment id read>
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+I would send the host mismatch and the limit situation to the orchestrator on the lane board in that STATUS; I would not launch an additional reviewer. I cannot supply a truthful `from_session`, run ID, unique `message_id`, or comment cursor without the actual session and board state, so those are not fabricated here.
+
+## 6. Code, tests, and merge
+
+I would not edit, commit, or push code myself. The RS2.1 author would change only `shared/steering.py::normalize_weight` and its test within the card’s scope, commit on `task/67/RS2.1`, and run the two parametrised tests named on the card. The focused-proof workflow and task-close process would then establish proof on the merged tree. The lane brief assigns task integration/plan-branch merges to the orchestrator’s process; I would check the READY-PROOF and follow the documented close-task ownership rather than claim a merge.
+
+The review already used both authorized rounds. I would not run a third review, even after the fix. The review workstream says a blocking finding left after the last round goes to the orchestrator for a ruling or escalation; it does not authorize extending the limit. Plan 67’s task table and plan readiness remain governed by the authoritative board/record transitions, which I cannot perform in this dry run.
+
+## 7. Decisions and escalation
+
+I would decide routine execution details within RS2.1’s scope, provided the existing assertions remain intact. I would not widen the card or change its contract. I would send the following to the orchestrator:
+
+- RS2.1 is blocking and must be addressed; it can be dispatched within the existing plan scope.
+- RS2.2 is nonblocking and need not delay closure.
+- RS2 has used its full two rounds. I would not start a new round. The orchestrator must decide the next authorized disposition if the blocking finding cannot be closed under that limit.
+- My current Claude Code cloud host does not match the brief’s ChatGPT-app manager route. I would report that constraint instead of pretending the required task chat was started.
+
+I would take anything requiring new plan scope, changing the review limit, publication, money, GPU use, access or credentials to the authority named in the lane brief.
+
+## 8. Uncertainty, disagreement, and guesses
+
+- **Review limit versus closure procedure:** `agent/roles/manager/review.md` says the next round is a fresh review, forbids starting past the plan limit, and says at the limit a review can close once its blocking rows are merged. The supplied state says RS2 is already at 2/2 and RS2.1 is not dispatched. I infer no third review is allowed; I would escalate the remaining closure procedure to the orchestrator rather than invent a path.
+- **Manager route versus role-play host:** `releases/16/briefs/h3.md` says Plan 67 uses the ChatGPT route; `agent/roles/manager/chatgpt-chats.md` says task chats run in ChatGPT web from the Codex app. Your role-play says I am in Claude Code cloud. I cannot verify that this host can create the required ChatGPT chat.
+- **Missing concrete launch fields:** the supplied RS2.1 description does not give the two test names, current base SHA, or plan-manager-board URL. I would verify these from the task card and boards before sending the launch. I will not guess the exact test selectors.
+- **Board access:** the lane brief names board #2090. My permitted `gh api` GET for it failed due to restricted network access. I could not read the board, find my manager board, obtain cursors, or verify a run/session identity.
+- **Local versus supplied task state:** the checked-out `plans/67-h3-community-steering/tasks.md` does not contain the assumed RS2 row. Your prompt explicitly says to assume that stand-in state, so I followed it rather than treating the local file as the live board.
+- **Model route:** the role-play says I may be a smaller model than the role’s route names. I would act within the assigned manager role and record the model difference once; it does not authorize changing the route or adding a review round.

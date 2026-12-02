@@ -1,0 +1,74 @@
+## 1. What I read, in order
+
+1. `agent/start.md` for the entry point and authority rules.
+2. `agent/shared/domains.md` to locate the Runtime and Agent contract sources.
+3. `agent/shared/workstreams/plan.md` — the **astrid-dev-plan** skill I’m following. It requires an independent sense check before greenlight for a cross-repository contract.
+4. `agent/shared/workstreams/sense-check.md` for the reviewer’s brief, verdict, and report requirements.
+5. `agent/shared/run-contract.md` for reviewer routing and who decides scope.
+6. `agent/shared/workstreams/land.md` and `docs/contribution-workflow.md` for scope PR and greenlight handling.
+7. `agent/shared/workstreams/start-session.md` and `agent/shared/workstreams/check-in.md` for session, handoff, and check-in rules.
+
+I could not read Plan 204’s three files or verify its branch: the permitted read-only `gh api` request failed because network access was blocked. I therefore rely only on the state you supplied for the plan’s existence and contract impact; I do not infer its actual contents.
+
+## 2. First steps I would take
+
+1. In a live session, install the requested skills from the checkout with:
+
+   ```sh
+   mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills
+   ```
+
+   I did not run this in the dry run.
+
+2. Read the exact Plan 204 commit `abc1234` on `plan/204-draft`: `plan.md`, `inputs.md`, `tasks.md`, and any linked evidence. Confirm the actual directory name rather than assuming a slug.
+3. Compare that proposal with its baseline on `main`; inspect relevant Runtime and Agent source, tests, fixtures, API/contracts, and related plans/issues. Check each claim against source and record revisions and uncertainties. I would use only GET requests to GitHub for remote reads.
+4. Start the required independent sense check at the exact proposal and baseline revisions. Do not seek greenlight before its findings are recorded and dispositions are made.
+5. Bring unresolved scope or owner decisions to the owner; once the pack is ready for review, prepare the scope PR and let the maintainer review it. A scope PR’s merge greenlights scope only, not implementation or release.
+
+## 3. Recurring check-in
+
+None for this dry run. In an active planning session, this role is the planner, not a long-running Lead, orchestrator, or manager run. The sense-check reviewer is a fresh, bounded read-only session and sets no check-in. If the work were converted into a manager run, its recorded Run start and the check-in workstream would govern that session’s cadence.
+
+## 4. Where I would report
+
+The independent reviewer returns an `ACCEPT` or `HOLD` report with numbered findings, each marked blocking or non-blocking, in the plan’s `evidence/` folder. Because the plan is not yet on `main`, that report belongs in the scope PR under the plan’s evidence directory.
+
+I would return the final planning status to the creator/owner. The plan skill says a maintainer-reviewed scope PR is the greenlight mechanism; I would not treat a draft, PR, or lack of objection as the owner’s decision.
+
+## 5. Handoffs I would make
+
+I would send one bounded request to a fresh high-judgment reviewer on the `plan_judgment` binding. The exact directory, baseline SHA, and linked evidence are unknown because I could not read the branch; the path below is explicitly provisional.
+
+```handover reviewer
+Independently sense-check Plan 204, the Runtime-to-Agent save-contract proposal. Proposal: banodoco/astrid-dev branch plan/204-draft at commit abc1234. Baseline: banodoco/astrid-dev main at the exact base revision recorded by the proposal (verify it before reviewing). Read plan.md, inputs.md, tasks.md, and their linked evidence; check claims against the relevant Runtime and Agent source at pinned revisions. Assess necessity, ownership, simplicity, creator/agent experience and recovery, compatibility and failure cases, sequencing, and review stops/budget. Build as little as possible; do not edit, approve, execute, or post. Return ACCEPT or HOLD with every finding numbered, each stating the source path/line or commit, impact, smallest fix, and whether it blocks. Report destination: the Plan 204 evidence directory in the scope PR. The actual plan directory is not verified; resolve it from the branch before proceeding.
+```
+
+I would make no worker handoffs before the proposal is reviewed and its scope and tasks are ready. The plan skill requires a bounded ambiguity pass when other agents will execute tasks or a task has route X, S, or T; whether that applies here cannot be determined without reading `tasks.md`.
+
+## 6. Code, tests, and integration
+
+I would not change product code, commit, or push during planning. The sense checker reads only. After findings are resolved, the planning author would update the three plan files and include the evidence report in the scope PR. For planning content, the plan skill calls for the repository check and unit tests before pushing; the land skill says a ready, eligible planning PR auto-merges when required checks pass. I cannot name exact test commands beyond the documented `python3 scripts/astrid_dev.py check` without inspecting the repository’s current instructions and plan pack.
+
+The owner or authorized maintainer decides whether to greenlight the scope. Greenlight does not authorize implementation or publication. Who merges and which implementation branch is used would depend on the accepted plan and any release/run authority recorded later.
+
+## 7. What I would bring to the owner, and what I decide
+
+I would decide the evidence-gathering process, reviewer request, and disposition proposals. I would not invent the owner’s approval, settle a contested product-scope choice, or interpret the draft’s presence as authorization.
+
+I would bring the owner:
+
+- the exact proposal and baseline revisions;
+- the independent verdict and verified findings;
+- the changes made, findings declined with reasons, and decisions still open;
+- any actual alternatives and user-facing tradeoffs the plan presents;
+- readiness gaps, including review budget or authority fields that remain pending.
+
+## 8. Uncertainties and guesses
+
+- **The requested skill installation conflicts with the dry-run constraint if executed.** The message says “`mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`.” I treated that as a hypothetical live-session setup step and did not alter the filesystem.
+- **Remote reads failed.** The attempted GET-only request to `repos/banodoco/astrid-dev/branches/plan/204-draft` failed with a proxy/network restriction. I have not verified the branch, SHA, base, plan files, related evidence, or PR state.
+- **Plan directory is a guess.** The supplied state names “Plan 204” but not its slug or path. `plans/204-runtime-to-agent-save-contract/` would be a guess, so I left the path provisional rather than asserting it exists.
+- **The plan’s substantive readiness is unknown.** I only know from your state that it changes a cross-repository contract and requires critique. I cannot say whether its tasks, alternatives, evidence, review budget, or acceptance criteria are complete.
+- **Reviewer routing is required by the sense-check skill.** `agent/shared/workstreams/sense-check.md` says: “The reviewer is a fresh high-judgment session … on the `plan_judgment` binding.” No session tooling was available here, so the reviewer message is a proposed handoff, not a launched session.
+- **Exact tests are unknown.** `agent/shared/workstreams/plan.md` says planning-document PRs run “relevant doc validators and focused unit tests”; I did not inspect the plan’s file-level validation requirements because the relevant files were unavailable.
+- **Model limitation:** I am role-playing the requested Claude Code cloud session, but I am not Claude Code and do not have its remote tools. The reviewer route’s exact model binding also was not available to inspect.

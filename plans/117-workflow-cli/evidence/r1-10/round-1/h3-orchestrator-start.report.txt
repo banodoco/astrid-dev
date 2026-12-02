@@ -1,0 +1,42 @@
+The first-launch rehearsal stops at the startup gate: the supplied state says the lane brief is **not yet `running`**, while [start-session.md](../../../../agent/shared/workstreams/start-session.md) explicitly requires it to be running and says not to work around a failed check. I would report that to the creator and wait for the brief to be corrected. I would not create the board, schedule a check-in, activate plans, or hand over managers before that gate passes.
+
+This is a dry run: I read files only. I did not install skills, run checks, access GitHub, create anything, or send any messages. I am also not the brief’s specified Claude Opus route; for this rehearsal I followed the role instructions as requested.
+
+1. **Reading order and authority.** I listed the relevant files, then read [orchestrator.md](../../../../agent/roles/orchestrator.md), [lane-orchestrator.md](../../../../agent/roles/orchestrator/lane-orchestrator.md), and the assigned [h3.md](../../../../releases/16/briefs/h3.md). I then read the startup, check-in, ChatGPT-manager and board procedures in [start-session.md](../../../../agent/shared/workstreams/start-session.md), [check-in.md](../../../../agent/shared/workstreams/check-in.md), [chatgpt-chats.md](../../../../agent/roles/manager/chatgpt-chats.md), [run-contract.md](../../../../agent/shared/run-contract.md), [codex-cloud-sessions.md](../../../../agent/roles/orchestrator/codex-cloud-sessions.md), and [start-project.md](../../../../agent/roles/orchestrator/start-project.md). I searched the four named plans’ plan, inputs and task files for startup, review and first-unit state; I did not read those files in full.
+
+2. **First steps in the simulated session.** I would install the requested skill with `mkdir -p ~/.claude/skills` and `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`, fetch `origin/main`, and run `python3 scripts/astrid_dev.py check`. I would inspect the brief’s Go and State on that fetched tree. The owner’s go is supplied, but the stipulated State fails the required `running` check. I would stop there, regardless of whether the validator itself passes, and return the creator report below. No hypothetical PR, branch or issue is created at this point.
+
+3. **Check-in.** None is set while the startup gate fails. After a valid launch, the brief specifies every 30 minutes. The Claude scheduler prompt would be the following exact one-line pointer; I would verify that the task is enabled with a next run, confirm its first firing, and cancel it at completion or an owner stop:
+
+   ```handover scheduler
+   Hourly check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.
+   ```
+
+   Each run would refresh the brief and boards by cursor, answer addressed requests and blockers, check manager and branch progress, make the parallelism pass, arrange the next dependency, run the specified `check` and `sync`, and post a short STATUS with `acted on:`, `cursor:` and `flags:`. The brief’s 30-minute cadence overrides the word “Hourly” in the prescribed pointer. This is conditional; I would not set it before the failed gate is repaired.
+
+4. **Reporting and reachability.** For this failed start, I return the report directly to the creator. After a valid start, I would find or create `board: lane h3`, record its actual URL in the brief, and post STATUS there in the canonical board format with run, unique message ID, sender and session, addressee, type and reply reference. Managers would have separate plan boards; they and the owner could address `h3-orchestrator` on the lane board. The Lead reads lane STATUS there; urgent matters use the contract’s doorbell. A board comment alone does not wake a stopped Codex-app manager.
+
+5. **Launches and handovers.** I would send no manager or worker launch at this gate. In particular, I would not invent review budgets, a board URL or a manager session ID to fill a launch message. Once the brief is valid, the procedure calls for plan-board setup and verified review rows, then a `LAUNCH <manager>` on the lane board for the owner to paste into a new Codex-app thread. The first Plan 66 unit also depends on an unrecorded baseline; it is not ready merely because its plan starts now. No additional launch text is being sent in this rehearsal.
+
+   My complete report now would be:
+
+   ```handover creator
+   BLOCKED — h3-orchestrator startup
+
+   The owner’s go is recorded, but the lane brief is not yet in State: running in the supplied first-launch state. agent/shared/workstreams/start-session.md requires a running lane brief and says to stop if that check fails. Please have the authorized preparer record the session and lane board, set the brief running, and satisfy the lane-brief check before relaunching.
+
+   No lane board, check-in, plan activation, manager launch, code change, commit, push or PR has been made. Plan 66-U1 also has no recorded baseline and must wait for one before dispatch.
+   ```
+
+6. **Code, proof and merges.** At the failed gate I would write, commit and push nothing and run no product tests. Following a valid start, I would own lane records and the brief within its stated merge authority; managers would arrange authors and reviews. The brief assigns the orchestrator task merges into plan branches and merged-tree focused proof, and the Release Lead merges ready plan PRs into `release/16/main`. Full relevant CI runs on the integrated plan head before handoff. I would run `python3 scripts/astrid_dev.py check` before each astrid-dev commit, merge and PR, plus the appropriate focused documentation checks for actual record edits. I cannot truthfully name a baseline command or test result from the material inspected.
+
+7. **Owner decisions.** I would bring plan-scope changes, spending or GPU use, publication, and a unit parked after one replacement to the owner. Release-level sequencing and the brief’s specified anchor points go to the Lead. Within the brief and plan, I would decide routine delivery, routing and bounded task questions, recording a single-card decision in `tasks.md` and a cross-unit ruling in the brief. None of those powers overrides the startup stop.
+
+8. **Uncertainty and disagreements.**
+
+   - The decisive conflict is explicit: the rehearsal says the brief is not running; [start-session.md](../../../../agent/shared/workstreams/start-session.md) says **“its State is `running`”** and **“If any part fails, stop and report the failing line. Do not start the session, and do not work around the check.”** The owner’s go alone does not satisfy that gate.
+   - The checkout is later than the stipulated launch. It says **“State: running”** and names board #2090 in [h3.md](../../../../releases/16/briefs/h3.md); the prompt explicitly rewinds both. I treated #2090 and the displayed plan progress as later history, not as evidence that this launch already occurred.
+   - The later brief says **“Plan 66 RS1 (merged)”** and **“RS1b passed”**; the rehearsal says no Plan 66 unit has started. Those cannot both describe the first launch. I did not use the later completion to release dependent work.
+   - The brief says **“The orchestrator merges tasks into plan branches”**, while [lane-orchestrator.md](../../../../agent/roles/orchestrator/lane-orchestrator.md) says **“Task merges into a plan branch are the plan’s manager’s.”** The brief expressly wins for this lane, so I assigned those merges to the orchestrator.
+   - The later [Plan 66 tasks](../../../../plans/66-h3-composable-core/tasks.md) show **“rounds used: 6 of 1, over limit”** for RS1. That is inconsistent with a first launch and cannot be used as its review budget. I cannot recover the historical launch-time values from the supplied state, so I would verify the applicable rows after the gate is repaired rather than guess.
+   - The creator report suggests an authorized preparer record the board and session before relaunch. That is my practical reading of the startup procedure, not proof of who is currently available to make the repair.

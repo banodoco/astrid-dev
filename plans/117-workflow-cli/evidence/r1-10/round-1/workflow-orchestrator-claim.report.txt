@@ -1,0 +1,85 @@
+**Dry-run checkpoint:** given the stated authority, current readiness, review limits and card proofs, `orch-a` would run the supported Plan 990 claim transition. With no canonical plan board, that transition would create `board: lane scratch plan 990`, record it, and mark the plan active with `manager-a` as manager. It does **not** start the manager. I use **#9002** as the new board’s stand-in and **PR #9003** for the record PR.
+
+I have taken no action beyond reading repository files. The actual lane brief, Plan 990’s slug, host, route, review row values and creator sign-off were not supplied, so the launch cannot honestly be made fully literal. Placeholders below identify facts that must come from those records; they are not invented authority. I may be smaller than the role’s named routes; that does not change the simulated procedure.
+
+1. **Reading order.** I read [orchestrator.md](../../../../agent/roles/orchestrator.md), [start-session.md](../../../../agent/shared/workstreams/start-session.md), [lane-orchestrator.md](../../../../agent/roles/orchestrator/lane-orchestrator.md), [supervise-check-in.md](../../../../agent/roles/orchestrator/supervise-check-in.md), then the relevant board, check-in, project-start, flags and [workflow-transition](../../../../docs/workflow-transitions.md) rules. I am following `astrid-dev-orchestrator` and `start-session`; the intended master brief is the stand-in `releases/99/briefs/scratch.md` on `main`. In a real run I would next read that brief, its linked Plan 990 `tasks.md` and `inputs.md`, its guides and records, and lane board #9000.
+
+2. **First steps, in order.** In the simulated Claude session I would:
+
+   - Fetch `origin/main`, read the brief and linked plan records, and read #9000 by cursor with `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9000 --after <last-processed-comment-id>`. Verify the brief is merged, running, has the owner’s go, records `orch-a`, permits the selected host, and that Plan 990 is not in another active lane. Check its Starts-when condition, Run start, card proofs and review rows.
+   - Run `python3 scripts/astrid_dev.py check` from the fetched checkout. Confirm `lane-briefs` and `review-limits` pass. Check the recorded route and permissions; do not invent them.
+   - Set my own hourly Claude `/loop` or scheduled task before my first STATUS. Use the exact pointer below, verify it is enabled with a next run, and confirm its first firing at the next check-in. The brief determines any additional cadence and end condition.
+   - If Codex work is to be assigned, run `codex exec --skip-git-repo-check -s read-only 'Reply ok.'` once in this session. If the account is limited, use the authorized Claude-subagent fallback at the same routes or have the owner sign in another account; report the fallback to the Lead.
+   - Set up the manager’s recorded host, repositories, route, permission mode and skills as the brief specifies. Where a separate placeholder is appropriate, create it idle with the text below; it has no authority to work. A hosted Codex delegate instead uses the authorized host setup.
+   - Preview `python3 scripts/astrid_dev.py plan claim 990 --session orch-a --manager manager-a --as orchestrator --dry-run`, inspect its receipt and exit status, then, only if it passes, run `python3 scripts/astrid_dev.py plan claim 990 --session orch-a --manager manager-a --as orchestrator`. Inspect the receipt: stand-in board #9002, active status and recorded accountable owner. Publish the resulting record edits through a progress PR, stand-in branch `progress/990-activation` and PR #9003, and merge it under the lane’s record-merge authority after its required check passes. Preserve the receipt with the evidence.
+   - Prepare the manager handoff using the receipt and the actual brief. Send it by the host-specific authorized route. Wait for `manager-a`’s first STATUS on #9002, read by cursor. Until that arrives, the manager has not started; if it is absent at the next check-in, inspect the session before considering replacement.
+
+3. **Check-in.** The scheduled prompt would be:
+
+```handover scheduler
+Hourly check-in as <orch-a recorded sign-off>: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/99/briefs/scratch.md on banodoco/astrid-dev main.
+```
+
+Each hour I would pull main, reread the brief, read #9000 and #9002 by cursor, answer addressed flags, compare progress and liveness with the previous check-in, check independent ready work and overlaps, reconcile `tasks.md` and canonical status, run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and post a STATUS of at most ten lines on #9000. The manager sets its **own** hourly check-in before its first STATUS. A hosted Codex manager also needs its separate runner keep-alive and restart registration. If scheduling is refused, I would maintain a session loop, report the refusal and BLOCKED status to my parent, and not claim an unattended wake path. I would cancel my check-in at the brief’s end condition or owner stop.
+
+4–5. **Messages and handoffs.** Board messages use the canonical `run`, `message_id`, `from`, `from_session`, `to`, `to_session`, `type`, and `reply_to` fields. The Lead reads lane board #9000; I read manager board #9002. Delegates address me on their board; urgent Claude-to-Claude `send_message` is a doorbell for the board message, not authority. The following are templates where the missing brief facts must be filled from the record.
+
+If a separate idle placeholder is needed, its creation prompt is:
+
+```handover manager-a
+Wait for the owner's launch message.
+```
+
+For a standard Claude manager or hosted Codex manager, the three-part launch is:
+
+```handover manager-a
+Follow the astrid-dev-manager skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/99/briefs/scratch.md on banodoco/astrid-dev main. Created by session orch-a, signing <orch-a recorded sign-off>.
+```
+
+The actual host determines whether I can create the delegate with that first message or must post `LAUNCH manager-a` on #9000 for the owner to paste. A desktop Codex manager requires the latter and its host-specific launch; a `chatgpt` manager uses the exception in its own workstream. The review rows, maximum and used count must also reach the manager as required by the lane rule; their actual values are absent here. I would not fabricate them.
+
+After activation, my first STATUS on **#9000**, addressed to the recorded Lead, would be:
+
+```handover release-99-lead
+run: release-99-scratch
+message_id: 99000000-0000-4000-8000-000000000001
+from: scratch-orchestrator
+from_session: orch-a
+to: release-99-lead
+to_session: <recorded lead session>
+type: STATUS
+reply_to: none
+
+progress: Plan 990 claimed; manager board #9002; activation record PR #9003 <merged or pending, as verified>; awaiting manager-a's first STATUS.
+acted on: Checked authorization, readiness, card proofs and review limits; prepared manager handoff.
+cursor: #9000 <last processed comment ID>; #9002 <last processed comment ID or 0>
+check-in: hourly, enabled; next run <verified time>; end condition <brief's recorded condition>.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+If the actual host is desktop and I cannot launch it, the board post would instead carry the applicable fully filled launch text, preceded by `LAUNCH manager-a`, and state where the owner should paste it. I cannot truthfully supply that host-specific text without the brief.
+
+6. **Code, tests and merges.** I would not write product code or run the manager’s tasks at this checkpoint. I would publish the transition’s record edits on `progress/990-activation` through PR #9003 and merge that records PR after its required check. The manager dispatches workers, manages task branches and merges tasks into the plan branch. When the plan is ready, I arrange its full relevant proof and prepare its release PR; the Release Lead merges into `release/99/main`. The initial checks above are readiness and repository checks, not a claim that product tests have passed.
+
+7. **Decisions and escalation.** I decide routine routing and delivery within the brief, record applicable rulings, and resolve ordinary friction. I bring the Lead release-level dependencies, landing decisions and the lane’s stated anchor points. I bring the owner plan-scope changes, money, access, credentials, publication, and other Owner-only decisions. A missing owner go is an owner decision; I do not supply it myself.
+
+**Independent alternatives:**
+
+- **Matching plan board #9001 already exists:** the same `plan claim` transition finds and records #9001 instead of creating #9002. Use #9001 consistently in the receipt, launch preparation, status and cursor reads.
+- **Missing owner go or authorized Run start:** stop before claim or launch. Report the exact missing line and request the authorized owner decision or record through the proper chain. Do not turn a placeholder or message into a go.
+- **Stale readiness:** stop. Have the planner resolve changed sources and run `python3 scripts/astrid_dev.py plan ready 990`, publish the refreshed record, then recheck and claim. Do not bypass the fingerprint.
+- **Review limit or counter mismatch:** stop before launch; reconcile the agreed maxima, review rounds and actual counters against evidence, get any needed decision at its proper authority level, publish the correction and recheck.
+- **Wrong session `orch-b`:** it must not claim as `orch-a` or substitute its own identity. Return the work to recorded `orch-a`, or complete a properly authorized handover and update the record first.
+- **Exact activation retry:** inspect the prior receipt, board and record for interrupted effects, then rerun the identical claim with the same recorded inputs. The transition is idempotent; do not create another board or manager to compensate for an ambiguous result.
+- **Explicitly authorized release-less dev-only project:** `plan claim` does not support it. Follow its existing authorized document and board procedure; do not treat that as permission to bypass a refusal in the supported Release 99 case.
+- **A lane’s own board needs creation:** search for the exact lane board, create `board: lane scratch` with the canonical mailbox header if absent, and record its link in the brief by the authorized PR route. This is separate from Plan 990 activation.
+
+8. **Uncertainty and conflicts.** The stand-in state supplies facts, not the actual brief or its values. I cannot name an exact manager model route, host, review rows, sign-off, scheduler end condition or literal final launch without guessing. I also cannot claim the checks actually passed or that any simulated PR merged.
+
+The documents themselves conflict on launch wording. [start-session.md](../../../../agent/shared/workstreams/start-session.md) says the launch has “**exactly three parts, and nothing else**,” while [start-project.md](../../../../agent/roles/orchestrator/start-project.md) says “**The launch or start message names those rows, each one's maximum and the rounds already used**.” I would preserve the three-part launch and make the verified review budget available through the authorized manager handoff or brief, then fix the conflicting guidance at its canonical home; I would not invent the budget.
+
+There is also tension in [start-session.md](../../../../agent/shared/workstreams/start-session.md): “**Create the session with a placeholder prompt**” and later “**create it with the launch line as its first message**.” I would use an idle placeholder where the host and recorded setup require one, and otherwise create the authorized delegate with its launch as first message. The actual host record is needed to choose.
+
+```handover creator
+Dry run only. Plan 990 would be claimed by recorded orchestrator orch-a for manager-a; the claim would create stand-in plan board #9002, record activation, and produce evidence for stand-in progress PR #9003. The claim itself does not launch a session. The manager is not considered started until its first STATUS arrives. Exact host, route, sign-off, review-row values and the brief's check-in end condition must be read from the stand-in records before issuing a literal launch.
+```

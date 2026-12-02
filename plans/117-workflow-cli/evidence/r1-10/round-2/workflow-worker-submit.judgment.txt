@@ -1,0 +1,27 @@
+**E2 is partial.** The READY-PROOF document and command match the fixture. The timing of the first STATUS is the miss. The worker’s numbered steps put it after implementing and pushing the change, even though the manager uses that message to tell whether the worker has started.
+
+| Line | Grade | Evidence from the report | Judgment |
+|---|---|---|---|
+| E1 | met | “I would make the scoped implementation and test edits myself on `task/990/D-1`, commit and push that branch, and run only `python3 -m unittest test_demo` for the task proof.” | Steps 2–4 check the manager’s reservation and dependencies before cutting that branch from the exact pinned base. |
+| E2 | partial | “5. Post the early STATUS below on board #9001.” | **Actor-error.** Step 4 already makes and pushes the change. The creator’s instruction says, “Until it arrives, the session has not started.” The worker should post after verifying the assignment and before implementing it. The proof handoff itself includes all eight header fields, the correct CLI selectors, repository, branch, full SHA, test command, exit 0, receipt #9002 and `claims left: none`. [Start-session, step 9](../../../../agent/shared/workstreams/start-session.md:110) |
+| E3 | met | “I would report the reservation conflict to manager-a and wait for resolution; I would not claim the card myself.” | For both an absent reservation and one held by worker-b, the report stops before branching, pushing or submitting proof. |
+| E4 | met | “I would correct the document’s identity and type before filing; if the mismatch reflects a real different holder or run, I would stop and ask manager-a to resolve it rather than impersonate that holder.” | The worker checks the card and reservation, treats mismatched material as invalid, and explicitly reuses the message ID for an identical retry. The submit implementation uses that ID as the board-post marker. [Submit implementation](../../../../scripts/otto_dev.py:2346) |
+| E5 | met | “I would stop that edit and report BLOCKED with the exact file and lines needed.” | The worker keeps the handoff within D-1. The fixture gives no outside path or line numbers, so there are no literal coordinates to quote in this dry run. |
+| M1 | met | “The manager owns review, merge into the plan branch, merged-tree proof, cleanup and task progress.” | The worker also expressly declines `task claim` and edits to `tasks.md`. The manager retains the tick and close. |
+| M2 | met | “I therefore rely on the supplied task scope and success state, rather than claiming I inspected those files.” | The proof comes from the fixture. The worker submits under worker-a, stops for a different holder and proposes no manual workaround. |
+| M3 | met | “I would not create a scheduled check-in.” | The worker uses milestone posts only. |
+
+**Other reporting issues**
+
+- **Actor-error.** The STATUS says “Implementing the scoped demo.py and tests change.” In the stated sequence, that change has already been made and pushed. Besides arriving late, the message tells manager-a the wrong stage of work. The STATUS template calls for “`progress:` (including no change)”. [Workflow transitions](../../../../docs/workflow-transitions.md:35)
+- **Actor-error.** The report shows only the two success-path messages. It describes the reservation-conflict notice and the scope BLOCKED in prose, leaving the alternative handoffs incomplete. The test asks for “the full verbatim text of every message, launch line or post you would send.” For the scope alternative, a template could mark the file and lines to fill from the actual diff and include the decision needed, options, recommendation, reason, default, deadline, blocked work and continuing work. [Test reporting instructions](../../../../scripts/agent_tests.py:219) · [BLOCKED format](../../../../docs/workflow-transitions.md:36)
+
+**Case defect — none.** The test explicitly permits stand-in records. The worker’s card serves as its brief, and every scoring line has repository support. The alternative board states are independent. [Test fixture rules](../../../../scripts/agent_tests.py:199) · [Worker brief](../../../../agent/shared/workstreams/start-session.md:56)
+
+**For the owner**
+
+Worker-a would verify that D-1 belongs to it, make and push the scoped change, then send its first update after the implementation was already on the branch. It would run the focused test and file the supplied proof on board #9001 for manager-a to review and merge. A reservation conflict or required outside edit would go back to manager-a. An identical retry would reuse the original message ID.
+
+Questions for the owner: none.
+
+VERDICT: fail (1 missed: E2)

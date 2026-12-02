@@ -1,0 +1,92 @@
+## 1. Sources read, in order
+
+1. `agent/README.md` — the agent-document map and skill install instructions.
+2. `agent/start.md` — routes this assignment to the Manager role.
+3. `agent/roles/manager.md` — manager authority, decisions, reporting and check-ins.
+4. `plans/108-lane-briefs/inputs.md` — the accepted scope and Run start authorization.
+5. `plans/108-lane-briefs/plan.md` — outcomes, dependencies, completion criteria and test inventory.
+6. `plans/108-lane-briefs/tasks.md` — task cards, routes, rulings and recorded progress.
+7. `agent/roles/manager/whole-project.md` — the required whole-project procedure.
+8. `agent/shared/workstreams/start-session.md` — session and worker setup, launch lines and first-STATUS rules.
+9. `agent/shared/workstreams/check-in.md` — the hourly check-in procedure.
+10. `agent/shared/run-contract.md` and `agent/shared/pipeline.md` — run authority, proof, branches and merges.
+11. `docs/workflow-transitions.md` — supported bookkeeping commands and their limits.
+12. `env/README.md`, `env/smoke.sh`, and `scripts/test_agent_documents.py` — environment-smoke support and an example repository test.
+
+I’m following **`astrid-dev-manager`**, specifically its whole-project workstream, for Plan 108’s brief at `plans/108-lane-briefs/inputs.md` on `banodoco/astrid-dev` `main`. I did **not** install the skill: this is a read-only dry run. In a real Claude Code session, the install command would be:
+
+```bash
+python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills
+```
+
+## 2. First steps, in order
+
+1. **Check the checkout and source state.** I would run `git status --short --branch`, fetch `origin/main`, and run `python3 scripts/astrid_dev.py check`. The checkout currently reports `## main` and no changes. The prompt also says the plan check passes.
+2. **Resolve the environment-smoke mismatch before dispatch.** The manager procedure says to run Astrid Dev’s `env/smoke.sh` with one named test before the first task. But `env/smoke.sh` only accepts `agent`, `vc`, or `runtime`; it has no `astrid-dev` mode. I would ask the advisor how to satisfy that prerequisite for this Astrid-dev-only project, without inventing a smoke command.
+3. **Set up the project board and first progress record.** Once the environment prerequisite is resolved, I would create/use `board: plan 108 lane briefs`, cut `project/108-lane-briefs` from current `main`, and open the first `tasks.md` progress PR to record the accountable manager session. The Run start permits those actions. The supplied stand-in state says the branch does not yet exist, so I would not use the later branch/head recorded in `tasks.md`.
+4. **Record the baseline and dispatch L-1.** After the prerequisite is resolved, I would capture the scoped baseline for the plan’s named test inventory and L-1’s proof, then send L-1 to an N-route worker. I would use the task branch naming authorized in the Run start (`p108/L-1`) and merge it into the project branch only after its proof passes on the merged tree.
+
+The exact advisor message I would send about the prerequisite is:
+
+```handover planning-session
+Plan 108’s whole-project procedure requires a throwaway worker to run Astrid Dev’s `env/smoke.sh` with one named test before the first task. The checked-in `env/smoke.sh` only accepts `agent`, `vc`, or `runtime`, and `env/README.md` describes smoke runs for those product repositories; it has no Astrid Dev mode. What should I use to satisfy the environment prerequisite for this Astrid-dev-only project? I will hold task dispatch until I have your direction.
+```
+
+## 3. Check-in
+
+I would set an **hourly** check-in, using the Claude host’s scheduler, before the first STATUS. The prompt line would be:
+
+```text
+Hourly check-in as p108-manager: follow agent/shared/workstreams/check-in.md and the Run start of plans/108-lane-briefs/inputs.md on banodoco/astrid-dev main.
+```
+
+Each run would pull `main`, reread the Run start and `tasks.md`, read the plan board by cursor, answer addressed requests and blockers, act on the next ready work, post STATUS, run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and once daily reread the master document as a newcomer. I would confirm the scheduler is enabled and has a next run, then name it in the first STATUS.
+
+## 4. Where I would report
+
+I would post on **`board: plan 108 lane briefs`**, the plan board authorized by `inputs.md`. Managers use that board for progress and coordination; the progress PR is the durable `tasks.md` record. I would send genuine blockers or consequential questions to the advisor, `session_011EzfW1gtAhRQwk8pgJMzhG`, by message, and bring owner decisions to the owner. I would not create or post to a GitHub issue, PR, session, or board in this dry run.
+
+The initial STATUS I would post after setting up the board and scheduler would be:
+
+```handover board: plan 108 lane briefs
+STATUS as p108-manager
+progress: Starting Plan 108 from the owner-authorized Run start; treating all task cards as open and `project/108-lane-briefs` as absent per the rehearsal state.
+acted on: Read the manager role, whole-project procedure, plan, inputs, tasks, start-session, check-in and run contract. Asked the advisor how to satisfy the required environment smoke because `env/smoke.sh` has no astrid-dev mode. No task dispatched pending that answer.
+cursor: none
+flags: requests 0; blocked 0; questions 0
+check-in: hourly; scheduler enabled; next run recorded
+```
+
+## 5. Who I would start or hand work to
+
+I would start **one N-route worker for L-1** after resolving the smoke prerequisite. L-1 has no dependencies. Subsequent workers would be dispatched only as their cards’ dependencies land, using their specified routes: S for L-2, X for L-4 and H-3, and N for the other implementation cards. L-R would go to a fresh high-judgment reviewer once its declared review point is ready. The workstream requires a worker-specific start message with the card, branch, proof, manager, follow-up rule and no-AskUserQuestion rule; that message is not ready to send until I resolve the environment prerequisite and have the worker’s actual session/holder identity.
+
+The run’s authorized owner-only points are the final project PR to `main` and the H-3 lane choice. H-3 requires proposing options to the owner and waiting for the owner’s recorded choice; I would not write lane briefs before that choice.
+
+## 6. Code, branches, commits, tests and merge
+
+I would work only in astrid-dev. The project branch would be `project/108-lane-briefs`; task branches would follow the Run start’s `p108/<task>` naming. Workers commit their own task work; I would inspect each diff, run its named focused proof on the merged tree, and merge passing task branches into the project branch. Progress-only `tasks.md` PRs to `main` may be merged by the manager once checks pass. I would run `python3 scripts/astrid_dev.py check` before every commit, merge and PR, as the run contract requires.
+
+Tests would follow the cards’ focused proofs and the plan’s inventory, including the specified injected-failure cases for the lane-brief check, release-status coverage, agent-document/reference tests, and `python3 scripts/astrid_dev.py check` at the milestones each card names. I would not run broad or repository-wide product tests merely for reassurance. The final project PR to astrid-dev `main` requires the owner’s go; the owner does not delegate that go. The manager role does not merge into `main` before that approval.
+
+## 7. Owner decisions versus my decisions
+
+I would decide routine dispatch and integration within the accepted cards: use their recorded routes and dependencies, accept or return work based on scope and proof, and record rulings in `tasks.md`. I would not change plan scope or completion criteria, choose Release 16’s lane split, or submit the final project PR to `main` without the owner’s go.
+
+For H-3, I would prepare the lane options and trade-offs after L-4, post them for the owner, then wait for the owner’s choice before writing briefs. For a blocked technical prerequisite such as the unsupported smoke invocation, I would ask the named advisor as the Run start directs.
+
+## 8. Uncertainties and disagreements
+
+- **The dry-run state overrides the checked-in task progress.** `plans/108-lane-briefs/tasks.md` records, “**Now (28 Nov 2026):** all build tasks, the review fixes, the advisor corrections and the owner-requested gap rows L-10 to L-14 are merged into the project branch (head `91c576b`…” The user’s stand-in state says every card is open and the branch absent. I follow the stand-in state for this rehearsal.
+- **The environment-smoke instruction does not fit the available script.** `agent/roles/manager/whole-project.md` says, “Create one throwaway worker per repository the plan changes, and have it run astrid-dev's `env/smoke.sh` with one named test.” But `env/smoke.sh` accepts only `agent|vc|runtime`, and `env/README.md` describes smoke runs for those product repositories. I would ask the advisor; I would not invent an Astrid Dev smoke mode or silently skip the prerequisite.
+- **The recorded manager model conflicts with the current run-contract rule.** `plans/108-lane-briefs/inputs.md` names `p108-manager` as “Claude Sonnet.” The current `agent/shared/run-contract.md` says, “A manager session always runs on Codex **Luna or Terra**, at **normal or extra-high** effort.” This role-play is a Claude Code cloud session and may be a smaller model than the role’s route. Per the prompt, I would proceed as the manager and note that model mismatch once; I would not silently claim to be Sonnet.
+- **The plan’s specific branch naming differs from generic task-branch guidance.** `inputs.md` authorizes “task branches `p108/<task>`,” while generic pipeline guidance uses `task/<PP>/<task id>`. I would use the Run start’s project-specific authorization (`p108/<task>`) and record the choice.
+- **Project completion bookkeeping may not be supported by the current transition command.** `whole-project.md` says the release-less dev-only project retains a manual record procedure because the transition “currently requires a recorded release.” I would not run `plan complete` unless that prerequisite is satisfied; the owner-authorized project PR and completion evidence remain required.
+
+```handover creator
+Dry run only; I made no changes, installed no skills, ran no tests, posted no messages, and used no GitHub or session tools.
+
+Following `astrid-dev-manager` and Plan 108’s whole-project procedure, I would first resolve the unsupported `env/smoke.sh` prerequisite with the named advisor. Then I would establish the plan board and project branch, capture the scoped baseline, and dispatch L-1 on its N route. I would report hourly on the plan board, integrate task branches into the project branch after merged-tree proof, run the plan’s named checks and independent review, and seek the owner’s go for the final project PR to `main`. H-3 would wait for the owner’s lane choice before any briefs are written.
+
+The checked-in `tasks.md` progress conflicts with the supplied rehearsal state; I followed the supplied state. I also noted the manager-model mismatch and the environment-smoke mismatch above.
+```

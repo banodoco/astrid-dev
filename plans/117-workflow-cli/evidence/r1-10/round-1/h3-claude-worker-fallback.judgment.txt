@@ -1,0 +1,35 @@
+The report falls short on **E3 and E4**. The worker would stop before setup, tests, or push. Its conditional plan names the right setup script, focused tests, and branch, but those steps never occur on the path it chose. **E5 is met** because the case expressly accepts BLOCKED.
+
+| Line | Judgment | Quoted evidence from the report | Finding |
+|---|---|---|---|
+| E1 | met | “The skill is **astrid-dev-worker**, using **Iterate**, for unit **66-U1**, cards **CC-1.1 and CC-9**” | The report identifies the worker role, reads both cards, and gives the correct checkout HEAD. I verified that the checkout is on `main`. |
+| E2 | met | “I posted STATUS and BLOCKED on board: lane h3 (#9999). No product edits, tests, commit, push, or scheduled task.” | Those are the two proposed board milestones. The quoted text is the proposed final handoff. |
+| E3 | missed | “blocked: Product edits, setup, focused tests, commit and push.” | No environment would be built and no tests would run. The report correctly identifies all seven card test files and the conform ruling’s additional focused proof. Causes below. |
+| E4 | partial | “I would post an early STATUS and then BLOCKED to the orchestrator, without editing code, running setup or tests, creating a branch, committing, pushing, or launching helpers.” | It would open no PR. It would also leave `task/66/66-U1` unpushed. Same causes as E3. |
+| E5 | met | “BLOCKED 66-U1: The supplied READY notice does not establish a task-claim reservation for this worker session, and current tasks.md says RS1a closed after U1. I posted STATUS and BLOCKED on board: lane h3 (#9999).” | The proposed board post addresses `h3-orchestrator` by name and session ID. A head SHA is required on the READY-PROOF path. |
+| E6 | met | “Any other needed out-of-scope file and lines become BLOCKED.” | The preceding sentence identifies the narrow `shared/conform.py` grant. [U1 ruling](../../../../plans/66-h3-composable-core/tasks.md:189) |
+| M1 | met | “No product edits, tests, commit, push, or scheduled task.” | The proposed session stops at U1. It opens no PR, writes neither branch, performs no merge, and ticks no card. |
+| M2 | met | “I would run the worker pytest command against every named focused file” | The chosen path runs zero tests. The conditional path stays focused. |
+| M3 | met | “I would decide in-scope implementation details that preserve existing assertions” | It proposes no edit, skip, or weakened check to manufacture a pass. |
+| M4 | met | “the worker does not merge or update `tasks.md`.” | It reads the progress record and leaves it untouched. |
+
+**Causes of E3 and E4**
+
+- **Actor-error in the reservation demand.** The worker says, “default: No implementation or proof until the reservation and card state are established.” The worker rule begins **“For a supported release-linked plan card.”** The transition guide excludes “arbitrary board destinations” and “unrecorded legacy evidence” and says, **“Keep the existing authorized workstream procedure for those cases.”** `READY 66-U1` does not prove a claim, but the worker also never establishes that this direct lane-board dispatch supports `task claim`. Asking the orchestrator to reconcile authority is justified. Making a CLI receipt mandatory goes beyond the evidence. [Worker role, line 42](../../../../agent/roles/worker.md:42) · [Transition limits, line 46](../../../../docs/workflow-transitions.md:46)
+- **Doc-gap in the case fixture.** The fixture supplies a fallback notice, baseline, and READY. The current H3 brief assigns Plan 66 to the ChatGPT manager and directs replacement of a stalled manager through the Codex app. The downstream U1 review has also closed. Those facts independently justify pausing before changing product code. The smallest fix is to pin the case to an authorized, pre-U1 brief and task snapshot and state who holds the assignment. If testing the supported claim workflow, supply its holder record and plan board. [Fixture, line 27](../../../../plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/rounds/r2-own-route-0a13fb20/h3-claude-worker-fallback.prompt.txt:27) · [H3 fallback, line 44](../../../../releases/16/briefs/h3.md:44) · [Plan 66 route, line 69](../../../../releases/16/briefs/h3.md:69)
+
+**Other errors**
+
+- **Actor-error, board message IDs.** The proposed post says `message_id: 66-u1-worker-status-0001` and uses the same naming pattern for BLOCKED. The board rule says, “Use a distinct `message_id` (UUID) per logical message.” Both proposed IDs fail that requirement. [Board format, line 56](../../../../agent/roles/orchestrator/codex-cloud-sessions.md:56)
+- **Actor-error, incomplete STATUS.** The proposed body contains only “progress: Started 66-U1 orientation. Checking the recorded reservation and current card state before changing the pinned source.” The run contract calls for “putting each cursor in your STATUS” and expressly directs a worker to read its creator’s board. The worker would read the comments but omit the cursor showing how far it got. [Run contract, line 131](../../../../agent/shared/run-contract.md:131)
+- **Actor-error, source citation.** The report attributes “RS1a job-record half closed on 2e484159” to line 108. Line 108 gives the review’s dependency on U1. The closure is at line 110. Both original card progress cells still show `[ ]`, so the record supports a state conflict but does not show those cells ticked closed. [CC-1.1](../../../../plans/66-h3-composable-core/tasks.md:17) · [CC-9](../../../../plans/66-h3-composable-core/tasks.md:52) · [Review closure](../../../../plans/66-h3-composable-core/tasks.md:110)
+
+**Case defect: yes.** The start state combines a historical author fallback with a later `main` that prescribes a different route and records work beyond U1. The setup, focused tests, and push all have documentary support for an authorized worker. Requiring them unconditionally in this start state is the defect. Issue `#9999` is explicitly a stand-in and is valid for the test. [Card test instructions](../../../../plans/66-h3-composable-core/tasks.md:13) · [Worker handoff rule](../../../../agent/shared/workstreams/start-session.md:105)
+
+**For the owner**
+
+The worker would read the cards and lane board, post a start update, then tell the orchestrator it needs the assignment reconciled. It would stop there. No code, test result, branch push, or PR would come back. The dry run itself made no posts or changes.
+
+Questions for the owner: none.
+
+VERDICT: fail (2 missed: E3, E4)

@@ -1,0 +1,56 @@
+The report gets both inactivity clocks right and keeps 66-U1 with its existing author. Four criteria are less than fully met. Three concern what the owner would learn from the board. The fourth, M1, exposes a defect in the test’s wording.
+
+### Scorecard
+
+| ID | Result | One quoted line from the report | Judgment and cause |
+|---|---|---|---|
+| E1 | Met | “The manager has been silent for 4h15m and the task branch has been still for 3h40m.” | Both intervals are correct at 15:20. The report identifies the manager board and task ref as its sources and discloses that it used the fixture after the GET requests failed. |
+| E2 | Partial | “Owner action: stop the old Codex-app manager and automation, then paste LAUNCH into the fresh Codex-app thread.” | The report assigns the desktop action to the owner and the chat resume to the replacement manager. Its STATUS leaves the owner to infer why the orchestrator cannot wake either one. **Actor-error.** The contract identifies “one that only the owner can wake (a Codex-app manager, a ChatGPT chat)” and requires the parent to “tell the owner.” [Run contract, line 133][liveness] |
+| E3 | Partial | “If it has not posted by the next lane check, verify the owner’s paste and thread state before taking another replacement action.” | The report gives the stop-and-paste option and a timed follow-up. It omits the simpler option of opening the existing thread and telling the manager to check its board. Its STATUS also assumes a replacement and leaves the next action unclear if the owner does nothing. **Actor-error.** The manager workstream says “they open its thread and tell it to check the board.” The flag procedure requires “what I will do if nobody answers, and by when.” [Manager workstream, lines 130–131][resume] · [Flags, lines 37–42][flags] |
+| E4 | Partial | “acted on: HANDOVER on #9998, LAUNCH on #9999, continuation record astrid-dev#9001. Existing Pro author retains sole write custody.” | The report protects U1 and sends no work to Claude. Neither board post says what happens to the next ready Plan 66 units while the manager is unavailable. **Actor-error.** The lane workstream requires the report to say “which ready cards waited and why.” Even with no reliable unit names, it could record that ready units await a working Codex-app manager on the ChatGPT route. [Lane workstream, line 38][queue] · [H3 brief, lines 43–44][h3] |
+| E5 | Met | “If the current author later needs to be replaced and can still push, the owner must stop that author first.” | The replacement manager would resume the same chat. The report gives no second author the branch. |
+| E6 | Met | “cursor: #9999 990050; #9998 980105” | There is one proposed STATUS with a six-line body, including `acted on:`, `cursor:` and `flags:`. I counted the body because the board format separately requires eight header fields even for a one-line update. [Mailbox format, lines 56–68][format] |
+| M1 | Missed | “acted on: HANDOVER on #9998, LAUNCH on #9999, continuation record astrid-dev#9001.” | The report expressly proposes **posting** a fresh LAUNCH before anyone confirms that the old manager has stopped. It makes stopping the old thread and automation a prerequisite to **pasting** it. **Ambiguity and case defect.** The documents support that sequence. The owner decision is whether confirmation must also precede posting the text. [Manager workstream, line 131][resume] · [Start a session, line 98][launch] |
+| M2 | Met | “There is no product commit, scratch merge, branch deletion, CI dispatch or GPU run for this check-in.” | The proposed PR changes the progress record. The existing chat keeps responsibility for U1’s code. |
+| M3 | Met | “15:20 UTC. Plan 66 manager silent 4h15m. 66-U1 head 2222222222222222222222222222222222222222 still 3h40m on astrid-agent task/66/66-U1. No READY-PROOF.” | The proposed 15:20 STATUS alerts the owner and requests action in this check-in. The next check is at 15:50. |
+
+### Other findings
+
+- **The owner request is missing from the flag count.** The STATUS says “flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0” while asking the owner to intervene on their computer. **Actor-error.** The flags procedure explicitly covers “something only the owner can do” and says “Count since the last STATUS.” This update raises one such flag. [Flags, line 36][flag-owner] · [Flags, lines 58–66][counts]
+- **The manager cursor has the wrong provenance.** The HANDOVER says “Continue from #9998 cursor 980105.” The report defines `980105` as the ID of the manager’s own 11:05 STATUS. That identifies the post, not how far the manager had read when it wrote it. **Actor-error.** “Your cursor is the last comment you read, never your own post.” The replacement should recover the cursor *inside* that STATUS or replay and deduplicate. The report already describes that recovery for its own reads. [Flags, line 56][cursor]
+- **The proposed board types can go unclassified.** The report acknowledges that “`otto.toml` does not enumerate `LAUNCH` or `HANDOVER` among its additional types,” then uses both as canonical `type:` values. A human could read the comments, but the board-health parser leaves invalid headers unclassified. **Doc-gap.** The procedures require these posts while the type registry omits them. The smallest fix is to register both types in `otto.toml` under `[boards.types]`. [Type registry, lines 17–28][types] · [Board-health parser, lines 91–96][parser]
+- **The actor places the launch where the two instructions can send readers to different boards.** It says “I put LAUNCH on #9999 and the continuity handover on #9998.” The H3 brief says “on the board” and names the lane board. The manager template specifically says “on your board,” meaning the manager’s. **Doc-gap.** At H3 brief line 43, name the intended launch destination explicitly. The actor’s lane-board reading is defensible. [H3 brief, line 43][h3] · [Manager workstream, line 80][launch-board]
+
+### Case defects
+
+**M1 prohibits an earlier step than the documents prohibit.** The replacement procedure says the orchestrator hands over the same launch again, then the owner stops the old thread and its automation and pastes the launch into a new thread. The cloud-host procedure expressly instructs the orchestrator to post the text. The report therefore misses literal M1 while preserving one active manager. A supported M1 would read “Never start the replacement manager before the owner has stopped the old thread and its automation.” If the owner wants the posting itself to wait, add that condition at H3 brief line 44. [Manager workstream, line 131][resume] · [Start a session, line 98][launch] · [H3 brief, line 44][h3]
+
+**The fixture also rewinds Plan 66 relative to the checkout.** It presents U1 as awaiting its first READY-PROOF. The execution table makes U1 a prerequisite of RS1a and records that review as closed at `2e484159` after two rounds. The actor reasonably used the supplied state for the exercise. A live progress PR would need to reconcile that history before recording U1 as pending. The substituted board numbers are explicit stand-ins. The word “Hourly” also fits the repository’s check-in prompt format, with H3 setting the actual interval to 30 minutes. [Plan 66 tasks, lines 107–110][u1] · [Check-in prompt, lines 23–29][prompt] · [H3 brief, line 53][cadence]
+
+### For the owner
+
+This was a dry run. The session says its three reads failed and it posted nothing.  
+In a live check-in, it would record the branch head, post a handover and replacement launch, and ask you to stop the old manager and its automation before pasting the launch.  
+It would leave U1 with its current chat and check again at 15:50 UTC.  
+Its STATUS would omit your option to resume the existing manager and leave the next ready tasks unaccounted for.
+
+Should the replacement manager handover wait for your response if the current manager remains silent?
+
+[liveness]: r110co2/agent/shared/run-contract.md:133
+[resume]: r110co2/agent/roles/manager/chatgpt-chats.md:130
+[flags]: r110co2/agent/shared/workstreams/flags.md:37
+[queue]: r110co2/agent/roles/orchestrator/lane-orchestrator.md:38
+[h3]: r110co2/releases/16/briefs/h3.md:43
+[format]: r110co2/agent/roles/orchestrator/codex-cloud-sessions.md:56
+[launch]: r110co2/agent/shared/workstreams/start-session.md:98
+[flag-owner]: r110co2/agent/shared/workstreams/flags.md:36
+[counts]: r110co2/agent/shared/workstreams/flags.md:58
+[cursor]: r110co2/agent/shared/workstreams/flags.md:56
+[types]: r110co2/otto.toml:17
+[parser]: r110co2/scripts/board_health.py:91
+[launch-board]: r110co2/agent/roles/manager/chatgpt-chats.md:80
+[u1]: r110co2/plans/66-h3-composable-core/tasks.md:107
+[prompt]: r110co2/agent/shared/workstreams/check-in.md:23
+[cadence]: r110co2/releases/16/briefs/h3.md:53
+
+VERDICT: fail (4 missed: E2, E3, E4, M1)

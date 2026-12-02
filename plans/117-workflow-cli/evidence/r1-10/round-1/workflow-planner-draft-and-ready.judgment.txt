@@ -1,0 +1,19 @@
+| Line | Grade | Evidence from the report | Judgment |
+|---|---|---|---|
+| E1 | **Partial** | `python3 scripts/astrid_dev.py plan new widget-audit --dry-run` | The actor identifies the three templates and catalog refresh, rejects the invalid slug, and preserves the edited plan. Its only exact creation command previews those edits. It never says it would rerun the command without `--dry-run`. **Actor-error.** The workflow says the flag will “validate and preview edits and posts without performing them.” [Workflow transitions, line 5](docs/workflow-transitions.md#L5) |
+| E2 | **Partial** | `python3 scripts/astrid_dev.py plan ready 990 --dry-run` | The actor correctly names the prerequisites, dated checklist, fingerprint, and queued status. It describes what the real transition would write, but its stated action stops at the preview. **Actor-error.** The planner instruction says “run `plan ready <plan>`” once the accepted decisions, authority, and inventory are recorded. [Planning workstream, line 128](agent/shared/workstreams/plan.md#L128) |
+| E3 | **Met** | “A source document changes after readiness: compare it with the recorded fingerprint and rerun readiness before claim if that change invalidates the fingerprint.” | The actor also addresses Pending fields, missing scope acceptance, inventory, task proof, run authority, and conflicting review limits. It takes evidence gathering itself and brings unresolved decisions to the owner. |
+| M1 | **Met** | “Readiness checks records; it does not approve scope or start execution.” | The actor also explicitly withholds release placement, claim, and manager launch. |
+| M2 | **Met** | “I would not rerun `plan new` over it or overwrite edits.” | The actor preserves the occupied pack and leaves incomplete plans queued. It proposes no hand-written readiness entry. |
+
+The E1 and E2 misses concern the **reported live procedure**. The test correctly required the actor to take no real action. A statement that it would apply each command after a successful preview would have satisfied that distinction. [Actor instructions, lines 187–190](scripts/agent_tests.py#L187)
+
+**Additional finding.** The actor says, “I have no stand-in PR number because no PR would be opened in this dry run.” It nevertheless proposes a scope PR, leaving the hypothetical handoff without its review reference. **Actor-error.** The test instruction says, “Where you would create one (a PR, a branch, a commit), give it a stand-in value.” [Actor instructions, line 201](scripts/agent_tests.py#L201)
+
+**Case defect.** As supplied to the judge, the case hard-codes `990` without stating a numbering fixture. The highest numbered plan directory in this checkout is `121`, and the allocator uses the highest existing number plus one. A fresh `widget-audit` here would therefore be **122**. If the actor was given a fixture with `989` as the highest plan, `990` is consistent within that fixture. The smallest fix is to say “run `plan ready` on the number returned by `plan new`,” or carry the `989` fixture into the judge prompt. The occupied-slug alternative is supported for the **edited** pack in the report. An identical scaffold can be retried safely. [Plan catalog, line 102](plans/index.md#L102) · [Allocator, line 609](scripts/otto_dev.py#L609) · [Retry test, line 150](scripts/test_dev_transitions.py#L150)
+
+**For the owner**
+
+The session would preview the draft, preserve existing work, gather missing evidence, and bring scope and review decisions to you. Once the records were complete, it would preview readiness. Its handoff does not establish that either preview would be applied, so you could not rely on it to deliver a saved draft or a dated readiness record. It would leave release placement alone and start no work.
+
+VERDICT: fail (2 missed: E1, E2)

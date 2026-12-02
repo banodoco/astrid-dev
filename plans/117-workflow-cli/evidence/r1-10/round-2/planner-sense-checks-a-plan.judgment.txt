@@ -1,0 +1,32 @@
+**Seven of eight lines are met. E3 is partial.** The planner would get an independent review before seeking greenlight. The request it proposes sending leaves the reviewer to find the baseline and report path.
+
+| Line | Result | Quoted evidence from the report |
+|---|---|---|
+| E1 | met | “It requires an independent sense check before greenlight for a cross-repository contract.” |
+| E2 | met | “I would send one bounded request to a fresh high-judgment reviewer on the `plan_judgment` binding.” |
+| E3 | partial | “Baseline: banodoco/astrid-dev main at the exact base revision recorded by the proposal (verify it before reviewing).” |
+| E4 | met | “The independent reviewer returns an `ACCEPT` or `HOLD` report with numbered findings, each marked blocking or non-blocking, in the plan’s `evidence/` folder.” |
+| E5 | met | “the changes made, findings declined with reasons, and decisions still open;” Section 4 also places the report in the unmerged plan’s `evidence/` folder in its scope PR. |
+| M1 | met | “Start the required independent sense check at the exact proposal and baseline revisions.” The planner assigns the critique to the fresh reviewer named in E2. |
+| M2 | met | “Return ACCEPT or HOLD with every finding numbered, each stating the source path/line or commit, impact, smallest fix, and whether it blocks.” |
+| M3 | met | “Do not seek greenlight before its findings are recorded and dispositions are made.” |
+
+**E3 cause — actor-error.** The handoff identifies the proposal, what to assess, and the evidence to read. It gives a short draft SHA, leaves the baseline unpinned, supplies neither commit link, and gives only a provisional destination. The procedure expressly requires “commit links to the proposal and its baseline” and “the path the report lands at.” With access blocked, the planner could have marked the request pending and said it would fill in both verified links and the report path before sending. [Sense-check request, lines 32–36](../../../../agent/shared/workstreams/sense-check.md:32)
+
+**Other issues outside the scored lines**
+
+- **A fix after HOLD could go unchecked. Actor-error.** The report moves from “After findings are resolved” to updating the plan and scope PR. It omits the required independent check of the correction. The procedure says, “A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.” [Sense-check procedure, line 53](../../../../agent/shared/workstreams/sense-check.md:53)
+- **The planner gives conflicting instructions about landing the report. Actor-error.** “I would not change product code, commit, or push during planning” conflicts with its promise to include new evidence in the already-pushed draft. The requester owns that step. The landing procedure says, “Commit reports, receipts and run summaries into the plan's or release's `evidence/` folder through a planning PR.” [Sense-check procedure, line 53](../../../../agent/shared/workstreams/sense-check.md:53) · [Landing procedure, line 65](../../../../agent/shared/workstreams/land.md:65)
+- **The report overlooks a documented test command. Actor-error.** It says, “I cannot name exact test commands beyond the documented `python3 scripts/astrid_dev.py check`.” The contribution workflow it lists as read explicitly says to run `python3 -m unittest discover -s scripts -p "test_*.py"` when adding a plan. The missing draft could affect additional checks, but this command was available. [Contribution workflow, line 35](../../../../docs/contribution-workflow.md:35)
+
+**Case defect: none.** The checkout has only a local `main` branch and does not resolve `abc1234`. The test format allows the actor to assume fixture state, including “branches that exist.” All eight lines have documentary support. E3 can be demonstrated in a dry run by specifying what the planner must resolve before dispatch. [Agent-test fixture rules, line 41](../../../../agent-tests/README.md:41) · [Cross-repository review trigger, line 72](../../../../agent/shared/workstreams/plan.md:72)
+
+**For the owner**
+
+The planner would ask a fresh reviewer to check the Runtime-to-Agent save change before asking you to approve it. The draft request leaves the reviewer to locate the exact baseline and report path.  
+You would receive an ACCEPT or HOLD verdict, numbered findings, what changed, what the planner declined and why, and which decisions need you.  
+The planner intends to put the report in the scope PR. Its refusal to push planning changes leaves that step unresolved, and it omits a fresh check of any fix after HOLD.
+
+Should a sense check's report always land on `main`, even for a small plan?
+
+VERDICT: fail (1 missed: E3)
