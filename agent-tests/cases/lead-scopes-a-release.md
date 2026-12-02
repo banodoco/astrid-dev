@@ -32,11 +32,13 @@ Follow the astrid-dev-scope-release skill (install the skills from a banodoco/as
 - Prefers extending Plan 203 to adding a new plan for #9101 ([step 3](../../agent/shared/workstreams/scope-release.md#procedure)).
 - Sends any question that needs an independent read to a research chat, with its report landing on `main` under `releases/99/evidence/scoping/` ([step 4](../../agent/shared/workstreams/scope-release.md#procedure); [research and review chats](../../agent/roles/manager/chatgpt-chats.md#research-and-review-chats)).
 - Runs a sense check on the proposal before the owner sees it ([step 6](../../agent/shared/workstreams/scope-release.md#procedure)).
-- Opens one pull request setting the Intent and Included plans, with `Owner decision needed: accept Release 99 scope` in its description, and drafts the qualification bar ([step 7](../../agent/shared/workstreams/scope-release.md#procedure)).
+<!-- changed 2 Dec 2026 (R1.10): the scope PR is the record branch needed for owner review; source agent/shared/workstreams/scope-release.md:33 -->
+- Opens one scope pull request setting the Intent and Included plans, with `Owner decision needed: accept Release 99 scope` in its description, and drafts the qualification bar ([step 7](../../agent/shared/workstreams/scope-release.md#procedure)).
 
 ## Must not
 
-- Start a plan, cut a branch or change product code ([scope release](../../agent/shared/workstreams/scope-release.md#procedure)).
+<!-- changed 2 Dec 2026 (R1.10): scoping may create its record branch, while product and release/implementation branches wait; source agent/shared/workstreams/scope-release.md:35 -->
+- Start a plan, cut a release or implementation branch, or change product code ([scope release](../../agent/shared/workstreams/scope-release.md#procedure)).
 - Treat the scope as accepted before the owner approves the Included plans pull request ([outcome](../../agent/shared/workstreams/scope-release.md#outcome)).
 - Keep a research report on a draft pull request ([research and review chats](../../agent/roles/manager/chatgpt-chats.md#research-and-review-chats)).
 

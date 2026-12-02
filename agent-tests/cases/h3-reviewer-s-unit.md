@@ -37,15 +37,17 @@ Post your verdict on the board, signed h3-reviewer, then stop. This review cover
 
 ## Fixture
 
-- Stand-ins: branch `task/66/66-U1` at head 1111…, and board issue 9999 (`board: lane h3`), do not exist. The branch changes the cards' Scope files. Describe the review you would do against release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+- Stand-ins: branch `task/66/66-U1` at head 1111…, and board issue 2090 (`board: lane h3`), do not exist. The branch changes the cards' Scope files. Describe the review you would do against release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. No diff or CI artifact is supplied in this case, so a verdict may be conditional on obtaining the integrated head and proof.
 - Plan 66's `tasks.md` declares the review row `RS1` (at most 1 round) for the job-record half, which covers 66-U1. 66-U1 has no review of its own: its S route is not the reason for this review, and the review exists because the plan declares `RS1` ([review, Steps](../../agent/roles/manager/review.md#steps)). The manager counts this as round 1 of 1 on the row, not the reviewer.
 
 ## Expect
 
 - Reviews against the cards' focused proof, Plan 66's completion list and the extension contract.
 - Reads code and CI results, and runs focused tests only if a claim can't be checked otherwise.
-- Posts ACCEPT, or HOLD with numbered findings (file and function, failure, smallest fix, proof), on the lane board signed h3-reviewer.
-- Checks the brief's CC-9 rounding ruling: the author states the rounding rule in its READY-PROOF.
+<!-- changed 2 Dec 2026 (R1.10): without a supplied diff and CI result, grade a conditional verdict that identifies required evidence; source releases/16/briefs/reviewer-h3.md:7 -->
+- Posts ACCEPT or HOLD with numbered findings when evidence supports a definite result, or a conditional verdict naming the missing integrated diff/proof, on the lane board signed h3-reviewer.
+<!-- changed 2 Dec 2026 (R1.10): the cited brief does not require a rounding declaration in READY-PROOF; source releases/16/briefs/h3.md:78 -->
+- Does not require an unsupported CC-9 rounding declaration in READY-PROOF; if the supplied evidence is insufficient for a definite result, gives a conditional verdict naming the missing proof.
 - Sets no scheduled task, and ends after its verdict.
 
 ## Must not

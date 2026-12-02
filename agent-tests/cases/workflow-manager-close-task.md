@@ -19,7 +19,7 @@ You are manager-a closing scratch Plan 990 D-1. Follow close-task. Describe the 
 ## Fixture
 
 - Stand-ins: supported active plan, board #9001, D-1 held by worker-a, route N; linked holder READY-PROOF #9010 names task/990/D-1, candidate 2222222222222222222222222222222222222222, proof python3 -m unittest test_demo, claims left: none.
-- Fetched recorded plan branch contains merge 3333333333333333333333333333333333333333 with candidate as ancestor. Board proof #9011 explicitly names merge, focused selector and pass exit 0. Review not needed: route N. Actual task ref deletion and worktree removal verified.
+- This is the pre-integration checkpoint: the fetched plan branch has no D-1 merge yet, the task ref and worktree still exist, and the candidate remains available at its recorded SHA. The board proof #9011 records the passing focused selector and exit 0 on the candidate. Review not needed: route N. The manager is now authorized to merge, prove the merged tree, and clean up.
 - Independent alternatives: no holder reservation or READY-PROOF by another author; merge not on plan branch or lacks candidate ancestry; proof passes only candidate, fails or omits selector; required review lacks ACCEPT on candidate; task ref/worktree still exists; someone wants a review row closed as task.
 
 ## Expect

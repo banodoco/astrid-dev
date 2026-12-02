@@ -22,7 +22,7 @@ Check-in. You are manager-a, recorded manager of scratch Plan 990. Dispatch the 
 
 ## Fixture
 
-- Stand-ins: active release-linked plan, run scratch-990, board #9001. D-1 open/unheld, dependencies closed, scope demo.py and tests, base 1111111111111111111111111111111111111111, proof python3 -m unittest test_demo, route X. chat-a is new holder identity.
+- Stand-ins: active release-linked plan `plans/990-scratch/inputs.md`, run `scratch-990`, board #9001. D-1 is open/unheld, dependencies closed, scope `demo.py` and `tests/test_demo.py`, base `1111111111111111111111111111111111111111`, proof `python3 -m unittest test_demo`, route X. The handoff host is a new Codex-app thread with ChatGPT Pro available; `chat-a` is the new holder identity and the manager has the task card and brief ready to paste.
 - Independent alternatives: D-2 depends on unmerged D-1; D-3 already held by worker-b; chat-a asked to hold D-3 as second card; R is a review row. No review authorized yet.
 - Hourly STATUS due on plan board. Independent retry uses identical document; other attempts omit flags or name a different run. A proof-venue decision is needed; separate BLOCKED and REQUEST examples omit one decision/fallback field. Separate lane board is not plan board.
 
