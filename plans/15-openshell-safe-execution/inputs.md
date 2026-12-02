@@ -2,6 +2,14 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+## Release 17 scope locked
+
+**Scope decision:** Accepted — two projects in Release 17: Linux preview first in Plan 15, the App outside the box, media copied in through the browser, keys held outside with spend-cap advice; ship what is done and move the rest (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
+**Challenge:** Reviewed — [scope review](evidence/2026-12-02-scope-review.md).
+
+**Run start:** Lane [openshell](../../releases/17/briefs/openshell.md): the brief records the owner's go, authority and limits. Historical observations below are superseded where they differ from the review; PR #109 has landed, not merely closed. Record actual candidate identities and release/17/plan-15 destinations at run start.
+
 ## Historical work and evidence
 
 - [Agent PR #109](https://github.com/banodoco/astrid-agent/pull/109) was open at inspection on 2026-11-05, head `20530b07d7f225f85b2be5bb51c83325db810aed`. It includes `scripts/openshell/`, MCP integration, installer changes, and process-control propagation. Reconcile its changes against the actual current base before reuse; this historical head is not a live source identity.
