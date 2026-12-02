@@ -779,6 +779,25 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(len(self.state()["issues"]), 1)
         self.assertNotIn("board-pending", self.inputs.read_text(encoding="utf-8"))
 
+    def test_recorded_board_without_marker_still_resolves(self):
+        # Boards opened by hand before plan-claim existed carry no marker; the
+        # recorded link (number plus title) must still resolve them, unlisted or not.
+        self.define()
+        claimed = self.invoke("plan-claim", self.plan,
+                              "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertTrue(claimed.ok, claimed.render())
+        state = self.state()
+        board, = state["issues"]
+        board["body"] = "\n".join(line for line in board["body"].splitlines()
+                                  if "otto:plan:" not in line)
+        state["unlisted"] = [board["number"]]
+        self.set_state(state)
+        retry = self.invoke("plan-claim", self.plan,
+                            "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertTrue(retry.ok, retry.render())
+        self.assertEqual(retry.status, "no-op", retry.render())
+        self.assertEqual(len(self.state()["issues"]), 1)
+
     def test_plan_claim_dry_run_with_unlisted_board_posts_nothing(self):
         self.define()
         before = self.snapshot()

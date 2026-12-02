@@ -4,13 +4,13 @@
 
 **Goal:** Otto gains a third generic registry, **transitions** (a named command that validates through guards, then acts through idempotent effects, with `--dry-run` and a receipt), and astrid-dev declares its plan, task, review and move checkpoints on it, so managers, orchestrators and the Lead keep records and boards in the documented format without new process. The elegance bar: a small engine with four concepts (transition, guard, effect, receipt), no workflow language, and astrid-dev only declares.
 
-**Status:** active
+**Status:** done
 
 **Owner:** `r17-p117-manager`, a Codex manager (Terra, effort High) under the workspaces lane orchestrator — assigned by the owner, 1 December 2026
 
 **Estimate:** About 4 engineering days (3–5), across two repositories: the Otto engine and generic effects, about 1.5; astrid-dev's declarations and tests, about 1; the Otto pin and wiring, about 0.5; docs and agent tests, about 1. Reviews are inside these figures; an Otto release is needed between the engine and the pin.
 
-**Waiting on:** nothing for WF-1 and WF-2 (Otto). WF-3 to WF-6 wait for the review stop, a tagged Otto release carrying the engine, and Plan 114's landing on `main` after Release 16 is announced. The Otto work needs a tagged Otto release before WF-4 pins it, as [Plan 113](../113-cloneable-workspace-template/plan.md) does; [Plan 114](../114-dev-declares-its-structure-once/plan.md) is moving scripts onto `scripts/workspace.py`, so the new declarations read paths through it once it has landed.
+**Waiting on:** — (landed on `main` in [#2665](https://github.com/banodoco/astrid-dev/pull/2665), merge `03c0903f`, 2 December 2026; Otto engine in Otto v0.3.0)
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
