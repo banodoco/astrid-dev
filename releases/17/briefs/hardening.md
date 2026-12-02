@@ -18,13 +18,13 @@ Safe install, update and save journeys preserve lived-in state and refuse harm. 
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | After R17-0, DS-1, DS-2, DS-3 and DS-4 start together; DS-3/4 share one outcome fixture with one writer. DS-6 after DS-3; DS-5 after DS-1/2/3. Follow the [Save path ruling](../../17.md#rulings). | Plan `release/17/plan-63` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
-| [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | After the owner widens the first launch: map CE-FINAL selectors; final verdict after retained Release 17 rows and the installed tuple. | Plan `release/17/plan-04` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | DS-1 to DS-3 now; DS-4 after Release 16's #2576 fix lands; then as [the scope review](../../../plans/63-dependable-saving/evidence/2026-12-02-scope-review.md) orders | Plan `release/17/plan-63` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | folds into Plan 63; its verdict is a Plan 63 row | Plan `release/17/plan-04` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [09 install and update confidence](../../../plans/09-install-and-update-confidence/plan.md) | 17 | After the owner widens the first launch: IU-0/IU-1; custody-dependent units after 38-06/38-07 merge to `release/16/main`. | Plan `release/17/plan-09` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [30 update everywhere](../../../plans/30-update-everywhere/plan.md) | 17 | After the owner widens the first launch: UR-16a/b, UR-17 and eligible LA rows; custody-dependent units after 38-06/38-07 merge to `release/16/main`. | Plan `release/17/plan-30` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [10 pinokio qualification](../../../plans/10-pinokio-qualification/plan.md) | 17 | After the owner widens the first launch: PIN-0 and the engine investigation; PIN-1 consumes IU-1 recovery; PIN-3 needs PIN-2 and reviewed custody. Custody-dependent units after 38-06/38-07 merge to `release/16/main`. | Plan `release/17/plan-10` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [80 use media in place](../../../plans/80-use-media-in-place/plan.md) | 17 | R17-0 now — reconcile, and bring the owner D8 (the 5 GiB limit) and D9 (the Runtime pin) with recommendations; Agent and Runtime cards after Plan 79 LM-1 (with its Agent pin), LM-2 and LM-3 land; App card after LM-4, LM-8a and LM-8b. Proof needs a real Mac and Linux ext4. | Plan `release/17/plan-80` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
-| [11 Three.js as a pack](../../../plans/11-threejs-pack/plan.md) | 17 | R17-0 now — scope it by the [plan workstream](../../../agent/shared/workstreams/plan.md) and bring the scope to the owner; nothing is built before the owner accepts it. | Branches to be determined during scoping. |
+| [11 Three.js as a pack](../../../plans/11-threejs-pack/plan.md) | 17 | scope accepted 2 Dec; R17-0 cards steps 0–4 | Branches to be determined during scoping. |
 
 ## Queue
 
@@ -80,6 +80,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 ## Cut line and coordination
 
+- Plan 11 and the host lane (Plans 13, 83) edit the same host and Remotion runtime files: sequence by the shared-execution-host ruling.
 - **Never slips:** No harm on supported install, update and save journeys.
 - **Slips first:** Plan 10’s six OS/mode witnesses beyond Linux. (Plan 90 moved to Release 16, owner, 1 Dec 2026; its unlanded cards return here at Release 16's close.)
 - **Other lanes:** Plans 09, 30 and 10 coordinate custody work with Plan 38; Plan 63 precedes 04 on shared save semantics. Resume each carried row from its `continue` ref in the release’s Moved in table; use the hand-over workstream at cut.

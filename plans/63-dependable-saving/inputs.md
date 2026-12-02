@@ -1,12 +1,12 @@
 # Inputs — Dependable saving
 
-> **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
+> **Release 17 scope locked:** Owner decisions below supersede conflicting historical proposals.
 
 [Plan](plan.md) · [Tasks](tasks.md) · [Statements](statements.md)
 
 ## Planning evidence
 
-**Scope decision:** Pending — accepted for Release 16 on 28 November 2026 and withdrawn the same day by the owner, who is not yet confident in it; moved to Release 17. Earlier: the owner asked whether stability should come before extensibility and was told the two are separable and stability goes first; she asked whether to split the work into four, said to record it in astrid-dev and not start it, and **on 18 November 2026 accepted the final recommendations** (D9, D15 and the decisions below; recorded under Owner decisions). This is the first of four plans (see [plan.md](plan.md#outcome-and-scope)). What she has not yet seen is the written plans in full. Next: the owner reads the statements and says go; the scope PR records her answer here; only then does the plan become `Accepted`.
+**Scope decision:** Accepted — residual saving scope and Release 18 deferrals in the [scope review](evidence/2026-12-02-scope-review.md) (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Origin.** This plan is Plan 18's former Phase 0 (the commit contract), moved here whole on 18 November 2026 with the deltas of the save-category design applied, because the owner asked whether stability should come before extensibility and the answer was that the two are separable and stability goes first. Plan 18 phase 1 puts every gesture on the save path and would inherit every flaw in it; the stable base needs nothing from extensibility. The earlier decision to extend Plan 18 (the main session's, on the advice of the near-instant review, because Plan 18 was queued, unowned and #852 already pointed there) is superseded by this plan: the work now has its own plan, owner and "done", and its release is D9. Sources: the reviews and profiles of 17 and 18 November held by the Release 14 Lead (`fable-near-instant-review.md`, `fable-edit-refusals-deeper.md`, `plan-near-instant-commits.md` Rev 2, `near-instant-facts.md`, `sonnet-commit-profile.md`, `live-check-almost-ready.md`, `sonnet-unnamed-edits-on-shot-timelines.md`) and, new, the save-failures evidence pack, `fable-save-category-design.md`, `fable-stability-sequencing.md` and `sonnet-commit-profile-r14.md`. They are private and not committed, so what matters is restated here as shapes and counts. Nothing in this plan copies content from the owner's timeline.
 
@@ -134,13 +134,23 @@ States were read from the GitHub API on 18 November 2026. "Closes" means the pla
 
 ## Owner decisions
 
+**Release 17 decisions** (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):
+
+- Accept the [scope review](evidence/2026-12-02-scope-review.md) scope and Release 18 deferrals; the 2 s / 4 s speed gate (decision 5) moves to Plan 75.
+- Decision 2: add the Runtime `outcome` wire field this release, with fallback decoders until it lands.
+- Decision 7: tests asserting a decline may be rewritten to assert queueing.
+- A scripted synthetic soak counts as the week; Plan 04 folds into Plan 63, with its verdict beside DS-R and Plan 04 closing on it.
+- Undo correctness is must work through the same queue and four outcomes, with no false Saved or dropped press; undo speed is Release 18.
+- DS-1 to DS-3 start now; DS-4 starts after Release 16's #2576 fix lands.
+
+
 Decision ids keep the numbers they had in [Plan 18](../18-timeline-editing/inputs.md#owner-decisions) so references stay valid. D15 is new.
 
 **D9 — Decided, 18 November 2026: Release 15, for all four plans.** Source: the owner, accepting the final recommendations (`fable-final-recommendations.md`, section 5.4; held by the Release 14 Lead) on 18 November 2026, as relayed by the coordinator. Earlier the same day, in chat, she had asked "SO DO WE HAVE A STABILITY PROJECT? HAVE WE PUSHED OUR CURRENT WORK TO E.G. RELEASE/15/MAIN SO IT CAN BUILD ON TOP", corrected the release ("SORRY, FOR RELEASE 14 I MEANT") and then said "DONT DO THE STABILITZ ONE, JUST ADD IT TO ASTRID-DEV"; and about the week's failures: "get it fixed now and PROPERLY fixed in the follow up plan". The "now" is Release 14's stop-gap (about 3 to 4 days: Runtime #66 and App #308 landed, a one-off sweep of every edit kind, what an ordinary session hits, and the speed bisection); this is the follow-up. Why Release 15: the plans change what is stored in the browser and what goes over the wire, so they need the corpus, the edit-kind harness and the model test first and should not ride the release that is mid-publish. **One decision for all four plans** ([Plan 75](../75-fast-saving/inputs.md#owner-decisions), [Plan 76](../76-editing-together/inputs.md#owner-decisions) and [Plan 18](../18-timeline-editing/inputs.md#owner-decisions) point here). The plans are listed under Included plans in `releases/15.md`, with branch rows marked "not yet cut"; no branch is cut until the owner says go.
 
 **D10 — Decided (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):** synthetic documents to the recorded shapes and counts, no owner content; no anonymised export for now.
 
-**D11 — Main-session ruling, to confirm: what `stale_head` does.** For an intent command that names its own reads (the named-op path), the App re-reads the head and re-sends with a new expected head and the same key (`moved`); for a raw document patch that cannot be applied to the new head, the change is `refused` and appears in the same bar, and the conflict card goes. Reason: an intent is re-evaluated by the Agent against the new head; a patch is a whole-document claim that the other writer may have invalidated.
+**D11 — Decided:** A raw patch on a moved head is `moved`, rebased and saved, rather than `refused` (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **D12 — Main-session ruling, to confirm: the contract is checked by counts, with no clock.** Per the owner's rule that tests carry no time limits. Live wall time is recorded as evidence only.
 
@@ -167,7 +177,7 @@ Decisions table (bold is the recommendation the plan proceeds on):
 | --- | --- | --- |
 | D9 | Release for the four plans | **Decided: Release 15** (the owner, 18 November 2026) |
 | D10 | Corpus data | **Decided (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):** synthetic documents to the recorded shapes and counts, no owner content; no anonymised export for now |
-| D11 | What `stale_head` does | **Main-session ruling** (above), to confirm |
+| D11 | What `stale_head` does | **Decided:** raw patch is moved, rebased and saved (above) |
 | D12 | Counts, no clock | **Main-session ruling**; the owner's standing rule |
 | D13 | One rule home; one door | **Session ruling** (above) |
 | D15 | What a refused change looks like | **Decided:** park it with everything queued behind it; two buttons, Keep mine and Discard |
@@ -219,6 +229,6 @@ The reduced Round 5 move entered Saving at 0.421 s and showed an unconfirmed res
 
 Draft pending independent review and owner scope agreement; preserve existing task progress and accepted decisions. Source: [SYN-01 original](https://github.com/banodoco/astrid-dev/blob/4259785be40565ba940ecb076ca8c9889742d7cf/releases/16/evidence/scoping/SYN-01.md).
 
-correct D11 to unknown unavailable/ACK semantics and fresh key on changed attempt; retain D12/D15/D16 keep/park/discard intent. D-SYN-2 below records the proposed save gate. The owner's accepted D17 risk remains: narrow reads rely on actual reads/writes and the whole timeline is opt-in; its R16 timing is a pending decision, and ET-1 must not land without the ET-4b inverse safety valve. Explicitly separate forward emitted shape from historical read/inverse compatibility, same actor from same writer, and durable local capture from authoritative Saved receipt. Preserve all existing accepted constraints.
+Historical proposal: retain D12/D15/D16 keep/park/discard intent. D-SYN-2 below records the speed-gate decision. The owner's accepted D17 risk remains: narrow reads rely on actual reads/writes and the whole timeline is opt-in; its R16 timing is a pending decision, and ET-1 must not land without the ET-4b inverse safety valve. Explicitly separate forward emitted shape from historical read/inverse compatibility, same actor from same writer, and durable local capture from authoritative Saved receipt. Preserve all existing accepted constraints.
 
-**D-SYN-2 — proposed, owner decision pending:** retain the historical comparable 300-clip save target of median at most 2 seconds and no observation above 4 seconds, with a measured bounded P89 residual under CC-17. A missed target is not waived by moving the broader performance programme; return an evidence-backed scope decision to the owner.
+**D-SYN-2 — superseded:** the 2 s / 4 s speed gate moves to Plan 75 (decision 5 above).
