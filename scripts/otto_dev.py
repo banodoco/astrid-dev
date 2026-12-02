@@ -2680,8 +2680,11 @@ def _dev_move_args(parser):
 # for Otto's registry; the Dev CLI presents the two-word verbs in WF-4.
 def _dev_link_guard(predicate, *rules):
     """Keep the guard's diagnostic and name, adding its documented rule homes."""
-    links = "; ".join("https://github.com/banodoco/astrid-dev/blob/main/" + rule
-                      for rule in rules)
+    # Pin the rule revision: some of the documented sections are not on main
+    # until this plan lands, and a moving branch can invalidate anchors later.
+    rule_root = ("https://github.com/banodoco/astrid-dev/blob/"
+                 "04016c34f7433c825e9065dd571d73e182cc4f4e/")
+    links = "; ".join(rule_root + rule for rule in rules)
 
     def linked(workspace, args):
         try:

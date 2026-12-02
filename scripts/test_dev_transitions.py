@@ -53,7 +53,8 @@ The pinned source and destination are recorded.
 
 
 # Each expected source is a real rule section, not just a documentation homepage.
-RULE_URL = "https://github.com/banodoco/astrid-dev/blob/main/"
+RULE_URL = ("https://github.com/banodoco/astrid-dev/blob/"
+            "04016c34f7433c825e9065dd571d73e182cc4f4e/")
 
 
 def assert_rule_links(test, receipt, expected, diagnostic=None):
