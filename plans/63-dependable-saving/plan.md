@@ -10,9 +10,9 @@
 
 **Owner:** Unassigned
 
-**Estimate:** About 28 engineering days of must work, plus about 6 days of should work.
+**Estimate:** About 18–20 engineering days, an estimate.
 
-**Waiting on:** DS-4 waits for Release 16's #2576 fix; DS-5 waits for LM-R. R17-0 rewrites the cards to the accepted scope; follow the [hardening lane](../../releases/17/briefs/hardening.md) for release limits.
+**Waiting on:** DS-3 consumes Plan 121's DS-4 reply fixture; DS-5 waits for LM-R. R17-0 rewrites the cards to the accepted scope; follow the [hardening lane](../../releases/17/briefs/hardening.md) for release limits.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -20,15 +20,17 @@
 
 ## Outcome and scope
 
+The Agent and Runtime contract portions of DS-4, CC-4/4b, CC-3 and inverse images in CC-13/14 moved to [Plan 121](../121-timeline-commit-contract/plan.md) (owner, 2 Dec 2026). The App portions, Keep-mine cases, undo correctness, corpus and edit-kind sweep, Plan 04 verdict, DS-R and soak remain here; the soak proves both plans together.
+
 The promise: edit a 300–600-clip timeline with history for a week. Edits are never refused or undone on screen. The badge says Saved, Saving or Needs you; Needs you offers Keep mine or Discard. Reloading, restarting or an expired login loses nothing. Neither an agent nor a person silently overwrites the other. Every save attempt ends as accepted, moved, refused or unavailable. The [scope review](evidence/2026-12-02-scope-review.md) records the residual work and evidence (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Release 17 must:** four outcomes on commit and import, App and Agent decoders with old-Runtime fallback and one fixture also decoded by CLI `--json`; queue edits without declining or undoing them on screen; recover after reload and retry uploads with the same key while the tab is open; separate agent writer identities and preserve two-writer acceptance; synthetic corpus and a real-route sweep of every supported editor gesture and agent operation, including readback and undo, with fixes for red rows capped at about three days. Undo correctness uses the same queue and four outcomes, with no false Saved or dropped press. Plan 04's independent verdict is a Plan 63 row beside DS-R and closes Plan 04.
+**Release 17 must:** four outcomes on commit and import, App decoder with old-Runtime fallback consuming Plan 121's reply fixture; queue edits without declining or undoing them on screen; recover after reload and retry uploads with the same key while the tab is open; preserve two-writer acceptance with Plan 121; synthetic corpus and a real-route sweep of every supported editor gesture and agent operation, including readback and undo, with fixes for red rows capped at about three days. Undo correctness uses the same queue and four outcomes, with no false Saved or dropped press. Plan 04's independent verdict is a Plan 63 row beside DS-R and closes Plan 04.
 
 **Should:** truthful startup verification, exact-attempt custody for authoring bundles and agent guidance. **Release 18:** the rest of CC-5b (one-row rewrite, draft-store and owner deletion, migration and 50 ms measure), CC-5c, CC-3, CC-6, CC-15, CC-16, CC-17, the rest of CC-10, the full CC-5a burst bound, undo speed, and Plans 76 and 18. The 2 s / 4 s speed gate moves to [Plan 75](../75-fast-saving/plan.md).
 
 ## Sequence and readiness
 
-DS-1 to DS-3 start now; DS-4 follows Release 16's #2576 fix. Then Runtime CC-4, writer identity and CC-7/CC-13; DS-5 after LM-R, then DS-6. Fix CC-14 red rows as they appear, then soak, DS-R and the Plan 04 verdict. DS-3's import call site is handled by DS-6. R17-0 rewrites the existing task cards; the [lane brief](../../releases/17/briefs/hardening.md) governs execution and proof limits.
+DS-1 to DS-3 start now; DS-3 consumes Plan 121 DS-4's reply fixture. Then CC-7/CC-13; DS-5 after LM-R, then DS-6. Fix CC-14 red rows as they appear, then soak, DS-R and the Plan 04 verdict. DS-3's import call site is handled by DS-6. R17-0 rewrites the existing task cards; the [lane brief](../../releases/17/briefs/hardening.md) governs execution and proof limits.
 
 ## Completion
 
