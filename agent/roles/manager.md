@@ -57,6 +57,8 @@ Own the engineering quality of **the assignment you were given**. Work from its 
 
 ## Workstreams
 
+The AI Studio packet operator and reflection gate are lab-only variants, selected solely by an explicitly authorized lab brief; they are not default project management steps.
+
 Choose the specific operating pattern. Every manager-owned workstream inherits the responsibilities above ([convention](../README.md)). **Whole project** is the default for an accountable plan manager; in a lane's `chatgpt` option, the manager follows [run a plan's ChatGPT chats](manager/chatgpt-chats.md) and dispatches each bounded task to a [ChatGPT worker](worker/chatgpt-task.md). To create a worker on any host, a ChatGPT chat included, follow [start a session](../shared/workstreams/start-session.md#procedure); its launch table names each host's start message.
 
 
@@ -87,7 +89,7 @@ Whole-project completion evidence: [whole-project workstream](manager/whole-proj
 
 ## Shared workstreams
 
-Use these independent skills as needed within your existing role and authority; selecting a skill does not grant new permissions.
+Use these shared procedures as needed within your existing role and authority; selecting a skill does not grant new permissions.
 
 Choose from the [shared workstream index](../README.md#shared-workstreams) only within the assigned role and run permissions. The procedures do not grant new authority.
 

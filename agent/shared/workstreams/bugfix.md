@@ -72,3 +72,7 @@ Search for duplicates, then **file or update one [bug issue](../../../docs/contr
 A proven reusable repair may become a focused PR; a machine-only workaround stays documented in the issue. For a structural fix, investigate existing patterns with N-route helpers and seek high-judgment architectural challenge against overengineering. Then use [Iterate](iterate.md) for authorized implementation and focused checks; follow the [shared run contract](../run-contract.md) for routing/review and [Release](release.md) for integration/promotion where applicable. Where the fix lands, and under which release number, is [step 7 of How a release runs](release.md#how-a-release-runs); the issue joins that release by its `release:NN` label. Use the [PR template](../../../templates/product-pr/bug.md). Cross-link PRs and verified results in the central issue.
 
 **Done:** the user has evidence and a safe recovery proposal (plus verified outcome if attempted), and the incident has a central issue URL or a publish-ready draft. Never claim a frontend or machine is fixed unless the original failure was actually verified.
+
+## Historical Version 0 recovery
+
+For an explicitly identified legacy Pinokio installation, consult the [historical recovery note](../../../docs/version-0-standalone-migration.md). It documents a specific tested migration, not a supported generic conversion tool. Use the current product setup instructions and retain its backup, ownership and recovery constraints.

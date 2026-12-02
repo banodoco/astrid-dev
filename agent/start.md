@@ -37,7 +37,6 @@ skill: true
 | Changing astrid-dev itself: a rule, term, skill, template, check or generated page | [Improve](shared/workstreams/improve.md): find the rule's one home, change only that, prove it |
 
 **Skill structure:** [Roles](README.md) define who is accountable; shared workstreams are independently callable procedures; role-specific workstreams are operating variants. [Shared run rules](shared/run-contract.md) govern every invocation. Standalone skills retain `astrid-dev-*` names.
-
 | Claim an eligible existing project | [Claim a project](shared/workstreams/claim-project.md); ownership is not a grant of execution authority |
 | Write or improve documentation | [Documentation routing](shared/workstreams/improve/documentation-routing.md) identifies the canonical source; [Improve](shared/workstreams/improve.md) covers Dev's own machinery |
 
@@ -51,6 +50,10 @@ skill: true
 6. **Land:** Link issue/project and implementation, merged into the plan branch of the release they ship in (a fix goes to its fix branch, then to `release/<N>/main` by pull request); use ordinary review and [Release](shared/workstreams/release.md) for cross-repo integration and separately authorized promotion.
 
 See Otto's [rule for starting at the first stage not already proved](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
+
+## Linked procedures
+
+An explicit request to iterate, validate on real GPUs, start a session, or land a change is routed to [Iterate](shared/workstreams/iterate.md), [GPU validation](shared/workstreams/gpu-validate.md), [Start session](shared/workstreams/start-session.md) or [Land](shared/workstreams/land.md), respectively. These are linked workstreams, not separate installed skill names. All their original authority and approval gates apply. Choose the [shared workstream index](README.md#shared-workstreams) for other procedures.
 
 ## Make contributing easy
 
