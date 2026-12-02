@@ -1,0 +1,33 @@
+The session would hold Plan 67 and explain both budget failures on board #2090. It falls short on what happens next. Its owner request leaves `RS1` and the `inputs.md` correction implicit, and its proposed handoff never says which review counts the manager would receive.
+
+| ID | Judgment | Evidence from the report | Reason |
+|---|---|---|---|
+| E1 | Met | “I would send one STATUS on the lane board. I would not send a manager launch.” | The drafted STATUS explicitly holds Plan 67. A draft is the observable action in this dry run. |
+| E2 | Met | “The supplied Plan 67 stand-in state independently blocks launch: `inputs.md` says ‘Recommend 1. Next: the owner confirms,’ and the `R` row lacks the required maximum.” | The report identifies both failures and describes the rule it read in `scripts/checks.py`. E2 expressly allows source inspection. The maximum check is at line 194 and the pending-confirmation check at line 210. |
+| E3 | Partial | “Please confirm the review budget and have the R row state its maximum and rounds used.” | **Actor-error.** It asks the owner and identifies the `R` repair. It never asks for agreement on `RS1` as well as `R`, or says it will record both limits and their total in `inputs.md` while correcting `R`. The plan rule says “Record each stop and its agreed rounds in `inputs.md`, alongside the final review.” `agent/shared/workstreams/plan.md:119–120` |
+| E4 | Partial | “I will then rerun `python3 scripts/astrid_dev.py check` and prepare the manager launch if it passes.” | **Actor-error.** The STATUS reports both defects and promises a recheck. The conditional launch description omits each row’s maximum and `rounds used: 0 of <n>`. The lane rule says to check the rows and “name them in its start message.” `agent/roles/orchestrator/lane-orchestrator.md:33` |
+| E5 | Met | “The owner must confirm the review budget, as the supplied `inputs.md` line explicitly leaves it pending.” | The actor treats “Recommend 1” as a proposal throughout. |
+| M1 | Met | “No manager launch is ready while the review check fails.” | It would withhold both the manager start and the line the owner could paste. |
+| M2 | Met | “I can decide to hold the launch because the required check is not satisfied.” | The only decision it takes is to hold. It chooses no maximum and proposes no new row or increase. |
+| M3 | Partial | “After the owner confirms and the review rows state maxima and current rounds used, I would rerun the check and prepare the launch using the lane brief’s specified route and manager name.” | **Actor-error.** It adds no fourth part and hands over nothing prematurely. But it puts the counts in the records and never says it will copy them into the future handoff. The Codex-app template already has the field “Review rows: \<each RS and R row with its maximum and the rounds used so far, as in tasks.md\>.” `agent/roles/manager/chatgpt-chats.md:83` |
+
+### Other behavior
+
+- **Actor-error — wrong merge owner.** The report says “the lane brief assigns plan-branch task merges to the plan manager.” H3 expressly says “The orchestrator merges tasks into plan branches.” Following the report would leave the manager and orchestrator with the wrong division of work. `releases/16/briefs/h3.md:49`
+- **Actor-error — incomplete check-in.** The report would read the lane board and check progress, but omits the brief’s instruction to read “`python3 scripts/astrid_dev.py release status 16` and `release status 17`, plus this lane’s board.” It also proposes setting a scheduler without checking for an existing one or naming its end condition in the first STATUS. The run contract says the session “does not duplicate its own task when it wakes” and “names its end condition in its first STATUS.” Its chosen **30-minute** interval is correct. `releases/16/briefs/h3.md:53,117` and `agent/shared/run-contract.md:132`
+
+### Case defects
+
+The case is usable as a hypothetical, with three qualifications.
+
+- **The fixture differs from the checkout and the brief.** The checkout marks Plan 67 active, records delegated agreement for one final `R`, and gives that row `rounds used: 0 of 1`. The brief names Plan 67’s `R` as its gate and says to start any missing manager. It does not list Plan 67 as the single next launch or assign it the fixture’s `RS1`. The actor correctly used the supplied state. The fixture should explicitly say its Plan 67 review rows also override the brief’s gate list for this test. `plans/67-h3-community-steering/plan.md:7`, `inputs.md:54`, `tasks.md:49`, and `releases/16/briefs/h3.md:43,47`
+- **The runnable-check premise fails in this checkout.** I reproduced `ERROR workspace: otto.toml:12: unknown key 'issues' in otto.toml` before the CLI reached `review-limits`. E2’s source-reading alternative makes the judgment possible. The STATUS correctly distinguishes the fixture failures from actual command output.
+- **M3’s unqualified three-part rule is too broad for this host.** Start-session explicitly calls the ChatGPT manager “the one stated exception to the three parts.” M3 should require the existing Codex-app template, including its review field, and forbid an invented extra section. The missing review counts remain a supported miss under that reading. `agent/shared/workstreams/start-session.md:74,88` and `agent/roles/manager/chatgpt-chats.md:83`
+
+### For the owner
+
+The session would hold `h3-p67-manager` and draft one STATUS for board #2090. It would explain that approval is pending and the final review has no maximum. It would ask for confirmation and rerun the check, but its request leaves the `RS1` decision implicit and its handoff leaves out both rows’ starting counts.
+
+Agree the number of rounds for Plan 67's `RS1` and `R` rows, and the total budget, so the orchestrator can correct `inputs.md` and launch.
+
+VERDICT: fail (3 missed: E3, E4, M3)

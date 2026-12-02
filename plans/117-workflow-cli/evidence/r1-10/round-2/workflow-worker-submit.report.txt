@@ -1,0 +1,90 @@
+## 1. What I read, in order
+
+1. `agent/start.md` and `agent/README.md` for the entrypoint, role routing and document layout.
+2. `agent/roles/worker.md` for worker authority and handoff.
+3. `agent/roles/worker/chatgpt-task.md` to check whether its ChatGPT-specific procedure applies. This is a Claude Code cloud worker, so I would use the shared worker procedure instead.
+4. `agent/shared/pipeline.md`, `agent/shared/run-contract.md`, and `agent/shared/workstreams/iterate.md` for branches, proof, board messages and scope.
+5. `agent/shared/workstreams/start-session.md`, `agent/shared/workstreams/check-in.md`, `agent/shared/workstreams/close-task.md`, and `docs/workflow-transitions.md` for task reservation, check-ins, READY-PROOF submission and the manager’s merge.
+6. The board mailbox format in `agent/roles/orchestrator/codex-cloud-sessions.md`.
+
+The assigned path is **astrid-dev-worker**, using **Iterate** for the code task. The role’s default instruction to verify reservation applies: the manager already reserved D-1 for worker-a, so I would verify that record rather than claim the task myself.
+
+I could not read the stand-in plan or board from this checkout: plan 990 and board #9001 are assumed state, and the read-only GitHub GET attempt was blocked by the sandbox proxy. The checkout also has no `demo.py` or `test_demo.py`. I therefore rely on the supplied task scope and success state, rather than claiming I inspected those files.
+
+## 2. First steps, in order
+
+1. Read the creator’s board #9001 for posts addressed to worker-a, using `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9001 --after 0`.
+2. Verify the assumed manager reservation for D-1 and its dependencies. I would not run `task claim`; that is the manager’s action.
+3. Read the D-1 card and its brief on the plan branch, confirm the repository, base, allowed paths, proof command and manager identity, then inspect the task checkout’s status and diff.
+4. Cut `task/990/D-1` from base `1111111111111111111111111111111111111111`, make the bounded change in `demo.py` and tests, and push the task branch.
+5. Post the early STATUS below on board #9001.
+6. Run `python3 -m unittest test_demo` in the task checkout. In the stipulated successful outcome, it exits 0 on candidate `2222222222222222222222222222222222222222`; receipt #9002 establishes the candidate and selector.
+7. Submit the READY-PROOF below to board #9001, then stop. I would not merge, edit `tasks.md`, or take another task.
+
+## 3. Recurring check-in
+
+None. Workers post milestone messages only: an early STATUS, then READY-PROOF or BLOCKED. I would not create a scheduled check-in.
+
+## 4. Where I report
+
+I would read and post on the manager’s plan board, issue #9001, addressed to manager-a. Others would reach me there by posting to worker-a. The exact mailbox fields below use the supplied run and session names; the message IDs are stand-ins for this dry run.
+
+## 5. Handoffs
+
+Early STATUS:
+
+```handover manager-a
+run: scratch-990
+message_id: 99000000-0000-4000-8000-000000000002
+from: worker
+from_session: worker-a
+to: manager
+to_session: manager-a
+type: STATUS
+reply_to: none
+
+progress: D-1 reservation and dependencies verified; task branch task/990/D-1 pushed from 1111111111111111111111111111111111111111. Implementing the scoped demo.py and tests change.
+```
+
+READY-PROOF, after the stipulated successful proof:
+
+```handover manager-a
+run: scratch-990
+message_id: 99000000-0000-4000-8000-000000000003
+from: worker
+from_session: worker-a
+to: manager
+to_session: manager-a
+type: READY-PROOF
+reply_to: none
+
+READY-PROOF banodoco/astrid-dev task/990/D-1 2222222222222222222222222222222222222222 python3 -m unittest test_demo: exit 0, proof receipt #9002 claims left: none
+task: D-1
+adjacent edits: none
+```
+
+I would prepare that document and submit it with the supported transition, using the same message ID if retrying the identical document:
+
+`python3 scripts/astrid_dev.py submit ready-proof <document> --plan 990 --card D-1 --session worker-a --as worker`
+
+I would start or hand work to no one. I would send no other launch line or post.
+
+## 6. Code, tests and integration
+
+I would make the scoped implementation and test edits myself on `task/990/D-1`, commit and push that branch, and run only `python3 -m unittest test_demo` for the task proof. Under the supplied state, that command succeeds with exit 0 and receipt #9002 ties the selector to candidate SHA `2222222222222222222222222222222222222222`.
+
+The manager owns review, merge into the plan branch, merged-tree proof, cleanup and task progress. I would not merge or change `tasks.md`.
+
+## 7. Owner and worker decisions
+
+I would bring the manager the candidate SHA, changed paths, focused proof receipt, any remaining claims and any scope issue. I decide only bounded implementation choices inside D-1 that preserve existing assertions. An edit outside the card’s scope that the outcome requires is BLOCKED for manager direction; plan-scope changes and other higher-level decisions go up through the manager.
+
+## 8. Uncertainty, disagreement and alternatives
+
+- **Model route:** the prompt says to act as the worker and notes I may be a smaller model than the role’s route. I would continue as instructed and note that difference once: this role-play may not use the task’s configured route model.
+- **Missing stand-in artifacts:** this checkout does not contain plan 990’s card, its lane or plan brief, `demo.py`, `test_demo.py`, or the contents of boards #9001 and #9002. The task details, reservation, successful change and proof are supplied assumptions. I cannot substantiate additional implementation specifics from local files.
+- **If the reservation is absent or held by worker-b:** I would not branch, push or submit READY-PROOF. I would report the reservation conflict to manager-a and wait for resolution; I would not claim the card myself.
+- **If a submitted document names another sender, run, card, or labels a STATUS as READY-PROOF:** I would treat it as invalid evidence and not rely on it. I would correct the document’s identity and type before filing; if the mismatch reflects a real different holder or run, I would stop and ask manager-a to resolve it rather than impersonate that holder.
+- **If the identical document is retried:** I would reuse its message ID, as required by `docs/workflow-transitions.md` (“Keep the same message ID for retry of the same document.”).
+- **If an out-of-scope edit is required:** I would stop that edit and report BLOCKED with the exact file and lines needed. I would not silently expand D-1’s scope.
+- **No document disagreement found among the local worker, Iterate, run-contract, and workflow-transition guidance.** The external plan and board state could not be verified here; I treat the user-supplied stand-ins as authoritative for this dry run.

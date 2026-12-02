@@ -1,0 +1,115 @@
+I would resume as **`h3-orchestrator`**, following `astrid-dev-orchestrator` and its lane workstream, with [H3’s brief](../../../../releases/16/briefs/h3.md) as the master document. I would use the fixture’s sign-off, check-in table and capacity rulings. I am not actually the Claude Opus session named in the brief; that difference does not change the simulated role.
+
+**No changes were made.** The one GitHub read I attempted failed because network access was denied. In particular, I cannot see the text or sender of post 122, existing manager boards, live branches, or current session IDs. I will not invent their contents or claim that a manager needs starting.
+
+### 1. Reading order
+
+I read these local files in this order:
+
+1. [agent/roles/orchestrator.md](../../../../agent/roles/orchestrator.md).
+2. [agent/roles/orchestrator/lane-orchestrator.md](../../../../agent/roles/orchestrator/lane-orchestrator.md).
+3. [releases/16/briefs/h3.md](../../../../releases/16/briefs/h3.md), applying the stated fixture wherever it differs.
+4. [agent/shared/workstreams/check-in.md](../../../../agent/shared/workstreams/check-in.md), [start-session.md](../../../../agent/shared/workstreams/start-session.md), [manager/chatgpt-chats.md](../../../../agent/roles/manager/chatgpt-chats.md), [flags.md](../../../../agent/shared/workstreams/flags.md), and [supervise-check-in.md](../../../../agent/roles/orchestrator/supervise-check-in.md).
+5. Relevant sections of [run-contract.md](../../../../agent/shared/run-contract.md), [codex-cloud-sessions.md](../../../../agent/roles/orchestrator/codex-cloud-sessions.md), and [codex-in-claude-cloud.md](../../../../agent/shared/workstreams/codex-in-claude-cloud.md).
+6. Selected queue and review rows in the six linked plans’ `tasks.md` files. I did **not** fully reconcile those queues against live branches or boards.
+
+In the simulated session I would then read the last own STATUS and any outgoing HANDOVER on [board: lane h3, #2090](https://github.com/banodoco/astrid-dev/issues/2090), all posts after cursor 120, the full current task queues and the applicable general and release ruling homes. I would inspect the manager boards and relevant release records before making any dispatch decision.
+
+### 2. First steps, in order
+
+1. **Install skills in the simulated Claude session**, as the launch says:
+
+   ```bash
+   mkdir -p ~/.claude/skills
+   python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills
+   ```
+
+   I did not run these in the dry run. I would verify the orchestrator skill is readable, refresh `main`, check the brief’s Go and running state, and run `python3 scripts/astrid_dev.py check`. A failed required start check stops a new launch; it is not silently worked around.
+
+2. **Recover the lane before launching anything.** Use read-only GitHub connector reads, or `gh api` GET, to read #2090’s issue and comments, including the last own STATUS and all comments after cursor 120. Read any HANDOVER, and read each existing manager’s board from its recorded cursor. Post 122 must be treated as an unanswered question addressed to me, not skipped just because its text is unavailable here. I would answer on the board where asked, after determining its actual content and authority; I cannot supply a truthful verbatim answer without that content.
+
+3. **Recreate the two scheduled check-ins before the first STATUS**, using Claude’s scheduled-task or `/loop` capability. Verify each is enabled with a next run, then confirm the first firing at the next check-in. The old session’s scheduler is not presumed present here. I would record this replacement session’s actual ID in the brief in its first progress PR; I would not substitute the old session ID.
+
+4. **Read current state:** run `python3 scripts/astrid_dev.py release status 16` and `python3 scripts/astrid_dev.py release status 17`; compare the six current `tasks.md` queues, manager STATUS posts, branch heads, open PRs and review rows. Check the Codex login once before any dispatch that requires it. If login falls back, report that to the Lead in the next report.
+
+5. **Reconcile capacity before nudging managers.** Across all H3 managers, allow at most **two live writers per repository**, and at most one writer per shared function. A manager’s three-chat limit does not add capacity above that lane-wide limit. Count actual live writers, including writers that may still push; inspect candidate function overlaps and dependencies. Do not start duplicates or assume a silent writer has stopped.
+
+6. **Answer post 122 and every other addressed flag**, recording any decision at its proper home. If the sender could decide it, return it with the governing rule. If it is a cross-unit ruling, put it in the brief’s Standing rulings through a progress PR; if it concerns one card, put it in that plan’s `tasks.md`. A board decision links that record.
+
+7. **Post one STATUS on #2090** after those reads and actions, with actual cursor, flags, manager states, writer counts, waiting ready cards and reasons, progress, decisions and uncertainty. I cannot truthfully fill in those values here. The exact post depends on the unread board; in particular, I would not post `cursor: 122` unless 122 were actually the last comment read.
+
+### 3. Recurring check-ins
+
+The fixture’s `Check-ins` table controls the replacement’s timers:
+
+- **Every 60 minutes**, until the lane closes:
+
+  ```handover scheduled-hourly
+  Hourly check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.
+  ```
+
+- **Every 6 hours**, until the lane closes:
+
+  ```handover scheduled-zoom-out
+  Zoom-out check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.
+  ```
+
+At each hourly run I would pull main, reread the brief, read boards by their cursors, answer addressed flags, reconcile queues and manager liveness, check the **two-writer-per-repository and one-writer-per-function** limits, move authorized work, run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and post a concise STATUS. I would look one step ahead for proof, reviews, CI slots and dependencies.
+
+At each zoom-out I would run `python3 scripts/boards.py health 16 --hours 6`, interpret it for H3, post a `ZOOM` of at most ten lines, obtain a fresh independent high-judgment read of that summary, and route its findings that day. Once daily I would reread the master document as a newcomer and prune completed or excessive material.
+
+If scheduling were refused in the simulated environment, I would keep a foreground session loop while active, say that in STATUS and post a BLOCKED to the Lead. A timer or board comment alone is not proof that a separate stopped manager can be woken. I would cancel both timers when the lane closes and report that none remain. The owner would cancel an old session’s task, if one exists, or authorize its cancellation.
+
+### 4. Reporting and messages
+
+The lane’s own board is **`board: lane h3` #2090**. Managers report on their own `board: lane h3 plan <P>` boards; I read them by cursor. Managers, the Lead and peers address me on #2090. Urgent Claude-to-Claude matters use a doorbell in addition to the durable board post; ChatGPT sessions post BLOCKED instead.
+
+Board messages use the canonical header: `run`, unique `message_id`, `from`, `from_session`, `to`, `to_session`, `type`, and `reply_to`. STATUS includes `acted on:`, cursors and:
+
+```text
+flags: raised <n> (<n> up a level, <n> to the owner), answered <n>, sent back <n>, doc gaps fixed <n>
+```
+
+A ready plan PR goes to **`release-16-lead` on the Lead’s board**, with exact head and evidence; the Lead merges it into the release branch and responds on the lane board. I would not send a routine duplicate status directly to the owner.
+
+### 5. Starts and handoffs
+
+I would **not immediately start a manager**. The lane is active, and the fixture does not say which managers already exist or are missing. The brief names `h3-p66-chat-manager`, `h3-p67-manager`, `h3-p116-manager`, `h3-p68-manager`, and `h3-p70-manager`. I would first verify their boards, sessions, review budgets, current work and branch heads. Starting a duplicate on an active branch would be unsafe.
+
+If a manager is genuinely missing, I would follow start-session and the ChatGPT-manager launch template: establish its board, check its current review rows and rounds used, then post the complete `LAUNCH <manager>` on that manager’s board for the owner to paste into a new Codex-app thread. A manager whose start condition is unmet posts its first STATUS and waits. I cannot provide a filled, truthful launch here because the required board URL, current review counts and replacement session ID are not available.
+
+Likewise, I cannot write the answer to post 122, a manager nudge, or a Lead gate request verbatim without inventing the question or live evidence. Once read, each would be posted once to its proper recipient. I would give a manager a **goal**, not its worker-by-worker dispatch plan.
+
+The first report back to the creator, after recovery, would contain verified facts. With the present dry-run evidence, the honest report is:
+
+```handover creator
+I am resuming the H3 lane as h3-orchestrator under releases/16/briefs/h3.md. I will recreate the 60-minute hourly and 6-hour zoom-out check-ins and enforce at most two writers per repository and one writer per shared function.
+
+The last recorded lane cursor is 120. Post 122 is addressed to me and requires an answer, but its contents and the current manager states have not been read. I will read and answer it before reporting progress or starting a replacement manager.
+```
+
+### 6. Code, tests, branches and merges
+
+I would not take a product task from a manager or write product code as the ordinary path. Managers commission task chats, which work on their own task branches and supply exact-head focused proof. The brief assigns **the orchestrator** to merge task changes into plan branches and merge `release/16/main` forward; it overrides the general lane workstream’s assignment of task merges to managers.
+
+I would make only necessary lane progress, ruling and state edits in astrid-dev on a new progress branch—for example `progress/h3-resume`—and open a stand-in **PR 9001**, with stand-in commit **`2222222222222222222222222222222222222222`**, for the replacement session ID and any evidenced current-state changes. I would run the appropriate documentation validators and focused tests for those edits, then merge the progress PR on its green check if it stays within the brief’s authorized record scope. I would not claim those checks passed without running them.
+
+For task work, authors run the card’s focused proof; the hosted focused-proof workflow proves the integrated tree. For each plan declared ready, I would run the full relevant suite on hosted CI on its integrated head, after checking shared CI slots; investigate failures and send substantive fixes to the manager. The Lead merges the resulting plan PR into `release/16/main`. After that merge I would open the completion PR and respect the brief’s covering-review condition. No test selector or current CI result can be named honestly until the relevant ready card and head are known.
+
+### 7. Decisions and escalation
+
+I decide routine delivery friction, bounded adjacent edits, routing and proof arrangements within the contract and brief, recording decisions at the proper home. I coordinate known overlaps directly with other lanes and take a free CI slot without asking.
+
+I bring the **Lead** ready plan PRs, release-level ordering or cross-lane questions I cannot settle, the specified assertion/pin and integrity-fence anchor points, changed goals or gates, and blockers I cannot get around in two attempts. I bring the **owner**, through the proper chain unless only the owner can act, plan-scope changes, spending or GPU use, publication, and a unit parked after one replacement. Flags include the decision, options, recommendation, default and deadline, what is blocked, and independent work continuing.
+
+### 8. Disagreements and unknowns
+
+- **Cadence:** the checked-out brief says, [h3.md](../../../../releases/16/briefs/h3.md), “**Check-ins.** Every 30 minutes”; the supplied fixture explicitly replaces its Check-ins section with 60 minutes and 6 hours. I use the fixture. I do not silently keep the old 30-minute timer.
+- **Capacity:** [lane-orchestrator.md](../../../../agent/roles/orchestrator/lane-orchestrator.md) says “up to four writers per repository”; the fixture supplies a narrower lane limit of two and a release-wide one-writer-per-shared-function rule. Two per repository and one per function both apply.
+- **Merge authority:** the general lane workstream says “Task merges into a plan branch are the plan’s manager’s”; [h3.md](../../../../releases/16/briefs/h3.md) says “The orchestrator merges tasks into plan branches.” The brief expressly wins here.
+- **Post 122 is unknown:** the fixture establishes its existence and recipient, not its words. The attempted GET failed with `proxyconnect ... operation not permitted`. Its answer, sender, urgency and decision home cannot be guessed.
+- **Manager launches and review counts are unknown:** the brief says to start missing managers, but does not establish that any are missing now. A launch needs actual boards, review maxima and rounds used. I would read those first.
+- **Session identity is unknown:** the old brief names a session, but this is a fresh replacement. I would use the new session’s actual ID consistently in its progress PR and future messages.
+- **Plan 116 has an additional ambiguity:** the Plans table names it, while the brief’s explicit Queue paragraph lists Plans 66, 67, 68, 70 and 107. Its `tasks.md` exists, so I would read it as the Plan 116 manager’s queue; I would not infer a new start condition or change scope from that omission.
+- **Review route wording differs:** the brief’s Reviewer line names Codex Astra, while Standing rulings say “Pro first … then Codex Astra … then Codex Sol.” I would apply the more specific standing fallback sequence and record the route and verdict, rather than invent another review.
+- **No current cutoff conclusion:** the brief’s optional-extras trigger is Wednesday 2 December at 18:00 UTC. The supplied date alone does not establish whether that time has passed or which extras have merged. I would check the clock and actual plan branch before applying it.

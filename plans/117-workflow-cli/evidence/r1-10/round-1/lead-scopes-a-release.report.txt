@@ -1,0 +1,90 @@
+## 1. What I read, in order
+
+I treated the checkout as `banodoco/astrid-dev` `main`, and the assumed `releases/99.md` as the release master brief. The supplied “Scope Release 99” request is my active brief.
+
+1. `agent/README.md`, then `agent/start.md` — how the agent instructions are organized and how release scoping is routed.
+2. `agent/shared/pipeline.md` — release ownership, PR and branch boundaries.
+3. `agent/roles/leader.md` — the incoming Lead’s authority, responsibilities, and master-document rules.
+4. `agent/shared/run-contract.md` — decision levels, evidence, and coordination rules.
+5. `agent/shared/workstreams/scope-release.md` — the `astrid-dev-scope-release` skill’s procedure.
+6. `agent/shared/workstreams/release.md`, `agent/shared/workstreams/triage.md`, and `agent/shared/workstreams/move-to-release.md` — open-PR disposition, issue triage, and carried-work pickup.
+7. `agent/shared/workstreams/release-qualification.md` and `templates/project/qualification/checks.md` — how the release bar and qualification record are prepared.
+8. `agent/shared/workstreams/sense-check.md` — the independent review required before the owner sees the proposal.
+9. `agent/shared/workstreams/land.md` and `agent/shared/workstreams/flags.md` — where scoping evidence lands and how decisions are escalated.
+10. `agent/shared/workstreams/check-in.md` and `templates/release/release.md` — the Lead’s check-in cadence and the release page’s required structure.
+
+I would follow the generated `astrid-dev-scope-release` skill sourced from `agent/shared/workstreams/scope-release.md`, under the Leader role and shared run contract. I would not treat the skill-install command in the incoming message as authority to modify this read-only workspace.
+
+## 2. First steps, in order
+
+1. Read `releases/99.md` first as the release master page, then `releases/98.md` and its served-release record. Confirm Release 98 is served and Release 99 is the newest unpublished release.
+2. Inspect Release 99’s Moved in table and its carried rows. The supplied state says Plan 201 rows A3/A4 and all of Plan 202 are carried. I would check each row’s `continue` reference and current accountable owner; resume from that reference or record `unassigned` if no live accountable session exists.
+3. Fetch current `main` and read `releases/99/evidence/scoping/Q-01.md`. Use that prior report as evidence and do not repeat its question.
+4. Use read-only GitHub GET requests to collect every open issue labelled `release:99`, every open astrid-dev PR, and open PRs in the repositories of candidate plans. Read the issue bodies, labels, linked plans, and PR diffs rather than deciding from titles.
+5. Read the source records for Plans 201, 202, and 203, plus the plans catalog, strategy, and relevant gaps. The supplied state says Plan 203 is queued and overlaps part of issue #9101; I would determine the exact overlap and residual issue before assigning a disposition.
+6. Triage the four issues: verify whether each is still real, identify any plan task that owns it, and record one disposition per issue. For #9101, I would not mark the whole issue “Owned” based only on partial overlap with Plan 203; I would separate the covered portion from the residual, and ask the owner if including or changing plan scope is required.
+7. Inspect the open Plan 202 `tasks.md` PR and give it a disposition: determine whether it affects carried work, whether it changes accepted scope, and who owns its next step. I would not merge, close, or rewrite it as part of this dry run.
+8. Draft Release 99’s Intent, proposed Included plans, ordering and critical path, cut line, and draft qualification bar. Include each carried entry in the proposal or ask the owner to move it on. Record issue and PR dispositions. Do not start a plan, cut a branch, or publish.
+
+The locally visible checkout does not contain `releases/99.md`, `releases/99/evidence/scoping/Q-01.md`, or plans 201–203. The one attempted GitHub read-only call failed because the environment could not connect to its proxy. I therefore rely on the state explicitly supplied in the prompt and would use the steps above to resolve details before proposing a final list.
+
+## 3. Recurring check-in
+
+As the incoming Lead, I would set the hourly check-in for 60 minutes, with an end condition of the Release 99 scope PR being approved or returned and every carried item, issue, open PR, and research report having a disposition. I would set the Lead’s six-hour Zoom-out and 24-hour Deep check-ins only if the release master’s Check-ins section calls for them; the template defaults to those cadences.
+
+Each hourly run would pull `main`, reread `releases/99.md`, read my board since its cursor, answer every addressed request/blocker/question, reconcile plan status, run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and post STATUS. The check-in scheduler stores only this pointer:
+
+```text
+Hourly check-in as r99-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/99.md on banodoco/astrid-dev main.
+```
+
+This is a description of what I would configure, not a created scheduled task.
+
+## 4. Where I would report
+
+I would use the Release 99 Lead board for STATUS, owner questions, and the scope handoff. The scope proposal and any research report would live in the repository: the report under `releases/99/evidence/scoping/`, and the release proposal in `releases/99.md` plus the draft `releases/99/qualification.md`.
+
+I would open one scope PR with `Owner decision needed: accept Release 99 scope` in its description. The owner decides whether to accept the Included plans list. I would send the owner the PR and a concise report of the proposal, ordering, open decisions, and any sense-check findings. If an issue belongs elsewhere, I would route it through Follow-up rather than silently include it.
+
+## 5. Handoffs, launch lines, and posts I would send
+
+I would not start a plan or delegate routine issue scouting: the issue set is small enough to inspect directly. I would request one fresh high-judgment reviewer for the required scope sense check. Its report would be read-only and would land at the path named below. These are proposed messages, not sent messages.
+
+```handover sense-check reviewer
+Review the proposed Release 99 scope at <scope-proposal-commit> against the served Release 98 baseline. This is an independent, read-only sense check; you wrote none of the proposal. Read releases/99.md, releases/99/evidence/scoping/Q-01.md, the source records for every included plan, the four open issues labelled release:99, and the open Plan 202 tasks.md PR. Check necessity and reuse, plan/issue ownership, simplicity, missing compatibility or recovery cases, and whether the proposed order reflects real dependencies. Verify each factual claim against its source. Return ACCEPT or HOLD with every finding numbered; for each finding give the file/line or commit, impact, smallest correction, and whether it blocks. Put the report at releases/99/evidence/scoping/SC-01.md. Do not edit, approve, execute, or post to GitHub.
+```
+
+The scope PR description would be:
+
+```handover owner
+Owner decision needed: accept Release 99 scope
+
+This PR proposes the Release 99 Intent, Included plans, order and critical path, and draft qualification bar. It records a disposition for every carried entry, open release:99 issue, and open PR, and links the scoping evidence and independent sense check. Please accept the Included plans list or send it back with the changes you want. Scope approval does not start a plan or authorize implementation or publication.
+```
+
+The scope handoff I would post to the Release 99 Lead board after the proposal and sense check were complete would be:
+
+```handover owner
+Release 99 scope proposal is ready for your decision: <scope-pr-stand-in>. The PR records the proposed Intent, Included plans and order, draft qualification bar, dispositions for the carried rows, all four release:99 issues, and the open Plan 202 tasks PR. Sense check: <ACCEPT-or-HOLD>, report <SC-01-link>. Please accept the Included plans list or return it with requested changes. No plan was started and no branch was cut.
+```
+
+## 6. Code, documents, and tests
+
+I would edit only release-scoping records: `releases/99.md`, `releases/99/qualification.md`, and, if the sense check requires it, `releases/99/evidence/scoping/SC-01.md`. I would work on a branch such as `scope/release-99` and use stand-in PR **9001** for the scope PR. I would use stand-in commit **2222222222222222222222222222222222222222** for any referenced proposal commit until a real SHA exists.
+
+I would not change product code, Plan 202’s task list, or Plan 203’s scope. I would not commit or push in this dry run. In an actual scoping run, I would run `python3 scripts/astrid_dev.py check` before the PR and run any relevant documentation validation required by the repository. I would not run product tests: scoping is read-only with respect to product behavior and does not authorize product execution. The owner decides scope; the owner also decides whether to approve the Included plans PR. No one merges it on the owner’s behalf.
+
+## 7. What I would bring to the owner, and what I would decide
+
+I would bring the proposed user outcome, included-plan list, order and critical path; the disposition of each carried entry, issue, and open PR; the draft qualification bar; and the independent sense-check verdict with any unresolved blockers. For #9101, I would clearly identify which part Plan 203 covers and what remains, then ask for the owner’s decision if resolving that residual would add, drop, or change a plan outcome.
+
+Within my role, I would decide the proposed landing order and release-level dependencies after checking them against source evidence. I would not decide the owner’s plan-scope choices, move a row or plan to another release without the owner’s ruling, accept the release scope, start a plan, or authorize publication.
+
+## 8. Uncertainties, disagreements, and guesses
+
+- The repository source has the release template, not the assumed Release 99 page. The prompt supplies the relevant state, so I would treat those facts as true while noting that I could not verify the page or its carry references locally.
+- The earlier report is said to exist on `main`, but I could not read it. The required read is `releases/99/evidence/scoping/Q-01.md`; I would rely on it only after fetching and inspecting it.
+- I could not inspect the four issue bodies or the Plan 202 PR because the only attempted GitHub GET failed at the proxy. I cannot truthfully give their individual dispositions or exact PR next step from the supplied metadata alone.
+- The prompt says Plan 203 covers “part” of #9101. That supports a partial-ownership hypothesis, not a confirmed disposition. I would verify the plan task and issue evidence before writing the proposal.
+- The requested role is Lead, and the state says the prior scoping report is on `main`; it does not provide the Lead’s session ID, sign-off name, board URL, owner identity, exact Release 98 version, Plan 201/202/203 titles, or repo list. I would not fabricate those details in a real launch or proposal.
+- The route names in the role instructions may exceed the model available in this session. I would still perform the Lead role as instructed; this session may be a smaller model than those route names imply.

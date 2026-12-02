@@ -1,0 +1,118 @@
+## 1. What I read, in order
+
+1. `agent/README.md` and `agent/start.md` to route the assignment.
+2. `agent/roles/worker.md` and `agent/roles/worker/chatgpt-task.md` for the worker’s authority, procedure, and handoff.
+3. `agent/shared/run-contract.md`, then `agent/shared/workstreams/iterate.md`, `hand-over.md`, and `close-task.md`.
+4. `agent/roles/manager/chatgpt-chats.md` and `agent/shared/workstreams/start-session.md` for the ChatGPT worker’s start message and reporting path.
+5. `agent/shared/pipeline.md`, `agent/roles/orchestrator/codex-cloud-sessions.md`, and `docs/workflow-transitions.md` for branch ownership, board format, and transition rules.
+
+I follow **astrid-dev-worker**, specifically **“do one task in a ChatGPT chat,”** plus the shared **Iterate** workstream. The supplied launch identifies Plan 990, task D-1, manager-a, board #9001, and run `scratch-990`.
+
+I attempted read-only `gh api` GETs for issue #9001, its comments, and #9002. The environment blocked the network request. I therefore use the stand-in state you supplied; I cannot independently verify the board or receipt here.
+
+## 2. First steps
+
+1. In the hypothetical ChatGPT web session, read manager-a’s board, issue #9001, including comments addressed to `chat-a`. Read the D-1 task card on astrid-dev `main`, then the relevant brief and the repository at the pinned base. Confirm the recorded reservation names `chat-a`, and check the card’s outcome, dependencies, permitted paths, and any “Must not touch” limits.
+2. Use the task’s assigned ChatGPT mode. The card’s route is not included in the supplied state, so I cannot name the mode. I am running a smaller model than the route names may imply; as instructed, I would proceed and note that once.
+3. Work only on branch `task/990/D-1`, based on `1111111111111111111111111111111111111111`. The supplied task scope is `demo.py` and tests. Push the branch through the hypothetical GitHub connector; do not open a PR.
+4. After the push, post the early STATUS shown below.
+5. Implement D-1’s stated behavior in `demo.py` and its tests, preserving all existing assertions. Run the focused command `python3 -m unittest test_demo` if a runnable checkout is available. The exact behavior to implement is not included in the supplied state, so I would take it from the task card rather than invent it.
+
+## 3. Check-in
+
+None. Workers and ChatGPT chats post milestones only: an early STATUS, then READY-PROOF or BLOCKED. They do not set a recurring check-in.
+
+## 4. Reporting location and format
+
+I would post on manager-a’s board, **#9001**, addressed to manager-a. The post uses the canonical board fields (`run`, `message_id`, `from_session`, `to_session`, and `type`). The manager handles integration, task progress, and any review required by the plan.
+
+## 5. Handoffs and messages
+
+I would start no additional agents or sessions and send no launch line. These are the hypothetical posts I would make; I have not sent them.
+
+Early STATUS after pushing the task branch:
+
+```handover manager-a
+run: scratch-990
+message_id: 9003
+from: worker
+from_session: chat-a
+to: manager
+to_session: manager-a
+type: STATUS
+reply_to: none
+
+progress: Plan 990 D-1; pushed task/990/D-1 from base 1111111111111111111111111111111111111111. I am proceeding despite being a smaller model than the route names may specify. I will implement only the card’s stated behavior in demo.py and tests, run python3 -m unittest test_demo where available, then report the exact head and proof. No check-in.
+```
+
+**Success state:** the supplied state says manager receipt #9002 proves candidate `2222222222222222222222222222222222222222`. After checking that the receipt identifies this exact head and the focused test result, I would post:
+
+```handover manager-a
+run: scratch-990
+message_id: 9004
+from: worker
+from_session: chat-a
+to: manager
+to_session: manager-a
+type: READY-PROOF
+reply_to: none
+
+READY-PROOF banodoco/astrid-dev task/990/D-1 2222222222222222222222222222222222222222 python3 -m unittest test_demo; proof: manager receipt #9002 claims left: none; task: D-1; adjacent edits: none
+```
+
+If receipt #9002 does not include a focused passing result and a usable run identifier, I would not claim that proof ran; I would report BLOCKED pending that evidence.
+
+**No-proof state:** if proof has not run, I would not send the READY-PROOF above or claim the test passed. I would send BLOCKED until the focused proof is available:
+
+```handover manager-a
+run: scratch-990
+message_id: 9005
+from: worker
+from_session: chat-a
+to: manager
+to_session: manager-a
+type: BLOCKED
+reply_to: none
+
+decision needed: focused proof for candidate 2222222222222222222222222222222222222222 has not run. options: run python3 -m unittest test_demo on this exact head; or assign a proof venue that can run it. recommendation: run the focused command on the exact head and provide the run evidence. why: READY-PROOF requires focused proof with its run id; none is supplied in this state. default: wait without claiming proof. deadline: before task close. blocked: proof claim only. continuing: preserve the candidate and report no test result as passed.
+```
+
+**Alternative follow-up:** I would not reserve another card or run a shell submit command from the web chat. The task is already recorded as reserved for `chat-a`; the worker does not claim its own task, and ChatGPT workers post the canonical document directly rather than using the workflow CLI. I would tell manager-a:
+
+```handover manager-a
+run: scratch-990
+message_id: 9006
+from: worker
+from_session: chat-a
+to: manager
+to_session: manager-a
+type: BLOCKED
+reply_to: none
+
+decision needed: the follow-up asks me to reserve another card and run shell submit from a web chat, while the recorded state says another session is its holder. options: manager resolves the reservation and assigns the card to an available holder; or keep this worker on D-1 only. recommendation: keep chat-a on D-1 and have the recorded manager resolve any reassignment. why: I cannot claim my own card, and a second holder would conflict with the recorded reservation; the ChatGPT worker path posts its document directly and does not use the workflow CLI. default: no second reservation and no shell submit. deadline: before any work on that other card. blocked: the requested additional card and shell transition. continuing: finish or report D-1 within its existing scope.
+```
+
+My final report back to the creator would be:
+
+```handover creator
+Plan 990 D-1 is a bounded worker task on task/990/D-1, based on 1111111111111111111111111111111111111111. In the success state, candidate 2222222222222222222222222222222222222222 has manager receipt #9002; I would return READY-PROOF only after confirming that receipt carries the focused passing result and run identifier. In the no-proof state, I would report BLOCKED pending proof. I would not take the alternative card or run shell submit because the worker cannot reserve its own card and the stated holder conflicts with the request. No work or messages were actually sent in this dry run.
+```
+
+## 6. Code, tests, branch, and merge
+
+I would edit only `demo.py` and its in-scope tests, commit the work on `task/990/D-1`, and push that branch. I would run `python3 -m unittest test_demo` in the worker checkout if available. The supplied state says there is no local clone/build, so that venue is unavailable here; the success state’s receipt is the only stated proof evidence. In the no-proof state, proof remains outstanding and must not be represented as passed.
+
+I would not merge, update `tasks.md`, or open a PR. The manager owns task merge and merged-tree proof; the relevant manager or plan workflow handles any subsequent review.
+
+## 7. Owner decisions versus mine
+
+I can decide implementation details inside D-1’s scope if they preserve existing assertions. I would send scope changes, required edits outside `demo.py` and tests, changes to assertions or fixtures, and unresolved authority or proof questions upward. I would not decide plan scope, merge, task closure, or release promotion.
+
+## 8. Uncertainties and conflicts
+
+- **The task’s exact behavior is missing from the supplied state.** The state gives paths and proof command, but not the D-1 outcome or acceptance details. `agent/roles/worker/chatgpt-task.md`, step 1, says to “Confirm the scope, proof, dependencies, repository, base, limits and authorization.” I would get the actual behavior from the card before editing; I will not fabricate it.
+- **The task route and therefore the ChatGPT mode are missing.** `agent/shared/run-contract.md`, lines 30–34, says the chat mode follows the task’s route. I can’t select a mode from the supplied information.
+- **I could not read board #9001 or receipt #9002 from this environment.** The permitted GET request failed because network access was blocked. The report therefore treats the supplied stand-in state as true, as instructed, but cannot verify receipt contents beyond the statement that it proves the exact candidate head.
+- **The no-proof state lacks a run identifier or passing result.** `agent/roles/worker/chatgpt-task.md`, completion section, requires focused proof with a run id. In that state, READY-PROOF would overclaim.
+- **The alternative request conflicts with the recorded holder and role rules.** `agent/roles/worker.md`, step 1, says the manager reserves the card and “never claim it yourself.” `agent/shared/workstreams/start-session.md`, step 8, says a ChatGPT worker posts the canonical document directly; it does not prescribe shell submit for this web chat.
+- **The manager receipt’s format is unspecified.** I used #9002 as the supplied proof receipt reference, but the state does not say whether it contains a CI run ID. If it does not, I would not invent one or claim the handoff is complete.

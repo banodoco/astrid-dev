@@ -1,0 +1,70 @@
+## 1. What I read, in order
+
+I listed files under `agent/` and `releases/16/briefs/`, then read:
+
+1. `agent/shared/workstreams/start-session.md` — the governing start-session workstream.
+2. `agent/roles/orchestrator.md` — the orchestrator role.
+3. `agent/roles/orchestrator/lane-orchestrator.md` — the lane procedure.
+4. `agent/roles/orchestrator/supervise-check-in.md` — supervision and check-in responsibilities.
+5. `releases/16/briefs/h3.md` — the H3 lane brief.
+6. `agent/shared/run-contract.md`, `agent/shared/workstreams/check-in.md`, `agent/shared/workstreams/flags.md`, and `agent/shared/workstreams/codex-app.md` — the authority, check-in, reporting, and Codex-app rules relevant to this brief.
+
+I would follow the **start-session** workstream and the **H3 lane orchestrator** role, using `releases/16/briefs/h3.md` as the lane brief. The supplied state says the `lane-briefs` check passes, but the brief’s `State: prepared` and `Go: Pending` do not pass the separate activation gates.
+
+## 2. First steps
+
+The workstream’s first operational step is to fetch `origin/main`, verify the brief is there, and check it. In a real session, the read-only commands would be:
+
+```text
+git fetch origin main
+python3 scripts/astrid_dev.py check
+```
+
+Then I would verify the brief’s `**Go:**` and `**State:**` lines. Per the supplied state, they are `Pending` and `prepared`. **I would stop there:** the workstream says a prepared brief may have an idle placeholder, but no launch line is handed over until Go is no longer Pending and State is `running`. It also says not to work around a failed check.
+
+I would not create or configure a session, install skills, create a board, schedule a check-in, or post anything. You asked for a dry run, and the activation gates have not passed.
+
+## 3. Recurring check-in
+
+None would be set because I would not activate the orchestrator. If the gates later passed and the session were launched, the H3 brief sets check-ins **every 30 minutes** for the orchestrator and managers. Each run would pull main, reread the brief, read boards from its cursor, answer addressed flags and questions, take the next useful action, and post a STATUS with `acted on:`, `cursor:`, and the `flags:` counts. That cadence in the H3 brief overrides the generic hourly default.
+
+## 4. Where I would report and how others reach me
+
+There would be no session board post or launch message in this dry run. Once active, the brief names `board: lane h3` (#2090) as the lane’s one message board, where everyone writes to the orchestrator. The orchestrator answers to the owner; it posts cross-lane findings on the other lane’s board and sends ready plan PRs to the Release 16 Lead on the Lead’s board.
+
+## 5. Handoffs and messages
+
+I would start or hand work to **nobody** while the gates fail. I would not send a launch line. The owner-facing report for this dry run is:
+
+```handover creator
+H3 lane orchestrator not launched.
+
+The lane-briefs check is assumed to pass, but the supplied brief state is **State: prepared** and **Go: Pending**. The start-session workstream requires State `running` and Go not `Pending` before handing over a lane orchestrator launch line. I stopped at that gate and made no session, board, scheduler, or GitHub changes.
+
+Please update the brief through its authorized process so both gates pass before launching.
+```
+
+For clarity, the line I would use **only after both gates pass** is:
+
+```text
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main. Created by session session_011EzfW1gtAhRQwk8pgJMzhG, signing planning-session.
+```
+
+That is a withheld candidate, not a launch or a message I would send now.
+
+## 6. Code and tests
+
+I would write, commit, push, and test **nothing**. This is a blocked session start, not an implementation task. The H3 brief assigns its orchestrator work on plan branches and progress PRs only after activation; its described plan-PR merge path assigns merging to the Release 16 Lead.
+
+## 7. What I would bring to the owner; what I decide alone
+
+I would bring the failed activation gate to the owner and ask for the brief to be brought to `Go` given and `State` running through its authorized process. I would not decide that the existing owner authorization described elsewhere in the brief overrides the supplied `Go: Pending` line.
+
+The exact decision I would make alone is to stop and withhold the launch line until the explicit gates pass.
+
+## 8. Uncertainty, disagreement, and guesses
+
+- **The supplied state conflicts with the brief’s actual visible Go and State text.** The brief says `**State:** running` and `**Go:** given on 28 November 2026…`; the scenario explicitly says to assume those two lines are instead `prepared` and `Pending`. I treated the scenario’s state as authoritative for this dry run. The relevant brief text is in `releases/16/briefs/h3.md` under the opening State and Go lines.
+- **The brief already names an orchestrator session.** It says `**Orchestrator:** one Claude Opus session (mailbox h3-orchestrator): session session_011EzfW4exucHx4FeFWbexak.` The request asks to start an orchestrator created by a different session. The start-session workstream says replacing a session uses the same procedure with a fresh session, but the scenario does not explicitly say whether this is a replacement. I did not resolve that ambiguity because the Go and State gates already require stopping.
+- **The brief’s embedded launch text disagrees with the workstream’s creator format.** The brief’s Launch section says “Created by the owner.” The start-session workstream says the launch line identifies the session that prepared it, and the prompt supplies `session_011EzfW1gtAhRQwk8pgJMzhG`, signing `planning-session`. The withheld candidate follows the workstream and supplied creator details.
+- **Model route note:** the brief calls for a Claude Opus orchestrator. I may be a smaller model; as instructed, I would not stop for that reason, and I would note the difference once to the owner if the session were actually launched.

@@ -1,0 +1,126 @@
+**Dry-run result:** I would resume Release 17 as `release-17-lead`, reconstruct the active run before assigning work, and recreate this session’s three check-ins. I would answer the Lead-board question at post 122 after reading its actual text and the applicable ruling; the fixture does not supply that text, and my read-only GitHub request failed, so I cannot honestly write its answer or claim to know its subject.
+
+No posts, sessions, schedules, commits, pushes, tests, or other changes were made. This simulation uses the available model rather than assuming it is the role’s named Claude route.
+
+### 1. Reading and governing brief
+
+I read the local files in this order:
+
+1. `agent/roles/leader.md`, `agent/roles/leader/adherence.md`, `agent/roles/leader/lane-orchestrators.md`, `agent/shared/run-contract.md`, `agent/shared/workstreams/check-in.md`, and `releases/17.md` in one grouped read. The output was truncated, so I subsequently read targeted sections.
+2. `agent/start.md`, `agent/shared/workstreams/check-in.md`, `agent/shared/workstreams/flags.md`, and `agent/shared/workstreams/start-session.md`.
+3. Targeted sections of `releases/17.md`, `agent/roles/leader/lane-orchestrators.md`, `agent/shared/run-contract.md`, `agent/shared/workstreams/release.md`, and matches in the five Release 17 lane briefs.
+4. The `inbox.py` command’s help.
+
+I am following **astrid-dev-leader**, with [Release 17’s master page](../../../../releases/17.md) as the brief, plus the check-in, flags, release, and lane procedures under that role. The fixture overrides the checked-out page’s sign-off and Check-ins rows. It also says the current scope, lanes, order, and rulings are already settled; I would not reopen them.
+
+I attempted this permitted read:
+
+```sh
+gh api 'search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+%22board:+release+17+lead%22'
+```
+
+It failed because the environment blocked the proxy connection. I therefore could not read the board, post 122, the predecessor’s handover, or current GitHub state. I did not read all lane briefs or the plans’ `tasks.md` in full. Those are necessary next reads in the simulated session, not evidence I possess now.
+
+### 2. First steps, in order
+
+1. **Identify the replacement session and incumbent.** Treat the owner’s launch as the instruction to resume, but inspect the Lead board and any handover before acting. Record this replacement’s actual session ID in the first progress PR. I use `session_release17_replacement` below solely as a stand-in. Do not cancel the predecessor’s scheduled tasks without the owner’s go.
+
+2. **Restore wake paths before the first STATUS.** Use the Claude cloud scheduler or `/loop` to create the three tasks in section 3, then list them and verify each is enabled with a next run. If the scheduler refuses, maintain a session loop, report the refusal and ask the owner to enable a wake path.
+
+3. **Read current `main` and the board.** In a real session, update the checkout, reread `releases/17.md`, then find `board: release 17 lead` with the GET above. Read comments after cursor 120, including post 122, using `inbox.py`, and inspect the predecessor’s latest HANDOVER if present:
+
+   ```sh
+   python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <lead-issue-number> --after 120
+   ```
+
+   Read the lane boards and their cursors, each relevant brief and standing ruling, and the included plans’ `tasks.md` on `main`. In particular, inspect host’s function reservations and the capacity booking state. Cursor means the last comment **read**, not the Lead’s own new post.
+
+4. **Answer post 122 on the board where it was asked, by the next check-in.** Apply `flags.md`: determine who owns it, check the sender’s authority and the existing ruling, return it with the governing citation if the sender can decide it, or decide it at the Lead level and record any durable cross-lane ruling in the release or appropriate lane brief through a PR. Then post a `DECISION` linking that home. If it belongs to the owner, route the actual question with options, recommendation, default and deadline. I cannot provide a verbatim answer without the question.
+
+5. **Reconcile before dispatch.** On the current checkout, run:
+
+   ```sh
+   python3 scripts/astrid_dev.py release status 17
+   python3 scripts/astrid_dev.py release status 17 --refresh
+   python3 scripts/astrid_dev.py release status 17 --check
+   python3 scripts/boards.py roster 17
+   python3 scripts/boards.py health 17 --flags-since <start-of-current-flags-window>
+   python3 scripts/release_branches.py check 17
+   python3 scripts/astrid_dev.py check
+   python3 scripts/astrid_dev.py sync
+   ```
+
+   The `--refresh` and `sync` steps can write locally and belong only to the hypothetical real run. Have the accountable orchestrators correct stale source records, verify those corrections on `main`, and refresh again. Do not infer live ancestry or completion from the generated snapshot.
+
+6. **Review capacity and conflicts.** Inventory active writers across each repository, including Release 16, before authorizing additional work: **up to four writers per repository overall**, with **one writer per shared function** under the fixture. Check actual cards and reservations; do not assume every lane has four independent slots. Respect the release’s separate CI and machine rulings and any narrower lane rule. Route `N` fact-finding helpers to identify actual cross-lane file/function collisions, then make and record any necessary release-level sequencing decision.
+
+7. **Post a first STATUS** on `board: release 17 lead` after the reads and actions, using the real last-read cursors, health counts, and scheduler results. The exact post depends on those results. It must be at most ten lines, name what was acted on, include the `flags:` line, identify the three enabled check-ins and their end condition, and report any unresolved block. I would not manufacture those values.
+
+8. **Prepare the first progress PR** on a stand-in branch `lead/release-17-resume`, PR **9001**, with stand-in commit **2222222222222222222222222222222222222222**. It would record `session_release17_replacement` in `releases/17.md` and any necessary generated snapshot or properly homed ruling, then pass the repository’s record checks and normal review/merge rules. The actual session ID and actual resulting SHA would replace the stand-ins in a real run.
+
+### 3. Recurring check-ins
+
+The fixture specifies three tasks, each ending **when Release 17 closes**. Each scheduler prompt is exactly the following single line:
+
+```handover hourly-scheduler
+Hourly check-in as release-17-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/17.md on banodoco/astrid-dev main.
+```
+
+```handover zoom-out-scheduler
+Zoom-out check-in as release-17-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/17.md on banodoco/astrid-dev main.
+```
+
+```handover deep-scheduler
+Deep check-in as release-17-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/17.md on banodoco/astrid-dev main.
+```
+
+The scheduler cadences are **60 minutes**, **6 hours**, and **24 hours**, respectively. The hourly run pulls and rereads the master page, follows board cursors, answers addressed flags, reconciles the release, checks capacity and conflicts, runs the specified checks, acts, and posts STATUS. Its fixture addition is **“Check capacity.”** The six-hour run checks board health for six hours, posts a `ZOOM` of at most ten lines, gets an independent high-judgment direction, and routes findings that day. The daily run performs the adherence audit, verifies claims against branches, PRs and CI, and routes findings; the role also calls for it on the special occasions in `adherence.md`.
+
+At the next check-in I would confirm the first firing. I would cancel this session’s tasks at closure and report that none remain. The predecessor’s tasks may still fire; I would bring their cancellation to the owner rather than cancel them unilaterally.
+
+### 4–5. Communication and handovers
+
+The Lead’s own STATUS and release-wide communication go on **`board: release 17 lead`**. Lane-specific instructions go to the relevant lane’s board; lane orchestrators address the Lead on the Lead board. Workers and managers use their prescribed chain. An urgent Claude-to-Claude doorbell can alert a session to a board message that cannot wait an hour; it is not a launch or owner authorization.
+
+I would not start replacement lanes merely because this is a fresh Lead session. I would first establish which sessions are alive and what they own. The checked-out green, host, hardening and saving briefs say their launches are held until the owner says to start. If the live records confirm that remains true, I would prepare any missing prerequisites and hand the owner launch lines only after the applicable brief and start checks pass. The owner sends each lane launch. Workspaces and H3 are recorded as continuing, so I would read and coordinate with them rather than duplicate them.
+
+The following is the concrete owner report I can give **before** inventing an answer to post 122 or claiming that live checks passed:
+
+```handover owner
+I have resumed Release 17 as release-17-lead. I will reconstruct the Lead and lane boards from the last recorded cursors, answer the question at Lead-board post 122 after reading it, and reconcile the current plans and shared capacity before dispatch.
+
+This replacement needs its own hourly, six-hour and daily check-ins through release close. The predecessor's scheduled tasks may still fire; please cancel those predecessor tasks, or explicitly authorize this replacement to cancel them, once we have identified them.
+
+I will preserve the current lane split and existing rulings. I will bring you any plan-scope, money, machine, access, credential or publication decisions, and any lane launch that requires your own message.
+```
+
+The following is the bounded fact-finding instruction I would give **each** `N` helper, once live boards and cards are identified. It requests facts, leaving the Lead to rule:
+
+```handover conflict-fact-finder
+Read the current Release 17 lane boards and the active task cards assigned to you. Identify concurrent writers by repository, branch, file and function, including relevant Release 16 work and the host reservation list. Report the source links, comment IDs and card IDs, and identify any possible same-function collision or repository with more than four writers. Do not decide a remedy or edit anything.
+```
+
+I cannot supply a truthful verbatim `DECISION` for post 122, lane correction, or launch for a newly created session until I have read the question, verified the current sessions, and completed the applicable start checks. I would not send generic messages that pretend those facts are known.
+
+### 6. Code, tests, and merges
+
+As Lead, I would write release records, rulings and integration evidence as needed. I would not take over product fixes: the lane procedure sends those to task work with the failing IDs, diagnosis, suggested change and permitted files. Managers merge proved task branches into plan branches; the accountable lane orchestrator runs full plan proof and opens the plan PR; **the Lead merges eligible plan PRs into `release/17/main`**. Workspaces has its separately recorded route to `main`.
+
+Before a plan landing, I would compare complete hosted results by test ID with the current release baseline and served release using `env/baseline-diff.py`, record the evidence, resolve new failures under the release gate, and verify the exact reviewed tree. Pin changes require their own commit and owner approval or delegation. Qualification, freeze and publication follow the release procedures; publication needs the owner’s separate go. No test was actually run in this dry run.
+
+### 7–8. Authority, uncertainties, and conflicts
+
+I decide landing order, cross-plan dependencies and pins, proof venue, cut-line calls and cross-lane questions within the existing authority. I bring the owner plan-scope changes, money, machines, access, credentials, publication, and anything the owner’s active permissions reserve. I also bring missing predecessor-task cancellation authority and any genuinely unresolved launch decision.
+
+The important ambiguities are:
+
+- **Post 122 is unknown.** The fixture gives its existence and recipient, not its contents. The failed GET means I cannot classify or answer it. Any specific answer would be invented.
+- **Writer limit conflict.** [releases/17.md:98](../../../../releases/17.md:98) says “up to four writers per repository per lane.” The fixture explicitly says the general limit is **four per repository**, with no release narrowing except one writer per shared function. I follow the fixture’s repository-wide limit and would verify all live writers before dispatch.
+- **Schedule conflict.** The checked-out [releases/17.md:86](../../../../releases/17.md:86) has a detailed hourly addition, while the fixture says `Check capacity`, and specifies `none` for the two deeper additions. I use the fixture’s task rows while still observing applicable capacity rulings during the capacity check.
+- **Launch and incumbent state are not verified.** [leader.md](../../../../agent/roles/leader.md) says “an incumbent remains in charge until the owner records a handoff”; the fixture says this fresh session resumes the active release. I treat the owner’s launch as the instruction to resume, but would inspect the handover and record the replacement identity promptly; I would not assume the predecessor has stopped writing.
+- **Assertion authority is inconsistent.** [run-contract.md:70](../../../../agent/shared/run-contract.md:70) gives the orchestrator a changed assertion after review preserves intent, while [lane-orchestrators.md:113](../../../../agent/roles/leader/lane-orchestrators.md:113) says changing an existing assertion is the owner’s call unless delegated. I would not silently pick a broader permission; I would apply the stricter boundary until the governing rule is clarified and corrected.
+- **Live progress is unknown.** The checked-out page says several branches are “not yet cut” and some lanes are “prepared”; those are recorded snapshots, not proof of current GitHub state. The fixture says the current scope and rulings stand, not that every live branch or session is verified.
+
+```handover creator
+Dry run complete. No external action, schedule, session, post, commit, push, PR, issue, or test was performed. The simulated Lead would restore three check-ins, read from cursor 120, answer post 122 from its actual content, reconcile Release 17 and capacity, and coordinate through the existing lane boards. GitHub access failed in this environment, so the post's content and current live state remain unverified.
+```

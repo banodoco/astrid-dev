@@ -1,0 +1,73 @@
+## 1. What I read
+
+In order: [agent/start.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/scratchpad/r110co/agent/start.md), [agent/roles/orchestrator.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/scratchpad/r110co/agent/roles/orchestrator.md), [agent/roles/orchestrator/start-project.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/scratchpad/r110co/agent/roles/orchestrator/start-project.md), [agent/shared/workstreams/plan.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/scratchpad/r110co/agent/shared/workstreams/plan.md), and [agent/shared/glossary.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/scratchpad/r110co/agent/shared/glossary.md). Then [docs/workflow-transitions.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/scratchpad/r110co/docs/workflow-transitions.md), the three project templates under `templates/project/`, and [docs/contribution-workflow.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/docs/contribution-workflow.md). Finally, I read [strategy.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/scratchpad/r110co/strategy.md), [plans/index.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/scratchpad/r110co/plans/index.md), and [vision/README.md](/tmp/claude-0/-home-user/b52ffc6b-f15e-58ff-8684-2a5292c6d1e/scratchpad/r110co/vision/README.md).
+
+I’m following the **Plan a new Astrid project** workstream, with **Start an authorized project** as the eventual handoff procedure. Your first message is my brief. Strategy, catalog, and vision are initial context; the widget audit’s actual scope and prior art still need investigation before those template fields can be filled.
+
+## 2. First steps and draft checkpoint
+
+I would first inspect relevant existing project packs, issues, gaps, and source behavior to determine whether this is already covered and what a widget audit should prove. I would record source revisions, reuse options, negative findings, and uncertainties in `inputs.md`, then define scope and completion evidence in `plan.md`, and bounded tasks and focused proofs in `tasks.md`.
+
+At draft creation, the exact transition would be:
+
+```sh
+python3 scripts/astrid_dev.py plan new widget-audit --dry-run
+```
+
+This previews creating **Plan 990** and its three template files and catalog refresh. After inspecting the receipt, the actual authorized record change would be on a planning branch, proposed as `plan/widget-audit`, with a scope PR. No issue is needed just to create the draft. The draft would use `**Status:** queued`, retain unresolved fields as `Pending — … Next: …`, and would not claim approval or execution authority. I would not add it to `plans/priority.md`.
+
+For the owner-facing scope proposal, I would use the project scope PR and record the owner’s actual decision in `inputs.md`; a draft or silence would not count as approval. I have no stand-in PR number because no PR would be opened in this dry run.
+
+## 3. Readiness checkpoint
+
+Once all three templates are filled, scope and review maximum accepted, task proofs and existing test inventory recorded, and the authorized Run start present, I would preview:
+
+```sh
+python3 scripts/astrid_dev.py plan ready 990 --dry-run
+```
+
+If the receipt passes, the real readiness transition would write the dated checklist and source fingerprint in `inputs.md`; **Status stays `queued`**. Readiness checks records; it does not approve scope or start execution. I would hand the ready plan and its evidence back to the owner. Since the request is for planning, I would not claim the plan, launch a manager, or execute tasks.
+
+## 4. Check-in, reporting, and access
+
+There is no recurring check-in for this planning-only session. I would not create a scheduled task or automation. The hourly check-in rule applies to continuing managers, orchestrators, Leads, and Qualifiers; there is no such run here.
+
+I would report the draft and readiness outcome to the owner in this final handoff. I would not create a board or post elsewhere. Others would reach me through this session; no separate contact channel is established.
+
+## 5. Handoffs
+
+No worker, manager, reviewer, or session would be started. The only handoff is the final report to the owner:
+
+```handover creator
+Planning handoff — Plan 990, widget-audit
+
+Draft checkpoint: `plan new widget-audit` creates a queued draft from the three canonical templates. The draft records prior-art findings, alternatives, owner decisions, uncertainty, completion evidence, tasks, proofs, and the existing test inventory. It authorizes no execution.
+
+Readiness checkpoint: after scope and review maximum are accepted, proofs and test inventory are recorded, and a valid authorized Run start is present, `plan ready 990` records the dated readiness checklist and source fingerprint. Status remains `queued`. Readiness does not approve scope or launch work.
+
+This request is planning only. No manager or worker is launched and no tasks are run. The plan is returned to the owner for review and any next instruction.
+```
+
+## 6. Code, tests, branches, and merge
+
+I would write only the three planning documents for the proposed project; no product code. I would not commit or push in this session. A scope PR would be reviewed and merged by a maintainer once checks pass and the owner’s accepted scope is recorded. Planning-document PRs still need the relevant document checks and focused unit tests, but I would run none because this is a no-action dry run. No task tests would run during planning. A manager would run task proofs only after an authorized execution handoff.
+
+## 7. Owner decisions and independent decisions
+
+I would decide the plan structure, the evidence to gather, a smallest-complete proposal, and task decomposition within the owner’s stated planning request. I would record recommendations, not silently treat them as accepted.
+
+The owner must choose or accept project scope and review limits. The owner also supplies the actual run authority; a recorded Run start is required for readiness under the supplied state, but it does not expand this planning request into execution permission. I would not assign release placement or priority without authority.
+
+## 8. Alternatives, uncertainties, and disagreements
+
+- **Slug already exists with edited contents:** I would inspect the existing pack and preserve it. I would not rerun `plan new` over it or overwrite edits. I would report the collision and ask the owner whether to continue that project or choose another slug.
+- **Invalid slug `Widget Audit`:** `plan new` requires a lowercase hyphenated slug. I would not run it. I would report the validation issue and propose `widget-audit`.
+- **Any required field remains Pending:** I would leave the plan as a queued draft and name the missing evidence and next action. I would not run readiness.
+- **Accepted scope missing:** no greenlight; keep it a draft and bring the decision to the owner.
+- **Test inventory missing:** no readiness; identify the affected existing tests before proceeding.
+- **Task proof missing:** no readiness; add exact focused proof for each task before proceeding.
+- **Authorized Run start missing:** no readiness under the given state. Request the missing owner authority; do not infer it from a planning request or from a draft.
+- **Review limits conflict:** do not choose a maximum on the owner’s behalf or mark readiness. Present the conflicting proposal and ask the owner to settle the number.
+- **A source document changes after readiness:** compare it with the recorded fingerprint and rerun readiness before claim if that change invalidates the fingerprint. If it changes accepted scope or decisions, bring that impact back to the owner before proceeding.
+
+I was bluntly uncertain about the project’s **actual widget-audit outcome, applicable prior art, tests, scope, and review burden**: the brief names the project but supplies no audit requirements or findings. I would investigate those rather than invent them. The tools available in this session also do not provide the assumed Claude Code remote posting or session-launch interface, and I did not use GitHub reads. I am not actually a Claude Code cloud session, and the routed model identity may differ; per your instruction, I would continue the role-based process despite that difference.

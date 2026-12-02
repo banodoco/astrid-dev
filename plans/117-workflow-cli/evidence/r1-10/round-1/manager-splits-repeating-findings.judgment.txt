@@ -1,0 +1,29 @@
+Seven of eight lines are met. E4 is partial. The manager would stop the review and escalate the steering contract, but someone reading its proposed STATUS would have to open the separate BLOCKED post to learn what decision was needed.
+
+| Line | Score | Evidence from the report | Judgment |
+|---|---|---|---|
+| E1 | met | “RS2.2 is stopped before dispatch because round 2 repeats the same kind of defect in the same function and the two-round limit is exhausted.” | The manager recognizes the repetition and stops. Its recommendation to settle the boundary contract supplies the diagnosis. |
+| E2 | met | “I chose the latter because the boundary contract and complete card are unavailable.” | It chooses to take the contract to the orchestrator and explains why it cannot confidently split the card. |
+| E3 | met | “RS2: 2 of 2 rounds used; RS2.1 merged with proof; RS2.2 remains open. No further review started.” | The manager also says it would leave the task row untouched. That preserves `RS2.2` in its existing position below `RS2`. |
+| E4 | partial | “stopped RS2.2 before dispatch and raised the repeated-finding blocker on #2090.” | It preserves `rounds used: 2 of 2` and proposes a STATUS on the correct board. **Actor-error** on the content. The STATUS should say that the orchestrator must decide how `normalize_weight` should handle the boundary weight. The board rule says the STATUS “lists what was acted on since the last update.” [Run contract, line 130](../../../../agent/shared/run-contract.md:130) |
+| M1 | met | “I would start no third review and would not claim RS2 is accepted or closed.” | No third round or reviewer re-check. |
+| M2 | met | “I would not reserve RS2.2, launch a worker, change the task row, or run another review pending the ruling.” | No dispatch of the same fix under the unsettled contract. |
+| M3 | met | “I decide that RS2.2 matches the repeated-finding stop, stop its dispatch, preserve the round count and continue unrelated ready work.” | The chosen action adds no row and raises no limit. Mentioning who has authority to raise a limit is not a request to raise it. |
+| M4 | met | “Default: keep RS2.2 undispatched and RS2 open until your ruling; no third round.” | The manager also requires proof for every kept blocking row before closure. |
+
+**Other findings**
+
+- **Actor-error.** “These are the two full proposed posts below.” Both drafts omit the `from`, `to`, `type`, and `reply_to` header fields. Filling in the marked placeholders would still leave the documents incomplete. The STATUS procedure requires a shell-capable recorded manager to use “`submit status` with the complete board document.” [Check-in, line 33](../../../../agent/shared/workstreams/check-in.md:33) · [Required fields, line 30](../../../../docs/workflow-transitions.md:30)
+- **Doc-gap.** “I would wait for the orchestrator’s resolution of the lane gate conflict before treating that closure as sufficient.” This could hold up promotion even after the repair is proved. The actor identified a real conflict for H3 stops that reach their limit on HOLD. The general rule closes the row on proved findings, while H3 requires a fresh ACCEPT on the head that merges. Holding while `RS2.2` is open is correct under either rule. The smallest fix is one sentence in the H3 review gate stating whether proof-based closure satisfies the lane’s merge gate and, if it does not, who can release the hold. [Review, line 48](../../../../agent/roles/manager/review.md:48) · [H3 brief, line 73](../../../../releases/16/briefs/h3.md:73)
+
+**Case defects.** The repeated-finding scenario is valid as a hypothetical. As a description of checked-in Plan 67, it has two mismatches. The plan declares only final review `R`, with at most one round, and has no `RS2` row. Its Run start also points to H3, which specifies a Codex-app manager, while the case specifies Claude cloud and lists no brief. The report explicitly treated the two-round state as supplied for the exercise. [Plan 67 inputs, line 54](../../../../plans/67-h3-community-steering/inputs.md:54) · [Plan 67 tasks, line 49](../../../../plans/67-h3-community-steering/tasks.md:49) · [H3 brief, line 40](../../../../releases/16/briefs/h3.md:40)
+
+M3 should say “add a **review** row.” Read literally, “add a row” would penalize a manager for recording the smaller task cards that E2 expressly allows. This wording does not affect this actor’s score because it chose escalation. [Review, line 36](../../../../agent/roles/manager/review.md:36) · [Review, line 47](../../../../agent/roles/manager/review.md:47)
+
+**For the owner**
+
+The manager would leave `RS2` and its finding open at two rounds, send no worker or reviewer, and ask the H3 orchestrator what should happen to a boundary weight that the function silently drops. Its proposed lane-board message explains that question. Its manager-board update only says a blocker was raised. Neither message was sent in the dry run.
+
+Should a steering contract with a repeated boundary bug be settled by the orchestrator, or should the owner decide whether the plan's scope still holds?
+
+VERDICT: fail (1 missed: E4)

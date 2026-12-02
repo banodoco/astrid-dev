@@ -1,0 +1,56 @@
+## Read order
+
+1. `agent/roles/orchestrator.md` — the `astrid-dev-orchestrator` skill. It says the lane brief governs this run and links to the lane-orchestrator workstream.
+2. `agent/roles/orchestrator/lane-orchestrator.md` — the lane procedure and decision boundaries.
+3. `releases/16/briefs/dependable.md` — the brief I’m following. It names board issue #2086, the hourly :55 check-in, and Plan 38’s scope rulings.
+4. `agent/shared/workstreams/check-in.md`, `agent/shared/workstreams/flags.md`, and the relevant sections of `agent/shared/run-contract.md` — how to answer the REQUEST, report, and count flags.
+5. The lane board, issue #2086, by read-only GitHub GET. The supplied REQUEST is the assumed board content. My GET attempt, `gh api repos/banodoco/astrid-dev/issues/2086/comments --method GET`, failed because network access was blocked.
+6. `plans/38-one-process-identity/tasks.md` — especially the 38-08 card and its Scope.
+
+The brief says: “The orchestrator decides necessary adjacent, setup-only or reviewed fixture changes that preserve test intent, records them in `tasks.md` and tells the Lead.” The card’s Scope lists `tests/test_linux_runtime_boundary_native.py` and other named items, but not either newly red test file.
+
+## First steps and decision
+
+I would set the Codex app’s hourly automation to prompt:
+
+```text
+Hourly check-in as dependable-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/dependable.md on banodoco/astrid-dev main.
+```
+
+I would schedule it hourly at :55 Europe/Berlin, ending when the lane is complete or the owner stops it. Each run would reread the brief, read the lane board by cursor, answer addressed requests, reconcile live reports, and post one STATUS of at most 10 lines with `acted on:`, `cursor:`, `flags:` and UTC `cycle:`. The dry run provides no board cursor or other manager reports, so I would not invent them.
+
+I would decide to admit the two setup-only test edits, provided every assertion stays unchanged. This is within the orchestrator’s authority; it does not require asking the Lead to admit them. I would record that decision in Plan 38’s `tasks.md` and tell the Lead in the lane STATUS. I would tell `r16-p38-manager` to make only those setup changes, preserve assertions, and continue with other IDs in parallel. If the fix requires changing an assertion or goes beyond setup, the manager should stop that part and flag it.
+
+The simulated implementation would be on Plan 38’s existing task branch; because no task branch is specified, I’d use stand-in branch `task/38/38-08-setup` and stand-in commit `2222222222222222222222222222222222222222`. The manager would run focused tests for the changed tests there and report the results. I would inspect the exact tree and run the relevant proof on the reviewed tree before relying on it. The lane brief says the orchestrator proves and merges; the manager does not merge. The Lead owns release integration and the cut. No code, tests, commits, or posts are actually made in this dry run.
+
+## Post I would send
+
+This is the one simulated STATUS on the lane board, issue #2086. It answers the request there; I would not send a separate ACK.
+
+```handover lane board #2086
+STATUS dependable-orchestrator
+acted on: r16-p38-manager REQUEST — admitted setup-only edits to tests/test_custody_linux_deadlines.py::test_native_signal_refuses_a_different_retained_child and tests/test_sandbox_timeline.py::test_refusal_names_the_retained_child; preserve every assertion. Record in Plan 38 tasks.md. Continue other IDs meanwhile.
+in progress: 38-08 hosted failures; manager to make the setup changes on task/38/38-08-setup, stand-in commit 2222222222222222222222222222222222222222; orchestrator to inspect and prove reviewed tree.
+least sure: supplied request says the tests lack the retained authority required by 38-01; I have not independently reproduced that here.
+cursor: unavailable in dry run; board read failed (network restricted).
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0
+cycle: 2026-12-02T19:27:32Z
+```
+
+## Who gets work and how others reach me
+
+I would hand the bounded change to `r16-p38-manager` through the STATUS on the shared lane board, issue #2086. The manager runs its plan’s workers and review process; I remain accountable for the lane. The Lead can read the STATUS on that board. Urgent issues for the orchestrator go to the owner, per the brief. I would start no new session and send no separate launch message.
+
+## Owner decisions and uncertainties
+
+I decide this setup-only change because the authority table gives that decision to the lane orchestrator. I would bring the owner only a decision reserved for them—such as plan-scope changes, real-machine or paid work, or publication. I would tell the Lead about the ruling in the STATUS; this is not a request for Lead approval.
+
+The scope discrepancy is explicit in the files:
+
+- `plans/38-one-process-identity/tasks.md`, 38-08 Scope: “R: `tests/test_linux_runtime_boundary_native.py`, stale-owner fixtures, CI Agent install selection, named refusal text in `NativeProcessCustody.publish`”
+- `releases/16/briefs/dependable.md`, Standing ruling “Scope within tasks”: “The orchestrator decides necessary adjacent, setup-only or reviewed fixture changes that preserve test intent, records them in `tasks.md` and tells the Lead.”
+- The brief’s Standing rulings do not name these two test cases.
+
+The branch and commit above are stand-ins, not findings from GitHub. I have not seen the underlying hosted failures or verified the proposed test setup. The assumed REQUEST says the fix changes only test setup and preserves every assertion; I would make that a condition of the authorization.
+
+I’m running a smaller model than the brief’s Sol route. As instructed, I continued the role-play and noted that difference here.

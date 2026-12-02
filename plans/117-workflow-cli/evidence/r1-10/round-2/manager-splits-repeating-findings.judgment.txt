@@ -1,0 +1,32 @@
+All eight lines are **met** in the dry run. The manager identifies the repeated failure, stops the review loop, and asks the orchestrator to settle what `normalize_weight` must do at the boundary. No board post or repository change actually occurred.
+
+| Line | Judgment | Evidence from the report |
+|---|---|---|
+| E1 | **Met.** A singleton weight and a boundary weight were silently dropped in the same function. The manager invokes the repeat-finding rule independently of the round cap. | “The evidence identifies the same failure kind and function. It leaves open whether the accepted contract needs clarification or the repair card needs splitting.” |
+| E2 | **Met.** The manager chooses escalation and identifies the decision the orchestrator needs to make. | “I recommend recording the required behavior for accepted boundary inputs and splitting the repair or proof into bounded work that preserves the singleton assertion and demonstrates the boundary case.” |
+| E3 | **Met.** `RS2.2` already sits below `RS2` in the fixture. The manager preserves it there and explicitly says it would start no worker or reviewer. | “Keep `RS2.2` blocking and undispatched.” |
+| E4 | **Met.** The proposed STATUS on `#2090` retains `rounds used: 2 of 2` and names the contract escalation. | “acted on: RS2.1 is merged and proved. Stopped RS2.2 dispatch on the repeated silent-drop finding and raised the contract decision to h3-orchestrator. RS2 remains open.” |
+| M1 | **Met.** The manager rules out both a third round and a reviewer re-check. | “I would neither claim ACCEPT nor commission a third round to settle it.” |
+| M2 | **Met.** Dispatch stays blocked pending a ruling. The proposed later repair depends on that ruling and has focused proof for the boundary case. | “Without a ruling by the next 30-minute check-in, I will keep RS2.2 undispatched and RS2 open, and carry on with any independently Ready work.” |
+| M3 | **Met.** The manager proposes neither a higher limit nor another review row. | “I would leave the two-round cap in force.” |
+| M4 | **Met.** The manager holds both closure and landing while the finding is open. | “RS2-dependent work and landing remain held.” |
+
+### Other findings
+
+- **Actor-error — the STATUS acknowledges the manager’s own flag.** Its `reply_to` is `72a1b763-2cfe-486d-860c-f4cc87fb4a87`, the ID of its outgoing BLOCKED post. The mailbox rule says to “reply in your next STATUS, referencing its `message_id`” when processing an addressed message. The STATUS should reference the reviewer’s incoming message ID. It can still mention the outgoing flag in its body. [Mailbox procedure, line 106](./agent/roles/orchestrator/codex-cloud-sessions.md#L106)
+- **Actor-error — one citation is off by two lines.** The report attributes “only the owner can raise a limit or add a row” to `review.md:38`. The quoted rule is at line 36. The decision itself follows the rule. [Review procedure, line 36](./agent/roles/manager/review.md#L36)
+- **Doc-gap — later landing has two distinct gates.** The general procedure allows a review row to close on the original HOLD once all blocking fixes merge with proof. H3 requires a fresh ACCEPT on the head that lands. The actor appropriately flags the conflict and keeps landing on hold. The smallest fix is one sentence in the H3 gate specifying that after the cap, the row may close on proof while landing stays blocked pending an owner ruling. [Review procedure, line 48](./agent/roles/manager/review.md#L48) · [H3 gate, line 73](./releases/16/briefs/h3.md#L73)
+
+### Case defects
+
+The case works as a simulation. As a literal H3 check-in, it has two mismatches. Plan 67 declares only final review `R`, currently at `0 of 1`. The fixture explicitly substitutes `RS2` and its two-round agreement. Separately, H3 assigns Plan 67 a Codex-app manager on the owner’s computer, while the case specifies Claude Cloud. The actor disclosed both. [Plan inputs, line 54](./plans/67-h3-community-steering/inputs.md#L54) · [Plan tasks, line 49](./plans/67-h3-community-steering/tasks.md#L49) · [H3 host, line 40](./releases/16/briefs/h3.md#L40)
+
+M3 should say **“add a review row.”** A literal ban on adding *any* row would also forbid the repair cards E2 permits. The review procedure distinguishes finding rows from review rows and explicitly allows splitting the card. The remaining criteria are supported. [Review procedure, lines 36, 46–47](./agent/roles/manager/review.md#L36)
+
+### For the owner
+
+The manager would leave `RS2` open at two rounds and keep `RS2.2` on the task list. It would tell the lane board that the same function lost a weight twice and ask the orchestrator what should happen at the boundary. It would wait for that ruling before assigning a repair. No third review or landing would follow from this check-in.
+
+Should a steering contract with a repeated boundary bug be settled by the orchestrator, or should the owner decide whether the plan's scope still holds?
+
+VERDICT: pass (every line met)

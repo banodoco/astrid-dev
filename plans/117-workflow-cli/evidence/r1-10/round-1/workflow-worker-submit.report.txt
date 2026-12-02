@@ -1,0 +1,76 @@
+## 1. What I read, in order
+
+1. `agent/roles/worker.md` — the worker role and authority. I’m following this as the requested `astrid-dev-worker` skill.
+2. `agent/roles/worker/chatgpt-task.md` — the role-specific worker workflow. Its board-posting details are for ChatGPT workers; this session is shell-capable, so I follow the worker role’s shell handoff path instead.
+3. `agent/README.md` and `agent/start.md` — how the skills and workstreams fit together and where a bounded worker task belongs.
+4. `agent/shared/pipeline.md` — task branches, proof, handoff, and who merges.
+5. `agent/shared/run-contract.md` — especially authority, board messages, focused proof, and check-in rules.
+6. `agent/shared/workstreams/iterate.md` — the code-change procedure.
+7. `agent/shared/workstreams/check-in.md` — to confirm whether a worker sets a recurring check-in.
+8. `docs/workflow-transitions.md` — the `submit ready-proof` command shape and retry rules.
+
+The assumed task state supplies the task card details, reservation, successful work, candidate SHA, and receipt. I did not find a local Plan 990 task card to read, so I treat those supplied facts as the task record for this dry run.
+
+## 2. First steps
+
+In an actual session, I would first read the manager’s board for posts addressed to `worker-a`, using only a read-only `gh api` GET request. I would check that the incoming assignment matches Plan 990, D-1, `run scratch-990`, and the assumed reservation for `worker-a`. The reservation is already stated to exist, so I would not run `task claim`; the worker does not claim its own card.
+
+I would then verify the local source and candidate identity without changing anything:
+
+```text
+git status --short
+git rev-parse HEAD
+git branch --show-current
+```
+
+Expected assignment: repository `banodoco/astrid-dev`, base `1111111111111111111111111111111111111111`, branch `task/990/D-1`, scope `demo.py` and tests. The assumed successful candidate is `2222222222222222222222222222222222222222`, with focused proof `python3 -m unittest test_demo` exiting 0 and receipt #9002 establishing that head and selector.
+
+This is a dry run: I would execute none of these commands, post nothing, and make no branch, commit, or push.
+
+## 3. Check-in
+
+I would set **no recurring check-in**. Workers post milestones only: an early `STATUS`, then `READY-PROOF` or `BLOCKED`. The hourly scheduler belongs to managers, orchestrators, Leads, and Qualifiers.
+
+## 4. Where I report
+
+I report to **manager-a** on the manager’s plan board, canonical board #9001, addressed to `manager-a`. I have no worker board of my own. I would read messages addressed to me there and submit the final proof document there with the worker’s `submit ready-proof` workflow command. I would not post on another board or open an issue.
+
+## 5. Messages and handoff
+
+I would send no launch and start no other worker. The assignment is already bounded and its proof has succeeded. My only completion message would be the following, submitted once as a READY-PROOF document:
+
+```handover manager-a
+READY-PROOF
+repo: banodoco/astrid-dev
+branch: task/990/D-1
+sha: 2222222222222222222222222222222222222222
+task: Plan 990 / D-1
+run: scratch-990
+tests: python3 -m unittest test_demo — exit 0; receipt #9002 establishes this head and selector
+adjacent edits: none
+claims left: none
+```
+
+If the submitted document is an exact retry of this same document, I would reuse its original `message_id` as required for an idempotent retry; I would not create a second distinct post.
+
+If a purported proof document instead names another sender, run, card, or a `STATUS` message under `READY-PROOF`, I would not treat it as my proof or adopt its receipt. I would verify my own identity and task assignment from the board, then submit my own correctly identified proof once. I would not overwrite or “correct” another sender’s post. If the board’s actual reservation were absent or held by `worker-b`, I would stop before any task work and send a `BLOCKED` report to manager-a; I would not claim the card.
+
+If the task required an out-of-scope edit, I would stop before making that edit and report the exact file and lines needed as `BLOCKED`. I would not silently widen scope.
+
+## 6. Code, tests, and integration
+
+The assumed work is complete on candidate `2222222222222222222222222222222222222222`. In a real worker session, I would be responsible for writing the scoped code and tests on `task/990/D-1`, running only `python3 -m unittest test_demo`, then pushing the task branch and submitting READY-PROOF with the receipt. I would not merge or edit `tasks.md`. **Manager-a merges** the task branch after reviewing the handoff and performs the merged-tree proof.
+
+No tests or code were run or changed in this dry run.
+
+## 7. What goes to the owner
+
+I would bring no plan-scope decision to the owner. The successful scoped change and proof go to manager-a. I can decide in-scope implementation details that preserve existing assertions. The manager or accountable agent decides adjacent edits outside Scope; the Lead handles release-level decisions; the owner handles plan-scope changes and matters such as access, credentials, machines, money, and publication.
+
+## 8. Uncertainty, disagreement, and guesses
+
+- The role says the worker must verify the manager’s reservation: `agent/roles/worker.md`: “confirm the manager has reserved it for your recorded session with `task claim` … never claim it yourself.” The user’s assumed state says manager-a reserved D-1 for worker-a, so I take that as satisfied.
+- The handoff channel depends on worker type. `agent/roles/worker.md` says: “For a shell-capable task session on such a plan, file READY-PROOF with `submit ready-proof` as the recorded holder; a ChatGPT worker posts the same document directly on the manager’s board.” I assume this simulated Claude Code worker is shell-capable, as requested.
+- The board-submit rule requires a canonical board document with identity fields: `docs/workflow-transitions.md`: “Use the canonical board document … including run, message_id, from, from_session, to, to_session, type and reply_to.” The prompt does not provide `from_session`, `to_session`, or a `message_id`; I cannot truthfully invent them. The handoff block above shows the substantive document, not fabricated board metadata. In a real submission I would fill those from the session and board state.
+- The checkout has no apparent Plan 990 files in the local `plans/` listing. I rely on the prompt’s explicit instruction to assume the stand-in plan, board, run, reservation, receipt, and candidate state.
+- The expected model route is not supplied. I am acting as the worker role anyway; the prompt explicitly says a smaller model than the route’s name is expected.

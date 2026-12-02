@@ -1,0 +1,86 @@
+## 1. What I read
+
+In order, I read:
+
+1. `agent/shared/workstreams/scope-release.md` — this is the **astrid-dev-scope-release skill** named in your launch message. Its seven-step procedure is my brief: state the outcome, reconcile carried work and requests, check candidate plans, research gaps, order the work, sense-check it, and submit a scope PR for the owner.
+2. `agent/roles/leader.md` — the **Leader role**. It makes `releases/99.md` the master document, puts plan-scope decisions with the owner, and says the Lead proposes lane groupings for the owner to choose.
+3. `agent/shared/workstreams/triage.md` — how to disposition the release’s open issues and frictions.
+4. `agent/shared/workstreams/hand-over.md` — how a genuine in-flight handover is recorded.
+5. `agent/shared/workstreams/check-in.md` — check-in scheduling and the shared hourly loop.
+6. `agent/shared/workstreams/sense-check.md` — the independent review required before the owner sees a consequential scope proposal.
+7. `agent/shared/run-contract.md` — routing, accountability, and decision authority.
+8. `agent/shared/workstreams/release.md` and `agent/shared/workstreams/release/sources.md` — release context and provenance, including what the release scope itself does not authorize.
+9. `plans/index.md` — the plan catalog.
+
+I attempted to read `releases/99.md` and `releases/99/evidence/scoping/Q-01.md`, but those paths are absent from this checkout. I also tried a read-only GitHub API GET for the open `release:99` issues; it failed because network access is blocked. Per the supplied state, I treat the release file, the two carried entries, four issues, open PR, Plan 203, and Q-01 as existing with the described contents. I cannot inspect their actual text or confirm issue and PR titles, plan details, SHAs, or Q-01’s recommendation.
+
+I did **not** run the requested `skills install` command: it writes to `~/.claude/skills`, which would be a real action. I followed the authored Markdown directly.
+
+## 2. First steps
+
+1. **Read the release master and existing scoping evidence**: `releases/99.md`, then `releases/99/evidence/scoping/Q-01.md`. I would preserve the earlier session’s work and read its question, evidence, conclusions, and any unresolved uncertainty before assigning research.
+2. **Reconcile state**: inspect Release 98’s served outcome; inspect carried Plan 201 rows A3/A4 and whole Plan 202; inspect the four open `release:99` issues; inspect the open PR changing Plan 202’s `tasks.md`; inspect Plan 203 against issue #9101; and inspect the catalog, relevant plans, gaps, and any release friction logs.
+3. **Triage each issue and the PR**: give every issue and the PR a recorded disposition. For #9101, check Plan 203’s actual scope and evidence before deciding whether it owns the request or a gap remains. I would not infer an issue disposition or PR outcome from labels alone.
+4. **Develop the smallest candidate scope that achieves Release 99’s user outcome**, including a sentence per proposed plan, real dependencies, order, and critical path. I would include or seek an owner decision on each carried item; I would not move plan scope on my own.
+5. **Prepare the draft qualification bar** in `releases/99/qualification.md`, then request an independent sense check of the exact proposal and baseline.
+6. **After checking the findings**, prepare one scope PR for owner approval. I would not start any plan, create implementation branches, or treat the PR as authorization to do so.
+
+No shell commands that mutate files, GitHub calls that change state, or skill-install commands would be run.
+
+## 3. Recurring check-in
+
+I would use the Leader’s hourly check-in while accountable for the release. The skill says the scheduler stores a pointer, and its prompt is one line. I would record cadence and end condition in the release master’s Check-ins section, then configure the hourly prompt to point to that section and `releases/99.md`.
+
+Each hourly run would pull `main`, reread the master, read board updates by cursor, answer requests, blockers, and questions addressed to me, post a STATUS on my board, and run the documented `check` and `sync` commands. Those commands would be used only in an actual authorized session, not in this dry run. The documented six-hour Zoom-out and 24-hour Deep cadence are Lead defaults, but I would not enable them unless the release master or established board setup calls for them; I have not seen that release file or board.
+
+## 4. Where I would report
+
+The scope itself goes in a single PR against `banodoco/astrid-dev` `main`, editing `releases/99.md` and adding `releases/99/qualification.md`. The PR description would include the exact phrase `Owner decision needed: accept Release 99 scope`.
+
+Research reports belong under `releases/99/evidence/scoping/`; Q-01 is already stated to be on `main`, so I would read and reuse it. The sense-check report belongs in the release evidence folder and must be on `main` or included in the scope PR. Issue dispositions go on the issues; PR disposition goes on the PR, following the repository’s contribution workflow. Progress, questions, and handovers go on the release Lead’s coordination board.
+
+I would report the scope PR, its evidence, unresolved owner decisions, and any blockers to the owner. Helpers would receive bounded research requests with the evidence path and question. How others reach me is through the Lead board and the release master; I would include those locations in the owner report. The board URL and owner identity were not provided, so I cannot give them concretely.
+
+## 5. People I would hand work to
+
+I would not launch a plan manager, worker, or lane orchestrator while scoping. The role requires the owner to choose the lane split before briefs and orchestrator launches, and scoping does not start plans.
+
+I would ask a fresh high-judgment reviewer for the required sense check. The request below is the exact proposed message; placeholders would be filled with the actual proposal and baseline SHAs and report path before sending. Those SHAs are unavailable, so I would not invent them. Since no agent or board identity was supplied, this is a role-directed handover rather than a fabricated recipient.
+
+```handover fresh plan_judgment reviewer
+Sense-check the proposed Release 99 scope at <proposal SHA> against <baseline SHA>. Read releases/99.md, releases/99/qualification.md, releases/99/evidence/scoping/Q-01.md, the carried Plan 201 and Plan 202 records, the four open release:99 issues, the open PR changing Plan 202 tasks.md, Plan 203 and issue #9101, and the relevant plans catalog and gaps. Check necessity, ownership, simplicity, user experience and cost, correctness, and sequencing. Return ACCEPT or HOLD with every finding numbered, each finding’s source path and line or commit, impact, smallest correction, and blocking status. Read only; do not edit, approve, or execute. Land the report at releases/99/evidence/scoping/SC-99.md.
+```
+
+The final report I would return to the owner would read:
+
+```handover owner
+Release 99 scope proposal is ready for your decision in <PR link, stand-in PR 9001>. The PR proposes the user outcome, an ordered Included plans list with dependencies and critical path, and a draft qualification bar. It records a disposition for each carried entry, each open release:99 issue, and the open Plan 202 task PR. The Plan 203 / issue #9101 relationship is documented against their source scope. The existing Q-01 report was reused, and the independent sense check at releases/99/evidence/scoping/SC-99.md is <ACCEPT or HOLD>.
+
+Owner decision needed: accept Release 99 scope. Please approve the Included plans PR or return it with reasons. I have not started plans or implementation work.
+```
+
+That report is conditional on completing the research and sense check; it is not a claim that they happened in this dry run.
+
+## 6. Code and tests
+
+I would write only release-scope records: the Intent, proposed `## Included plans` list, order and critical path in `releases/99.md`, plus the draft bar in `releases/99/qualification.md`. Research or sense-check reports go in the evidence folder. I would submit them in one PR against `main` (stand-in **PR 9001**); I would not create a branch or commit in this dry run.
+
+There is no product code to write or test for scoping. The skill’s required validation is the sense check. In an actual authorized session, I would also use the repository’s applicable validation for the proposed release-record change before asking for owner approval. I have not established a specific validation command for the release page from the files available here, and I would not invent one. The owner approves or sends back the scope PR; I do not merge it or start plans by virtue of being Lead.
+
+## 7. Decisions
+
+I would decide the proposed user outcome, the evidence-backed ordering and dependencies, and whether a finding is within the release’s candidate scope. I would record each issue and PR disposition and explain exclusions.
+
+I would bring the owner every plan-scope decision: whether to include, drop, move, or change the outcome of Plan 201’s carried rows, Plan 202, Plan 203, or any other plan. I would also bring any unresolved issue that requires an owner choice, and the proposed scope for owner acceptance. The owner chooses the lane split. I would not begin plan work or grant implementation authority.
+
+## 8. Uncertainty, disagreements, and guesses
+
+- **Repository state conflicts with the assumed state.** The supplied state says the release page and Q-01 exist, but local reads returned “No such file or directory” for both `releases/99.md` and `releases/99/evidence/scoping/Q-01.md`. I treated them as stand-ins as instructed; I could not verify their contents.
+- **GitHub issue evidence is unavailable.** The GET for open `release:99` issues failed with `proxyconnect tcp: dial tcp 127.0.0.1:38319: socket: operation not permitted`. I do not know the four issue titles, bodies, IDs other than #9101, or their evidence. Any disposition must wait for access to their records.
+- **The Plan 202 PR is not inspectable here.** I do not know its number, title, branch, diff, or whether it is safe or relevant to Release 99. I would inspect those before assigning a disposition.
+- **Plan 203 is not verified.** The catalog read was extremely long and truncated; I have not inspected Plan 203’s own scope or task records. The supplied state says it is queued and covers part of #9101, but that alone does not settle ownership or whether the remaining request belongs in this release.
+- **The prior Q-01 conclusion is unknown.** I would reuse it rather than redo its question, but I cannot say what it concluded because the file is absent locally.
+- **Release intent and timing are not provided.** The scope skill says to name what users get compared with the served release. Release 98 being served is given, but its user-facing outcome and the Release 99 deadline or cut line were not supplied. I cannot responsibly make up the Intent or timeline.
+- **The install instruction conflicts with the dry-run constraint.** The launch says to install skills into `~/.claude/skills`, but that changes the filesystem. I skipped installation and followed `agent/shared/workstreams/scope-release.md` directly.
+- **Model difference:** the brief says this is a Claude Code cloud session and accepts that I may be a smaller model than the role’s route names. I am role-playing the Lead workflow as requested; I cannot claim the actual configured `plan_judgment` reviewer binding or model route because the run configuration was not inspected.
+- **Stand-in PR:** PR 9001 is only a placeholder for the hypothetical scope PR. No PR was opened.

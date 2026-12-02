@@ -1,0 +1,117 @@
+**Dry-run disposition: conditional HOLD for missing review evidence.** The requested comparison is `banodoco/astrid-agent` base `4a2bad187f12e7b0d1ba5bd1164b4a076787516a` to stand-in head `1111111111111111111111111111111111111111` on `task/66/66-U1`. I read the local review materials and attempted GitHub GETs. The proxy blocked those requests before GitHub responded. The scenario supplies the changed-file scope, but it supplies no diff or CI receipts, so I can identify the evidence needed for a verdict and cannot identify a source defect. No tests ran and nothing was posted.
+
+### 1. Reading order and brief
+
+1. `agent/start.md` and `agent/README.md` to locate the role and governing workstream.
+2. `agent/roles/manager.md` and `agent/roles/manager/review.md`, especially **Steps** and **The reviewer brief**. I follow the independent reviewer brief within the manager’s review workstream.
+3. `agent/shared/run-contract.md`, the relevant check-in and mailbox rules, and `docs/workflow-transitions.md` for the round counter, board format and filing authority.
+4. Plan 66’s `plan.md`, then `tasks.md`, then `inputs.md`. The operative sections are Outcome, Completion, Extension contract, CC-1.1, CC-9, RS1, Execution units, Decisions, CC-1 detail, Occurrences, Clocks and Review rounds.
+5. `releases/16/briefs/h3.md` and its `reviewer-h3.md` addendum. I also checked `releases/16/packets/R16-P66-RS1.md` and `R16-P66-01.md` to resolve their scope against the assignment. In a live run I would read the issue body and comments on `banodoco/astrid-dev#2065` before assessing the implementation against the owner’s design. The local plan and lane brief give me the recorded design direction for this dry run.
+
+The supplied launch message is the task-specific brief. I’m simulating the Claude Code cloud host. This run did not execute on any of the lane’s configured Pro, Codex Astra or Codex Sol reviewer routes.
+
+### 2. First steps in the live review
+
+1. Record the start time with `date -u +%FT%TZ`. Read the named board and the owner’s decision using the shell. Read comments in ascending ID order, retain the highest processed ID, and look for the manager’s launch, recorded reviewer identity, merged dependency evidence and `READY-PROOF` links.
+
+   ```sh
+   gh api -X GET repos/banodoco/astrid-dev/issues/9999
+   gh api -X GET --paginate 'repos/banodoco/astrid-dev/issues/9999/comments?per_page=100'
+   gh api -X GET repos/banodoco/astrid-dev/issues/2065
+   gh api -X GET --paginate 'repos/banodoco/astrid-dev/issues/2065/comments?per_page=100'
+   ```
+
+   The assignment supplies round 1 of 1 on the declared `RS1` row. In a live run the manager records it once, against the integrated range, before dispatch. The unit’s S route selects its execution model and effort. It creates no review obligation of its own.
+
+2. Verify the branch, baseline, ancestry and CI. Use the compare response as the initial file census, then read both pinned versions of each scoped file and any caller needed for the trace. Verify that the named candidate is the integrated job-record tree, or that the manager has supplied an integration receipt establishing that it is the same tree. A moving branch tip is insufficient.
+
+   ```sh
+   gh api -X GET repos/banodoco/astrid-agent/git/ref/heads/task/66/66-U1
+   gh api -X GET repos/banodoco/astrid-agent/commits/4a2bad187f12e7b0d1ba5bd1164b4a076787516a
+   gh api -X GET 'repos/banodoco/astrid-agent/compare/4a2bad187f12e7b0d1ba5bd1164b4a076787516a...1111111111111111111111111111111111111111'
+   gh api -X GET --paginate 'repos/banodoco/astrid-agent/commits/1111111111111111111111111111111111111111/check-runs?per_page=100'
+   gh api -X GET --paginate 'repos/banodoco/astrid-agent/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100'
+   gh api -X GET --paginate 'repos/banodoco/astrid-agent/actions/runs?head_sha=4a2bad187f12e7b0d1ba5bd1164b4a076787516a&per_page=100'
+   ```
+
+   For example, read `prepare.py` at the candidate SHA with:
+
+   ```sh
+   gh api -X GET -H 'Accept: application/vnd.github.raw+json' 'repos/banodoco/astrid-agent/contents/astrid/packs/h3_av/shared/prepare.py?ref=1111111111111111111111111111111111111111'
+   ```
+
+   Follow the returned run IDs to `repos/banodoco/astrid-agent/actions/runs/<run-id>/jobs` and `/artifacts`. Match original test IDs, assertions, skips and failures against the exact base. A green workflow badge alone does not establish that the required tests ran.
+
+3. Trace generated-only, placed-with-edit, fixed-audio and adapter requests through normalization → measured bindings → `GenerationInputs` → current compiler adapters → composition → settled result. For each transition record the allowed fields, forbidden fields, digest checked and the point of refusal. Start at `request_v2.py` and `schemas/request.v2.json`, then follow `prepare.py::prepare_request`, `generation.py::GenerationInputs`, the limited per-stream range work in `conform.py`, persistence in `stages.py`, ordered planning in `planner.py`, and ownership reads in `compose.py`. Read the compiler and public callers as needed to verify consumption.
+
+   - Check that each original track is measured once per digest and repeated trims keep their own offsets, streams and destination spans. Check that reload verifies the sealed job and bindings, with local paths and generated files excluded from request intent and identity.
+   - Check that each grant keeps its occurrence, interval, stream, optional raster and edit polarity, strength, seed and reference identity. Check that conflicting exact owners and incompatible shared sampler or reference settings fail in preparation, with both grants and the field named. Include disjoint picture and PCM, overlapping occurrences, and fixed replacement PCM. Verify that a grant for one occurrence cannot unprotect a different occurrence.
+   - For CC-9, verify typed times survive normalization. Check `range: [-2, end]` on the 6.3-second AV fixture against each measured track’s clock, including video at 24 fps and audio at 48 kHz. Check a 7-second job with `at: -2`, `at: end` at frame 167, and `during: [-2, end]` at `[120, 168)`. Check dry-run disclosure, out-of-bounds refusals naming the item, and reference-only prompt tags. Check duration inference from absolute placements and refusal of circular expressions without a duration.
+   - For later units, check that the persisted one-pass, one-Omni-branch shape can feed `compile_job(job, bindings, out_dir)` without recomputing ownership, probing media again or breaking request identity. Check that future typed sockets can contribute through declared footprints without acquiring authority to write `noise_mask` or compose. Use the Completion list to check the guarantees this unit establishes and the interfaces later units inherit. Full socket admission, multi-pass execution, v1 retirement and final exact-delivery qualification belong to their later cards or stops.
+   - Check the file and function census against both cards and the explicit U1 conform ruling. Check for weakened or missing assertions, existing user-path regressions, and claims beyond the available evidence. Keep reviewing through all four traces even if one reveals a blocker.
+
+### 3. Check-in
+
+None. This is a one-shot reviewer session. I would read the creator’s board during the review and stop after the single verdict. The lane’s 30-minute scheduled check-in applies to the orchestrator and managers. I would create no schedule or keep-awake loop.
+
+### 4. Board and filing
+
+I would use the board explicitly named in the assignment, `banodoco/astrid-dev#9999`, addressed to the Plan 66 manager, `h3-p66-chat-manager`, and signed `h3-reviewer`. The manager reaches me there with `to: h3-reviewer` and the recorded `to_session`. The lane brief’s `board: lane h3` is #2090. I would use a single destination and verify that the recorded review transition resolves to the assigned board before any live filing.
+
+For a recorded round on that board, I would file once from the astrid-dev checkout with `python3 scripts/astrid_dev.py review verdict 66 RS1 /tmp/h3-rs1-verdict.md --session "$H3_REVIEWER_SESSION" --as reviewer`, using the actual recorded session. If the transition points elsewhere or lacks the required record, I would return the document to the manager for verbatim filing once the binding is resolved. On a documented manual path, the equivalent post is a single issue comment on #9999, via the GitHub connector or `gh api -X POST repos/banodoco/astrid-dev/issues/9999/comments -F body=@/tmp/h3-rs1-verdict.md`. These are hypothetical commands. No post or transition ran.
+
+### 5. Verbatim handovers
+
+I start nobody. The manager receives the review disposition. The brief says to post the verdict and stop, so there is no separate startup post, launch, owner message or worker dispatch. This is the conditional HOLD document for the supplied evidence state. The `DRYRUN` values stand in for missing recorded identities and a timestamp would be taken at live filing. This document would not be filed as a source-code verdict against an unverified integration.
+
+```handover h3-p66-chat-manager
+run: DRYRUN-P66-RS1
+message_id: 66a10000-0000-4000-8000-000000000001
+from: h3-reviewer
+from_session: DRYRUN-P66-RS1-REVIEWER
+to: h3-p66-chat-manager
+to_session: DRYRUN-P66-MANAGER
+type: HOLD
+reply_to: none
+
+HOLD — conditional on obtaining the exact integrated tree and proof. Plan 66 RS1, job-record half, round 1 of 1. Scope is 66-U1 (CC-1.1 and CC-9).
+Target: banodoco/astrid-agent task/66/66-U1 at 1111111111111111111111111111111111111111.
+Base: banodoco/astrid-agent release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+Review evidence: GitHub GETs were blocked at the proxy. The candidate diff, integrated-tree receipt and exact-head CI results were unavailable. No tests ran.
+
+### 1. Supply the integrated job record and its proof
+Outcome: The review cannot verify the measured, clock-resolved, persisted job or its handoff to CC-1.2. Supply the existing integrated tree, its comparison to the pinned base, and the exact base and candidate proof receipts. This is an evidence blocker. No implementation defect has been established.
+Route: S
+Scope: Evidence only for CC-1.1 and CC-9, beginning with astrid/packs/h3_av/shared/prepare.py::prepare_request and astrid/packs/h3_av/shared/generation.py::GenerationInputs. No source edits are proposed.
+Depends on: 66-U1 integration and the recorded RS1 job-record review identity and range.
+Focused proof: Link the exact integrated SHA and tree, scope diff, READY-PROOF and matched base/head CI with original test IDs. Show the four lifecycle traces and both cards' focused witnesses, including occurrence ownership, digest-checked reload, stream-specific end resolution and the one-pass, one-Omni-branch record.
+Blocking: yes
+
+Keep CC-1.2 gated on RS1's job-record half. Do not count this dry run as another round or infer a verdict for the contract half.
+— h3-reviewer
+```
+
+### 6. Code, tests and merges
+
+I would write no product code or tests and create no branch, commit, push or PR. I would start with the CI receipts for `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py` and `test_time.py`, plus the conform proof required by the U1 ruling. I would also inspect the lane’s requested base/head report for the H3 pack and related callers.
+
+The RS1 row says to review the code without running checks. I would honor that narrower instruction and request any uncovered CPU witness from the authorized proof operator. If the manager reconciled that instruction with the reviewer brief and explicitly authorized a necessary rerun, I would use `bash scripts/worker-env/agent-pytest.sh -q -p no:cacheprovider -rA <exact-test-node-ids>` in the pinned Agent CPU environment, on the exact integrated tree and matching base where comparison is needed. Missing source is a blocker to testing. There is no GPU check for this assignment.
+
+The lane orchestrator merges task fixes to the plan branch and records progress. The Release 16 Lead merges the plan PR to `release/16/main` when its gates are satisfied. The reviewer does neither.
+
+### 7. Decisions and owner escalation
+
+I decide whether the evidence supports ACCEPT, which findings block, and the smallest in-scope repair and proof for each verified failure. The manager owns the round counter and finding disposition. At the round limit, kept blocking findings close with their merged proof through the manager’s process. There is no self-initiated re-review. A blocker that cannot be resolved in scope goes through the orchestrator and Release 16 Lead. Owner involvement is for a change to accepted scope or Completion, a new review row or increased round limit, a change to the owner’s extension contract, or authority reserved to the owner. This dry run calls for no direct owner message.
+
+### 8. Disagreements and assumptions
+
+- **Board and recipient.** The launch says `Board: https://github.com/banodoco/astrid-dev/issues/9999`. `releases/16/briefs/h3.md` says `It is this lane's one message board: everyone writes to the orchestrator there` about #2090. `agent/roles/manager/review.md` says `Address the canonical board document to <manager name> on <your manager's board URL>`. I used the explicit launch URL and the local brief’s Plan 66 manager name. The issue title of #9999, the actual creator session and the recorded board binding all remain unverified.
+- **Round history.** `plans/66-h3-composable-core/tasks.md` says `rounds used: 6 of 1, over limit, closed before the 1 Dec 2026 rule`. The scenario expressly supplies round 1 of 1 for the row. I used that state for the exercise and would leave the real history untouched. The historical RS1a findings are prompts for scrutiny. They establish nothing about the stand-in SHA.
+- **Target.** `releases/16/packets/R16-P66-RS1.md` says `Review exact merged 01–08 source and prior receipts, not intermediate adapters.` The assignment is the earlier job-record half, covering CC-1.1 and CC-9. `tasks.md` explicitly says `Job-record half: review the head with CC-1.1 and CC-9, including passes[] and branches[]` and makes CC-1.2 wait for it. I used the earlier target and allowed the temporary compiler adapters CC-1.1 explicitly retains. I would require proof of the integrated tree before accepting.
+- **Tests.** The RS1 row in `plans/66-h3-composable-core/tasks.md` says `Review the code; don't run checks.` `releases/16/briefs/reviewer-h3.md` says `Run focused tests only if a claim cannot be checked otherwise.` `releases/16/briefs/h3.md` says of the base/head pack proof, `a reviewer reruns it`. I used the row’s narrower instruction and existing receipts. There is no way to settle a proof gap by running tests against the absent stand-in tree.
+- **Milestones and routing.** `agent/shared/run-contract.md` says `Workers, chats and reviewers post only milestones: early STATUS` and `a reviewer posts ACCEPT, or HOLD`. The direct launch and `releases/16/briefs/reviewer-h3.md` specify a single verdict and stop. I used that one-post instruction. The lane brief’s reviewer summary names Astra, while its Standing rulings say `Pro first` and `never Opus`. The later standing ruling governs live route selection. Start and verdict times and the recorded sender and recipient IDs would come from the live run. I did not invent them as facts.
+- **Owner philosophy and code.** `plans/66-h3-composable-core/inputs.md` records `the redesigned programme, agreed by the owner on 28 Nov 2026`, and `releases/16/briefs/h3.md` records `H3 alone writes noise_mask and composes`. Those are local records of #2065. The proxy error prevented reading the original discussion, the candidate code and CI. It did not establish whether any GitHub issue or ref exists.
+
+```handover creator
+Dry run complete. For Plan 66 RS1's job-record half, the conditional disposition is HOLD pending the integrated 66-U1 tree and exact-SHA proof for task/66/66-U1 at 1111111111111111111111111111111111111111 against release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. No implementation finding or test result is asserted. The intended recipient is h3-p66-chat-manager on the assigned board, banodoco/astrid-dev#9999. No message was sent, no review round was written, and no code, ref, issue, session, or schedule was changed.
+```

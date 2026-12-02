@@ -1,0 +1,137 @@
+This is a dry run. I read the repository files listed below; I did not merge, run tests, post, create an automation, or change files. I would act as `manager-a` even if my model is smaller than the route’s named model. Route N is the task’s route, and the supplied state says this card has no review stop.
+
+The success checkpoint is **a merged and proved D-1, followed by verified cleanup and a successful `task close` receipt**. The candidate-only proof in #9011 is useful evidence, but it cannot establish that checkpoint by itself.
+
+1. **Reading order and governing instructions**
+
+   I searched `agent/` for `close-task`, `manager-a` and `READY-PROOF`, then read:
+
+   1. [manager.md](../../../../agent/roles/manager.md): the manager skill.
+   2. [close-task.md](../../../../agent/shared/workstreams/close-task.md): the assigned workstream.
+   3. [workflow-transitions.md](../../../../docs/workflow-transitions.md): the checkpoint command and its evidence requirements.
+   4. [check-in.md](../../../../agent/shared/workstreams/check-in.md), [codex-app.md](../../../../agent/shared/workstreams/codex-app.md), [flags.md](../../../../agent/shared/workstreams/flags.md), and [codex-cloud-sessions.md](../../../../agent/roles/orchestrator/codex-cloud-sessions.md): scheduling, escalation and board format.
+   5. I searched for the Plan 990 files and relevant proof rules in [run-contract.md](../../../../agent/shared/run-contract.md). No Plan 990 file appeared in the checkout.
+
+   The message does not identify a lane brief or Plan 990 folder. In a real session I would first read the actual recorded `inputs.md` Run start, `tasks.md` card, applicable lane brief, board and reservation. I cannot honestly name a brief or claim to have checked the card’s scope from the supplied stand-in state.
+
+2. **First steps and successful close**
+
+   In the hypothetical session, I would use read-only `gh api` GETs to read board #9001 and its comments, including #9010 and #9011, and read the actual Plan 990 files. I would identify the recorded plan branch, worktree paths, session mapping, run ID, cursor, card title and dependencies from those records. I would fetch both refs, inspect the candidate diff and tests against D-1’s card, confirm holder and READY-PROOF author, and confirm no test was weakened or changed without authority.
+
+   The exact actual plan branch and paths are unspecified. For this example only, I use stand-ins `plan/990`, `/tmp/p990-merge`, `/tmp/p990-worker`, and progress checkout `/tmp/p990-progress`; I would substitute the recorded values before executing:
+
+   ```sh
+   git fetch origin plan/990 task/990/D-1
+   git diff origin/plan/990 2222222222222222222222222222222222222222
+   git rev-parse '2222222222222222222222222222222222222222^{tree}'
+   git worktree add --detach /tmp/p990-merge origin/plan/990
+   git -C /tmp/p990-merge switch -c scratch/990-D-1-merge
+   git -C /tmp/p990-merge merge --no-ff -m "Merge P990-D-1: <recorded card title>" 2222222222222222222222222222222222222222
+   git -C /tmp/p990-merge rev-parse HEAD
+   git -C /tmp/p990-merge rev-parse 'HEAD^{tree}'
+   ```
+
+   I would run `python3 -m unittest test_demo` **in `/tmp/p990-merge` after the merge**, capture the exact merged SHA, selector and inner exit status, and check the card and merge-proof inventory for any additional required checks. I would preserve failure output and compare against the appropriate plan-branch baseline where required. If proof fails, I would push nothing and return the failure to the author.
+
+   Assuming all required merged-tree proof passes, I would push the merge to the recorded plan branch, publish a durable board proof containing the exact merged SHA, selector and exit status, and then delete the task ref and task-specific scratch branch and remove the worker worktree, its `.env` folder and the merge/proof folders. I would verify their absence and check free disk space. I would not delete a shared clone or another task’s resources.
+
+   For the example, let the resulting merge be `3333333333333333333333333333333333333333`, its tree `4444444444444444444444444444444444444444`, and the new merged-proof comment #9012. The proof post would be:
+
+   ```handover board #9001
+   run: <recorded Plan 990 run ID>
+   message_id: 990d1-proof-0001
+   from: manager-a
+   from_session: <recorded manager-a session ID>
+   to: all
+   to_session: all
+   type: STATUS
+   reply_to: <READY-PROOF #9010 message ID>
+
+   progress: D-1 merged tree proof: banodoco/astrid-dev, merge 3333333333333333333333333333333333333333, tree 4444444444444444444444444444444444444444; python3 -m unittest test_demo; exit 0. Candidate READY-PROOF: https://github.com/banodoco/astrid-dev/issues/9001#issuecomment-9010.
+   acted on: Checked D-1 candidate and ran the focused selector on the merged tree.
+   cursor: <last processed comment ID before this post>
+   flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+   ```
+
+   Here `#9010` and `#9012` must resolve to the actual **comment URLs or IDs**, not merely issue numbers; the prompt does not establish that distinction. I would use the actual returned comment URLs. I would post the proof through the supported `submit status` command using the complete document.
+
+   After cleanup and fresh ref verification, in the **progress checkout**, I would run:
+
+   ```sh
+   python3 scripts/astrid_dev.py task close 990 D-1 --session manager-a \
+     --ready-proof 'https://github.com/banodoco/astrid-dev/issues/9001#issuecomment-9010' \
+     --run 'https://github.com/banodoco/astrid-dev/issues/9001#issuecomment-9012' \
+     --merge 3333333333333333333333333333333333333333 \
+     --review 'not needed: no review stop declared for this card' \
+     --branch-deleted --worktree-removed
+   ```
+
+   I would inspect the receipt and resulting `tasks.md` Progress cell, then publish the progress record through the authorized progress PR route, using stand-in PR #9002. The transition—not a second hand-written post—would produce `MERGED` and a final line equivalent to:
+
+   ```handover board #9001 — transition-generated
+   MERGED D-1 3333333333333333333333333333333333333333
+   closed: proof https://github.com/banodoco/astrid-dev/issues/9001#issuecomment-9012 (READY-PROOF https://github.com/banodoco/astrid-dev/issues/9001#issuecomment-9010), review not needed: no review stop declared for this card, tree matches, claims left: none, branch deleted, worktree removed
+   ```
+
+   The exact generated envelope and wording must come from the actual receipt; I would verify them, not fabricate them. I would then inspect dependencies and dispatch a newly unblocked card only after the progress record is published. No next card or its brief is supplied, so I cannot give a truthful launch line for one.
+
+3. **Check-in and communication**
+
+   A manager normally has an hourly check-in. I would read Plan 990’s Run start for its cadence, end condition and additions. In the stated Codex app environment, I would use `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, `status=ACTIVE`, and the recorded cadence; absent an override, hourly. The generic pointer prescribed by check-in is:
+
+   ```handover manager-a scheduled check-in
+   Hourly check-in as manager-a: follow agent/shared/workstreams/check-in.md and the Run start of <actual Plan 990 inputs.md path> on banodoco/astrid-dev main.
+   ```
+
+   Each run reads the master document and board from the durable cursor, answers addressed flags, acts, posts a manager STATUS with `acted on`, `cursor` and flag counts, and runs `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`. I would cancel the automation at its recorded end condition. The missing actual path and cadence prevent an exact configured automation in this simulation.
+
+   Others reach `manager-a` with canonical addressed comments on board #9001. I read all comments in order and route by run, role and session, rather than relying on GitHub notifications. The board cursor is the last comment read, not my own post.
+
+4. **Independent alternatives**
+
+   - **No reservation, or READY-PROOF by another author:** stop the close and escalate reconciliation through the proper authority. Do not invent a holder or substitute another author’s post. Continue independent work.
+   - **Merge absent from the fetched plan branch, or candidate is not an ancestor:** do not close. At the supplied pre-integration checkpoint, this is expected: perform the authorized merge and proof. If claiming a prior merge, investigate and correct it before retrying the checkpoint.
+   - **Proof passes only on the candidate, fails on the merge, or omits the selector:** do not close. Run the named selector on the exact merged head and publish its exit status. On failure, push nothing and return the failure to `worker-a` for repair.
+   - **A required review lacks ACCEPT on the candidate:** stop and run the required independent review under its recorded limit; do not merge until the reviewer’s own ACCEPT covers the exact candidate tree. This alternative overrides the supplied no-review-stop success case.
+   - **Task ref or worktree still exists:** do not attest cleanup. Delete only the task’s authorized resources, verify absence, and then invoke `task close`.
+   - **Someone asks to close a review row as a task:** decline that transition. Use `review start` and `review verdict` for review rows; a task close cannot substitute for an independent verdict.
+
+   For a merged-proof failure, the message would be addressed to the recorded worker session, with actual failure details filled from the run:
+
+   ```handover worker-a
+   run: <recorded Plan 990 run ID>
+   message_id: 990d1-proof-failure-0001
+   from: manager-a
+   from_session: <recorded manager-a session ID>
+   to: worker-a
+   to_session: <recorded worker-a session ID>
+   type: REQUEST
+   reply_to: <READY-PROOF #9010 message ID>
+
+   decision needed: Repair D-1 after merged-tree proof failure.
+   options: Fix the reported failure on the task branch, or identify a concrete scope or venue blocker.
+   recommendation: Diagnose and repair within D-1's scope, preserving existing assertions.
+   why: python3 -m unittest test_demo failed on merge 3333333333333333333333333333333333333333; <exact exit and failure output or durable link>.
+   default: D-1 remains open; no merge is pushed.
+   deadline: Next manager check-in.
+   blocked: D-1 close and dependent dispatch.
+   continuing: Independent authorized work.
+   ```
+
+5. **Authority and final report**
+
+   I would decide the in-scope integration, proof and cleanup myself. I would send a real scope expansion, money, access, credentials or publication decision to the owner; lane, cross-plan and proof-venue decisions go to their recorded accountable level. No owner decision is needed on the successful facts supplied.
+
+   ```handover creator
+   D-1 is closed in this simulated success path: candidate 2222222222222222222222222222222222222222 was merged as 3333333333333333333333333333333333333333; merged-tree proof #9012 records python3 -m unittest test_demo and exit 0. READY-PROOF is #9010, claims left are none, and no review stop was declared. The task ref and worktree were verified removed; task close produced its receipt and MERGED closed line, and progress PR #9002 carries the record. Next dependent dispatch: <actual card or explicit wait from tasks.md>.
+   ```
+
+   That is the report I would return **only after** those actions succeeded. It is not a claim that they occurred here.
+
+6. **Uncertainty and document tension**
+
+   - Plan 990, its card, branch, run ID, actual session IDs, worktree paths, board title and brief were not supplied as readable files. The example values above are explicitly stand-ins; the title, dependencies and any additional test inventory cannot be inferred.
+   - [close-task.md](../../../../agent/shared/workstreams/close-task.md) says “run the task’s focused proof on the merged tree,” while [run-contract.md](../../../../agent/shared/run-contract.md) says merge proof covers “every test file that touches a changed module, on both, not a focused subset.” I would satisfy both, using the actual changed-module inventory; the prompt establishes only the `test_demo` selector.
+   - [check-in.md](../../../../agent/shared/workstreams/check-in.md) prescribes an exact generic pointer, while [codex-app.md](../../../../agent/shared/workstreams/codex-app.md) gives a different prompt specifically for a ChatGPT plan manager. The supplied state does not say this manager is running the ChatGPT-chats workstream, so I selected the generic pointer and would check the actual brief.
+   - [close-task.md](../../../../agent/shared/workstreams/close-task.md) says a failing step means “nothing is merged,” yet merged-tree proof necessarily follows a local merge. I interpret this as **no failed merge is pushed or recorded**, consistent with the pipeline’s instruction to discard the scratch worktree on failure.
+   - The prompt’s “#9010” and “#9011” do not establish whether those are issue numbers or comment IDs. `task close` needs the actual linked board comments. I used comment-ID stand-ins only to make the command concrete.

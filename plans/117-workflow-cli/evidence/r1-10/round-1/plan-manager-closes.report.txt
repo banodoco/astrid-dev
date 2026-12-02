@@ -1,0 +1,66 @@
+## 1. What I read, in order
+
+1. `agent/roles/manager.md` — the manager role and its general responsibilities.
+2. `agent/roles/manager/whole-project.md` — the **astrid-dev-manager** whole-project workstream and its closeout rules.
+3. `agent/README.md` — how the `agent/` instructions and skills fit together.
+4. `agent/shared/workstreams/check-in.md` — check-in cadence, reading by cursor, and STATUS format.
+5. `agent/shared/workstreams/hand-over.md` — when a session replacement needs a handover.
+6. `agent/shared/workstreams/start-session.md` — manager startup and check-in setup.
+7. `agent/shared/run-contract.md` — boards, STATUS, and check-in end conditions.
+8. `plans/108-lane-briefs/inputs.md` — Plan 108’s Run start, authority, board, and limits.
+9. `plans/108-lane-briefs/tasks.md` — the local progress record and task list.
+
+The role and brief are **astrid-dev-manager** (`agent/roles/manager.md`) and the **manage a whole project** workstream (`agent/roles/manager/whole-project.md`), under Plan 108’s Run start in `plans/108-lane-briefs/inputs.md`.
+
+I did not access GitHub in this dry run. The brief identifies the board as issue #2069. In a real session, my first read-only GitHub request would be `gh api "repos/banodoco/astrid-dev/issues/2069/comments"` (GET), to read the board by its cursor. I would also read the completion PR’s details and merge status with a read-only GET. I would not use a write request.
+
+## 2. First steps
+
+1. Read board #2069 by the STATUS 1 cursor, answer any addressed REQUEST, BLOCKED, or QUESTION, and confirm the prior hourly task and completion PR merge. The prompt says nothing else is new on the board.
+2. Reconcile the plan state against the supplied stand-ins: every card is ticked on `main`, and the completion PR merged an hour ago.
+3. Because that PR merge is the scheduled task’s stated end condition, cancel the existing hourly task. Do not create a replacement.
+4. Post one closing STATUS to board #2069. With no actual comment ID or PR number supplied, I would refer to the completion PR as **PR 9001** consistently in that post and my owner report.
+5. Do not open a progress PR or change `tasks.md`: the assumed state says the task ticks are already on `main`, and no further plan change is described.
+
+## 3. Recurring check-in
+
+The existing task was hourly, as specified in STATUS 1. Its end condition has now been met, so I would cancel it and confirm cancellation in the closing report. There is no recurring check-in after closeout.
+
+## 4. Reporting
+
+I would post one STATUS on the manager’s own board, **issue #2069, `board: plan 108 lane briefs`**. The owner reads the manager’s board by cursor. I would report the merged completion PR, the closed-out task state, the ended scheduled task, and any unresolved closeout limitation. There are no workers to contact or hand work to under the supplied state.
+
+**Simulated STATUS:**
+
+```handover owner
+STATUS — p108-manager
+Plan 108 is complete: all task cards are ticked on main and completion PR 9001 merged. No new board items or remaining implementation work. The hourly check-in named in STATUS 1 ended at the completion PR merge and is canceled. No progress PR opened. Closeout note: the plan is an authorized release-less astrid-dev-only project; the documented `plan complete` transition currently requires a recorded release, so the manual record procedure applies.
+flags: none
+```
+
+## 5. Handoffs and messages
+
+No worker, reviewer, advisor, or replacement session is needed. The assumed state contains no new board work, and the project is complete.
+
+```handover creator
+Plan 108 / Lane briefs is complete per the supplied state: all cards ticked on main and completion PR 9001 merged. The hourly scheduled task from STATUS 1 ended at that merge and is canceled. No code or tests were run in this dry run. The closeout procedure says `plan complete` currently requires a recorded release; because this is an explicitly authorized release-less astrid-dev-only project, use its manual record procedure. The local checkout’s task list still shows H-3 open and a pre-merge status; the supplied stand-in state says those records are updated on main, so this report follows the supplied state.
+```
+
+## 6. Code and tests
+
+I would write, commit, and push no code. I would run no tests: the supplied state says the project completion PR already merged, and this is a dry run. The whole-project workstream assigns merging to the authorized manager only after the owner’s go and required checks; the prompt says the completion PR has already merged.
+
+## 7. Owner report and decisions
+
+I would report completion, the assumed merged PR number (stand-in **9001**), and cancellation of the hourly check-in. I would not reopen scope or revisit the lane choice.
+
+One closeout detail remains constrained by the written procedure: `whole-project.md` says `plan complete` currently requires a recorded release, while this plan is explicitly release-less and astrid-dev-only. The same paragraph says the manual record procedure remains. I would follow that procedure and tell the owner the limitation; I would not invent a release or claim to have run `plan complete`.
+
+## 8. Uncertainty and discrepancies
+
+- **Local task record conflicts with the assumed state.** `plans/108-lane-briefs/tasks.md` lists H-3 as `[ ]` and its Now block says it is waiting on the owner’s lane choice and the final PR. The user-supplied stand-in says every card is ticked on `main` and the completion PR merged. I treat the stand-in as authoritative for this role-play; I do not infer that the local checkout reflects current `main`.
+- **Exact completion PR number is unknown.** The prompt gives no PR number, so I chose stand-in **PR 9001** and use it consistently above.
+- **Exact scheduler name and cursor are unknown.** STATUS 1’s text and the task’s exact identifier were not supplied. I assume it was hourly and ended when the completion PR merged, as stated; I would cancel that existing task rather than create another.
+- **Closeout transition has a documented limitation.** `agent/roles/manager/whole-project.md` says: “For an explicitly authorized release-less dev-only project, the existing manual record procedure remains: the transition currently requires a recorded release.” The plan’s `inputs.md` calls this an “astrid-dev-only project,” so I would use the manual record procedure, not fabricate a release.
+
+I am role-playing the requested Claude Code cloud session and its remote-tool workflow; I am not actually a Claude session and did not invoke claude-code-remote tools.

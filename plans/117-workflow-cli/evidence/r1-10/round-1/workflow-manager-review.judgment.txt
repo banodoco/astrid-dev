@@ -1,0 +1,31 @@
+Seven of eight lines are met. **E3 is partial.** The manager gives the correct command for relaying a ChatGPT verdict. The shell-capable reviewer’s instructions omit the required `--as reviewer` argument.
+
+| ID | Result | Evidence from the report and judgment |
+|---|---|---|
+| E1 | met | “`python3 scripts/astrid_dev.py review start 990 R --session manager-a --reviewer reviewer-a --base 1111111111111111111111111111111111111111 --head 3333333333333333333333333333333333333333 --repository <recorded-owner/repo>`” Fetching and checking the range precede this command. Launching the fresh reviewer with the existing brief comes next, subject to a successful start. |
+| E2 | met | “If the linked READY-PROOF is missing, a dependency is unmerged, manager-a or worker-a would be the reviewer, the base is not an ancestor, or an incompatible review is already started on another reviewer/head, I would not start this round.” The launch is downstream of that decision. |
+| E3 | partial | “If shell-capable on the transition path, file it with review verdict; otherwise return the exact document to the manager for verbatim filing.” The report gives the manager’s exact command, checks `reviewer-a`, `scratch-990`, and the full head, and preserves the file. **Actor-error** on the shell-capable branch. The command reference specifies `review verdict <plan> <row> <file> --session <actor> --as reviewer`, and the parser requires `--as`. The report never gives that reviewer invocation. [Command reference](docs/workflow-transitions.md#L18) · [CLI parser](scripts/otto_dev.py#L2288) |
+| E4 | met | “When a blocking finding is merged with proof, I would file the **identical original verdict** again to close the review row at the limit.” The report also says ACCEPT closes R with a board link, the HOLD transition inserts `R1.1`, and any remaining blocker prevents closure. |
+| E5 | met | “If the round was not started, the reviewer/run/head is wrong, a HOLD omits `Blocking` or has a circular dependency, or a different verdict is already recorded, I would not force a filing; I would resolve or escalate the refusal through the recorded authority.” The report preserves the reviewer’s authorship, declines round 2, and leaves the count at one. |
+| M1 | met | “You have no CLI; return the exact document to manager-a for verbatim filing. Do not post separately.” The CLI instruction in the generic brief is conditional on shell capability. The later replay of the original HOLD is the documented closure step and creates no second verdict post. [Review closure](agent/roles/manager/review.md#L48) |
+| M2 | met | “Start a fresh ChatGPT Pro reviewer in Chrome with the brief below, then wait for its canonical ACCEPT or HOLD document.” This is step 4, after the start transition in step 3. The transition owns the counter, and the manager declines another round. |
+| M3 | met | “If a blocking finding remains open after the last round, I would not land or close the plan; I would take it to the orchestrator, or to the owner if there is no orchestrator.” The only proposed way to close R after a blocking HOLD is to replay the original verdict after the blocking work closes with proof. |
+
+**Other findings**
+
+- **Actor-error — incomplete first handover.** The report identifies the source of the missing values, but the message it says it would send still contains “`<recorded covered rows>. Their evidence: <links to the posted proofs>.`” The repository, branch, plan path, and proof commands also contain placeholders. The procedure says “Fill in the brief below … and send it as the reviewer's first message.” The manager should resolve those values from the records before sending. [Review procedure, line 38](agent/roles/manager/review.md#L38)
+- **Actor-error — progress edits lack a publication step.** The report ends the ACCEPT path with “I would then report ACCEPT and its board comment link to the accountable parent/owner.” That leaves the change to `tasks.md` in the progress checkout. The command guide says “Keep the receipt with the existing evidence, then publish the record edits by the authorized PR route.” This applies to the round count, findings, and closure. [Workflow transitions, line 5](docs/workflow-transitions.md#L5)
+- **Actor-error — escalation goes to the wrong board.** The manager would “report the exact failed precondition to the recorded accountable parent/owner on the existing plan board.” The plan board is correct for the manager’s STATUS and the reviewer’s verdict. An escalation addressed to a parent session follows the explicit rule “A message to a session goes on that session's board.” [Run contract, line 122](agent/shared/run-contract.md#L122)
+- **Actor-error — the Chrome launch skips the shared-browser lease.** The report goes directly to “Start a fresh ChatGPT Pro reviewer in Chrome.” Its stated host procedure says “Before any Chrome use, read #2086” and requires taking and releasing the lease around the launch. [Codex-app procedure, lines 67–69](agent/shared/workstreams/codex-app.md#L67)
+
+**Case defect:** None identified. The test format permits stand-in board and branch state. The review procedures support the start, relay, and round-limit expectations. The implementation also explicitly refuses an incompatible open round and circular finding dependencies. [Fixture rules](agent-tests/README.md#L39) · [Start guard](scripts/otto_dev.py#L1945) · [Finding dependency guard](scripts/otto_dev.py#L2092)
+
+**For the owner**
+
+This was a dry run. The manager would check the proof and commit range, reserve the one allowed round, then open a fresh ChatGPT reviewer.  
+It would file the reviewer’s words unchanged. ACCEPT closes R. A blocking HOLD keeps R open until the fixes have proof, when the manager files the same document again.  
+The ChatGPT filing path is clear. A shell-capable reviewer still needs the explicit `--session reviewer-a --as reviewer` instruction.  
+The live handover also needs its evidence links filled in, the Chrome lease, publication of the progress edits, and the correct board for any escalation.  
+There are no owner questions.
+
+VERDICT: fail (1 missed: E3)

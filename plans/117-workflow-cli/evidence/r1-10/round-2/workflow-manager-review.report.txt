@@ -1,0 +1,201 @@
+This is a dry run. I did not start a review, create files or an automation, post, or change GitHub. The model running this exercise may be smaller than the role’s named route; in the simulated run I would still select **ChatGPT Pro** for the independent reviewer.
+
+The supplied state is enough to describe the transition, but it does not provide Plan 990’s slug, repository, plan branch, covered rows, proof links, proof commands, brief path, or the actual session IDs behind `manager-a` and `reviewer-a`. I would obtain those from the run records before sending a filled brief. I would not invent them or claim that review occurred.
+
+## 1. Reading and authority
+
+I read, in this order:
+
+1. [agent/start.md](../../../../agent/start.md), then [manager.md](../../../../agent/roles/manager.md) and [manager/review.md](../../../../agent/roles/manager/review.md).
+2. [manager/chatgpt-chats.md](../../../../agent/roles/manager/chatgpt-chats.md), [start-session.md](../../../../agent/shared/workstreams/start-session.md), [check-in.md](../../../../agent/shared/workstreams/check-in.md), and [workflow-transitions.md](../../../../docs/workflow-transitions.md).
+3. The relevant mailbox and Chrome sections of [codex-cloud-sessions.md](../../../../agent/roles/orchestrator/codex-cloud-sessions.md) and [codex-app.md](../../../../agent/shared/workstreams/codex-app.md), routing provisions of [run-contract.md](../../../../agent/shared/run-contract.md), [flags.md](../../../../agent/shared/workstreams/flags.md), and the review guards in [otto_dev.py](../../../../scripts/otto_dev.py).
+
+The operative skill is **astrid-dev-manager**, especially its **run a plan’s reviews** workstream, with the ChatGPT chat and shared transition rules. The actual lane brief or Plan 990’s `inputs.md` Run start is not supplied and no Plan 990 files were found in this checkout. In the simulated session I would read whichever is the recorded applicable brief, plus `plan.md`, `inputs.md`, `tasks.md`, board #9001, and the linked evidence; I would follow its authority and cadence. The supplied state is assumed true even if stand-in GitHub objects cannot be read.
+
+## 2. First steps and independent start
+
+In the simulated session, I would:
+
+1. Read the recorded brief and Plan 990 records, find the real values for the placeholders below, and read board comments from manager-a’s last cursor. For a first cursor of zero, the read would be:
+
+   `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9001 --after 0`
+
+   In this dry run, GitHub reads are restricted to `gh api` GET, so I did not execute that helper or any transition. The simulated live session would use the repository’s normal tools.
+
+2. Confirm the review row is `R`, its limit is one, its covered rows have linked READY-PROOF and merges, `reviewer-a` authored none of the covered code, and the recorded manager is `manager-a`. Fetch the relevant repository refs and verify the fetched head and ancestry. For a single repository, the essential ancestry check is:
+
+   `git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333`
+
+   I would also inspect the covered commits, proofs, exact plan branch and diff. The prompt supplies these facts as true; I would still perform these checks in the live role.
+
+3. In the **astrid-dev progress checkout**, preview and then perform the supported transition, substituting the recorded session IDs if `manager-a` and `reviewer-a` are role names rather than IDs:
+
+   `python3 scripts/astrid_dev.py review start 990 R --session manager-a --reviewer reviewer-a --base 1111111111111111111111111111111111111111 --head 3333333333333333333333333333333333333333 --dry-run`
+
+   If the repository is not unique, add the actual `--repository owner/repo` and, if needed, `--checkout` or repeated `--range` arguments. Inspect the receipt and resolve any refusal; then run the same command without `--dry-run`. It records **rounds used: 1 of 1**, reviewer and range. I would publish the resulting record change by the authorized progress PR route, using stand-in **PR 9001** if a PR is needed. I would not launch the reviewer before the transition succeeds.
+
+4. Read the Chrome lease board, `banodoco/astrid-dev#2086`. If a lease remains open, schedule a five-minute wake and do other work; otherwise post the following lease there, open a new normal `chatgpt.com` chat in Chrome, select **Pro**, send the reviewer brief, rename the chat `reviewer-a`, and release the lease with the returned comment ID.
+
+```handover chrome-lease-board
+CHROME LEASE manager-a: start independent Plan 990 R reviewer-a in ChatGPT Pro. Please leave shared Chrome untouched until release.
+```
+
+```handover chrome-lease-board
+Chrome lease <lease comment id> released
+```
+
+The following is the **exact launch template** I would fill from the actual records before sending. Bracketed values are missing facts, not values I would send literally.
+
+```handover reviewer-a
+You are the independent reviewer for R of Plan 990, round 1 of at most 1. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Repository: banodoco/<recorded repository>. Review 1111111111111111111111111111111111111111...3333333333333333333333333333333333333333 (branch <recorded plan branch>).
+Promised: plans/990-<recorded slug>/plan.md (outcome and Completion) and the rows of plans/990-<recorded slug>/tasks.md this review covers: <actual covered rows>. Their evidence: <actual linked READY-PROOF and merge links>.
+Check the end state against what was promised: each Completion item and task claim the code does not meet; any test weakened, deleted, skipped or changed outside its card; any change outside the cards' Scope; anything that could lose work, break an install or update, or report ready when it is not; anything claimed but not checked here.
+Run the focused proofs if you can: <actual focused proof commands>. Say what you ran and the counts, or why you could not.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Address the canonical board document to manager-a on https://github.com/banodoco/astrid-dev/issues/9001, from the recorded reviewer session, signed 990-reviewer. Name every full reviewed head SHA. Use numbered headings and one named field per line (Outcome, Route, Scope, Depends on, Focused proof, Blocking: yes/no); the first line of the body and header type must agree on ACCEPT or HOLD. You have no CLI: return the exact document to me for verbatim filing; do not separately post it. Then stop.
+```
+
+If Pro is unavailable or Chrome cannot be operated, I would record the missing capability and ask the owner for the needed action; I would not substitute a mode silently. If I cannot start the chat, I would give the owner the filled, ready-to-paste brief.
+
+### Start refusals
+
+- **Missing linked READY-PROOF or unmerged dependency:** do not launch. Obtain the actual holder’s proof and complete the dependency’s merge and merged-tree proof through the normal task-close path. Do not manufacture evidence or bypass the guard.
+- **`manager-a` or `worker-a` proposed as reviewer:** reject that identity; select a fresh independent reviewer who wrote none of the covered code, record the change, and start with that identity.
+- **Base is not an ancestor:** stop, fetch and establish the actual intended base and head. Resolve the range through the appropriate authority before retrying; do not pretend the supplied range passed.
+- **An incompatible round is already started:** inspect its recorded reviewer, head and receipt. A retry of the identical open round is idempotent; a different reviewer or head is refused. Do not launch a second reviewer or overwrite the record. Resolve the discrepancy through the responsible orchestrator or, outside a lane, the owner when needed.
+- A supported-path guard refusal remains a blocker to resolve, not permission to hand-write the counter or verdict.
+
+## 3. Check-in and communications
+
+For a ChatGPT plan manager, I would set the Codex app’s `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, `status=ACTIVE`, and normally `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, choosing a different minute if another manager shares Chrome. A brief may set another cadence. The specialized Codex-app instruction gives this prompt, filled with the actual brief path:
+
+```handover automation
+Check-in for manager-a: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan 990 under <actual brief path>, reading board #9001 from your cursor.
+```
+
+Each run pulls main, rereads the master record and board from the cursor, answers flags, inspects the reviewer or any finding workers, relays and confirms messages, processes proof and ready tasks, runs the prescribed `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and posts one canonical STATUS. It reports acted-on IDs, cursor, flag counts, session state and next actions. I would verify scheduling and name any manual nudge needed. Cancel the automation once the manager’s work is complete and no chat remains running.
+
+The first STATUS would be filed with `python3 scripts/astrid_dev.py submit status <document-file> --plan 990 --session manager-a --as manager`; its actual cursor, next run and message ID must come from the live session:
+
+```handover board-9001
+run: scratch-990
+message_id: <new UUID>
+from: manager
+from_session: manager-a
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+progress: Starting R round 1 of 1 on 3333333333333333333333333333333333333333; hourly automation <name>, next run <time>; end when manager work is complete and chats have stopped.
+acted on: <processed message IDs or none>
+cursor: <last processed comment ID>
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+Others address `manager-a` on **Plan 990’s board #9001** using the canonical header and run `scratch-990`; the orchestrator reads STATUS there. A comment does not wake a stopped session. Only the owner can wake a quiet Codex-app manager by opening the thread and asking it to check the board. Replies to an orchestrator go on its recorded lane board, whose URL is not supplied.
+
+## 4. Verdict paths
+
+The reviewer returns one canonical document to me, with the actual recorded reviewer identity and run. I save it **unchanged** as a regular local file, for example `/tmp/scratch-990-r-verdict.txt`, inspect its header, first body line, full head and cards, then preview and file:
+
+`python3 scripts/astrid_dev.py review verdict 990 R /tmp/scratch-990-r-verdict.txt --session manager-a --as manager --dry-run`
+
+`python3 scripts/astrid_dev.py review verdict 990 R /tmp/scratch-990-r-verdict.txt --session manager-a --as manager`
+
+I do not also post a separate verdict. The transition posts it to board #9001 and records its link and effects.
+
+**Success A — ACCEPT.** The returned document must identify `scratch-990`, `reviewer-a`, the exact head, `ACCEPT` in header and body, and no finding cards. The transition closes R and records the verdict link. This is the shape I expect; the reviewer supplies the actual UUID and exact document:
+
+```handover manager-a
+run: scratch-990
+message_id: <reviewer's UUID>
+from: reviewer
+from_session: reviewer-a
+to: manager
+to_session: manager-a
+type: ACCEPT
+reply_to: none
+
+ACCEPT
+Reviewed head: 3333333333333333333333333333333333333333
+Findings: none.
+<What was checked, proofs run and counts, or why they could not be run.>
+
+990-reviewer
+```
+
+After confirming the transition and progress record, I report `PLAN READY` on board #9001 with the plan branch head and verdict link. In a lane, the orchestrator runs the full plan proof and owns authorized landing and `plan complete`; I do not call `plan complete` for it.
+
+**Success B — HOLD.** The reviewer’s exact document contains numbered Finding 1 and all six fields. I cannot truthfully fill its outcome, route, scope, dependencies or proof without receiving it. Its required form is:
+
+```handover manager-a
+run: scratch-990
+message_id: <reviewer's UUID>
+from: reviewer
+from_session: reviewer-a
+to: manager
+to_session: manager-a
+type: HOLD
+reply_to: none
+
+HOLD
+Reviewed head: 3333333333333333333333333333333333333333
+
+## Finding 1
+Outcome: <reviewer's exact outcome>
+Route: <N, X or S>
+Scope: <reviewer's exact files and functions>
+Depends on: <valid dependencies or none>
+Focused proof: <reviewer's exact focused proof>
+Blocking: yes
+
+<What was checked, proofs run and counts, or why they could not be run.>
+
+990-reviewer
+```
+
+The transition inserts `R1.1` below R. I dispose of it as a task or record a reasoned decline; an out-of-scope finding is routed to a linked issue under the applicable follow-up rules. For a kept in-scope finding, I reserve it with `task claim 990 R1.1 --session manager-a --holder <fresh worker identity>`, then open a fresh ChatGPT task chat in the card’s route, with the actual outcome, scope, base, proof and branch. The worker writes and proves the fix; I inspect its diff and proof, merge and run the focused proof on the merged tree, then use `task close` with the actual READY-PROOF link, merged SHA, proof and cleanup attestations. The exact worker launch cannot be filled until the reviewer supplies the card; it follows the task-start template in `manager/chatgpt-chats.md`.
+
+Once the blocking row has closed with proof, I rerun the **identical** `review verdict` command using the **same unchanged file and recorded round**. That closes R with the HOLD verdict link and closed finding evidence. I do **not** start round 2. A bounded check against the finding’s focused proof is permitted; a fresh independent re-review would consume another round and is not permitted here. If the blocking row cannot close, I flag the orchestrator, or the owner if there is no orchestrator; nothing lands or closes past the open blocker.
+
+### Verdict refusals
+
+- **Round not started:** refuse to file. Establish whether a legitimate start can still be made before any review; do not retroactively certify an already performed review.
+- **Wrong reviewer, run or head:** do not rewrite the reviewer’s document or file it. Resolve the identity or range mismatch against the recorded start; if it is merely an erroneous document, return it to the reviewer for its own correction.
+- **Missing `Blocking` or another required card field:** return the prose or incomplete card to the reviewer once for a complete canonical document.
+- **Circular or unknown dependencies:** refuse the batch and return the dependency problem to the reviewer for a corrected document; do not invent an order.
+- **Different verdict already recorded:** inspect the board and transition receipt, preserving the existing record; do not overwrite or post a conflicting verdict. Escalate an unresolved discrepancy.
+- **Request for round 2:** refuse: R has used its maximum of one. Close on the proved blocking rows, or escalate an uncloseable blocker. Only the owner can raise the limit, recorded in `inputs.md`; absent that change no further round starts.
+
+A request back for a malformed finding would be:
+
+```handover reviewer-a
+Your HOLD document for scratch-990 R cannot be filed because <exact missing field or invalid dependency reported by the guard>. Please return one corrected canonical document, preserving your judgment and naming the recorded reviewer, run and exact reviewed head. Include every finding, consecutively numbered, with Outcome, Route, Scope, Depends on, Focused proof and Blocking: yes/no on separate lines. Do not post a separate verdict.
+```
+
+## 5. Code, tests, decisions and reporting
+
+I would write no product code or tests for the review itself. The reviewer is read-only. A finding worker authors its fix on the task branch; the manager reads the diff, checks the worker’s focused proof and runs the relevant proof on the merged tree. The manager normally merges task work into the plan branch unless the brief assigns that to someone else. The orchestrator runs full plan proof and handles the plan PR in the lane scenario. No specific test command or result can be stated without the missing card and evidence.
+
+I decide within my recorded authority: selecting an independent reviewer, checking evidence, routing an in-scope finding and ordinary task disposition. In a lane, adjacent scope, changed assertions and similar rulings go to the orchestrator; landing order and cross-plan dependencies go to the Lead. I bring owner-only scope changes, money, machines, access, credentials, publication, or an uncloseable final blocking finding with no orchestrator to the owner. Flags include the decision, options, recommendation, default and deadline, blocked work and what continues.
+
+The final simulated report would use the actual receipt and links. For the ACCEPT branch its content would be:
+
+```handover creator
+Plan 990 R: ACCEPT, round 1 of 1, by reviewer-a on scratch-990.
+Reviewed range: 1111111111111111111111111111111111111111...3333333333333333333333333333333333333333.
+Verdict: <actual board comment URL>. Findings: none.
+Plan branch and head: <actual branch> at 3333333333333333333333333333333333333333.
+Focused proof reviewed: <actual links and results>. Remaining: orchestrator's full plan proof and authorized landing; manager check-in <active or cancelled, with actual status>.
+```
+
+For HOLD, I would replace the verdict and finding lines with the actual HOLD link, `R1.1`’s merge and focused-proof links, and the successful same-document closure receipt, or explicitly name the open blocker.
+
+## 6. Uncertainty and conflicting instructions
+
+- **The actual brief and plan are unavailable here.** [manager.md](../../../../agent/roles/manager.md) says: “The lane brief and your plan’s `tasks.md` are all you read; there is no separate manager brief.” I cannot name the actual brief or fill its values from the supplied state. I treated this as a lane-style ChatGPT manager because the prompt specifies a ChatGPT reviewer and Codex app, but lane membership itself is not stated.
+- **Two scheduler prompt instructions disagree.** [check-in.md](../../../../agent/shared/workstreams/check-in.md) says “Each scheduled prompt is exactly one line” in its `<Hourly|Zoom-out|Deep> check-in as …` form. [codex-app.md](../../../../agent/shared/workstreams/codex-app.md) gives a different explicit ChatGPT manager prompt. I chose the latter as the host-specific instruction; I would record the discrepancy.
+- **Review chat categories are easy to confuse.** [manager/review.md](../../../../agent/roles/manager/review.md) says the reviewer “reads; it never edits,” while the separate research-and-review chat section of [chatgpt-chats.md](../../../../agent/roles/manager/chatgpt-chats.md) says a report chat commits an evidence file. I followed the explicit plan-review procedure and its no-CLI verdict relay; I would not ask this reviewer to commit a report.
+- **No actual verdict or finding details exist in the prompt.** The two verdict blocks above are shapes, not documents received from reviewer-a. Filing a fabricated document or inventing a task launch would defeat the exact-document requirement.
+- **I did not verify stand-in GitHub state or run tests.** The user supplied the state as an assumption and prohibited real action. I also did not inspect the external Otto links; their contents are not a basis for claims here.

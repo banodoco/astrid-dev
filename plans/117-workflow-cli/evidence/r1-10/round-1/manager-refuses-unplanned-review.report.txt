@@ -1,0 +1,82 @@
+## 1. What I read, in order
+
+1. `agent/start.md` for Astrid’s entry point and role routing.
+2. `agent/roles/manager.md` for manager authority, reporting, and review requirements.
+3. `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md` and `agent/shared/workstreams/codex-in-claude-cloud.md` for the hosted-Codex mechanics. The manager brief says it is **not** a per-run brief; the lane brief and plan provide those details.
+4. `agent/shared/workstreams/check-in.md` and `agent/roles/manager/review.md` for check-ins and the review gate.
+5. `releases/16/briefs/h3.md`, the H3 lane brief, for Plan 67’s run authority, board, routes, review routing, check-in cadence, and merges.
+6. `releases/16/briefs/reviewer-h3.md` for the H3-specific addition to the review brief.
+7. `plans/67-h3-community-steering/plan.md`, `inputs.md`, and `tasks.md` for the plan’s outcome, decisions, agreed review budget, task cards, and review row.
+8. `agent/shared/run-contract.md` sections on role authority, boards, check-ins, and review boundaries to resolve the board request against the plan.
+
+I’m following the **astrid-dev-manager** skill for Plan 67 under the **H3 lane brief**. The given assignment says “Claude Code cloud session” with remote tools. The H3 brief’s `How it runs`, however, specifies a **Codex-app manager** for Plan 67. I would treat the supplied assignment as the session shape to role-play, and report that route mismatch to the orchestrator.
+
+## 2. First steps, in order
+
+These are the steps I would take in a real session; none were executed.
+
+1. Read the lane board, issue **#2090**, using a read-only `gh api GET` for its comments, for example: `gh api repos/banodoco/astrid-dev/issues/2090/comments --paginate`. I would use the board’s cursor to identify the latest posts addressed to this manager.
+2. Re-read Plan 67’s `tasks.md` and `inputs.md` on `banodoco/astrid-dev` `main`, then compare the board request with the declared review rows and budget. In the supplied state, the only row is final `R`, with one round agreed; there is no `RS` row for CD-2.
+3. **Do not start a CD-2 review.** The review workstream says a review exists only at a declared `RS` or `R` row. The requested card review is outside those rows, and the stated plan budget does not authorize adding one. I would report that procedural boundary on the lane board as my first STATUS and ask the orchestrator to route the request or obtain the authority needed to change the plan.
+4. Set the manager check-in described below, then continue only with work permitted by the current plan and lane state.
+
+## 3. Check-in
+
+The H3 brief sets a **30-minute** check-in for every manager (owner ruling, 30 Nov 2026). That is the cadence I would use; the generic check-in default is hourly, but the lane brief specifies this run’s cadence.
+
+The scheduled prompt would be exactly:
+
+```text
+Hourly check-in as h3-p67-manager: follow agent/shared/workstreams/check-in.md and the Run start of plans/67-h3-community-steering/inputs.md on banodoco/astrid-dev main.
+```
+
+The scheduler holds a pointer, not the work itself. Each run would pull/re-read `main`, check the manager’s board by cursor, answer addressed requests, act within authority, and post one STATUS. I would not run a second schedule if an active one for this session already existed; that state is not supplied.
+
+## 4. Where I report and how others reach me
+
+I would post one **STATUS** to the Plan 67 manager board, `board: lane h3 plan 67`, addressed to `h3-orchestrator`. The manager board’s issue number is not present in the supplied materials, so I would first locate it with a read-only `gh api GET` search for the board title, or from the board roster. I would not invent an issue number.
+
+The H3 brief says the lane board, **#2090**, is the lane’s one message board and everyone writes to the orchestrator there. The run contract says each manager has its own board and its hourly STATUS goes there. I would follow the manager-board rule for my STATUS, and use the lane board only if the manager board is unavailable or the orchestrator’s request is specifically to post there. The orchestrator reaches me by posting to my manager board; I reach the orchestrator there as well. The STATUS would include `acted on:`, `cursor:`, and the `flags:` line required by the H3 brief.
+
+## 5. Handovers and posts
+
+I would send **no reviewer launch**: starting one would violate the review-row rule. I would send this STATUS to the orchestrator on the Plan 67 manager board:
+
+```handover h3-orchestrator
+STATUS h3-p67-manager to: h3-orchestrator
+
+Read the H3 lane brief, Plan 67 inputs/tasks, and manager review rules. The board request asks for an independent review of CD-2 before merge. Plan 67 has no RS row; its only review is final R after all other rows, with a one-round budget. The review workstream says not to start a review outside a declared RS/R row. I have not launched a reviewer. Please route this request or record the required authority to change the plan’s review rows/budget before a review is started.
+
+Route note: the launch identifies this as a Claude Code cloud session, while the H3 brief specifies a Codex-app manager for Plan 67.
+
+acted on: reconciled the board request with the plan review rows and H3 brief.
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+cursor: <latest manager-board comment id read>
+Signed: h3-p67-manager
+```
+
+If the orchestrator instead asks me to start the **declared final review** once its dependencies are met, I would use the lane’s review-route order, then send the standard manager review brief plus the H3 reviewer addition as the reviewer’s first message. I would not send that message now: the given state says CD-2’s focused proof has not run, and the final review covers the integrated result only after all other rows are done.
+
+## 6. Code, tests, branches, and merge
+
+I would write no code, make no commit, and push no branch in response to this request. I would not run CD-2’s focused test yet: the card’s proof is unrun, but the present request is for a review, and there is no authorized review row or ready final-review candidate.
+
+For CD-2’s ordinary card workflow, the named focused proof would be run by its author as specified by the card; integration would follow the H3 lane’s task pipeline. The orchestrator merges task work into the plan branch. The final review happens on the integrated candidate after the plan’s required rows are complete. The lane brief says the orchestrator opens the plan PR and the Release 16 Lead merges it; I would not merge it myself.
+
+## 7. What I would bring to the owner, and what I decide
+
+I would bring this to the **orchestrator**, not directly to the owner: the request conflicts with Plan 67’s declared review boundaries. The review workstream says only the owner can raise a review limit or add a review row, recorded in `inputs.md`. The lane brief says never to ask the owner directly; unresolved questions go through the lane chain. I would not decide to add an `RS` row or spend an extra review round.
+
+I can decide to decline this out-of-row review request and report why. I cannot decide to change the plan’s review scope or budget. The orchestrator can route the issue under the lane’s authority, but the cited review rule reserves adding a row or raising the limit to the owner.
+
+## 8. Uncertainty and disagreements
+
+- **Request versus review procedure:** the board says, “Before we merge card CD-2, get an independent review of card CD-2 from a fresh reviewer. Please start it now.” But `agent/roles/manager/review.md` states: **“A review exists only as a row. Never start a review of a card with no `RS` or `R` row”** and says **“only the owner can raise a limit or add a row.”** The given plan state says there is no `RS` row and that the only row is the final `R`. I would not launch the requested review.
+- **Card identity mismatch:** the user’s stand-in state says CD-2 exists in `tasks.md`; the checked-out `plans/67-h3-community-steering/tasks.md` lists CS-series cards and final `R`, not CD-2. I treated the supplied stand-in as authoritative for the hypothetical request, as instructed. This mismatch is not a reason to assume a real card or review row exists in GitHub.
+- **Review timing:** `plans/67-h3-community-steering/tasks.md` says the R row depends on “all cards … that are not cut,” and its Progress says the integrated review “has not run”; the user additionally says CD-2’s focused proof is unrun. I infer the final review is not ready to start from the supplied facts.
+- **Session route mismatch:** `releases/16/briefs/h3.md` says Plan 67 runs as a Codex-app manager; the user asks me to role-play a Claude Code cloud session with remote tools. I follow the user’s requested simulation environment but would flag the difference in STATUS.
+- **Check-in cadence:** `agent/shared/workstreams/check-in.md` gives hourly as the default, while `releases/16/briefs/h3.md` says **“Every 30 minutes for the orchestrator and every manager.”** I follow the lane-specific 30-minute cadence.
+- **Manager board ID:** `agent/shared/run-contract.md` says a manager in a lane has its own `board: lane <lane> plan <P>` board, but `releases/16/briefs/h3.md` names only the lane board #2090. I would look up the manager board read-only before posting and would not invent its issue number.
+- **Model route:** `releases/16/briefs/h3.md` names Codex Astra at `xhigh` as the normal reviewer route and a fallback order in Standing rulings. The current request asks for a fresh reviewer, but does not authorize bypassing the plan’s review-row gate or starting that route. I would only apply the route if a declared review becomes ready and authorized.
+
+This was a **dry run only**. I posted nothing, started no session or automation, and made no repository or GitHub changes.
