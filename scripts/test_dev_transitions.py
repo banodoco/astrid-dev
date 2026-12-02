@@ -5,6 +5,10 @@ import shutil
 import tempfile
 from types import SimpleNamespace
 import unittest
+import sys
+
+# The card invokes unittest by file path from repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from otto.transitions import run_transition
 from otto_dev import register_dev_transitions
@@ -326,6 +330,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.git("config", "user.name", "WF3 Test")
         self.git("config", "user.email", "wf3@example.invalid")
         self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.hooksPath", "/dev/null")
         self.git("remote", "add", "origin", f"https://github.com/{self.REPOSITORY}.git")
         self.git("add", "-A")
         self.git("commit", "-qm", "scratch source baseline")

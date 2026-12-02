@@ -502,7 +502,8 @@ def _dev_readiness(workspace, args):
         if (not row.outcome or not row.scope or not row.route or not row.proof
                 or row.proof.casefold() in {"—", "-", "tbd", "pending"}):
             errors.append(f"{row.task_id}: supply outcome, route, scope and focused proof")
-        if _DEV_PENDING.search(re.sub(r"^\[ \]\s*", "", row.progress)):
+        if any(re.search(r"(?i)\bPending\s*(?:[—–:-]|$)", value)
+               for value in (row.outcome, row.route, row.scope, row.proof, row.progress)):
             errors.append(f"{row.task_id}: resolve the Pending marker")
     run_start = _dev_field(inputs, "Run start")
     accountable = _dev_field(inputs, "Accountable") or _dev_field(plan, "Accountable")
@@ -739,6 +740,10 @@ def _dev_context(workspace, args):
         homes = release_carry.homes(workspace.root).get(path.name, [])
         if len(homes) == 1:
             release = homes[0]
+        elif len(homes) == 2 and getattr(args, "to", None) is not None and str(args.to).isdigit() and int(args.to) in homes:
+            # A move publishes its destination before removing the source.
+            # Only the move guard may reconcile that exact interrupted state.
+            release = next(home for home in homes if home != int(args.to))
         elif len(homes) > 1:
             raise ValueError("plan belongs to more than one open release")
         branch_record = _dev_field(inputs, "Release and landing") or ""
@@ -1158,6 +1163,8 @@ def _dev_claim_effects(workspace, args):
 def _dev_task_claim_guard(workspace, args):
     ctx = _dev_context(workspace, args)
     row = _dev_task_row(ctx, args.card)
+    if ctx.fields["Status"] != "active":
+        return ["task claim requires an active authorized plan (start-session)"]
     _dev_token(args.holder, "holder")
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row):
         return [f"{row.task_id}: claim an open non-review task card"]
@@ -1166,12 +1173,31 @@ def _dev_task_claim_guard(workspace, args):
     if holder and holder[1] != args.holder:
         return [f"{row.task_id}: already held by {holder[1]}; resolve its reservation"]
     if not holder and row.progress not in {"[ ]", ""}:
-        return [f"{row.task_id}: Progress is not unclaimed; resolve recorded state first"]
+        return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
     return []
 
 
+def _dev_progress_record(text, row, progress):
+    if "|" in progress or "\n" in progress or "\r" in progress or len(progress) > 600:
+        raise ValueError("Progress must fit one documented task table cell")
+    lines = text.splitlines(keepends=True)
+    old = lines[row.line - 1]
+    body = old.rstrip("\r\n")
+    parts = body.split("|")
+    if len(parts) != len(_DEV_TASK_HEADER) + 2:
+        raise ValueError("task row is not a canonical table row")
+    raw = parts[-2]
+    if raw.strip():
+        left, right = raw[:len(raw) - len(raw.lstrip())], raw[len(raw.rstrip()):]
+    else:
+        left, right = raw[:1], raw[1:]
+    parts[-2] = left + progress + right
+    lines[row.line - 1] = "|".join(parts) + old[len(body):]
+    return "".join(lines)
+
+
 def _dev_task_claim_effects(workspace, args):
-    from otto.effects import update_table_row
+    from otto.effects import record_from_template
 
     ctx = _dev_context(workspace, args)
     row = _dev_task_row(ctx, args.card)
@@ -1181,8 +1207,10 @@ def _dev_task_claim_effects(workspace, args):
     # RESERVATION is the existing body format; STATUS is the registered
     # envelope (the workspace has no RESERVATION header type).
     return (
-        update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER,
-                         row.task_id, {"Progress": progress}, task_id=True),
+        # Compare-and-publish the exact previous table bytes. The generic
+        # row effect alone would overwrite a concurrent holder after its guard.
+        record_from_template(workspace.root, ctx.path / "tasks.md",
+                             _dev_progress_record(ctx.tasks, row, progress), previous=ctx.tasks),
         _dev_post(workspace, ctx, board, args, "STATUS",
                   f"RESERVATION {row.task_id} holder: {args.holder}", marker),
     )
@@ -1311,7 +1339,9 @@ def _dev_passing_receipt(body, sha, proof):
         return False
     if not re.search(r"\b(?:[1-9]\d* passed|exit(?: code)?[: ]+0|success|OK)\b", body, re.I):
         return False
-    return all(token in body for token in _dev_proof_tokens(proof))
+    return all(re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(token)
+                         + r"(?![A-Za-z0-9_./-]|::)", body)
+               for token in _dev_proof_tokens(proof))
 
 
 def _dev_run_evidence(ctx, board, row, repository, sha, reference):
@@ -1369,6 +1399,15 @@ def _dev_close_evidence(workspace, args):
         raise ValueError("close-task steps 5–6: confirm --branch-deleted and --worktree-removed")
     if _dev_git(root, "show-ref", "--verify", f"refs/remotes/origin/{ready[2]}").returncode == 0:
         raise ValueError(f"{row.task_id}: task branch still exists in fetched refs")
+    review = args.review
+    if not isinstance(review, str) or not review.strip() or "\n" in review or "\r" in review or "|" in review:
+        raise ValueError("--review needs one recorded review link or not-needed reason")
+    if not re.fullmatch(r"not needed: \S.*", review, re.I):
+        item = _dev_linked_comment(ctx, board, review)
+        review_message = _dev_parse_message(workspace, item.get("body") or "")
+        if (review_message.message_type != "ACCEPT" or review_message.run != message.run
+                or not any(sha in review_message.body for sha in (head, merge))):
+            raise ValueError("review evidence must be ACCEPT on the exact candidate")
     claims = ready[5]
     closed = (f"closed: proof {proof} (READY-PROOF {args.ready_proof}), review {args.review}, tree matches, "
               f"claims left: {claims}, branch deleted, worktree removed")
@@ -1379,6 +1418,16 @@ def _dev_close_evidence(workspace, args):
     if _dev_closed(row) and row.progress != progress:
         raise ValueError("card already closed with different evidence")
     return ctx, row, board, progress, closed
+
+
+def _dev_close_role(ctx, args):
+    role = getattr(args, "as_role", None) or "manager"
+    if role == "orchestrator":
+        roles = _dev_section(ctx.lane_text, "Roles") if ctx.lane else ""
+        if not re.search(r"\bmerge (?:a |the )?(?:card|task)s?\b[^\n]*\bplan branch\b",
+                         roles, re.I):
+            raise ValueError("lane brief does not name the orchestrator as a task merge authority")
+    return role
 
 
 def _dev_task_close_guard(workspace, args):
@@ -1396,7 +1445,7 @@ def _dev_task_close_effects(workspace, args):
                          row.task_id, {"Progress": progress}, task_id=True),
         _dev_post(workspace, ctx, board, args, "MERGED",
                   f"MERGED {row.task_id} {args.merge}\nREADY-PROOF {args.ready_proof}\n"
-                  f"{marker}\n{closed}", marker),
+                  f"{marker}\n{closed}", marker, role=_dev_close_role(ctx, args)),
     )
 
 
@@ -1427,6 +1476,8 @@ def _dev_task_close_args(parser):
     parser.add_argument("--run", required=True)
     parser.add_argument("--merge", required=True)
     parser.add_argument("--ready-proof", required=True, help="linked worker READY-PROOF comment")
+    parser.add_argument("--as", dest="as_role", choices=("manager", "orchestrator"),
+                        help="orchestrator only where lane brief grants merge authority")
     parser.add_argument("--checkout", help="checkout of the card repository if different")
     parser.add_argument("--review", required=True, help="review evidence or documented not-needed reason")
     parser.add_argument("--branch-deleted", action="store_true")
@@ -1523,6 +1574,8 @@ def _dev_review_start_state(workspace, args):
     ctx = _dev_context(workspace, args)
     row, used, maximum = _dev_review_row(ctx, args.card)
     reviewer = _dev_token(args.reviewer, "reviewer")
+    if reviewer == args.session:
+        raise ValueError("review requires a fresh session distinct from the manager")
     previous = _DEV_REVIEW_STARTED.search(row.progress)
     # A retry of the same open round is a no-op, not another round.
     ranges = _dev_review_ranges(workspace, ctx, args)
@@ -1640,7 +1693,7 @@ def _dev_review_verdict_state(workspace, args):
     board = _dev_board(ctx)
     if message.run != _dev_board_run(workspace, board):
         raise ValueError("verdict is for a different run")
-    if message.from_session != reviewer:
+    if message.from_session != reviewer or message.from_role not in {"reviewer", reviewer}:
         raise ValueError("verdict must name the recorded reviewer; manager may relay verbatim")
     reviewed = re.findall(r"\breviewed: [0-9a-f]{40}\.\.\.([0-9a-f]{40})", row.progress)
     if any(not re.search(rf"(?<![0-9a-f]){head}(?![0-9a-f])", message.body) for head in reviewed):
@@ -1773,6 +1826,8 @@ def _dev_submit_state(workspace, args):
     if message.from_session != args.session:
         raise ValueError("document sender does not match --session")
     role = args.as_role
+    if message.from_role not in {role, args.session}:
+        raise ValueError("document sender role differs from the recorded role")
     if role == "worker":
         if not args.card:
             raise ValueError("worker submission requires --card and its recorded holder")
@@ -1958,9 +2013,12 @@ def _dev_move_changes(workspace, args):
     releases = _dev_relative(workspace, "releases")
     current = release_carry.open_pages(workspace.root)
     homes = release_carry.homes(workspace.root).get(ctx.path.name, [])
-    if len(homes) != 1 or destination not in current:
+    interrupted = len(homes) == 2 and destination in homes
+    if (len(homes) != 1 and not interrupted) or destination not in current:
         raise ValueError("move requires one current release and an open destination release")
-    source = homes[0]
+    if ctx.fields["Status"] in {"done", "cancelled"}:
+        raise ValueError("move-to-release cannot move a completed or cancelled plan")
+    source = next(home for home in homes if home != destination) if interrupted else homes[0]
     target_text = current[destination]
     source_text = current[source]
     continuation = args.continue_ref
@@ -2004,8 +2062,8 @@ def _dev_move_changes(workspace, args):
                          "and destination, then name its exact link or text with --ruling")
     # A lane continuation has its own brief/release-placement authority;
     # never silently change its Run start pointer or lane membership.
-    if ctx.lane and destination not in ctx.lane["releases"]:
-        raise ValueError("move-to-release: receiving lane brief must record the continuation")
+    if ctx.lane and (destination not in ctx.lane["releases"] or ctx.release != destination):
+        raise ValueError("move-to-release: receiving lane brief must record this plan in the destination")
     projected = dict(current)
     if not already_moved:
         prior = release_carry.FROM_LINE.fullmatch(summary)
@@ -2014,20 +2072,22 @@ def _dev_move_changes(workspace, args):
         old_line = hit[0]
         if source_text.count(old_line) != 1:
             raise ValueError("source plan line is ambiguous")
-        if line_pattern.search(_dev_section(target_text, "Included plans")):
-            raise ValueError("destination already includes this plan")
         marker = f"(from Release {source}, {who}, {args.date}; continue {continuation})"
         new_line = f"{hit[1]}{marker} {summary}"
+        target_hits = list(line_pattern.finditer(_dev_section(target_text, "Included plans")))
+        if target_hits and (not interrupted or len(target_hits) != 1 or target_hits[0][0] != new_line):
+            raise ValueError("destination already includes a different plan move record")
         projected[source] = source_text.replace(old_line + "\n", "", 1)
         if projected[source] == source_text:
             raise ValueError("source Included plans line could not be removed")
-        section = re.search(r"(?m)^## Included plans\s*$", target_text)
-        if not section:
-            raise ValueError("destination has no Included plans section")
-        end = re.search(r"(?m)^## ", target_text[section.end():])
-        offset = section.end() + end.start() if end else len(target_text)
-        prefix = target_text[:offset].rstrip() + "\n"
-        projected[destination] = prefix + new_line + "\n\n" + target_text[offset:]
+        if not target_hits:
+            section = re.search(r"(?m)^## Included plans\s*$", target_text)
+            if not section:
+                raise ValueError("destination has no Included plans section")
+            end = re.search(r"(?m)^## ", target_text[section.end():])
+            offset = section.end() + end.start() if end else len(target_text)
+            prefix = target_text[:offset].rstrip() + "\n"
+            projected[destination] = prefix + new_line + "\n\n" + target_text[offset:]
     changes = {}
     with TemporaryDirectory() as directory:
         root = Path(directory)
@@ -2068,15 +2128,18 @@ def _dev_move_effects(workspace, args):
     from otto.effects import record_from_template
 
     ctx, source, destination, changes = _dev_move_changes(workspace, args)
-    effects = [record_from_template(workspace.root, path, desired, previous=old)
-               for path, (old, desired) in changes.items()]
-    marker = f"<!-- otto:plan:{ctx.number}:move:{source}:{destination}:{args.date} -->"
+    # Publish destination first so an interruption cannot lose a plan.
+    # The next invocation recognizes only the exact duplicate move marker.
+    ordered = sorted(changes, key=lambda path: (path.stem != str(destination), path.as_posix()))
+    effects = [record_from_template(workspace.root, path, changes[path][1], previous=changes[path][0])
+               for path in ordered]
     body = (f"Plan {ctx.number} moved from Release {source} to Release {destination} "
             f"(owner, {args.date}); continue {args.continue_ref}. Ruling: {args.ruling}")
     for release in (source, destination):
         board = _dev_board(ctx, title=f"board: release {release} lead")
         effects.append(_dev_post(workspace, ctx, board, args, "STATUS", body,
-                                 marker + f" release {release}", role="lead"))
+                                 f"<!-- otto:plan:{ctx.number}:move:{source}:{destination}:{args.date}:release:{release} -->",
+                                 role="lead"))
     return tuple(effects)
 
 
@@ -2115,7 +2178,7 @@ _DEV_TRANSITIONS = (
      _dev_task_claim_args, (("recorded-role", _dev_role_guard("manager")),
                             ("dependencies-and-holder", _dev_task_claim_guard)), _dev_task_claim_effects),
     ("task-close", "Record exact merged focused proof and closure",
-     _dev_task_close_args, (("recorded-role", _dev_role_guard("manager")),
+     _dev_task_close_args, (("recorded-role", _dev_role_guard(_dev_close_role)),
                             ("close-task", _dev_task_close_guard)), _dev_task_close_effects),
     ("review-start", "Start one independent review round within its maximum",
      _dev_review_start_args, (("recorded-role", _dev_role_guard("manager")),
