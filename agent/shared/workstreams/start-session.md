@@ -1,6 +1,5 @@
 ---
 description: Start one orchestrator, manager or worker session from its brief: check the brief and the owner's authority, set the session up, and hand over a three-part launch line without sending it.
-skill: true
 ---
 
 # Start a session

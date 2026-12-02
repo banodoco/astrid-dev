@@ -1,6 +1,5 @@
 ---
 description: Get your own change into astrid-dev main and leave no pull request behind. Planning PRs merge automatically once checks pass; everything else is merged, closed or handed to the owner before the session ends.
-skill: true
 ---
 
 # Land a change in astrid-dev

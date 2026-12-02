@@ -1,6 +1,5 @@
 ---
 description: Validate every default generation slot and h3_av on real RunPod, local-managed and attached GPUs within an approved budget, releasing pods and recording dated evidence.
-skill: true
 ---
 
 # Full GPU validation

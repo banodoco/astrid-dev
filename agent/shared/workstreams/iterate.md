@@ -1,6 +1,5 @@
 ---
 description: Implement, debug, or repair one scoped Astrid change and return an exact feature candidate with focused proof and remaining claims.
-skill: true
 ---
 
 # Iterate on one Astrid change

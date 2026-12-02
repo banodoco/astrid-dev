@@ -184,8 +184,8 @@ class AgentDocumentTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         documents = discover_documents(root)
         by_path = {doc.relative.as_posix(): doc for doc in documents}
-        # Preserve every migrated original source and its required skill identity,
-        # while allowing MS-10 to add well-formed Markdown and opted-in skills.
+        # Preserve published entry points and explicitly test the owner-approved
+        # distinction between linked-only workstreams and published skills.
         required_skills = {
             "start.md": "astrid-dev-start",
             "roles/leader.md": "astrid-dev-leader",
@@ -194,13 +194,14 @@ class AgentDocumentTests(unittest.TestCase):
             "roles/worker.md": "astrid-dev-worker",
             "shared/workstreams/bugfix.md": "astrid-dev-bugfix",
             "shared/workstreams/gap.md": "astrid-dev-gap",
-            "shared/workstreams/gpu-validate.md": "astrid-dev-gpu-validate",
             "shared/workstreams/green.md": "astrid-dev-green",
             "shared/workstreams/improve.md": "astrid-dev-improve",
-            "shared/workstreams/iterate.md": "astrid-dev-iterate",
             "shared/workstreams/merge.md": "astrid-dev-merge",
             "shared/workstreams/plan.md": "astrid-dev-plan",
             "shared/workstreams/release.md": "astrid-dev-release",
+            "shared/workstreams/scope-release.md": "astrid-dev-scope-release",
+            "shared/workstreams/sense-check.md": "astrid-dev-sense-check",
+            "shared/workstreams/triage.md": "astrid-dev-triage",
         }
         required_references = {
             "README.md",
@@ -230,6 +231,17 @@ class AgentDocumentTests(unittest.TestCase):
         for path, skill_name in required_skills.items():
             with self.subTest(path=path):
                 self.assertEqual(by_path[path].skill_name, skill_name)
+        for name in ("iterate", "gpu-validate", "start-session", "land", "claim-project", "report-issue"):
+            with self.subTest(linked_only=name):
+                document = by_path[f"shared/workstreams/{name}.md"]
+                self.assertEqual(document.kind, "workstream")
+                self.assertIsNone(document.skill_name)
+        for path in ("shared/workstreams/gap/boundary-rubric.md",
+                     "shared/workstreams/improve/extension-recipes.md",
+                     "shared/workstreams/improve/contribution-automation.md"):
+            with self.subTest(reference=path):
+                self.assertEqual(by_path[path].kind, "reference")
+                self.assertIsNone(by_path[path].skill_name)
         self.assertEqual(validate_documents(root), [])
 
     def test_valid_workstream_extension_adds_a_skill_without_removing_any(self):
