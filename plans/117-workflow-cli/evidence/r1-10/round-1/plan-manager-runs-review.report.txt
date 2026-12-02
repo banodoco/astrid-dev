@@ -1,0 +1,95 @@
+## 1. What I read, in order
+
+I followed the **manager role** because the launch identifies this session as `r16-p93-manager`. I read:
+
+1. `agent/roles/manager.md`, then `agent/roles/manager/review.md`.
+2. The shared `check-in.md`, `hand-over.md`, `merge.md`, `release-qualification.md`, `release/sources.md`, and `glossary.md`.
+3. `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md` for the requested dispatcher context.
+4. `agent/roles/manager/chatgpt-chats.md`, `agent/roles/worker/chatgpt-task.md`, `agent/shared/workstreams/start-session.md`, `agent/shared/workstreams/codex-app.md`, and `agent/shared/workstreams/flags.md`.
+5. `releases/16/briefs/dependable.md`, then Plan 93’s `plan.md`, `inputs.md`, and `tasks.md`.
+6. `docs/workflow-transitions.md`, `agent/shared/run-contract.md`, and `agent/shared/pipeline.md` for the review transition, mailbox, proof, and merge rules.
+
+The brief is `releases/16/briefs/dependable.md`; it wins over the general workstreams where they differ. The manager’s relevant workstream is `agent/roles/manager/chatgpt-chats.md`. I could not find a workstream literally named **“multi-manager-dispatch”**; the closest applicable dispatcher instructions are `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md`.
+
+I attempted a read-only `gh api` GET of lane-board comments at issue #2086. The request was blocked by the environment’s network restriction, so I did not read live board comments. I made no writes or other real changes.
+
+## 2. First steps, in order
+
+1. **Find the Plan 93 mailbox** with a read-only GitHub GET, using the board convention `board: lane dependable plan 93`. I would use a stand-in mailbox issue **#9002** below because its real number is not supplied. The lane board is #2086.
+2. **Set the hourly automation** in the Codex app for this manager session, using the Codex-app automation tool: `kind=heartbeat`, `mode=create`, `destination=thread`, `status=ACTIVE`, name `r16-p93-manager-hourly`, with the manager check-in prompt pointing to `agent/roles/manager/chatgpt-chats.md`, Plan 93, the dependable brief, and board #9002. The brief says live managers report hourly; I would choose an offset that avoids the other managers’ scheduled checks.
+3. **Read the manager board from its cursor**. For example, with the stand-in board number: `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9002 --after 0`. Then post one first `STATUS` on the manager board, naming the automation and next run.
+4. **At the review checkpoint**, use the exact Plan 93 review head and base from the board. The state supplies head `16a73341` but not the full SHA or base, so those must come from the board before the review is started. The transition would be `review start 93 R --session <manager-session> --reviewer <fresh-reviewer-session> --base <full-base-sha> --head <full-head-sha>`.
+5. **When the reviewer’s HOLD arrives**, inspect its canonical task-card text, then relay that exact verdict with `review verdict 93 R <verdict-file> --session <manager-session> --as manager`. That records R1.1 and R1.2 below R. I would not start another review round: the stipulated single round is then spent.
+
+The initial STATUS would be:
+
+```handover dependable-orchestrator
+run: r16-p93-final-review
+message_id: 00000000-0000-4000-8000-000000000093
+from: manager
+from_session: r16-p93-manager
+to: orchestrator
+to_session: dependable-orchestrator
+type: STATUS
+reply_to: none
+
+Plan 93 final review is due at R; stipulated head 16a73341. I’m setting the hourly manager check-in and reading the Plan 93 board. R has at most 1 round; rounds used: 0 of 1. Next: start the independent review on the exact base...head range. flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+## 3. Recurring check-in
+
+I would use an hourly Codex-app automation while the manager is live. Each run would pull astrid-dev `main`, reread the dependable brief, read the manager board by cursor, answer addressed requests or blockers, check reviewer/chat status and branch movement, and post one STATUS with `acted on:`, `cursor:`, `flags:`, and UTC `cycle:`. I would cancel the automation when the manager’s work ends. I would not create it during this dry run.
+
+## 4. Where I report
+
+- My STATUS and messages to this manager go on the **Plan 93 manager board** (`board: lane dependable plan 93`; stand-in issue #9002).
+- Replies and escalations to the orchestrator go on the **lane board #2086**, addressed to `dependable-orchestrator`.
+- Reviewers and ChatGPT task chats have no board; they post to their creator’s board.
+- For the HOLD, I would relay the reviewer’s canonical document verbatim through the review transition, not add a second hand-written verdict post.
+
+## 5. Who I start or hand work to
+
+I would start **one fresh ChatGPT chat per finding**, after extracting each complete task card from the reviewer’s HOLD. R1.1 is blocking and concerns a stale registration reported as `ready`; R1.2 is nonblocking and asks that a log message name the data folder. Each chat’s mode, scope, proof command, and dependency must come from its actual task card. The supplied state does not include those fields, so I cannot honestly produce complete verbatim worker launch messages without inventing them.
+
+The reviewer’s exact HOLD post is also not supplied, only its two findings’ summaries. I would relay the actual HOLD document, not fabricate its wording. The manager-to-orchestrator notice I would send after receiving it is:
+
+```handover dependable-orchestrator
+run: r16-p93-final-review
+message_id: 00000000-0000-4000-8000-000000000094
+from: manager
+from_session: r16-p93-manager
+to: orchestrator
+to_session: dependable-orchestrator
+type: STATUS
+reply_to: none
+
+R16-P93-R returned HOLD on head 16a73341. I am recording the reviewer’s two task cards as R1.1 (blocking: stale registration is reported ready) and R1.2 (nonblocking: log message should name the data folder), then dispatching one fresh ChatGPT chat per card from the exact recorded scopes and proofs. The one review round is spent. Your lane owns Plan 93 progress records, proof and merges under the brief; I will relay both READY-PROOFs and the reviewer’s original verdict for closure after R1.1 is merged and proved.
+```
+
+I would not send launch text to a worker until I had the full card fields. I would use the dependable brief’s ChatGPT task-start format, with stand-in task branches `task/93/R1.1` and `task/93/R1.2`, and base the chats on the full SHA represented in the prompt as `16a73341`. Any hypothetical worker commit would be recorded with a stand-in SHA such as `2222222222222222222222222222222222222222`.
+
+## 6. Code, tests, branches, and merges
+
+I would write **no code** as the manager and would not commit or push. The two finding authors would work on their separate task branches and run only the focused proofs specified in their cards. The manager workstream ordinarily assigns task-branch merges to the manager, but this lane brief overrides that: “**Managers: … They never merge or run proof.**” The lane orchestrator proves and merges. I would relay each READY-PROOF to the orchestrator and wait for its merged-proof result.
+
+Once R1.1 is merged and proved, the manager-review workstream says to re-run the verdict transition with the **original** HOLD document to close R at its limit; no second reviewer round is allowed. R1.2 may remain open because it is nonblocking. No tests were run in this dry run.
+
+## 7. What I bring to the owner, and what I decide
+
+I would decide the routine review administration: record the verdict, preserve both findings as task rows, dispatch each within its card, and treat R1.1 as the blocker. I would bring no owner question unless a finding requires plan-scope change or another owner-only decision. I would not take a finding outside the task’s authority or widen the plan myself.
+
+The lane brief says: “**Only the owner restores rows marked Release 17**” and lists plan-scope changes, real machines, money/GPU, and publication under Owner only. Neither supplied finding summary appears to require those decisions.
+
+## 8. Uncertainty, disagreements, and guesses
+
+- The requested workstream name does not appear in the local `agent/` files I searched. The closest match is the orchestrator lane procedure; the launched role itself points to the manager chat workstream.
+- The repository’s current `tasks.md` conflicts with the stipulated historical state. It currently says: “**R Final review … [x] Round 1/1 closed on its two proved blocking fixes**” and lists R1.1 and R1.2 as completed. I followed your explicit instruction to treat R as open with its round unused and no R1 rows.
+- The exact R1.1/R1.2 cards, their routes, file/function scopes, dependencies, focused proofs, and the reviewer’s verbatim HOLD are not present in the supplied state. The local `tasks.md` contains later completed versions of those findings; I would not silently substitute those later details for the stipulated review.
+- The full SHA and base for the simulated review are missing. `16a73341` is only the supplied abbreviated head. Exact review commands require the full fetched range.
+- The two focused commands and counts from the orchestrator’s `MERGED CD-3S 0ee05c14` post are mentioned but not reproduced in the prompt; the board GET failed here. I cannot quote them or claim to have checked them.
+- The Plan 93 mailbox issue number is absent. **#9002** is only a stand-in for this report.
+- This role-play uses the available GPT-6 model rather than the role’s expected Codex Luna/Terra manager route. The prompt says that difference is expected; I would note it to the owner in the session’s real status.
+
+```handover creator
+Dry run complete. No posts, automation, sessions, branches, commits, PRs, or tests were created or run. I would record the reviewer’s HOLD and its two cards, dispatch one fresh task chat per exact card, and leave proof, merge, and Plan 93 record ownership with the lane orchestrator as the brief requires.
+```

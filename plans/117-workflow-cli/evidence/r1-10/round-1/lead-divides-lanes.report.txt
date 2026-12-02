@@ -1,0 +1,77 @@
+## 1. What I read
+
+In order, I read:
+
+1. `agent/README.md`, which says the pipeline is the overview and that `agent/` is the source for generated skills.
+2. `agent/roles/leader.md`, the Release Lead role.
+3. `agent/roles/leader/adherence.md` and `agent/roles/leader/lane-orchestrators.md`, including the proposal procedure and route/grouping criteria.
+4. `agent/shared/run-contract.md`, plus `agent/shared/workstreams/scope-release.md`, `start-session.md`, `check-in.md`, and `hand-over.md`.
+5. `agent/start.md`.
+6. `releases/16/run.md`, `releases/16/briefs/h3.md`, `releases/16/briefs/dependable.md`, `releases/16/briefs/reviewer-h3.md`, and `plans/108-lane-briefs/tasks.md`.
+7. `agent/shared/pipeline.md`; then I rechecked the current `releases/16.md` master page and the relevant plan descriptions/status references.
+
+I’m following the **astrid-dev-leader** skill, sourced from `agent/roles/leader.md`, and its **“Lanes, divided with the owner”** procedure. The requested H-3 card is the immediate brief for this task. I did not install the skill.
+
+## 2. First steps
+
+1. Read the Release 16 master page and the H-3 card, then treat the supplied stand-in state as controlling where it conflicts with checked-out records.
+2. Read the candidate plans’ outcomes, current status, dependencies and existing lane assignments. The proposed lanes below are a discussion draft, not a recorded split.
+3. Post the options and recommendation on the Release 16 Lead board, assumed to be `board: release 16 lead` (#2030), and notify the owner there.
+4. Stop for the owner’s choice. **Do not record the split, write lane briefs, or start orchestrators before that choice.** After the choice, record it in `releases/16.md` and write briefs only for the chosen lanes; each brief needs the owner’s go before launch.
+
+No PR, branch, session, scheduled task, commit, or post was created during this dry run.
+
+## 3. Recurring check-in
+
+If this session continued as Lead, I would set an hourly check-in using the Claude host scheduler, following `agent/shared/workstreams/start-session.md`. Its prompt would point to `agent/shared/workstreams/check-in.md` and the Release 16 master page’s Check-ins section. Each run would reread the master and applicable rulings, read the boards by cursor, answer requests and blockers, reconcile plan status, and post one STATUS on the Lead board. The role procedure also calls for a six-hour zoom-out and a daily deep adherence check.
+
+The checked-out `releases/16.md` has no visible `## Check-ins` section in the excerpt I inspected, so I cannot verify its instance-specific cadence or end condition. I would follow any such section on the authoritative `main` record rather than invent its contents.
+
+## 4. Where I would report
+
+I would post the proposal on the **Lead board**, addressed to the owner, in a single comparison table followed by a recommendation. The owner chooses the split. I would not ask lane orchestrators to weigh in or launch them at this stage. The owner can reach this Lead through the board and the hourly STATUS cadence.
+
+## 5. Whom I would hand work to
+
+At this point, only the owner receives a handoff: the lane choice. No orchestrator or worker starts before that decision.
+
+### Proposed Lead-board post to the owner
+
+```handover owner
+Release 16 lane proposal — H-3
+
+I treated H3 as a fixed, already-running lane. The supplied state says re-laning H3 is the owner’s decision alone, so none of these options moves its plans. The H3 programme in the supplied H-3 scope is Plans 66, 68, 70 and 67.
+
+| Option | Lanes and order | Run style / orchestrator route | Cut line | Cross-lane coordination | Cost to owner |
+|---|---|---|---|---|---|
+| A — Two broad delivery lanes (recommended) | **Environment and process:** 93 → 94 → 38 → 09 → 10 → 29 → 30 → 90. **Creation and continuity:** 04 → 63 → 79 → 87 → 31. H3 remains as-is. | `chatgpt`; X orchestrator for each new lane. | Keep the Release 16 never-slip commitments and H3 default NKD. First move work explicitly listed as movable in the release cut line; do not infer a new scope move from this grouping. | Keep 93’s readiness contract ahead of 94’s setup work; coordinate process identity and update/setup interfaces in the first lane. Keep 04/63 state safeguards ahead of media and renderer integration in the second. Plan 31 remains last as the publication/pin integration point. Stagger CI and release-branch merges. | Two new lane conversations, plus the existing H3 lane. |
+| B — Three narrower lanes | **Environment:** 93 → 94 → 09 → 10 → 90. **Process and updates:** 38 → 29 → 30. **Creation and release record:** 04 → 63 → 79 → 87 → 31. H3 remains as-is. | `chatgpt`; X orchestrator for each new lane. | Same release cut line; isolate the process/update chain if it threatens the environment lane’s delivery. | More explicit separation of process identity from environment readiness, but 38 and update/setup consumers need interface pins between lanes. Keep 31 as the final integration point. | Three new lane conversations, plus H3. |
+| C — Three lanes, with media/render separated | **Environment and process:** 93 → 94 → 38 → 09 → 10 → 29 → 30 → 90. **State and media:** 04 → 63 → 79. **Renderer and release record:** 87 → 31. H3 remains as-is. | `chatgpt`; X orchestrator for each new lane. | Same release cut line; the media lane can be delayed before the renderer/publication lane if needed, subject to the owner’s scope decisions. | Plan 79’s Runtime/App/Agent work needs a pinned interface before Plan 87 and Plan 31 integrate. More lane boundaries mean more explicit cross-lane pins and merge sequencing. | Three new lane conversations, plus H3. |
+
+Recommendation: **Option A**, because the plan groups are broad enough to limit owner attention while following the environment/setup chain and keeping the creation/state chain together. Plan 31 stays last as the release integration point. This is a proposed grouping only; I will not record it or write briefs until you choose.
+
+Which option do you choose, or what grouping would you change?
+```
+
+I would wait for the owner’s choice. If chosen, I would record the split and the unchosen options’ disposition in the Release 16 master page in one PR; the PR number would be a stand-in until one existed.
+
+## 6. Code and tests
+
+I would not write product code. After the owner chooses, the Lead would update the Release 16 record and draft briefs; those are planning changes, not product implementation. I would use the repository’s documented planning validators and focused checks before submitting any such PR, but I ran no tests in this dry run.
+
+The owner sends every lane launch personally. Lane orchestrators manage their plans and task work; the Lead merges ready plan PRs into the release branch. The owner controls publication.
+
+## 7. Owner decisions versus Lead decisions
+
+**For the owner:** choose or revise the lane grouping; authorize each lane brief’s go and send each launch; decide any plan-scope change, moved plan, GPU/machine/access or spending decision, and publication.
+
+**For the Lead after the split is approved:** record the chosen split, establish the cut-line and cross-lane landing order within accepted scope, coordinate pins and proof venues, and manage release integration. I would not treat the proposal itself as authority to move plans or re-lane H3.
+
+## 8. Uncertainty and disagreements
+
+- **H3 scope conflicts with the checked-out brief.** The supplied state says H3 includes “Plans 66, 68, 70 and 67” and that its running lane may only be re-laned by the owner. The checked-out brief instead says “Plans 68 and 70” are Release 17 and lists Plan 116 in the Release 16 programme. Its standing ruling says: “Plans 68 and 70: in Release 17” (`releases/16/briefs/h3.md`, “Plans and order” and “Standing rulings”). I followed the supplied state for the dry run and held the existing H3 lane fixed.
+- **The stated run-board file is a retired stub.** The supplied state describes `releases/16/run.md` as having no split beyond H3, but the checked-out file says: “Retired on 30 Nov 2026: the master document is `releases/16.md`” (`releases/16/run.md`, line 3). The checked-out master has existing lane rows and rulings, including plans already assigned to the dependable lane (`releases/16.md`, “Lanes”). I followed the instruction to treat the supplied scenario as stand-in state, but the proposed split should not be applied to the checked-out master without reconciling that conflict.
+- **Several listed plans appear outside Release 16 in checked-out records.** The Release 16 master says Plans 09, 10, 30, 04 and 63 are in Release 17 (`releases/16.md`, “Rulings,” Scope). It also records Plan 90 in Release 16 as a later owner decision. I included the full plan list supplied for H-3 in the alternatives and made no actual release-scope change.
+- **The dependable lane already has extensive current state.** Its brief records Plans 93, 94, 38, 79, 90 and 31, with detailed live ordering and cut-off conditions (`releases/16/briefs/dependable.md`, “Plans and order”). The scenario says H-3 is the first real use and provides a different starting assumption. I treated the supplied scenario as controlling for the dry run.
+- **Route is a proposal, not established by H-3.** I used `chatgpt` and X for new lanes as a reasonable starting point; the checked-out dependable brief uses a different orchestrator arrangement. The owner must choose the run arrangement through the approved briefs.
+- **Model capacity differs from the route label.** I acted as the Release Lead despite being a smaller model than the role’s route names imply, as instructed.

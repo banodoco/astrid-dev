@@ -1,0 +1,267 @@
+```handover creator
+DRY RUN. I read the repository and attempted one read-only GitHub GET. The sandbox blocked the connection. I used the supplied scratch state for the walkthrough. I made no changes and sent no messages. I’m simulating the Claude Code cloud role with the model available in this session. That does not change the recorded role, route, or authority.
+```
+
+## 1. What I read and which brief governs
+
+I opened the local files in this order, grouping files read in the same pass.
+
+1. `agent/start.md`, `agent/README.md`, `agent/roles/orchestrator.md`, `agent/roles/orchestrator/lane-orchestrator.md`, and `agent/shared/workstreams/land.md` for routing, accountability, and the completion checkpoint.
+2. `docs/workflow-transitions.md`, `.github/PULL_REQUEST_TEMPLATE/project-completion.md`, and relevant sections of `agent/shared/run-contract.md`, `agent/roles/manager/whole-project.md`, and `agent/shared/pipeline.md` for the command, evidence, completion PR, and standalone counterpart.
+3. The completion guards and effects in `scripts/otto_dev.py`, plus the board and scheduler rules in `agent/shared/workstreams/start-session.md` and `agent/roles/orchestrator/codex-cloud-sessions.md`.
+4. `docs/contribution-workflow.md`, the planning auto-merge workflow references, `agent/shared/workstreams/check-in.md`, `agent/roles/manager.md`, `agent/roles/manager/review.md`, `agent/roles/orchestrator/supervise-check-in.md`, `agent/shared/workstreams/codex-in-claude-cloud.md`, and `agent/shared/workstreams/flags.md` for publication of the record, cadence, and refusal handling.
+
+I’m applying **`astrid-dev-orchestrator` → run a lane from its brief → `astrid-dev-land`**, under the shared run contract. The governing brief would be the Release 99 lane brief linked from Plan 990’s `inputs.md` on `main`. The first message supplies its essential facts for this test. I use `releases/99/briefs/scratch.md` and `plans/990-scratch/` as stand-ins for the missing paths. For the standalone case, `scratch-manager-b` follows **`astrid-dev-manager` → whole-project → `astrid-dev-land`**, under Plan 991’s own `inputs.md` Run start.
+
+## 2. First steps and the completion checkpoint
+
+1. **Resolve the governing records on `main`.** Read `plans/990-scratch/inputs.md` → `releases/99/briefs/scratch.md` → the linked `plan.md`, `tasks.md`, Branches records, and qualification receipts. Confirm the accountable session, board, repository pairs, exact review range, and whether an existing completion record or PR already covers the same evidence. The canonical plan board, using the stand-in lane name, is **`board: lane scratch plan 990`**, issue **#9001**. The orchestrator’s own board is **`board: lane scratch`**.
+2. **Read GitHub evidence.** The first command below was the only GitHub request I actually attempted. The remaining commands show the live read sequence. Inspect the board marker, comment links, verdict, recorded reviewer and exact reviewed heads. Inspect each PR’s `merged`, `merge_commit_sha`, `head.sha`, head/base refs, and head/base repositories. For each recorded task merge or reviewed head that differs from `head.sha`, use `gh api --method GET 'repos/<owner>/<repo>/compare/<evidence-sha>...<pr-head-sha>?per_page=1'` to check ancestry against the immutable PR source. Include the existing linked READY-PROOF for each closed implementation card. A tick or a manager’s report alone cannot establish those facts.
+
+   ```sh
+   gh api --method GET repos/banodoco/astrid-dev/issues/9001 --jq .title
+   gh api --method GET --paginate 'repos/banodoco/astrid-dev/issues/9001/comments?per_page=100'
+   gh api --method GET repos/banodoco/astrid-dev/pulls/9012
+   gh api --method GET repos/banodoco/astrid-agent/pulls/9013
+   ```
+
+3. **Run the supported transition in an Astrid-dev progress checkout based on current `main`.** In a live run I would first execute this with `--dry-run`, inspect the exit status and receipt, then repeat the same command without `--dry-run` once the checks agree. I did neither in this exercise. If a live attempt stopped partway, I would inspect the plan diff, the marked STATUS, board state and any existing completion PR, then retry with the same inputs.
+
+   ```sh
+   python3 scripts/astrid_dev.py plan complete 990 \
+     --session scratch-orchestrator --as orchestrator \
+     --pr https://github.com/banodoco/astrid-dev/pull/9012 \
+     --pr https://github.com/banodoco/astrid-agent/pull/9013 \
+     --dry-run
+   ```
+
+   The apply writes `**Status:** done` and the completion evidence in Plan 990’s `plan.md`, refreshes `plans/index.md`, posts one marked closing STATUS on **#9001**, confirms that it exists, and closes **#9001** as completed. The command leaves the record edits in the checkout. The board can therefore close before the record lands on `main`.
+
+4. **Publish one completion record.** Retain the transition receipt with the existing evidence. Run `python3 scripts/astrid_dev.py check` in the progress checkout. Commit the plan and catalog edits as stand-in SHA `2222222222222222222222222222222222222222`, push `records/plan-990-completion`, and open one ready PR to Astrid-dev `main`, stand-in **#9040**. The command would be `gh pr create --repo banodoco/astrid-dev --base main --head records/plan-990-completion --title 'Complete Plan 990' --body-file <reviewed-completion-body>`. Check `documentation` and `vision-consumer-contract` on that head and obtain independent completion-PR review through the existing review queue. If eligible and configured, planning auto-merge lands it once the required gates pass. Otherwise an authorized maintainer owns the merge after independent review. I would verify the merged record on `main` before reporting the plan finished.
+5. **Close the lane only if the brief confirms that every plan in it is done.** In that case, use a separate progress PR, stand-in **#9042**, from `records/release-99-scratch-done`, commit `4444444444444444444444444444444444444444`, to set the lane brief’s State to `done`. Verify it on `main`, tell the delegate to stop, cancel my check-in, and report to the Lead and owner. If the brief lists another unfinished plan, continue the lane.
+
+## 3. Check-in and contact routes
+
+The simulated role is a newly started lane orchestrator, so in a live run I would set **one hourly Claude scheduled task** before the first lane STATUS, using the host’s scheduler and its assigned minute. The recurring prompt would be the following single line. I would verify the task is enabled with a next run and confirm the first firing if the run lasts that long.
+
+```handover Claude scheduler
+Hourly check-in as scratch-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/99/briefs/scratch.md on banodoco/astrid-dev main.
+```
+
+Each firing refreshes `main`, reads the brief and boards after the last recorded cursors, answers addressed flags where they were raised, verifies evidence and the completion PR, checks remaining ready work and delegate liveness, then posts an hourly STATUS on **`board: lane scratch`**. The regular check-in runs `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync` in the progress checkout. The first STATUS would record the actual scheduler handle, next firing, and end condition. I would cancel my schedule once the lane ends or the owner stops it. No separate keep-awake loop is established by the supplied brief. A scheduler refusal would call for a foreground loop and a BLOCKED flag to the Lead with the actual refusal.
+
+Others reach `scratch-orchestrator` with an addressed comment on **`board: lane scratch`**. The Lead reads that board by cursor and receives release-level flags on **`board: release 99 lead`**. The manager receives directed work on its recorded board. Use Claude `send_message` only as a doorbell to a recorded Claude session for something that cannot wait an hour. No such urgency is in the supplied facts.
+
+First lane STATUS, using illustrative envelope values. In a live run the scheduler and inbox supply the handle, firing time, and cursor before posting.
+
+```handover lane board
+run: scratch-990
+message_id: 99000000-0000-4000-8000-000000000001
+from: orchestrator
+from_session: scratch-orchestrator
+to: lead
+to_session: release-99-lead
+type: STATUS
+reply_to: none
+
+progress: Checking Plan 990 completion against canonical board #9001 and merged PRs banodoco/astrid-dev#9012 and banodoco/astrid-agent#9013.
+acted on: Manager’s landing report.
+cursor: 9001=0; lane=0
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+check-in: Claude scheduled task scratch-lane-hourly, every 60 minutes; next firing 13:00 UTC; ends when lane closure is recorded on main or the owner stops the run.
+```
+
+## 4. Successful-path posts and handoffs
+
+I would start no implementation, qualification, or plan-review session. The exact-candidate review and required qualification are already recorded. The completion PR still goes through the independent review gate for the evidence record. I would use the existing review queue and have a maintainer take responsibility for that review.
+
+The transition itself posts this on **#9001**. I would send no second copy. The UUID shown is the transition’s deterministic UUID for the stand-in board run `scratch-990`.
+
+```handover plan board #9001
+run: scratch-990
+message_id: 7350264e-0ed8-5508-9eb4-d2158b4981c8
+from: orchestrator
+from_session: scratch-orchestrator
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+Plan 990 complete. All rows closed; merged PR evidence: https://github.com/banodoco/astrid-agent/pull/9013; https://github.com/banodoco/astrid-dev/pull/9012
+
+<!-- otto:plan:990:complete -->
+```
+
+The following is the simulated body for completion PR **#9040**. In a live run I would fill the template from the actual receipt and plan before opening the PR. The scratch facts omit the receipt URL, exact candidate, acceptance items, route history and gap disposition. The body marks those omissions explicitly.
+
+```handover completion reviewer
+Project: plans/990-scratch/plan.md
+Review request: completion
+
+## Completion assessment — Plan 990
+
+Evidence: Plan board https://github.com/banodoco/astrid-dev/issues/9001 links the exact R ACCEPT and recorded qualification proof. The exercise does not supply the direct receipt URL.
+Completion: Yes — the supplied state records all cards closed, exact review accepted, required qualification satisfied, and both plan PRs merged into their recorded destinations. The exercise does not supply the named acceptance items.
+Implementation PRs: https://github.com/banodoco/astrid-dev/pull/9012 and https://github.com/banodoco/astrid-agent/pull/9013, both merged.
+Integrated candidate: The exact qualified candidate is recorded in the plan's qualification evidence. Its identifiers are omitted from the exercise.
+Routes used: Unknown — the exercise does not supply implementation route receipts.
+Unproven: Claims outside the recorded qualification scope.
+Gap impact: The exercise omits gap links and their dispositions. Resolve this field from the plan and gap sources before filing.
+Strategy: Check the Release 99 brief and any linked gap route before filing.
+
+### Integrated result
+
+- Product PRs: banodoco/astrid-dev#9012 and banodoco/astrid-agent#9013, verified against the recorded source and destination branch pairs in the simulated successful path.
+- Qualified candidate: Use the exact compatible source identities from the recorded qualification receipt.
+- Observed proof: All rows closed; R links ACCEPT for the exact reviewed heads; the merged PR sources contain the required task merges and review heads; required qualification is recorded.
+- Limits: The exercise omits the detailed test receipts, rollback considerations, and gap links.
+
+### Review requested
+
+Independently check the completion assessment against the actual integrated changes, the exact reviewed versions, and the retained qualification evidence. Record any blocking discrepancy on this PR.
+```
+
+The next three blocks apply only if **#9040** merged, all lane plans are done, and lane-state PR **#9042** landed. The manager’s stop message goes on its recorded board. The Lead’s closing note goes on **`board: release 99 lead`**. The owner receives the closing report in the session.
+
+```handover scratch-manager
+run: scratch-990
+message_id: 99000000-0000-4000-8000-000000000002
+from: orchestrator
+from_session: scratch-orchestrator
+to: manager
+to_session: scratch-manager
+type: DONE
+reply_to: none
+
+Plan 990 completion PR banodoco/astrid-dev#9040 and lane-state PR banodoco/astrid-dev#9042 are on main. Landing evidence is banodoco/astrid-dev#9012 and banodoco/astrid-agent#9013. Stop the lane delegate and cancel any check-in you own for this run.
+```
+
+```handover release-99-lead
+run: scratch-990
+message_id: 99000000-0000-4000-8000-000000000003
+from: orchestrator
+from_session: scratch-orchestrator
+to: lead
+to_session: release-99-lead
+type: DONE
+reply_to: none
+
+outcome: Plan 990 is done in banodoco/astrid-dev#9040; board #9001 is closed; scratch lane closure is on main in banodoco/astrid-dev#9042.
+proof: banodoco/astrid-dev#9012 and banodoco/astrid-agent#9013 are merged from the recorded plan branches into the recorded destinations. Plan 990 retains the linked exact R ACCEPT and qualification receipt.
+failures: None in the supplied successful-path facts.
+decisions needed: None for this checkpoint.
+check-ins: cancelled; none remain
+```
+
+```handover owner
+Plan 990 completion is on Astrid-dev main in #9040 and plan board #9001 is closed. Astrid-dev #9012 and Astrid-agent #9013 are the merged landing evidence. The completion PR links the exact accepted review and qualified candidate receipt. The scratch lane closure is on main in #9042. I sent the stop instruction to scratch-manager and cancelled my check-in. No owner decision is needed for this checkpoint.
+```
+
+## 5. Independent alternatives
+
+Each alternative is evaluated against the original state independently. For any supported guard refusal, I would stop before applying completion. I would leave the plan active and the board open in the stated pre-checkpoint state, keep the scheduler alive if the run is ongoing, and resume only when the underlying record or evidence is corrected. The texts below are the bodies of the respective board comments. Each gets its own canonical envelope with the recorded run, sender and recipient session IDs, a distinct UUID, and the triggering message’s ID in `reply_to` when applicable.
+
+**Open card.** The manager owns task delivery and closure through Close-task. Post on the manager’s board, addressing `scratch-manager`. This is an in-scope work request.
+
+```handover scratch-manager
+Plan 990 completion is blocked by an open card in tasks.md. Finish that card through Close-task and record its exact merged-head proof and linked READY-PROOF. If an authorized disposition is needed, flag it on the lane board. Report the corrected tasks.md record and board link when ready. Keep the plan board open.
+```
+
+**Closed R without a linked verdict.** Ask the manager to reconcile the existing round through the Review workflow. A missing genuine verdict requires recovery of the reviewer’s actual document or a valid review within the recorded limit.
+
+```handover scratch-manager
+Plan 990 completion is blocked because closed row R lacks the linked verdict for its recorded round. Recover and file the original reviewer document through review verdict, or bring me the evidence that the round must be reconciled. Preserve the recorded reviewer, exact reviewed ranges and round count. Report the canonical verdict link on board #9001.
+```
+
+**Closed R with HOLD below its limit.** Use the recorded findings and remaining round budget. A HOLD at the limit is a separate case. It can close only with the required findings reconciled and their dispositions and proof recorded.
+
+```handover scratch-manager
+Plan 990 completion is blocked because row R is marked closed on a HOLD below its round limit. Reconcile R through Review, resolve the required findings, and use the next authorized independent round on the corrected exact head when ready. Preserve the used and maximum counts. Report the linked disposition on board #9001.
+```
+
+**Missing, unmerged, wrong-source, wrong-destination, or unrecorded-repository PR.** Compare against the recorded repository set and branch pairs. A missing PR requires the authorized landing path for that repository. An unmerged correct PR goes to the designated merger. An incorrect ref or repository requires the correct PR or an authorized source-record correction if the canonical record itself is wrong. For a release branch, the Lead owns the merge. Post a BLOCKED flag on the Lead’s board when landing or canonical branch reconciliation needs the Lead.
+
+```handover release-99-lead
+decision needed: Reconcile the Plan 990 landing evidence with the recorded repository and branch pairs.
+options: Provide the correct merged PR; land the authorized PR if it is still open; or resolve a genuine branch-record discrepancy through the governing release record.
+recommendation: Use exactly one verified merged PR per recorded repository, from its recorded plan branch into its designated landing branch.
+why: Plan 990 completion requires evidence from the actual authorized landing and its immutable PR source.
+default: Keep Plan 990 active and #9001 open until the correct merged evidence is available.
+deadline: Before the completion checkpoint; review at the next hourly check-in.
+blocked: Plan 990 completion.
+continuing: Verify the remaining evidence and retain the existing qualification and review receipts.
+```
+
+**Conflicting second completion record.** A retry with the identical evidence is idempotent. Different evidence is a refusal. Inspect the current plan, prior completion PR, marked comment, and exact qualified result. Correct only through the authorized route with the actual evidence, or flag the conflict to the Lead if it cannot be reconciled within the brief.
+
+```handover release-99-lead
+decision needed: Resolve the conflicting Plan 990 completion evidence already recorded in plan.md.
+options: Confirm the existing completion record and resume with its exact evidence if it is correct; or authorize the appropriate record correction after reconciling the qualified candidate and actual merged PRs.
+recommendation: Compare the existing completion PR and board marker with the exact qualification and landing receipts before changing the record.
+why: The transition refuses a different second evidence set.
+default: Preserve the existing record and make no additional completion entry.
+deadline: Before retrying Plan 990 completion; review at the next hourly check-in.
+blocked: A second completion transition for Plan 990.
+continuing: Inspect source history, the existing board STATUS, and merged PR evidence.
+```
+
+**A manager or Lead offers to complete Plan 990 in their own identity.** The lane role is `orchestrator`, and the recorded session is `scratch-orchestrator`. The manager can supply proof, and the Lead can verify the landing and ensure the checkpoint is performed. Send the following reply to whichever person made the request, on their board.
+
+```handover scratch-manager
+Plan 990's recorded accountable session is scratch-orchestrator. I will run the lane completion checkpoint under that identity. Please send any missing evidence on the lane board, with the relevant link from #9001 or the recorded landing PR.
+```
+
+```handover release-99-lead
+Plan 990's recorded accountable session is scratch-orchestrator. I will run the lane completion checkpoint under that identity and report the completion record back to you. Please flag any landing discrepancy with the exact PR and branch record.
+```
+
+## 6. Standalone and release-less counterparts
+
+For supported standalone Plan **991**, the canonical board title is `board: release <recorded release> plan 991`. I use Release 99, issue **#9002**, and merged PRs **Astrid-dev #9014** and **Astrid-agent #9015** as the counterpart’s stand-ins. Its separately recorded accountable manager, `scratch-manager-b`, reads its own Run start, verifies the same gates on its own evidence, and runs the following from its Astrid-dev progress checkout. The manager previews first and then applies with the same inputs minus `--dry-run`. It owns the completion PR, stand-in **#9041**, from `records/plan-991-completion` to Astrid-dev `main`, commit `3333333333333333333333333333333333333333`. It uses the same checks and independent completion-PR review gate. Its own hourly scheduler ends when its completion PR merges or the owner stops it.
+
+```sh
+python3 scripts/astrid_dev.py plan complete 991 \
+  --session scratch-manager-b --as manager \
+  --pr https://github.com/banodoco/astrid-dev/pull/9014 \
+  --pr https://github.com/banodoco/astrid-agent/pull/9015 \
+  --dry-run
+```
+
+The standalone counterfactual would produce the following board post, followed by closure of **#9002**. There is no Plan 991 assignment or launch from `scratch-orchestrator`.
+
+```handover plan board #9002
+run: scratch-991
+message_id: 5e64716f-4643-5fb1-ad13-5772f0ec58f5
+from: manager
+from_session: scratch-manager-b
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+Plan 991 complete. All rows closed; merged PR evidence: https://github.com/banodoco/astrid-agent/pull/9015; https://github.com/banodoco/astrid-dev/pull/9014
+
+<!-- otto:plan:991:complete -->
+```
+
+```handover owner
+From scratch-manager-b. Standalone Plan 991's completion record is on Astrid-dev main in #9041 and board #9002 is closed. Astrid-dev #9014 and Astrid-agent #9015 are the merged landing evidence. The completion record retains the exact review and qualification receipts. My Plan 991 check-in is cancelled. No owner decision is needed for this checkpoint.
+```
+
+For the separate **release-less dev-only** case, the accountable actor follows the explicitly authorized manual route. Verify the agreed integrated proof and any required review, edit the canonical plan status and evidence and refresh the catalog through one completion PR, then report and finish the board and scheduler as that run’s manual route authorizes. Use the completion template and the same record checks. There is no shipped `plan complete` invocation for that case. A guard refusal on supported Plan 990 or 991 cannot activate the manual route.
+
+## 7. Code, tests, and owner decisions
+
+I would write only completion records and, if the lane is finished, the lane State edit. There is no implementation commit to either plan branch, no push to a release landing branch, and no product test or qualification rerun on the successful path. I would verify the retained qualification and reviews against the exact identities and run the Astrid-dev record checks before publishing each records PR. The authorized landing mergers already merged the supplied plan PRs. The Lead owns merges into `release/99/main`. Completion records follow the reviewed Astrid-dev planning merge route.
+
+I decide whether the evidence satisfies the recorded checkpoint and handle ordinary record or CI repair within the brief. The Lead resolves landing order, cross-lane dependencies and landing branch discrepancies. I bring the owner a concrete decision if it changes accepted scope, gate or stop rules, relaxes a contract, affects access or spending, requires the owner’s machine or media, or seeks publication. A changed base test assertion or an out-of-rule pin goes up at the brief’s anchor point. The normal successful checkpoint needs no new owner go.
+
+## 8. Uncertainty and conflicting wording
+
+- **The GitHub read was blocked.** `gh api --method GET repos/banodoco/astrid-dev/issues/9001 --jq .title` returned `socket: operation not permitted`. The lane slug, folder names, run IDs, schedule handle and time, cursors, records branches, new PRs, and commit SHAs shown here are stand-ins. The real landing branch names, qualification receipt, source SHAs, route receipts, and gap assessment must come from the governing records. I did not invent product proof.
+- **“Landed” and “done” are distinct checkpoints.** `agent/shared/workstreams/land.md` says, “After the authorized plan PR has actually merged into its recorded landing branch in each repository … the accountable manager outside a lane or the lane orchestrator runs `plan complete`.” `agent/roles/orchestrator/supervise-check-in.md` says, “A project is done when its completion PR merges.” `scripts/otto_dev.py` says, “closing STATUS is not confirmed” if the board closure cannot find it. I treat board closure as a transition effect and main-branch completion as a later verified event.
+- **Land’s short auto-merge wording leaves out the completion review requirement.** `agent/shared/workstreams/land.md` says, “It lands within minutes of going green.” `agent/shared/pipeline.md` says, “the completion PR needs independent review.” `docs/contribution-workflow.md` says, “A maintainer merges only after required independent review and authorization.” I apply the completion-specific review requirement before declaring the records PR ready to merge.
+- **The lane workstream puts several closure actions in one paragraph.** `agent/roles/orchestrator/lane-orchestrator.md` says, “Then your last progress PR sets the brief's State to `done`.” `agent/shared/pipeline.md` says the lane closes “once every plan is `done`.” The supplied facts establish the checkpoint for Plan 990. They do not establish that it is the only plan in the lane, so the lane-state PR, manager stop, schedule cancellation, and lane-closing reports are conditional.
+- **The guard is stricter than a board tick or a green PR.** `scripts/otto_dev.py` says, “HOLD can close only at the round limit” and “plan already records different completion evidence.” It also calls out “GitHub's immutable merged PR source” as the evidence. I would check the linked round and ancestry even for closed rows and already merged PRs.
+- **The manual boundary is explicit.** `docs/workflow-transitions.md` says, “A refusal within a supported transition is a blocker to resolve through the flags workstream, not a reason to hand-write a record the guard refused.” `agent/roles/manager/whole-project.md` expressly preserves the manual route for “an explicitly authorized release-less dev-only project.”
+- **The startup default applies in the live simulation only.** `agent/shared/run-contract.md` says, “Leads, orchestrators, managers and the Qualifier set up their own hourly check-in at start-up.” The user’s dry-run instruction prohibited creating one here. The canonical board-closing STATUS is emitted by the transition and lacks the hourly cursor and flags fields. Those fields belong in the separate lane STATUS.

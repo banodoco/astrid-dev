@@ -47,11 +47,11 @@ Nothing else is written by hand. Each open release page's **Moved in and out** s
 
 ### Defer work out of a release
 
-In the PR that records the owner's ruling:
-1. Write the marker, or move the plan line.
+In the PR that records the owner's ruling, first preserve the in-flight branches and push their exact heads so the continuation is real ([hand over work](hand-over.md)). Then:
+1. For a whole plan, the recorded source release Lead runs `plan move <plan> --to <release> --session <lead> --date '<D Mon YYYY>' --continue '<ref or fresh>' --ruling '<recorded owner ruling link or text>'` (see [workflow commands](../../../docs/workflow-transitions.md)). It moves the Included plans line, removes the source plan's Branches rows and creates provisional receiving rows, refreshes the declared views, and posts on the two Lead boards. Both releases must be open, the owner's dated ruling recorded, and any receiving lane brief already aligned. For an individual row, write the marker above by hand: this command does not move rows.
 2. Run `python3 scripts/boards.py health <N> --only moved-dependency`. Re-scope, move or rule on every row it lists, in the same PR.
 3. Leave the task branch in place.
-4. Push each in-flight head and put its `continue <branch> <sha>` in the row, as [hand over work](hand-over.md) says.
+4. Confirm each in-flight head and continuation were recorded. For a whole plan confirm the `plan move` receipt; for individual rows put the `continue <branch> <sha>` in the row, as [hand over work](hand-over.md) says.
 
 ### Pick up work in the next release
 

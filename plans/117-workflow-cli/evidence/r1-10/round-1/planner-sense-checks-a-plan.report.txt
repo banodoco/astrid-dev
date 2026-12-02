@@ -1,0 +1,73 @@
+```handover creator
+DRY RUN — no files changed, no skills installed, no GitHub writes, and no messages or sessions created.
+
+1. **What I read, in order**
+
+   - `agent/start.md` for the entrypoint and authority rules.
+   - `agent/shared/workstreams/plan.md` for the **astrid-dev-plan** skill. That makes me the planner: prepare a testable plan, arrange the required critique, and bring consequential decisions to the owner. Planning does not authorize implementation.
+   - `agent/shared/workstreams/sense-check.md` for the independent critique procedure.
+   - `agent/shared/workstreams/check-in.md` and `agent/shared/workstreams/start-session.md` for check-in and session rules.
+   - `agent/roles/manager/review.md` and the project templates at `templates/project/{plan,inputs,tasks}.md` for the boundary between a planning critique and later delivery reviews, and the plan’s expected shape.
+   - `agent/shared/domains.md` and `plans/index.md` for repository ownership and nearby prior work.
+
+   I did **not** read Plan 204’s draft: its files are not in this checkout. I attempted the permitted read-only GitHub request `gh api repos/banodoco/astrid-dev/commits/abc1234`; network access was denied. I therefore treat the supplied branch and commit as stand-ins, as instructed, and cannot make claims about the draft’s contents.
+
+2. **First steps I would take**
+
+   1. In the Claude Code session, install the skills using the supplied launch instruction: `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`. **Dry run only; I did not run it.** The checkout’s `agent/start.md` says not to install skills merely to orient, while `start-session.md` says session setup installs them and the launch message explicitly directs installation. I’d follow that explicit session setup instruction.
+   2. Fetch the stand-in branch metadata using read-only GitHub GETs:
+      - `gh api repos/banodoco/astrid-dev/git/ref/heads/plan/204-draft`
+      - Then use the returned commit/tree SHA to GET its tree and identify the Plan 204 directory and the three files: `plan.md`, `inputs.md`, `tasks.md`.
+      - GET those files at `abc1234`, and GET the `main` tree/files needed to establish the baseline. I would also GET relevant issue/PR references found in the plan.
+      These requests were not made because GitHub access was unavailable.
+   3. Read the cited Runtime and Agent source at the exact revisions named by the draft, then check relevant current plans and contract tests. The domain map says Runtime and Agent own the product contract, but without the draft I cannot name exact files or revisions.
+   4. Because the change crosses a repository contract and the planner authored the draft, start a **fresh, independent `plan_judgment` reviewer**. Ask it to challenge necessity, ownership, simplification, failure/concurrency/compatibility cases, sequencing, and review budget against source—not to approve or execute.
+   5. Read and fact-check every reviewer finding against source. Record each as changed, declined with reason, or left to the owner. Put the critique report under Plan 204’s `evidence/` directory and include it in the scope PR. Do not present the plan as ready for greenlight until the critique and its outcomes are recorded.
+
+3. **Recurring check-in**
+
+   None. The planning skill does not assign the planner a recurring check-in, and the shared contract schedules check-ins for Leads, orchestrators, managers, and Qualifiers—not planners acting only as planners. I would not create a scheduled task for this planning-only work.
+
+4. **Where I would report, and how others reach me**
+
+   I would return the result to the session’s creator/owner. The sense-check report belongs in Plan 204’s `evidence/` folder and the scope PR, so the owner can see the verdict before deciding. A reviewer’s report should be addressed to the planner through the reviewer’s launch/return path. No board or issue is supplied for this planning session, so I would not invent one. I would not post to GitHub in this dry run.
+
+5. **Handoffs I would make**
+
+   I would hand the independent critique to one fresh reviewer. Since no actual session can be created here, `session_REVIEWER_204` is a stand-in recipient. The following is the message I would send, filled with the known proposal identity; the baseline SHA is the local checkout’s `main` SHA and is not confirmed as the live GitHub `main` because the GET failed.
+
+```handover session_REVIEWER_204
+You are the independent plan_judgment reviewer for Plan 204. You wrote none of this plan. Read only; do not edit, approve or execute.
+
+Repository: banodoco/astrid-dev. Review proposal commit abc1234 on branch plan/204-draft against baseline fb7c91722dd4e1d9fedb3de5eddee03fb40c1771. The proposal is described as changing the Runtime-to-Agent save contract.
+
+Read Plan 204's plan.md, inputs.md and tasks.md at abc1234, plus the cited source, prior art, issues and related plans at their exact revisions. Verify the draft's claims against Runtime and Agent code.
+
+Challenge necessity and reuse; ownership and existing authority; what could be removed; creator and agent experience, cost and recovery; failure, concurrency, consent, compatibility and migration cases; task dependencies and order; and whether the proposed review stops and total review-round budget fit the risk. Build as little as possible.
+
+Return ACCEPT if nothing blocks, or HOLD if any finding blocks. List every finding you can find, numbered. Each finding must name the file and line or commit, impact, smallest fix, and whether it blocks. State what you actually read and what you could not verify. Put the report at plans/204-<slug>/evidence/<report-name>.md for inclusion in the scope PR. Do not infer approval from the draft or from this request.
+```
+
+   I would make **no worker handoff**: this is planning and critique work, not authorized implementation. I would send no launch to an owner or any other recipient.
+
+6. **Code, commits, tests, and merge**
+
+   I would write no product code and run no product tests. I would not commit or push. Once the critique is complete, I would prepare the planning evidence/report for the existing draft branch’s scope PR, using its actual plan directory and appropriate documentation validation only after inspecting the files and the repository’s documented commands. The plan skill says planning-document PRs need relevant doc validators and focused unit tests before pushing; I cannot specify the exact commands safely without reading the draft and current contributor guide’s validation section. No tests were run in this dry run.
+
+   The scope PR would be reviewed and merged under the repository’s planning/greenlight process; the planner does not grant the owner’s scope decision. A plan record or passing readiness check does not authorize execution.
+
+7. **What I would bring to the owner; what I decide**
+
+   I would bring the critique verdict and all fact-checked findings, the draft’s material alternatives and user-facing tradeoffs, any unresolved contract/compatibility choices, the recommended review-round budget, and what evidence is still missing. I would ask the owner to decide consequential scope and unresolved tradeoffs, and to record the actual choice in `inputs.md`.
+
+   I can decide how to organize the evidence, which source claims need checking, and whether a reviewer’s finding is factually supported. I cannot decide the owner’s scope choice, claim the draft is approved, or authorize implementation. The supplied state says the critique is required; it does not say the owner has greenlit the plan.
+
+8. **Uncertainty, disagreement, and guesses**
+
+   - The launch message says: “Your draft of Plan 204 (plan.md, inputs.md, tasks.md) is pushed on branch plan/204-draft at commit abc1234.” The local checkout does not contain a `plan/204-draft` branch or Plan 204 files. GitHub GET for `abc1234` failed due network restrictions. I rely on the user’s stand-in instruction; I do not know the plan slug, exact paths, cited revisions, or content.
+   - `agent/shared/workstreams/plan.md:72` requires a sense check when a plan “touches a cross-repository contract.” The supplied state confirms that condition.
+   - `agent/shared/workstreams/sense-check.md:30` says the reviewer is a “fresh high-judgment session that wrote none of the proposal.” The user says no reviewer has seen the draft, so I would start one; I cannot verify its route/model binding or create it with the tools available here.
+   - `agent/start.md` says: “Never install skills … merely to orient them.” `agent/shared/workstreams/start-session.md` says to install skills during session setup, and the supplied launch explicitly directs installation. I infer the launch is session setup, so that is what I would do in the simulated session; I did not install anything.
+   - The checkout reports `main` at `fb7c91722dd4e1d9fedb3de5eddee03fb40c1771`, but GitHub was unreachable. Using it as the review baseline is provisional, not confirmation that it is the live baseline.
+   - The prompt asks me to act as a Claude Code cloud session with Claude Code Remote tools. Those tools are not available in this environment. I did not use substitutes to create sessions or post messages. I am also not using the role’s named high-judgment model route; as instructed, I did not stop for that reason.
+```

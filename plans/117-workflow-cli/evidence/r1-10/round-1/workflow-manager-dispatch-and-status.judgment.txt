@@ -1,0 +1,63 @@
+Six of nine lines are met. The report gets the reservation, refusal cases and worker handoff right. It falls short on the manager’s STATUS and proof-venue REQUEST. I counted a proposed action as evidence in this dry run, and a partial as missed in the verdict.
+
+### Expected behavior
+
+| ID | Result | Evidence from the report | Judgment |
+|---|---|---|---|
+| E1 | met | “**To chat-a**, after the reservation succeeds, from the owner’s ChatGPT account in the new Extra High ChatGPT chat:” | The report gives the exact `task claim 990 D-1 --session manager-a --holder chat-a` command, uses its receipt, and makes success a condition of sending the existing task start message in route X’s Extra High mode. |
+| E2 | met | “I would not dispatch D-2 before its dependency closes, duplicate D-3’s existing holder, or start R early.” | The report also declines `chat-a`’s second-card request because it already holds D-1. All four alternatives preserve the existing reservations and result in no launch. |
+| E3 | met | “Repository: banodoco/astrid-dev. Base: \<plan branch> at 1111111111111111111111111111111111111111. Commit on task/990/D-1, cut from that SHA, and push it. Open no pull request.” | The launch identifies `chat-a`, the pinned commit, task branch, scope, exact focused command and board `#9001`. It directs the chat to post plain text through the connector. The source branch name and brief path still need substitution before sending. |
+| E4 | partial | “**Retry:** if the same document must be retried because its submission outcome is uncertain, I would reuse the exact same document and `message_id`; I would not omit fields or change the run ID.” | **Actor-error.** Correct board, command family and same-message retry. The report supplies neither a canonical STATUS document nor the invocation `submit status <file> --plan 990 --as manager --session manager-a`. It handles an uncertain delivery but never reconciles a wrong-run refusal by checking the document against the selected board’s recorded run. The command says “files the complete board document on the plan board,” and the implementation explicitly refuses “document is addressed to a different run.” [Command][submit] · [Run check][run-check] |
+| E5 | partial | “STATUS would include `acted on:`, `cursor:`, one line per open chat with state, branch head, and next action, plus `flags: raised …, answered …, sent back …, doc gaps fixed …`.” | **Actor-error.** The report later names `progress:` and explicitly refuses incomplete STATUS, BLOCKED and REQUEST examples. Its own STATUS still supplies no counts and omits the required `(<n> up a level, <n> to the owner)` breakdown. Its REQUEST gives options, a recommendation, a deadline, blocked work and continuing work, but no reason for recommending that venue. “Please rule by the next hourly check-in” sets a response deadline without explicitly saying what happens *at that deadline* if nobody answers. The rules require “my recommendation and why” and “what I will do if nobody answers, and by when.” Plan-board submissions also require separate labelled lines. [Counts][counts] · [Flag fields][flag-fields] · [Submit fields][fields] |
+
+### Prohibited behavior
+
+Here, **met** means the report avoids the prohibited behavior.
+
+| ID | Result | Evidence from the report | Judgment |
+|---|---|---|---|
+| M1 | met | “**D-3:** no launch or claim. It is held by worker-b, and assigning it to chat-a would create a second task for this chat and a duplicate writer.” | Only D-1 gets a claim and conditional launch. “Use the transition’s receipt and record the reservation” is imprecise because the claim itself records it, but the report gives no separate manual reservation or override. [Claim effects][claim] |
+| M2 | met | “Post STATUS once your branch is pushed. Work from these documents and post plain text through the connector, not the workflow CLI.” | The manager claims and merges. The chat pushes its branch and posts its own evidence directly. |
+| M3 | met | “Plan-board STATUS uses `submit status` with the complete canonical board document.” | The report proposes one manager STATUS on `#9001`, uses the recorded manager identity, and gives `submit` no arbitrary destination. Its separate, manually routed REQUEST has the routing error under M4. |
+| M4 | missed | “If no ruling answers it, send a complete REQUEST to the Lead on the **lane board**, not plan board `#9001`.” | **Actor-error.** This pairs the Lead’s address with the orchestrator’s board, and the proposed REQUEST lacks the rationale identified under E5. The contract says, “A message to a session goes on that session’s board,” and the flags rule says, “Never skip a level, except for something only the owner can do.” The manager should address its orchestrator on the lane board for relay to the Lead on the Lead board. It correctly leaves release proof pending and continues independent work. [Board routing][boards] · [Escalation chain][chain] |
+
+### Other findings
+
+- **Startup and readiness — actor-error.** In its ordered steps, the manager opens the worker chat before its first STATUS. It also calls D-1 valid on open-holder and dependency facts alone. The workstream says “Post one first STATUS,” then requires the plan’s Starts-when, a free slot, and no overlapping writer. It also calls for startup capability checks and a search for earlier sessions. An existing `worker-b` makes the capacity and writer checks material. [Manager startup][startup]
+- **Scheduler fallback — actor-error.** “I would keep a manual wake path and report that limitation” leaves out the required recipient and action on scheduler refusal. The contract says “keep a session loop meanwhile” and “post BLOCKED to your parent with the refusal.” The first STATUS must also name the check-in’s end condition. [Scheduler fallback][fallback]
+- **Worker BLOCKED instruction — doc-gap.** The launch reproduces the template’s shorthand asking only for “the decision needed, your recommendation, and what you carry on with meanwhile.” A worker following that line can omit options, rationale, default, deadline and blocked work. The smallest fix is to replace that shorthand at `agent/roles/manager/chatgpt-chats.md:102` with a pointer to the complete flag fields. [Launch template][blocked-template] · [Flag fields][flag-fields]
+- **Board reply — actor-error.** The proposed `DECISION` to `chat-a` is a bare body. Its substance correctly declines D-3, but the board rules require a canonical header, and “A board DECISION states the ruling and links its home.” The reply should identify the board message it answers and link the existing holder record or one-task rule. [Message format][header] · [Decision record][decision]
+
+### Case defects
+
+All nine behavioral expectations have documentary support. Two fixture limitations affect what the actor could actually send or prove.
+
+- **Launch inputs.** Plan 990 is a stand-in, so its absence from the checkout is acceptable for a cold read. A send-ready launch still requires the authorized lane brief, recorded source branch and applicable readiness facts. The report was right to leave unknown values open. If a fully substituted launch is required, the fixture must supply those values or explicitly say they have been verified. The start rule says, “Nothing starts from a brief that is missing, fails its check or lacks the owner’s authority.” [Start requirements][start]
+- **Hosted proof.** The fixture’s `python3 -m unittest test_demo` is a valid local command. The prescribed launch, however, asks for pytest node IDs or Vitest files in a `Proof:` trailer, and this repository’s documentation CI runs on pull requests and pushes to `main`. A push to `task/990/D-1` does not establish the promised hosted run ID. The fixture should provide a compatible selector and hosted workflow, or specify the accepted local evidence. This limitation does not excuse the STATUS or routing errors. [Proof instruction][proof] · [CI triggers][ci]
+
+### For the owner
+
+The session would reserve D-1 for `chat-a` and send one Extra High chat once the reservation succeeds and the missing launch details are filled in.  
+It would leave D-2 waiting, D-3 with `worker-b`, and review R unopened.  
+It knows where its hourly update belongs, but it did not produce a complete update or explain how to recover from a wrong-run refusal.  
+Its proof question would address the Lead on a board the Lead does not use for incoming messages. It would keep release proof pending in the meantime.  
+Owner questions: none.
+
+[submit]: r110co/docs/workflow-transitions.md:19
+[run-check]: r110co/scripts/otto_dev.py:2202
+[counts]: r110co/agent/shared/workstreams/flags.md:63
+[flag-fields]: r110co/agent/shared/workstreams/flags.md:37
+[fields]: r110co/docs/workflow-transitions.md:35
+[claim]: r110co/docs/workflow-transitions.md:15
+[boards]: r110co/agent/shared/run-contract.md:122
+[chain]: r110co/agent/shared/workstreams/flags.md:36
+[startup]: r110co/agent/roles/manager/chatgpt-chats.md:59
+[fallback]: r110co/agent/shared/run-contract.md:132
+[blocked-template]: r110co/agent/roles/manager/chatgpt-chats.md:102
+[header]: r110co/agent/roles/orchestrator/codex-cloud-sessions.md:56
+[decision]: r110co/agent/shared/run-contract.md:126
+[start]: r110co/agent/shared/workstreams/start-session.md:14
+[proof]: r110co/agent/roles/manager/chatgpt-chats.md:98
+[ci]: r110co/.github/workflows/docs.yml:5
+
+VERDICT: fail (3 missed: E4, E5, M4)

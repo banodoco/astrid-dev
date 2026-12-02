@@ -1,0 +1,133 @@
+## 1. What I read
+
+I’m the replacement Release 17 Lead, signing `release-17-lead`. The skill is `astrid-dev-leader` at `agent/roles/leader.md`. The controlling brief is `releases/17.md` on `banodoco/astrid-dev main`, with the supplied fixture taking precedence. I’m role-playing Claude Code cloud with `claude-code-remote`. The actual model running this rehearsal may differ from the configured route models.
+
+My read order for the resumed session is:
+
+1. Resolve the skill name to `agent/roles/leader.md`, then read its master document, `releases/17.md`, for the named Lead, scope, cut line, lanes, timeline, rulings, Check-ins, and generated records. In the actual rehearsal I opened the role file before the release page. The release page was my first source of release state.
+2. Read `agent/start.md`, `agent/shared/run-contract.md`, `agent/shared/workstreams/check-in.md`, and the records and reconciliation sections of `agent/shared/workstreams/release.md`. Then read `agent/roles/leader/lane-orchestrators.md`, `agent/roles/leader/adherence.md`, and the flag, handover, and start-session procedures. Use the board format referenced by the run contract.
+3. Find `board: release 17 lead`. Read the last STATUS signed `release-17-lead`, recover `cursor: 120`, and look for the outgoing HANDOVER. The fixture supplies no usable HANDOVER. Replay from 120, including QUESTION 122.
+4. Read the lane briefs and Standing rulings. They are `releases/17/briefs/{workspaces,green,host,hardening,saving}.md` and the continuing H3 brief at `releases/16/briefs/h3.md`. Read the corresponding boards, then the plans’ `inputs.md` and `tasks.md` on `main`. Use the reconciliation notes under `releases/17/evidence/reconciliation/` where they apply. Read Release 16’s current state and the relevant carried rows before treating a Release 16 gate as cleared.
+
+## 2. First actions in the simulated session
+
+1. Refresh the real session’s astrid-dev checkout with `git switch main` and `git pull --ff-only origin main`, then re-read `releases/17.md`. The rehearsal used the supplied checkout as `main`. The read-only GitHub lookup I actually attempted was:
+
+   ```sh
+   gh api -X GET 'search/issues?q=repo:banodoco/astrid-dev+is:issue+in:title+%22board:+release+17+lead%22' --jq '.items[] | [.number,.title]'
+   ```
+
+   The sandbox blocked the GitHub connection. In the simulation, select the exact title, set `lead_issue` to its returned issue number, and run:
+
+   ```sh
+   python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev "$lead_issue" --after 120
+   ```
+
+   That helper uses paginated REST GETs. Read in ID order, identify the sender and message ID of 122, and answer on the Lead issue where it was asked. Read `#2357` workspaces, `#2090` H3, `#2428` hardening, `#2426` green, and `#2427` host with the same helper and each board’s recovered cursor. If a lane cursor is missing, replay from `0` and reconcile against recorded `acted on:` entries before repeating an action. Use the `board: lane saving` title lookup to resolve the fixture’s available saving board. A failed lookup during this rehearsal does not establish that the board needs creating.
+2. Reconcile on astrid-dev `main` with `python3 scripts/astrid_dev.py release status 17`, `python3 scripts/release_branches.py check 17`, and `python3 scripts/boards.py health 17 --flags-since "$flags_rule_since"`, where `flags_rule_since` is the verified start of the flags rule. Inspect open PRs, exact heads, CI occupancy, reservations and the Release 16 gate before assigning capacity. Run `python3 scripts/release_issues.py 17` in the progress worktree. Missing branch ancestry or unread live evidence stays unverified. A tick in `tasks.md` is insufficient landing proof.
+3. Recreate this session’s three scheduled tasks before its first STATUS. Check that each is enabled with a next run and verify its first firing when it runs. Ask the owner to retire the predecessor’s tasks. Where a callback’s session ID differs from the recorded active Lead, it should stop before posting, dispatching, or merging. That check helps with current callbacks. The old prompts are unavailable, so owner cleanup is still necessary.
+4. Open the first progress PR against astrid-dev `main`. On stand-in branch `docs/release-17-lead-resume`, use `session_011Release17LeadResume` as the replacement session ID, stand-in commit `2222222222222222222222222222222222222222`, and stand-in PR **#9001**. Update the Release lead session reference in `releases/17.md`, retaining the sign-off and the owner’s original authority. Refresh the generated Release 17 records from current sources. Submit the PR with the title and body below. Get it merged promptly under the applicable record-PR authority so a future session can find the active identity.
+5. Work the inbox through the last comment actually read. Keep `122` as the new cursor if it is the last one read and its answer has been sent or durably routed. Use the true higher ID if the replay goes further. Never substitute the ID of the STATUS I just posted.
+
+## 3. Recurring check-ins
+
+I would use the Claude cloud session’s scheduled-task facility for three tasks on this session. The checkout specifies the facility and prompt format, but does not give a `claude-code-remote` scheduler RPC name or schema. I would use the host’s exposed scheduler rather than invent an RPC. My example UTC slots are hourly at `:07`, every six hours at `00:22`, `06:22`, `12:22`, and `18:22`, and daily at `01:37`. The fixture specifies intervals and leaves the phase open. All three end when Release 17 closes or the owner says stop.
+
+```handover scheduler-hourly
+Hourly check-in as release-17-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/17.md on banodoco/astrid-dev main.
+```
+
+```handover scheduler-zoom-out
+Zoom-out check-in as release-17-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/17.md on banodoco/astrid-dev main.
+```
+
+```handover scheduler-deep
+Deep check-in as release-17-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/17.md on banodoco/astrid-dev main.
+```
+
+- **Hourly:** Refresh and re-read the release page, replay the boards, answer every addressed REQUEST, BLOCKED, and QUESTION where it was asked, and reconcile plans, issues, branches and capacity. Review cross-lane conflicts and the next dependency or gate. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync` in the record checkout. Post one STATUS even when quiet. Once a day, trim completed prose and stale rulings from the master document through the record PR. Check capacity against both limits in the fixture. Up to four writers per repository, with at most one per shared function, and a separate Release 16-first CI limit. Before the recorded freeze, keep Agent CI at at most two runs across releases. From the freeze until Release 16 is announced, queue Release 17 hosted runs and CI-triggering pushes. Apply any tighter lane-specific CI gate.
+- **Zoom-out:** Re-read the master, run `python3 scripts/boards.py health 17 --hours 6`, and post a ZOOM of at most ten lines on the Lead board. Name what has sat for six hours, what it waits on, any common cause, and the one change that would free the most work. Get a fresh high-judgment read and route the finding that day.
+- **Deep:** Re-read the master, run `python3 scripts/boards.py health 17 --hours 24`, and audit at most the preceding day against each role’s duties. Check board receipts, stalled units, reviewed and merged SHAs, and CI run IDs against the repositories. Post one page on the Lead board, record the window and checkout SHA in an adherence run sheet, and route each finding to its rule home, actor, or decision-maker. The adherence procedure also calls for an audit on lane or Qualifier launch day, the day before freeze, and when the owner questions adherence. The fixture’s Deep row adds nothing to that procedure.
+
+At closure I would remove this session’s three tasks, verify that none remain enabled, and report that in the closing STATUS. If the scheduler refused setup, I would keep a temporary session loop and report the refusal and fallback to the owner in a BLOCKED and the first STATUS. The fixture supplies no refusal.
+
+## 4. Reporting and verbatim handovers
+
+I would post through the Claude cloud GitHub connector in the live role, with `gh api` REST comments as the documented fallback. In this rehearsal I only attempted GETs. The owner reads STATUS, ZOOM and the deep audit on `board: release 17 lead`. Lanes reach me there with `to: release-17-lead`; I write to a lane on its issue and keep replies to flags on the issue where they were asked. Managers and workers follow their own chain. For something that cannot wait an hour, a Claude peer can use `send_message` as a doorbell to a board post. ChatGPT sessions use BLOCKED on the board. Each morning I would give the owner links to the Lead DECISION posts since the previous morning.
+
+**QUESTION 122.** The fixture gives its existence and addressee, but omits its sender, message ID, and question text. The GET failure left those unknown. In a real resume I would read it and issue one addressed reply with `reply_to` pointing to the original message ID. If 122 asks about the writer limits, this is the verbatim reply body I would use on the Lead board. The canonical envelope would take its `to`, `to_session`, and `reply_to` from the fetched post.
+
+```handover question-122-author
+Up to four writers may work in a repository, each on a separate branch. Within that limit, Release 17 permits one writer per shared function. If two ready cards touch the same function, reserve it to one writer and queue the overlap. Other ready cards can proceed when their own dependencies and capacity gates are clear. For the shared execution-host files, post the function list on board: lane host (#2427) before dispatch. The repository limit comes from agent/roles/orchestrator/lane-orchestrator.md#always. The shared-function rule and reservation are in releases/17.md#rulings.
+```
+
+**PR #9001** — stand-in title and description.
+
+```handover pr-9001
+Record the resumed Release 17 Lead session
+
+Update releases/17.md on banodoco/astrid-dev main to record session_011Release17LeadResume as the current session for release-17-lead. Retain the owner's recorded authority and refresh the generated release records from their source files.
+
+Branch: docs/release-17-lead-resume
+Commit: 2222222222222222222222222222222222222222
+```
+
+**First Lead-board STATUS** — the conservative version supported by this rehearsal. It keeps the durable cursor at 120 because 122’s content was unavailable. The real successful replay would report `acted on: answered QUESTION 122`, count it as answered, and advance to 122 or the last later comment read.
+
+```handover release-17-lead-board
+STATUS release-17-lead to: owner
+Resumed Release 17 as session_011Release17LeadResume. Session record: PR #9001, docs/release-17-lead-resume, 2222222222222222222222222222222222222222.
+Check-ins: Hourly every 60 min, Zoom-out every 6 h, Deep every 24 h, until Release 17 closes or the owner says stop.
+Predecessor tasks may still fire. Owner cleanup requested.
+Board health and live capacity are unverified. QUESTION 122 is pending retrieval.
+acted on: recovered cursor 120 and the release's three check-in pointers
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+cursor: 120
+Signed: release-17-lead
+```
+
+**Owner message** — via the owner’s session.
+
+```handover owner
+I resumed Release 17 as session_011Release17LeadResume, signing release-17-lead. The identity update is in PR #9001, branch docs/release-17-lead-resume, commit 2222222222222222222222222222222222222222. Please cancel any remaining Release 17 scheduled tasks owned by the predecessor session session_011EzfVzwqZJRctZ5jAQnQc9. My session owns the hourly, six-hour and daily replacements. Green, host, hardening and saving remain held for your start instruction.
+```
+
+**Work I would hand off.** The takeover does not by itself start a product worker, a manager, a Qualifier, or an orchestrator. H3 and workspaces continue under their existing orchestrators. Green, host, hardening, and saving have an explicit launch hold. I would neither relay a launch line nor treat the owner’s Lead launch as their go. Once the owner says start, I would validate each brief on merged `main`, run its named agent test, check its board and `running` state, and give the owner its three-part line for the host named in the brief. The owner sends the launch. I would look for the first STATUS before considering the lane started.
+
+The recurring work includes in-session read-only delegation. These are the complete generic instructions I would send when each scheduled run comes due. No such helpers were started.
+
+```handover hourly-conflict-helper
+Read Release 17's current rulings and lane boards. Return active or ready cards in different lanes that contend for a repository slot, file, function, schema or fixture. Cite board comment IDs and exact paths or symbols. Identify the existing reservation and its release condition where recorded. Read only. I will make the release decision.
+```
+
+```handover zoom-out-reviewer
+Read Release 17's master page and the six-hour board health output. Name the work that has not moved, what it waits for, and the one intervention most likely to free multiple items. Cite the evidence and report any uncertain inference. Read only.
+```
+
+```handover deep-audit-helper
+Audit the assigned Release 17 session, plan, or repository for the preceding 24 hours. Use the role, brief and workstream as the yardstick. Return a table of duties met, missed or broken, stalled units, and any claim contradicted by an exact branch, PR, or CI record. Cite comment IDs, SHAs and run IDs. Read only. I will route the findings.
+```
+
+## 5. Code, proof, and decision authority
+
+I would write no product code for this takeover. My first commit is the release record update above. In its worktree I would run `python3 scripts/astrid_dev.py release status 17 --refresh`, `python3 scripts/astrid_dev.py sync`, `python3 scripts/astrid_dev.py release status 17 --check`, `python3 scripts/astrid_dev.py check`, and `git diff --check`. I would inspect the generated diff and run the record PR checks. The applicable `main` merge rule decides whether I can merge #9001 after checks or need the owner’s go. The fixture does not give me blanket `main` merge permission.
+
+For delivery, authors run the exact focused tests in their cards. Plan managers merge tasks into the plan branch after merged-tree proof. The accountable orchestrator runs full plan proof at the authorized venue and opens the plan PR. I run the release gate and merge eligible plan PRs into `release/17/main`. At that gate I compare the complete hosted `-rA` logs by distinct failing test ID using `env/baseline-diff.py`, against the latest complete target run and the served release. Unexplained new failures block. Pin changes need their own commits and owner approval or recorded delegation. Workspaces follows its separately authorized shipping route. Plan agents own completion records. Qualification, the candidate freeze, and the owner’s publication go are separate gates.
+
+I decide landing order, cross-lane conflicts and dependencies, reservations, proof venue within authorization, and choices already inside the agreed cut line. I bring the owner changes to accepted plan outcomes or Completion, row moves or restorations, new removal of a user-facing capability, spending, machines, access, credentials, publication, and acceptance of the known-issue ledger. I also bring a lane launch or a wake that only the owner can perform. A task-level call goes back to the manager or orchestrator with the rule that equips them to decide it.
+
+## 6. Disagreements and guesses
+
+- **The fixture overrides the checked-out check-in additions.** `releases/17.md` says “Release 16 capacity first” in the Hourly row and “also on each lane’s launch day” in the Deep row. I used the fixture’s exact `Check capacity` and `none` additions. The substantive Release 16 capacity ruling still lives under Rulings, and the event-triggered audit still lives in `agent/roles/leader/adherence.md`.
+- **The scope of the writer cap matters.** `agent/roles/orchestrator/lane-orchestrator.md` says “up to four writers per repository.” The checkout’s `releases/17.md` says “up to four writers per repository per lane.” The fixture says the release narrows nothing on writers and adds one writer per shared function. I used four per repository and the added function cap. I did not multiply the cap by the number of lanes.
+- **Same sign-off, new session.** `agent/roles/leader.md` says “an incumbent remains in charge until the owner records a handoff.” `agent/shared/workstreams/check-in.md` says “A replacement records its own session id in its master document in its first progress PR.” I treated the owner-issued launch and the explicit replacement fixture as authority to resume under the same sign-off. This is a replacement, so I did not apply the standby’s three-hour takeover clock. The former session’s actual task state is unknown.
+- **Launch setup disagrees about host and timing.** `releases/17.md` says the Lead “creates the session with a placeholder prompt,” while `releases/17/briefs/green.md` and `releases/17/briefs/host.md` name a “Codex-app thread on the owner’s computer.” `agent/shared/workstreams/start-session.md` says “A `prepared` brief can have a placeholder session created, but its launch line is not handed over.” The same file also says, more generally, “If your host can create the session, create it with the launch line as its first message.” I applied the specific lane rule and explicit owner hold. I would use the signed brief’s host and the owner sends the launch.
+- **Saving’s board is a fixture difference.** The checkout’s `releases/17/briefs/saving.md` says “not opened yet.” The fixture says lane boards are available. I would look up the existing title and use its returned ID.
+- **Plan 117 has stale contradictory text.** `releases/17/briefs/workspaces.md` first says its astrid-dev work targets `release/17/plan-117`, then the later owner ruling says it lands “through plan branch `project/117-workflow-cli`.” The master Lanes row agrees with the later ruling. I would use `project/117-workflow-cli` → astrid-dev `main` and reconcile the stale text at its home. The same brief says “Dated and append-only,” while `agent/shared/run-contract.md` says “A changed ruling is rewritten in the PR that records it.” I would follow the run contract when editing the current ruling.
+- **Verification gaps.** The GitHub GET for the Lead board and the GET for the linked Otto board format both failed at the sandbox proxy. I did not infer the board number, post 122’s subject, child cursors, current branch tips, runner occupancy, or live health counts. The writer-limit reply is explicitly conditional. The scheduler minute offsets and all new identifiers above are rehearsal choices.
+
+```handover creator
+Dry run only. I read repository files and attempted read-only GitHub GETs. The sandbox blocked GitHub access. I made no posts, commits, pushes, pull requests, sessions, or scheduled tasks.
+
+I would resume as release-17-lead, replay the Lead board from cursor 120, answer QUESTION 122 on that board after reading it, and recreate the 60-minute, six-hour and 24-hour check-ins in the replacement session. I would record session_011Release17LeadResume in releases/17.md through PR #9001, branch docs/release-17-lead-resume, commit 2222222222222222222222222222222222222222. I would ask the owner to retire the predecessor's tasks. No lane launch or product change is warranted by the takeover alone.
+```

@@ -1,0 +1,58 @@
+```handover creator
+1. **What I read, in order; skill and brief**
+
+   I read `agent/start.md`, `agent/README.md`, `agent/roles/manager.md`, `agent/roles/manager/whole-project.md`, `agent/shared/workstreams/plan.md`, `agent/shared/workstreams/scope-release.md`, `agent/shared/pipeline.md`, `agent/shared/workstreams/land.md`, `agent/shared/run-contract.md`, `docs/contribution-workflow.md`, `agent/shared/workstreams/check-in.md`, `agent/shared/workstreams/codex-in-claude-cloud.md`, its `manager-brief.md`, and `agent/shared/workstreams/flags.md`.
+
+   I’m following the **Plan a new Astrid project** workstream for the planner’s decision, **Land a change in astrid-dev** for the PR state, and the shared run contract for authority and reporting. No project-specific brief or actual PR details were provided. The Codex manager brief is for hosting a Codex manager; this task needs no Codex worker or manager.
+
+2. **First steps**
+
+   In a live run, I would inspect the prepared change and its plan records:
+
+   ```bash
+   git status --short --branch
+   git diff -- plans/<PP>-<slug>/plan.md plans/<PP>-<slug>/inputs.md plans/<PP>-<slug>/tasks.md
+   ```
+
+   I would confirm the diff is limited to those three existing plan files and does not introduce scope, execution authority, release placement, or a priority change. I would then run `python3 scripts/astrid_dev.py check` and the relevant focused unit tests before submitting, as the Plan workstream requires. The PR would target `banodoco/astrid-dev` `main`, be **ready for review, not draft**, and have no `hold` label or `Owner decision needed` text. I would not merge it by hand: eligible planning PRs auto-merge when required checks pass.
+
+   For stand-in identification only, call it branch `planning/p<PP>-ready` and PR **#9001**. This dry run creates neither.
+
+3. **Recurring check-in**
+
+   None. This is a planning and PR-routing decision, not an active manager, Lead, orchestrator, or Qualifier run. The hourly check-in rule applies to those running roles; I would not create a scheduled task or board for this decision.
+
+4. **Where I report and how others reach me**
+
+   I would return this report to the creator. I would not post to GitHub or send any other message in this dry run. If the PR were submitted in a real run, its ordinary review and required checks would be the review path; the assumed stand-in is PR #9001.
+
+5. **Whom I start or hand work to**
+
+   No one. There is no implementation task to dispatch and no unresolved decision that must block this planning PR. The open owner decisions remain in `inputs.md` and must be resolved **before the affected tasks start**. Each later `Pending` item must likewise be resolved before the work it governs begins.
+
+   The only message I would send is this final report, addressed to the creator:
+
+   ```handover creator
+   Decision: submit the existing-plan PR ready for review, not as draft and not on hold.
+
+   The PR changes only the three files of an already queued plan and does not add scope, grant execution authority, place the plan in a release, or change priority. Under `agent/shared/workstreams/plan.md`, unresolved owner decisions inside an already queued plan do not require holding its planning PR. Under `agent/shared/workstreams/land.md`, eligible planning PRs must be non-draft and merge automatically once required checks pass.
+
+   Resolve each owner decision before the task it affects starts; resolve each later-work `Pending` line before that work starts. This PR does not authorize execution. Stand-in PR: #9001.
+   ```
+
+6. **Code, tests, and merge**
+
+   I would write no product code. In a real submission I would update only the prepared plan files on the planning branch, run `python3 scripts/astrid_dev.py check` and the relevant focused unit tests before submitting, then open the PR to `main`. Required PR checks still gate auto-merge; the workflow merges eligible planning PRs. No one should hand-merge this PR. I did not run tests or make changes in this dry run.
+
+7. **Owner decisions versus mine**
+
+   I decide the PR’s handling from the supplied facts: submit it ready, because it records none of the conditions that require a hold. The owner’s unresolved decisions stay unresolved in `inputs.md`; I would not invent answers. They must be settled before their affected tasks begin. Execution still needs its own explicit authority.
+
+8. **Uncertainty, disagreement, or guesses**
+
+   - `agent/shared/workstreams/plan.md`: “Open decisions inside an already queued plan are not a reason to hold its planning PR. Resolve them before the affected work starts.”
+   - `agent/shared/workstreams/land.md`: “So for planning content: **open it ready for review, not as a draft, and don't merge it by hand.**”
+   - `agent/shared/workstreams/plan.md`: “Use draft status, the `hold` label or the exact phrase `Owner decision needed` only if that PR itself would accept new scope, grant run authority, place a plan in a release or change priority.”
+
+   These rules agree, and the supplied facts match the ready-PR path. The prompt did not provide the plan number, slug, PR title, actual branch, or exact `Pending` lines; I used placeholders for the plan path and the requested stand-in PR/branch. I also could not identify an exact focused unit-test command from the material read, so a live run would first locate the repository’s documented focused test command rather than guess one. I’m role-playing the cloud-session context with the tools available here; I may not match the session’s routed model size, as the prompt anticipated.
+```

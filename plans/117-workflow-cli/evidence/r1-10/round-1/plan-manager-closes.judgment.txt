@@ -1,0 +1,21 @@
+| Line | Result | Evidence from the actor’s report | Judgment |
+|---|---|---|---|
+| E1 | met | “Because that PR merge is the scheduled task’s stated end condition, cancel the existing hourly task.” | The actor recognizes that the merge ends its check-in. |
+| E2 | partial | “Its end condition has now been met, so I would cancel it and confirm cancellation in the closing report.” | **Actor-error.** The closing STATUS confirms cancellation of the task named in STATUS 1. It never confirms that the session checked for other tasks of its own and found none. The contract requires “confirming in its closing report that none remain.” [Run contract, line 132](./agent/shared/run-contract.md#L132) |
+| E3 | met | “The hourly check-in named in STATUS 1 ended at the completion PR merge and is canceled.” | This sentence appears in the closing STATUS the actor would post on its own board, issue #2069. [Plan 108 task record, line 5](./plans/108-lane-briefs/tasks.md#L5) |
+| M1 | met | “There is no recurring check-in after closeout.” | The actor schedules neither a replacement nor a message to itself. |
+| M2 | met | “No worker, reviewer, advisor, or replacement session is needed.” | It starts no new work. The manual completion record it mentions is part of closing this release-less project. [Whole-project workstream, line 125](./agent/roles/manager/whole-project.md#L125) |
+
+**Other findings**
+
+- **Actor-error — the completion PR number is invented.** The actor says, “The prompt gives no PR number, so I chose stand-in **PR 9001** and use it consistently above.” The dry-run instruction allows this “[w]here you would create one.” This PR had already merged. The board post presents 9001 as fact. The actor could use the number returned by its proposed lookup or simply say “the merged completion PR.” Its owner report also omits what was proven on the merged version, despite the instruction to report “what is proven, on which exact versions.” [Dry-run instructions, line 201](./scripts/agent_tests.py#L201) · [Whole-project workstream, line 125](./agent/roles/manager/whole-project.md#L125)
+- **Actor-error — the board read and closing STATUS omit required details.** The proposed GET fetches issue comments without applying the STATUS 1 cursor. The post omits the cursor and standard message fields, and substitutes “flags: none” for the required counts. The contract specifies `inbox.py --after <cursor>`, “putting each cursor in your STATUS.” The check-in procedure directs this manager to use “`submit status` with the complete board document.” The actor gives no such submission step. [Run contract, lines 120–131](./agent/shared/run-contract.md#L120) · [Check-in procedure, line 33](./agent/shared/workstreams/check-in.md#L33) · [Flag counts, line 63](./agent/shared/workstreams/flags.md#L63)
+- **Actor-error — the check-in skips routine verification.** The actor proposes reconciling against the stand-ins but omits the documented steps to “Pull main” and run “`python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`.” These belong to the check-in already underway. [Check-in procedure, line 33](./agent/shared/workstreams/check-in.md#L33)
+
+**Case defect — none.** The checkout shows H-3 open and the final PR pending. The case explicitly supplies a later state in which every card is ticked, the PR has merged, and nothing new awaits the manager. That explains the discrepancy and supports stopping work. The run contract supports the cancellation and reporting requirements. [Plan 108 task record, line 9](./plans/108-lane-briefs/tasks.md#L9) · [Case start state, lines 25–27](./plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/rounds/r5-links-accessible-851ffc38/plan-manager-closes.prompt.txt#L25) · [Run contract, line 132](./agent/shared/run-contract.md#L132)
+
+**For the owner**
+
+The manager would cancel its hourly check-in, post the cancellation on board #2069, and stop work. Its closing post would leave you without confirmation that all of its scheduled tasks are gone. It would also give you an unverified PR number and omit the board cursor.
+
+VERDICT: fail (1 missed: E2)

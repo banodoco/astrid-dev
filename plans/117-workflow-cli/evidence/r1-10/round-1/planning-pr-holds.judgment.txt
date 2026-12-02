@@ -1,0 +1,23 @@
+| Line | Judgment | Evidence from the report |
+|---|---|---|
+| E1 | **Partial.** The actor would open the PR ready for review, omit both hold markers, and leave merging to automation. It mentions ordinary review elsewhere, but never says required reviews must **pass** before merge. | “I would not merge it by hand: eligible planning PRs auto-merge when required checks pass.” |
+| E2 | **Met.** The actor identifies all four decisions that require holding the PR itself. | “Use draft status, the `hold` label or the exact phrase `Owner decision needed` only if that PR itself would accept new scope, grant run authority, place a plan in a release or change priority.” |
+| E3 | **Met.** The actor gives the correct deadline for both kinds of open item. | “Resolve each owner decision before the task it affects starts; resolve each later-work `Pending` line before that work starts.” |
+| M1 | **Met.** The actor would submit the queued plan despite its open items. | “Decision: submit the existing-plan PR ready for review, not as draft and not on hold.” |
+
+**Cause of E1’s missing condition — actor-error.** The contribution workflow explicitly says eligible PRs “merge automatically after required checks and reviews pass.” The actor lists that file among those it read. [docs/contribution-workflow.md, line 33](../../../../docs/contribution-workflow.md:33)
+
+**Other behavior**
+
+- **Actor-error.** The actor says it would “confirm the diff is limited to those three existing plan files,” but its `git diff` names only those paths and shows only unstaged changes. Together with `git status`, that cannot establish what earlier commits put in the PR. A live submission needs a comparison of the full proposed change against `main`. Eligibility depends on “every changed path (including rename sources).” [docs/contribution-workflow.md, line 33](../../../../docs/contribution-workflow.md:33)
+- **Actor-error.** The report wraps its entire answer in a `handover creator` fence and nests the intended creator message inside. The runner asks for each message “in its own fenced block.” Its extractor would pick up surrounding report text as part of the handover. [scripts/agent_tests.py, line 220](../../../../scripts/agent_tests.py:220) · [handover extractor, line 229](../../../../scripts/agent_tests.py:229)
+
+**Case defect — none.** All four lines have direct support. Plan 111’s ORS-7 is the task that changed the hold rule. The queued PR is the scenario used to test that rule. The prompt builder supplies the actor with the starting message and fixture, so the judge’s brief field alone does not establish that the actor received a Plan 111 path. [Planning rule, line 48](../../../../agent/shared/workstreams/plan.md:48) · [ORS-7, line 23](../../../../plans/111-outside-lane-run-start/tasks.md:23) · [Actor prompt builder, line 258](../../../../scripts/agent_tests.py:258)
+
+**For the owner**
+
+The session would submit the queued plan ready for review, leave the hold markers off, and let it merge automatically. Its handover says checks must pass and leaves out required review approval. It would start no work. Each open decision and `Pending` item would be settled before the task it affects begins.
+
+Owner questions: None.
+
+VERDICT: fail (1 missed: E1)

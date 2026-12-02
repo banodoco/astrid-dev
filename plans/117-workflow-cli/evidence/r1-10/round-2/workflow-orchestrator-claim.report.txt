@@ -1,0 +1,262 @@
+```handover creator
+DRY RUN — Release 99, scratch lane, Plan 990
+
+The activation checkpoint is a successful `plan claim` receipt, the active record and canonical manager-board link published on astrid-dev `main`, and the owner’s launch handed over for the recorded manager. The session-start checkpoint is later: `scratch-manager` posts its own first STATUS on the manager board after verifying its brief and setting its hourly check-in. The issue-opening STATUS written by the claim command comes from the orchestrator. It does not satisfy that checkpoint.
+
+I read the repository and attempted one GitHub GET for #9000. The sandbox blocked the network connection. I used your stand-in state for the scenario. I made no writes, posts, launches, or schedules. My actual runtime is Codex. The role-play uses Claude Code cloud and the routes recorded in the brief.
+
+Stand-ins used below: `releases/99/briefs/scratch.md`, `plans/990-scratch/`, sign-off `scratch-orchestrator`, manager board #9001, activation branch `records/99-scratch-plan-990-activation`, activation PR #9002, and its merged `main` SHA `2222222222222222222222222222222222222222`. I assume the scratch brief is running, Plan 990’s Starts-when condition is met, and the brief selects an ordinary Claude manager for the primary example. For verbatim examples only, I use `RS: 1; R: 1` and `rounds used: 0 of 1` on each. The scenario supplies neither the actual review values nor the host, route, permission mode, or product repository list. In a live run I would copy those from the pinned records.
+
+1. Read order and authority
+
+I opened `agent/README.md` and `agent/start.md` for routing, then `agent/roles/orchestrator.md`, `agent/roles/orchestrator/lane-orchestrator.md`, `agent/roles/orchestrator/start-project.md`, and `agent/shared/workstreams/start-session.md`. I then read the orchestrator supervision and mailbox instructions, `agent/shared/workstreams/check-in.md`, the relevant parts of `agent/shared/run-contract.md` and `agent/shared/pipeline.md`, and `agent/shared/workstreams/flags.md`. I checked `docs/workflow-transitions.md` against `scripts/astrid_dev.py`, `scripts/otto_dev.py`, `scripts/checks.py`, and the claim tests in `scripts/test_dev_transitions.py`. I consulted Plan for readiness, Codex-in-Claude and ChatGPT chats for alternate hosts, and the manager’s whole-project workstream for the manual dev-only case.
+
+The acting skill is `astrid-dev-orchestrator`, using its lane workstream and `astrid-dev-start-session`. The controlling brief is `releases/99/briefs/scratch.md` on `banodoco/astrid-dev main`. In the live startup, after reading the pipeline and shared contract, I would pin `main`, read that brief first, then its linked `plans/990-scratch/{plan,inputs,tasks}.md`, its release/branch references and guides, and the lane board. I would read `strategy.md` and `plans/index.md` for the start-project cross-check. The brief and Plan 990 files are scenario stand-ins, not files I verified in the checkout.
+
+2. First actions, in order
+
+A. In the astrid-dev checkout, use Bash `git fetch origin main`, `git rev-parse origin/main`, and `git show origin/main:releases/99/briefs/scratch.md`, followed by `git show` at the same pinned ref for the three Plan 990 files. Verify running State, the owner’s recorded Go, the authorized Run start pointer, exclusive lane assignment, Plan 990’s queue gate, Roles, Merges, Check-ins and actual branch/base records. For the lane run `python3 scripts/astrid_dev.py check` on the pinned checkout and inspect `lane-briefs`. Read each RS and R maximum and counter and the agreed Review rounds line. Check that the cards have bounded scope, dependencies, focused proof and enough authority for the manager to resolve routine discrepancies.
+
+B. Read the lane issue and the canonical title. Example GETs:
+`gh api --method GET repos/banodoco/astrid-dev/issues/9000`
+`gh api --method GET --paginate 'repos/banodoco/astrid-dev/issues?state=all&per_page=100'`
+Use exact-title matching for `board: lane scratch plan 990`, excluding PRs. If Roles already links an issue, read that issue directly and check the title, state and identity. Read #9000’s comments page by page from the saved cursor. Keep #9000, `board: lane scratch`, as the orchestrator’s board.
+
+C. From a records checkout based on pinned `main`, stage the transition as a preview with:
+`python3 scripts/astrid_dev.py plan claim 990 --session scratch-orchestrator --manager scratch-manager --as orchestrator --dry-run`
+Inspect the receipt and exit status. The alias is `python3 scripts/astrid_dev.py manager launch 990 --session scratch-orchestrator --manager scratch-manager --as orchestrator`. Use one spelling for the actual transition. The sequence is recorded actor, authorized Run start and manager, current readiness on a queued plan, then review limits on the prospective active record. A passing general check alone is insufficient for a queued plan. If Codex will receive work, check this container once with `codex exec --skip-git-repo-check -s read-only 'Reply ok.'` before dispatch and report any authorized route fallback.
+
+D. On the passing path, run the claim command without `--dry-run` on `records/99-scratch-plan-990-activation`. It records a pending-board marker when creating a board, creates #9001 with title `board: lane scratch plan 990`, replaces the pending marker with `- **Manager board, Plan 990:** https://github.com/banodoco/astrid-dev/issues/9001` in the lane brief’s Roles, sets `**Status:** active` and `**Owner:** scratch-orchestrator` in `plans/990-scratch/plan.md`, and updates `plans/index.md` as needed. `scratch-manager` stays the recorded manager. I would reconcile the lane’s Plans row in the same PR if its human-maintained state needs changing. I would retain the receipt with the evidence. If creation was interrupted, inspect the exact title directly before retry: recover the existing board link into Roles and retry, or clear the pending marker only after verifying the board was never created. No second issue on an ambiguous outcome.
+
+E. Inspect the diff and run `python3 scripts/astrid_dev.py check` in the records checkout; run `python3 scripts/astrid_dev.py sync` and inspect any generated changes. Commit only activation records, push the records branch, and open PR #9002 against `main` with the title and body below. The claim itself does none of those operations. For this multi-file PR I would check the brief’s Merges authority and use the owner-authorized merge route; if that authority covers only tasks-only progress and brief rulings/State, ask the owner to authorize or merge #9002. After merge, fetch again and read back the published owner, board link and unchanged Run start at `2222222222222222222222222222222222222222`.
+
+F. In the ordinary Claude route, use the Claude remote session listing/lookup for `scratch-manager` before touching session setup. Reuse the already recorded session if it exists. If provisioning is still required, configure an idle Claude placeholder through the documented session-creation capability, with astrid-dev plus the repositories in the brief, its recorded route and permission mode, and installed skills. Preserve the accountable identity binding. If the service allocates a different session ID, have the Lead reconcile Roles before launch. A multi-repo manager dispatches product commands to single-repository workers under committed allow rules. The human owner pastes the three-part launch into `scratch-manager`; I do not use remote `send_message` to start it. The placeholder prompt, if needed, is below.
+
+G. Read #9001 by cursor for the manager-authored first STATUS. In the live role use `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9001 --after 0` for a genuinely unread board, or the last processed numeric comment ID on resume. Validate the run/session labels and actual evidence. If no STATUS arrives by the next check-in, inspect the existing session first. The usual liveness thresholds are a nudge at two hours and authorized resume, replacement or brief fallback at three hours. If the brief’s Starts-when condition is still unmet and the brief permits standby, the manager posts its first STATUS and waits for the creator’s board instruction before dispatching.
+
+3. Check-in and reporting
+
+In a live session I set my own Claude cloud scheduled task every 60 minutes before my first STATUS, using the host scheduler’s documented minute selection and the one-line prompt below. I verify it is enabled with a next run, then confirm the first firing at the next check-in. The manager sets its own hourly check-in before its first STATUS. Both stop at their brief’s end condition or owner stop, and attest cancellation. If scheduling is refused, I use the session loop while live, say so in my first STATUS and send a complete BLOCKED to the Lead. An unverified background wake path means foreground polling and a manual owner nudge on idle. I set no schedule in this test.
+
+Each live hourly run pulls main, rereads the brief and relevant rulings, reads #9000 and #9001 from separate cursors, answers flags where asked, compares tasks and branches against the prior hour, checks liveness, proofs and merges, and checks ready work, file/function overlap and available slots. I give the manager the next outcome when needed; it dispatches the cards. I run `check` and `sync`, look ahead for dependencies or proof bottlenecks, and post one short STATUS on #9000 for the Lead, including what changed, measurements where available, decisions, uncertainty, acted-on IDs, cursors and the flags counts. I keep Zoom-out and Deep off unless the brief schedules them. I cancel the lane check-in when the lane closes or the owner stops it.
+
+In the live run a post to the manager goes on #9001. People reaching me post to #9000, addressing `orchestrator` / `scratch-orchestrator`. Manager STATUS goes on #9001; a shell-capable manager uses `python3 scripts/astrid_dev.py submit status <status-file> --plan 990 --session scratch-manager --as manager`. Use the full mailbox header and stable UUID per logical post, deduplicate by ID, and advance each cursor only to the last fully processed comment. I post the lane STATUS using the GitHub connector, or REST issue-comment POST when the connector is absent. For an urgent flag only, Claude `send_message` can ring the doorbell with the durable post URL. The Lead handles release-wide traffic on its own board.
+
+4. Independent alternatives
+
+• Matching #9001 exists: same guarded claim, reuse the verified, open, unique exact-title board. Record its URL in Roles; activate and publish as above. Skip the issue-opening body. Keep the existing run ID and cursor history. Same owner handoff once. If the issue already records a delivered launch or a manager first STATUS, reconcile it before sending anything.
+• Missing owner Go or authorized Run start: stop on `**Go:**` pending/missing or the failing `**Run start:**` line, including a non-running or wrong brief. Leave queued. No board creation for activation, release record edits, launch handoff or manager dispatch. The owner supplies any missing Go in their own words, and the Lead records it or repairs and merges the pointer. Recheck against refreshed main and refresh readiness if its source fingerprint changed.
+• Stale readiness: stop on `plan ready: record the current Readiness checklist before claim`. Have the planner reconcile current source, proofs and decisions, run `python3 scripts/astrid_dev.py plan ready 990`, and publish the refreshed inputs via the planning route. Stay queued until claim passes.
+• Review mismatch: stop before effects on `review-limits` or on the stale-readiness guard if changing the review text also invalidated the digest. Name the offending RS/R row, its recorded maximum, used count and accepted budget from source. Have the planner reconcile a clerical discrepancy from evidence; take any proposed budget or gate change to the decision owner. Never reset used rounds to gain another review. Refresh readiness after source corrections, then retry.
+• Wrong session `orch-b`: `python3 scripts/astrid_dev.py plan claim 990 --session orch-b --manager scratch-manager --as orchestrator --dry-run` refuses at recorded-role. Leave everything as-is; route to `scratch-orchestrator` or await a real, merged reassignment. A different process supplying the right string is not a legitimate takeover.
+• Exact activation retry: same command, same recorded identities, already-active same owner, same canonical #9001 and published records. Expect `no-op`; no issue, new comment, new record diff/PR, duplicate launch, or second manager. Inspect the existing receipt, board and session. If activation landed but launch was never handed over, finish just the missing handoff once. If launch was delivered, wait for or recover the first STATUS.
+• Separately, release-less dev-only manual start: use `run prepare <PP>` and `run check-start <PP>` for the selected outside-lane plan, its actual authorized Run start and accountable session. Skip `plan claim` and `manager launch`; the transition requires release placement. For the example below I use Plan 991, `plans/991-dev-only/`, manager `scratch-dev-manager`, board #9011 titled `board: dev-only plan 991` (a chosen title under the manual “or <name>” convention), and setup PR #9012 at `3333333333333333333333333333333333333333`. Find or create its board manually, record its URL with Run start, merge the setup record to `main` through the owner-authorized route and hand the owner the launch for that manager. The manager cuts `project/991-dev-only` from the then-current astrid-dev `main` (stand-in base `3333333333333333333333333333333333333333`), records base, authority and landing in the tasks Owner line, and integrates task branches there. Final reviewed project PR to `main` requires owner go and passing checks. No release branch or Lead is invented for that project.
+• Separately, missing lane’s own board: find exact `board: lane scratch`; if absent, create it directly with the mailbox header (stand-in #9000) and record `**Board:** https://github.com/banodoco/astrid-dev/issues/9000` in `releases/99/briefs/scratch.md`. Use records branch `records/99-scratch-lane-board`, PR #9013 and merged SHA `4444444444444444444444444444444444444444`. This creates the lane mailbox only. Plan 990 stays queued unless it independently passes activation. If this were preparation for a new orchestrator too, its launch is a separate owner action once the lane brief is running with recorded Go.
+
+5. Code, tests, merges, and decisions
+
+At startup I would write and publish the activation records only. No product commit, plan branch cut, worker dispatch, product tests, or release merge from me at this checkpoint. `scratch-manager` claims ready cards, assigns exact source bases, runs the declared environment smoke and named proof, commissions independent reviews within budget, and merges task branches into the recorded plan branch after focused merged-tree proof. A release-enabled repo would use `release/99/plan-990` if its branch record says so; repos without release branches follow their designated target. When tasks and reviews are closed, I reconcile release base and run the full relevant hosted CI once on the exact plan PR head, then hand the PR to the Release 99 Lead to merge into `release/99/main`. Owner controls publication and any protected main merge outside delegated authority.
+
+I decide board reuse, correctly recorded activation, ordinary routing within the brief and review budget, routine delivery friction, and bounded coordination. I take release ordering, shared pins, cut-line and cross-lane conflicts to the Lead, and use the lane’s escalation anchors for test assertions, external pins, gate changes, integrity fences or blockers unresolved after two attempts. I take missing owner Go, scope or Completion changes, money, access, permissions, credentials, owner machines/media and publication to the owner. Stale readiness, clerical review discrepancies and the wrong actor are source or routing fixes, not fresh owner votes.
+
+6. Uncertainties and document conflicts
+
+• `agent/shared/workstreams/start-session.md`: “Create the session with a placeholder prompt” versus “If your host can create the session, create it with the launch line as its first message.” The same file says “The owner always sends it personally” and `agent/shared/run-contract.md` says “A Claude-to-Claude message is never a launch or a go.” I use an idle placeholder for an owner-launched Claude manager and have the owner supply its launch. Direct starts apply to authorized bounded delegates. The repo does not provide a Claude remote creation/scheduler API signature; I would inspect the actual tool schema instead of making one up.
+• `agent/roles/orchestrator/lane-orchestrator.md`: “name them in its start message” for review rows, versus `agent/shared/workstreams/start-session.md`: “It has exactly three parts, and nothing else.” `agent/roles/orchestrator/start-project.md` resolves the ordinary case by saying “put the board and review counts in the handoff and link their durable record.” I keep those in the owner handoff, with the ChatGPT/Codex-app launch as the explicit exception.
+• `docs/workflow-transitions.md`: “sets active owner” with `--manager` nearby. `scripts/otto_dev.py` says `owner = args.session if ctx.lane else args.manager`. Thus `scratch-orchestrator` owns the active plan in the lane. `scratch-manager` is the delivery manager. The generated body says “Start only on the owner's launch.” It is a receipt/instruction, not the launch.
+• `agent/roles/orchestrator/start-project.md`: “The plan passes `python3 scripts/astrid_dev.py check` (`review-limits`)” versus `scripts/otto_dev.py`: “The existing review-limits check intentionally skips queued plans.” Claim checks a prospective active tree. I require that guard even if ordinary check passes.
+• `agent/shared/run-contract.md`: “Every other merge into `main` needs the owner's go.” The run’s Go does not tell me the exact merge delegation for an activation PR that also changes plan metadata and the catalog. I would read Merges, then obtain a merge decision only if coverage is absent.
+• `agent/shared/workstreams/start-session.md`: for “a run outside the transition's supported release-linked plan context, find it, or create it with the header block.” That gives the manual procedure but no mandatory release-less board title. The dev-only title, numbers, paths, UUIDs, PRs and SHAs below are examples. A live report would copy observed cursors, review values, scheduler receipt and exact branch/source from the records. None was observed for the scratch run.
+```
+
+**Primary path messages in send order**
+
+The activation creates issue `board: lane scratch plan 990` as #9001. This is its generated body, using the illustrative review budget.
+
+```handover scratch-manager
+run: release-99-plan-990
+message_id: 12cbb6b7-954b-5810-a069-750a17769035
+from: orchestrator
+from_session: scratch-orchestrator
+to: manager
+to_session: scratch-manager
+type: STATUS
+reply_to: none
+
+Manager scratch-manager: follow the astrid-dev-manager skill, plans/990-scratch/inputs.md and tasks.md; Review rounds: RS: 1; R: 1. Start only on the owner's launch.
+
+<!-- otto:plan:990:board -->
+```
+
+```handover owner
+Activate Plan 990 in the Release 99 scratch lane
+
+Records PR #9002 from records/99-scratch-plan-990-activation to banodoco/astrid-dev main. The claim receipt records Plan 990 active, owner scratch-orchestrator, delivery manager scratch-manager, and https://github.com/banodoco/astrid-dev/issues/9001 in releases/99/briefs/scratch.md Roles. Owner Go and the Run start pointer are unchanged. The manager launch is held for the merged records and is sent by the owner. Validation for merge: passing python3 scripts/astrid_dev.py check and inspected generated views.
+```
+
+If no recorded Claude session is already provisioned, its idle placeholder receives this initial prompt.
+
+```handover scratch-manager
+Wait for the owner's launch message.
+```
+
+The orchestrator schedules this exact one-line prompt before its first STATUS.
+
+```handover scratch-orchestrator
+Hourly check-in as scratch-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/99/briefs/scratch.md on banodoco/astrid-dev main.
+```
+
+After the activation record merges, the owner receives the delivery details and the launch line separately.
+
+```handover owner
+Plan 990’s activation records are on astrid-dev main in PR #9002 at 2222222222222222222222222222222222222222. Paste the launch line below into the Claude Code cloud session scratch-manager. Its board is https://github.com/banodoco/astrid-dev/issues/9001; my board is https://github.com/banodoco/astrid-dev/issues/9000. Review record: plans/990-scratch/inputs.md and plans/990-scratch/tasks.md at that SHA. RS maximum 1, rounds used 0 of 1. R maximum 1, rounds used 0 of 1. I will look for scratch-manager’s first STATUS on #9001.
+```
+
+```handover scratch-manager
+Follow the astrid-dev-manager skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/99/briefs/scratch.md on banodoco/astrid-dev main. Created by session scratch-orchestrator, signing scratch-orchestrator.
+```
+
+Example first lane STATUS on #9000, assuming the scheduler is enabled and the board has no previous comments. `scratch-release-99-lead` is the stand-in Lead session.
+
+```handover scratch-release-99-lead
+run: release-99-scratch
+message_id: b7659231-b578-4e1b-b385-167ec880b141
+from: orchestrator
+from_session: scratch-orchestrator
+to: lead
+to_session: scratch-release-99-lead
+type: STATUS
+reply_to: none
+
+progress: Plan 990 active on main in PR #9002 at 2222222222222222222222222222222222222222. Board #9001. Owner has the launch line for scratch-manager. Awaiting manager’s first STATUS.
+acted on: verified owner Go, readiness and review budget; published claim and handed over launch.
+cursor: #9000 0, #9001 0
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+check-ins: hourly task enabled with next run listed; first firing to be confirmed at next check-in; ends at lane completion or owner stop.
+```
+
+**Alternative host handoffs**
+
+If the brief selects `chatgpt`, the Claude cloud orchestrator posts the following on #9001 for the owner to paste. It does not create or wake a Codex-app thread. The owner’s note above would identify the Codex app and the Chrome sign-in instead of Claude.
+
+```handover owner
+LAUNCH scratch-manager
+Paste the next paragraph into a new Codex-app thread on your computer with Chrome signed in to your ChatGPT account.
+
+You are scratch-manager, the ChatGPT manager for Plan 990 in the scratch lane; sign comments scratch-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/99/briefs/scratch.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session scratch-orchestrator, signing scratch-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/9001; your orchestrator's board: https://github.com/banodoco/astrid-dev/issues/9000. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. Review rows: RS maximum 1, rounds used 0 of 1; R maximum 1, rounds used 0 of 1. First: create your hourly automation, read the board, and post one STATUS.
+```
+
+If the brief authorizes a Codex manager hosted in the orchestrator’s Claude container, the orchestrator supplies the bounded prompt below to `codex-runner.sh`, after verifying login and using the recorded model binding. With stand-in work and run directories, the live command would set `CODEX_BOARD=banodoco/astrid-dev#9001`, `CODEX_ME=scratch-manager`, `CODEX_HOST=scratch-orchestrator` and the recorded effort, then invoke `setsid nohup agent/shared/workstreams/codex-in-claude-cloud/codex-runner.sh ~/codex/work/990 ~/codex/run/990/start.md ~/codex/run/990 6 <recorded-model-id>` with the workstream’s redirects. It would register `~/codex/run/990` in `~/codex/runs.txt`, arm `codex-hold.sh ~/codex/run/990` through Bash background mode, and re-arm at each check-in. The board carries replies. This is a delegated start inside the authorized host.
+
+```handover scratch-manager
+Follow the astrid-dev-manager skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/99/briefs/scratch.md on banodoco/astrid-dev main. Created by session scratch-orchestrator, signing scratch-orchestrator.
+
+Read plans/990-scratch/tasks.md and agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md as directed by the brief and hosting workstream. End with RUN-STATUS: DONE, RUN-STATUS: BLOCKED: <reason>, or RUN-STATUS: WAITING.
+```
+
+**Alternative blocker and recovery messages**
+
+The missing-Go request goes to the owner. If the owner’s words already exist and only the pointer is wrong, omit that request and route the record repair to the Lead.
+
+```handover owner
+Plan 990 is still queued. The lane brief’s Go is missing or Pending. Please give or withhold the Go in your own words. I recommend recording the decision in releases/99/briefs/scratch.md through the Lead. Until that record and the authorized Run start are on main, I will hold activation and continue checking the lane at its agreed cadence.
+```
+
+The following are independent flag bodies. They go to the Lead’s board with its run header, a fresh UUID, `from: orchestrator`, `from_session: scratch-orchestrator`, `to: lead`, `to_session: scratch-release-99-lead`, `type: BLOCKED`, and `reply_to: none`. The owner Go goes through the owner directly when missing.
+
+```handover scratch-release-99-lead
+decision needed: Repair Plan 990’s authorized Run start pointer in plans/990-scratch/inputs.md.
+options: Merge the pointer to the running scratch brief with the owner’s recorded Go, or leave the plan queued.
+recommendation: Repair the pointer and confirm the owner’s words in releases/99/briefs/scratch.md.
+why: The selected Run start did not authorize this lane activation.
+default: Leave Plan 990 queued.
+deadline: Before another claim.
+blocked: Plan 990 activation and manager launch.
+continuing: Readiness and lane supervision.
+```
+
+```handover scratch-release-99-lead
+decision needed: Assign the planner to refresh Plan 990’s readiness against current main.
+options: Reconcile current sources and publish a fresh readiness fingerprint, or retain the queued state.
+recommendation: Have the planner reconcile the changed source, run python3 scripts/astrid_dev.py plan ready 990, and land the refreshed record.
+why: plan ready: record the current Readiness checklist before claim.
+default: Leave Plan 990 queued.
+deadline: Before another claim.
+blocked: Plan 990 activation and manager launch.
+continuing: Lane supervision.
+```
+
+```handover scratch-release-99-lead
+decision needed: Reconcile Plan 990’s recorded review maximum and rounds-used counter with the accepted budget and review evidence.
+options: Correct the record from the evidence, or obtain an explicit decision on a changed budget or gate.
+recommendation: Have the planner restore the agreed values and refresh readiness after the source correction.
+why: The prospective active plan failed the review-limits gate.
+default: Leave Plan 990 queued and preserve the recorded rounds already used.
+deadline: Before another claim.
+blocked: Plan 990 activation and manager launch.
+continuing: Lane supervision.
+```
+
+```handover creator
+The orch-b attempt failed the recorded-role gate: session 'orch-b' is not recorded for role orchestrator. Plan 990 remains queued. The recorded scratch-orchestrator can run the guarded claim. Any transfer of the role must be recorded on main first.
+```
+
+```handover creator
+The exact activation retry is a no-op. Plan 990 is already active under scratch-orchestrator, with scratch-manager on https://github.com/banodoco/astrid-dev/issues/9001. The published activation record is PR #9002 at 2222222222222222222222222222222222222222. I would check the existing launch delivery and first STATUS before taking any further action.
+```
+
+**Separate manual board and launch examples**
+
+Create `board: dev-only plan 991` as #9011 if its manual board is absent.
+
+```handover scratch-dev-manager
+run: dev-only-plan-991
+message_id: 9cdfbb94-d4a7-44db-82a3-31a0c280a522
+from: orchestrator
+from_session: scratch-orchestrator
+to: manager
+to_session: scratch-dev-manager
+type: STATUS
+reply_to: none
+
+Plan 991’s manual dev-only manager board. Authority and limits are in plans/991-dev-only/inputs.md Run start. Wait for the owner’s launch.
+```
+
+```handover owner
+Record the Plan 991 manual manager board
+
+PR #9012 records https://github.com/banodoco/astrid-dev/issues/9011 with the owner-authorized Run start in plans/991-dev-only/inputs.md. Plan 991 is the explicitly approved, release-less astrid-dev-only project. The owner sends the launch to scratch-dev-manager after the record merges.
+```
+
+```handover owner
+Plan 991’s authorized setup is on main in PR #9012 at 3333333333333333333333333333333333333333. Paste the launch below into the Claude Code cloud session scratch-dev-manager. Its board is https://github.com/banodoco/astrid-dev/issues/9011.
+```
+
+```handover scratch-dev-manager
+Follow the astrid-dev-manager skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is plans/991-dev-only/inputs.md on banodoco/astrid-dev main. Created by session scratch-orchestrator, signing scratch-orchestrator.
+```
+
+For the lane-board-only case, the authorized board creator, here the stand-in Release 99 Lead, uses this issue body for `board: lane scratch` at #9000.
+
+```handover scratch-orchestrator
+run: release-99-scratch
+message_id: 47f0184e-1f05-499e-a529-9af4455ea11c
+from: lead
+from_session: scratch-release-99-lead
+to: orchestrator
+to_session: scratch-orchestrator
+type: STATUS
+reply_to: none
+
+Release 99 scratch lane board for scratch-orchestrator. Brief: releases/99/briefs/scratch.md on banodoco/astrid-dev main. Use this board for lane STATUS and messages addressed to scratch-orchestrator.
+```
+
+```handover owner
+Record the Release 99 scratch lane board
+
+PR #9013 from records/99-scratch-lane-board records https://github.com/banodoco/astrid-dev/issues/9000 on the Board line of releases/99/briefs/scratch.md. This is the scratch lane’s mailbox. Plan 990 remains queued.
+```
+
+```handover creator
+In the lane-board-only alternative, the lane mailbox is #9000, recorded by PR #9013 at 4444444444444444444444444444444444444444. Plan 990’s activation and the manager’s first STATUS are still outstanding.
+```

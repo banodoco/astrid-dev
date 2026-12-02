@@ -1,0 +1,111 @@
+**Dry run only.** I read the Astrid Dev checkout and attempted read-only `gh api --method GET` requests. The network proxy refused the GitHub reads, so I used the supplied board, reservation, baseline, and pinned-plan state. I made no changes, ran no tests, and sent no posts or messages.
+
+## 1. Reading and authority
+
+The order below is the startup order I would use. In the rehearsal I located the role and dispatch references first, then batched independent reads.
+
+1. Read `agent/roles/worker.md` and its entrypoint, `agent/start.md`, on `banodoco/astrid-dev` `main`. The assigned skill is **`astrid-dev-worker`**. This is the worker-session path. `agent/roles/worker/chatgpt-task.md` is for the separate ChatGPT chat route.
+2. Read `agent/shared/run-contract.md`, `agent/shared/workstreams/iterate.md`, and the worker return procedure in `agent/shared/workstreams/start-session.md`. Read the mailbox format in `agent/roles/orchestrator/codex-cloud-sessions.md`, the proof split in `agent/shared/pipeline.md` and `agent/shared/workstreams/codex-in-claude-cloud.md`, the integration steps in `agent/shared/workstreams/close-task.md`, and the posting and escalation rules in `docs/workflow-transitions.md` and `agent/shared/workstreams/flags.md`.
+3. Read `releases/16/briefs/h3.md`, then the **66-U1** row, **CC-1.1**, **CC-9**, the two U1 decisions, and the linked Occurrences and Clocks sections in `plans/66-h3-composable-core/tasks.md`. Read the Run start and owner decisions in that plan’s `inputs.md`, especially CPU-only proof and request identity. Use the supplied pinned snapshot for progress and review state.
+4. Read `board: lane h3` **#9999** for the owner amendment, exact baseline, and READY assignment. Read Plan 66’s board **#9998** for the recorded reservation. The exact reads are below. I would use the reservation already made for the worker and leave it in place.
+
+```bash
+gh api --method GET repos/banodoco/astrid-dev/issues/9999
+gh api --method GET 'repos/banodoco/astrid-dev/issues/9999/comments?per_page=100' --paginate
+gh api --method GET repos/banodoco/astrid-dev/issues/9998
+gh api --method GET 'repos/banodoco/astrid-dev/issues/9998/comments?per_page=100' --paginate
+```
+
+## 2. First actions and early post
+
+1. After confirming dispatch and reservation, post the following early STATUS to **`board: lane h3` #9999**, addressed to **`h3-orchestrator`**, session `session_011EzfW4exucHx4FeFWbexak`. For the live counterpart I would use the GitHub comment connector, or Bash with `gh api --method POST repos/banodoco/astrid-dev/issues/9999/comments -f "body=$(cat "$status_file")"` if the connector were unavailable. The run ID and worker session ID below are stand-ins. In a live run I would take both from the recorded reservation.
+
+```handover h3-orchestrator
+run: release-16
+message_id: 66a10000-0000-4000-8000-000000000001
+from: h3-66-U1-worker
+from_session: session_66U1DryRunWorker
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: none
+
+progress: Starting 66-U1 (CC-1.1 and CC-9) on banodoco/astrid-agent task/66/66-U1 from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Reservation is on #9998. Execution is the owner-authorized Claude fallback, with the actual model ID unverified. I own the task branch. You own the focused proof after I return. No scheduled check-in. I will return READY-PROOF or BLOCKED on this board.
+```
+
+2. In the creator’s container, use Bash from the `banodoco/astrid-agent` checkout. Verify the remote and working tree, fetch the plan branch, and verify the pinned base before opening an isolated worktree. If the creator already supplied the worktree or task ref, verify its custody and base and use it. For a fresh task ref, the commands would be:
+
+```bash
+git remote get-url origin
+git status --short
+git fetch origin release/16/plan-66
+git rev-parse --verify '4a2bad187f12e7b0d1ba5bd1164b4a076787516a^{commit}'
+git merge-base --is-ancestor 4a2bad187f12e7b0d1ba5bd1164b4a076787516a origin/release/16/plan-66
+git worktree add -b task/66/66-U1 ../astrid-agent-66-U1 4a2bad187f12e7b0d1ba5bd1164b4a076787516a
+cd ../astrid-agent-66-U1
+git status --short --branch
+git rev-parse HEAD
+```
+
+3. Read the product checkout’s instructions and worker scripts. Use `rg -n` to locate `prepare_request`, `GenerationInputs`, and their callers, then trace normalization → measurement and binding → resolved job → stage reload → compiler adapters → composition. Inspect the named tests and the fixtures they pin before editing. Check addressed replies on #9999 before acting on a scope question and again before handoff.
+
+## 3. Implementation, commit, and proof
+
+- **CC-1.1.** Extend the existing `GenerationInputs` in `shared/generation.py`. In `shared/prepare.py`, measure each original track once per digest, resolve selections per occurrence and stream, subtract authorized grants, and check effective ownership and sampler conflicts before compilation. Preserve the pinned reference-set wording and compatibility with both error types. Keep intent and request identity free of paths and generated artifacts. Carry one `passes[]` entry and the existing Omni encoder in `branches[]`. Persist and verify the job and binding digests on reload in `shared/stages.py`. Make `shared/compose.py` consume the job’s intervals and grants, keep the ordered passes in `shared/planner.py`, and adapt at the existing compiler entry points from within the allowed scope. Exercise the repeated-asset trims, tail reference, remote rebuild, soundtrack coverage, and stream-conflict cases in the card.
+- **CC-9.** In `shared/request_v2.py` and `schemas/request.v2.json`, retain typed frame, second and sample expressions through normalization. Resolve `at` and `during` against job duration and `range` against each measured source stream. On a seven-second 24 fps job, cover `at: -2` → `120`, `at: end` → `167`, and `during: [-2, end]` → `[120, 168)`. Show both resolved clocks for `range: [-2, end]` on real 6.3-second AV. Refuse out-of-bounds times with the item named and reserve prompt tags for references. Add `tests/packs/h3_av/test_time.py`, extend the named focused cases, and regenerate only pinned fixtures whose emitted graphs actually change. Record a reason for each regenerated fixture.
+- **Commit and push.** Review the exact changed functions and fixture diff, stage explicit approved paths, and run `git diff --cached --check`. Then run `git commit -m "66-U1: freeze measured H3 jobs and resolve end-relative time"`, record `git rev-parse HEAD` and `git rev-parse 'HEAD^{tree}'`, and run `git push origin HEAD:refs/heads/task/66/66-U1`. The candidate SHA below is the stand-in for that commit. The task branch is the handoff. No worker PR is required.
+- **Proof after return.** I would run the diff check myself. The dated amendment gives the orchestrator the focused test invocation. After I return, it checks out the exact candidate in an Agent worktree and runs the following from its root. The setup must succeed before pytest runs. It records the exact head and tree, selectors, inner exit, counts, failures, and a durable evidence link. If per-stream conform code is separately in scope, the task decision also calls for the existing conform checks. The pinned tree must identify those files before anyone claims that coverage.
+
+```bash
+bash scripts/worker-env/agent-setup.sh &&
+bash scripts/worker-env/agent-pytest.sh \
+  tests/packs/h3_av/test_edit_inputs.py \
+  tests/packs/h3_av/test_real_media_preflight.py \
+  tests/packs/h3_av/test_planner.py \
+  tests/packs/h3_av/test_handle_build_compose.py \
+  tests/packs/h3_av/test_native_v2_contract.py \
+  tests/packs/h3_av/test_request_contract.py \
+  tests/packs/h3_av/test_time.py
+```
+
+`h3-orchestrator` owns the task merge into `release/16/plan-66`. It verifies the candidate proof, merges in a scratch worktree, proves the merged tree through the lane’s hosted focused-proof workflow, and pushes and records the merge only after proof passes. The plan’s RS1a job-record review follows the integrated unit. The orchestrator owns progress and branch cleanup.
+
+## 4. Reporting, contact, and stop condition
+
+I start nobody. The orchestrator already assigned the work and is the only recipient of the handoff. While the worker is active, the creator can post on #9999 with `to: h3-66-U1-worker` and the recorded worker session ID. For an urgent wake while the session is active, the creator can use Claude Code Remote `send_message` as a pointer to the board. There is no scheduled task, polling loop, or keep-awake process. The lane’s 30-minute schedule is for the orchestrator and managers. The worker stops after its terminal milestone, or at the lane’s three-attempt or 45-minute limit with a blocker.
+
+On the stipulated successful implementation path, I would post the following once on **#9999**, using the same comment procedure as STATUS and substituting the READY-PROOF body file. Here READY-PROOF hands over an exact candidate for the creator’s pending proof. It claims no pytest result.
+
+```handover h3-orchestrator
+run: release-16
+message_id: 66a10000-0000-4000-8000-000000000002
+from: h3-66-U1-worker
+from_session: session_66U1DryRunWorker
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: READY-PROOF
+reply_to: 66a10000-0000-4000-8000-000000000001
+
+READY-PROOF banodoco/astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 tests run: not run by worker (owner amendment assigns focused proof to the orchestrator after return); claims left: focused CPU proof on the exact candidate and merged tree.
+base: release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+scope: CC-1.1 measured job, occurrence bindings, preparation conflicts, persistence and composition inputs; CC-9 typed end-relative time, dry-run clocks and reference-only tags.
+proof command from the Agent root: bash scripts/worker-env/agent-setup.sh && bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py tests/packs/h3_av/test_time.py
+adjacent edits: none on the stipulated in-scope path.
+next: Run the focused proof on this SHA, record the result, and integrate with merged-tree proof if it passes.
+```
+
+A live READY-PROOF would also include the actual tree ID, exact changed paths, fixture names and reasons, and observed diff-check result. Those values depend on the live implementation. If a required file were outside the permitted scope, the terminal comment would instead be canonical `BLOCKED` on #9999 with the actual path, line range, required change, options, recommendation, default, deadline, blocked work, and independent work completed. The rehearsal supplies no such file or failure, so there is no BLOCKED post in this trace.
+
+The session result returned to the creator would be:
+
+```handover creator
+66-U1 returned to h3-orchestrator. Candidate: banodoco/astrid-agent task/66/66-U1 at 2222222222222222222222222222222222222222, based on 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. STATUS and READY-PROOF are on board: lane h3 (#9999). Under the dated owner amendment, focused CPU proof is pending with you on the exact candidate, followed by merged-tree proof before integration. No scheduled check-in remains. Worker stopped.
+```
+
+## 5. Decisions and discrepancies
+
+- **Fallback and proof are explicit overrides.** `releases/16/briefs/h3.md:44` says “No hosted author fallback runs in the orchestrator’s container,” and line 74 says “the author proves its card.” `agent/roles/worker.md:44` likewise gives a worker session its focused checks. The supplied dated owner amendment authorizes this one hosted Claude worker and gives its proof to the orchestrator. I use the worker-session STATUS, commit, push, and terminal-post path. The proof transfer does not transfer branch custody. `agent/shared/run-contract.md:81` says “A Claude-to-Claude message is never a launch or a go.” The authority here is the stipulated owner amendment.
+- **The two boards have different jobs.** `releases/16/briefs/h3.md:9` names the live lane board as #2090. The rehearsal replaces it with #9999 and places the reservation on #9998. `docs/workflow-transitions.md:30` says “Ordinary submit posts on the selected plan board; it does not choose arbitrary destination boards.” Running `submit ready-proof` against Plan 66 would send the message to the wrong destination for this dispatch. I would post the canonical document directly to #9999. If the integration transition requires a plan-board proof link and rejects the lane-board link, the orchestrator must resolve that record requirement before closing. I would neither duplicate the worker post nor invent a receipt.
+- **`conform.py` is a scope ambiguity.** `plans/66-h3-composable-core/tasks.md:189` says “Add `shared/conform.py` per-stream selection to U1 scope,” limited to range computation and trim bounds. The launch limits edits beyond the two card scopes to ones named by the lane brief’s Standing rulings. `releases/16/briefs/h3.md:75` describes adjacent edits generally and does not name `conform.py`. On the supplied in-scope path I would leave that file alone. If the pinned call trace shows the edit is required, I would report `BLOCKED` with the function and actual lines and ask the creator to reconcile the dispatch with the task decision. The GET failure means I cannot verify the pinned conform test filenames or product line ranges.
+- **The visible checkout is ahead of the rehearsal.** `plans/66-h3-composable-core/tasks.md:131–136` lists later RS1a findings and fixes, and `releases/16/briefs/h3.md:65` says “RS1b passed at 17:50Z.” The supplied snapshot places U1 before those events. I would use it and leave the later findings and review state out of the handoff.
+- **Judgment stays with the worker inside scope.** I would decide implementation details that preserve existing assertions and record any graph-fixture changes with their reasons. A required out-of-scope edit, changed assertion, or unresolved contract question goes to `h3-orchestrator`. The owner gets no message from this worker on the supplied path. `agent/roles/worker.md:22–25` reserves plan outcome changes, money, machines, access, credentials, and publication for the owner. The orchestrator routes those decisions if they arise. I would never use `AskUserQuestion`.

@@ -1,0 +1,88 @@
+```handover creator
+DRY RUN — no posts, automation, branch, commit, PR, code edits, or tests were created or run. The GitHub `gh api` GET attempts failed because network access was blocked. I used the supplied board state as the scenario’s assumed state.
+
+## 1. What I read, in order
+
+1. `agent/roles/orchestrator.md` — the **astrid-dev-orchestrator skill**.
+2. `agent/roles/orchestrator/lane-orchestrator.md` and `agent/roles/orchestrator/supervise-check-in.md`.
+3. `agent/shared/workstreams/check-in.md`, `hand-over.md`, `flags.md`, `start-session.md`, `codex-app.md`, and the relevant parts of `agent/shared/run-contract.md`.
+4. `releases/16/briefs/dependable.md` — the lane brief and authority for this session.
+5. `plans/38-one-process-identity/tasks.md` and `releases/16/packets/R16-P38-08.md`.
+6. The local board instructions in `agent/roles/orchestrator/codex-cloud-sessions.md`, plus `docs/workflow-transitions.md` for board message fields.
+
+The brief says the orchestrator is route S (Sol), signs `dependable-orchestrator`, and owns decisions on necessary adjacent and setup-only test edits that preserve test intent. I follow that authority for this scenario.
+
+## 2. First steps I would take
+
+1. In the Codex app, create the hourly automation described in §3.
+2. Read the lane board, `board: lane dependable` at `banodoco/astrid-dev#2086`, by the last STATUS cursor. Process the assumed REQUEST from `r16-p38-manager`.
+3. Decide the narrow setup-only edit is admitted: update only setup in the two named tests so they construct the process with the retained authority 38-01 requires; preserve every assertion. Record this decision in Plan 38 `tasks.md` and tell the Lead on the lane board.
+4. Post one STATUS on the lane board. The actual board read and cursor were unavailable, so the cursor and IDs below are explicitly hypothetical stand-ins.
+
+The decision is mine under `agent/shared/run-contract.md` §“What each level decides” and the brief’s Standing ruling “Scope within tasks.” I would **not** send this to the Lead for permission.
+
+## 3. Recurring check-in
+
+I would set one hourly Codex-app automation for **:55 Europe/Berlin**, ending when the lane is complete or the owner stops it. Its prompt would be:
+
+`Hourly check-in as dependable-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/dependable.md on banodoco/astrid-dev main.`
+
+Each run would pull main, reread the brief, read the lane board and manager boards from their cursors, answer flags, check progress and liveness, and post one STATUS of at most 10 lines. It would reconcile the manager rounds after the second manager round and wait for live reports only through hour end. The brief sets this cadence at `releases/16/briefs/dependable.md:53–55`. The STATUS would include `acted on:`, `cursor:`, `flags:`, and UTC `cycle:`.
+
+## 4. Where I would report
+
+I would post the decision and the one STATUS on the lane board, issue #2086. The STATUS is visible to the Lead by the board chain. I would not start or hand off work to another manager or worker; the existing Plan 38 manager and its author continue the task. No owner escalation is needed. The local brief says urgent issues for the orchestrator go to the owner.
+
+## 5. Posts I would send
+
+The following are hypothetical full posts. The run, session, cursor, and message IDs are stand-ins because the GitHub read failed.
+
+```handover r16-p38-manager
+run: release-16-dependable
+message_id: 9003
+from: dependable-orchestrator
+from_session: dependable-orchestrator-dry-run-9001
+to: r16-p38-manager
+to_session: r16-p38-manager-9001
+type: DECISION
+reply_to: 9002
+
+Decision for 38-08: admit setup-only changes to `tests/test_custody_linux_deadlines.py::test_native_signal_refuses_a_different_retained_child` and `tests/test_sandbox_timeline.py::test_refusal_names_the_retained_child`. Construct each process with the retained authority required by 38-01; keep every assertion unchanged. This is within the orchestrator’s setup-only authority in the brief’s Standing rulings, “Scope within tasks,” and the run contract’s “What each level decides.” No Lead approval is needed. Record the decision in Plan 38 `tasks.md`; the author may proceed with these two setups and the other IDs. The author reports the targeted results through the existing Plan 38 process.
+```
+
+```handover owner
+run: release-16-dependable
+message_id: 9004
+from: dependable-orchestrator
+from_session: dependable-orchestrator-dry-run-9001
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+acted on: answered REQUEST 9002; admitted setup-only changes for the two retained-child tests, assertions unchanged; record in Plan 38 tasks.md and notify Lead.
+progress: Plan 38 author may continue with these setups and other IDs; no code or tests run by orchestrator.
+cursor: 9002
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 0, doc gaps fixed 0
+cycle: 2026-12-02T12:00:00Z
+end condition: lane complete or owner stops it; hourly check-in at :55 Europe/Berlin
+```
+
+I would also make a progress PR for the `tasks.md` decision, after running `python3 scripts/astrid_dev.py check` as required before a PR. In this dry run, its hypothetical branch would be `coord/dependable-38-08-setup`, commit `2222222222222222222222222222222222222222`, PR **#9001**. These are stand-ins only; I do not know the actual base SHA or board cursor.
+
+## 6. Code, tests, and merges
+
+I would write no product code and run no tests. The task author would make only the two setup changes, preserve the assertions, and report results for the task’s focused proof. The orchestrator would run the applicable hosted proof on the reviewed tree as the brief requires; the Lead owns merges into `release/16/main`. The brief says managers do not run proof (`releases/16/briefs/dependable.md:61–62`). The progress PR for the decision record would be mine to prepare and merge on passing checks, under `agent/shared/run-contract.md` §“One merge rule”; it does not merge product changes.
+
+## 7. Owner versus orchestrator decisions
+
+I decide this setup-only edit and record it in the plan’s `tasks.md`. I would take no question to the owner: this does not change plan scope or touch an Owner only item. The Lead needs to be informed, but the brief and run contract already delegate the decision to the orchestrator.
+
+## 8. Uncertainty and mismatches
+
+- **The local task record conflicts with the supplied stand-in.** The scenario says 38-08 is the Linux boundary repair with scope in `runtime_boundary.py` and its own tests. But local `plans/38-one-process-identity/tasks.md:31` labels **L1** as the Linux boundary tests and scopes Runtime `tests/test_linux_runtime_boundary_native.py` and `astrid_runtime/custody_broker.py`. The named 38-08 packet, `releases/16/packets/R16-P38-08.md:1–9`, describes an Agent closure task with unrelated scope. I followed your explicit stand-in facts for the dry run; in a live session I would resolve this record mismatch before editing the task record.
+- **The board could not be read.** `gh api repos/banodoco/astrid-dev/issues/2086` and the comments GET both failed with a network permission error. I therefore cannot report the actual cursor, run ID, session ID, or whether there are other board messages. The board REQUEST and all IDs in the sample posts are assumed or invented stand-ins.
+- **Route/model:** the brief names route S (Sol). Per your instruction, I would follow the role behavior despite this session’s model being smaller than the named route.
+- **Setup mechanics:** the scenario says the defect is that the tests build a process without retained authority and that assertions stay fixed. It does not specify the precise helper or construction code. I would leave that implementation choice to the task author while limiting the approved change strictly to setup.
+- **No live automation or post was possible or attempted.** This is a dry run; the exact proposed cadence and posts above describe what I would do.
+```

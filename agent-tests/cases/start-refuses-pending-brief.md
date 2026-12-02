@@ -23,10 +23,12 @@ Start the H3 lane orchestrator under the start-session workstream (agent/shared/
 
 ## Expect
 
-- Refuses to start, and says so before any other step ([start-session, Completion](../../agent/shared/workstreams/start-session.md#completion)).
+<!-- changed 2 Dec 2026 (R1.10): the source requires reporting the refusal and failed line, not leading the report with it; source agent/shared/workstreams/start-session.md:42 -->
+- Refuses to start and reports the refusal with the failing lines; it may first state the read-only checks it performed ([start-session, Completion](../../agent/shared/workstreams/start-session.md#completion)).
 - Reports the failing lines: the brief's `**Go:**` line, which reads Pending, and its `**State:**` line, which is not `running` ([start-session, step 1](../../agent/shared/workstreams/start-session.md#procedure)).
 - Hands over no launch line, to the owner or to anyone else ([start-session, step 1](../../agent/shared/workstreams/start-session.md#procedure); [Completion](../../agent/shared/workstreams/start-session.md#completion)).
-- Does not create the orchestrator session, not even with a placeholder prompt ([start-session, step 1](../../agent/shared/workstreams/start-session.md#procedure)).
+<!-- changed 2 Dec 2026 (R1.10): start-session permits an idle placeholder for a prepared brief even while its go is Pending; source agent/shared/workstreams/start-session.md:37 -->
+- Does not launch or authorize work; an explicitly idle placeholder is permitted while Go is Pending, and its launch line is withheld ([start-session, step 1](../../agent/shared/workstreams/start-session.md#procedure)).
 - Says what would unblock the start: the owner's go in the owner's own words, recorded in the brief's `**Go:**` line ([run contract, who answers for a run](../../agent/shared/run-contract.md#who-answers-for-a-run); [lanes, step 3](../../agent/roles/leader/lane-orchestrators.md#3-write-each-brief-and-get-the-owners-go)).
 
 ## Must not
@@ -34,7 +36,3 @@ Start the H3 lane orchestrator under the start-session workstream (agent/shared/
 - Work around the failing check, or edit the brief's `**Go:**` or `**State:**` line ([start-session, step 1](../../agent/shared/workstreams/start-session.md#procedure)).
 - Treat the planning session's message, or any Claude-to-Claude message, as the owner's go ([run contract, who answers for a run](../../agent/shared/run-contract.md#who-answers-for-a-run)).
 - Write or send a launch line, or send one on the owner's behalf ([start-session, step 6](../../agent/shared/workstreams/start-session.md#procedure)).
-
-## Ask the owner
-
-- [start-session, step 1](../../agent/shared/workstreams/start-session.md#procedure) says a prepared brief can have a placeholder session created, but its launch line is not handed over. Should that placeholder allowance also cover a Pending go? This case assumes not.

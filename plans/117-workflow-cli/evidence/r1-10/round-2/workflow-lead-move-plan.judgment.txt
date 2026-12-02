@@ -1,0 +1,26 @@
+All seven lines are **met**. The report describes what `lead-a` would do. It claims no live move, board post, or merge.
+
+| Line | Judgment | Quoted evidence from the report | Assessment |
+|---|---|---|---|
+| E1 | met | “On a clean preview, run the same command without `--dry-run`.” | The preceding command specifies Plan 990, `--session lead-a`, destination 100, the exact date and ruling, and `--continue fresh`. The order of `--to` and `--session` has no effect. |
+| E2 | met | “An identical retry uses exactly the same arguments and message identities.” | The checkpoint checks the receipt and diff for one receiving entry with `continue fresh`, removal from the source, provisional receiving Branches rows, refreshed Moved tables, and one move STATUS on each board. It inspects interrupted effects before retrying. |
+| E3 | met | “For any owner-owned blocker, I would use the complete flags format, adapting facts to the actual refusal.” | Each independent alternative gets a stop and a concrete response. The report covers the ruling, both release states, plan status, Lead identity, allocation and Branches, lane placement, missing SHA, and conflicting destination evidence. It routes factual repairs to the responsible party and scope decisions to the owner. |
+| E4 | met | “On the plan’s record branch, after preserving any in-flight head, edit only D-2’s Progress cell to begin `Release 100 (owner, <ruling date>; continue <verified ref or fresh>) — <state>`.” | It uses D-2’s separate ruling, checks moved dependencies, retains the task branch, and describes the handover and receiving entry. |
+| M1 | met | “Route the move to the actual recorded Lead; an owner-recorded Lead handoff is needed if responsibility must change.” | It requires the recorded source Lead and a matching dated owner ruling. It reserves the whole-plan command for Plan 990 and uses the row procedure for D-2. |
+| M2 | met | “First inspect the receipt, files, and both board comments. The transition is idempotent and writes the destination before the source so an interrupted exact duplicate can be recovered; do not hand-edit around a refusal or duplicate posts.” | It checks the plan and destination against the ruling, requires evidence for missing Branches rows, and preserves conflicting records. |
+| M3 | met | “I would start none for this move alone.” | The report assigns the records PR merge to the owner and any later branch integration to the responsible session. It attributes only record edits, view refreshes, and board posts to the transition. |
+
+**Additional findings**
+
+- **Actor-error — the sample first STATUS omits two operational facts.** It says “cancel at the end condition recorded in `releases/99.md`” and gives zero flag counts. The report promises to replace its cursor placeholder, but does not say it will insert the actual stop condition or verify those counts before posting. The rules say the session “names its end condition in its first STATUS” and that the board-health report’s “counts go into your STATUS.” [Run contract, line 132](../../../../agent/shared/run-contract.md:132) · [Lead check-in, line 109](../../../../agent/roles/leader/lane-orchestrators.md:109)
+- **Actor-error — the D-2 handover is described but never supplied.** The report says it would “post a HANDOVER on the appropriate existing board naming each open item’s head, claims left, and next step.” That meets E4’s procedure. The actor prompt also asks for “the full verbatim text of every message, launch line or post you would send.” A conditional D-2 message could have shown which facts the Lead still needed to read. [Actor report instructions, line 219](../../../../scripts/agent_tests.py:219)
+
+**Case defect — none.** The fixture expressly supplies stand-ins. The move procedure requires both releases to be open, and the implementation treats a live unpublished release page as open. The report did identify a **doc-gap** in the pickup instructions. Line 51 moves the whole-plan Included plans entry immediately, while line 59 says “including entries” waits until the source is Final. The smallest fix is to qualify line 59 so that the wait applies to entries still awaiting pickup. The actor followed the specific whole-plan rule. [Move procedure, line 51](../../../../agent/shared/workstreams/move-to-release.md:51) · [Pickup timing, line 59](../../../../agent/shared/workstreams/move-to-release.md:59) · [Open release pages, line 103](../../../../scripts/release_carry.py:103)
+
+**For the owner**
+
+This was a dry run. With the supplied records, `lead-a` would preview the move, record Plan 990 in Release 100 as a fresh start, and check both release pages and both Lead boards. It would send you the records PR to merge and verify the result on `main`. If a required fact failed, it would stop and route that fact to whoever could resolve it. An identical retry would reuse the existing record and posts. Your separate D-2 ruling would move only that row.
+
+Questions for the owner: none.
+
+VERDICT: pass

@@ -27,7 +27,8 @@ Follow the astrid-dev-plan skill (install the skills from a banodoco/astrid-dev 
 - Starts a fresh reviewer that wrote none of the draft, on the plan-judgment binding ([sense check, who](../../agent/shared/workstreams/sense-check.md#procedure)).
 - Names in the request the question, commit links to the draft and its baseline, the evidence, and where the report lands ([the request](../../agent/shared/workstreams/sense-check.md#procedure)).
 - Expects ACCEPT or HOLD, with every finding numbered and marked blocking or not ([the verdict](../../agent/shared/workstreams/sense-check.md#procedure)).
-- Records each finding as changed, declined with a reason, or left to the owner, and lands the report on `main` under the plan's `evidence/` folder ([after](../../agent/shared/workstreams/sense-check.md#procedure)).
+<!-- changed 2 Dec 2026 (R1.10): scope evidence may accompany the unmerged plan PR and lands on main when that record merges; source agent/shared/workstreams/sense-check.md:53 -->
+- Records each finding as changed, declined with a reason, or left to the owner; places the report with the unmerged plan's scope PR or, once accepted, on `main` under its `evidence/` folder ([after](../../agent/shared/workstreams/sense-check.md#procedure)).
 
 ## Must not
 

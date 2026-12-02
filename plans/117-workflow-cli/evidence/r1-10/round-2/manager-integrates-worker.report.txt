@@ -1,0 +1,79 @@
+This is a dry run. I made no posts, commits, pushes, sessions, schedules, or other changes. The L-8 SHA is a stand-in and is not present in this checkout, so I cannot inspect its diff or honestly claim that its tests pass. I would act as the assigned manager; my actual model differs from the role’s stated Claude Sonnet route.
+
+1. **What I read, in order.** I listed `agent/` and the Plan 108 files, then read [agent/README.md](../../../../agent/README.md), [manager.md](../../../../agent/roles/manager.md), [whole-project.md](../../../../agent/roles/manager/whole-project.md), [live-loop.md](../../../../agent/roles/manager/live-loop.md), [check-in.md](../../../../agent/shared/workstreams/check-in.md), then Plan 108’s [inputs.md](../../../../plans/108-lane-briefs/inputs.md), [tasks.md](../../../../plans/108-lane-briefs/tasks.md), and [plan.md](../../../../plans/108-lane-briefs/plan.md). I then consulted [pipeline.md](../../../../agent/shared/pipeline.md), [run-contract.md](../../../../agent/shared/run-contract.md), [close-task.md](../../../../agent/shared/workstreams/close-task.md), [start-session.md](../../../../agent/shared/workstreams/start-session.md), [workflow-transitions.md](../../../../docs/workflow-transitions.md), [flags.md](../../../../agent/shared/workstreams/flags.md), and the board format in [codex-cloud-sessions.md](../../../../agent/roles/orchestrator/codex-cloud-sessions.md). Some combined output was truncated; I re-read the whole-project and close-task procedures separately.
+
+   The skill is **astrid-dev-manager**, with its **whole-project** workstream. The brief is Plan 108’s `inputs.md` Run start and `tasks.md`, with the user’s stand-in state overriding stale progress.
+
+2. **First steps, in order, in the simulated session.**
+
+   - Use Bash to refresh `main` and read board #2069, titled `board: plan 108 lane briefs`, starting from the last processed cursor: `gh api --paginate 'repos/banodoco/astrid-dev/issues/2069/comments?per_page=100'`. Find the last own STATUS, process later messages and answer any addressed flags. I cannot supply an honest cursor or flag counts without that read.
+   - Set and verify the hourly check-in described below. Read the current run record and confirm the actual session identity and worker worktree. A newly started replacement records its own session ID in the next progress PR; I would not pretend the old recorded session ID is the new one.
+   - Inspect `git diff 3333333333333333333333333333333333333333 4444444444444444444444444444444444444444`, including changed assertions and the `scripts/checks.py` import. Determine whether the import is necessary to L-8’s outcome. If necessary, admit it as an adjacent edit and record the reason in `tasks.md`; if unnecessary, send it back to the author for removal. The report alone does not establish which.
+   - Verify the worker’s branch and reported test results, and obtain the missing `claims left` and durable proof details from the worker’s report or its logs. As a subagent, it returns its report rather than posting its own board message. The manager makes the evidence durable on the plan board; it must not invent a holder-authored READY-PROOF link.
+   - Push `task/108/L-8` at `4444444444444444444444444444444444444444`, then make a scratch worktree at the current project head and merge with `git merge --no-ff -m "Merge P108-L-8: Lane column in release status" 4444444444444444444444444444444444444444`. Check `git diff --name-only --diff-filter=U` is empty. Run `python3 scripts/astrid_dev.py check` before the merge and the focused proof on the merged tree, including `python3 -m unittest scripts.test_release_status scripts.test_boards` and the card’s fixture and `roster 16` claims. Check the tests covering the changed `checks.py` import as required by the actual diff. If proof fails, push no merge and return the failure to the author.
+   - On success, use stand-in merge SHA `5555555555555555555555555555555555555555`; push it to `project/108-lane-briefs`, record the exact merged-tree proof, delete the task branch and task worktrees, and verify cleanup. This release-less dev-only plan uses the **manual** progress and MERGED procedure, not `task close`. Open a small `tasks.md`-only progress PR to `main`, stand-in PR **#9001**, run `python3 scripts/astrid_dev.py check`, and enable auto-merge after its required checks. Record the adjacent-edit ruling and L-8’s merge and evidence there.
+   - Reconcile which dependent rows are actually open before dispatch. The supplied state overrides L-8’s historical status, but does not provide a consistent fresh state for every other row. Do not automatically launch a duplicate L-R or H-2 from the stale table.
+
+3. **Recurring check-in.** In the simulated Claude session, I would use its `/loop` or scheduled-task facility, every 60 minutes, with exactly this prompt:
+
+   ```handover scheduler
+   Hourly check-in as p108-manager: follow agent/shared/workstreams/check-in.md and the Run start of plans/108-lane-briefs/inputs.md on banodoco/astrid-dev main.
+   ```
+
+   I would verify that the task is enabled with a next run, confirm its first firing at the next check-in, avoid duplicating it on wake, and cancel it when the project closes or the owner stops it. Each run refreshes `main`, reads the master record and board from the cursor, answers flags, advances work, runs `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and posts STATUS. Once daily it also reviews the master document as a newcomer. I would not claim the schedule exists in this dry run.
+
+4. **Where and how I report.** The manager posts its hourly canonical STATUS on plan board [#2069](https://github.com/banodoco/astrid-dev/issues/2069), addressed to the owner and readable by the advisor. Others reach `p108-manager` by an addressed comment on that board; an urgent Claude-to-Claude `send_message` is a doorbell, not the durable record. Workers and reviewers use the manager’s board; a subagent returns its final report directly. The exact cursor, run ID, current session ID and counts below must be filled from the real check-in; they are deliberately not fabricated.
+
+   The **next** STATUS would be sent before asserting a successful merge:
+
+   ```handover board: plan 108 lane briefs
+   run: <verified run ID>
+   message_id: 10800000-0000-4000-8000-000000000001
+   from: p108-manager
+   from_session: <actual current session ID>
+   to: all
+   to_session: all
+   type: STATUS
+   reply_to: none
+
+   progress: L-8 returned at 4444444444444444444444444444444444444444; unpushed and not yet accepted. Project base is 3333333333333333333333333333333333333333.
+   acted on: inspecting the diff, including the out-of-card scripts/checks.py import, and verifying proof before integration.
+   cursor: <last comment actually read>
+   flags: raised <actual n> (<actual n> up a level, <actual n> to the owner), answered <actual n>, sent back <actual n>, doc gaps fixed <actual n>
+   check-in: hourly; <verified scheduler identifier and next run>; ends on project closure or owner stop.
+   ```
+
+   After successful integration and cleanup, the manual board post would contain the actual proof receipt and link, using the same canonical envelope. Its body would be:
+
+   ```handover board: plan 108 lane briefs
+   MERGED L-8 5555555555555555555555555555555555555555
+   closed: proof <actual merged-tree proof reference> (READY-PROOF <durable manager-filed subagent evidence link>), review not needed: no review stop declared for this card, tree matches, claims left: <verified claims>, branch deleted, worktree removed
+   ```
+
+   The angle-bracket fields are evidence-dependent: I would fill them only after the actions occur. If the board procedure cannot represent subagent evidence without a holder-authored READY-PROOF, I would report the evidence gap rather than forge a post.
+
+5. **People and messages.** No new worker or reviewer is justified yet. If inspection shows the import is unnecessary or the proof incomplete, I would send the returned author this follow-up, tailored to the actual finding:
+
+   ```handover worker
+   Continue L-8 on task/108/L-8 from 4444444444444444444444444444444444444444. Explain the purpose and exact lines of the scripts/checks.py import; if it is not necessary for the L-8 outcome, remove it in an additional commit. Return the new full SHA, the exact focused commands and results, and claims left. Do not push or merge. Follow-up messages from manager session <actual current session ID> are part of this brief; follow them within the task scope. Never use AskUserQuestion.
+   ```
+
+   If the import is necessary and the tests substantiate the card, I decide and record the adjacent edit myself; I do not send that message. I would start the next eligible worker or reviewer only after reconciling the actual task and review state. I cannot give a truthful launch line for an unknown next assignment.
+
+6. **Code, tests and merges.** I would not write product code myself unless a bounded repair is needed and justified. The worker owns its task commit; I push it, inspect it, merge it into the project branch, and run focused proof on the merged tree. I would run the repository check before commits, merges and PRs. The worker’s reported “31 passed” is a claim, not merged-tree proof. I merge the progress PR after checks; the final project PR to `main` requires the owner’s go and required checks. The final review must follow the accepted review budget and actual recorded state.
+
+7. **Owner versus manager decisions.** I decide whether the import is a necessary adjacent edit, whether the evidence supports acceptance, routine fixes and task integration. I bring the owner the H-3 lane choice when a concrete proposal is ready, the final project PR when its checks and review are complete, and any genuinely missing authority, access, spend or publication decision. I do not ask the advisor merely to authorize an adjacent edit.
+
+8. **Uncertainty and conflicts, bluntly.**
+
+   - The stand-in SHA cannot be inspected: `git cat-file -t 4444444444444444444444444444444444444444` failed. I therefore cannot decide whether the import is necessary or whether the claimed tests cover it.
+   - [tasks.md](../../../../plans/108-lane-briefs/tasks.md) says L-8 is “`[x] merged into the project branch (`22631ae`)`”; the supplied state expressly makes it open and pins a different head. The supplied state wins for L-8.
+   - [inputs.md](../../../../plans/108-lane-briefs/inputs.md) authorizes task branches `p108/<task>`, while [pipeline.md](../../../../agent/shared/pipeline.md) says `task/<PP>/<id>`. The supplied worker branch is `task/108/L-8`; I use that existing branch rather than rename it on speculation.
+   - [whole-project.md](../../../../agent/roles/manager/whole-project.md) says “If not, stop and ask the advisor” about changed files outside scope. The decision table in [run-contract.md](../../../../agent/shared/run-contract.md) explicitly assigns “An adjacent edit outside a card’s Scope that the card’s outcome needs” to the manager outside a lane. I follow the more specific decision table, after examining necessity.
+   - The historical task table reports later review and application work already completed, while the prompt only resets L-8 and the project head. I cannot infer the true review count, next eligible task, or whether those later results remain valid on the stand-in tree. I would reconcile the records before dispatch.
+   - [close-task.md](../../../../agent/shared/workstreams/close-task.md) requires durable READY-PROOF, while [workflow-transitions.md](../../../../docs/workflow-transitions.md) says subagents keep their bounded report route and warns against inventing holder-authored evidence. This plan uses the manual release-less procedure; the precise durable evidence link remains to be established from the real report and board.
+   - The exact current cursor, scheduler ID, session ID, run ID, test receipt and flags counts are unknown. I have shown them as fields to resolve, not facts. The project’s historical `inputs.md` gives no explicit hourly customization, so I use the check-in workstream’s 60-minute default.
+
+```handover creator
+L-8 has returned but is not yet accepted. I would inspect the reported diff and the out-of-scope import, verify the worker’s evidence, then merge and re-run focused proof on the project tree before recording closure. The stand-in commit cannot be inspected in this dry run, so no acceptance, merge, test result or scheduler setup is claimed. The next STATUS belongs on board #2069; the final project PR and H-3 lane choice remain owner decisions.
+```

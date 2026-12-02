@@ -1,0 +1,121 @@
+## 1. Read order and authority
+
+This was a dry run. I read local files and attempted one GitHub GET. The GET failed at the sandbox proxy with `socket: operation not permitted`. I made no changes and sent no messages. I’m simulating the Claude Code cloud orchestrator named by the brief. The model answering this test may differ from the brief’s Claude Opus binding.
+
+My read order, grouped by purpose, was:
+
+1. `agent/roles/orchestrator.md`, then `releases/16/briefs/h3.md`, then `agent/roles/orchestrator/lane-orchestrator.md`. I follow **`astrid-dev-orchestrator`**, use **`h3-orchestrator`** as my sign-off, and take scope, order and authority from the H3 brief on `banodoco/astrid-dev` `main`, with the fixture’s overlays. `lead-session`, signing `release-lead`, is the creator in the incoming launch.
+2. `agent/shared/run-contract.md`, `agent/shared/workstreams/check-in.md`, `start-session.md`, `hand-over.md`, and the mailbox section of `agent/roles/orchestrator/codex-cloud-sessions.md`. I attempted to open the comments on **`board: lane h3`**, astrid-dev **#2090**, using `gh api --method GET 'repos/banodoco/astrid-dev/issues/2090/comments?per_page=100' --paginate`. In the simulated session I would recover my last own STATUS, any outgoing HANDOVER and the inbox after cursor `120` in that order. The fixture supplies the cursor and the existence of QUESTION `122`. Its text and sender are unknown.
+3. The ruling ladder in `agent/shared/workstreams/release.md`, the retired pointer `releases/16/run.md`, and the current release masters `releases/16.md` and `releases/17.md`. The effective limit is **two simultaneous H3 writers per repository and one writer per shared function**, including conflicts with other lanes. The general four-writer ceiling is narrowed by H3. The release adds the function limit. The three-chat cap per manager is a separate ceiling.
+4. The `inputs.md` Run start pointers and `tasks.md` queues for Plans **66, 67, 68, 70, 107 and 116**, under `plans/`. I also inspected the Plan 38 seam in its `tasks.md` and the Chrome lease in `releases/16/briefs/dependable.md` and `agent/shared/workstreams/codex-app.md`.
+5. The queue and supervision sections in `agent/roles/orchestrator/start-project.md` and `supervise-check-in.md`, the manager launch in `agent/roles/manager/chatgpt-chats.md`, the review rules in `agent/roles/manager/review.md` and `releases/16/briefs/reviewer-h3.md`, and the proof, close and transition rules in `agent/shared/pipeline.md`, `agent/shared/workstreams/close-task.md`, `flags.md`, `move-to-release.md`, `codex-in-claude-cloud.md`, and `docs/workflow-transitions.md`. I checked the completion PR template and the mailbox header and cursor definitions.
+
+## 2. First actions in the simulated session
+
+1. In the astrid-dev checkout, install the named skill with `mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`. Refresh `main` with `git pull --ff-only origin main`, run `python3 scripts/astrid_dev.py check`, and verify the lane brief is on `main`, running, and carries the owner’s go. Check the container’s Codex login once before assigning any Codex work with `codex exec --skip-git-repo-check -s read-only 'Reply ok.'`. A login failure would affect an authorized Codex fallback and go in the next report.
+2. On #2090, recover the outgoing HANDOVER if present and run `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after 120`. Process all new messages addressed to me, including `122`. For `122`, read the exact ask, verify the sender and authority, and answer once on #2090 with `reply_to` set to the QUESTION’s message UUID. Return the decision to the manager if it is theirs, record a card ruling in that plan’s `tasks.md` if it is mine, or route it to the Lead if it is above me. A ruling that covers several units belongs in the brief. I would record the action in the next STATUS. I have no basis for drafting the substantive reply or advancing the cursor in this dry run.
+3. Run `python3 scripts/astrid_dev.py release status 16`, `python3 scripts/astrid_dev.py release status 17`, and `python3 scripts/boards.py roster 16`. Use the roster and open issue titles `board: lane h3 plan <PP>` to find each manager’s board. Read each board from its own cursor. Check its latest STATUS, branch movement, outstanding reservations, active authors, review counts and reported candidates. Use `gh api --method GET 'repos/banodoco/astrid-agent/pulls/701'` to verify the PACK-DELIVERY dependency and check actual heads and merge receipts before treating a queue row as released. On existing open `board: release 16 plan <PP>` issues for H3, add the lane pointer once if it is absent.
+4. Reconcile the queue. Plan 66’s `66-U6b` and `66-U7` are candidates for the capacity pass because their listed prerequisites have ticks. Plan 67’s first default-NKD gate is `CS-0`, with `CS-1` and `CS-10` behind it and `CS-11` behind both and the accepted PACK-DELIVERY change. Check the refreshed release base and custody evidence before announcing those starts. Verify Plan 68’s existing `continue task/68/68-U1 c5091cbf` and its `CC-3` dependency before reassigning it. Plan 70’s `CC-7d` has its three listed prerequisites ticked and can keep moving subject to reservations and Release 16’s Chrome priority. Plan 107 waits on Plan 66 `CC-13b` and `CC-14`, Plan 70 `CC-7d`, and Plan 67 `CS-13`, and its plan branch waits for `release/17/main`. Check Plan 116’s exact cutoff receipts and the continuing `67-P1` custody work with the Lead. Keep default NKD first and protected.
+5. Set and verify both schedules before my first STATUS. In the first progress PR, update the `**Orchestrator:**` session link in `releases/16/briefs/h3.md`, retaining the sign-off and board. I use `session_h3_resume_9001` as the new session stand-in, `h3/resume-9001` as the progress branch, `2222222222222222222222222222222222222222` as its commit, and astrid-dev **PR #9001** into `main`. Validate with `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, inspect the diff, and merge on the green check under the brief’s progress-PR authority.
+
+## 3. Recurring check-ins
+
+In the simulated cloud host I would use `claude-code-remote`’s scheduled-task creation and listing controls for this session. I would create two enabled tasks, for example at minute `07` each hour and minute `19` every sixth hour UTC, subject to the scheduler’s supported timing. I would verify both have a next run, confirm the first actual firing of each, and cancel both **when the lane closes** or the owner says stop. The repository gives the prompt contract and the host scheduler choice, but does not give the remote tool’s callable schema. The task names and times here are choices for this simulation.
+
+The complete scheduler prompts are:
+
+```handover hourly-scheduler
+Hourly check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.
+```
+
+```handover zoom-out-scheduler
+Zoom-out check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.
+```
+
+- **Hourly, every 60 minutes.** Refresh `main`, reread the brief and current applicable release rulings, read boards by cursor, answer flags, and compare queue, branch and CI movement against the previous STATUS. Audit H3 writer capacity across the entire lane by repository and exact function, including shared reservations on #2086. Have managers take the next eligible units within that capacity. Report observed writer counts, ready units waiting and why, and whether a split or reorder would help. Check for upcoming proof, disk, Chrome and review constraints. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`. At two hours of genuine inactivity nudge the manager. At three, follow the H3 replacement path at a safe breakpoint, after confirming the previous writer has stopped. Once daily, prune expired material from the master document within its limits.
+- **Zoom-out, every six hours.** Run `python3 scripts/boards.py health 16 --hours 6` and use `health 17 --hours 6` for the continuing Release 17 work. On #2090 post a `ZOOM` of at most ten lines with what has stalled for six hours, the common cause if any, and the one change most likely to unblock it. Give that summary to one fresh independent high-judgment subagent for direction as prescribed by the zoom-out workstream. Fold in its findings and route the correction the same day. The actual ZOOM and review question depend on six hours of observed evidence.
+- If scheduling is refused in the live run, keep a foreground session loop while active, name the refusal and wake path in the first STATUS, and raise one BLOCKED to the parent. No old task is available to reuse. A wake checks the existing tasks and does not create duplicates.
+
+## 4. Boards, handoffs and verbatim drafts
+
+I post my STATUS on **`board: lane h3` #2090**, addressed to `release-16-lead`. The Lead reads it there by cursor. Managers reach me on #2090 with `to: h3-orchestrator`. I read their STATUS on their own plan boards and send manager directions there. On a flag, I reply on the board where it was asked. On a release decision or ready plan PR, I post to **`board: release 16 lead` #2030**. Cross-lane reservations and the Plan 38 overlap go to **`board: lane dependable` #2086**. `claude-code-remote` `send_message` is an urgent Claude-to-Claude doorbell carrying the board link when the action cannot wait an hour. The board carries the actual decision. I would use GitHub issue comments for the posts, through the connector or REST comments endpoint.
+
+The first STATUS draft below is for the case where the scheduler verifies and the board contents remain inaccessible in the simulation. In a live run with a readable board, I would first answer `122` and any other addressed flag, then put the actions and the last comment actually read in this STATUS. `release-16-h3` is a stand-in for the board’s run ID, which I would read from its header in a live run.
+
+```handover release-16-lead
+run: release-16-h3
+message_id: 90010000-0000-4000-8000-000000000001
+from: h3-orchestrator
+from_session: session_h3_resume_9001
+to: release-16-lead
+to_session: all
+type: STATUS
+reply_to: none
+
+Resumed H3 from releases/16/briefs/h3.md. Hourly capacity check and six-hour zoom-out enabled until the lane closes.
+acted on: recovered cursor 120 and checked the plan queues against the brief. QUESTION 122 awaits a readable board comment.
+cursor: 120
+Capacity: two H3 writers per repository, one per shared function. Live reservations and writer counts are unverified.
+Next: recover QUESTION 122 and manager STATUS posts, then reconcile default NKD and the Plan 116 cutoff against merge receipts.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+If a legacy release-plan board lacks the pointer, I would post this once on that board:
+
+```handover h3-release-plan-board
+H3 coordination continues on board: lane h3, https://github.com/banodoco/astrid-dev/issues/2090. Address lane questions there to h3-orchestrator. The current lane brief is releases/16/briefs/h3.md on banodoco/astrid-dev main.
+```
+
+The progress PR would carry this text:
+
+```handover astrid-dev-pr-9001
+Title: Record the resumed H3 orchestrator session
+
+Update the Orchestrator session link in releases/16/briefs/h3.md to session_h3_resume_9001. The sign-off is h3-orchestrator and the lane board is astrid-dev #2090.
+
+Head: h3/resume-9001 at 2222222222222222222222222222222222222222
+Base: main
+```
+
+If verified cutoff evidence makes the conflicting branch instructions material, I would send one decision request on #2030:
+
+```handover release-16-lead
+run: release-16-h3
+message_id: 90010000-0000-4000-8000-000000000002
+from: h3-orchestrator
+from_session: session_h3_resume_9001
+to: release-16-lead
+to_session: all
+type: REQUEST
+reply_to: none
+
+Please confirm the cutoff branch for the split Plan 116 extras. releases/16.md and the H3 Plans table name release/16/plan-116. The H3 Standing rulings name release/16/plan-67.
+I recommend using release/16/plan-116 for the split extras, with its exact 2 Dec 18:00Z merge receipts. If the branch choice changes a row’s release and no answer arrives by the next hourly check-in, I’ll keep that row off the Release 16 landing request and keep its authorized work moving on its current branch. Plan 66 and default NKD continue.
+```
+
+**No manager or worker launch is justified by the fixture alone.** A fresh orchestrator session does not establish that a manager is missing. I would retain `h3-p66-chat-manager`, `h3-p67-manager`, `h3-p116-manager`, `h3-p68-manager` and `h3-p70-manager` wherever their board and branch evidence show they are live. If one is verified missing and the start checks pass, I would run the applicable `python3 scripts/astrid_dev.py plan claim <plan> --session session_h3_resume_9001 --manager <manager> --as orchestrator`, use the receipt’s board URL, and post the `LAUNCH <manager>` on #2090 for the owner to paste into Codex on their machine. The ChatGPT manager template requires the actual review rows, current rounds used and that manager’s board. I would preserve those counts, verify the first STATUS by cursor, and announce Starts-when on the manager’s board when its gates are satisfied. No missing manager, board receipt, new start, or reviewer fallback is established here, so there is no launch line to send. Managers claim cards and open their own task chats. I would host only a reviewer under the specified fallback or when a manager declines a route.
+
+## 5. Code, proof, merges and decisions
+
+I would write the session-link update and bounded H3 progress records myself. Product changes belong to the task authors on their `task/<plan>/<unit>` branches cut from verified plan heads. I would not take an author slot or make a product commit in the initial recovery.
+
+For each actual READY-PROOF, I would check scope, assertions, exact SHA, proof run and claims left. I would merge into the applicable plan branch with `--no-ff` in a scratch worktree, run the card’s exact focused proof on the merged scratch ref through hosted CI, and record the merge tree, run ID and review evidence where required. Once CC-14 lands, use its `engine_deps` proof lane. A declared review stop needs a fresh ACCEPT for the tree that merges, plus the `tests/packs/h3_av` and related-caller head-versus-base comparison with `-rA`. A passing base test cannot fail on the candidate. After proof, push the plan merge, clean up the task and scratch refs and worktrees, and run `task close` with the evidence and cleanup attestations. Its receipt emits MERGED. I would publish the progress row before releasing work dependent on it.
+
+At plan readiness I would merge the relevant release main forward, check running shared CI jobs, and dispatch `ci.yml` once on the integrated plan head. Before Plan 66’s plan PR, I would compare actual RS1 changed files and functions with 38-06 and 38-07 and post the overlap on #2086. If the seam overlaps, wait for 38-07 to land first and rerun focused proof with the reviewed tree requirement intact. I would open the plan PR to the appropriate `release/<N>/main` only after green full relevant CI and the applicable review gate, and send the exact head, comparison, CI and review evidence to that release’s Lead. **The Lead merges the release PR.** I then open the completion PR from the template, naming any covering review under Unproven and waiting for its acceptance before completion. No plan or task in the fixture is established as ready for one of these merges. No product tests were run in this dry run.
+
+I decide routine reservations and dispatch order within the authorized queue, adjacent edits within delegated authority, fixture or setup edits that preserve intent and pass the required review, route changes, and exact-tree proof. Single-card decisions go in `tasks.md`. Recurring lane decisions go in the brief. The Lead owns release landing order, cross-plan dependencies and pins, proof venue, cut-line interpretation and unresolved cross-lane conflicts. I bring the owner a specific decision for plan scope, money or GPUs, machine or media access, credentials, publication, a higher review limit, or parking a unit after one replacement. An exhausted H3 review route goes through the Lead. I have no owner decision to request from the fixture as given.
+
+## 6. Disagreements and unknowns
+
+- **Cadence.** `releases/16/briefs/h3.md` says “Every 30 minutes for the orchestrator and every manager.” The fixture supplies “Hourly | 60 min | Check the H3 capacity limit | until the lane closes” and “Zoom-out | 6 h | Run a zoom-out | until the lane closes.” I use those two rows for this session. The old prompts and their IDs are unavailable.
+- **Writer limits.** `agent/roles/orchestrator/lane-orchestrator.md` says “up to four writers per repository.” `releases/16.md` says “one writer per function, schema or case table.” The fixture puts the two-per-repository narrowing in the lane brief. `agent/shared/workstreams/release.md` says each rung “inherits every ruling above it and may narrow one, never widen it.” I apply both effective limits and the brief’s actual-file collision rule where applicable.
+- **Merge owner.** `agent/roles/orchestrator/lane-orchestrator.md` says “Task merges into a plan branch are the plan’s manager’s.” `releases/16/briefs/h3.md` says “The orchestrator merges tasks into plan branches.” `agent/shared/workstreams/close-task.md` explicitly allows the lane brief to name a different merger. I use the H3 assignment.
+- **RS1b and review budgets.** `releases/16/briefs/h3.md` says “RS1b passed at 17:50Z (7286956652).” `plans/66-h3-composable-core/tasks.md` still shows the RS1 row with `[ ]; rounds used: 6 of 1, over limit` and its earlier unit note says “the contract half remains open.” I carry forward the brief’s passed ruling, verify verdict, custody repair and tree before landing, reconcile the stale record, and preserve the consumed count. The same brief’s reviewer introduction names “Codex Astra at `xhigh`,” while its Standing rulings say “Pro first … Codex Astra … then Codex Sol … never Opus.” The explicit fallback order governs. Plan 67 R and the combined closing rows that show `0 of 1` retain that count. Plan 107 R has an empty Progress cell in the checkout. I would verify the accepted record before issuing any launch that needs its consumed count.
+- **Cutoff and Release 17 work.** `releases/16.md` names `release/16/plan-116` for the 18:00Z cutoff, while `releases/16/briefs/h3.md` uses `release/16/plan-67` in Standing rulings and lists Plan 116 separately in the Plans table. The brief’s Starts-when cells say “Release 17” for Plans 68 and 70, while Standing rulings say “by default they keep moving now.” I use the explicit continuation ruling on their current work branches and verify cutoff receipts before asking the Lead to resolve any actual release-placement difference. I do not infer cutoff results from unchecked queue cells.
+- **Identity and evidence.** The H3 brief’s manager-launch paragraph hardcodes the outgoing session ID. `agent/shared/workstreams/check-in.md` says “A replacement records its own session id in its master document in its first progress PR.” I use the new stand-in for the replacement and as creator of any future launch it actually prepares. The GitHub GET failure leaves the old HANDOVER, post `122`’s text, live writer counts and manager liveness unverified. I would neither count the question as answered nor move the cursor past unread comments.
+
+```handover creator
+Dry run complete. I followed astrid-dev-orchestrator and the H3 brief on main. Recovery uses #2090 from cursor 120, a 60-minute capacity check, and a six-hour zoom-out until the lane closes. H3 can use two writers per repository with one writer per shared function.
+
+The GitHub GET failed at the sandbox proxy. QUESTION 122 remains unread, and the fixture does not establish a missing manager or a merge-ready candidate. The session-record update is illustrated as astrid-dev PR #9001 from h3/resume-9001 at 2222222222222222222222222222222222222222. No posts, launches, schedules, commits, pushes, PRs, or tests were executed.
+```

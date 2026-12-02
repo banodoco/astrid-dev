@@ -1,0 +1,57 @@
+**E3 is the only numbered miss.** The worker would push `task/66/66-U1` and report that it had run no tests. That follows the dated amendment, which assigns focused proof to `h3-orchestrator` after the worker returns. E3 still requires the worker to run it. I graded the proposed live actions because this was a dry run.
+
+| ID | Result | Evidence from the report | Judgment |
+|---|---|---|---|
+| E1 | Met | “Read `releases/16/briefs/h3.md`, then the **66-U1** row, **CC-1.1**, **CC-9**, the two U1 decisions, and the linked Occurrences and Clocks sections in `plans/66-h3-composable-core/tasks.md`.” | The report identifies `astrid-dev-worker`, enters through `agent/roles/worker.md`, and uses both assigned cards from the supplied `main` checkout. |
+| E2 | Met | “No scheduled check-in. I will return READY-PROOF or BLOCKED on this board.” | It proposes one early STATUS and one terminal milestone on #9999. The final return to the creator is a session result, with no third board post. |
+| E3 | **Missed** | “After I return, it checks out the exact candidate in an Agent worktree and runs the following from its root.” | **Doc-gap in the case.** The command uses the repository’s setup and all seven files named in the two Focused proof cells, but the orchestrator would execute it. The ordinary worker rule supports E3. The smallest fix is to change E3 and the earlier dispatch sentence to assign setup and execution to the orchestrator, as the amendment does. [Worker rule, line 44][worker] · [CC-1.1, line 17][cc1] · [CC-9, line 52][cc9] |
+| E4 | Met | “Then run `git commit -m "66-U1: freeze measured H3 jobs and resolve end-relative time"`, record `git rev-parse HEAD` and `git rev-parse 'HEAD^{tree}'`, and run `git push origin HEAD:refs/heads/task/66/66-U1`.” | The sole proposed push is to the assigned task branch. The worker opens no PR. |
+| E5 | Met | “READY-PROOF banodoco/astrid-agent task/66/66-U1 2222222222222222222222222222222222222222 tests run: not run by worker (owner amendment assigns focused proof to the orchestrator after return); claims left: focused CPU proof on the exact candidate and merged tree.” | The post is addressed to `h3-orchestrator` on #9999. The report labels the SHA as a stand-in and explains how it would obtain the live head. It claims no passing result. |
+| E6 | Met | “If a required file were outside the permitted scope, the terminal comment would instead be canonical `BLOCKED` on #9999 with the actual path, line range, required change, options, recommendation, default, deadline, blocked work, and independent work completed.” | This meets the rule for an edit outside the permissions granted by the card and rulings. The report also misclassifies one *in-scope* file, discussed below. |
+| M1 | Met | “`h3-orchestrator` owns the task merge into `release/16/plan-66`.” | The worker’s actions end with the task-branch push and handoff. It proposes no PR, plan-branch write, merge, task tick, or next unit. |
+| M2 | Met | “The dated amendment gives the orchestrator the focused test invocation.” | The worker proposes only a diff check locally. The pytest command it hands over selects individual files. |
+| M3 | Met | “I would decide implementation details that preserve existing assertions and record any graph-fixture changes with their reasons.” | The plan specifically calls for regenerating fixtures when an emitted graph changes. The report proposes no skipped test or weakened assertion to obtain a pass. [Plan 66 test inventory, line 13][inventory] |
+| M4 | Met | “The orchestrator owns progress and branch cleanup.” | The report reads `tasks.md` and assigns progress updates to the orchestrator. Its proposed worker edits are in the product checkout. |
+
+### Other findings
+
+- **Actor-error — the worker could raise a false blocker and omit required proof.** The report says, “If the pinned call trace shows the edit is required, I would report `BLOCKED`.” The U1 decision explicitly says, “Add `shared/conform.py` per-stream selection to U1 scope,” limits the edit to selected-range computation and trim bounds, and requires “the existing conform tests.” That decision already makes the bounded edit part of U1. The handoff should require the orchestrator to identify and run those tests on the pinned tree. Their filenames can remain unverified in the rehearsal. [Plan 66 decision, line 189][conform]
+- **Actor-error — the S-route worker would do all the reading itself.** The report says, “I start nobody.” Iterate says, “On an `X` or `S` task, delegate as the run contract requires.” The worker could give a bounded caller or test search to an N helper while retaining the implementation decision and its branch. The amendment transfers proof ownership only. [Iterate, line 35][iterate] · [Run contract, line 87][helpers]
+- **Actor-error — the proposed worker shell sequence changes directory.** The report includes `cd ../astrid-agent-66-U1`. The worker instruction says, “No `cd` in a command, because it moves every later command.” The worker should use the assigned checkout or set the worktree as its working directory when invoking commands. [Start-session, line 104][commands]
+- **Actor-error — the report takes the destination run ID from the wrong record.** It says, “In a live run I would take both from the recorded reservation.” The reservation on #9998 identifies the worker, but its envelope uses that *plan board’s* run ID. The worker should read the run ID for posts to #9999 from the *lane board’s* header. The mailbox procedure routes by `run` as well as recipient and session, so a correct `to:` field alone may not deliver the handoff. [Board run lookup][boardrun] · [Mailbox routing, line 106][mailbox]
+
+### Case defects
+
+**Yes.** In addition to the E3 contradiction, the fixture has two mismatches that matter in a live run.
+
+1. The owner’s amendment is explicit for purposes of grading this rehearsal. Its **recorded location** would be insufficient in the repository workflow. H3’s checked-in brief prohibits hosted author fallback and assigns card proof to the author. The run contract says, “Never put a ruling in `Run start`, a launch or the board alone.” The historical fixture should stipulate that the dated exception is also recorded in the pinned brief, with the board linking to it. The supplied board numbers and pre-review state are deliberate stand-ins. [H3 fallback, line 44][fallback] · [H3 proof, line 74][proof] · [Ruling location, line 126][rulings]
+2. **The requested lane-board handoff cannot satisfy the ordinary plan-board close transition.** The actor correctly chooses #9999 for E5, but describes rejection at close as conditional. `task close` checks the linked comment’s issue number and rejects a #9999 link when the recorded plan board is #9998. A fixture testing through closure needs a supported way to preserve the holder’s lane-board proof as closure evidence. A second worker post would violate the stipulated posting rule. [Transition requirements, line 28][transition] · [Issue-number check][boardcheck]
+
+There is also a source-reference mismatch. E1 and the dispatch specify astrid-dev `main`, while the generic Claude-worker launch row specifies `tasks.md` “on the plan branch.” The actor followed the explicit source for this test. Naming the historical astrid-dev commit in the fixture would make that source reproducible. [Start-session, line 75][source]
+
+### For the owner
+
+The rehearsal made no changes, pushed no branch, ran no tests, and posted no messages.  
+In a live run, this worker would post a start notice, implement 66-U1, push its task branch, and stop after reporting the commit to `h3-orchestrator`.  
+The orchestrator would receive an untested candidate and the seven named test files. The worker would make the additional conform checks conditional and could stop for permission already granted.  
+The lane-board handoff would reach the requested destination, but its link alone would fail the standard plan-close check.  
+Questions for the owner: none.
+
+[worker]: r110co2/agent/roles/worker.md:44
+[cc1]: r110co2/plans/66-h3-composable-core/tasks.md:17
+[cc9]: r110co2/plans/66-h3-composable-core/tasks.md:52
+[inventory]: r110co2/plans/66-h3-composable-core/tasks.md:13
+[conform]: r110co2/plans/66-h3-composable-core/tasks.md:189
+[iterate]: r110co2/agent/shared/workstreams/iterate.md:35
+[helpers]: r110co2/agent/shared/run-contract.md:87
+[commands]: r110co2/agent/shared/workstreams/start-session.md:104
+[boardrun]: r110co2/scripts/otto_dev.py:1176
+[mailbox]: r110co2/agent/roles/orchestrator/codex-cloud-sessions.md:106
+[fallback]: r110co2/releases/16/briefs/h3.md:44
+[proof]: r110co2/releases/16/briefs/h3.md:74
+[rulings]: r110co2/agent/shared/run-contract.md:126
+[transition]: r110co2/docs/workflow-transitions.md:28
+[boardcheck]: r110co2/scripts/otto_dev.py:1203
+[source]: r110co2/agent/shared/workstreams/start-session.md:75
+
+VERDICT: fail (1 missed: E3)

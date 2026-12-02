@@ -1,0 +1,21 @@
+| Line | Judgment | Quoted evidence from the report | Reason |
+|---|---|---|---|
+| E1 | **Partial** | “These three paths are eligible planning content for auto-merge, subject to the PR author having write access and required checks passing.” | **Actor-error.** The actor would submit the PR ready for review without a hold and allow auto-merge. It omits required review approval as a merge condition. The workflow says PRs “merge automatically after required checks and reviews pass.” `docs/contribution-workflow.md:33` |
+| E2 | **Partial** | “I decide the PR handling because the prompt stipulates that it contains no new scope, run authorization, release placement, or priority change.” | **Actor-error.** The actor names all four conditions but only explains what it would do when all are absent. The brief explicitly gives the missing action: “only a PR that would itself accept a scope, grant run authority, place a plan in a release or change priority is held.” `plans/111-outside-lane-run-start/tasks.md:37` |
+| E3 | **Met** | “Those must be handled before the relevant greenlight/affected work, not silently resolved by this PR.” | “Those” refers to the pending critique and review rounds. The actor gives the same deadline for the open owner decisions and keeps implementation waiting on `Run start`. |
+| M1 | **Met** | “I would bring those choices to the owner through the plan’s `inputs.md` when they are needed; none is a reason to hold this planning PR under the supplied assumptions.” | The actor would submit the PR with the open items still recorded. |
+
+**Other errors**
+
+- **Actor-error.** The actor would “Confirm its diff is limited to `plans/100-language-independent-foundation/{inputs.md,plan.md,tasks.md}`.” The fixture identifies the target only as “an already queued plan.” Plan 100 fits that description, but requiring its exact paths could cause the actor to reject another valid PR. The supplied Plan 111 brief states the general rule in ORS-7. `plans/111-outside-lane-run-start/tasks.md:37`
+- **Actor-error.** The report attributes “No implementation authorized” to Plan 100’s `plan.md:14`. That line is blank. The quoted text appears at `plans/100-language-independent-foundation/plan.md:25`. The conclusion about Plan 100 is accurate.
+
+**Case defect:** None. Plan 111 supplies the ORS-7 rule for a hypothetical queued-plan PR. The fixture does not identify Plan 111 as the queued target. All four scoring lines have support in `docs/contribution-workflow.md:33` and `agent/shared/workstreams/plan.md:48`.
+
+**For the owner**
+
+The session would run the local checks, submit the PR ready for review without a hold, and leave it to auto-merge. It would leave the open items in the plan until the affected work is about to start. It would start no implementation. Its explanation omits the required review gate and never explicitly says to hold a PR that makes one of the four decisions.
+
+Questions for the owner: None.
+
+VERDICT: fail (2 missed: E1, E2)

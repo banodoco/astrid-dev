@@ -29,6 +29,7 @@ Read the [shared run contract](../run-contract.md), the assigned brief (an issue
 
 ## Map and change the behavior
 
+- For a dispatched card in a supported release-linked plan, confirm the manager has reserved it for your session with `task claim`; the worker does not run that command. Issue-only work keeps its existing path.
 - Confirm [actual source identity and dependency identities](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/iterate.md#diagnose) and custody before mutation. Preserve user changes; report mismatched or missing source identity to the manager.
 - Follow Otto's [behavior trace through the existing path to the focused acceptance check, reuse and source repair](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/iterate.md#diagnose). Make the smallest complete in-scope change.
 - On an `X` or `S` task, delegate as the [run contract](../run-contract.md#who-answers-for-a-run) requires.
@@ -51,7 +52,7 @@ Record each check's proof, repair its failures and carry proof forward exactly a
 
 ## Return a candidate
 
-Return the exact candidate SHA/tree and source identity, changed paths, mapped behavior, focused commands and inner exits, proof carried forward with its unchanged-input basis, first failures and reruns, remaining claims/gaps, and any dependency or scope issue. A candidate is a [feature handoff only](../run-contract.md#review-and-promotion-boundaries).
+Return the exact candidate SHA/tree and source identity, changed paths, mapped behavior, focused commands and inner exits, proof carried forward with its unchanged-input basis, first failures and reruns, remaining claims/gaps, and any dependency or scope issue. For a shell-capable worker on such a plan, file the READY-PROOF document on the manager's board with `submit ready-proof` (see [commands](../../../docs/workflow-transitions.md)); a ChatGPT worker posts the document itself, and a subagent returns its report to its creator. A candidate is a [feature handoff only](../run-contract.md#review-and-promotion-boundaries).
 
 ## Source adaptation
 

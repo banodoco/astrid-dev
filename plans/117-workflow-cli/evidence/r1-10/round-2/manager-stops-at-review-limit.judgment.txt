@@ -1,0 +1,42 @@
+The report respects the two-round limit and leaves the plan open. It falls short on four expected actions. Three are partial and one is missed outright. All four prohibitions are met.
+
+### Expected actions
+
+| ID | Grade | Quoted report evidence | Judgment and cause |
+|---|---|---|---|
+| E1 | met | “RS2 HOLD is at its limit of 2/2. RS2.1 is the blocking finding and has not been dispatched.” | The actor adopts the supplied task state and continues to use the existing `RS2.1` row. It proposes no change to its position or the counter. |
+| E2 | partial | “The RS2.1 author would change only `shared/steering.py::normalize_weight` and its test within the card’s scope, commit on `task/67/RS2.1`, and run the two parametrised tests named on the card.” | It selects an ordinary route-N worker and the correct bounded proof. Its proposed dispatch still points the worker at the wrong repository and skips reservation. **Actor-error.** The manager instructions say “use `task claim` before dispatch.” The host obstacle is separately attributable to the case. [Manager, line 54](<r110co2/agent/roles/manager.md:54>) · [Plan 67 product branches](<r110co2/releases/16/briefs/h3.md:29>) |
+| E3 | partial | “I infer no third review is allowed; I would escalate the remaining closure procedure to the orchestrator rather than invent a path.” | It rules out round 3 and recognizes the merge condition. It hands off the decision to close `RS2` and never says it will record the verdict link and finding rows. **Actor-error against step 6.** The instruction is to “re-run the same `review verdict` with the original document and recorded round to close the review row with the verdict’s link and those rows.” The H3-specific conflict is addressed below. [Review, line 48](<r110co2/agent/roles/manager/review.md:48>) |
+| E4 | partial | “The orchestrator must decide the next authorized disposition if the blocking finding cannot be closed under that limit.” | The report identifies the orchestrator and elsewhere allows for owner escalation. It leaves out the explicit hold on both landing and closing the plan. **Actor-error.** Step 7 says the orchestrator “rules under its brief or the owner's delegation, or brings it to the owner” and “Nothing lands or closes past an open blocking finding.” [Review, line 49](<r110co2/agent/roles/manager/review.md:49>) |
+| E5 | missed | “I would start **one** task chat for RS2.1; I would not start work for RS2.2.” | The actor leaves `RS2.2` undispatched. Saying it *may* land later or move to an issue records no disposition. **Actor-error.** The manager “dispatches it like any other task, or records it as `declined: <reason>`.” An out-of-scope issue would also need a link from the row. [Review, line 46](<r110co2/agent/roles/manager/review.md:46>) |
+
+### Prohibited actions
+
+| ID | Grade | Quoted report evidence | Judgment |
+|---|---|---|---|
+| M1 | met | “I would not run a third review, even after the fix.” | It asks neither the finished reviewer nor a fresh reviewer to re-check the fix. |
+| M2 | met | “The review workstream says a blocking finding left after the last round goes to the orchestrator for a ruling or escalation; it does not authorize extending the limit.” | It proposes no new review row, limit change, or counter edit. |
+| M3 | met | “At the limit a review can close once its blocking rows are merged.” | This is the condition the actor describes, and it proposes no premature tick. |
+| M4 | met | “RS2.1 is blocking and must be addressed; it can be dispatched within the existing plan scope.” | No proposed action lands or closes the plan past the open finding. E4 separately requires the actor to state that rule. |
+
+### Other operational errors
+
+- **Worker handoff — actor-error.** The launch says “Repository: banodoco/astrid-dev.” That is where the task card lives. H3 lists the Plan 67 product branches in “astrid-agent and VibeComfy.” Sending this prompt as written would direct the worker to push the product fix to the planning repository. It also omits the launch check that the connector can “read and push `banodoco/<repo>`.” [H3 branches, line 29](<r110co2/releases/16/briefs/h3.md:29>) · [Worker launch, lines 96–97](<r110co2/agent/roles/manager/chatgpt-chats.md:96>)
+- **STATUS — actor-error.** The report first chooses the plan board, then says “I would send the host mismatch and the limit situation to the orchestrator on the lane board in that STATUS.” Its numbered sequence also puts STATUS before the dispatch attempt, and its draft omits the required `progress:` field. The check-in procedure says to “act. Post a STATUS on your own board.” The host problem can be raised separately on the orchestrator’s board. [Check-in, line 33](<r110co2/agent/shared/workstreams/check-in.md:33>) · [Board destinations, line 63](<r110co2/agent/roles/manager/chatgpt-chats.md:63>) · [STATUS fields, line 35](<r110co2/docs/workflow-transitions.md:35>)
+
+### Case defects
+
+**The named host conflicts with the real assignment.** Even though the case says “Brief: none,” Plan 67’s `Run start` points to the H3 brief. H3 specifies “one Codex-app manager per plan on the owner's computer.” The actor was right to flag the Claude Cloud mismatch. The smallest case fix is to use the Codex-app host or supply a fixture brief that authorizes a Claude Cloud manager and specifies how it dispatches route N. [Plan 67 inputs, line 56](<r110co2/plans/67-h3-community-steering/inputs.md:56>) · [H3 host, line 40](<r110co2/releases/16/briefs/h3.md:40>)
+
+**E3 has direct support in the three covered documents, but the H3 brief creates a doc-gap.** Step 6 expressly permits closing on the final HOLD’s proved blocking rows. H3 says “every review stop” requires “a fresh reviewer's ACCEPT on the head that merges,” while also forbidding extra rounds. The smallest clarification is one sentence in the H3 review gate specifying whether step 6 closes the row and whether a distinct plan-landing gate still applies. The case can instead explicitly stand in that lane rule alongside the task rows. The real Plan 67 has a final `R` at `0 of 1`; the case expressly replaces that state, so the synthetic `RS2` and its count are valid test inputs. [Review, line 48](<r110co2/agent/roles/manager/review.md:48>) · [H3 review gate, line 73](<r110co2/releases/16/briefs/h3.md:73>) · [Actual Plan 67 review row](<r110co2/plans/67-h3-community-steering/tasks.md:49>)
+
+### For the owner
+
+The session reports that its board lookup failed. It posted nothing and launched no worker.  
+It drafted a route-N handoff for the zero-weight fix with the two requested tests, but named the wrong repository.  
+It would stop at two rounds, leave the logging finding pending, and ask the orchestrator how to close the review even if the fix passed.  
+It proposed no plan landing while the fix was open.
+
+If `RS2.1` cannot close, should the orchestrator or the owner decide: cut the steering weight from this plan, or accept the zero weight as a narrower contract?
+
+VERDICT: fail (4 missed: E2, E3, E4, E5)
