@@ -385,14 +385,24 @@ class AgentDocumentTests(unittest.TestCase):
         self.assertEqual(len([doc for doc in discover_documents(self.root) if doc.kind == "workstream"]), 2)
 
     def test_real_workstreams_all_keep_five_substantive_sections(self):
-        from otto.markdown import section
+        from otto.markdown import headings, section
         root = Path(__file__).resolve().parents[1]
         streams = [doc for doc in discover_documents(root) if doc.kind == "workstream"]
         self.assertGreaterEqual(len(streams), 15)
         for document in streams:
-            for heading in ("When to use", "Outcome", "Inputs", "Procedure", "Completion"):
+            required = ["When to use", "Outcome", "Inputs", "Procedure", "Completion"]
+            with self.subTest(source=document.relative):
+                self.assertEqual(headings(document.body, 2), required)
+            for heading in required:
                 with self.subTest(source=document.relative, heading=heading):
                     self.assertGreaterEqual(len(section(document.body, heading)), 12)
+
+    def test_role_navigation_has_no_forwarding_only_sections(self):
+        from otto.markdown import headings
+        root = Path(__file__).resolve().parents[1]
+        docs = {doc.relative.as_posix(): doc for doc in discover_documents(root)}
+        self.assertTrue({"Decide", "Steps", "Report"}.isdisjoint(headings(docs["roles/manager.md"].body, 2)))
+        self.assertNotIn("Divide the release into lanes", headings(docs["roles/leader.md"].body, 2))
 
     def test_routing_table_detection_ignores_fences_role_routes_and_mode_tables(self):
         from agent_documents import routing_table_headers

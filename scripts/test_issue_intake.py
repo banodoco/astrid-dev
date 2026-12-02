@@ -119,8 +119,8 @@ class IssuesSectionTests(unittest.TestCase):
     """The report-issue workstream's Issues section shows only headings the forms have, and links forms that exist."""
     def section(self):
         text = (ROOT / "agent" / "shared" / "workstreams" / "report-issue.md").read_text(encoding="utf-8")
-        match = re.search(r"^## Issues\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-        self.assertIsNotNone(match, "agent/shared/workstreams/report-issue.md has no '## Issues' section")
+        match = re.search(r"^### Issues\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+        self.assertIsNotNone(match, "agent/shared/workstreams/report-issue.md has no '### Issues' procedure subsection")
         return match.group(1)
 
     def test_headings_shown_are_field_labels_of_the_forms_and_links_name_real_forms(self):
