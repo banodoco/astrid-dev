@@ -346,15 +346,6 @@ elif path.startswith("/git/ref/heads/") and method == "GET":
         ["git", "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"],
         cwd=file.parent / "repo", text=True).strip()
     result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": tip}}
-elif (match := re.fullmatch(r"/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})", path)) and method == "GET":
-    import subprocess
-
-    base, head = match.groups()
-    common = subprocess.check_output(["git", "merge-base", base, head],
-                                     cwd=file.parent / "repo", text=True).strip()
-    status = ("identical" if base == head else "ahead" if common == base
-              else "behind" if common == head else "diverged")
-    result = {"status": status, "base_commit": {"sha": base}, "merge_base_commit": {"sha": common}}
 elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
     result = state["runs"][match[1]]
 elif (match := re.fullmatch(r"/actions/runs/(\d+)/jobs", path)) and method == "GET":
@@ -365,6 +356,20 @@ elif (match := re.fullmatch(r"/actions/jobs/(\d+)/logs", path)) and method == "G
     raise SystemExit(0)
 elif (match := re.fullmatch(r"/pulls/(\d+)", path)) and method == "GET":
     result = state["pulls"][match[1]]
+elif (match := re.fullmatch(r"/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})", path)) and method == "GET":
+    import subprocess
+
+    base, head = match.groups()
+    # Model GitHub's immutable compare endpoint from the actual scratch DAG.
+    comparison = subprocess.run(["git", "merge-base", base, head],
+                                cwd=file.parent / "repo", text=True, capture_output=True)
+    if comparison.returncode:
+        raise SystemExit("comparison commits unavailable")
+    common = comparison.stdout.strip()
+    status = ("identical" if base == head else "ahead" if common == base
+              else "behind" if common == head else "diverged")
+    result = {"status": status, "base_commit": {"sha": base},
+              "merge_base_commit": {"sha": common}}
 else:
     raise SystemExit(f"unexpected REST endpoint {method} {endpoint}")
 if method != "GET":
@@ -1056,7 +1061,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         state = self.state()
         state["pulls"]["17"] = {
             "merged": True, "merge_commit_sha": second_merge,
-            "head": {"ref": self.plan_branch, "repo": {"full_name": self.REPOSITORY}},
+            "head": {"ref": self.plan_branch, "sha": second_merge,
+                     "repo": {"full_name": self.REPOSITORY}},
             "base": {"ref": "not-main", "repo": {"full_name": self.REPOSITORY}},
         }
         self.set_state(state)
@@ -1108,6 +1114,123 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       "--session", self.MANAGER, "--as", "manager")
         self.assertIn("[x] rounds used: 1 of 1;", self.tasks.read_text(encoding="utf-8"))
         self.assertEqual(self.tasks.read_text(encoding="utf-8").count("| R1.1 "), 1)
+        self.check()
+
+    def completion_pr(self, number, source, landed):
+        state = self.state()
+        state["pulls"][str(number)] = {
+            "merged": True, "merge_commit_sha": landed,
+            "head": {"ref": self.plan_branch, "sha": source,
+                     "repo": {"full_name": self.REPOSITORY}},
+            "base": {"ref": "main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        self.set_state(state)
+        return (self.plan, "--session", self.MANAGER,
+                "--pr", f"https://github.com/{self.REPOSITORY}/pull/{number}")
+
+    def test_completion_requires_later_task_merge_and_exact_reviewed_source(self):
+        self.define(two_tasks=True)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        first_head, first_merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        first_ready = self.ready_proof("D-1", self.WORKER, first_head)
+        first_proof = self.append_receipt(
+            f"PROOF {first_merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", first_ready, first_merge, first_proof))
+
+        # An earlier PR really landed before the second task was merged.
+        earlier_landed = self.git("commit-tree", self.git("rev-parse", f"{first_merge}^{{tree}}"),
+                                  "-p", self.base, "-m", "earlier squash landing")
+        self.git("update-ref", "refs/remotes/origin/main", earlier_landed)
+        earlier_pr = self.completion_pr(21, first_merge, earlier_landed)
+
+        self.reserve("D-2", "worker-2")
+        second_head, second_merge = self.candidate(first_merge, "worker-2", "worker-2")
+        second_ready = self.ready_proof("D-2", "worker-2", second_head)
+        second_proof = self.append_receipt(
+            f"PROOF {second_merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-2", second_ready, second_merge, second_proof))
+        tasks_landed = self.git("commit-tree", self.git("rev-parse", f"{second_merge}^{{tree}}"),
+                                "-p", earlier_landed, "-m", "tasks-only squash landing")
+        self.git("update-ref", "refs/remotes/origin/main", tasks_landed)
+        tasks_only_pr = self.completion_pr(22, second_merge, tasks_landed)
+
+        # The reviewed head includes a later integration change; possession
+        # of every task merge alone is not proof of this reviewed result.
+        _, reviewed = self.candidate(second_merge, "integrator", "integration-author")
+        self.accepted("review-start", *self.review_args(self.REVIEWER, reviewed))
+        self.message("ACCEPT", self.REVIEWER, "reviewer",
+                     f"ACCEPT — exact reviewed head {reviewed}.", "completion-accept")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        self.refused("D-2: closed task merge", "plan-complete", *earlier_pr)
+        self.refused("R: reviewed head", "plan-complete", *tasks_only_pr)
+
+        # The successful squash/rebase-style landing deliberately has no
+        # source ancestry. The merged PR's source SHA is the correct identity.
+        landed = self.git("commit-tree", self.git("rev-parse", f"{reviewed}^{{tree}}"),
+                          "-p", tasks_landed, "-m", "reviewed squash landing")
+        self.assertEqual(self.git("merge-base", reviewed, landed), self.base)
+        self.git("update-ref", "refs/remotes/origin/main", landed)
+        complete = self.completion_pr(23, reviewed, landed)
+        state = self.state()
+        state["pulls"]["23"]["head"].pop("sha")
+        self.set_state(state)
+        self.refused("exact source head.sha", "plan-complete", *complete)
+        state["pulls"]["23"]["head"]["sha"] = reviewed
+        state["pulls"]["23"]["head"]["repo"]["full_name"] = "elsewhere/astrid-dev"
+        self.set_state(state)
+        self.refused("not merged from", "plan-complete", *complete)
+        state["pulls"]["23"]["head"]["repo"]["full_name"] = self.REPOSITORY
+        self.set_state(state)
+
+        self.accepted("plan-complete", *complete)
+        self.assertEqual(self.state()["issues"][0]["state"], "closed")
+        self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
+        self.check()
+
+    def test_completion_requires_closed_finding_merge_after_hold(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        hold = self.message("HOLD", self.REVIEWER, "reviewer",
+            f"HOLD — exact reviewed head {merge}.\n\n"
+            "### Finding 1. Fix the edge\n"
+            "Outcome: Fix the edge\n"
+            "Route: N\n"
+            "Scope: demo.py\n"
+            "Depends on: D-1\n"
+            "Focused proof: python3 -m unittest test_demo\n"
+            "Blocking: yes", "completion-hold")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        earlier_landed = self.git("commit-tree", self.git("rev-parse", f"{merge}^{{tree}}"),
+                                  "-p", self.base, "-p", merge, "-m", "pre-fix landing")
+        self.git("update-ref", "refs/remotes/origin/main", earlier_landed)
+        pre_fix = self.completion_pr(24, merge, earlier_landed)
+
+        self.reserve("R1.1", "fix-worker")
+        fixed, fixed_merge = self.candidate(merge, "fix-worker", "fix-worker")
+        fixed_ready = self.ready_proof("R1.1", "fix-worker", fixed)
+        fixed_proof = self.append_receipt(
+            f"PROOF {fixed_merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("R1.1", fixed_ready, fixed_merge, fixed_proof))
+        self.document.write_text(hold, encoding="utf-8")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.MANAGER, "--as", "manager")
+        self.refused("R1.1: closed task merge", "plan-complete", *pre_fix)
+        landed = self.git("commit-tree", self.git("rev-parse", f"{fixed_merge}^{{tree}}"),
+                          "-p", earlier_landed, "-p", fixed_merge, "-m", "fixed merge landing")
+        self.assertEqual(self.git("merge-base", fixed_merge, landed), fixed_merge)
+        self.git("update-ref", "refs/remotes/origin/main", landed)
+        self.accepted("plan-complete", *self.completion_pr(25, fixed_merge, landed))
+        self.assertEqual(self.state()["issues"][0]["state"], "closed")
+        self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
         self.check()
 
     def test_move_projects_release_carry_before_posting(self):
