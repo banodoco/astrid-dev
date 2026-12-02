@@ -50,7 +50,7 @@ One report, in the owning plan's or release's `evidence/` folder, with a verdict
 - the smallest change that fixes it;
 - whether it blocks.
 
-**After.** The requester checks every fact a finding asserts (a field, flag, mode, file or line) against the source before it becomes card text, since a reviewer's claim is evidence, not source. The requester then records each finding as changed, declined with a reason, or left to the owner, and lands the report ([Land](land.md)). For a plan not yet on `main`, the report goes into its scope pull request, under the plan's `evidence/` folder. A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.
+**After.** The requester checks every fact a finding asserts (a field, flag, mode, file or line) against the source before it becomes card text, since a reviewer's claim is evidence, not source. The requester weighs each finding as a provocation, not an instruction, records it as adopted, simplified, declined with a reason, or left to the owner, and lands the report ([Land](land.md)). For a plan not yet on `main`, the report goes into its scope pull request, under the plan's `evidence/` folder. A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.
 
 ## Completion
 
