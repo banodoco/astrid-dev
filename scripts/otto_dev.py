@@ -542,6 +542,9 @@ def _dev_readiness_digest(workspace, path):
         body = _dev_read(workspace, path / name)
         if name == "inputs.md":
             body = _DEV_READY_LINE.sub("", body)
+            body = re.sub(r"(?m)^<!-- otto:plan:\d+:board-pending -->[^\n]*\n(?:\n)?", "", body)
+            # The board link is an administrative record, not part of what readiness approved.
+            body = re.sub(r"(?m)^- \*\*Board:\*\* https://github\.com/[^/\s]+/[^/\s]+/issues/[1-9]\d*\n(?:\n)?", "", body)
         digest.update(name.encode("utf-8") + b"\0" + body.encode("utf-8") + b"\0")
     return digest.hexdigest()
 
@@ -1104,21 +1107,29 @@ def _dev_board_title(ctx):
     return f"board: {prefix} plan {ctx.path.name.split(chr(45), 1)[0]}"
 
 
-def _dev_board(ctx, *, missing=False, allow_closed=False, title=None):
+def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=None):
     title = title or _dev_board_title(ctx)
     endpoint = f"/repos/{ctx.repository}/issues"
-    matches = [issue for issue in _dev_pages(endpoint, issues=True)
-               if "pull_request" not in issue and issue.get("title") == title]
+    reference = number if number is not None else _dev_board_reference(ctx)
+    if reference is not None:
+        issue = _dev_api("GET", f"{endpoint}/{reference}")
+        matches = ([issue] if isinstance(issue, dict)
+                   and "pull_request" not in issue and issue.get("title") == title
+                   and f"<!-- otto:plan:{ctx.number}:board -->" in
+                   (issue.get("body") or "").splitlines() else [])
+        if not matches:
+            raise ValueError("recorded board link does not resolve to the canonical board")
+    else:
+        matches = [issue for issue in _dev_pages(endpoint, issues=True)
+                   if "pull_request" not in issue and issue.get("title") == title]
     if not matches and missing:
         return None
     if len(matches) != 1:
         raise ValueError(f"expected exactly one recorded board {title!r}; "
                          "resolve missing or duplicate board (start-session step 4)")
     board = matches[0]
-    if title == _dev_board_title(ctx):
-        reference = _dev_board_reference(ctx)
-        if reference is not None and reference != board.get("number"):
-            raise ValueError("canonical board differs from recorded board link")
+    if reference is not None and reference != board.get("number"):
+        raise ValueError("canonical board differs from recorded board link")
     if type(board.get("number")) is not int or board["number"] < 1:
         raise ValueError("board has no positive issue number")
     if board.get("state") != "open" and not allow_closed:
@@ -1278,7 +1289,48 @@ def _dev_board_reference(ctx):
     return next(iter(values), None)
 
 
-def _dev_board_record_effect(workspace, ctx):
+def _dev_board_pending(ctx):
+    """Whether a prior invocation may have posted without recording its URL."""
+    marker = f"<!-- otto:plan:{ctx.number}:board-pending -->"
+    source = ctx.lane_text if ctx.lane else ctx.inputs
+    return marker in source
+
+
+def _dev_board_pending_effect(workspace, ctx):
+    from otto.effects import record_from_template
+    from otto.transitions import Effect
+
+    target = ctx.lane_path if ctx.lane else ctx.path / "inputs.md"
+    old = ctx.lane_text if ctx.lane else ctx.inputs
+    marker = f"<!-- otto:plan:{ctx.number}:board-pending -->"
+    title = _dev_board_title(ctx)
+
+    def wanted():
+        if _dev_board_reference(ctx) is not None or _dev_board(ctx, missing=True) is not None:
+            return False
+        if marker in old:
+            return False
+        # Check the insertion anchor before any board is posted.
+        if ctx.lane:
+            if not re.search(r"(?m)^## Standing rulings\s*$", old):
+                raise ValueError("lane brief has no end of Roles section")
+        elif not re.search(r"(?m)^## Owner decisions\s*$", old):
+            raise ValueError("inputs.md has no Owner decisions heading")
+        return True
+
+    def apply():
+        if ctx.lane:
+            anchor = re.search(r"(?m)^## Standing rulings\s*$", old)
+        else:
+            anchor = re.search(r"(?m)^## Owner decisions\s*$", old)
+        line = f"<!-- otto:plan:{ctx.number}:board-pending --> Board creation may be in progress: {title}. Inspect before retrying.\n\n"
+        body = old[:anchor.start()] + line + old[anchor.start():]
+        return record_from_template(workspace.root, target, body, previous=old).apply()
+
+    return Effect(f"record pending plan board creation in {target}", "change", wanted, apply)
+
+
+def _dev_board_record_effect(workspace, ctx, created_number=None):
     from otto.effects import record_from_template
     from otto.transitions import Effect
 
@@ -1308,18 +1360,34 @@ def _dev_board_record_effect(workspace, ctx):
         return old[:anchor.start()] + line + old[anchor.start():]
 
     def needed():
-        board = _dev_board(ctx, missing=True)
+        board = (_dev_board(ctx, number=created_number[0]) if created_number and created_number[0]
+                 else _dev_board(ctx, missing=True))
         if board is None:
             if existing is not None:
                 raise ValueError("recorded board link does not resolve to the canonical board")
             wanted(1)  # preflight format only; never publish this placeholder
             return True
-        return wanted(board["number"]) != old
+        pending = f"<!-- otto:plan:{ctx.number}:board-pending -->" in old
+        return pending or wanted(board["number"]) != old
 
     def apply():
-        board = _dev_board(ctx)
-        return record_from_template(workspace.root, target, wanted(board["number"]),
-                                    previous=old).apply()
+        board = (_dev_board(ctx, number=created_number[0]) if created_number and created_number[0]
+                 else _dev_board(ctx))
+        current = (workspace.root / target).read_text(encoding="utf-8")
+        previous = current
+        marker = f"<!-- otto:plan:{ctx.number}:board-pending -->"
+        current = re.sub(rf"(?m)^{re.escape(marker)}[^\n]*(?:\n\n)?", "", current)
+        if ctx.lane:
+            anchor = re.search(r"(?m)^## Standing rulings\s*$", current)
+            line = f"- **Manager board, Plan {ctx.number}:** https://github.com/{ctx.repository}/issues/{board['number']}\n\n"
+        else:
+            anchor = re.search(r"(?m)^## Owner decisions\s*$", current)
+            line = f"- **Board:** https://github.com/{ctx.repository}/issues/{board['number']}\n\n"
+        if not anchor:
+            raise ValueError("board link record has no insertion heading")
+        updated = (current if existing is not None
+                   else current[:anchor.start()] + line + current[anchor.start():])
+        return record_from_template(workspace.root, target, updated, previous=previous).apply()
 
     return Effect(f"record canonical plan board in {target}", "change", needed, apply)
 
@@ -1330,6 +1398,11 @@ def _dev_claim_effects(workspace, args):
 
     ctx = _dev_context(workspace, args)
     title = _dev_board_title(ctx)
+    if _dev_board_pending(ctx) and _dev_board_reference(ctx) is None:
+        start = "the lane brief's Roles" if ctx.lane else "inputs.md"
+        raise ValueError(f"board creation may have succeeded; inspect {title!r} on GitHub, then record "
+                         f"its link in {start} and retry, or delete the board-pending line there if no "
+                         "board exists")
     board = _dev_board(ctx, missing=True)
     owner = args.session if ctx.lane else args.manager
     plan = _dev_replace_field(ctx.plan, "Status", "active")
@@ -1340,23 +1413,37 @@ def _dev_claim_effects(workspace, args):
     launch = (f"Manager {args.manager}: follow the astrid-dev-manager skill, "
               f"{ctx.path.as_posix()}/inputs.md and tasks.md; "
               f"Review rounds: {budget}. Start only on the owner's launch.")
+    created_number = [None]
     if board is None:
+        effects.append(_dev_board_pending_effect(workspace, ctx))
         body = _dev_message(
             workspace, run=f"release-{ctx.release}-plan-{ctx.number}",
             actor=args.session, role=_dev_claim_role(ctx, args), kind="STATUS",
             to="manager", to_session=args.manager, body=launch, marker=marker)
-        effects.append(create_issue(ctx.repository, title, body, marker))
+        create = create_issue(ctx.repository, title, body, marker)
+
+        def apply_create():
+            url = create.apply()
+            if url is not None:
+                match = re.fullmatch(
+                    rf"https://github\.com/{re.escape(ctx.repository)}/issues/([1-9]\d*)", url)
+                if not match:
+                    raise ValueError("create issue returned an invalid canonical board URL")
+                created_number[0] = int(match[1])
+            return url
+
+        effects.append(Effect(create.name, create.kind, create.needed, apply_create))
     record = record_from_template(workspace.root, ctx.path / "plan.md", plan, previous=ctx.plan)
     def apply_claim():
         changed = record.apply()
         if changed is None:
             return None
-        current = _dev_board(ctx)
+        current = _dev_board(ctx, number=created_number[0]) if created_number[0] else _dev_board(ctx)
         return f"{changed}; {launch} Board: https://github.com/{ctx.repository}/issues/{current['number']}"
     # This receipt describes an actual record change, not a session launch.
-    effects += [Effect(record.name + "; " + launch, "change", record.needed, apply_claim),
-                _dev_catalog_effect(workspace, ctx.path, plan),
-                _dev_board_record_effect(workspace, ctx)]
+    effects += [_dev_board_record_effect(workspace, ctx, created_number),
+                Effect(record.name + "; " + launch, "change", record.needed, apply_claim),
+                _dev_catalog_effect(workspace, ctx.path, plan)]
     return tuple(effects)
 
 
