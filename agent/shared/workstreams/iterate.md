@@ -56,3 +56,7 @@ Return the exact candidate SHA/tree and source identity, changed paths, mapped b
 ## Source adaptation
 
 The narrow venue, inner-exit, retry-family, exact-revision, and carry-forward principles were adapted from `banodoco/astrid-agent`'s `astrid/packs/developer/docs/fast-iteration/SKILL.md` at commit `43b6fb2cdb877afd6d37832c7f279754ba01592d` (2026-11-02). Broad suite defaults, receipt machinery, tuple-train procedures, and release gates were not imported; the local scoped-check policy in the shared contract governs.
+
+## Submit work for review
+
+For the exact product PR and Astrid-dev implementation-review submission and intake rules, follow [the review submission reference](iterate/review-submission.md). Review another contributor's candidate through [Merge](merge.md).

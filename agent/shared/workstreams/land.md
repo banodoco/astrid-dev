@@ -30,6 +30,8 @@ A pull request **merges itself** once its required checks pass, when all of thes
 
 The [planning auto-merge workflow](../../../.github/workflows/auto-merge.yml) applies these rules using [`scripts/auto_merge.py`](../../../scripts/auto_merge.py), and enables a squash merge. Required checks still gate it.
 
+**Open decisions inside an already queued plan, including its own `Pending` lines, do not hold its PR; resolve them before affected work starts.** Use a hold only when the PR itself would accept new scope, grant run authority, place a plan in a release or change priority. The workflow removes only its own App's auto-merge request. Product code is unaffected.
+
 So for planning content: **open it ready for review, not as a draft, and don't merge it by hand.** It lands within minutes of going green.
 
 The workflow evaluates a pull request when it is opened, pushed to, edited, labelled, or marked ready. A PR opened before a rule changed needs one of those events (an edit to its description is enough) before it is evaluated again.

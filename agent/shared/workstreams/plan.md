@@ -125,3 +125,16 @@ See [routing and bindings](../run-contract.md#routing-and-bindings) in the run c
 - A defined project needs real prior-art findings, an explained reuse decision, a traceable owner choice and meaningful completion evidence; a consequential design also needs critique or an explicit unresolved blocker.
 - A plan is not Ready while `inputs.md` Review rounds is Pending: the owner, or the Lead under delegation, agrees the number first. A [check](../../../scripts/checks.py) enforces this and the maxima for active plans.
 - Don't make the agent fabricate evidence, or add heavy ritual to a simple decision.
+
+## Propose and greenlight new work
+
+Anyone can propose, with an [idea issue](report-issue.md#issues), without claiming the work.
+
+To accept a new independent project, open a **scope PR** with the existing three-file pack: `plan.md` (outcome, scope, interfaces, completion, with `**Status:** queued`), `inputs.md` (prior art, reuse choice, actual owner decision, uncertainty), and `tasks.md` (work and focused proof). Use [the scope template](../../../.github/PULL_REQUEST_TEMPLATE/project-scope.md) (choose it from the GitHub PR template chooser, or copy its opening lines):
+
+```text
+Project: plans/NN-project-name/plan.md
+Review request: scope
+```
+
+A maintainer compares the plan with existing issues, projects, gaps and source evidence. Their review/merge greenlights **the scope**, not implementation or publishing. Leave unaccepted proposals as an issue/draft PR with a specific next decision; don't manufacture accepted decisions just to satisfy CI.
