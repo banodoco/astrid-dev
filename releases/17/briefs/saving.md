@@ -22,10 +22,11 @@ Safe saving preserves lived-in state and refuses harm; media can be used in plac
 | [121 timeline commit contract](../../../plans/121-timeline-commit-contract/plan.md) | 17 | R17-0 pins an R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 start in parallel now; RS1 before CC-3 and CC-13/14, then parity corpus | `release/17/plan-121` in Agent and Runtime; early base per release ruling |
 | [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | Plan 63's manager includes its independent verdict as a Plan 63 row, alongside DS-R within its review budget | No product branch or separate manager |
 | [80 use media in place](../../../plans/80-use-media-in-place/plan.md) | 17 | R17-0, IP-1 and IP-4a now; IP-5 after IP-1; IP-4b after Plan 63 DS-6; phase 2 clone after must work | `release/17/plan-80` in affected repositories; early base per release ruling |
+| [18 extensible timeline editing](../../../plans/18-timeline-editing/plan.md) | 17 | Starts at lane launch in parallel with Plan 121; proof rows after Plan 121 RS1 and CC-13/14; slips first after Plan 80 clone phase | `release/17/plan-18` in Agent and astrid-dev; not yet cut |
 
 ## Queue
 
-The execution units in [63](../../../plans/63-dependable-saving/tasks.md), [121](../../../plans/121-timeline-commit-contract/tasks.md), [04](../../../plans/04-concurrent-edits/tasks.md) and [80](../../../plans/80-use-media-in-place/tasks.md) are the queue. Each manager first rewrites its plan's cards to its locked scope review as R17-0; Plan 63 includes Plan 04's verdict. Card missing units before dispatch; never weaken a check.
+The execution units in [63](../../../plans/63-dependable-saving/tasks.md), [121](../../../plans/121-timeline-commit-contract/tasks.md), [04](../../../plans/04-concurrent-edits/tasks.md), [80](../../../plans/80-use-media-in-place/tasks.md) and [18](../../../plans/18-timeline-editing/tasks.md) are the queue. Each manager first rewrites its plan's cards to its locked scope review as R17-0; Plan 63 includes Plan 04's verdict. Card missing units before dispatch; never weaken a check.
 
 ## How it runs
 
@@ -52,7 +53,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 ## Roles
 
 - **Orchestrator:** accountable for the lane, signs `saving-orchestrator`, opens manager boards and launch messages, and hands ready plan PRs to the Lead.
-- **Managers:** one Codex-app `r17-p<PP>-manager` per plan, each on `board: lane saving plan <PP>`; dispatches chats, merges tasks and runs reviews. Plan 63's manager owns Plan 04's verdict; no separate manager.
+- **Managers:** one Codex-app `r17-p<PP>-manager` per plan, each on `board: lane saving plan <PP>`; dispatches chats, merges tasks and runs reviews. Plan 18’s manager signs `r17-p18-manager`. Plan 63's manager owns Plan 04's verdict; no separate manager.
 - **Reviewer:** independent of the work, started by its manager at each declared review row.
 - **Advisor:** the Lead for cross-lane and release calls.
 - **Owner:** see Owner only.
@@ -70,8 +71,9 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 ## Cut line and coordination
 
 - **Never slips:** No harm on supported save journeys.
-- **Slips first:** Plan 80's phase 2 clone (D10).
+- **Slips first:** Plan 80's phase 2 clone (D10), then Plan 18 Phase A.
 - **Shared functions and fixtures:** Agent #720 merged #718, #2576 and #2595 in `ee2d63f6`. Plan 121 owns commit-contract repairs in `sync.py` failure handling and `_commit_patch.py` inverse images; Plan 91 AG-A8, AG-B7 and AG-B10 supply failing selectors and verify the joined result. Reserve only overlapping functions; AG-B9 checks Plan 11’s rendering manifest and H3 imports before editing. Coordinate Plan 79 LM-R with Plan 63 DS-1/DS-5; DS-3 parity consumes Plan 121’s reply fixture. Plan 80 IP-1 proceeds independently in `media_add.py:_selection`; IP-4b follows Plan 63 DS-6 in `dataProvider.ts`.
+- **Plan 18 coordination:** One writer at a time on `cli-surface.json` with Plan 80 and DS-6. Plan 18 never edits Plan 121’s `sync.py`, `commit.py`, `_commit_*.py` or `native_media_admission.py`; it only calls DS-4’s decoder. Take turns with Plan 63 CC-12 on `packs/timeline/docs/SKILL.md`. FR-1 touches the rendering pack’s frame capture; coordinate overlapping functions with the host lane. At most two Agent writers for Plan 18 within the lane cap of four.
 - **CI:** Release 16 takes capacity first; no hosted product CI until announced, focused local proof only beforehand.
 
 ## Owner only

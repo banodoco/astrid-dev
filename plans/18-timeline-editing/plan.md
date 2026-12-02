@@ -8,15 +8,21 @@
 
 **Owner:** Unassigned
 
-**Estimate:** About 62 engineering days plus 8.5 optional, in three phases: **phase A, agents and packs, about 18 days (Agent and Runtime only, no App code); phase B, editor gestures as commands, about 44 days (the rows sum to 45; the final recommendations' figure is 44); phase C, the alternate view, about 8.5 days, optional and deferred.** Re-phased on 18 November 2026 by the final recommendations (the plan was about 69).
+**Estimate:** Phase A in Release 17: about 10–11 engineering days must, including FR-1, and about 2 days should; phase B about 44 days and phase C about 8.5 days optional and deferred, unchanged, in Release 18.
 
-**Waiting on:** the owner's go (the four saving plans are queued and not yet in a release brief; the owner decided **Release 16** on 23 November 2026, moving it from Release 15, [Plan 63's D9](../63-dependable-saving/inputs.md#owner-decisions)). **Phase A waits for [Plan 63's](../63-dependable-saving/plan.md) server track** (CC-3, CC-4b, CC-13, CC-15, CC-16), not for its R0 or the owner's week; **phase B waits for Plan 63's R0, its end-state checks and a week of the owner editing "Almost Ready" without a stuck state.** The owner's answer on D4 (the release for phase B) and, only if TL-1 cannot settle it, D8 (the unit convention) in [inputs.md](inputs.md#owner-decisions). D5 (the alternate view) is decided: deferred. The independent critique is done and accepted.
+**Waiting on:** Release 16 done and the saving lane launch; proof rows wait on Plan 121 RS1 and CC-13/14.
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones. **To begin once Plan 63's base is in:** read [tasks.md](tasks.md#start-here) (prerequisites, repositories, commands), then take TL-1. It waits for Plan 63's CC-3, CC-4 and CC-7.
 
 **Vision gaps:** [LS-003 — Composable frontend and backend contributions](../../vision/gaps/LS-003-full-stack-contributions.md) (primary). Phase 2 proves one timeline-specific foundation, not the whole workspace and component contract. The reliability work it used to carry, and its F-001 role, is [Plan 63's](../63-dependable-saving/plan.md).
 
 ## Outcome and scope
+
+### Release 17: phase A, cut down
+
+A pack ships a named timeline command that any agent can list and run from the CLI, MCP or Python, with a dry run, one ordinary commit, one undo and a coded refusal. **Must:** A0–A4 and FR-1 deliver the registry point, listing, batch and pack commands, exact frames in one call and proof. **Should:** A5 adds guidance, simple templates and a fresh-agent trial. Server-run operations, the native registry, pack data addresses and rules, and editor gestures move to Phase B in Release 18; unit renames are cut from Release 17. See the [scope review](evidence/2026-12-02-scope-review.md) and [decisions](inputs.md#owner-decisions); client-side execution is pending the owner's confirmation.
+
+The earlier phase descriptions below retain the approved history; the Release 17 scope above supersedes conflicting Phase A details.
 
 ## Phase 0 moved: dependable saving
 

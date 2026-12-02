@@ -1,10 +1,18 @@
 # Inputs — Extensible timeline editing
 
+> **Release 17 scope:** The decisions below supersede conflicting historical proposals and task cards; R17-1 awaits the owner’s confirmation.
+
 [Plan](plan.md) · [Tasks](tasks.md) · [Ten statements](statements.md)
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner approved the re-scope on 18 November 2026 (quoted under D1), so the shape below is settled; what she has not yet seen is this written plan, its [statements](statements.md) and the open decisions D4, D5 and D8 (D2, D3, D6 and D7 carry recommendations or main-session rulings). Next: the owner reads the statements, rules on D4, D5 and D8, and the scope PR records her answers here; only then does the plan become `Accepted`.
+**Scope decision:** Pending — owner to confirm R17-1
+
+**Challenge:** Reviewed — [scope review](evidence/2026-12-02-scope-review.md)
+
+Historical observations and estimates below are superseded where they differ from the Release 17 scope review.
+
+**Historical scope decision:** Pending — the owner approved the re-scope on 18 November 2026 (quoted under D1), so the shape below is settled; what she has not yet seen is this written plan, its [statements](statements.md) and the open decisions D4, D5 and D8 (D2, D3, D6 and D7 carry recommendations or main-session rulings). Next: the owner reads the statements, rules on D4, D5 and D8, and the scope PR records her answers here; only then does the plan become `Accepted`.
 
 **Prior art:** The category of bug is already named, traced and partly fixed once, so this plan reuses and does not re-derive.
 
@@ -31,7 +39,7 @@
 
 Phase C (optional, deferred by D5): Plan 18's original extension proof, one alternate view; replaced as the proof by EX-P, a pack op accepted by an unmodified Runtime and App. Alternatives rejected: keep patching the handoff (each fix adds a third model of the gesture); revive the TypeScript ports (it re-imports the design that failed: a parity test over a dual representation, where a drifting port produces `capture_mismatch`, the same bug class renamed); a Runtime-side "intent" service (the Runtime already delegates op meaning to the Agent, correctly); a generated per-field `doc.patch` schema (a derived copy of each rule); retiring `doc.patch` outright now (it is the lowering for every document-shaped route; its own migration); doing nothing (the same class of bug was filed repeatedly in one week: astrid-app #249, #252, #253, #254 and astrid-dev #635, #720, #732, #745, #769, #838, #839).
 
-**Challenge:** Reviewed — an independent critic (a fresh high-judgment reviewer with no stake in the draft, briefed to build as little as possible and to verify claims in code) read draft `d9ac42a4` on 18 November 2026 and the template branches. Its report is held by the main session and is not committed. Verdict: "almost, and not yet": the direction is right, but the draft built a consumer API, not an extension point, and shrank the bug category instead of ending it in three places. Eight gaps, **all accepted** by the main session on 18 November 2026, with the cuts:
+**Historical challenge:** Reviewed — an independent critic (a fresh high-judgment reviewer with no stake in the draft, briefed to build as little as possible and to verify claims in code) read draft `d9ac42a4` on 18 November 2026 and the template branches. Its report is held by the main session and is not committed. Verdict: "almost, and not yet": the direction is right, but the draft built a consumer API, not an extension point, and shrank the bug category instead of ending it in three places. Eight gaps, **all accepted** by the main session on 18 November 2026, with the cuts:
 
 | Gap | Finding | Disposition |
 | --- | --- | --- |
@@ -57,6 +65,12 @@ Cuts, accepted: TL-15a falls to about 2.5 days (plus CI wiring); the contract-ma
 The evidence and decisions for the commit contract (the measured shape, the root cause, the approach and challenge, the live findings, the issue ledger, what was deferred, and D9 to D15) moved with it to [Plan 63, Dependable saving](../63-dependable-saving/inputs.md). Nothing is kept here.
 
 ## Owner decisions
+
+- **R17-1:** Client-side pack ops now, server-run ops in Release 18, on the Lead's recommendation; pending the owner's confirmation (Lead, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **R17-2:** Cut D8 unit renames from Release 17: "I'm happy to cut the renaming" (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **R17-3:** Saving lane, parallel start with Plan 121; Phase A slips first: "I'm happy to do parallel starts if that works" (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **R17-4:** Batch frames in Release 17: "the batch approach should just be as elegant as possible, and we should basically be able to like let people use the existing machinery in whatever way they can ... give them like simple templates" (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **R17-5:** Pack ops load from all registry scopes including project packs; code loads only when an op runs: "5 sounds good" (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **D1 — Decided, 18 November 2026.** Source: the owner, in this Claude Code session, asked "Yeah, is plan 18 a good fit for it?" and then said "do it please". Recorded verbatim. Her approval covers re-scoping Plan 18 so that its **phase 1 is one command layer**: every editor gesture becomes a named command the editor sends, adopting the returned head; each converted gesture deletes its expected-diff block from the save handoff; refusals become a value with a code and a plain headline; generated document x gesture x track tests run through the Agent; schema copies get a single owner. **Phase 2** is Plan 18's original extension proof: one alternate view or workflow built only on those commands. The plan is queued to start **after Release 14** and does not compete with it. Plan 59 owns the editor work in Release 14; nothing is taken from it.
 
