@@ -1565,9 +1565,23 @@ def _dev_close_evidence(workspace, args):
     if not re.fullmatch(r"not needed: \S.*", review, re.I):
         item = _dev_linked_comment(ctx, board, review)
         review_message = _dev_parse_message(workspace, item.get("body") or "")
+        # Prefer an ACCEPT for the actual merge over one for its worker parent.
+        # An ancestor relationship alone says nothing about the merged tree.
+        reviewed = next((sha for sha in (merge, head)
+                         if re.search(rf"(?<![0-9a-fA-F]){sha}(?![0-9a-fA-F])",
+                                      review_message.body)), None)
         if (review_message.message_type != "ACCEPT" or review_message.run != message.run
-                or not any(sha in review_message.body for sha in (head, merge))):
-            raise ValueError("review evidence must be ACCEPT on the exact candidate")
+                or reviewed is None):
+            raise ValueError("review evidence must be ACCEPT on the exact candidate or merged SHA")
+        reviewed_tree = _dev_git(root, "rev-parse", "--verify", f"{reviewed}^{{tree}}")
+        merged_tree = _dev_git(root, "rev-parse", "--verify", f"{merge}^{{tree}}")
+        if any(result.returncode or not _DEV_SHA.fullmatch(result.stdout.strip())
+               for result in (reviewed_tree, merged_tree)):
+            raise ValueError("review evidence needs resolvable reviewed and merged trees")
+        if reviewed_tree.stdout.strip() != merged_tree.stdout.strip():
+            raise ValueError("reviewed tree differs from merged tree; ACCEPT on the exact merged SHA required")
+    # With an explicitly not-needed review, the exact merged-head proof above
+    # supplies the tree match; there is no reviewed candidate to compare.
     claims = ready[5]
     closed = (f"closed: proof {proof} (READY-PROOF {args.ready_proof}), review {args.review}, tree matches, "
               f"claims left: {claims}, branch deleted, worktree removed")
