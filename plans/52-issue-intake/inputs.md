@@ -44,7 +44,7 @@ All on 12 Nov 2026, in the orchestrator's session, as the orchestrator relayed i
 
 **In the repository, at `04a0048`:**
 
-- `.github/ISSUE_TEMPLATE/` holds `bug.md` (an incident record: status line, recovery, upstream decision), `project-proposal.md` and `project-question.md`. None sets a label. Links to them: `agent/start.md` lines 11, 17, 87 and 153; `CONTRIBUTING.md` line 9; `skills/astrid-dev-bugfix/SKILL.md` line 48. No script or test reads them. The critic confirmed these lines.
+- `.github/ISSUE_TEMPLATE/` holds `bug.md` (an incident record: status line, recovery, upstream decision), `project-proposal.md` and `project-question.md`. None sets a label. Links to them: `docs/contribution-workflow.md` lines 11, 17, 87 and 153; `CONTRIBUTING.md` line 9; `skills/astrid-dev-bugfix/SKILL.md` line 48. No script or test reads them. The critic confirmed these lines.
 - `review-intake.yml` runs on `pull_request_target` from `main` with `contents: read`, `pull-requests: read`, `issues: write`, no secret; `review_intake.py` reads the pull request through the API as data and never checks it out. `ensure_review_label` creates the label when it is missing. The label `needs-review` exists on GitHub, so that path has worked.
 - The refresh job reads no repository secret from a branch: its key sits in an environment and only the job on `main` uses it. This plan adds no secret at all.
 - The `main` ruleset requires a pull request and status checks; only the refresh App bypasses it. The agent account can still push branches, open pull requests and merge them, so a session that holds it is limited by its instructions and by review, not by GitHub.

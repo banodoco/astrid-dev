@@ -72,7 +72,7 @@ In the [orchestrator's session](https://claude.ai/code/session_011EzfW38XJUpUFew
 - A pillar or principle's dialog lists the gaps whose `primaryAppliesTo` is that element (`visionHierarchy.ts:27`). Supporting entries in `appliesTo` are never shown. Nothing reads a link from a gap to a characteristic.
 - `npm run vision:check` runs `publicVisionContent.test.ts`; with `PUBLIC_VISION_FEED_FILE` set it asserts the candidate feed parses, with four pillars and four principles.
 
-**Who else names the old words:** `templates/gap.md:3`; `agent/start.md:36` ("Every gap has **one primary pillar or principle**"); `skills/capabilities/astrid-dev-gap/SKILL.md:12`; `vision/templates/subject.md`; the eight element pages. No file on `main` links to an anchor inside an element page.
+**Who else names the old words:** `templates/gap.md:3`; `docs/contribution-workflow.md:36` ("Every gap has **one primary pillar or principle**"); `skills/capabilities/astrid-dev-gap/SKILL.md:12`; `vision/templates/subject.md`; the eight element pages. No file on `main` links to an anchor inside an element page.
 
 **The gap ID letters** (`AA`, `LS`, `CI`, `CA`, `F`) are defined only by a pattern; no file says what they stand for. This plan does not change them.
 
