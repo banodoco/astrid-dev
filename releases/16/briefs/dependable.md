@@ -34,10 +34,10 @@ Each plan's `tasks.md` is the queue, in order: [Plan 93](../../../plans/93-comfy
 **Option:** packets. Each plan's Codex-app manager runs its [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md). The orchestrator proves and merges.
 
 - **Start.** Follow [start-session](../../../agent/shared/workstreams/start-session.md#procedure), read the board and resume from its last STATUS. Pull Dev main at each check-in and reinstall skills if `agent/` changed.
-- **Dispatch.** A new unit gets a fresh chat using its [launch](#start-messages). N uses High, X Extra High, S Pro. Continue an active unit in its existing chat. Keep function ownership disjoint.
+- **Dispatch.** A new unit gets a fresh chat using its [launch](#start-messages). N uses High, X Extra High, S Pro. Continue active chats. Replace a silent writer after 90 minutes. Keep function ownership disjoint.
 - **Proof.** Prove the scratch merge on hosted Linux CI. Post command, SHA, run ID and counts.
 - **Reviews.** Managers run the declared stops and final reviews. Plan 79 LM-R and Plan 31 R16-31-R are next. Plan 90 RS1 closed its blocking rows. [Plan 38 spent its review rounds](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7308831758) and still needs the by-ID gate. Bounded fixes use focused proof. Record retained findings. [Release review rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7310194621)
-- **Merges.** Merge units to plan branches. For a ready plan, bring in `release/16/main`, run `ci.yml` once, and open the release PR on the Lead's board. The orchestrator decides lane technical questions and posts a by-ID GATE against the newest full main baseline. The Lead merges and owns cross-lane decisions. [Ruling](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7332991219)
+- **Merges.** Merge units to plan branches. For a ready plan, bring in `release/16/main`, run `ci.yml` once, and open the release PR on the Lead's board. The orchestrator decides lane technical questions and posts `GATE: <PR> <run id> new=<n>` against the newest full main baseline. The Lead merges and owns cross-lane decisions. [Ruling](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7332991219)
 - **Check-ins.** Follow [Check-ins](#check-ins).
 
 ## Check-ins
@@ -52,7 +52,7 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 | Plan 31 manager | Every 30 minutes at :20 and :50 | Plan complete or owner stops it |
 | Dependable orchestrator | Hourly at :55, after the second manager round | Lane complete or owner stops it |
 
-Checks retain their times. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. Plan 38's manager posts on action and authors report results. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Carry forward quiet rows without waiting. Edit the [Chrome slot](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7333405720) in place. Retry a busy slot in five minutes.
+Checks retain their times. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. Plan 38's manager posts on action and authors report results. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Wait only for live reports through hour end. Edit the [Chrome slot](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7333405720) in place. Retry a busy slot in five minutes.
 
 The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence. Plan 94’s manager check-in is closed. Urgent issues for the orchestrator go to the owner.
 
