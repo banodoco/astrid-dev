@@ -272,7 +272,8 @@ class AgentDocumentTests(unittest.TestCase):
                 self.assertIn("[shared workstream index](../README.md#shared-workstreams)", text)
                 self.assertNotIn("Refer to shared workstreams when needed", text)
                 shared = text.split("<!-- shared-workstreams:start -->", 1)[1].split("<!-- shared-workstreams:end -->", 1)[0]
-                catalog_rows = [line.replace("](shared/", "](../shared/") for line in catalog.splitlines() if line.startswith("- [") and "](shared/workstreams/" in line]
+                catalog_region = catalog.split("<!-- shared-workstreams:start -->", 1)[1].split("<!-- shared-workstreams:end -->", 1)[0]
+                catalog_rows = [line.replace("](shared/", "](../shared/") for line in catalog_region.splitlines() if line.startswith("- [")]
                 self.assertEqual([line for line in shared.splitlines() if line.startswith("- [")], catalog_rows)
 
     def test_reject_source_symlink(self):
