@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** About 10–14 engineering days, an estimate based on #2603's L.
+**Estimate:** About 13–20 engineering days, including 3–6 days for history-read cost, an estimate based on #2603's L.
 
 **Waiting on:** R17-0 pins an R16 base containing Agent `ee2d63f6`.
 
@@ -18,7 +18,7 @@
 
 ## Outcome and scope
 
-Every timeline commit, whether from the editor or an agent, ends in exactly one outcome: accepted, moved, refused or unavailable. A refusal is terminal and never retried as a conflict. At the provider's candidate boundary one set of authenticated evidence is reconciled against all media associations introduced from base to final candidate. Every reversible step carries exact effect images so undo authenticates, including numerically equal `0` and `0.0`. An installed-versus-fixture parity corpus proves packaged Agent and Runtime pairs behave like fixtures. Scope is Agent and Runtime; Plan 63 owns the App decoder, corpus and edit-kind sweep, undo experience and end-to-end soak.
+Every timeline commit, whether from the editor or an agent, ends in exactly one outcome: accepted, moved, refused or unavailable. A refusal is terminal and never retried as a conflict. At the provider's candidate boundary one set of authenticated evidence is reconciled against all media associations introduced from base to final candidate. Every reversible step carries exact effect images so undo authenticates, including numerically equal `0` and `0.0`. An installed-versus-fixture parity corpus proves packaged Agent and Runtime pairs behave like fixtures. Release 17 also profiles and fixes Runtime history-read replay and pagination cost while retaining integrity checks, reconciled with Plan 75 CC-2. Scope is Agent and Runtime; Plan 63 owns the App decoder, corpus and edit-kind sweep, undo experience and end-to-end soak.
 
 ## Existing work and decision
 
