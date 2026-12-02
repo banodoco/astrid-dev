@@ -1,5 +1,7 @@
 # 09 — Install and update confidence
 
+> **2 Dec 2026 six-project cut:** Plan 09 retains the direct install/update/rollback/recovery work, downgrade refusal proof credited to Plan 29 A and #2647/#2582 default-pack pin compatibility. Full Plan 10/30 breadth is deferred to Release 18; 09/38/122 and the Qualifier verify existing advertised routes without launching them. No silent reduction of support or weakening of safety. See [Release 17](../../releases/17.md).
+
 > **Release 17 scope locked:** The [scope review](evidence/2026-12-02-scope-review.md) and owner decisions supersede the historical proposal below (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Project:** Install and update confidence
