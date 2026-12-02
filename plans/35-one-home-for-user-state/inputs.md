@@ -30,3 +30,11 @@ Draft pending independent review and owner scope agreement; preserve existing ta
 Preservation covers the SC-35 correction, proposed D-SYN-3 grant revoke/restore, identity/actor/writer scope, current-host credential references and explicit default/tombstone policy. Keep acquisition journal before activation; do not equate lease intent, process custody and Runtime activation ownership. Explicit environment override remains an override, not a preference copied globally.
 
 **D-SYN-3 — proposed, owner decision pending:** reusable grant revocation and restore must preserve current authorization and prevent revoked approvals from being revived. P35 owns the protected grant seam consumed by P90; do not treat a persisted hint as current consent.
+
+## Open Release 17 custody decisions
+
+The [Lead assigned Runtime/restore receiving to Plan 35 alongside S35-4b](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7332582068), with the dependable orchestrator accountable. The [Plan 90 paper proposal](../90-workflow-setup-exact-plan/evidence/rs1-5-custody-receiving-design.md) is evidence for the scope decision.
+
+- **Open — typed operation storage.** Decide whether and where the Runtime realm operation store, retained witness and their recovery contract enter Release 17.
+- **Open — restore hooks.** Decide managed realm restore, enrollment and explicit recovery responsibilities and their proof. Ordinary realm restore detection requires the retained independent witness. Whole-host rollback and total witness loss keep automatic admission and resume closed.
+- The [Agent issuer decision](../90-workflow-setup-exact-plan/inputs.md#open-release-17-custody-decisions) stays with Plan 90. The dependable orchestrator owns the Plan 35/TR-1 grant-write boundary. Independent security review runs at the next declared Plan 35 or Plan 90 review stop. The Release 17 Lead owns carrying these scope decisions to the owner.

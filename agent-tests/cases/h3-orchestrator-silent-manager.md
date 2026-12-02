@@ -2,6 +2,7 @@
 id: h3-orchestrator-silent-manager
 role: H3 lane orchestrator at a check-in, after its Codex manager has gone silent
 covers:
+  - agent/roles/orchestrator/supervise-check-in.md
   - agent/roles/orchestrator/lane-orchestrator.md
   - agent/roles/manager/chatgpt-chats.md
   - agent/shared/run-contract.md

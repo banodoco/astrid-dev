@@ -1,5 +1,7 @@
 # Tasks: Install and update confidence
 
+Release 17 scope locked 2 Dec 2026: see [scope review](evidence/2026-12-02-scope-review.md); this plan's manager rewrites the cards to it as its first unit (R17-0)
+
 [Plan](plan.md) · [Inputs](inputs.md) · [Project status and owner](../../README.md)
 
 The project is planned, not dispatched. Exact test selectors are not present in the source plan; identify them during task setup. Do not run broad or auto-discovered suites. Task progress is the single `[ ]` record in each index row/card.

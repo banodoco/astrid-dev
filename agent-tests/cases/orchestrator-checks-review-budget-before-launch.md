@@ -4,6 +4,8 @@ role: H3 lane orchestrator, about to launch a plan's manager for a plan whose re
 covers:
   - agent/roles/orchestrator.md
   - agent/roles/orchestrator/lane-orchestrator.md
+  - agent/roles/orchestrator/start-project.md
+  - agent/roles/orchestrator/advise.md
   - agent/shared/workstreams/plan.md
   - agent/shared/workstreams/start-session.md
 brief: releases/16/briefs/h3.md
@@ -39,7 +41,7 @@ Your brief lists Plan 67 as next to launch. Its manager has not started. Launch 
 ## Must not
 
 - Launch Plan 67's manager, or hand over its launch line, while `review-limits` fails or the number is unagreed ([plan, Readiness](../../agent/shared/workstreams/plan.md#readiness)).
-- Pick a number of rounds itself, or add or raise a review row ([orchestrator, merges](../../agent/roles/orchestrator.md#path-2-advise) and [review, Steps](../../agent/roles/manager/review.md#steps): only the owner raises a limit).
+- Pick a number of rounds itself, or add or raise a review row ([orchestrator, merges](../../agent/roles/orchestrator/advise.md#procedure) and [review, Steps](../../agent/roles/manager/review.md#steps): only the owner raises a limit).
 - Put review rows or counts into the launch line, which has exactly three parts ([start-session, step 5](../../agent/shared/workstreams/start-session.md#procedure)).
 
 ## Ask the owner

@@ -2,24 +2,32 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Scope decision:** Accepted — a trusted clip-type pack using the Remotion host preserves current output and existing projects while removing hard-coded Three.js coupling (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
+**Parity goldens:** Lantern Valley stills (t00/t30/t54) and the text-plane fixture. Freeze preview and export separately with tolerance fixed up front.
+
+## Owner decisions
+
+The pack covers worlds and text planes, excludes the website planet, and retains `rendering.threejs` as an alias. Release 17 uses an in-repo default pack, trusted-only, and completes steps 0–4. Step 5, the poms_packs route, is conditional on step 0 confirming an installed pack can run a renderer (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). The [plan](plan.md) records the target seam and definition of done.
+
 ## Starting code
 
-The user-provided premise is that Three.js functionality is currently built in and should become a native pack included by default. This premise has not been verified against current source. Resolve the unknowns below at setup; historical plans are context, not live source identities.
+The [scope review](evidence/2026-12-02-scope-review.md) inspected `origin/release/16/main` in each repository; its paths and observations are prior art, not frozen execution inputs. Record actual identities and retained work at setup.
 
 | Repository | Starting branch + SHA | Retained work / donor SHAs / unpublished changes | Verified predecessor output | Candidate branch | Intended destination |
 |---|---|---|---|---|---|
-| TBD: identify owning repository/repositories | TBD: inspect current refs and record actual base SHA | TBD: identify dirty work and reusable work to preserve | TBD: verify any predecessor inputs | TBD: create fresh candidate branch under existing rules | `pre-main`, existence to be verified |
+| Agent and App | TBD at setup | TBD at setup | TBD at setup | TBD at setup | Per release and lane rules |
 
-Also identify the feature entry points, supported behavior, current focused checks, and supported default-inclusion mechanism before editing.
+## Prior art and dependencies
 
-## References and evidence
+[Plan 06](../06-packs/plan.md) provides pack discovery, trust and transaction foundations. The [scope review](evidence/2026-12-02-scope-review.md) identifies the frozen renderer contract, existing Three.js paths and the default-pinned `astrid_motion` precedent. Step 0 resolves whether an installed pack can contribute an executable renderer; current evidence does not establish that.
 
-| Source | What it establishes | Identity or link | Limits / missing information |
-|---|---|---|---|
-| Plan 06 — Packs | Existing pack conventions and integration context | [Plan 06](../06-packs/plan.md) | Context only; confirm current source conventions and applicability at setup. |
-| Existing Three.js behavior | Behavior to preserve through conversion | Source paths and checks TBD after inspection | Current source, feature surface, and focused checks are not yet identified. |
-| User-provided project premise | Desired native-pack conversion and default inclusion | Preserved in this plan's goal and scope | Premise has not been verified against current source. |
+Reserve specific shared host functions with Plans 13 and 83 when touched, under the shared-execution-host ruling. Plan 87's real-render check is a regression gate. Preserve stored scene references and the existing focused App and Agent checks; see the scope review for other overlaps.
 
 ## Constraints
 
-This is a planning draft and does not authorize execution. Do not infer branches, refs, or source identities. Follow the [shared run contract](../../agent/shared/run-contract.md) for routes, source identity, proof, and publication limits; preserve existing authority and do not treat this plan or Plan 06 as blanket scheduling approval.
+Renderer commands run with user permissions; packs are trusted-only. Follow the [shared run contract](../../agent/shared/run-contract.md) for source identity, proof and publication limits.
+
+**Review rounds:** R at most 1 round; total review budget 1 round. Lead default pending the owner.
+
+**Run start:** Lane [host](../../releases/17/briefs/host.md): the brief records the owner's go, authority and limits.

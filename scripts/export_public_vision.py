@@ -94,6 +94,76 @@ def canonical_agent_prompt(root: Path) -> str:
 INTRO_FILE = Path(f"{VISION}/intro.md")  # hand-written Ambition and "Build Astrid with us" text
 
 
+
+def build_roadmap(root: Path, revision: str) -> list[dict] | None:
+    """Project authored strategy aims and canonical release membership, never copy the generated links."""
+    from records import release_brief, strategy_milestones
+    from views import release_membership
+    from project_query import filter_projects, load_projects
+
+    path = Path("strategy.md")
+    if not (root / path).is_file():
+        return None  # Older fixture trees predate the milestone format.
+    source = read(root, path)
+    versions = strategy_milestones(source)
+    if not versions:
+        return None  # Legacy strategy format.
+    expected = tuple([*(f"0.{n}" for n in range(1, 10)), "1.0"])
+    if versions != expected:
+        raise ValueError("strategy.md: expected the ordered 0.1–1.0 milestones")
+    repo_url = repository_url(root)
+    briefs = []
+    for file in sorted((root / RELEASES).glob("[0-9]*.md")):
+        if not file.stem.isdigit():
+            continue
+        try:
+            briefs.append(release_brief(read(root, file.relative_to(root))))
+        except ValueError:
+            continue  # The release checks report a malformed brief; the roadmap omits it.
+    grouped = release_membership(briefs)
+    targets = load_projects(root, briefs=briefs)
+    result = []
+    for version in versions:
+        match = re.search(
+            rf"^### Version {re.escape(version)}[ \t]*\n(.*?)^<!-- strategy-{re.escape(version)}:start -->",
+            source, re.M | re.S,
+        )
+        if not match:
+            raise ValueError(f"strategy.md: missing authored section for {version}")
+        authored = match.group(1).strip()
+        aim = re.fullmatch(r"\*\*Aim:\*\* (.+?) — (.+?)\n\n(.+)", authored, re.S)
+        if not aim or not all(part.strip() for part in aim.groups()):
+            raise ValueError(f"strategy.md: expected aim, outcome and proof for {version}")
+        title, outcome, proof = (part.strip() for part in aim.groups())
+        releases = []
+        for brief in grouped.get(version, []):
+            number = int(brief["number"])
+            release_path = Path(RELEASES) / f"{number}.md"
+            releases.append({
+                "number": number,
+                "title": brief["title"],
+                "kind": brief["kind"],
+                "state": brief["state"],
+                "highlightMarkdown": rewrite_links(brief["highlight"], release_path, revision, root),
+                "githubUrl": f"{repo_url}/blob/{revision}/{release_path.as_posix()}",
+                "projectIds": list(dict.fromkeys(plan["folder"] for plan in brief["plans"])),
+            })
+        unallocated = [
+            row["folder"] for row in filter_projects(targets, pending=True, milestone=version)
+            if row["target_source"] == "explicit" and not row["draft_releases"]
+        ]
+        result.append({
+            "version": version,
+            "title": title,
+            "aimMarkdown": rewrite_links(outcome, path, revision, root),
+            "proofMarkdown": rewrite_links(proof, path, revision, root),
+            "githubUrl": f"{repo_url}/blob/{revision}/strategy.md#version-{version.replace('.', '')}",
+            "releases": releases,
+            "targetedProjectIds": unallocated,
+        })
+    return result
+
+
 def build(root: Path, revision: str) -> dict:
     if not REVISION.fullmatch(revision):
         raise ValueError("revision must be an immutable 40-character commit SHA")
@@ -195,7 +265,9 @@ def build(root: Path, revision: str) -> dict:
             "gapIds": linked, "primaryGapId": linked[0] if linked else None, "githubUrl": f"{repo_url}/blob/{revision}/{plan.as_posix()}",
         })
 
+    roadmap = build_roadmap(root, revision)
     return {
+        **({"roadmap": roadmap} if roadmap is not None else {}),
         "schemaVersion": 1,
         "source": {"repository": repo_url.removeprefix("https://github.com/"), "revision": revision},
         "vision": {"title": title, "introMarkdown": rewrite_links(intro, INTRO_FILE, revision, root, repo_url=repo_url),

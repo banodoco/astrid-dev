@@ -1,8 +1,26 @@
 # Inputs: Install and update confidence
 
+> **Release 17 scope locked:** Owner decisions below supersede conflicting historical proposals.
+
 [Plan](plan.md) · [Tasks](tasks.md)
 
 **Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+
+## Release 17 scope decisions
+
+**Scope decision:** Accepted — Three-route cut: Linux standard, Windows 11 direct and Apple Silicon direct; other setups are named limits; old systemd belongs to Plan 30. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+
+**Scope decision:** Accepted — IU-7 permanently and safely refuses the Windows Release 0 upgrade. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+
+**Scope decision:** Accepted — Releases 15 and 16 update safely on all routes, with existing Release 13 rows and Linux Release 10 Hivemind; older versions are named limits. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+
+**Scope decision:** Accepted — No workspace schema change merges into `release/17/main` until IU-13 passes; absent a planned schema change it remains a should. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+
+**Scope decision:** Accepted — One Windows and one Mac session follow 38-02, 38-03 and candidate freeze; one early diagnostic session, batched with Plans 10, 30 and 80. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+
+**Scope decision:** Accepted — Default packs (#1525) belong to Plan 30; never reinstall a default the user removed. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+
+**Challenge:** Reviewed — [scope review](./evidence/2026-12-02-scope-review.md).
 
 ## Starting code
 
@@ -62,3 +80,5 @@ Retain P38's minimal common role ABI C1/C2/R2 because one-home role authority is
 Carry P52/P53's recorded R16 move explicitly. Recommendation: complete bounded existing product-facing residuals and their prepublication proof in this shipment, while owner issue-transfer administration and genuinely post-live observation remain separately named closure tasks. Do not claim all adjunct tasks complete or silently call them nonproduct. If the owner intends every administrative closure to block the product go, add that specific gate and owner availability; do not create a circular “live page before publication” dependency. §4.17 gives exact rows.
 
 The proposed transition depends on D-SYN-1/4, an actual origin inventory, per-volume peak-space accounting and operation/lifetime-lock handoff. Quarantine optional packs and refuse missing required packs; preserve defaults, tombstones and credentials. Rollback after new work requires explicit preservation. The required floor is the actual published floor, not an assumed historical 14. Bootstrap refusal may leave bounded owned tool/cache/log preparation unless moved earlier: source currently writes before validating pins; it cannot be described as literally zero filesystem writes.
+
+**Review rounds:** R at most 1 round; total review budget 1 round. Lead default pending the owner.

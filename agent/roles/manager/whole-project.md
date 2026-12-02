@@ -24,7 +24,7 @@ Keep task progress current, make scope decisions within authority, coordinate im
 
 Accepted tasks and completion evidence are recorded in the project's canonical files, or precise blockers remain visible for the owner.
 
-Use when you are the **one accountable manager** for an accepted Astrid plan run, rather than a short-lived [ChatGPT chat](chatgpt-task.md). Apply the [general Manage principles](../manager.md) and the [run contract](../../shared/run-contract.md). The project pack owns scope and acceptance; don't create another queue.
+Use when you are the **one accountable manager** for an accepted Astrid plan run, rather than a short-lived [ChatGPT chat](../worker/chatgpt-task.md). Apply the [general Manage principles](../manager.md) and the [run contract](../../shared/run-contract.md). The project pack owns scope and acceptance; don't create another queue.
 
 ## Progress is always current
 

@@ -29,10 +29,12 @@ Enter through [astrid-dev](../../start.md). Words follow the [glossary](../gloss
 
 ## Where things go
 
+Classify instructions by responsibility or trigger using [Otto's author guidance](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance). A procedure belongs to the role that performs it, not the role that dispatches it; shared policy has one home. Regenerate both indexes in each role after moving a workstream.
+
 | Kind of thing | Its one home | Enforced by |
 | --- | --- | --- |
 | A run rule: [routes and families](../run-contract.md#routing-and-bindings); [taste tasks](../run-contract.md#who-answers-for-a-run); [stopping thresholds](../run-contract.md#cheapest-model-first); [authority, Run start, merges of progress PRs](../run-contract.md#who-answers-for-a-run); [commits only, credentials, rented machines](../run-contract.md#scope-source-identity-and-state); [no test edited to pass](../run-contract.md#checks-and-failure-repair); [merge-case test scope, check before commit](../run-contract.md#when-a-test-run-is-load-bearing); [blocking findings, review rounds](../run-contract.md#review-and-promotion-boundaries); [boards, who checks in, milestones, liveness](../run-contract.md#coordination-boards-and-check-ins) | [run contract](../run-contract.md) | judgment |
-| A role's own steps and selected workstreams: a [Release Lead](../../roles/leader.md) and its [lane workstream](../../roles/leader/lane-orchestrators.md); a manager's [progress](../../roles/manager.md#the-answer), [plan branch and worker cards](../../roles/manager.md#steps) (including `AskUserQuestion`); an orchestrator's [workstreams](../../roles/orchestrator.md#workstreams) and [closing](../../roles/orchestrator.md#path-4-close) | that role's skill and `workstreams/` | judgment |
+| A role's own steps and selected workstreams: a [Release Lead](../../roles/leader.md) and its [lane workstream](../../roles/leader/lane-orchestrators.md); a manager's [progress](../../roles/manager.md#the-answer), [plan branch and worker cards](../../roles/manager.md#steps) (including `AskUserQuestion`); an orchestrator's [workstreams](../../roles/orchestrator.md#workstreams) and [closing](../../roles/orchestrator/supervise-check-in.md#close-the-run) | that role's document and sibling workstream folder | judgment |
 | Running Codex from a Claude session: workers are the default; a Codex manager's check-in | [Codex-in-Claude workstream](codex-in-claude-cloud.md#use-codex-from-claude-cloud) | judgment |
 | Reading CI results, getting them complete, using GitHub Actions for tests | [green skill](green.md) | judgment |
 | Installing skills for Codex | the guide for that environment: [Claude cloud](codex-in-claude-cloud.md) or [Codex cloud](../../roles/orchestrator/codex-cloud-sessions.md) | judgment |
@@ -68,7 +70,7 @@ Run it when a `meta` issue from a run names friction in the skills, or the owner
 
 ## Agent tests
 
-An agent test checks that a fresh session, given a role's documents and one starting message, does what its documents say, resting on the [golden path's](../../../agent-tests/golden-path.md) parent rules. The format is in [agent-tests/README.md](../../../agent-tests/README.md). Run them when a covered document, brief or start message changes, before a lane launches, and as an audit. An audit's inventories feed the golden path.
+An agent test checks that a fresh session, given a role's documents and one starting message, does what its documents say, resting on the [golden path's](../../../agent-tests/golden-path.md) parent rules. The format is in [agent-tests/README.md](../../../agent-tests/README.md). Run them when a covered document, brief or start message changes, and as an audit. An audit's inventories feed the golden path.
 
 1. **Open a run sheet** from [the template](../../../agent-tests/runs/TEMPLATE.md), and fill it in as you go. **Pick the cases.** `python3 scripts/astrid_dev.py agent-test status` and `coverage`. Run every case that covers a changed file, and every case after it in a chain.
 2. **Prepare a checkout** of the documents under test: `agent-test checkout <dest>` exports the head with the cases, results and golden path withheld. **Commit the changed documents first** so the actor reads the candidate; commit the completed run sheet to that branch after judging.
