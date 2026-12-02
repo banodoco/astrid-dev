@@ -19,15 +19,9 @@ The issue set and its source, the product checkouts at the target release branch
 
 ## Procedure
 
-Collect the release's issues, scout each one cheaply, group the results by cause, give each one disposition, rank them by harm, then write the board.
-
-## Completion
-
-A sweep pack, or new rows on an existing one, that a manager can run without re-reading the issues. Cause notes are filed. Owner questions are listed in `inputs.md`.
-
 Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). Terms follow the [glossary](../glossary.md). Use [Otto's intake triage](https://github.com/banodoco/otto/blob/3518cfada9c412b762cca59939adad81da3b2213/otto/starter/agent/triage.md) for the shared type, authority, disposition and project-link rules. The steps below apply them to Dev's release sweeps; Dev's existing release routing and permission rules still apply.
 
-## Steps
+### Steps
 
 1. **Collect the release's issues.** For a release, the set is:
    - every open issue labelled `release:<NN>`;
@@ -72,3 +66,7 @@ Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). 
 8. **Report the pyramid** to the owner: counts by disposition, the causes with their options, and the decisions needed. Do not hand over the raw list.
 
 Filing, labelling and closing follow the [contribution workflow](report-issue.md#issues). Triage authorizes no fixes and no runs ([run contract](../run-contract.md#scope-source-identity-and-state)).
+
+## Completion
+
+A sweep pack, or new rows on an existing one, that a manager can run without re-reading the issues. Cause notes are filed. Owner questions are listed in `inputs.md`.

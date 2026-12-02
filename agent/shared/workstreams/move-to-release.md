@@ -20,11 +20,7 @@ The owner's ruling, the plan's `tasks.md` rows, both release pages, and the page
 
 Only the owner moves a planned row or plan to another release. Write the marker in the PR that records the ruling, defer by the first list, and pick up by the second. A finding, an idea or a sweep "Later" entry that is not a row or plan is not moved: [follow-up](follow-up.md) routes it.
 
-## Completion
-
-The check passes, `python3 scripts/boards.py health <N> --only moved-dependency` lists nothing unruled, the receiving page's **Moved in** table has a `continue` ref or "fresh start" for every entry, and every plan's accountable session is live or `unassigned`.
-
-## The marker
+### The marker
 
 **A row moves.** Its Progress cell starts like this:
 
@@ -43,9 +39,9 @@ Release <M> (<who>, <D Mon YYYY>[; continue <ref>]) — <state>
 
 Nothing else is written by hand. Each open release page's **Moved in and out** section, with its **Moved out** and **Moved in** tables, is generated from these records.
 
-## Steps
+### Steps
 
-### Defer work out of a release
+#### Defer work out of a release
 
 In the PR that records the owner's ruling:
 1. Write the marker, or move the plan line.
@@ -53,7 +49,7 @@ In the PR that records the owner's ruling:
 3. Leave the task branch in place.
 4. Push each in-flight head and put its `continue <branch> <sha>` in the row, as [hand over work](hand-over.md) says.
 
-### Pick up work in the next release
+#### Pick up work in the next release
 
 When release M opens, which is after release N is published (State Final):
 1. Read the page's **Moved in** table. Until an entry is included, that table is its only record, and that is expected. Before release N is Final, the incoming Lead may prepare: read the table, propose lanes, and draft briefs and the cut line. Moved work keeps moving by default: a lane continues moved rows and plans on their own branches (their `continue` ref), after the current release's critical path in any shared capacity such as the Chrome lease, and lands nothing until `release/<M>/main` is cut; then it merges that branch in and re-runs its focused proof. The lane may pause a moved item instead when continuing would cost the current release or the work is likely to be redone after it opens; it says why in its STATUS. Only the release-level steps wait for N to be Final: including entries, cutting `release/<M>/main`, and setting M's freeze and cut.
@@ -62,11 +58,15 @@ When release M opens, which is after release N is published (State Final):
 4. For every plan of the release, set its Accountable session (`plan.md` and `inputs.md` `Run start`) to a live session, or to `unassigned — release <M> Lead to assign`, when the plan is started. A plan naming a dead session is not yet started.
 5. A lane brief that says `continuing in <M>` must appear in release M's Lanes table. A lane continuing into M gets its Release M brief written at M's open, from its Release N brief; until then its M Lanes row names the continuing orchestrator and links the N brief.
 
-### Hand over at release close
+#### Hand over at release close
 
 Before release N goes Final, the outgoing Lead checks the next release's page against the pick-up steps above and [step 12 of How a release runs](release.md#how-a-release-runs): every **Moved in** entry has a `continue` ref or says "fresh start", every lane continuing into it is in its Lanes table, every included plan's accountable owner is live or "unassigned", and stale rulings are removed. The Lead keeps that page until the owner names its Lead. Sessions that continue the work are handed over by [hand over work](hand-over.md).
 
-## Limits
+### Limits
 
 - The Lead doesn't decide a move. It files findings that have no row for the next release without asking, through [follow-up](follow-up.md), and carries nothing else.
 - It doesn't edit a plan's Progress cells, except a marker that records an owner ruling.
+
+## Completion
+
+The check passes, `python3 scripts/boards.py health <N> --only moved-dependency` lists nothing unruled, the receiving page's **Moved in** table has a `continue` ref or "fresh start" for every entry, and every plan's accountable session is live or `unassigned`.
