@@ -1233,6 +1233,121 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
         self.check()
 
+    def test_completion_reconciles_started_accept_round(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        self.message("ACCEPT", self.REVIEWER, "reviewer",
+                     f"ACCEPT — exact reviewed head {merge}.", "completion-verified-accept")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        complete = self.completion_pr(26, merge, merge)
+        original = self.tasks.read_text(encoding="utf-8")
+        declaration = (f"reviewer: {self.REVIEWER}; repository: {self.REPOSITORY}; "
+                       f"reviewed: {self.base}...{merge}; ")
+        # Every mutated record is still ticked and the PR source is valid.
+        # The old guard accepted the first, third and fourth cases.
+        for old, new, diagnostic in (
+                ("rounds used: 1 of 1", "rounds used: 0 of 1", "no started round"),
+                (declaration, declaration.split("; ", 1)[1], "review start must record"),
+                (f"reviewer: {self.REVIEWER};", "reviewer: wrong-reviewer;",
+                 "recorded review round or reviewer"),
+                (f"reviewed: {self.base}...{merge}", f"reviewed: {self.base}...{self.base}",
+                 "every exact reviewed head")):
+            with self.subTest(diagnostic=diagnostic):
+                altered = original.replace(old, new, 1)
+                self.assertNotEqual(altered, original)
+                self.tasks.write_text(altered, encoding="utf-8")
+                self.refused(diagnostic, "plan-complete", *complete)
+        self.tasks.write_text(original, encoding="utf-8")
+
+        # A genuine same-run ACCEPT for another review row or round is not
+        # evidence of this recorded round, even with the same reviewer/head.
+        marker = f"<!-- otto:plan:{int(self.plan)}:review:R:round:1:verdict -->"
+        state = self.state()
+        verdict, = [item for item in state["comments"][str(self.board)]
+                    if marker in item["body"].splitlines()]
+        for other in (marker.replace(":review:R:", ":review:RS1:"),
+                      marker.replace(":round:1:", ":round:2:")):
+            with self.subTest(marker=other):
+                link = self.append_receipt(verdict["body"].replace(marker, other))
+                altered = original.replace(verdict["html_url"], link, 1)
+                self.assertNotEqual(altered, original)
+                self.tasks.write_text(altered, encoding="utf-8")
+                self.refused("recorded review round or reviewer", "plan-complete", *complete)
+        self.tasks.write_text(original, encoding="utf-8")
+        self.accepted("plan-complete", *complete)
+        self.assertEqual(self.state()["issues"][0]["state"], "closed")
+        self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
+        self.check()
+
+    def test_completion_reconciles_all_linked_hold_findings(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        hold = self.message("HOLD", self.REVIEWER, "reviewer",
+            f"HOLD — exact reviewed head {merge}.\n\n"
+            "### Finding 1. Fix the edge\n"
+            "Outcome: Fix the edge\nRoute: N\nScope: demo.py\nDepends on: D-1\n"
+            "Focused proof: python3 -m unittest test_demo\nBlocking: yes\n\n"
+            "### Finding 2. Optional improvement\n"
+            "Outcome: Optional improvement\nRoute: N\nScope: demo.py\nDepends on: D-1\n"
+            "Focused proof: python3 -m unittest test_demo\nBlocking: no",
+            "completion-verified-hold")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        self.reserve("R1.1", "fix-worker")
+        fixed, fixed_merge = self.candidate(merge, "fix-worker", "fix-worker")
+        fixed_ready = self.ready_proof("R1.1", "fix-worker", fixed)
+        fixed_proof = self.append_receipt(
+            f"PROOF {fixed_merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("R1.1", fixed_ready, fixed_merge, fixed_proof))
+        original = self.tasks.read_text(encoding="utf-8")
+        declined = re.sub(r"(?m)^(\| R1\.2 .+ \| )\[ \]( \|)$",
+                          r"\1declined: outside agreed scope\2", original)
+        self.assertNotEqual(declined, original)
+        self.tasks.write_text(declined, encoding="utf-8")
+        self.document.write_text(hold, encoding="utf-8")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.MANAGER, "--as", "manager")
+        complete = self.completion_pr(27, fixed_merge, fixed_merge)
+        original = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("[x] rounds used: 1 of 1;", original)
+        self.assertIn("; findings: R1.1,R1.2", original)
+        without_blocker = re.sub(r"(?m)^\| R1\.1 .+\n", "", original)
+        without_optional = re.sub(r"(?m)^\| R1\.2 .+\n", "", original)
+        # With the missing rows the old global open-row check was vacuous.
+        for altered, diagnostic in (
+                (without_blocker, "expected exactly one card 'R1.1'"),
+                (without_optional, "expected exactly one card 'R1.2'"),
+                (without_blocker.replace("findings: R1.1,R1.2", "findings: R1.2"),
+                 "finding IDs differ"),
+                (original.replace("findings: R1.1,R1.2", "findings: R1.2,R1.1"),
+                 "finding IDs differ"),
+                (original.replace("Fix the edge (blocking)", "Fix the edge (nonblocking)"),
+                 "finding card fields differ"),
+                (original.replace("declined: outside agreed scope", "declined: "),
+                 "unclosed rows")):
+            with self.subTest(diagnostic=diagnostic):
+                self.assertNotEqual(altered, original)
+                self.tasks.write_text(altered, encoding="utf-8")
+                self.refused(diagnostic, "plan-complete", *complete)
+        self.tasks.write_text(original, encoding="utf-8")
+        self.accepted("plan-complete", *complete)
+        self.assertEqual(self.state()["issues"][0]["state"], "closed")
+        self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
+        self.check()
+
     def test_move_projects_release_carry_before_posting(self):
         from otto.boards import BoardMessage, format_message
 
