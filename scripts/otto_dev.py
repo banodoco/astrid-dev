@@ -1998,6 +1998,73 @@ def _dev_complete_effects(workspace, args):
             Effect(f"close plan board {url}", "post", needed, apply))
 
 
+def _dev_release_branch_rows(text):
+    """Locate the canonical Branches table, retaining every other line."""
+    from records import BRANCH_COLUMNS
+
+    lines = text.splitlines(keepends=True)
+    headings = [i for i, line in enumerate(lines)
+                if line.rstrip("\r\n").strip() == "## Branches"]
+    if len(headings) != 1:
+        raise ValueError("release-documents: expected one Branches section")
+    start = headings[0] + 1
+    end = next((i for i in range(start, len(lines))
+                if lines[i].startswith("## ")), len(lines))
+    table = [(i, [cell.strip() for cell in lines[i].strip().strip("|").split("|")])
+             for i in range(start, end) if lines[i].lstrip().startswith("|")]
+    if (len(table) < 2 or table[0][1] != BRANCH_COLUMNS
+            or table[1][1] != ["---"] * len(BRANCH_COLUMNS)
+            or any(len(cells) != len(BRANCH_COLUMNS) for _, cells in table)
+            or any(b[0] != a[0] + 1 for a, b in zip(table, table[1:]))):
+        raise ValueError("release-documents: malformed Branches table")
+    return lines, table[2:], table[-1][0] + 1
+
+
+def _dev_release_branch_errors(text, release):
+    from records import release_branch_errors
+    from release_carry import plan_lines
+
+    return release_branch_errors(text, str(release),
+                                 [number for number, _, _ in plan_lines(text)])
+
+
+def _dev_move_branch_rows(source_text, target_text, plan, destination):
+    """Move allocation, not Git refs: retain unrelated rows and never invent a cut.
+
+    The source plan's rows identify the repositories that move with it. The
+    receiving plan and any newly required release rows are provisional until
+    the Lead actually cuts them; continuation provenance lives in the move
+    marker, not a purported cut SHA for a different branch.
+    """
+    src_lines, src_rows, _ = _dev_release_branch_rows(source_text)
+    dst_lines, dst_rows, insertion = _dev_release_branch_rows(target_text)
+    role = f"plan {plan}"
+    selected = [(i, cells) for i, cells in src_rows if cells[2] == role]
+    if not selected:
+        raise ValueError(f"release-documents: Included plan {plan} has no {role} Branches row")
+    repositories = [cells[0] for _, cells in selected]
+    if len(repositories) != len(set(repositories)):
+        raise ValueError("release-documents: duplicate repositories for moved plan")
+    release_repos = {cells[0] for _, cells in dst_rows if cells[2] == "release"}
+    existing = {cells[0]: cells for _, cells in dst_rows if cells[2] == role}
+    wanted = {repo: [repo, f"\x60release/{destination}/plan-{plan}\x60", role,
+                     "not yet cut", "open"] for repo in repositories}
+    # A destination-first interrupted move can be retried only against the
+    # exact provisional rows already published by this effect.
+    if existing and existing != wanted:
+        raise ValueError("release-documents: destination has different plan Branches rows")
+    additions = [[repo, f"\x60release/{destination}/main\x60", "release",
+                  "not yet cut", "open"]
+                 for repo in repositories if repo not in release_repos]
+    if not existing:
+        additions.extend(wanted.values())
+    dst_lines[insertion:insertion] = [
+        "| " + " | ".join(cells) + " |\n" for cells in additions]
+    for i, _ in reversed(selected):
+        del src_lines[i]
+    return "".join(src_lines), "".join(dst_lines)
+
+
 def _dev_move_changes(workspace, args):
     """Produce the whole-plan move record and refresh only its declared views."""
     from tempfile import TemporaryDirectory
@@ -2064,6 +2131,12 @@ def _dev_move_changes(workspace, args):
     # never silently change its Run start pointer or lane membership.
     if ctx.lane and (destination not in ctx.lane["releases"] or ctx.release != destination):
         raise ValueError("move-to-release: receiving lane brief must record this plan in the destination")
+    # Each current page must already have a valid allocation table. The
+    # move is responsible for preserving that invariant on both pages.
+    for number, text in ((source, source_text), (destination, target_text)):
+        errors = _dev_release_branch_errors(text, number)
+        if errors:
+            raise ValueError(f"release-documents: Release {number}: " + "; ".join(errors))
     projected = dict(current)
     if not already_moved:
         prior = release_carry.FROM_LINE.fullmatch(summary)
@@ -2088,6 +2161,14 @@ def _dev_move_changes(workspace, args):
             offset = section.end() + end.start() if end else len(target_text)
             prefix = target_text[:offset].rstrip() + "\n"
             projected[destination] = prefix + new_line + "\n\n" + target_text[offset:]
+        projected[source], projected[destination] = _dev_move_branch_rows(
+            projected[source], projected[destination], ctx.path.name.split("-", 1)[0],
+            destination)
+    for number in (source, destination):
+        errors = _dev_release_branch_errors(projected[number], number)
+        if errors:
+            raise ValueError(f"release-documents after move: Release {number}: "
+                             + "; ".join(errors))
     changes = {}
     with TemporaryDirectory() as directory:
         root = Path(directory)

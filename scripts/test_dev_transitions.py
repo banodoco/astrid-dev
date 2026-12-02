@@ -415,8 +415,13 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def define(self, *, two_tasks=False):
+        release_before = {path.name: path.read_bytes()
+                          for path in self.releases.glob("*.md")}
         result = self.accepted("plan-new", "wf3-scratch-demo")
         self.assertEqual(len(result.changed), 4, result.render())
+        # New drafts are not release allocations; that is the owner's decision.
+        self.assertEqual({path.name: path.read_bytes()
+                          for path in self.releases.glob("*.md")}, release_before)
         self.folder, = self.projects.glob("*-wf3-scratch-demo")
         self.plan = self.folder.name.split("-", 1)[0]
         self.plan_branch = f"project/{self.folder.name}"
@@ -458,6 +463,16 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         relative = self.folder.relative_to(self.root).as_posix()
         body = body.replace("## Included plans\n", "## Included plans\n\n"
                             f"- [Plan {self.plan}](../{relative}/plan.md) — Scratch demo.\n", 1)
+        # The fixture supplies the owner's release placement, including the
+        # provisional allocation required by records.release_branch_errors.
+        # It does not claim the placeholder release branch was cut.
+        release_row = re.search(
+            r"(?m)^\| astrid-dev \| \x60release/17/main\x60 \| release \| [^|\n]+ \| open \|$",
+            body)
+        self.assertIsNotNone(release_row, "scratch source has no astrid-dev release row")
+        plan_row = (f"| astrid-dev | {chr(96)}release/17/plan-{self.plan}{chr(96)} "
+                    f"| plan {self.plan} | not yet cut | open |")
+        body = body[:release_row.end()] + "\n" + plan_row + body[release_row.end():]
         release.write_text(body, encoding="utf-8")
         self.accepted("plan-ready", self.plan)
         self.check()
@@ -686,7 +701,33 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         args = (self.plan, "--session", self.LEAD, "--to", "18", "--date", "1 Dec 2026",
                 "--continue", "fresh")
         self.refused("owner's dated ruling", "plan-move", *args, "--ruling", "not recorded")
+        from records import release_branch_errors
+        from release_carry import plan_lines
+        from otto_dev import _dev_section
+
+        source_original = source.read_text(encoding="utf-8")
+        source_row = (f"| astrid-dev | {chr(96)}release/17/plan-{self.plan}{chr(96)} "
+                      f"| plan {self.plan} | not yet cut | open |")
+        target_row = source_row.replace("release/17/", "release/18/")
+        source_before = _dev_section(source_original, "Branches")
+        target_before = _dev_section(target.read_text(encoding="utf-8"), "Branches")
+        self.assertIn(source_row, source_before)
+        # A missing source allocation is not authority to guess repositories.
+        source.write_text(source_original.replace(source_row + "\n", "", 1), encoding="utf-8")
+        try:
+            self.refused("has no", "plan-move", *args, "--ruling", ruling)
+        finally:
+            source.write_text(source_original, encoding="utf-8")
         self.accepted("plan-move", *args, "--ruling", ruling)
+        source_after = source.read_text(encoding="utf-8")
+        target_after = target.read_text(encoding="utf-8")
+        self.assertEqual(_dev_section(source_after, "Branches"),
+                         source_before.replace(source_row + "\n", "", 1).rstrip())
+        self.assertEqual(_dev_section(target_after, "Branches"),
+                         target_before + "\n" + target_row)
+        for release, text in ((17, source_after), (18, target_after)):
+            self.assertEqual(release_branch_errors(
+                text, str(release), [number for number, _, _ in plan_lines(text)]), [])
         self.assertIn(f"[Plan {self.plan}]", target.read_text(encoding="utf-8"))
         self.assertIn("(from Release 17, owner, 1 Dec 2026; continue fresh)",
                       target.read_text(encoding="utf-8"))
