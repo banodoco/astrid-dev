@@ -56,14 +56,14 @@ One home, and one link from everywhere else. Nothing but the home states the for
 
 | Place | What changes | In this plan |
 | --- | --- | --- |
-| `docs/contribution-workflow.md`, new section "Issues" | The home: how to file each type, the `About` line, triage, close reasons, the untrusted-text rule | II-5 |
+| `agent/start.md`, new section "Issues" | The home: how to file each type, the `About` line, triage, close reasons, the untrusted-text rule | II-5 |
 | `.github/ISSUE_TEMPLATE/*.yml` | The home of each type's questions | II-3 |
 | `skills/astrid-dev/SKILL.md` route table | One row, "Noticed something, or have a question" | II-5 |
 | `skills/capabilities/astrid-dev-bugfix/SKILL.md` | Its template link becomes the bug form; the incident record is a comment on the issue | II-5 |
 | `skills/roles/astrid-dev-manage/SKILL.md`, `skills/roles/astrid-dev-orchestrate/SKILL.md` | One link each: a product finding from a run is an issue the manager files; triage happens at check-ins | II-5 |
 | `skills/shared/glossary.md` | `issue`, `observation` | II-5 |
 | `skills/capabilities/astrid-dev-improve/SKILL.md` table of homes | One row | II-5 |
-| `CONTRIBUTING.md`, root `README.md` (hand-written text), `docs/ledger/README.md`, `docs/contribution-automation-setup.md` | One link or one table row each | II-5 |
+| `CONTRIBUTING.md`, root `README.md` (hand-written text), `docs/ledger/README.md`, `agent/shared/workstreams/improve/contribution-automation.md` | One link or one table row each | II-5 |
 | astrid-app, astrid-agent, astrid-runtime, astrid-pinokio: `.github/ISSUE_TEMPLATE/config.yml` | The redirect | II-8 |
 | astrid-agent `docs/setup/troubleshooting.md#asking-for-help` (the App's help link points here) and astrid-pinokio `README.md` ("tell us") | The issue link | II-8 |
 | astrid-app and astrid-agent `AGENTS.md` | One sentence, which is the redirect for agents | II-8 |
@@ -85,7 +85,7 @@ The smallest sound approach is therefore mostly configuration and words: four fo
 5. **Then the outside:** the redirect (II-8), the user's agent (II-9), the owner's transfer of old issues (II-10), the two-door proof (II-11) and the first triage with its planted case (II-12).
 
 **Real dependencies:**
-- [Plan 51](../51-astrid-dev-clean-up/plan.md) Part 2 is running. Its CU-14 edits `docs/contribution-workflow.md`, `docs/contribution-automation-setup.md`, `CONTRIBUTING.md` and `README.md`; its CU-22 edits `README.md`; its CU-15 adds a check on links to headings. II-5 changes the same files, so it starts from a `main` that contains Part 2. If Part 2 is late, II-1, II-2, II-4 and II-7 can still land; the forms wait with II-5.
+- [Plan 51](../51-astrid-dev-clean-up/plan.md) Part 2 is running. Its CU-14 edits `agent/start.md`, `agent/shared/workstreams/improve/contribution-automation.md`, `CONTRIBUTING.md` and `README.md`; its CU-22 edits `README.md`; its CU-15 adds a check on links to headings. II-5 changes the same files, so it starts from a `main` that contains Part 2. If Part 2 is late, II-1, II-2, II-4 and II-7 can still land; the forms wait with II-5.
 - The owner's go is needed for: writing on the scratch repository (II-1), label changes (II-2), a new workflow file (II-4), creating 22 issues (II-7), the product-repository pull requests (II-8, II-9) and transferring issues (II-10).
 - II-9 changes a skill that ships inside Astrid, so users get it only with a release.
 

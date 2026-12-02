@@ -120,7 +120,7 @@ Ownership: Plan 41 owns the agent create/adapt/test/maintain workflow and functi
 
 ## Roadmap and provisional engineering allowances
 
-The current roadmap owns strategic aims, while numbered release briefs own membership; the generator groups patches with the next minor/major release (see [contribution workflow](../../docs/contribution-workflow.md#review-the-strategy)). Do not invent a release number to record a distant aspiration, hand-edit generated blocks or change release kinds to force a version. Owner has requested these planning records land on main, not started implementation or approved a particular release.
+The current roadmap owns strategic aims, while numbered release briefs own membership; the generator groups patches with the next minor/major release (see [contribution workflow](../../agent/shared/pipeline.md#review-the-strategy)). Do not invent a release number to record a distant aspiration, hand-edit generated blocks or change release kinds to force a version. Owner has requested these planning records land on main, not started implementation or approved a particular release.
 
 | Proposed milestone | Work to consider |
 | --- | --- |

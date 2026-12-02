@@ -77,4 +77,4 @@ astrid-dev `main` at `acd5dca7` for the audits and `73460b15` for this split (30
 - [Plan 113](../113-cloneable-workspace-template/plan.md), the Otto half.
 - [Plan 98](../98-project-identity-and-vocabulary/plan.md), cancelled and absorbed here.
 - [Plan 95](../95-composable-agentic-workspaces/plan.md), which moved Dev onto Otto.
-- [Contribution design principles](../../docs/contribution-design-principles.md) and the [extending guide](../../docs/extending.md).
+- [Contribution design principles](../../docs/contribution-design-principles.md) and the [extending guide](../../agent/shared/workstreams/improve/extension-recipes.md).
