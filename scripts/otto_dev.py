@@ -807,7 +807,7 @@ def _dev_named_identities(value, role=None):
 
 
 def _dev_release_leads(workspace, release):
-    path = _dev_relative(workspace, "releases") / f"{release}.md"
+    path = get_workspace().relative_path("releases") / f"{release}.md"
     record = _dev_field(_dev_read(workspace, path), "Release lead") or ""
     return _dev_named_identities(record, "lead")
 
@@ -2674,7 +2674,7 @@ def _dev_move_changes(workspace, args):
     if not re.fullmatch(r"[1-9]\d*", str(args.to)):
         raise ValueError("--to must name an open release number")
     destination = int(args.to)
-    releases = _dev_relative(workspace, "releases")
+    releases = get_workspace().relative_path("releases")
     current = release_carry.open_pages(workspace.root)
     homes = release_carry.homes(workspace.root).get(ctx.path.name, [])
     interrupted = len(homes) == 2 and destination in homes
@@ -2861,84 +2861,94 @@ def _dev_link_guard(predicate, *rules):
     return linked
 
 
-_DEV_TRANSITIONS = (
+def _dev_agent_rule(settings, target):
+    """Resolve a rule target against the selected workspace's agent directory."""
+    path, separator, fragment = target.partition("#")
+    resolved = (settings.relative_path("agent") / path).as_posix()
+    return resolved + (separator + fragment if separator else "")
+
+
+def _dev_transitions(settings):
+    """Build guards with rule links rooted in the selected workspace."""
+    return (
     ("plan-new", "Create a queued draft from the three project templates",
      _dev_new_args, (("slug-free", _dev_link_guard(
-         _dev_slug_free, "agent/shared/workstreams/plan.md#steps",
+         _dev_slug_free, _dev_agent_rule(settings, "shared/workstreams/plan.md#steps"),
          "docs/workflow-transitions.md#commands")),), _dev_new_effects),
     ("plan-ready", "Record the dated planning Readiness checklist",
      _dev_plan_args, (("readiness", _dev_readiness),), _dev_ready_effects),
     ("plan-claim", "Claim an authorized ready plan and record its board",
      _dev_claim_args, (("recorded-role", _dev_link_guard(
-         _dev_role_guard(_dev_claim_role), "agent/shared/workstreams/start-session.md#procedure")),
+         _dev_role_guard(_dev_claim_role), _dev_agent_rule(settings, "shared/workstreams/start-session.md#procedure"))),
                        ("readiness", _dev_link_guard(
-         _dev_claim_ready, "agent/shared/workstreams/start-session.md#procedure",
-         "agent/shared/workstreams/plan.md#readiness")),
+         _dev_claim_ready, _dev_agent_rule(settings, "shared/workstreams/start-session.md#procedure"),
+         _dev_agent_rule(settings, "shared/workstreams/plan.md#readiness"))),
                        ("review-limits", _dev_link_guard(
-         _dev_review_limits_at_claim, "agent/shared/run-contract.md#review-and-promotion-boundaries",
-         "agent/roles/manager/review.md#steps")),), _dev_claim_effects),
+         _dev_review_limits_at_claim, _dev_agent_rule(settings, "shared/run-contract.md#review-and-promotion-boundaries"),
+         _dev_agent_rule(settings, "roles/manager/review.md#steps"))),), _dev_claim_effects),
     ("manager-launch", "Alias of plan claim",
      _dev_claim_args, (("recorded-role", _dev_link_guard(
-         _dev_role_guard(_dev_claim_role), "agent/shared/workstreams/start-session.md#procedure")),
+         _dev_role_guard(_dev_claim_role), _dev_agent_rule(settings, "shared/workstreams/start-session.md#procedure"))),
                        ("readiness", _dev_link_guard(
-         _dev_claim_ready, "agent/shared/workstreams/start-session.md#procedure",
-         "agent/shared/workstreams/plan.md#readiness")),
+         _dev_claim_ready, _dev_agent_rule(settings, "shared/workstreams/start-session.md#procedure"),
+         _dev_agent_rule(settings, "shared/workstreams/plan.md#readiness"))),
                        ("review-limits", _dev_link_guard(
-         _dev_review_limits_at_claim, "agent/shared/run-contract.md#review-and-promotion-boundaries",
-         "agent/roles/manager/review.md#steps")),), _dev_claim_effects),
+         _dev_review_limits_at_claim, _dev_agent_rule(settings, "shared/run-contract.md#review-and-promotion-boundaries"),
+         _dev_agent_rule(settings, "roles/manager/review.md#steps"))),), _dev_claim_effects),
     ("task-claim", "Reserve a task whose dependencies are merged",
      _dev_task_claim_args, (("recorded-role", _dev_link_guard(
-         _dev_role_guard("manager"), "agent/roles/manager/chatgpt-chats.md#start")),
+         _dev_role_guard("manager"), _dev_agent_rule(settings, "roles/manager/chatgpt-chats.md#start"))),
                             ("dependencies-and-holder", _dev_link_guard(
-         _dev_task_claim_guard, "agent/shared/workstreams/start-session.md#procedure",
-         "agent/roles/manager/chatgpt-chats.md#start",
-         "agent/shared/workstreams/close-task.md#the-closed-line",
-         "agent/roles/manager/review.md#steps")),), _dev_task_claim_effects),
+         _dev_task_claim_guard, _dev_agent_rule(settings, "shared/workstreams/start-session.md#procedure"),
+         _dev_agent_rule(settings, "roles/manager/chatgpt-chats.md#start"),
+         _dev_agent_rule(settings, "shared/workstreams/close-task.md#the-closed-line"),
+         _dev_agent_rule(settings, "roles/manager/review.md#steps"))),), _dev_task_claim_effects),
     ("task-close", "Record exact merged focused proof and closure",
      _dev_task_close_args, (("recorded-role", _dev_link_guard(
-         _dev_role_guard(_dev_close_role), "agent/shared/workstreams/close-task.md#steps")),
+         _dev_role_guard(_dev_close_role), _dev_agent_rule(settings, "shared/workstreams/close-task.md#steps"))),
                             ("close-task", _dev_link_guard(
-         _dev_task_close_guard, "agent/shared/workstreams/close-task.md#steps",
-         "agent/shared/workstreams/close-task.md#limits")),), _dev_task_close_effects),
+         _dev_task_close_guard, _dev_agent_rule(settings, "shared/workstreams/close-task.md#steps"),
+         _dev_agent_rule(settings, "shared/workstreams/close-task.md#limits"))),), _dev_task_close_effects),
     ("review-start", "Start one independent review round within its maximum",
      _dev_review_start_args, (("recorded-role", _dev_link_guard(
-         _dev_role_guard("manager"), "agent/roles/manager/review.md#who")),
+         _dev_role_guard("manager"), _dev_agent_rule(settings, "roles/manager/review.md#who"))),
                               ("review-round-and-authorship", _dev_link_guard(
-         _dev_review_start_guard, "agent/roles/manager/review.md#who",
-         "agent/roles/manager/review.md#steps",
-         "agent/shared/run-contract.md#review-and-promotion-boundaries")),),
+         _dev_review_start_guard, _dev_agent_rule(settings, "roles/manager/review.md#who"),
+         _dev_agent_rule(settings, "roles/manager/review.md#steps"),
+         _dev_agent_rule(settings, "shared/run-contract.md#review-and-promotion-boundaries"))),),
      _dev_review_start_effects),
     ("review-verdict", "File the exact review verdict and finding cards",
      _dev_review_verdict_args, (("started-round-and-verdict-format", _dev_link_guard(
-         _dev_review_verdict_guard, "agent/roles/manager/review.md#steps",
-         "agent/roles/manager/review.md#the-reviewer-brief")),),
+         _dev_review_verdict_guard, _dev_agent_rule(settings, "roles/manager/review.md#steps"),
+         _dev_agent_rule(settings, "roles/manager/review.md#the-reviewer-brief"))),),
      _dev_review_verdict_effects),
     ("submit", "File a document in its declared board or verdict format",
      _dev_submit_args, (("recorded-role-and-format", _dev_link_guard(
-         _dev_submit_guard, "agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox",
-         "agent/shared/run-contract.md#coordination-boards-and-check-ins",
+         _dev_submit_guard, _dev_agent_rule(settings, "roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox"),
+         _dev_agent_rule(settings, "shared/run-contract.md#coordination-boards-and-check-ins"),
          "docs/workflow-transitions.md#evidence-and-documents",
-         "agent/roles/manager/review.md#the-reviewer-brief")),), _dev_submit_effects),
+         _dev_agent_rule(settings, "roles/manager/review.md#the-reviewer-brief"))),), _dev_submit_effects),
     ("plan-complete", "Close the plan on closed rows and merged plan PR evidence",
      _dev_complete_args, (("recorded-role", _dev_link_guard(
-         _dev_role_guard(_dev_accountable_role), "agent/shared/workstreams/land.md#record-plan-completion")),
+         _dev_role_guard(_dev_accountable_role), _dev_agent_rule(settings, "shared/workstreams/land.md#record-plan-completion"))),
                           ("land-and-review", _dev_link_guard(
-         _dev_complete_guard, "agent/shared/workstreams/land.md#record-plan-completion",
-         "agent/roles/manager/review.md#steps",
-         "agent/shared/workstreams/close-task.md#the-closed-line")),), _dev_complete_effects),
+         _dev_complete_guard, _dev_agent_rule(settings, "shared/workstreams/land.md#record-plan-completion"),
+         _dev_agent_rule(settings, "roles/manager/review.md#steps"),
+         _dev_agent_rule(settings, "shared/workstreams/close-task.md#the-closed-line"))),), _dev_complete_effects),
     ("plan-move", "Record the owner's whole-plan release move and carry evidence",
      _dev_move_args, (("recorded-lead-owner-ruling-release-carry", _dev_link_guard(
-         _dev_move_guard, "agent/shared/workstreams/move-to-release.md#steps",
-         "agent/shared/workstreams/move-to-release.md#the-marker")),),
+         _dev_move_guard, _dev_agent_rule(settings, "shared/workstreams/move-to-release.md#steps"),
+         _dev_agent_rule(settings, "shared/workstreams/move-to-release.md#the-marker"))),),
      _dev_move_effects),
-)
+    )
 
 
 def register_dev_transitions(workspace: Workspace):
     """Expose the Dev transition declarations to Otto's guard-first runner."""
     from otto.transitions import Guard, Transition
 
+    settings = get_workspace()
     return tuple(Transition(name, description, arguments,
                             tuple(Guard(rule, predicate) for rule, predicate in guards),
                             effects)
-                 for name, description, arguments, guards, effects in _DEV_TRANSITIONS)
+                 for name, description, arguments, guards, effects in _dev_transitions(settings))
