@@ -4,7 +4,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
 
 ## Release 17 scope decisions
 

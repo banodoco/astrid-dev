@@ -52,7 +52,7 @@ Alternatives rejected: **the first draft's wider form** (an independent check cu
 
 **Review rounds:** R0 at most 1 round; total review budget 1 round. The Lead adopts the recorded recommendation pending the owner: one final review, with no review stop. DS-R is the narrowed R0, sharing that single budget; it is not an extra round; retain R0’s broader scope unless the owner accepts a cut.
 
-**Run start:** Lane [saving](../../releases/17/briefs/saving.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [saving](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
 
 ### What Release 14 already ships
 
