@@ -18,7 +18,7 @@ Each milestone states the intended outcome and its proof. Release links and link
 
 ### Version 0.1
 
-**Aim:** Dependable — Astrid's existing creative capabilities work reliably on supported setups: install, generate, edit, save, render and update without losing work or improvising.
+**Aim:** Dependable foundations — Astrid's existing creative capabilities work reliably on supported setups: install, generate, edit, save, render and update without losing work or improvising.
 
 Proven by targeted installed-product qualification, recovery and safe migration. Windows, macOS, Linux and Pinokio stay supported; RunPod is experimental with spending safeguards.
 
@@ -53,7 +53,7 @@ Proven by independent frontend/backend extensions that can be installed, updated
 
 ### Version 0.4
 
-**Aim:** Cloud — Creators can work locally with cloud assistance, or entirely in a hosted workspace, without needing powerful hardware or managing infrastructure.
+**Aim:** Cloud activation — Creators can work locally with cloud assistance, or entirely in a hosted workspace, without needing powerful hardware or managing infrastructure.
 
 Proven by real remote and browser-first creative journeys with durable work, permissions, cost controls, recovery and export to local custody.
 
@@ -64,7 +64,7 @@ Proven by real remote and browser-first creative journeys with durable work, per
 
 ### Version 0.5
 
-**Aim:** Image — Image becomes the second mature creative modality alongside video, with a powerful, extensible editing foundation.
+**Aim:** Second modality: image — Image becomes the second mature creative modality alongside video, with a powerful, extensible editing foundation.
 
 Proven through real image projects, agent collaboration, independent tools and reuse of the shared foundation.
 
@@ -75,7 +75,7 @@ Proven through real image projects, agent collaboration, independent tools and r
 
 ### Version 0.6
 
-**Aim:** Creative primitives — Writing, 3D, music and sound join video and image as useful native creative primitives with editable resources and shared contracts.
+**Aim:** Additional primitives — Writing, 3D, music and sound join video and image as useful native creative primitives with editable resources and shared contracts.
 
 Proven by real tasks in each domain, including revision, save/reopen, recovery, output and extension. Not three complete professional applications.
 
@@ -86,7 +86,7 @@ Proven by real tasks in each domain, including revision, save/reopen, recovery, 
 
 ### Version 0.7
 
-**Aim:** Connected creative workspace — People and agents compose, connect and rearrange creative tools and resources across modalities around the work.
+**Aim:** Connected workspace — People and agents compose, connect and rearrange creative tools and resources across modalities around the work.
 
 Proven by a substantial cross-modal project using inspectable, reversible connections and a saved, restored workspace.
 
@@ -97,7 +97,7 @@ Proven by a substantial cross-modal project using inspectable, reversible connec
 
 ### Version 0.8
 
-**Aim:** Create your own foundations — People and agents can build fully featured tools and entirely new creative foundations, spanning interface, processing, data and operations as needed.
+**Aim:** Build your own foundations — People and agents can build fully featured tools and entirely new creative foundations, spanning interface, processing, data and operations as needed.
 
 Proven when an independent contributor builds and maintains a substantial new foundation without a bespoke core fork.
 
@@ -119,7 +119,7 @@ Proven when an independent creator recreates and adapts another's workspace, wit
 
 ### Version 1.0
 
-**Aim:** An open creative ecosystem — All the foundations, connected workspaces, independent tools and shared environments work together dependably, quickly and extensibly, locally or in the cloud.
+**Aim:** Open creative ecosystem — All the foundations, connected workspaces, independent tools and shared environments work together dependably, quickly and extensibly, locally or in the cloud.
 
 Proven through sustained ambitious cross-modal work, independently created and reused foundations and workspaces, with creative control and meaningful creator feedback.
 
