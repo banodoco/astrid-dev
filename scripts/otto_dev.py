@@ -2089,8 +2089,27 @@ def _dev_complete_state(workspace, args):
     if not ctx.rows or open_rows:
         raise ValueError(f"plan has unclosed rows: {', '.join(open_rows) or 'no task rows'}")
     board = _dev_board(ctx, allow_closed=True)
+    pairs = _dev_branch_pairs(ctx)
+    required = {repository: {} for repository in pairs}
+
+    def require_source(repository, sha, description):
+        repository = repository.casefold()
+        if repository not in required:
+            raise ValueError(f"{description}: no recorded plan branch for {repository}")
+        required[repository].setdefault(sha, description)
+
     for row in ctx.rows:
         if not _DEV_REVIEW.fullmatch(row.task_id):
+            if row.progress.startswith("declined: "):
+                continue
+            merged = re.search(r"\bmerged ([0-9a-f]{40})\b", row.progress)
+            proof_links = re.findall(r"READY-PROOF\s+(https://github\.com/[^\s;,)<]+)",
+                                     row.progress)
+            if not merged or len(proof_links) != 1:
+                raise ValueError(f"{row.task_id}: plan completion needs an exact closed task merge "
+                                 "and linked READY-PROOF (close-task step 4)")
+            _, _, ready = _dev_worker_ready(workspace, ctx, board, row, proof_links[0])
+            require_source(ready[1], merged[1], f"{row.task_id}: closed task merge")
             continue
         _, used, maximum = _dev_review_row(ctx, row.task_id)
         hit = re.search(r"\bverdict: (ACCEPT|HOLD) (https://github\.com/[^\s;,)<]+)", row.progress)
@@ -2102,7 +2121,17 @@ def _dev_complete_state(workspace, args):
             raise ValueError(f"{row.task_id}: linked verdict differs from record")
         if verdict == "HOLD" and used != maximum:
             raise ValueError(f"{row.task_id}: HOLD can close only at the round limit")
-    pairs = _dev_branch_pairs(ctx)
+        # A review may cover multiple repositories. Bind each recorded source
+        # identity separately, including review stops before the final round.
+        declaration = row.progress.split("; verdict:", 1)[0]
+        reviewed = re.findall(
+            r"\brepository: ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+); "
+            r"reviewed: [0-9a-f]{40}\.\.\.([0-9a-f]{40})(?=;|$)", declaration)
+        if (not reviewed or len(reviewed) != declaration.count("repository:")
+                or len(reviewed) != declaration.count("reviewed:")):
+            raise ValueError(f"{row.task_id}: plan completion needs exact reviewed repository heads")
+        for repository, head_sha in reviewed:
+            require_source(repository, head_sha, f"{row.task_id}: reviewed head")
     seen = set()
     links = []
     for link in args.pr:
@@ -2123,6 +2152,30 @@ def _dev_complete_state(workspace, args):
                 or (head.get("repo") or {}).get("full_name", "").casefold() != repository
                 or (base.get("repo") or {}).get("full_name", "").casefold() != repository):
             raise ValueError(f"{repository}: plan PR is not merged from {branch} into {landing}")
+        source_sha = head.get("sha")
+        if not isinstance(source_sha, str) or not _DEV_SHA.fullmatch(source_sha):
+            raise ValueError(f"{repository}: merged plan PR needs an exact source head.sha")
+        if not required[repository]:
+            raise ValueError(f"{repository}: no recorded task merge or reviewed head for plan completion")
+        # GitHub's immutable merged PR source, not the current branch tip or
+        # the landing commit, is the evidence. Squash and rebase landings need
+        # not preserve the source commits in the landing branch's ancestry.
+        for sha, description in required[repository].items():
+            if sha == source_sha:
+                continue
+            diagnostic = (f"{repository}: plan PR source {source_sha} does not contain "
+                          f"{description} {sha}")
+            try:
+                comparison = _dev_api("GET", f"/repos/{repository}/compare/"
+                                      f"{sha}...{source_sha}?per_page=1")
+            except ValueError as exc:
+                raise ValueError(f"{diagnostic}; ancestry evidence unavailable") from exc
+            base_commit = comparison.get("base_commit") if isinstance(comparison, dict) else None
+            merge_base = comparison.get("merge_base_commit") if isinstance(comparison, dict) else None
+            if (not isinstance(base_commit, dict) or base_commit.get("sha") != sha
+                    or not isinstance(merge_base, dict) or merge_base.get("sha") != sha
+                    or comparison.get("status") != "ahead"):
+                raise ValueError(diagnostic)
         links.append(link)
     if seen != set(pairs):
         raise ValueError("missing merged plan PR for " + ", ".join(sorted(set(pairs) - seen)))
