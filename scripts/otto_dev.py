@@ -346,3 +346,332 @@ def register_dev_views(workspace: Workspace):
     import views
 
     return views.views_for(workspace.root)
+
+
+# Workflow transition declarations. The runner and bound record effects belong
+# to Otto. A declaration's predicates only read the selected workspace.
+_DEV_TASK_HEADER = ("Task / outcome", "Route", "Depends on", "Scope",
+                    "Focused proof", "Progress")
+_DEV_READY_ITEMS = (
+    "no Pending markers", "accepted scope and sourced prior art",
+    "approach, challenge and completion evidence",
+    "agreed review budget and zero-used review rows",
+    "task inventory and focused proofs", "Run start or Accountable",
+)
+_DEV_READY_LINE = re.compile(r"(?m)^\*\*Readiness:\*\* [^\r\n]*\n?")
+_DEV_PENDING = re.compile(
+    r"(?mi)^(?:[-*]\s+)?(?:\*\*[^*\n]+:\*\*\s*)?\*{0,2}Pending\b")
+_DEV_REVIEW = re.compile(r"(?:RS\d+[a-z]?|R)")
+_DEV_MAXIMUM = re.compile(r"\bat most (\d+|one|two|three|four|five)\b", re.I)
+_DEV_USED = re.compile(r"\brounds used:\s*(\d+)\s*of\s*(\d+)\b", re.I)
+
+
+def _dev_read(workspace, path):
+    """Read an authored relative file, refusing aliases out of or in the tree."""
+    relative = Path(path)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ValueError(f"unsafe workspace path: {relative}")
+    target = workspace.root
+    for part in relative.parts:
+        target = target / part
+        if target.is_symlink():
+            raise ValueError(f"workspace path traverses a symlink: {relative}")
+    return target.read_text(encoding="utf-8")
+
+
+def _dev_relative(workspace, key):
+    return workspace.paths[key].relative_to(workspace.root)
+
+
+def _dev_project_folders(workspace):
+    root = workspace.root / _dev_relative(workspace, "projects")
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("projects root must be a normal workspace directory")
+    return tuple(sorted(p.name for p in root.iterdir()
+                        if PLAN_FOLDER.fullmatch(p.name)
+                        and (p.is_dir() or p.is_symlink())))
+
+
+def _dev_project(workspace, selector):
+    """Accept an exact folder or its numeric identity, never an arbitrary path."""
+    names = _dev_project_folders(workspace)
+    if re.fullmatch(r"[0-9]+", selector):
+        matches = [name for name in names
+                   if int(name.split("-", 1)[0]) == int(selector)]
+    else:
+        matches = [name for name in names if name == selector]
+    if len(matches) != 1:
+        raise ValueError(f"expected exactly one project for {selector!r}")
+    path = _dev_relative(workspace, "projects") / matches[0]
+    _dev_read(workspace, path / "plan.md")
+    return path
+
+
+def _dev_field(text, name):
+    hits = re.findall(r"(?m)^(?:[-*] )?\*\*" + re.escape(name)
+                      + r":\*\*[ \t]*([^\r\n]*)", text)
+    if len(hits) != 1:
+        return None
+    return hits[0].strip()
+
+
+def _dev_replace_field(text, name, value):
+    pattern = r"(?m)^(\*\*" + re.escape(name) + r":\*\*)[^\r\n]*"
+    result, count = re.subn(pattern, lambda hit: hit[1] + " " + value, text)
+    if count != 1:
+        raise ValueError(f"expected one {name} field")
+    return result
+
+
+def _dev_rows(text):
+    from otto.templates import read_task_rows
+
+    rows = read_task_rows(text, _DEV_TASK_HEADER)
+    if any(not row.well_formed or not row.task_id for row in rows):
+        raise ValueError("task table contains a malformed row")
+    if len({row.task_id for row in rows}) != len(rows):
+        raise ValueError("task table contains duplicate IDs")
+    return rows
+
+
+def _dev_maximum(row):
+    hit = _DEV_MAXIMUM.search(row.outcome)
+    if hit is None:
+        raise ValueError(f"{row.task_id}: state 'at most N rounds' in the review row")
+    word = hit[1].casefold()
+    return int(word) if word.isdigit() else (
+        "zero", "one", "two", "three", "four", "five").index(word)
+
+
+def _dev_review_budget(inputs, rows):
+    """Readiness is stricter than the active-plan historical review check."""
+    errors = []
+    rounds = _dev_field(inputs, "Review rounds")
+    if (not rounds or _DEV_PENDING.search("**Review rounds:** " + rounds)
+            or re.search(r"\b(?:recommend(?:ed|ation)?|awaiting|not agreed|Next:)\b",
+                         rounds, re.I)):
+        errors.append("Review rounds: record the owner's or delegated Lead's agreed budget")
+    maxima = {}
+    for row in rows:
+        if not _DEV_REVIEW.fullmatch(row.task_id):
+            continue
+        try:
+            maximum = _dev_maximum(row)
+            maxima[row.task_id] = maximum
+            used = _DEV_USED.search(row.progress)
+            if not used or tuple(map(int, used.groups())) != (0, maximum):
+                errors.append(f"{row.task_id}: write rounds used: 0 of {maximum}")
+        except ValueError as exc:
+            errors.append(str(exc))
+    if rounds and not errors:
+        if maxima:
+            for task, maximum in maxima.items():
+                if not re.search(r"\b" + re.escape(task)
+                                 + r"\b[^;,.]*\b" + str(maximum) + r"\b", rounds, re.I):
+                    errors.append(f"Review rounds: name {task}'s agreed maximum {maximum}")
+        elif not re.search(r"\b(?:zero|none|0)\b", rounds, re.I):
+            errors.append("Review rounds: no review rows; agree zero rounds")
+    return errors
+
+
+def _dev_readiness(workspace, args):
+    from check_project_planning import validate_pack
+    from checks import run_start_record_errors
+    from records import project_fields
+
+    path = _dev_project(workspace, args.plan)
+    plan = _dev_read(workspace, path / "plan.md")
+    inputs = _dev_read(workspace, path / "inputs.md")
+    tasks = _dev_read(workspace, path / "tasks.md")
+    errors = []
+    for name, body in (("plan.md", plan), ("inputs.md", inputs), ("tasks.md", tasks)):
+        if _DEV_PENDING.search(body):
+            errors.append(f"{name}: resolve every Pending marker before readiness")
+    if project_fields(plan)["Status"] != "queued":
+        errors.append("Status must be queued; readiness is not a lifecycle state")
+    errors.extend(validate_pack(path.as_posix(), inputs))
+    if not (_dev_field(inputs, "Scope decision") or "").startswith("Accepted"):
+        errors.append("Scope decision: record the traceable accepted owner choice")
+    rows = _dev_rows(tasks)
+    errors.extend(_dev_review_budget(inputs, rows))
+    if not re.search(r"\*\*Test inventory:\*\*\s*\S", tasks):
+        errors.append("Test inventory: list the existing affected tests")
+    if not rows:
+        errors.append("Task table: write bounded cards and their focused proofs")
+    for row in rows:
+        if (not row.outcome or not row.scope or not row.route or not row.proof
+                or row.proof.casefold() in {"—", "-", "tbd", "pending"}):
+            errors.append(f"{row.task_id}: supply outcome, route, scope and focused proof")
+        if _DEV_PENDING.search(re.sub(r"^\[ \]\s*", "", row.progress)):
+            errors.append(f"{row.task_id}: resolve the Pending marker")
+    run_start = _dev_field(inputs, "Run start")
+    accountable = _dev_field(inputs, "Accountable") or _dev_field(plan, "Accountable")
+    if run_start:
+        errors.extend(run_start_record_errors(
+            workspace.root, (path / "inputs.md").as_posix(), inputs,
+            require_authorized=True))
+    elif not accountable or re.fullmatch(r"(?:unassigned|pending|tbd|none|—|-)",
+                                         accountable, re.I):
+        errors.append("Run start or Accountable: record the authorized session")
+    return errors
+
+
+def _dev_readiness_digest(workspace, path):
+    import hashlib
+
+    digest = hashlib.sha256()
+    for name in ("plan.md", "inputs.md", "tasks.md"):
+        body = _dev_read(workspace, path / name)
+        if name == "inputs.md":
+            body = _DEV_READY_LINE.sub("", body)
+        digest.update(name.encode("utf-8") + b"\0" + body.encode("utf-8") + b"\0")
+    return digest.hexdigest()
+
+
+def _dev_ready_effects(workspace, args):
+    from datetime import date
+    from otto.effects import record_from_template
+
+    path = _dev_project(workspace, args.plan)
+    target = path / "inputs.md"
+    old = _dev_read(workspace, target)
+    digest = _dev_readiness_digest(workspace, path)
+    existing = _DEV_READY_LINE.findall(old)
+    if len(existing) > 1:
+        raise ValueError("inputs.md: duplicate Readiness record")
+    checklist = "; ".join("[x] " + item for item in _DEV_READY_ITEMS)
+    suffix = f" — {checklist}; sources sha256:{digest}\n"
+    if existing and existing[0].endswith(suffix):
+        return ()
+    line = f"**Readiness:** {date.today().isoformat()}{suffix}"
+    if existing:
+        desired = _DEV_READY_LINE.sub(lambda _: line, old)
+    else:
+        anchor = re.search(r"(?m)^## Owner decisions\s*$", old)
+        if not anchor:
+            raise ValueError("inputs.md: missing Owner decisions heading")
+        # Insert a single record line; its removal restores the source bytes,
+        # so the fingerprint remains stable after applying this effect.
+        desired = old[:anchor.start()] + line + old[anchor.start():]
+    return (record_from_template(workspace.root, target, desired, previous=old),)
+
+
+def _dev_new_records(workspace, slug):
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+        raise ValueError("slug must be lowercase words joined by hyphens")
+    title = slug.replace("-", " ").title()
+    templates = _dev_relative(workspace, "templates")
+    records = {name: _dev_read(workspace, templates / name)
+               for name in ("plan.md", "inputs.md", "tasks.md")}
+    plan = records["plan.md"].replace("# <Project name>", "# " + title, 1)
+    for name, value in (
+        ("Project", title), ("Goal", "Pending — define the creator outcome"),
+        ("Status", "queued"), ("Owner", "Unassigned"), ("Estimate", "TBD"),
+        ("Waiting on", "Pending — agree scope and readiness"),
+    ):
+        plan = _dev_replace_field(plan, name, value)
+    # A scaffold must not assert the template's example gap is real prior art.
+    plan = _dev_replace_field(
+        plan, "Vision gaps", "Pending — select the actual gap or record an enabler reason")
+    records["plan.md"] = plan
+    for name in ("inputs.md", "tasks.md"):
+        records[name] = records[name].replace("<project name>", title, 1)
+    return records
+
+
+def _dev_new_target(workspace, slug):
+    records = _dev_new_records(workspace, slug)
+    folders = _dev_project_folders(workspace)
+    numbers = [int(folder.split("-", 1)[0]) for folder in folders]
+    if len(set(numbers)) != len(numbers):
+        raise ValueError("duplicate project numbers; resolve before allocating a project")
+    matches = [folder for folder in folders if folder.split("-", 1)[1] == slug]
+    if len(matches) > 1:
+        raise ValueError("slug already belongs to more than one project")
+    name = matches[0] if matches else f"{max(numbers, default=0) + 1:02d}-{slug}"
+    path = _dev_relative(workspace, "projects") / name
+    # Retrying the identical scaffold or a partially applied creation is safe;
+    # claiming an existing edited plan with the same slug is not.
+    if matches:
+        directory = workspace.root / path
+        if directory.is_symlink() or any(child.name not in records for child in directory.iterdir()):
+            raise ValueError(f"slug already in use: {name}")
+        for filename, body in records.items():
+            target = directory / filename
+            if target.is_symlink() or (target.exists()
+                    and _dev_read(workspace, path / filename) != body):
+                raise ValueError(f"slug already in use: {name}")
+    return path, records
+
+
+def _dev_slug_free(workspace, args):
+    _dev_new_target(workspace, args.slug)
+    return []
+
+
+def _dev_catalog_effect(workspace, path, plan):
+    from tempfile import TemporaryDirectory
+    from otto.effects import record_from_template
+    import views
+
+    projects = _dev_relative(workspace, "projects")
+    target = projects / "index.md"
+    previous = _dev_read(workspace, target)
+    view = next(item for item in views.VIEWS if item.name == "plan-catalog")
+    # Render the existing declared view against the projected state, so
+    # dry-run and preflight need not write the actual project or catalog.
+    with TemporaryDirectory() as directory:
+        scratch = Path(directory)
+        for folder in _dev_project_folders(workspace):
+            relative = projects / folder / "plan.md"
+            if relative == path / "plan.md":
+                continue
+            destination = scratch / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(_dev_read(workspace, relative), encoding="utf-8")
+        for relative, body in ((path / "plan.md", plan), (target, previous)):
+            destination = scratch / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(body, encoding="utf-8")
+        priority = projects / "priority.md"
+        if (workspace.root / priority).exists():
+            (scratch / priority).write_text(_dev_read(workspace, priority), encoding="utf-8")
+        desired = views.expected(view, scratch)
+    return record_from_template(workspace.root, target, desired, previous=previous)
+
+
+def _dev_new_effects(workspace, args):
+    from otto.effects import record_from_template
+
+    path, records = _dev_new_target(workspace, args.slug)
+    return tuple(record_from_template(workspace.root, path / filename, body)
+                 for filename, body in records.items()) + (
+        _dev_catalog_effect(workspace, path, records["plan.md"]),)
+
+
+def _dev_plan_args(parser):
+    parser.add_argument("plan", help="plan number or exact project folder")
+
+
+def _dev_new_args(parser):
+    parser.add_argument("slug", help="lowercase hyphenated project slug")
+
+
+# Each row is a declaration, not a workflow interpreter. Keep names tokenized
+# for Otto's registry; the Dev CLI presents the two-word verbs in WF-4.
+_DEV_TRANSITIONS = (
+    ("plan-new", "Create a queued draft from the three project templates",
+     _dev_new_args, (("slug-free", _dev_slug_free),), _dev_new_effects),
+    ("plan-ready", "Record the dated planning Readiness checklist",
+     _dev_plan_args, (("readiness", _dev_readiness),), _dev_ready_effects),
+)
+
+
+def register_dev_transitions(workspace: Workspace):
+    """Expose the Dev transition declarations to Otto's guard-first runner."""
+    from otto.transitions import Guard, Transition
+
+    return tuple(Transition(name, description, arguments,
+                            tuple(Guard(rule, predicate) for rule, predicate in guards),
+                            effects)
+                 for name, description, arguments, guards, effects in _DEV_TRANSITIONS)

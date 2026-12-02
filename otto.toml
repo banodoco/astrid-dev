@@ -140,6 +140,9 @@ records = "load_dev_records"
 [checks]
 register = "register_dev_checks"
 
+[transitions]
+register = "register_dev_transitions"
+
 # Dev's authored Markdown sources are checked; frozen history and generated
 # skill output are not live documentation. Otto excludes the declared skill
 # output itself. Required file paths and anchor targets move with the workspace
