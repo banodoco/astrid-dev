@@ -37,13 +37,13 @@ Prioritize, integrate and judge delivery evidence.
 
 Report tested changes, decisions and blocks.
 
-Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<N>.md`; an incumbent remains in charge until the owner records a handoff. An incoming Lead starts with [Prepare a release](../shared/workstreams/scope-release.md).
+Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<N>.md`; an incumbent remains in charge until the owner records a handoff.
 
 **`releases/<N>.md` is your master document.** Read it first when you start or resume, and again at every check-in: scope, cut line, lanes, timeline, rulings in force, and the generated Moved in and out, Issues and Plan status sections. Keep it to current state, with at most 1,500 words of hand-written prose. Every owner or Lead ruling reaches it, or the lane brief it belongs to, in the same PR that records the ruling, in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on a board is not in force for the next session. Until the owner names a Lead, the Lead of the newest open release keeps its page.
 
 Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section.
 
-Prepare a release through [Prepare a release](../shared/workstreams/scope-release.md); open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
+Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
 
 ## Always: Lead responsibilities
 

@@ -9,7 +9,7 @@ skill: true
 
 Before the owner decides something consequential:
 - a plan's scope, where [Plan](plan.md) requires a critique;
-- a release's scope ([Scope release](scope-release.md), step 6);
+- a release's scope ([Prepare a release](scope-release.md), step 8);
 - a cause's options in [Triage](triage.md);
 - a running release's bottlenecks, order and scope ([lanes](../../roles/leader/lane-orchestrators.md)).
 
