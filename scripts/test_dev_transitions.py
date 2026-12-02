@@ -337,6 +337,24 @@ elif (match := re.fullmatch(r"/issues/(\d+)", path)):
         result.update(payload)
     elif method != "GET":
         raise SystemExit("unexpected issue method")
+elif path.startswith("/git/ref/heads/") and method == "GET":
+    import subprocess
+    from urllib.parse import unquote
+
+    branch = unquote(path.removeprefix("/git/ref/heads/"))
+    tip = subprocess.check_output(
+        ["git", "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"],
+        cwd=file.parent / "repo", text=True).strip()
+    result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": tip}}
+elif (match := re.fullmatch(r"/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})", path)) and method == "GET":
+    import subprocess
+
+    base, head = match.groups()
+    common = subprocess.check_output(["git", "merge-base", base, head],
+                                     cwd=file.parent / "repo", text=True).strip()
+    status = ("identical" if base == head else "ahead" if common == base
+              else "behind" if common == head else "diverged")
+    result = {"status": status, "base_commit": {"sha": base}, "merge_base_commit": {"sha": common}}
 elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
     result = state["runs"][match[1]]
 elif (match := re.fullmatch(r"/actions/runs/(\d+)/jobs", path)) and method == "GET":
@@ -778,6 +796,109 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "focused Actions run needs"):
                         _dev_run_evidence(None, None, row, self.REPOSITORY, merge, link)
                 self.assertEqual(self.snapshot(), before)
+
+    def test_dependencies_require_recorded_closure_on_plan_branch(self):
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        original = self.tasks.read_text(encoding="utf-8")
+        bare = original.replace("test_demo | [ ] |", "test_demo | [x] |", 1)
+        self.assertNotEqual(bare, original)
+        self.tasks.write_text(bare, encoding="utf-8")
+        self.refused("record the exact merge", "task-claim", *claim)
+        self.tasks.write_text(original, encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        original = self.tasks.read_text(encoding="utf-8")
+        purported = original.replace(
+            f"[ ] holder: {self.WORKER}",
+            f"[x] merged {merge}; READY-PROOF {ready}; proof {proof}; claims left: none", 1)
+        self.assertNotEqual(purported, original)
+        self.tasks.write_text(purported, encoding="utf-8")
+        self.refused("missing or ambiguous MERGED closure", "task-claim", *claim)
+        self.tasks.write_text(original, encoding="utf-8")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        original = self.tasks.read_text(encoding="utf-8")
+        # A valid closure record cannot authorize a merge on another branch.
+        unrelated = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                             "-p", self.base, "-m", "unrelated plan branch commit")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", unrelated)
+        self.refused("dependency merge is not on the recorded plan branch", "task-claim", *claim)
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", merge)
+        self.tasks.write_text(original.replace(f"proof {proof}", f"proof {ready}", 1),
+                              encoding="utf-8")
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+        self.tasks.write_text(original, encoding="utf-8")
+        result = self.accepted("task-claim", *claim)
+        self.assertEqual(len(result.posted), 1)
+        self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
+
+    def test_review_and_declined_dependency_dispositions(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        verdict = (
+            f"HOLD — exact reviewed head {merge}.\n\n"
+            "### Finding 1. Fix the edge\n"
+            "Outcome: Fix the edge\nRoute: N\nScope: demo.py\nDepends on: D-1\n"
+            "Focused proof: python3 -m unittest test_demo\nBlocking: yes\n\n"
+            "### Finding 2. Optional improvement\n"
+            "Outcome: Optional improvement\nRoute: N\nScope: demo.py\nDepends on: D-1\n"
+            "Focused proof: python3 -m unittest test_demo\nBlocking: no"
+        )
+        hold = self.message("HOLD", self.REVIEWER, "reviewer", verdict, "dependency-hold")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        with self.tasks.open("a", encoding="utf-8") as handle:
+            handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n"
+                         "| D-3 After disposition | N | R1.2 | demo.py | python3 -m unittest test_demo | [ ] |\n")
+        review_claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        decline_claim = (self.plan, "D-3", "--session", self.MANAGER, "--holder", "worker-3")
+        self.refused("unmerged dependencies R", "task-claim", *review_claim)
+        self.refused("unmerged dependencies R1.2", "task-claim", *decline_claim)
+        original = self.tasks.read_text(encoding="utf-8")
+        empty_decline = re.sub(r"(?m)^(\| R1\.2 .+ \| )\[ \]( \|)$", r"\1declined:\2", original)
+        self.assertNotEqual(empty_decline, original)
+        self.tasks.write_text(empty_decline, encoding="utf-8")
+        self.refused("unmerged dependencies R1.2", "task-claim", *decline_claim)
+        decline = empty_decline.replace("declined: |", "declined: outside agreed scope |", 1)
+        self.assertNotEqual(decline, empty_decline)
+        self.tasks.write_text(decline, encoding="utf-8")
+        self.accepted("task-claim", *decline_claim)
+        self.reserve("R1.1", "fix-worker")
+        fixed, fixed_merge = self.candidate(merge, "fix-worker", "fix-worker")
+        fix_ready = self.ready_proof("R1.1", "fix-worker", fixed)
+        fix_proof = self.append_receipt(f"PROOF {fixed_merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("R1.1", fix_ready, fixed_merge, fix_proof))
+        self.document.write_text(hold, encoding="utf-8")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.MANAGER, "--as", "manager")
+        self.accepted("task-claim", *review_claim)
+
+    def test_accept_review_dependency_uses_verdict_not_merge(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        self.message("ACCEPT", self.REVIEWER, "reviewer",
+                     f"ACCEPT — exact reviewed head {merge}.", "dependency-accept")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        with self.tasks.open("a", encoding="utf-8") as handle:
+            handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
+        self.reserve("D-2", "worker-2")
 
     def test_round_trip_and_required_refusals(self):
         self.define(two_tasks=True)
