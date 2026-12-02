@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** Phase A in Release 17: about 10–11 engineering days must, including FR-1, and about 2 days should; phase B about 44 days and phase C about 8.5 days optional and deferred, unchanged, in Release 18.
+**Estimate:** Phase A in Release 17: about 10–11 engineering days must, including FR-1, and about 2 days should; phase B is not scheduled, estimated at 25–40 engineering days; phase C about 8.5 days optional and deferred.
 
 **Waiting on:** Release 16 done and the saving lane launch; proof rows wait on Plan 121 RS1 and CC-13/14.
 
@@ -20,9 +20,9 @@
 
 ### Release 17: phase A, cut down
 
-A pack ships a named timeline command that any agent can list and run from the CLI, MCP or Python, with a dry run, one ordinary commit, one undo and a coded refusal. **Must:** A0–A4 and FR-1 deliver the registry point, listing, batch and pack commands, exact frames in one call and proof. **Should:** A5 adds guidance, simple templates and a fresh-agent trial. Server-run operations, the native registry, pack data addresses and rules, and editor gestures move to Phase B in Release 18; unit renames are cut from Release 17. See the [scope review](evidence/2026-12-02-scope-review.md) and [decisions](inputs.md#owner-decisions); client-side execution is pending the owner's confirmation.
+A pack ships a named timeline command that any agent can list and run from the CLI, MCP or Python, with a dry run, one ordinary commit, one undo and a coded refusal. **Must:** A0–A4 and FR-1 deliver the registry point, listing, batch and pack commands, exact frames in one call and proof. **Should:** A5 adds guidance, simple templates and a fresh-agent trial. Server-run pack operations with their own data and rules wait until a real extension needs them; unit renames are cut from Release 17. Phase B is not scheduled: review it when Release 18 is prepared. Convert editor gestures to named commands in small groups, most frequent first, deleting each duplicated App capture rule once its replacement is proven. The native registry rewrite and closed-effect-set work are dropped as prerequisites. See the [scope review](evidence/2026-12-02-scope-review.md), [one-path review](evidence/2026-12-02-one-path-review.md) and [decisions](inputs.md#owner-decisions).
 
-The earlier phase descriptions below retain the approved history; the Release 17 scope above supersedes conflicting Phase A details.
+The earlier phase descriptions below retain the approved history; the Release 17 scope and unscheduled phase B above supersede conflicting details below, including estimates, dependencies and prerequisites.
 
 ## Phase 0 moved: dependable saving
 

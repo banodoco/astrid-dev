@@ -136,6 +136,11 @@ States were read from the GitHub API on 18 November 2026. "Closes" means the pla
 
 ## Owner decisions
 
+- **Undo speed:** Include Undo/Redo speed in Release 17, with the 100 ms p95 target and proof in [US-P](tasks.md) (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **One command path:** The queue carries named commands, payload-neutral and preserving command identity, so later editor gestures and pack ops join it ([one-path review](../18-timeline-editing/evidence/2026-12-02-one-path-review.md), owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
+The [undo-speed review](evidence/2026-12-02-undo-speed-review.md) supersedes its proposed status where the owner decided the target. Related: [#2567](https://github.com/banodoco/astrid-dev/issues/2567), [#1932](https://github.com/banodoco/astrid-dev/issues/1932), [#826](https://github.com/banodoco/astrid-dev/issues/826).
+
 **Release 17 decisions** (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):
 
 - Accept the [scope review](evidence/2026-12-02-scope-review.md) scope and Release 18 deferrals; the 2 s / 4 s speed gate (decision 5) moves to Plan 75.

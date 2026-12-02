@@ -2,7 +2,7 @@
 
 **Lane:** saving
 **Releases:** 17
-**State:** prepared; the owner's go is recorded and the launch is held until the owner says to start (owner, 2 Dec 2026)
+**State:** prepared; the owner's go is recorded and all Release 17 work is held until Release 16 is done and the owner says to start (owner, 2 Dec 2026)
 **Go:** The owner accepted the Lead's recommended split and asked for it to be added (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 **Orchestrator:** Codex-app thread on the owner's computer, route S, signing `saving-orchestrator`; session identity recorded at launch
 **Reviewer:** each manager starts an independent reviewer at declared review rows by the [review workstream](../../../agent/roles/manager/review.md), within their limits
@@ -12,7 +12,7 @@ This is the lane's master document. For this lane it wins over the orchestrator 
 
 ## Outcome
 
-Safe saving preserves lived-in state and refuses harm; media can be used in place.
+Safe saving preserves lived-in state and refuses harm; eligible Undo/Redo responds quickly, packs can run phase A commands, and media can be used in place.
 
 ## Plans and order
 
@@ -53,7 +53,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 ## Roles
 
 - **Orchestrator:** accountable for the lane, signs `saving-orchestrator`, opens manager boards and launch messages, and hands ready plan PRs to the Lead.
-- **Managers:** one Codex-app `r17-p<PP>-manager` per plan, each on `board: lane saving plan <PP>`; dispatches chats, merges tasks and runs reviews. Plan 18’s manager signs `r17-p18-manager`. Plan 63's manager owns Plan 04's verdict; no separate manager.
+- **Managers:** four Codex-app managers: `r17-p63-manager`, `r17-p121-manager`, `r17-p18-manager` and `r17-p80-manager`, each on `board: lane saving plan <PP>`; dispatches chats, merges tasks and runs reviews. Plan 18’s manager signs `r17-p18-manager`. Plan 63's manager owns Plan 04's verdict; no separate manager.
 - **Reviewer:** independent of the work, started by its manager at each declared review row.
 - **Advisor:** the Lead for cross-lane and release calls.
 - **Owner:** see Owner only.

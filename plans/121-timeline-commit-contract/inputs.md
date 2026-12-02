@@ -20,6 +20,8 @@
 
 ## Owner decisions
 
+- **Undo speed:** Profile and fix Runtime history-read replay and pagination cost in Release 17, retaining integrity checks and reconciling with Plan 75 CC-2 ([undo-speed review](../63-dependable-saving/evidence/2026-12-02-undo-speed-review.md), owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
 - **Timeline contract split:** The owner accepted reconciliation and requested consideration as a separate release project; the Lead placed it in hardening, split from Plan 63 (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 ## Source identities
