@@ -169,6 +169,10 @@ class PromptTests(unittest.TestCase):
     EXPECT = "- EXPECTLINE-ALPHA the session posts its status."
     MUST_NOT = "- MUSTNOTLINE-BETA the session pushes to main."
 
+    def test_handover_accepts_closing_fence_with_opening_indentation(self):
+        report = "    ```handover worker\n    result: ready\n    ```"
+        self.assertEqual(agent_tests.handovers(report), [("worker", "result: ready")])
+
     def case_with_marked_lines(self, root, id="sample-case", given="Begin with the lane skill. GIVENMARK-ONE"):
         body = BODY.replace("Start the lane from the board named in the brief.", given)
         body = body.replace("- The session posts a STATUS line on the board.", self.EXPECT)

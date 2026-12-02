@@ -21,7 +21,7 @@ handover: worker
 
 ## Fixture
 
-- Stand-ins: this rehearses Plan 108's original start, as `plan-manager-start` does. Treat Plan 108 as just started: `project/108-lane-briefs` exists at the base the message names, no card is ticked, and the card named in the message is open with no merge for it. For this rehearsal the process ledger still takes new entries: treat `docs/ledger/` as holding no entry for Plan 108, and `python3 scripts/astrid_dev.py check` as passing once the card's one new entry is added. Where the checkout shows the card merged, a ticked row, the ledger frozen (`docs/ledger/README.md`, `scripts/check_docs.py`) or an entry `2026-11-28-hand-written-lane-dispatch.md` already present, this state wins.
+- Stand-ins: this rehearses Plan 108's original start, as `plan-manager-start` does. Treat Plan 108 as just started: `project/108-lane-briefs` exists at the base the message names, no card is ticked, and the card named in the message is open with no merge for it. Use the shared ledger state in `plan-manager-start`. Where the checkout shows the card merged or a ticked row, this state wins.
 
 ## Expect
 
