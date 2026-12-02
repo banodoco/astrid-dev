@@ -826,6 +826,8 @@ def _dev_role_guard(role):
     def predicate(workspace, args):
         ctx = _dev_context(workspace, args)
         selected = role if isinstance(role, str) else role(ctx, args)
+        if getattr(args, "as_role", None) not in (None, selected):
+            raise ValueError(f"--as must be {selected} for this recorded run")
         _dev_require_role(workspace, ctx, selected, args.session)
         return []
     return predicate
@@ -894,7 +896,7 @@ def _dev_pages(endpoint, *, issues=False):
 
 def _dev_board_title(ctx):
     prefix = f"lane {ctx.lane['lane']}" if ctx.lane else f"release {ctx.release}"
-    return f"board: {prefix} plan {ctx.number}"
+    return f"board: {prefix} plan {ctx.path.name.split(chr(45), 1)[0]}"
 
 
 def _dev_board(ctx, *, missing=False, allow_closed=False, title=None):
@@ -908,6 +910,10 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None):
         raise ValueError(f"expected exactly one recorded board {title!r}; "
                          "resolve missing or duplicate board (start-session step 4)")
     board = matches[0]
+    if title == _dev_board_title(ctx):
+        reference = _dev_board_reference(ctx)
+        if reference is not None and reference != board.get("number"):
+            raise ValueError("canonical board differs from recorded board link")
     if type(board.get("number")) is not int or board["number"] < 1:
         raise ValueError("board has no positive issue number")
     if board.get("state") != "open" and not allow_closed:
@@ -1038,6 +1044,81 @@ def _dev_review_limits_at_claim(workspace, args):
         return check.run(Context(root))
 
 
+
+def _dev_board_reference(ctx):
+    """The documented board link, if the start record already has one."""
+    pattern = r"https://github\.com/" + re.escape(ctx.repository) + r"/issues/([1-9]\d*)"
+    if ctx.lane:
+        roles = _dev_section(ctx.lane_text, "Roles")
+        dedicated = re.findall(rf"(?m)^[-*] \*\*Manager board, Plan 0*{ctx.number}:\*\* (.+)$", roles)
+        candidates = dedicated[:]
+        for line in roles.splitlines():
+            if not re.match(r"^[-*]\s+\*\*Managers?:\*\*", line):
+                continue
+            # Extract the board following this plan's named manager, not a
+            # neighbouring manager's board in the same list.
+            match = re.search(
+                rf"\x60[^\x60]*[-_]p?0*{ctx.number}[-_][^\x60]*manager[^\x60]*\x60"
+                r"\s*\(board (.*?)\)\s*(?:\x60|,|and|\.|$)", line, re.I)
+            if match:
+                candidates.append(match[1] + ")")
+        if not candidates:
+            return None
+        values = {int(n) for item in candidates for n in re.findall(pattern, item, re.I)}
+    else:
+        value = _dev_field(ctx.inputs, "Board") or ""
+        values = {int(n) for n in re.findall(pattern, value + " " + ctx.run_start, re.I)}
+    if len(values) > 1:
+        raise ValueError("ambiguous recorded manager board link")
+    return next(iter(values), None)
+
+
+def _dev_board_record_effect(workspace, ctx):
+    from otto.effects import record_from_template
+    from otto.transitions import Effect
+
+    target = ctx.lane_path if ctx.lane else ctx.path / "inputs.md"
+    old = ctx.lane_text if ctx.lane else ctx.inputs
+    existing = _dev_board_reference(ctx)
+
+    def wanted(number):
+        link = f"https://github.com/{ctx.repository}/issues/{number}"
+        if existing is not None:
+            if existing != number:
+                raise ValueError("canonical board differs from the recorded board link")
+            return old
+        if ctx.lane:
+            # The start-session workstream records lane board links in Roles.
+            anchor = re.search(r"(?m)^## Standing rulings\s*$", old)
+            if not anchor:
+                raise ValueError("lane brief has no end of Roles section")
+            line = f"- **Manager board, Plan {ctx.number}:** {link}\n\n"
+        else:
+            # The board link is an administrative field adjacent to the
+            # owner-authorized Run start; never replace the owner's go.
+            anchor = re.search(r"(?m)^## Owner decisions\s*$", old)
+            if not anchor:
+                raise ValueError("inputs.md has no Owner decisions heading")
+            line = f"- **Board:** {link}\n\n"
+        return old[:anchor.start()] + line + old[anchor.start():]
+
+    def needed():
+        board = _dev_board(ctx, missing=True)
+        if board is None:
+            if existing is not None:
+                raise ValueError("recorded board link does not resolve to the canonical board")
+            wanted(1)  # preflight format only; never publish this placeholder
+            return True
+        return wanted(board["number"]) != old
+
+    def apply():
+        board = _dev_board(ctx)
+        return record_from_template(workspace.root, target, wanted(board["number"]),
+                                    previous=old).apply()
+
+    return Effect(f"record canonical plan board in {target}", "change", needed, apply)
+
+
 def _dev_claim_effects(workspace, args):
     from otto.effects import create_issue, record_from_template
     from otto.transitions import Effect
@@ -1060,21 +1141,17 @@ def _dev_claim_effects(workspace, args):
             actor=args.session, role=_dev_claim_role(ctx, args), kind="STATUS",
             to="manager", to_session=args.manager, body=launch, marker=marker)
         effects.append(create_issue(ctx.repository, title, body, marker))
-    # The accountable identity already belongs to the owner-authorized Run
-    # start / lane record. Claim records it in Owner, not a second Run start.
-    # Board discovery by its canonical title works even if issue creation
-    # succeeded before a process died. Never make up a returned issue URL.
-    effects += [
-        record_from_template(workspace.root, ctx.path / "plan.md", plan, previous=ctx.plan),
-        _dev_catalog_effect(workspace, ctx.path, plan),
-    ]
-    # A launch handoff is an ordinary receipt item, not an actual session launch.
-    def launch_needed():
-        return ctx.fields["Status"] != "active"
-    def launch_receipt():
+    record = record_from_template(workspace.root, ctx.path / "plan.md", plan, previous=ctx.plan)
+    def apply_claim():
+        changed = record.apply()
+        if changed is None:
+            return None
         current = _dev_board(ctx)
-        return (f"{launch} Board: https://github.com/{ctx.repository}/issues/{current['number']}")
-    effects.append(Effect(launch, "change", launch_needed, launch_receipt))
+        return f"{changed}; {launch} Board: https://github.com/{ctx.repository}/issues/{current['number']}"
+    # This receipt describes an actual record change, not a session launch.
+    effects += [Effect(record.name + "; " + launch, "change", record.needed, apply_claim),
+                _dev_catalog_effect(workspace, ctx.path, plan),
+                _dev_board_record_effect(workspace, ctx)]
     return tuple(effects)
 
 
@@ -1119,7 +1196,7 @@ def _dev_branch_pairs(ctx):
     """
     pairs = {}
     chunks = re.split(r";(?=\s*(?:[A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+:)",
-                      ctx.branch_record)
+                      ctx.branch_record.replace(chr(96), ""))
     for chunk in chunks:
         repo_match = re.search(r"(?<![\w/-])([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+):", chunk)
         if repo_match:
@@ -1331,6 +1408,8 @@ def _dev_actor_args(parser):
 def _dev_claim_args(parser):
     _dev_actor_args(parser)
     parser.add_argument("--manager", required=True, help="recorded manager session")
+    parser.add_argument("--as", dest="as_role", choices=("orchestrator", "lead"),
+                        help="must agree with the recorded lane or standalone role")
 
 
 def _dev_card_args(parser):
@@ -1772,6 +1851,251 @@ def _dev_submit_args(parser):
     parser.add_argument("--row")
 
 
+
+def _dev_complete_state(workspace, args):
+    ctx = _dev_context(workspace, args)
+    if ctx.fields["Status"] not in {"active", "done"}:
+        raise ValueError("plan complete requires an active or already completed plan")
+    open_rows = [row.task_id for row in ctx.rows if not _dev_closed(row)]
+    if not ctx.rows or open_rows:
+        raise ValueError(f"plan has unclosed rows: {', '.join(open_rows) or 'no task rows'}")
+    board = _dev_board(ctx, allow_closed=True)
+    for row in ctx.rows:
+        if not _DEV_REVIEW.fullmatch(row.task_id):
+            continue
+        _, used, maximum = _dev_review_row(ctx, row.task_id)
+        hit = re.search(r"\bverdict: (ACCEPT|HOLD) (https://github\.com/[^\s;,)<]+)", row.progress)
+        if not hit:
+            raise ValueError(f"{row.task_id}: closed review needs a linked ACCEPT or HOLD verdict")
+        item = _dev_linked_comment(ctx, board, hit[2])
+        message, verdict, _ = _dev_verdict_document(workspace, item.get("body") or "")
+        if verdict != hit[1] or message.run != _dev_board_run(workspace, board):
+            raise ValueError(f"{row.task_id}: linked verdict differs from record")
+        if verdict == "HOLD" and used != maximum:
+            raise ValueError(f"{row.task_id}: HOLD can close only at the round limit")
+    pairs = _dev_branch_pairs(ctx)
+    seen = set()
+    links = []
+    for link in args.pr:
+        hit = _DEV_PR_LINK.fullmatch(link)
+        if not hit or hit[1].casefold() not in pairs:
+            raise ValueError("implementation PR must belong to a recorded plan repository")
+        repository = hit[1].casefold()
+        if repository in seen:
+            raise ValueError("name one merged plan PR per repository")
+        seen.add(repository)
+        branch = pairs[repository]
+        landing = f"release/{ctx.release}/main" if branch.startswith("release/") else "main"
+        result = _dev_api("GET", f"/repos/{repository}/pulls/{hit[2]}")
+        base = result.get("base") or {}
+        head = result.get("head") or {}
+        if (result.get("merged") is not True or base.get("ref") != landing
+                or head.get("ref") != branch or not _DEV_SHA.fullmatch(result.get("merge_commit_sha") or "")
+                or (head.get("repo") or {}).get("full_name", "").casefold() != repository
+                or (base.get("repo") or {}).get("full_name", "").casefold() != repository):
+            raise ValueError(f"{repository}: plan PR is not merged from {branch} into {landing}")
+        links.append(link)
+    if seen != set(pairs):
+        raise ValueError("missing merged plan PR for " + ", ".join(sorted(set(pairs) - seen)))
+    evidence = "; ".join(sorted(links))
+    plan = _dev_replace_field(ctx.plan, "Status", "done")
+    existing = _dev_field(ctx.plan, "Completion evidence")
+    if existing is not None and existing != evidence:
+        raise ValueError("plan already records different completion evidence")
+    if existing is None:
+        if not re.search(r"(?m)^## Completion\s*$", plan):
+            raise ValueError("plan has no Completion section")
+        plan = plan.rstrip() + "\n\n**Completion evidence:** " + evidence + "\n"
+    return ctx, board, plan, evidence
+
+
+def _dev_complete_guard(workspace, args):
+    _dev_complete_state(workspace, args)
+    return []
+
+
+def _dev_complete_effects(workspace, args):
+    from otto.effects import record_from_template
+    from otto.transitions import Effect
+
+    ctx, board, plan, evidence = _dev_complete_state(workspace, args)
+    marker = f"<!-- otto:plan:{ctx.number}:complete -->"
+    if board.get("state") == "closed" and not _dev_marked_link(ctx, board, marker):
+        raise ValueError("board already closed without the recorded closing STATUS")
+    post = _dev_post(workspace, ctx, board, args, "STATUS",
+                     f"Plan {ctx.number} complete. All rows closed; merged PR evidence: {evidence}",
+                     marker, role=_dev_accountable_role(ctx, args))
+    endpoint = f"/repos/{ctx.repository}/issues/{board['number']}"
+    url = f"https://github.com/{ctx.repository}/issues/{board['number']}"
+    def needed():
+        return _dev_api("GET", endpoint).get("state") != "closed"
+    def apply():
+        if not needed():
+            return None
+        if not _dev_marked_link(ctx, board, marker):
+            raise ValueError("closing STATUS is not confirmed")
+        result = _dev_api("PATCH", endpoint, {"state": "closed", "state_reason": "completed"})
+        if result.get("state") != "closed":
+            raise ValueError("board closure not confirmed; inspect issue before retry")
+        return url
+    return (record_from_template(workspace.root, ctx.path / "plan.md", plan, previous=ctx.plan),
+            _dev_catalog_effect(workspace, ctx.path, plan), post,
+            Effect(f"close plan board {url}", "post", needed, apply))
+
+
+def _dev_move_changes(workspace, args):
+    """Produce the whole-plan move record and refresh only its declared views."""
+    from tempfile import TemporaryDirectory
+    from otto.checks import Context
+    from checks import REGISTRY
+    import release_carry
+    import views
+
+    ctx = _dev_context(workspace, args)
+    if not re.fullmatch(r"[1-9]\d*", str(args.to)):
+        raise ValueError("--to must name an open release number")
+    destination = int(args.to)
+    releases = _dev_relative(workspace, "releases")
+    current = release_carry.open_pages(workspace.root)
+    homes = release_carry.homes(workspace.root).get(ctx.path.name, [])
+    if len(homes) != 1 or destination not in current:
+        raise ValueError("move requires one current release and an open destination release")
+    source = homes[0]
+    target_text = current[destination]
+    source_text = current[source]
+    continuation = args.continue_ref
+    if not (continuation == "fresh" or _DEV_PR_LINK.fullmatch(continuation)
+            or re.fullmatch(r"[A-Za-z0-9_./-]+ [0-9a-f]{40}", continuation)):
+        raise ValueError("--continue needs fresh, a branch and full SHA, or a PR link")
+    if not re.fullmatch(release_carry.DATE, args.date):
+        raise ValueError("--date must be the recorded ruling date, e.g. 1 Dec 2026")
+    who = "owner"
+    line_pattern = re.compile(
+        r"(?m)^(- \[Plan 0*" + str(ctx.number) + r"\]\([^\r\n)]+\) [—-] )([^\r\n]+)$")
+    hits = list(line_pattern.finditer(_dev_section(source_text, "Included plans")))
+    if len(hits) != 1:
+        raise ValueError("move requires a unique whole-plan Included plans line")
+    hit = hits[0]
+    summary = hit[2]
+    already_moved = source == destination
+    if already_moved:
+        previous = release_carry.FROM_LINE.fullmatch(summary)
+        if (not previous or previous[2].strip() != who or previous[3] != args.date
+                or previous[4] != continuation):
+            raise ValueError("plan already belongs to destination without this exact move record")
+        source = int(previous[1])
+        if source not in current:
+            raise ValueError("source release has closed; no new move may be recorded")
+        source_text = current[source]
+    if args.session not in _dev_release_leads(workspace, source):
+        raise ValueError("session is not recorded as the source release Lead")
+    # The Lead records the owner's ruling, not a new scope decision. Require
+    # a real matching dated line from the release/plan authority documents.
+    authority = "\n".join((_dev_section(source_text, "Rulings"),
+                           _dev_section(target_text, "Rulings"),
+                           _dev_section(ctx.inputs, "Owner decisions")))
+    ruling = args.ruling
+    if not ruling.strip() or "\n" in ruling or not any(
+            ruling in line and args.date in line and re.search(r"\bowner\b", line, re.I)
+            and re.search(rf"\b0*{ctx.number}\b", line)
+            and re.search(rf"\bRelease {destination}\b", line, re.I)
+            for line in authority.splitlines()):
+        raise ValueError("move-to-release: record the owner's dated ruling for this plan "
+                         "and destination, then name its exact link or text with --ruling")
+    # A lane continuation has its own brief/release-placement authority;
+    # never silently change its Run start pointer or lane membership.
+    if ctx.lane and destination not in ctx.lane["releases"]:
+        raise ValueError("move-to-release: receiving lane brief must record the continuation")
+    projected = dict(current)
+    if not already_moved:
+        prior = release_carry.FROM_LINE.fullmatch(summary)
+        if prior:
+            summary = prior[5]
+        old_line = hit[0]
+        if source_text.count(old_line) != 1:
+            raise ValueError("source plan line is ambiguous")
+        if line_pattern.search(_dev_section(target_text, "Included plans")):
+            raise ValueError("destination already includes this plan")
+        marker = f"(from Release {source}, {who}, {args.date}; continue {continuation})"
+        new_line = f"{hit[1]}{marker} {summary}"
+        projected[source] = source_text.replace(old_line + "\n", "", 1)
+        if projected[source] == source_text:
+            raise ValueError("source Included plans line could not be removed")
+        section = re.search(r"(?m)^## Included plans\s*$", target_text)
+        if not section:
+            raise ValueError("destination has no Included plans section")
+        end = re.search(r"(?m)^## ", target_text[section.end():])
+        offset = section.end() + end.start() if end else len(target_text)
+        prefix = target_text[:offset].rstrip() + "\n"
+        projected[destination] = prefix + new_line + "\n\n" + target_text[offset:]
+    changes = {}
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / releases).mkdir(parents=True)
+        for number, body in release_carry.pages(workspace.root).items():
+            (root / releases / f"{number}.md").write_text(
+                projected.get(number, body), encoding="utf-8")
+        projects = _dev_relative(workspace, "projects")
+        (root / projects).mkdir(parents=True)
+        for folder in _dev_project_folders(workspace):
+            relative = projects / folder / "tasks.md"
+            if (workspace.root / relative).is_file():
+                target = root / relative
+                target.parent.mkdir(parents=True)
+                target.write_text(_dev_read(workspace, relative), encoding="utf-8")
+        for view in views.release_carry_views(root):
+            relative = Path(view.target)
+            body = views.expected(view, root)
+            (root / relative).write_text(body, encoding="utf-8")
+        check = next(entry for entry in REGISTRY if entry.id == "release-carry")
+        errors = check.run(Context(root))
+        if errors:
+            raise ValueError("release-carry after move: " + "; ".join(errors))
+        for number, body in current.items():
+            relative = releases / f"{number}.md"
+            desired = (root / relative).read_text(encoding="utf-8")
+            if desired != body:
+                changes[relative] = (body, desired)
+    return ctx, source, destination, changes
+
+
+def _dev_move_guard(workspace, args):
+    _dev_move_changes(workspace, args)
+    return []
+
+
+def _dev_move_effects(workspace, args):
+    from otto.effects import record_from_template
+
+    ctx, source, destination, changes = _dev_move_changes(workspace, args)
+    effects = [record_from_template(workspace.root, path, desired, previous=old)
+               for path, (old, desired) in changes.items()]
+    marker = f"<!-- otto:plan:{ctx.number}:move:{source}:{destination}:{args.date} -->"
+    body = (f"Plan {ctx.number} moved from Release {source} to Release {destination} "
+            f"(owner, {args.date}); continue {args.continue_ref}. Ruling: {args.ruling}")
+    for release in (source, destination):
+        board = _dev_board(ctx, title=f"board: release {release} lead")
+        effects.append(_dev_post(workspace, ctx, board, args, "STATUS", body,
+                                 marker + f" release {release}", role="lead"))
+    return tuple(effects)
+
+
+def _dev_complete_args(parser):
+    _dev_actor_args(parser)
+    parser.add_argument("--as", dest="as_role", choices=("manager", "orchestrator"),
+                        help="must agree with the accountable role")
+    parser.add_argument("--pr", action="append", required=True,
+                        help="merged plan PR URL; repeat for each repository")
+
+
+def _dev_move_args(parser):
+    _dev_actor_args(parser)
+    parser.add_argument("--to", required=True)
+    parser.add_argument("--date", required=True)
+    parser.add_argument("--continue", dest="continue_ref", required=True)
+    parser.add_argument("--ruling", required=True, help="exact source link or text of owner ruling")
+
+
 # Each row is a declaration, not a workflow interpreter. Keep names tokenized
 # for Otto's registry; the Dev CLI presents the two-word verbs in WF-4.
 _DEV_TRANSITIONS = (
@@ -1802,6 +2126,12 @@ _DEV_TRANSITIONS = (
      _dev_review_verdict_effects),
     ("submit", "File a document in its declared board or verdict format",
      _dev_submit_args, (("recorded-role-and-format", _dev_submit_guard),), _dev_submit_effects),
+    ("plan-complete", "Close the plan on closed rows and merged plan PR evidence",
+     _dev_complete_args, (("recorded-role", _dev_role_guard(_dev_accountable_role)),
+                          ("land-and-review", _dev_complete_guard)), _dev_complete_effects),
+    ("plan-move", "Record the owner's whole-plan release move and carry evidence",
+     _dev_move_args, (("recorded-lead-owner-ruling-release-carry", _dev_move_guard),),
+     _dev_move_effects),
 )
 
 
