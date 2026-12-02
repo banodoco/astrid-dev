@@ -22,7 +22,7 @@ R17-0 integrates these rows with DS-2 and DS-5 and finalizes exact checks. The q
 | --- | --- | --- | --- | --- | --- |
 | US-1 Show eligible Undo/Redo on screen at once and queue repeated presses in order behind the save (3–5 days) | X | R17-0 | App `useTimelineHistory.ts`, `timelineLocalSaveHandoff.ts`, `localSaveSession.ts` | Ordered targets and visible reconciliation on refusal or foreign edit; US-P | [ ] |
 | US-2 Keep recent undo targets from accepted replies and prepare history in the background so no eligible press waits on a history read (2–4 days) | X | R17-0 | App `timelineLocalSaveHandoff.ts`, `useTimelineSave.ts`, `dataProvider.ts` | Accepted targets and background preparation; unknown older targets show loading; US-P | [ ] |
-| US-P Prove speed and ordering | X | US-1, US-2, Plan 121 US-3 | Installed Linux CPU stack, synthetic 616-clip project with 300 history entries | Playwright keydown to first correct frame: ≤100 ms p95 across 20 warm eligible presses, including ordered double Undo/Redo while first acknowledgment is stalled; assert no history request awaited by an eligible press; record machine, builds and raw results | [ ] |
+| US-P Prove speed and ordering | X | US-1, US-2 | Installed Linux CPU stack, synthetic 616-clip project with 300 history entries | Playwright keydown to first correct frame: ≤100 ms p95 across 20 warm eligible presses, including ordered double Undo/Redo while first acknowledgment is stalled; Undo then Redo immediately while the Undo acknowledgment is stalled: immediate display and the correct eventual target after acknowledgment; assert no history request awaited by an eligible press; record machine, builds and raw results | [ ] |
 
 ## Historical cards
 

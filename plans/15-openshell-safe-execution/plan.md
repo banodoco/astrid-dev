@@ -20,9 +20,9 @@
 
 The sign-up promise:
 
-> Keep Astrid in a sealed box (Linux, preview). Astrid, its agents and your projects run in their own virtual machine. They can't see your files, passwords, other apps or local network. Your API keys stay outside the box, and only the services you switch on can be reached. You still edit in Chrome as normal, add clips by dragging them in, and generate through cloud providers, or through your own ComfyUI if you choose to allow it.
+> Keep Astrid in a sealed box (Linux, preview). Astrid, its agents and your projects run in their own virtual machine. Guest processes can't see your files, passwords, other apps or local network. Your API keys stay outside the box, and only the services you switch on can be reached. You still edit in Chrome as normal, add clips by dragging them in, and generate through cloud providers, or through your own ComfyUI if you choose to allow it.
 
-The hosted editor connects; media is copied in through the browser; agents sign in or use a key; cloud generation, opt-in host ComfyUI, render and download, stop and resume with projects intact, and an update that keeps projects all work. Keys are held outside; advise spend caps. Linux x86_64 with KVM is the preview boundary. Backup or export before destroy or rebuild is should work. [Plan 123](../123-openshell-everywhere/plan.md) carries the remaining OpenShell scope; the full F-002 permission model and hiding the box behind the normal installer are outside this preview.
+The hosted editor connects; media is copied in through the browser; agents sign in or use a key; cloud generation, opt-in host ComfyUI, render and download, stop and resume with projects intact, and an update that keeps projects all work. Keys are held outside; advise spend caps. Linux x86_64 with KVM is the preview boundary. Host ComfyUI is offered only when the box is created, with its read-only output share disclosed. A later switch requiring a rebuild, which deletes the guest disk, is refused unless projects are backed up first. Backup or export before destroy or rebuild is should work. [Plan 123](../123-openshell-everywhere/plan.md) carries the remaining OpenShell scope; the full F-002 permission model and hiding the box behind the normal installer are outside this preview.
 
 ## What we build on
 
@@ -34,7 +34,7 @@ The manager first rewrites the cards as R17-0. Then 15-0 records, 15-1 spikes on
 
 ## Completion
 
-The [proof](evidence/2026-12-02-scope-review.md#6-the-proof) runs on Linux x86_64 with KVM against the frozen candidate, including denied probes, real editor, import, agent, cloud and opt-in host ComfyUI journeys, render, persistence, update, lockdown and destroy confirmation. One attended run uses the owner's Linux NVIDIA machine. The preview ships only with its must rows proven; otherwise it moves to Release 18.
+The [proof](evidence/2026-12-02-scope-review.md#6-the-proof) runs on Linux x86_64 with KVM against the frozen candidate, including denied probes, real editor, import, agent, cloud and opt-in host ComfyUI journeys, render, persistence, update, lockdown and destroy confirmation. The isolation claim covers guest processes; the browser route is [recorded, not scheduled](evidence/2026-12-02-attack-routes.md). One attended run uses the owner's Linux NVIDIA machine. The preview ships only with its must rows proven; otherwise it moves to Release 18.
 
 ## Historical scope — superseded
 

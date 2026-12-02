@@ -6,7 +6,7 @@
 
 **Scope decision:** Accepted — two projects in Release 17: Linux preview first in Plan 15, the App outside the box, media copied in through the browser, keys held outside with spend-cap advice; ship what is done and move the rest (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Challenge:** Reviewed — [scope review](evidence/2026-12-02-scope-review.md).
+**Challenge:** Reviewed — [scope review](evidence/2026-12-02-scope-review.md). See also the [saving and OpenShell sense check and Lead disposition](../../releases/17/evidence/scoping/2026-12-02-sense-check-saving-openshell-astra.md).
 
 **Run start:** Lane [openshell](../../releases/17/briefs/openshell.md): the brief records the owner's go, authority and limits. Historical observations below are superseded where they differ from the review; PR #109 has landed, not merely closed. Record actual candidate identities and release/17/plan-15 destinations at run start.
 

@@ -67,7 +67,7 @@ Plan 13’s Release 15 slice landed: the map and characterization, growth guard,
 - **Never slips:** Plan 83 EX-4, the next measured extraction.
 - **Slips first:** Plan 83 beyond EX-7.
 - **Other lanes:** Plan 66's custody merge (Agent `8ed2842a`) changed `_run_task_impl`. Coordinate with the Lead under the [Shared execution host ruling](../../17.md#rulings); host-orchestrator keeps the function reservation list for Plans 13, 83 and 11 on its board.
-- **Plan 18 coordination:** Plan 11’s clip contributions use the existing extension registry (sidecar files), the same style as Plan 18’s `timeline.operation` point; FR-1 (saving lane, Plan 18) edits frame capture in the rendering pack — reserve overlapping functions.
+- **Plan 18 coordination:** Plan 11’s clip contributions use the existing extension registry (sidecar files), the same style as Plan 18’s `timeline.operation` point.
 - **CI:** Follow the [Early work ruling](../../17.md#rulings); Release 16 takes shared capacity first.
 
 ## Owner only

@@ -8,7 +8,7 @@
 
 **Scope decision:** Accepted — owner, 2 Dec 2026, phase A cut down in Release 17; phase B is not scheduled and will be reviewed at Release 18 preparation ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Challenge:** Reviewed — [scope review](./evidence/2026-12-02-scope-review.md)
+**Challenge:** Reviewed — [scope review](./evidence/2026-12-02-scope-review.md) See also the [saving and OpenShell sense check and Lead disposition](../../releases/17/evidence/scoping/2026-12-02-sense-check-saving-openshell-astra.md).
 
 Historical observations and estimates below are superseded where they differ from the Release 17 scope review.
 

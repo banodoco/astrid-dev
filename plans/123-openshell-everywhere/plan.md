@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** Per item TBD; the review estimates its combined should work at 5–8 days.
+**Estimate:** Each item is sized after its own spike.
 
 **Waiting on:** Release 16 announced, lane launch, Plan 15's 15-1 spike and 15-P for release proof; Plan 94 for its in-box engine pieces.
 

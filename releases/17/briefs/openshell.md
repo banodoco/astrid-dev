@@ -32,7 +32,7 @@ The execution units in [Plan 15](../../../plans/15-openshell-safe-execution/task
 - **Start.** After Release 16 is announced and the owner launches, follow [start-session](../../../agent/shared/workstreams/start-session.md), open the lane board and post STATUS; prepare manager boards and launch messages for the owner to paste.
 - **Dispatch.** Managers dispatch eligible cards using the [run contract](../../../agent/shared/run-contract.md); preserve function reservations.
 - **Proof.** Managers prove merged tasks; the orchestrator proves plans. Use a Linux x86_64 KVM machine, and one attended run on the owner's Linux NVIDIA box.
-- **Reviews.** Managers run declared review rows under the [review workstream](../../../agent/roles/manager/review.md).
+- **Reviews.** Managers run declared review rows under the [review workstream](../../../agent/roles/manager/review.md): Plan 15 at most 2 (one conditional custody review if 15-2 runs, one final), Plan 123 at most 1 integrated review of the items that ship; preserve rounds used and reviewed candidate.
 - **Merges.** Managers merge tasks into plan branches; the orchestrator accepts plans and opens PRs for the Lead. Plan 15's proof precedes Plan 123's release proof.
 - **Check-ins.** Post hourly STATUS under the run contract.
 

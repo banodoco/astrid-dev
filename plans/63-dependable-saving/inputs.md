@@ -242,4 +242,6 @@ Historical proposal: retain D12/D15/D16 keep/park/discard intent. D-SYN-2 below 
 
 ## Release 17 issue evidence
 
+- [Saving and OpenShell sense check and Lead disposition](../../releases/17/evidence/scoping/2026-12-02-sense-check-saving-openshell-astra.md).
+
 - [#966](https://github.com/banodoco/astrid-dev/issues/966): DS-1 ports #363 and verifies that an edit after “Saved” does not remain an unpublished draft. Prior branch evidence is not live-editor verification (owner, 2 Dec 2026).
