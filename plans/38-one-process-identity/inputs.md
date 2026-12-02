@@ -158,3 +158,7 @@ Carry P52/P53's recorded R16 move explicitly. Recommendation: complete bounded e
 reconcile owner-requested role work with open D1 wording under D-SYN-4; retain D5 review limits and E1.1 conditional Windows transport effort. Replace “after31/30” whole-plan start recommendation with exact consumer/proof edges. No weaker native predicate, timeout allowance or strict-xfail removal without actual evidence.
 
 **Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits.
+
+## Release 17 overlap review
+
+- [#2324](https://github.com/banodoco/astrid-dev/issues/2324): when Plan 38's carried rows join at Release 17 open, perform a read-only overlap review of generation-job custody against admitted intent. If it shows real harm, make a separate plan; otherwise place it as a Release 18 phase of Plan 38. Owner, 2 Dec 2026; no implementation authorized by this note.

@@ -17,3 +17,9 @@
 | R Review rounds (at most 1 round) | S | all other tasks | read-only | [Review workstream](../../agent/roles/manager/review.md), integrated result; findings become R1.n rows | [ ] rounds used: 0 of 1 |
 
 Cards are finalized before dispatch with source identities and exact checks. Plan 63 owns the App edit-kind sweep and soak, including supported red rows beyond the inverse-image seam.
+
+## Release 17 issue evidence (owner, 2 Dec 2026)
+
+- [#2603](https://github.com/banodoco/astrid-dev/issues/2603): cause note for admission (CC-3), inverse images (CC-13/14), and truthful outcomes (CC-4/4b).
+- [#2608](https://github.com/banodoco/astrid-dev/issues/2608): CC-13/14 covers undo refused after an effect-free admission stage.
+- [#2596](https://github.com/banodoco/astrid-dev/issues/2596): retest installed add-only commit first; PC-1's fixture/installed parity corpus is the proof. If fixed, record the installed evidence for closure.

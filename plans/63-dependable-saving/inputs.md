@@ -234,3 +234,7 @@ Draft pending independent review and owner scope agreement; preserve existing ta
 Historical proposal: retain D12/D15/D16 keep/park/discard intent. D-SYN-2 below records the speed-gate decision. The owner's accepted D17 risk remains: narrow reads rely on actual reads/writes and the whole timeline is opt-in; its R16 timing is a pending decision, and ET-1 must not land without the ET-4b inverse safety valve. Explicitly separate forward emitted shape from historical read/inverse compatibility, same actor from same writer, and durable local capture from authoritative Saved receipt. Preserve all existing accepted constraints.
 
 **D-SYN-2 — superseded:** the 2 s / 4 s speed gate moves to Plan 75 (decision 5 above).
+
+## Release 17 issue evidence
+
+- [#966](https://github.com/banodoco/astrid-dev/issues/966): DS-1 ports #363 and verifies that an edit after “Saved” does not remain an unpublished draft. Prior branch evidence is not live-editor verification (owner, 2 Dec 2026).
