@@ -48,8 +48,7 @@ Execution units are in [Plan 63](../../../plans/63-dependable-saving/tasks.md), 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | Release 16 capacity and first-launch limits | lane closes |
-| Zoom-out | 6 h | none | lane closes |
-| Deep | 24 h | also on launch day | lane closes |
+| Zoom-out | off | none | — |
 
 Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
