@@ -1,16 +1,18 @@
 # Dev declares its structure once
 
+> **Cancelled on 2 December 2026 by the owner.** DD-1 to DD-4, DD-6, DD-7 and RS1 landed on `main` and stay. DD-5 (the `plans/` to `projects/` rename), DD-8 (retiring Dev's agent-test runner) and the final review R will not run here. That remaining ground is now astrid-dev's adoption of Otto: banodoco/otto, `dev/projects/astrid-dev-adoption`. Its AD-1 inventory decides the folder name and the runner.
+
 **Project:** Dev declares its structure once
 
 **Goal:** astrid-dev reads every structural fact (paths, ID formats, the view marker, the repository identity) from `otto.toml` through one module, renames `plans/` to `projects/`, keeps one list each of issue types and board message types, and uses Otto's task reader and agent-test runner, with a guard that fails when a literal creeps back.
 
-**Status:** active
+**Status:** cancelled
 
-**Owner:** The workspaces lane orchestrator (see its [brief](../../releases/17/briefs/workspaces.md)), with Codex manager `r17-p114-manager` on ChatGPT (owner's go, 30 November 2026)
+**Owner:** Unassigned
 
-**Estimate:** About 9 engineering days (7–11): the workspace module and the scripts moving onto it, about 4; one check registry and the guard, about 1.5; the rename, about 2; adopting Otto's issue vocabulary, task reader and runner, about 1.5. Reviews are inside these figures.
+**Estimate:** None; cancelled.
 
-**Waiting on:** — (running in the [workspaces lane](../../releases/17/briefs/workspaces.md) from 30 November). DD-6 and DD-7 wait for [Plan 113](../113-cloneable-workspace-template/plan.md)'s TP-4 and TP-5 in an Otto release; DD-8 for its TP-8.
+**Waiting on:** —
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
