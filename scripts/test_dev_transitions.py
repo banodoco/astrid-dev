@@ -399,6 +399,25 @@ class DevFormatSourceTests(unittest.TestCase):
                         self.assertIn(needle, text)
 
 
+    def test_submit_template_fields_have_current_rule_sources(self):
+        import json
+        from otto_dev import _DEV_SUBMIT_TEMPLATE
+
+        template = json.loads((ROOT / _DEV_SUBMIT_TEMPLATE).read_text(encoding="utf-8"))
+        self.assertEqual(set(template["fields"]),
+                         {field for form in template["formats"].values() for field in form["fields"]})
+        for label, field in template["fields"].items():
+            with self.subTest(field=label):
+                relative, _, anchor = field["source"].partition("#")
+                self.assertTrue(anchor, field["source"])
+                text = (ROOT / relative).read_text(encoding="utf-8")
+                self.assertIn(field["source_text"], text)
+                self.assertTrue(field["example"].startswith(label + ": "))
+                if "pattern" in field:
+                    self.assertRegex(field["example"].split(": ", 1)[1],
+                                     r"\A(?:" + field["pattern"] + r")\Z")
+
+
 class DevWorkflowTransitionsTests(unittest.TestCase):
     REPOSITORY = "banodoco/astrid-dev"
     LEAD = "lead-wf3-test"
@@ -1002,6 +1021,124 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
         self.reserve("D-2", "worker-2")
 
+    def test_submit_declared_body_fields_and_retries(self):
+        self.define()
+        self.claim()
+        counts = "flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0"
+        hourly = ("acted on: none", "cursor: none read in this stand-in", counts)
+        flag = ("decision needed: choose proof venue", "options: Mac or Linux",
+                "recommendation: Mac", "why: exact pinned venv is available",
+                "default: leave the action blocked", "deadline: next check-in",
+                "blocked: merged-head proof", "continuing: inspect the diff")
+        closing = ("outcome: scratch plan claimed",
+                   f"proof: scratch source {self.base}; plan claim and check passed",
+                   "failures: none", "decisions needed: none", "check-ins: cancelled; none remain")
+        examples = (
+            ("status", "STATUS", ("progress: no change",) + hourly),
+            ("blocked", "BLOCKED", flag),
+            ("request", "REQUEST", flag),
+            ("closing-report", "STATUS", closing + hourly),
+            ("closing-report", "DONE", closing),
+        )
+        for index, (form, kind, lines) in enumerate(examples):
+            args = (form, self.document, "--plan", self.plan, "--as", "manager",
+                    "--session", self.MANAGER)
+            identity = f"required-fields-{index}"
+            for field_index, line in enumerate(lines):
+                label = line.split(":", 1)[0]
+                with self.subTest(form=form, kind=kind, missing=label):
+                    bad = lines[:field_index] + lines[field_index + 1:]
+                    self.message(kind, self.MANAGER, "manager", "\n".join(bad), identity)
+                    self.refused(label, "submit", *args)
+            # The same field-line parser applies to each label. Representative
+            # blank and duplicate cases also ensure it never borrows another line.
+            label = lines[0].split(":", 1)[0]
+            for bad in ((label + ": ",) + lines[1:], lines + (lines[0],)):
+                self.message(kind, self.MANAGER, "manager", "\n".join(bad), identity)
+                self.refused(label, "submit", *args)
+            # Counts and cleanup are structured fields, not free-text mentions.
+            if form == "status":
+                for piece in ("raised 0 ", "0 up a level, ", ", 0 to the owner",
+                              "answered 0, ", "sent back 0, ", "doc gaps fixed 0"):
+                    bad_counts = counts.replace(piece, "", 1)
+                    self.message(kind, self.MANAGER, "manager",
+                                 "\n".join(bad_counts if x == counts else x for x in lines), identity)
+                    self.refused("flags", "submit", *args)
+            if form == "closing-report" and kind == "DONE":
+                for value in ("cancelled", "none remain", "still scheduled"):
+                    self.message(kind, self.MANAGER, "manager",
+                                 "\n".join("check-ins: " + value if x.startswith("check-ins:")
+                                           else x for x in lines), identity)
+                    self.refused("check-ins", "submit", *args)
+            self.message(kind, self.MANAGER, "manager", "\n".join(lines), identity)
+            before = len(self.state()["comments"][str(self.board)])
+            result = self.accepted("submit", *args)
+            self.assertEqual(len(result.posted), 1)
+            self.assertEqual(len(self.state()["comments"][str(self.board)]), before + 1)
+
+        # Worker milestones do not inherit an hourly scheduler's fields.
+        self.reserve("D-1", self.WORKER)
+        args = ("status", self.document, "--plan", self.plan, "--as", "worker",
+                "--session", self.WORKER, "--card", "D-1")
+        self.message("STATUS", self.WORKER, "worker", "waiting", "worker-status")
+        self.refused("progress", "submit", *args)
+        self.message("STATUS", self.WORKER, "worker", "progress: D-1 started", "worker-status")
+        self.assertEqual(len(self.accepted("submit", *args).posted), 1)
+
+    def test_submit_new_declared_format_uses_same_path(self):
+        import json
+        from otto_dev import _DEV_SUBMIT_TEMPLATE
+
+        self.define()
+        self.claim()
+        template = self.root / _DEV_SUBMIT_TEMPLATE
+        data = json.loads(template.read_text(encoding="utf-8"))
+        args = ("decision-receipt", self.document, "--plan", self.plan, "--as", "manager",
+                "--session", self.MANAGER)
+        self.message("DECISION", self.MANAGER, "manager", "decision needed: select venue",
+                     "new-format")
+        self.refused("unknown submit format", "submit", *args)
+        # Add just template data to the disposable workspace, including a
+        # new field label, using an already-supported board message type.
+        data["fields"]["ruling"] = {
+            "source": "agent/shared/run-contract.md#coordination-boards-and-check-ins",
+            "source_text": "Ruling format", "example": "ruling: use Mac"}
+        data["formats"]["decision-receipt"] = {"types": ["DECISION"], "fields": ["ruling"]}
+        template.write_text(json.dumps(data), encoding="utf-8")
+        self.message("DECISION", self.MANAGER, "manager", "waiting", "new-format")
+        self.refused("ruling", "submit", *args)
+        self.message("STATUS", self.MANAGER, "manager", "ruling: use Mac", "new-format")
+        self.refused("document type differs", "submit", *args)
+        self.message("DECISION", self.MANAGER, "manager", "ruling: use Mac", "new-format")
+        self.assertEqual(len(self.accepted("submit", *args).posted), 1)
+
+    def test_submit_ready_proof_and_envelope_require_existing_fields(self):
+        from otto_dev import _DEV_BOARD_FIELDS
+
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, _ = self.candidate(self.base, self.WORKER, self.WORKER)
+        fields = (self.REPOSITORY, f"task/{self.plan}/D-1", head,
+                  "python3 -m unittest test_demo: 1 passed; run 9", "claims left: none")
+        args = ("ready-proof", self.document, "--plan", self.plan, "--as", "worker",
+                "--session", self.WORKER, "--card", "D-1")
+        for index, label in enumerate(("repository", "branch", "SHA", "tests run", "claims left:")):
+            self.message("READY-PROOF", self.WORKER, "worker",
+                         "READY-PROOF " + " ".join(fields[:index] + fields[index + 1:]), "ready-fields")
+            self.refused(label, "submit", *args)
+        complete = self.message("READY-PROOF", self.WORKER, "worker",
+                                "READY-PROOF " + " ".join(fields), "ready-fields")
+        header, body = complete.split("\n\n", 1)
+        for field in _DEV_BOARD_FIELDS:
+            with self.subTest(header=field):
+                self.document.write_text("\n".join(line for line in header.splitlines()
+                                                    if not line.startswith(field + ":"))
+                                         + "\n\n" + body, encoding="utf-8")
+                self.refused(field, "submit", *args)
+        self.document.write_text(complete, encoding="utf-8")
+        self.assertEqual(len(self.accepted("submit", *args).posted), 1)
+
     def test_round_trip_and_required_refusals(self):
         self.define(two_tasks=True)
         self.claim()
@@ -1010,7 +1147,12 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.reserve("D-1", self.WORKER)
         self.refused("already held", "task-claim", self.plan, "D-1",
                      "--session", self.MANAGER, "--holder", "other-worker")
-        self.message("STATUS", self.MANAGER, "manager", "Scratch status.", "status-1")
+        cursor = self.state()["comments"][str(self.board)][-1]["id"]
+        self.message("STATUS", self.MANAGER, "manager",
+                     "progress: Scratch D-1 is reserved.\nacted on: D-1 reservation\n"
+                     f"cursor: {cursor}\n"
+                     "flags: raised 0 (0 up a level, 0 to the owner), answered 0, "
+                     "sent back 0, doc gaps fixed 0", "status-1")
         self.accepted("submit", "status", self.document, "--plan", self.plan,
                       "--as", "manager", "--session", self.MANAGER)
         head, merge = self.candidate(self.base, self.WORKER, "covered-trailer-author")
@@ -1099,9 +1241,17 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                      "review-incomplete")
         self.refused("missing or duplicate blocking", "review-verdict", self.plan, "R",
                      self.document, "--session", self.REVIEWER, "--as", "reviewer")
+        for label in ("Outcome", "Route", "Scope", "Depends on", "Focused proof", "Blocking"):
+            incomplete = "\n".join(line for line in verdict.splitlines()
+                                   if not line.startswith(label + ":"))
+            self.message("HOLD", self.REVIEWER, "reviewer", incomplete, "review-field-omission")
+            self.refused(label.lower(), "submit", "verdict", self.document, "--plan", self.plan,
+                         "--row", "R", "--session", self.REVIEWER, "--as", "reviewer")
         hold = self.message("HOLD", self.REVIEWER, "reviewer", verdict, "review-hold")
         self.accepted("review-verdict", self.plan, "R", self.document,
                       "--session", self.REVIEWER, "--as", "reviewer")
+        self.accepted("submit", "verdict", self.document, "--plan", self.plan,
+                      "--row", "R", "--session", self.REVIEWER, "--as", "reviewer")
         self.assertIn("| R1.1 Fix the edge (blocking) |", self.tasks.read_text(encoding="utf-8"))
         self.assertNotIn("[x] rounds used: 1 of 1;", self.tasks.read_text(encoding="utf-8"))
         self.reserve("R1.1", "fix-worker")

@@ -680,6 +680,10 @@ def _dev_new_args(parser):
 # authentication; a shared GitHub account cannot distinguish its sessions.
 _DEV_BOARD_FIELDS = ("run", "message_id", "from", "from_session", "to",
                      "to_session", "type", "reply_to")
+# The structured envelope and evidence fields retain their existing parsers.
+# Ordinary board-document formats are data in the workspace's body template;
+# adding one does not add a transition, effect, message type or Python branch.
+_DEV_SUBMIT_TEMPLATE = "templates/submit-formats.json"
 _DEV_FORMATS = {
     # agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox
     "board": _DEV_BOARD_FIELDS,
@@ -2152,11 +2156,32 @@ def _dev_submit_state(workspace, args):
         if proof[2] not in {f"task/{ctx.number}/{args.card}", f"task/{ctx.number:02d}/{args.card}"}:
             raise ValueError("READY-PROOF names a different card")
         _dev_branch(ctx, proof[1])
-    elif format_name == "closing-report":
-        if message.message_type not in {"STATUS", "DONE"}:
-            raise ValueError("closing report requires the existing STATUS or DONE format")
-    elif message.message_type != format_name.upper():
-        raise ValueError("document type differs from declared format")
+    else:
+        import json
+
+        template = json.loads(_dev_read(workspace, Path(_DEV_SUBMIT_TEMPLATE)))
+        declaration = template["formats"].get(format_name)
+        if declaration is None:
+            names = ", ".join(sorted((*template["formats"], "ready-proof", "verdict")))
+            raise ValueError(f"unknown submit format {format_name!r}; declared formats: {names}")
+        if message.message_type not in declaration["types"]:
+            raise ValueError(f"{format_name}: document type differs from declared format "
+                             f"({', '.join(declaration['types'])})")
+        for label in declaration["fields"]:
+            field = template["fields"][label]
+            if (role not in field.get("roles", (role,))
+                    or message.message_type not in field.get("types", (message.message_type,))):
+                continue
+            # Match one actual nonempty field line, not a mention in another
+            # value. Horizontal whitespace cannot consume a following field.
+            pattern = (r"(?mi)^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?"
+                       + re.escape(label) + r"(?:\*\*)?:(?:\*\*)?[ \t]*([^\r\n]*)$")
+            values = re.findall(pattern, message.body)
+            value = values[0].strip() if len(values) == 1 else ""
+            if (not value or re.fullmatch(r"<[^>]+>", value)
+                    or ("pattern" in field and not re.fullmatch(field["pattern"], value, re.I))):
+                raise ValueError(f"{format_name}: missing, empty, duplicate or invalid {label}; "
+                                 f"use {field['example']} ({field['source']})")
     marker = f"<!-- otto:message:{_dev_token(message.message_id, 'message_id')} -->"
     return ctx, board, document, marker
 
@@ -2194,8 +2219,7 @@ def _dev_review_verdict_args(parser):
 
 def _dev_submit_args(parser):
     parser.add_argument("format", type=str.lower,
-                        choices=("status", "blocked", "request", "ready-proof",
-                                 "verdict", "closing-report"))
+                        help="ready-proof, verdict, or a format in templates/submit-formats.json")
     parser.add_argument("file")
     parser.add_argument("--plan", required=True)
     parser.add_argument("--session", required=True)
