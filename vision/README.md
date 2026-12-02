@@ -76,7 +76,7 @@ Each gap describes a result that remains independently verifiable even if its pr
 
 ## Projects and participation
 
-Each project pack holds its own status, owner and estimate (at the top of its `plan.md`) and its scope, sources, tasks and proof; [plans/priority.md](../plans/priority.md) sets the order, and the [project catalog](../plans/index.md) lists every project. [How to contribute](../docs/contribution-workflow.md) covers issues, claims, scope review, PRs, writing and completion. Individual gap records hold their own evidence and closure criteria.
+Each project pack holds its own status, owner and estimate (at the top of its `plan.md`) and its scope, sources, tasks and proof; [plans/priority.md](../plans/priority.md) sets the order, and the [project catalog](../plans/index.md) lists every project. [How to contribute](../agent/start.md) covers issues, claims, scope review, PRs, writing and completion. Individual gap records hold their own evidence and closure criteria.
 
 ## Build Astrid with us
 

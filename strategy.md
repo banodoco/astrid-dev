@@ -158,4 +158,4 @@ Future milestones are direction, not committed projects or release dates. Scope 
 
 ## Keeping this page current
 
-Edit milestone aims here; edit release scope and Kind in the brief. The existing generator refreshes the release links. Version goals do not authorize implementation or publication; see [contribution workflow](docs/contribution-workflow.md#review-the-strategy). Future vision-page visualization should reuse these milestones.
+Edit milestone aims here; edit release scope and Kind in the brief. The existing generator refreshes the release links. Version goals do not authorize implementation or publication; see [contribution workflow](agent/shared/pipeline.md#review-the-strategy). Future vision-page visualization should reuse these milestones.

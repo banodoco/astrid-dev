@@ -25,7 +25,7 @@ python3 scripts/astrid_dev.py projects --pending --late
 python3 scripts/astrid_dev.py projects --pending --json
 ```
 
-Filters combine; repeat `--status` for several statuses, use `--target-milestone unassigned` for no effective target and `--search` for a substring of project name, ID or goal. Pending means nonterminal statuses; unallocated means no Draft release. Results retain catalog priority and distinguish explicit targets from release-derived targets. A project may ship earlier than its target; later allocation is flagged, not automatically rewritten. Final release membership remains history. The authoritative target is the optional field in the plan's header; see [strategy workflow](../docs/contribution-workflow.md#review-the-strategy).
+Filters combine; repeat `--status` for several statuses, use `--target-milestone unassigned` for no effective target and `--search` for a substring of project name, ID or goal. Pending means nonterminal statuses; unallocated means no Draft release. Results retain catalog priority and distinguish explicit targets from release-derived targets. A project may ship earlier than its target; later allocation is flagged, not automatically rewritten. Final release membership remains history. The authoritative target is the optional field in the plan's header; see [strategy workflow](../agent/shared/pipeline.md#review-the-strategy).
 
 ## All plans
 

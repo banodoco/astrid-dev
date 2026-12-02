@@ -4,7 +4,7 @@ description: Configure, verify and recover the authorized maintainer contributio
 
 # Contribution automation setup
 
-The [contributor workflow](../../../../docs/contribution-workflow.md) is public and works without automation. This document is **operational setup for maintainers**, not another approval process.
+The [contributor workflow](../../../start.md) is public and works without automation. This document is **operational setup for maintainers**, not another approval process.
 
 ## Security boundary
 
@@ -56,4 +56,4 @@ If protection, App credentials or GitHub Actions policies prevent claiming, the 
 
 **Cross-repository scope:** the current `needs-review` automation runs on **Astrid-dev PRs**. Implementation PRs in Runtime, Agent, App or other product repositories use their own native GitHub review/branch protections and the [common review submission](../../../../templates/product-pr/review.md). Do not mistake this single-repository workflow for product-wide automated review. A final Astrid-dev completion PR links the externally reviewed and integrated work.
 
-Do not create a mandatory conversation issue for each project; [Issues](../../../../docs/contribution-workflow.md#issues) says where questions go.
+Do not create a mandatory conversation issue for each project; [Issues](../report-issue.md#issues) says where questions go.

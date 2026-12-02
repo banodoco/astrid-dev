@@ -5,7 +5,7 @@
 <!--
 Copy to vision/gaps/<ID>-<short-name>.md. The gap workstream (`agent/shared/workstreams/gap.md`) explains each section.
 Choose one primary vision goal and any justified supporting goals; the `Aspiration` metadata key and links remain compatibility identifiers for that same concept.
-See docs/contribution-workflow.md#define-or-reassess-a-vision-gap for the rule.
+See agent/shared/workstreams/gap/boundary-rubric.md#define-or-reassess-a-vision-gap for the rule.
 A gap names a result that would still matter if today's proposed project were replaced.
 Never put project status, owners or estimates here: each plan's plan.md owns those.
 -->
