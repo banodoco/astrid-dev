@@ -19,7 +19,7 @@ The [exact dispatch](https://github.com/banodoco/astrid-dev/issues/2449#issuecom
 
 The existing Agent pin still names VibeComfy `55c3948212d23cf037fae8a4c6faad77d33e7279`; reading a newer producer branch is not evidence that Agent executes it. Paired proof and eligible pins remain orchestrator/Lead work. Historical reconciliation text predates the merged requirements producer; the inventory below uses actual source at the identities above.
 
-**Normative language below describes the proposed contract.** It does not assert that the current implementation meets it. Field labels for the new admission, journal and publication objects are logical fields for the receiving author; they are not a second production requirements schema. The [dedicated fixture](fixtures/rs1-5-contract-cases.json) is a symbolic, data-only oracle, not an accepted producer plan or execution authority.
+**Normative language below describes the proposed contract.** It does not assert that the current implementation meets it. Field labels for the new admission, journal and publication objects are logical fields for the receiving author; they are not a second production requirements schema. The [dedicated fixture](rs1-5-contract-cases.json) is a symbolic, data-only oracle, not an accepted producer plan or execution authority.
 
 ## 2. Boundaries that remain unchanged
 
@@ -289,7 +289,7 @@ No decision here reopens accepted P56 consent policy, invents human authenticati
 
 Author checks for this report are documentation integrity, changed-path/whitespace inspection, strict JSON parsing and internal consistency of the symbolic fixture (five original intents, exact partial counts, remaining-only IDs, restart gating, refusal oracles and complete receipt sets). They check the draft and its oracle data; they do not execute the product or establish the proposed behavior.
 
-Run the repository's documented `python3 scripts/astrid_dev.py check` with its pinned Otto installed, and parse the dedicated JSON fixture with `python3 -m json.tool plans/90-workflow-setup-exact-plan/evidence/fixtures/rs1-5-contract-cases.json`. The final board receipt records exact commands, outcomes and pushed head. No synthetic fixture digest is represented as a real apply token; `P0`, `D0`, `Dt`, R0 and R1 are explanatory symbols.
+Run the repository's documented `python3 scripts/astrid_dev.py check` with its pinned Otto installed, and parse the dedicated JSON fixture with `python3 -m json.tool plans/90-workflow-setup-exact-plan/evidence/rs1-5-contract-cases.json`. The final board receipt records exact commands, outcomes and pushed head. No synthetic fixture digest is represented as a real apply token; `P0`, `D0`, `Dt`, R0 and R1 are explanatory symbols.
 
 **Claims left:** final RS1.4 compatibility and joined proof; trusted admission/journal implementation; real producer-to-apply transition verification; current grant/restore seam where required; selected-target restart evidence; entry serialization and atomic member publication on the actual product path; focused hosted Linux proof and release gates. No product tests, real installs/downloads/restarts, machine/GPU/paid activity, full transitive lock, automatic pip rollback, whole-system transaction, pin change, PR or merge is claimed by this report.
 
@@ -297,7 +297,7 @@ Signed: **r16-p90-rs1-5-author**
 
 ## 11. Typed custody and loss/recovery addendum — paper contract
 
-**Author:** r16-p90-rs15-recheck · **Date:** 2 December 2026 (Europe/Berlin). This append-only addendum acts on [follow-up 7327352178](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327352178), [orchestrator disposition 7327212095](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327212095), the [source investigation](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7325926608), and the [Lead's grant boundary](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7327237765). Sections 1–10 and the original fixture remain unchanged. The new [custody/loss fixture](fixtures/rs1-5-custody-loss-cases.json) is a symbolic specification; neither it nor its consistency checks execute the product or supply an admission capability.
+**Author:** r16-p90-rs15-recheck · **Date:** 2 December 2026 (Europe/Berlin). This append-only addendum acts on [follow-up 7327352178](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327352178), [orchestrator disposition 7327212095](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7327212095), the [source investigation](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7325926608), and the [Lead's grant boundary](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7327237765). Sections 1–10 and the original fixture remain unchanged. The new [custody/loss fixture](rs1-5-custody-loss-cases.json) is a symbolic specification; neither it nor its consistency checks execute the product or supply an admission capability.
 
 ### 11.1 Current boundary and concrete receiving facts
 
