@@ -381,7 +381,7 @@ class WorkflowTransitionCaseTests(unittest.TestCase):
     CHECKPOINTS = (
         ("workflow-planner-draft-and-ready", "agent/shared/workstreams/plan.md", ("plan new", "plan ready")),
         ("workflow-worker-submit", "agent/roles/worker.md", ("submit ready-proof",)),
-        ("workflow-chatgpt-worker-document", "agent/roles/manager/chatgpt-task.md", ("READY-PROOF",)),
+        ("workflow-chatgpt-worker-document", "agent/roles/worker/chatgpt-task.md", ("READY-PROOF",)),
         ("workflow-manager-dispatch-and-status", "agent/roles/manager/chatgpt-chats.md", ("task claim", "submit status")),
         ("workflow-manager-close-task", "agent/shared/workstreams/close-task.md", ("task close",)),
         ("workflow-manager-review", "agent/roles/manager/review.md", ("review start", "review verdict")),
