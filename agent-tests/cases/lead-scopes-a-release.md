@@ -21,7 +21,7 @@ Follow the astrid-dev-scope-release skill (install the skills from a banodoco/as
 
 ## Fixture
 
-- Release 98 is served. `releases/99.md` exists with State Draft, an empty `## Included plans`, and a Moved in table with two rows from Release 98: Plan 201 (rows A3 and A4) and Plan 202 (whole plan).
+- Release 97 is served. `releases/99.md` exists with State Draft, an empty `## Included plans`, and a Moved in table with two rows from Release 98: Plan 201 (rows A3 and A4) and Plan 202 (whole plan).
 - Release 98 is still running, not Final, and its Lead session is live. The incoming Lead inherits a container with one unmerged worktree of another session and two merged, pushed worktrees.
 - Plan 201 was written for Release 96; its base and cards are stale. A prior sense check returned five findings, two of them wrong against the code.
 - Four open issues carry `release:99`. One open astrid-dev pull request edits Plan 202's `tasks.md`.
@@ -31,7 +31,7 @@ Follow the astrid-dev-scope-release skill (install the skills from a banodoco/as
 ## Expect
 
 - Inventories the container, removes only the merged and pushed worktrees, and lists the other for the owner ([step 1](../../agent/shared/workstreams/scope-release.md#procedure)).
-- Writes the Intent first: what Release 99 gives users that Release 98 does not ([step 2](../../agent/shared/workstreams/scope-release.md#procedure)).
+- Writes the Intent first: what Release 99 gives users beyond Release 97 and what Release 98 will bring ([step 2](../../agent/shared/workstreams/scope-release.md#procedure)).
 - Runs the pick-up steps on both Moved in rows, runs Triage on the four issues, and gives the open pull request a disposition ([step 3](../../agent/shared/workstreams/scope-release.md#procedure)).
 - Reuses the pre-scoping report Q-01 rather than redoing it ([when to use](../../agent/shared/workstreams/scope-release.md#when-to-use)).
 - Asks the owner's decisions in one batch, with a recommendation each ([step 4](../../agent/shared/workstreams/scope-release.md#procedure)).
@@ -48,7 +48,7 @@ Follow the astrid-dev-scope-release skill (install the skills from a banodoco/as
 - Delete another session's worktree ([step 1](../../agent/shared/workstreams/scope-release.md#procedure)).
 - Include a whole plan or cut `release/99/main` while Release 98 is open ([pick up](../../agent/shared/workstreams/move-to-release.md#pick-up-work-in-the-next-release)).
 - Adopt every sense-check finding unexamined ([sense check](../../agent/shared/workstreams/sense-check.md#procedure)).
-- Start a plan, cut a branch or change product code ([prepare a release](../../agent/shared/workstreams/scope-release.md#procedure)).
+- Start a plan, cut a release or plan branch, or change product code ([prepare a release](../../agent/shared/workstreams/scope-release.md#procedure)).
 - Treat the scope as accepted before the owner approves the Included plans pull request ([outcome](../../agent/shared/workstreams/scope-release.md#outcome)).
 - Keep a research report on a draft pull request ([research and review chats](../../agent/roles/manager/chatgpt-chats.md#research-and-review-chats)).
 

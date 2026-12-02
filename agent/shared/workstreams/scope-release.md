@@ -35,7 +35,7 @@ For every release, before any of its plans start. It starts when the owner names
 9. **Lock the scope as records.** For each reviewed plan, put the review in `evidence/`, the owner's choices in `inputs.md`, and a first line in `tasks.md` telling its manager to rewrite the cards to the locked scope as unit R<N>-0. Open one pull request that sets the Intent and the `## Included plans` list, with `Owner decision needed: accept Release <N> scope` in its description. Write the draft bar in `releases/<N>/qualification.md`.
 10. **Prepare the lanes, then hold.** Propose groupings, record the split and write briefs by [lanes steps 1 to 3](../../roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings). Each brief stays `prepared` until the owner's go on it, and the owner may hold a go until the previous release is done. The owner sends each launch ([lanes step 4](../../roles/leader/lane-orchestrators.md#4-the-owner-sends-each-launch)); the release itself opens with [step 1 of How a release runs](release.md#how-a-release-runs) once the previous one is Final.
 
-Preparing reads and records: it starts no plan, cuts no branch, changes no product code and publishes nothing. Accepting scope is the owner's decision.
+Preparing reads and records: it starts no plan, cuts no release or plan branch, changes no product code and publishes nothing. Accepting scope is the owner's decision.
 
 ## Completion
 
