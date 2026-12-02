@@ -2,7 +2,7 @@
 
 **Lane:** hardening
 **Releases:** 17
-**State:** running; ready to deploy in waves
+**State:** prepared; the owner's go is recorded and the launch is held until the owner says to start (owner, 2 Dec 2026)
 **Go:** “I'm happy to go with what you recommend, please. Can you get all this updated for release 17? ... make sure that lane is all updated and ready to go ... for a ChatGPT orchestrator to deploy.” The orchestrator is “a codex manager on top of ChatGPT” (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 **Orchestrator:** Codex-app thread on the owner's computer, route S (Sol), signing `hardening-orchestrator`; session identity recorded at launch
 **Reviewer:** each manager starts an independent reviewer at declared review rows by the [review workstream](../../../agent/roles/manager/review.md), within their limits
