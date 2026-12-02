@@ -888,8 +888,61 @@ def _dev_dependencies(ctx, row):
         # The final review cannot depend on its own newly opened findings.
         return tuple(other for other in ctx.rows if other.task_id != row.task_id
                      and not other.task_id.startswith(row.task_id + "."))
-    ids = re.split(r"[\s,;]+", depends.replace("\x60", "").replace("**", ""))
-    return tuple(_dev_task_row(ctx, item) for item in ids if item)
+    local, external = [], []
+    for clause in re.split(r"[,;]", depends.replace("\x60", "").replace("**", "")):
+        clause = " ".join(clause.split())
+        if clause.casefold() in {"an otto release", "the otto release"}:
+            external.append(clause)
+        else:
+            local.extend(_dev_task_row(ctx, item) for item in clause.split())
+    # Resolve external evidence, not a fictional row. Review coverage also uses
+    # this reader and must receive only actual local cards.
+    for clause in external:
+        try:
+            _dev_otto_release(ctx)
+        except ValueError as exc:
+            raise ValueError(f"{row.task_id}: external dependency {clause!r}: {exc}; "
+                             "record the released Otto tag and source revision in inputs.md "
+                             "Owner decisions and verify the tag in banodoco/otto") from exc
+    return tuple(local)
+
+
+def _dev_otto_release(ctx):
+    # The WF-4 dependency precedes the Dev pin change. Its authoritative
+    # identity is the released version/revision recorded in Owner decisions,
+    # not the installed package, current otto.toml pin or historical Prior art.
+    records = re.findall(
+        r"\bOtto \x60(v\d+\.\d+\.\d+)\x60 \(\x60([0-9a-f]{7,40})\x60\) carries\b",
+        _dev_section(ctx.inputs, "Owner decisions"))
+    if len(records) != 1:
+        raise ValueError("expected one recorded Otto release and source revision")
+    tag, revision = records[0]
+    repository = "/repos/banodoco/otto"
+    commit = _dev_api("GET", f"{repository}/commits/{revision}")
+    source = commit.get("sha") if isinstance(commit, dict) else None
+    if (not isinstance(source, str) or not _DEV_SHA.fullmatch(source)
+            or not source.startswith(revision)):
+        raise ValueError(f"cannot resolve recorded Otto source revision {revision}")
+
+    ref = _dev_api("GET", f"{repository}/git/ref/tags/{tag}")
+    obj = ref.get("object") if isinstance(ref, dict) else None
+    if not isinstance(obj, dict) or ref.get("ref") != f"refs/tags/{tag}":
+        raise ValueError(f"missing or invalid Otto release tag {tag}")
+    # GitHub represents lightweight tags as commits and annotated tags as
+    # tag objects. Read the latter's immutable target rather than trusting a
+    # mutable branch with the same spelling or a release's target_commitish.
+    if obj.get("type") == "tag":
+        sha = obj.get("sha")
+        if not isinstance(sha, str) or not _DEV_SHA.fullmatch(sha):
+            raise ValueError(f"invalid annotated Otto release tag {tag}")
+        annotation = _dev_api("GET", f"{repository}/git/tags/{sha}")
+        if (not isinstance(annotation, dict) or annotation.get("sha") != sha
+                or annotation.get("tag") != tag):
+            raise ValueError(f"cannot resolve annotated Otto release tag {tag}")
+        obj = annotation.get("object")
+    if (not isinstance(obj, dict) or obj.get("type") != "commit"
+            or obj.get("sha") != source):
+        raise ValueError(f"Otto release tag {tag} does not identify recorded source revision {revision}")
 
 
 def _dev_dependency_message(text, kind):
