@@ -56,7 +56,7 @@ class DevPlanningTransitionsTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(temporary.name).resolve()
         settings = get_workspace()
         self.projects = self.root / settings.relative_path("projects")
         self.templates = self.root / settings.relative_path("templates")
@@ -303,7 +303,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        home = Path(temporary.name)
+        # Otto resolves the workspace root. On macOS, /var and /private/var
+        # name the same tree but are different lexical Path prefixes.
+        home = Path(temporary.name).resolve()
         self.root = home / "repo"
         golden._copy_tree(self.root)
         self.state_file = home / "github.json"
