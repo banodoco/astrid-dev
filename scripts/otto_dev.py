@@ -2073,13 +2073,28 @@ def _dev_review_verdict_state(workspace, args):
         ids = [f"{card}.{offset + n}" for n in range(1, len(findings) + 1)]
     if len(ids) != len(findings):
         raise ValueError("recorded verdict finding IDs differ from submitted document")
-    known = {other.task_id for other in ctx.rows}
+    from graphlib import CycleError, TopologicalSorter
+
+    finding_ids = set(ids)
+    known = {other.task_id for other in ctx.rows} | finding_ids
+    graph = TopologicalSorter()
     for identity, finding in zip(ids, findings):
         dependencies = re.split(r"[\s,;]+", finding["depends on"].replace("\x60", ""))
-        if finding["depends on"] not in {"—", "-", "none"}:
-            if any(dep not in known | set(ids) or dep in {card, identity}
+        if finding["depends on"] in {"—", "-", "none"}:
+            graph.add(identity)
+        else:
+            if any(dep not in known or dep in {card, identity}
                    for dep in dependencies if dep):
                 raise ValueError(f"{identity}: finding has unknown or circular review dependency")
+            graph.add(identity, *(dep for dep in dependencies if dep in finding_ids))
+    # Validate the whole batch before the verdict guard can allow any effect.
+    # Only the submitted finding IDs are vertices; existing dependencies
+    # retain their original validation, and forward references stay legal.
+    try:
+        graph.prepare()
+    except CycleError as exc:
+        raise ValueError("finding cards have a circular review dependency: "
+                         + " -> ".join(exc.args[1])) from exc
     return ctx, row, used, maximum, board, document, verdict, findings, ids, marker
 
 

@@ -1415,6 +1415,56 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.tasks.read_text(encoding="utf-8").count("| R1.1 "), 1)
         self.check()
 
+    def test_verdict_refuses_finding_cycles_before_any_effect(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+
+        def write_verdict(dependencies):
+            findings = [
+                f"### Finding {n}. Fix edge {n}\n"
+                f"Outcome: Fix edge {n}\nRoute: N\nScope: demo.py\nDepends on: {depends}\n"
+                "Focused proof: python3 -m unittest test_demo\nBlocking: yes"
+                for n, depends in enumerate(dependencies, 1)
+            ]
+            self.message("HOLD", self.REVIEWER, "reviewer",
+                         f"HOLD — exact reviewed head {merge}.\n\n" + "\n\n".join(findings),
+                         "review-finding-dependencies")
+
+        args = (self.plan, "R", self.document, "--session", self.REVIEWER, "--as", "reviewer")
+        submit = ("verdict", self.document, "--plan", self.plan, "--row", "R",
+                  "--session", self.REVIEWER, "--as", "reviewer")
+        for dependencies in (
+                ("R1.2", "R1.1"),
+                ("D-1", "R1.3, D-1", "R1.4", "R1.2"),
+                ("R1.1",),
+                ("R",),
+                ("unknown-card",)):
+            with self.subTest(dependencies=dependencies):
+                write_verdict(dependencies)
+                diagnostic = ("unknown or circular review dependency" if len(dependencies) == 1
+                              else "circular review dependency")
+                self.refused(diagnostic, "review-verdict", *args)
+                self.refused(diagnostic, "submit", *submit)
+
+        # A forward-reference diamond is not a cycle. Keep the existing
+        # closed-task dependency, no-dependency sentinel and backward reference.
+        write_verdict(("R1.2, R1.3", "R1.4", "R1.4, D-1", "none", "R1.1"))
+        result = self.accepted("review-verdict", *args)
+        self.assertEqual(len(result.posted), 1)
+        self.accepted("submit", *submit)
+        recorded = self.tasks.read_text(encoding="utf-8")
+        for n, depends in enumerate(("R1.2, R1.3", "R1.4", "R1.4, D-1", "none", "R1.1"), 1):
+            self.assertEqual(recorded.count(f"| R1.{n} Fix edge {n} (blocking) |"), 1)
+            self.assertIn(f"| R1.{n} Fix edge {n} (blocking) | N | {depends} |", recorded)
+        self.assertIn("; findings: R1.1,R1.2,R1.3,R1.4,R1.5", recorded)
+        self.check()
+
     def completion_pr(self, number, source, landed):
         state = self.state()
         state["pulls"][str(number)] = {
