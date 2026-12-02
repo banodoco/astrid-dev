@@ -1,0 +1,91 @@
+# Lane brief — saving
+
+**Lane:** saving
+**Releases:** 17
+**State:** prepared; the owner's go is recorded and the launch is held until the owner says to start (owner, 2 Dec 2026)
+**Go:** The owner accepted the Lead's recommended split and asked for it to be added (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+**Orchestrator:** Codex-app thread on the owner's computer, route S, signing `saving-orchestrator`; session identity recorded at launch
+**Reviewer:** each manager starts an independent reviewer at declared review rows by the [review workstream](../../../agent/roles/manager/review.md), within their limits
+**Board:** not opened yet (`board: lane saving`); the Lead opens it.
+
+This is the lane's master document. For this lane it wins over the orchestrator skill where they differ; the [run contract](../../../agent/shared/run-contract.md)'s safety, proof and permission rules win over this brief. Branches and merges follow the [pipeline](../../../agent/shared/pipeline.md).
+
+## Outcome
+
+Safe saving preserves lived-in state and refuses harm; media can be used in place.
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | R17-0 and DS-1–DS-3 now; DS-3 consumes Plan 121 DS-4's reply fixture; DS-4 after Plan 121 DS-4 after Release 16 #2576; DS-5 after Plan 79 LM-R; DS-6 after DS-5 | `release/17/plan-63` in affected repositories; early base per [release ruling](../../17.md#rulings) |
+| [121 timeline commit contract](../../../plans/121-timeline-commit-contract/plan.md) | 17 | R17-0 now; DS-4 after Release 16 #2576; CC-4, CC-3, CC-13/14, then parity corpus | `release/17/plan-121` in Agent and Runtime; early base per release ruling |
+| [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | Plan 63's manager includes its independent verdict as a Plan 63 row, alongside DS-R within its review budget | No product branch or separate manager |
+| [80 use media in place](../../../plans/80-use-media-in-place/plan.md) | 17 | R17-0, IP-1 and IP-4a now; IP-5 after IP-1; IP-4b after Plan 63 DS-6; phase 2 clone after must work | `release/17/plan-80` in affected repositories; early base per release ruling |
+
+## Queue
+
+The execution units in [63](../../../plans/63-dependable-saving/tasks.md), [121](../../../plans/121-timeline-commit-contract/tasks.md), [04](../../../plans/04-concurrent-edits/tasks.md) and [80](../../../plans/80-use-media-in-place/tasks.md) are the queue. Each manager first rewrites its plan's cards to its locked scope review as R17-0; Plan 63 includes Plan 04's verdict. Card missing units before dispatch; never weaken a check.
+
+## How it runs
+
+**Option:** chatgpt. Each plan's Codex-app manager runs its [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md), proves and merges tasks; the orchestrator proves each plan.
+
+- **Start.** Follow [start-session](../../../agent/shared/workstreams/start-session.md#procedure), read the lane board and post STATUS. Open `board: lane saving plan <PP>` for each manager and post its [launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message) as `LAUNCH r17-p<PP>-manager`, naming review rows and limits. The owner pastes it into a new Codex-app thread. Start all managers on lane launch; each works every unit whose own gates are met.
+- **Dispatch.** Each manager sends each task to a fresh ChatGPT chat in its route mode. Continue an active unit in its chat; keep function ownership disjoint.
+- **Chrome.** Use the [shared lease](../../../agent/shared/workstreams/codex-app.md#share-chrome), release promptly and, if busy, wait five minutes and retry (owner, 1 Dec 2026).
+- **Fallback.** Codex is permitted only when ChatGPT refuses or withholds a response, or for a critical-path fix loop that must run tests; name the exception in the post.
+- **Proof.** Managers prove tasks on the merged tree; the orchestrator runs full plan proof by the [pipeline](../../../agent/shared/pipeline.md#who-proves-what). Before Release 16 is announced use focused local proof only; no hosted product CI or full test runs.
+- **Reviews.** Managers run only declared review rows, preserving their limits, rounds used and reviewed candidate. Follow the [Release 16 review ruling](../../16/briefs/dependable.md#standing-rulings) for route order.
+- **Merges.** Managers merge proved tasks to plan branches. The orchestrator accepts plans and opens plan PRs; the Lead merges into `release/17/main`.
+- **Check-ins.** Managers and orchestrator post hourly STATUS under the [run contract](../../../agent/shared/run-contract.md#coordination-boards-and-check-ins).
+
+## Check-ins
+
+| Depth | Every | Additions | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | Release 16 capacity and shared machine bookings | lane closes |
+| Zoom-out | off | none | — |
+
+Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
+
+## Roles
+
+- **Orchestrator:** accountable for the lane, signs `saving-orchestrator`, opens manager boards and launch messages, and hands ready plan PRs to the Lead.
+- **Managers:** one Codex-app `r17-p<PP>-manager` per plan, each on `board: lane saving plan <PP>`; dispatches chats, merges tasks and runs reviews. Plan 63's manager owns Plan 04's verdict; no separate manager.
+- **Reviewer:** independent of the work, started by its manager at each declared review row.
+- **Advisor:** the Lead for cross-lane and release calls.
+- **Owner:** see Owner only.
+
+## Standing rulings
+
+- **Release capacity:** Release 16 takes capacity first; hosted product CI waits until it is announced. From freeze its Linux LM-6/LM-R, attended GPU qualification row 2e and frozen tuple have first claim on real machines (Lead, 30 Nov 2026).
+- **Bookings:** Coordinate Plan 80's optional Mac and Windows checks with hardening's single machine booking table, batching them with Plans 09, 10 and 30 (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
+## Context
+
+- **Decisions:** [Release 17](../../17.md) and each plan's `inputs.md` and scope review record the decisions and reasons.
+- **Skills:** [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md), [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md) and the plans' guides.
+
+## Cut line and coordination
+
+- **Never slips:** No harm on supported save journeys.
+- **Slips first:** Plan 80's phase 2 clone (D10).
+- **Shared functions and fixtures:** Coordinate Release 16 #2576/#2595 with Plan 121 DS-4 and its Agent files; Plan 63 DS-4 follows Plan 121 DS-4. Coordinate Plan 79 LM-R with Plan 63 DS-1/DS-5; DS-5 waits for LM-R. Plan 63 DS-3 consumes Plan 121's reply fixture. Plan 80 IP-4b follows Plan 63 DS-6. Reserve `_selection` in `media_add.py` for Plan 80 IP-1; Plan 121 works in `commit.py` and `native_media_admission.py`. Merge astrid-agent #718 forward before the overlapping IP-1 work.
+- **CI:** Release 16 takes capacity first; no hosted product CI until announced, focused local proof only beforehand.
+
+## Owner only
+
+- Scope or completion changes, spending, access, real machines, credentials and publication. Bring release-level landing order and pins to the Lead.
+
+## Launch
+
+The owner pastes this line into a new Codex-app thread on their computer ([start a session](../../../agent/shared/workstreams/start-session.md#procedure)):
+
+```text
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/17/briefs/saving.md on banodoco/astrid-dev main. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead.
+```
+
+## Status
+
+Read `python3 scripts/astrid_dev.py release status 17` and this lane's board. Do not keep a second copy here.

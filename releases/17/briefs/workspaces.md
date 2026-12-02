@@ -2,7 +2,7 @@
 
 **Lane:** workspaces
 **Releases:** 17
-**State:** running; started 30 November 2026. Ships as soon as ready, ahead of the rest of Release 17 (owner, 30 November).
+**State:** prepared; the owner's go is recorded and the launch is held until the owner says to start (owner, 2 Dec 2026)
 **Go:** given on 30 November 2026 by the owner in the [planning session](https://claude.ai/code/session_011EzfW1Lc24EARJQsmbgNfo): "You're basically acting as the orchestrator… and then you're going to share me the two messages we should send… to spin them up". Later the same day the owner asked for a separate orchestrator session: "can you share the instructions for the orchestrator as well, who's going to be orchestrating both of these?" Covers Plans 113 and 114 to their completion, within Owner only below.
 **Orchestrator:** route S, Claude, sign-off `workspaces-orchestrator`; a fresh session launched from [Launch](#launch), which records its session ID here in its first progress PR. The planning session `session_011EzfW1Lc24EARJQsmbgNfo` wrote this brief and opened the boards.
 **Reviewer:** each plan's manager starts one per review by the [review workstream](../../../agent/roles/manager/review.md): a fresh ChatGPT chat in Pro mode

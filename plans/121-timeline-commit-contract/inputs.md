@@ -16,7 +16,7 @@
 
 **Review rounds:** RS1 at most 1 round after DS-4 and CC-4 protects downstream work from outcome contract rework; R at most 1 round on the integrated result. Total at most 2 rounds, Lead-directed for this split.
 
-**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until plan closes.
+**Run start:** Lane [saving](../../releases/17/briefs/saving.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until plan closes.
 
 ## Owner decisions
 

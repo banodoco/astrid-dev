@@ -12,7 +12,7 @@
 
 **Estimate:** About 18–20 engineering days, an estimate.
 
-**Waiting on:** DS-3 consumes Plan 121's DS-4 reply fixture; DS-5 waits for LM-R. R17-0 rewrites the cards to the accepted scope; follow the [hardening lane](../../releases/17/briefs/hardening.md) for release limits.
+**Waiting on:** DS-3 consumes Plan 121's DS-4 reply fixture; DS-5 waits for LM-R. R17-0 rewrites the cards to the accepted scope; follow the [saving lane](../../releases/17/briefs/saving.md) for release limits.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
