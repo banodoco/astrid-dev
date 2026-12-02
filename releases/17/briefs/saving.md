@@ -12,7 +12,7 @@ This is the lane's master document. For this lane it wins over the orchestrator 
 
 ## Outcome
 
-Safe saving preserves lived-in state and refuses harm; eligible Undo/Redo responds quickly, packs can run phase A commands, and media can be used in place.
+Safe saving preserves lived-in state and refuses harm; eligible Undo/Redo responds correctly and quickly. Existing media and concurrent-writer behavior remains correct; no new timeline extension or media convenience programme.
 
 ## Plans and order
 
@@ -20,13 +20,10 @@ Safe saving preserves lived-in state and refuses harm; eligible Undo/Redo respon
 | --- | --- | --- | --- |
 | [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | R17-0 and DS-1–DS-3 implementation now; DS-3 parity consumes Plan 121 DS-4's reply fixture; DS-4 moved to Plan 121; DS-5 after Plan 79 LM-R; DS-6 after DS-5 | `release/17/plan-63` in affected repositories; early base per [release ruling](../../17.md#rulings) |
 | [121 timeline commit contract](../../../plans/121-timeline-commit-contract/plan.md) | 17 | R17-0 pins an R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 start in parallel now; RS1 before CC-3 and CC-13/14, then parity corpus | `release/17/plan-121` in Agent and Runtime; early base per release ruling |
-| [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | Plan 63's manager includes its independent verdict as a Plan 63 row, alongside DS-R within its review budget | No product branch or separate manager |
-| [80 use media in place](../../../plans/80-use-media-in-place/plan.md) | 17 | R17-0, IP-1 and IP-4a now; IP-5 after IP-1; IP-4b after Plan 63 DS-6; phase 2 clone after must work | `release/17/plan-80` in affected repositories; early base per release ruling |
-| [18 extensible timeline editing](../../../plans/18-timeline-editing/plan.md) | 17 | Starts at lane launch in parallel with Plan 121; proof rows after Plan 121 RS1 and CC-13/14; slips first after Plan 80 clone phase | `release/17/plan-18` in Agent and astrid-dev; not yet cut |
 
 ## Queue
 
-The execution units in [63](../../../plans/63-dependable-saving/tasks.md), [121](../../../plans/121-timeline-commit-contract/tasks.md), [04](../../../plans/04-concurrent-edits/tasks.md), [80](../../../plans/80-use-media-in-place/tasks.md) and [18](../../../plans/18-timeline-editing/tasks.md) are the queue. Each manager first rewrites its plan's cards to its locked scope review as R17-0; Plan 63 includes Plan 04's verdict. Card missing units before dispatch; never weaken a check.
+The execution units in [63](../../../plans/63-dependable-saving/tasks.md) and [121](../../../plans/121-timeline-commit-contract/tasks.md) are the queue. Each manager prepares exact scope/base (R17-0) and starts independent cards after the owner's launch. Plan 63 includes Plan 04's independent verdict, with no separate manager. Plan 121 DS-4 and Runtime CC-4 are parallel; 63 DS-1/DS-2/DS-3 implementation can proceed independently where reservations permit; DS-3 parity uses DS-4's fixture, DS-5 follows LM-R, and DS-6 follows DS-5. Card missing units before dispatch; never weaken a check.
 
 ## How it runs
 
@@ -53,15 +50,17 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 ## Roles
 
 - **Orchestrator:** accountable for the lane, signs `saving-orchestrator`, opens manager boards and launch messages, and hands ready plan PRs to the Lead.
-- **Managers:** four Codex-app managers: `r17-p63-manager`, `r17-p121-manager`, `r17-p18-manager` and `r17-p80-manager`, each on `board: lane saving plan <PP>`; dispatches chats, merges tasks and runs reviews. Plan 18’s manager signs `r17-p18-manager`. Plan 63's manager owns Plan 04's verdict; no separate manager.
+- **Managers:** two Codex-app managers: `r17-p63-manager` and `r17-p121-manager`, each on `board: lane saving plan <PP>`; dispatches chats, merges tasks and runs reviews. Plan 63's manager owns Plan 04's verdict; no separate manager. Plans 80 and 18 are held in Release 18.
 - **Reviewer:** independent of the work, started by its manager at each declared review row.
 - **Advisor:** the Lead for cross-lane and release calls.
 - **Owner:** see Owner only.
 
 ## Standing rulings
 
+- **Six-project cut (owner, 2 Dec 2026):** only Plans 121 and 63 are implementation projects in this lane. Retain the two-writer verdict and existing media correctness even as Plans 04, 80 and 18 move to 18; route #1412 and other reproduced correctness defects to 63/122 by actual fix area. Do not launch deferred projects. Both managers can prepare together; prioritize the shared outcome contract and save recovery.
+
 - **Release capacity:** Release 16 takes capacity first; hosted product CI waits until it is announced. From freeze its Linux LM-6/LM-R, attended GPU qualification row 2e and frozen tuple have first claim on real machines (Lead, 30 Nov 2026).
-- **Bookings:** Coordinate Plan 80's optional Mac and Windows checks with hardening's single machine booking table, batching them with Plans 09, 10 and 30 (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **Bookings:** coordinate actual save/reopen qualification venues with hardening and Plan 124.
 
 ## Context
 
@@ -73,10 +72,10 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **0.1 recovery checks (owner, 2 Dec 2026):** [Shipping issue audit](../evidence/scoping/2026-12-02-shipping-issue-audit.md) routes #1246/#1402 stuck/overlapping SDK writes, #732/#1347 rejection and ACK-reload recovery, #2284 native track-edit persistence and #1793/#1521 large signed-realm reopen to Plans 63/121 (Plan 38 for actual startup/custody seam). Reproduce on exact installed candidate, credit already-landed work, retain every existing assertion and integrity check; do not clear unknown custody or widen timeouts as a substitute for correctness. [Plan 124](../../../plans/124-release-17-qualification/checks.md) independently proves the joined result. Existing 63/121 ownership remains unchanged; larger causes need bounded scope review.
 
 - **Never slips:** No harm on supported save journeys.
-- **Slips first:** Plan 80's phase 2 clone (D10), then Plan 18 Phase A.
-- **Shared functions and fixtures:** Agent #720 merged #718, #2576 and #2595 in `ee2d63f6`. Plan 121 owns commit-contract repairs in `sync.py` failure handling and `_commit_patch.py` inverse images; The saving lane obtains Plan 91 AG-A8, AG-B7 and AG-B10 failing selectors and proves the joined result itself, coordinating with test owners. The broader Plan 91 programme is deferred; these witnesses remain required. Reserve only overlapping functions; AG-B9 checks Plan 11’s rendering manifest and H3 imports before editing. Coordinate Plan 79 LM-R with Plan 63 DS-1/DS-5; DS-3 parity consumes Plan 121’s reply fixture. Plan 80 IP-1 proceeds independently in `media_add.py:_selection`; IP-4b follows Plan 63 DS-6 in `dataProvider.ts`.
+- **Cut:** new Plan 80 media convenience and Plan 18 phase A work move to 18. Keep correctness of existing import, commit, undo and save behavior; no new command surface is required.
+- **Shared functions and fixtures:** Agent #720 merged #718, #2576 and #2595 in `ee2d63f6`. Plan 121 owns commit-contract repairs in `sync.py` failure handling and `_commit_patch.py` inverse images; The saving lane obtains Plan 91 AG-A8, AG-B7 and AG-B10 failing selectors and proves the joined result itself, coordinating with test owners. The broader Plan 91 programme is deferred; these witnesses remain required. Reserve only overlapping functions; AG-B9 checks Plan 11’s rendering manifest and H3 imports before editing. Coordinate Plan 79 LM-R with Plan 63 DS-1/DS-5; DS-3 parity consumes Plan 121’s reply fixture. Existing media correctness is retained in 63/121 and 122; new Plan 80 tasks are deferred.
 - **App handoff and Runtime coordination:** Assign one writer per overlapping function between US-1/US-2 and DS-1/DS-5 in the App handoff. Extend the existing lost-ack/restart test in App `localSaveSession.test.ts` to prove named-command identity. Saving runs the existing green RN-4/5 refusal selectors on the joined Runtime after Plan 121 US-3; the full green programme is not a prerequisite.
-- **Plan 18 coordination:** One writer at a time on `cli-surface.json` with Plan 80 and DS-6. Plan 18 never edits Plan 121’s `sync.py`, `commit.py`, `_commit_*.py` or `native_media_admission.py`; it only calls DS-4’s decoder. Take turns with Plan 63 CC-12 on `packs/timeline/docs/SKILL.md`. At most two Agent writers for Plan 18 within the lane cap of four.
+- **Deferred work:** preserve Plan 18 and 80 evidence and dependencies; no new writers on their behalf. Plan 04's verdict remains in 63, with later closure credited, not rerun without cause.
 - **CI:** Release 16 takes capacity first; no hosted product CI until announced, focused local proof only beforehand.
 
 ## Owner only

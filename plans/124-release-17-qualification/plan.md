@@ -18,11 +18,11 @@
 
 ## Outcome and scope
 
-The Qualifier is independent of the three product lanes and reports directly to the Release Lead. [Checks](checks.md) is the single bar, coverage map, support matrix and verdict. Reuse [Plan 115](../115-release-16-qualification/checks.md) and every existing installed qualification harness; only build missing witnesses. Each claim left joins a checklist row or a named limit. Current supported-path harm, wrong output, loss of work or untrustworthy proof blocks the milestone. No new creative capabilities, comprehensive green programme, performance targets, or host refactor.
+The Qualifier is independent of the two product lanes and reports directly to the Release Lead. [Checks](checks.md) is the single bar, coverage map, support matrix and verdict. Reuse [Plan 115](../115-release-16-qualification/checks.md) and every existing installed qualification harness; only build missing witnesses. Each claim left joins a checklist row or a named limit. Current supported-path harm, wrong output, loss of work or untrustworthy proof blocks the milestone. No new creative capabilities, OpenShell, comprehensive green programme, performance targets, or host refactor; full Pinokio/legacy update qualification is deferred, not a waiver of existing supported-path harm.
 
 ## Existing work and decision
 
-Owner approved the three-lane 0.1 shipping cut, generation dependability carry and a reliability sweep on 2 Dec 2026. See [Release 17](../../releases/17.md), [issue audit](../../releases/17/evidence/scoping/2026-12-02-shipping-issue-audit.md) and [qualification workstream](../../agent/shared/workstreams/release-qualification.md). Release 16 minor numbering does not establish milestone achievement.
+Owner approved the six-project 0.1 shipping cut, generation dependability carry and a reliability sweep on 2 Dec 2026. See [Release 17](../../releases/17.md), [issue audit](../../releases/17/evidence/scoping/2026-12-02-shipping-issue-audit.md) and [qualification workstream](../../agent/shared/workstreams/release-qualification.md). Release 16 minor numbering does not establish milestone achievement.
 
 ## Sequence and readiness
 

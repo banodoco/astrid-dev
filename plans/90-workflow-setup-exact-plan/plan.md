@@ -12,7 +12,7 @@
 
 **Estimate:** TBD — R16 exact-plan plus inherited P56 residual only; historical estimate about 10 engineering days after P56
 
-**Waiting on:** nothing to start. Release 16 (owner, 1 Dec 2026): continuing work; core chain targets Wed 2 Dec 22:00Z, the rest continues in Release 17 on the same branch.
+**Waiting on:** nothing to start. Release 16 (owner, 1 Dec 2026): continuing work; core chain targets Wed 2 Dec 22:00Z, the remaining follow-on continues in Release 18 on the same branch (owner, 2 Dec 2026 six-project cut). Plan 94 consumes the Release 16 core producer; report a missing essential dependency to the Lead and owner, not a new Release 17 Plan 90 launch.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
