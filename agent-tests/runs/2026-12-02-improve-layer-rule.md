@@ -41,8 +41,8 @@ Not run: no document changed for the findings.
 
 | Question | Answer |
 | --- | --- |
-| Should a copy that links its home keep a one-clause summary of the rule, or become a bare link? | |
-| Should start-session step 8's worker-card text keep "sets no check-in, posts only milestones" word for word, since a worker reads its card? | |
+| Should a copy that links its home keep a one-clause summary of the rule, or become a bare link? | Owner, 2 Dec 2026: avoid shims; a bare link, no restated summary. |
+| Should start-session step 8's worker-card text keep "sets no check-in, posts only milestones" word for word, since a worker reads its card? | Owner, 2 Dec 2026: no copy in the card. The card names the worker role and its task workstream, which own the rule. Restructuring follows (run contract into roles and workstreams, to be planned). |
 
 ## Next
 
