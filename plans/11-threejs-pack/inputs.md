@@ -22,4 +22,8 @@ Also identify the feature entry points, supported behavior, current focused chec
 
 ## Constraints
 
-This is a planning draft and does not authorize execution. Do not infer branches, refs, or source identities. Follow the [shared run contract](../../agent/shared/run-contract.md) for routes, source identity, proof, and publication limits; preserve existing authority and do not treat this plan or Plan 06 as blanket scheduling approval.
+This is a planning draft; the hardening brief authorizes scoping, not building before the owner accepts the scope. Do not infer branches, refs, or source identities. Follow the [shared run contract](../../agent/shared/run-contract.md) for routes, source identity, proof, and publication limits; preserve existing authority and do not treat this plan or Plan 06 as blanket scheduling approval.
+
+**Review rounds:** R at most 1 round; total review budget 1 round. Lead default pending the owner.
+
+**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.

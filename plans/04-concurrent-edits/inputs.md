@@ -37,3 +37,5 @@ Execution requires the initiative's explicit start and the accepted run controls
 Draft pending independent review and owner scope agreement; preserve existing task progress and accepted decisions. Source: [SYN-01 original](https://github.com/banodoco/astrid-dev/blob/4259785be40565ba940ecb076ca8c9889742d7cf/releases/16/evidence/scoping/SYN-01.md).
 
 record original SDK/hosted claims and missing selector/fixture evidence explicitly, current source corrections and ET-5/D17 disposition. Evidence mapping, not source presence, establishes equivalence.
+
+**Review rounds:** R at most 1 round; total review budget 1 round. Lead default pending the owner; the existing CE-END and CE-REVIEW scopes remain the named concurrency verdict within Plan 63 R0.

@@ -5,7 +5,7 @@
 **State:** prepared; the owner gave the go and holds the launch until they say it is time (owner, 30 Nov 2026); launch order green, host, hardening, a few hours apart
 **Go:** given 30 Nov 2026 by the owner in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "I'm happy to go with what you recommend"
 **Orchestrator:** route S; `host-orchestrator`; session not started
-**Reviewer:** the orchestrator starts one per review by the [review workstream](../../../agent/roles/manager/review.md); high-judgment route S
+**Reviewer:** each manager starts an independent reviewer at the plan’s declared review rows by the [review workstream](../../../agent/roles/manager/review.md).
 **Board:** [`board: lane host`](https://github.com/banodoco/astrid-dev/issues/2427)
 
 This is the orchestrator's master document and the home for this lane's current rulings.
@@ -33,20 +33,22 @@ Plan 13’s Release 15 slice landed: the map and characterization, growth guard,
 
 ## How it runs
 
-**Option:** hosted. Under the hosted option, the orchestrator manages each plan itself and runs one Codex worker per card, as described in [lane-orchestrators.md "How it runs"](../../../agent/roles/leader/lane-orchestrators.md). The lane holds execution-host landing order and pins with Plan 38. Hosted fits the bounded extraction cards once the reopened work is carded.
+**Option:** chatgpt. The route-as-named Claude cloud orchestrator writes no code; it supervises, proves, merges records, accepts plans and reports. Follow [How it runs](../../../agent/roles/leader/lane-orchestrators.md#how-it-runs) and [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md).
 
-- **Start.** Open the lane board and post STATUS after the owner's go; verify bases, joins and available shared capacity.
-- **Dispatch.** Follow the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings); first unit alone, then two extraction writers and one characterization writer, with one writer per shared function. Card missing work before dispatch.
-- **Proof.** The orchestrator proves tasks on the merged tree and runs full plan proof on the appropriate hosted or owner-provided machine. Preserve all existing assertions.
-- **Reviews.** The orchestrator runs the review stops and final reviews named in each plan's queue, preserving any consumed rounds and reviewed candidate.
-- **Merges.** The orchestrator merges tasks to plan branches; the orchestrator accepts finished plans and opens their PRs for the Lead. No Release 17 landing until its branch exists.
-- **Check-ins.** Hourly STATUS on the lane board under the [run contract](../../../agent/shared/run-contract.md#coordination-boards-and-check-ins).
+- **Start.** Open the lane board and post STATUS. When each plan's Starts-when is met, open `board: lane host plan <PP>` and post the [manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message) there as `LAUNCH r17-p<PP>-manager`, with review rows and limits filled in. The owner pastes it into a new Codex-app thread on their computer. Start only eligible managers to keep open threads few.
+- **Dispatch.** Each manager opens one fresh ChatGPT chat per task in its route mode. First R17-0, then two extraction writers and one characterization writer, with one writer per shared function. Card missing work before dispatch.
+- **Chrome.** Follow the [shared lease](../../../agent/shared/workstreams/codex-app.md#share-chrome): lease briefly, release after use; if busy, wait five minutes and retry. Hold only for a real dependency, a same-branch collision or an owner decision.
+- **Fallback.** Codex only when ChatGPT refuses or withholds a response, or for a critical-path fix loop that must run tests; the post names the exception. The orchestrator hosts it by [Codex in Claude cloud](../../../agent/shared/workstreams/codex-in-claude-cloud.md).
+- **Proof.** Chats prove their cards; managers prove the merged tree by the [pipeline](../../../agent/shared/pipeline.md#who-proves-what). The orchestrator runs full plan proof on the appropriate machine. Preserve all assertions and release capacity limits.
+- **Reviews.** Managers run only the plan's declared review rows, preserving their limits, consumed rounds and reviewed candidate: ChatGPT Pro first, then Codex Astra at highest effort; follow the [Release 16 review ruling](../../16/briefs/dependable.md#standing-rulings) for the route order.
+- **Merges.** Managers merge proved tasks to plan branches by the pipeline. The orchestrator accepts plans and opens plan PRs; the Lead merges them into `release/17/main` when it exists.
+- **Check-ins.** Managers and orchestrator post hourly STATUS on their boards under the [run contract](../../../agent/shared/run-contract.md#coordination-boards-and-check-ins).
 
 ## Roles
 
 - **Orchestrator:** accountable for the lane; signs `host-orchestrator`.
-- **Managers:** the orchestrator holds the plan manager's duties for each plan, including its task queue, task merges and reviews.
-- **Reviewer:** the orchestrator starts an independent reviewer per review.
+- **Managers:** one Codex-app `r17-p<PP>-manager` per plan runs its queue, task merges and reviews; each signs its name and uses its own plan board.
+- **Reviewer:** independent of the work reviewed; started by the manager at each declared review row.
 - **Advisor:** the orchestrator takes cross-lane and release calls to the Lead.
 - **Owner:** see Owner only.
 
