@@ -93,6 +93,18 @@ class DevPlanningTransitionsTests(unittest.TestCase):
         text = text.replace("Pending — agree scope and readiness", "—")
         text = text.replace("**Vision gaps:** Pending — select the actual gap or record an enabler reason",
                             "**Vision role:** Foundational enabler — supplies a shared demo fixture.")
+        text = text.replace(
+            "What independently useful change should creators experience? State the included work, "
+            "the boundaries and what is deferred.",
+            "Creators can render the demo using the supplied scratch fixture; real media and "
+            "other machines are outside this plan.", 1)
+        text = text.replace(
+            "What observable result, evidence and negative case would show the chosen outcome works? "
+            "State the limits of that proof and the relevant integration/release boundary without "
+            "presuming authority.",
+            "On the supplied scratch fixture, python3 -m unittest test_demo must pass and the "
+            "demo must render. A missing fixture must refuse rather than report success. "
+            "Other machines and production release are not proved.", 1)
         plan.write_text(text, encoding="utf-8")
         (folder / "inputs.md").write_text(INPUTS, encoding="utf-8")
         (folder / "tasks.md").write_text(TASKS, encoding="utf-8")
@@ -187,6 +199,78 @@ class DevPlanningTransitionsTests(unittest.TestCase):
             finally:
                 path.write_text(original, encoding="utf-8")
 
+
+    def test_readiness_refuses_pending_dependencies_and_markers(self):
+        folder = self.define()
+        plan = (folder / "plan.md").read_text(encoding="utf-8")
+        cases = (
+            ("tasks.md", TASKS.replace("| N | — |", "| N | Pending — choose predecessor |", 1),
+             "D-1: Depends on: resolve the Pending marker"),
+            ("tasks.md", TASKS.replace("| N | — |", "| N | **Pending** — choose predecessor |", 1),
+             "D-1: Depends on: resolve the Pending marker"),
+            ("plan.md", plan + "\n    Pending — choose boundary\n",
+             "plan.md: resolve every Pending marker"),
+            ("inputs.md", INPUTS + "\n## Pending — resolve prior art\n",
+             "inputs.md: resolve every Pending marker"),
+            ("tasks.md", TASKS + "\n  - **Pending** — choose proof\n",
+             "tasks.md: resolve every Pending marker"),
+            ("plan.md", plan + "\n  ### **Pending** — resolve scope\n",
+             "plan.md: resolve every Pending marker"),
+        )
+        for filename, text, diagnostic in cases:
+            path = folder / filename
+            original = path.read_text(encoding="utf-8")
+            self.assertNotEqual(text, original)
+            try:
+                path.write_text(text, encoding="utf-8")
+                before = self.snapshot()
+                for dry_run in (True, False):
+                    with self.subTest(filename=filename, text=text, dry_run=dry_run):
+                        result = self.invoke("plan-ready", plan="01", dry_run=dry_run)
+                        self.assertFalse(result.ok, result.render())
+                        self.assertIn(diagnostic, result.render())
+                        self.assertEqual(result.changed, ())
+                        self.assertEqual(result.posted, ())
+                        self.assertEqual(self.snapshot(), before)
+            finally:
+                path.write_text(original, encoding="utf-8")
+
+    def test_readiness_refuses_missing_completion_content(self):
+        folder = self.define()
+        path = folder / "plan.md"
+        original = path.read_text(encoding="utf-8")
+        prefix, heading, content = original.partition("\n## Completion\n")
+        self.assertTrue(heading)
+        self.assertTrue(content.strip())
+        template = (self.templates / "plan.md").read_text(encoding="utf-8")
+        _, template_heading, prompt = template.partition("\n## Completion\n")
+        self.assertTrue(template_heading)
+        self.assertTrue(prompt.strip())
+        self.assertNotEqual(content.strip(), prompt.strip())
+        cases = (
+            ("absent", prefix + "\n", "Completion: missing"),
+            ("empty", prefix + heading + "\n  \n", "Completion: record observable"),
+            ("empty before next heading", prefix + heading + "\n## Other notes\n\nA real note.\n",
+             "Completion: record observable"),
+            ("comment only", prefix + heading + "\n<!-- fill this later -->\n",
+             "Completion: record observable"),
+            ("template", prefix + heading + prompt, "Completion: replace the untouched template"),
+        )
+        for label, text, diagnostic in cases:
+            self.assertNotEqual(text, original)
+            try:
+                path.write_text(text, encoding="utf-8")
+                before = self.snapshot()
+                for dry_run in (True, False):
+                    with self.subTest(case=label, dry_run=dry_run):
+                        result = self.invoke("plan-ready", plan="01", dry_run=dry_run)
+                        self.assertFalse(result.ok, result.render())
+                        self.assertIn(diagnostic, result.render())
+                        self.assertEqual(result.changed, ())
+                        self.assertEqual(result.posted, ())
+                        self.assertEqual(self.snapshot(), before)
+            finally:
+                path.write_text(original, encoding="utf-8")
 
 
 # WF-3 execution evidence uses the actual Otto runner, the real Dev checks,

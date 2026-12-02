@@ -360,7 +360,8 @@ _DEV_READY_ITEMS = (
 )
 _DEV_READY_LINE = re.compile(r"(?m)^\*\*Readiness:\*\* [^\r\n]*\n?")
 _DEV_PENDING = re.compile(
-    r"(?mi)^(?:[-*]\s+)?(?:\*\*[^*\n]+:\*\*\s*)?\*{0,2}Pending\b")
+    r"(?mi)^[ \t]*(?:(?:#{1,6}|[-*+]|\d+[.)])[ \t]+)?"
+    r"(?:\[[ xX]\][ \t]+)?(?:\*\*[^*\r\n]+:\*\*[ \t]*)?\*{0,2}Pending\b")
 _DEV_REVIEW = re.compile(r"(?:RS\d+[a-z]?|R)")
 _DEV_MAXIMUM = re.compile(r"\bat most (\d+|one|two|three|four|five)\b", re.I)
 _DEV_USED = re.compile(r"\brounds used:\s*(\d+)\s*of\s*(\d+)\b", re.I)
@@ -477,6 +478,7 @@ def _dev_review_budget(inputs, rows):
 def _dev_readiness(workspace, args):
     from check_project_planning import validate_pack
     from checks import run_start_record_errors
+    from otto.markdown import section_by_heading
     from records import project_fields
 
     path = _dev_project(workspace, args.plan)
@@ -489,6 +491,18 @@ def _dev_readiness(workspace, args):
             errors.append(f"{name}: resolve every Pending marker before readiness")
     if project_fields(plan)["Status"] != "queued":
         errors.append("Status must be queued; readiness is not a lifecycle state")
+    completion = section_by_heading(plan, "Completion", missing="none")
+    if completion is None:
+        errors.append("plan.md: Completion: missing '## Completion' section")
+    else:
+        content = re.sub(r"<!--.*?-->", "", completion, flags=re.S).strip()
+        if not content:
+            errors.append("plan.md: Completion: record observable completion evidence")
+        else:
+            template = _dev_read(workspace, _dev_relative(workspace, "templates") / "plan.md")
+            prompt = section_by_heading(template, "Completion")
+            if " ".join(content.split()) == " ".join(prompt.split()):
+                errors.append("plan.md: Completion: replace the untouched template prompt")
     errors.extend(validate_pack(path.as_posix(), inputs))
     if not (_dev_field(inputs, "Scope decision") or "").startswith("Accepted"):
         errors.append("Scope decision: record the traceable accepted owner choice")
@@ -505,6 +519,9 @@ def _dev_readiness(workspace, args):
         if any(re.search(r"(?i)\bPending\s*(?:[—–:-]|$)", value)
                for value in (row.outcome, row.route, row.scope, row.proof, row.progress)):
             errors.append(f"{row.task_id}: resolve the Pending marker")
+        if (_DEV_PENDING.search(row.depends_on)
+                or re.search(r"(?i)\bPending\s*(?:[—–:-]|$)", row.depends_on)):
+            errors.append(f"{row.task_id}: Depends on: resolve the Pending marker")
     run_start = _dev_field(inputs, "Run start")
     accountable = _dev_field(inputs, "Accountable") or _dev_field(plan, "Accountable")
     if run_start:
