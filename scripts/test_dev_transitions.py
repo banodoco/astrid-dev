@@ -1170,6 +1170,79 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
         self.reserve("D-2", "worker-2")
 
+    def test_review_start_requires_fresh_sessions_across_rows_and_rounds(self):
+        from unittest.mock import patch
+
+        # Give the scratch plan a real review stop and a final review with
+        # enough rounds to exercise both immediate and historical reuse.
+        tasks = TASKS.replace("at most 1 round", "at most 3 rounds").replace(
+            "rounds used: 0 of 1", "rounds used: 0 of 3").replace(
+            "| R Review rounds",
+            "| RS1 Review stop (at most 1 round) | S | D-1 | read-only | "
+            "Inspect candidate and focused proof | rounds used: 0 of 1 |\n"
+            "| R Review rounds")
+        inputs = INPUTS.replace(
+            "R at most 1 round, agreed by the owner; total 1.",
+            "RS1 at most 1 round; R at most 3 rounds, agreed by the owner; total 4.")
+        with patch.dict(globals(), {"TASKS": tasks, "INPUTS": inputs}):
+            self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+
+        reviewer_a = self.REVIEWER
+        reviewer_b = "fresh-reviewer-b"
+        reviewer_c = "fresh-reviewer-c"
+        reviewer_d = "fresh-reviewer-d"
+        stop_args = list(self.review_args(reviewer_a, merge))
+        stop_args[1] = "RS1"
+        self.accepted("review-start", *stop_args)
+        self.message("ACCEPT", reviewer_a, "reviewer",
+                     f"ACCEPT — exact reviewed head {merge}.", "fresh-stop-accept")
+        self.accepted("review-verdict", self.plan, "RS1", self.document,
+                      "--session", reviewer_a, "--as", "reviewer")
+        self.assertIn("[x] rounds used: 1 of 1;", self.tasks.read_text(encoding="utf-8"))
+        self.refused("already reviewed a round of RS1", "review-start",
+                     *self.review_args(reviewer_a, merge))
+        # accepted() also checks the same open round's exact no-op retry.
+        self.accepted("review-start", *self.review_args(reviewer_b, merge))
+        self.refused("already started", "review-start", *self.review_args(reviewer_c, merge))
+
+        # File two actual HOLD verdicts and merge their fixes. Round three
+        # must reject not only its immediately prior reviewer but also the
+        # earlier reviewer recovered from the canonical verdict comment.
+        for round_number, reviewer, next_reviewer in (
+                (1, reviewer_b, reviewer_c), (2, reviewer_c, reviewer_d)):
+            self.message("HOLD", reviewer, "reviewer",
+                         f"HOLD — exact reviewed head {merge}.\n\n"
+                         f"### Finding 1. Fix edge {round_number}\n"
+                         f"Outcome: Fix edge {round_number}\nRoute: N\nScope: demo.py\n"
+                         "Depends on: D-1\nFocused proof: python3 -m unittest test_demo\n"
+                         "Blocking: yes", f"fresh-hold-{round_number}")
+            self.accepted("review-verdict", self.plan, "R", self.document,
+                          "--session", reviewer, "--as", "reviewer")
+            card = f"R{round_number}.1"
+            worker = f"fresh-fix-worker-{round_number}"
+            self.reserve(card, worker)
+            fixed, merge = self.candidate(merge, worker, worker)
+            ready = self.ready_proof(card, worker, fixed)
+            proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+            self.accepted("task-close", *self.close_args(card, ready, merge, proof))
+            self.refused("each review round needs a fresh reviewer session", "review-start",
+                         *self.review_args(reviewer, merge))
+            if round_number == 2:
+                self.refused("already reviewed a round of this row", "review-start",
+                             *self.review_args(reviewer_b, merge))
+            self.refused("already reviewed a round of RS1", "review-start",
+                         *self.review_args(reviewer_a, merge))
+            self.accepted("review-start", *self.review_args(next_reviewer, merge))
+        self.assertIn(f"rounds used: 3 of 3; reviewer: {reviewer_d};",
+                      self.tasks.read_text(encoding="utf-8"))
+        self.check()
+
     def test_submit_declared_body_fields_and_retries(self):
         self.define()
         self.claim()
