@@ -66,9 +66,9 @@ The written plan and tasks were then critiqued on 29 November 2026 by a second f
 
 **Proof and limits:** The completion cases in [plan.md](plan.md#completion). Not proven here: Windows, network drives and cloud placeholder files (iCloud, OneDrive). Linux cloning is deferred.
 
-**Review rounds:** Recommended: one review stop after the clone route (RS1, at most 1 round), because IP-3 and Plan 101's shell build on its security boundary; and one round at the end (R), because the change crosses three repositories and a flow every creator uses. Pending — Next: the owner confirms.
+**Review rounds:** Accepted as recommended: RS1 at most 1 round after the clone route and R at most 1 round at the end; total review budget 2 rounds (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). RS1 protects the security boundary used by IP-3 and Plan 101.
 
-**Run start:** Pending — No run is authorized. Next: when the owner starts a run, record its fields here as the [template](../../templates/project/inputs.md) lists them.
+**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 
