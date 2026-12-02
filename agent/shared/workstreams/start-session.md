@@ -110,7 +110,7 @@ The owner sends launches personally. A placeholder session is idle and has no au
 
 11. **Codex, before assigning Codex work.** Codex logins are per container, and usage limits are per account. Run `codex exec --skip-git-repo-check -s read-only 'Reply ok.'` once in the session. If the account is at its limit, run the cards on Claude subagents by the same routes, or the owner signs in another account; never borrow a key. Test each session; never infer one session's account from another's.
 
-## Roles this creates
+### Roles this creates
 
 | Created role | Its brief | What it reads | Whom it answers to |
 |---|---|---|---|

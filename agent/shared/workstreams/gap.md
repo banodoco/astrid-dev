@@ -19,15 +19,9 @@ The vision and aspiration references, existing gaps and plans, supporting observ
 
 ## Procedure
 
-Compare the vision to current capability, write or revise the gap and its closure route, then maintain plan and strategy links.
-
-## Completion
-
-The gap records testable closure evidence and consistent references; consequential strategic decisions have been reviewed.
-
 Enter through [astrid-dev](../../start.md). Use [Plan](plan.md) for a single project's scope. Use this workstream for the outcome a set of projects serves; releases and their briefs own the cross-project delivery strategy.
 
-## The levels
+### The levels
 
 - **Vision** ([elements and their aspirations](../../../vision/README.md)): where Astrid is heading; a gap [names its aspirations](gap/boundary-rubric.md#define-or-reassess-a-vision-gap).
 - **Strategy** ([`strategy.md`](../../../strategy.md)) draws on release briefs; see [how the documents fit](../pipeline.md#review-the-strategy).
@@ -36,7 +30,7 @@ Enter through [astrid-dev](../../start.md). Use [Plan](plan.md) for a single pro
 - **Plan** ([`plans/`](../../../plans/index.md)): one project's scope, tasks and proof. Its `Vision gaps` line names the gap, and its `Contributes to closure` line names the evidence it delivers.
 - **Catalog** ([`plans/index.md`](../../../plans/index.md)): every plan's status, priority, owner and estimate, generated from the six lines at the top of each `plan.md` and from [`plans/priority.md`](../../../plans/priority.md); edit those, not the catalog.
 
-## Steps
+### Steps
 
 1. **Define or reassess the outcome.** Follow the [canonical gap rule](gap/boundary-rubric.md#define-or-reassess-a-vision-gap) for the definition, evidence, disposition and boundary record. Start a new gap from [the template](../../../templates/gap.md).
 2. **Write the closure approach once plans exist.** A new agent should understand the strategy from it alone:
@@ -55,7 +49,7 @@ Enter through [astrid-dev](../../start.md). Use [Plan](plan.md) for a single pro
 5. **Reassess as plans land.** Reassess the gap's current state, assessment and closure under the [canonical gap rule](gap/boundary-rubric.md#define-or-reassess-a-vision-gap), and adjust the route.
 6. **Keep releases in step.** When a gap’s route or assessment materially changes a planned release, update its [brief](../../../templates/release/release.md). Do not silently assign other work to a release.
 
-## Revisit the strategy
+### Revisit the strategy
 
 [`strategy.md`](../../../strategy.md) summarizes release briefs, rather than repeating gap plans. Revisit it when gap reassessment or completed work materially changes the intended release outcome:
 1. **Read the strategy page, the affected release briefs, the catalog and the affected gap route.** Each plan's `plan.md` owns its status and `plans/priority.md` owns priorities; see the [canonical gap rule](gap/boundary-rubric.md#define-or-reassess-a-vision-gap) for closure evidence; a release brief owns which plans are bundled for delivery and why.
@@ -64,7 +58,11 @@ Enter through [astrid-dev](../../start.md). Use [Plan](plan.md) for a single pro
 4. **Review authored strategy decisions** and update **Last reviewed** when direction changes. Sequencing is the owner’s decision.
 5. **[Check it.](../run-contract.md#when-a-test-run-is-load-bearing)** `python3 scripts/astrid_dev.py check` verifies document structure; generated material is refreshed from its sources.
 
-## Done when
+## Completion
+
+The gap records testable closure evidence and consistent references; consequential strategic decisions have been reviewed.
+
+### Done when
 
 - The gap reads well to an agent who has seen none of its plans.
 - Every closure-evidence item has a route row, either a plan or `unplanned`.

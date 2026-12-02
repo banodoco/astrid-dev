@@ -18,15 +18,9 @@ The lane brief, the task rows in the plan's `tasks.md`, your board, the owner's 
 
 ## Procedure
 
-Start from the launch, open one chat per Ready task, run the hourly loop below, and run the plan's reviews at the end, until every task is merged or its wait is named on the board.
-
-## Completion
-
-Every task is merged with its `closed:` line, or its wait or blocker is named on the board. The plan's review rows have a verdict. No chat is left running, and your hourly automation is cancelled.
-
 The general [Manage role](../manager.md) still applies.
 
-## Who does what
+### Who does what
 
 | Who | Does |
 | --- | --- |
@@ -47,14 +41,14 @@ Proof follows [who proves what](../../shared/pipeline.md#who-proves-what):
 - the merged tree is proved by the focused-proof workflow;
 - whoever merges runs [close a task](../../shared/workstreams/close-task.md).
 
-## The rules for every chat
+### The rules for every chat
 
 - **Only a new normal chat in ChatGPT on the web:** chatgpt.com in Chrome, signed in to the owner's own account. Never ChatGPT for Work, never Codex. The clicks are in [codex-app.md](../../shared/environments/codex-app.md#open-and-name-a-chatgpt-chat), and Chrome is shared by [its lease](../../shared/environments/codex-app.md#share-chrome).
 - **The task's route sets the chat's mode, every time:** N High, X Extra High, S Pro ([run contract](../../shared/run-contract.md#chatgpt-session-modes)). If a mode isn't offered, say so in STATUS and ask the owner.
 - **One task, one fresh chat.** Fixes go back to the same chat, or to a fresh chat at its branch head; never to a second writer, and never to you ([fixes go to the task's chat](../leader/lane-orchestrators.md#at-each-lead-check-in)).
 - **At most the brief's cap** of chats run at once, and never more than the account can run.
 
-## Start
+### Start
 
 1. **Launch.** The orchestrator hands over your launch as [start a session](../../shared/workstreams/start-session.md#procedure) says. The owner pastes it into a new Codex-app thread. Then:
    - **First,** install the skills into `~/.agents/skills` and pull astrid-dev `main`.
@@ -75,7 +69,7 @@ Proof follows [who proves what](../../shared/pipeline.md#who-proves-what):
 6. **First task alone.** Its early STATUS proves a chat can push a branch and comment. Each later chat's early STATUS proves its own repository.
 7. **One new chat per Ready task.** Open it in the task's route mode, send it the [task start message](#task-start-message), and name it in your next STATUS.
 
-## Manager launch message
+### Manager launch message
 
 This is the one host-specific part of [creating a manager](../../shared/workstreams/start-session.md#procedure), which opens your board first. The orchestrator posts this on your board as `LAUNCH <manager name>` (start-session step 7). The owner pastes it into a new Codex-app thread with Chrome signed in to the owner's ChatGPT account. Replace the angle brackets; the brief adds nothing to the line.
 
@@ -85,7 +79,7 @@ You are <manager name>, the ChatGPT manager for Plan <PP> in the <lane> lane; si
 
 A brief that holds its managers until a plan's Starts-when is met says so once; it does not change the line.
 
-## Task start message
+### Task start message
 
 This is the ChatGPT row of [creating a worker](../../shared/workstreams/start-session.md#procedure). Send it as the first message of each fresh chat, in the task's mode. When your brief has its own start message, send that one instead.
 
@@ -105,7 +99,7 @@ Decide yourself anything inside May touch that keeps every existing assertion, a
 
 You send it as the owner's message ([run contract](../../shared/run-contract.md#who-answers-for-a-run)). If you cannot start a chat, give the owner a ready-to-paste prompt.
 
-## Every hour
+### Every hour
 
 At each check-in (hourly, unless the brief sets another cadence), relay what came in, resume stalled chats and start Ready tasks. Don't stop while your plan may still need chats. If your own run ends, say so in your last STATUS, with the text the owner pastes to resume you.
 
@@ -125,13 +119,13 @@ At each check-in (hourly, unless the brief sets another cadence), relay what cam
 
 If scheduling or resume is unverified, name the manual nudges.
 
-## When the manager stops
+### When the manager stops
 
 - **Resume.** Only the owner can wake a Codex-app manager: they open its thread and tell it to check the board.
 - **Replace.** The orchestrator [hands over](../../shared/workstreams/hand-over.md#another-session) with the same launch again, and the HANDOVER names each open chat with its branch head. The owner stops the old thread and its automation and pastes the launch into a new thread. The new manager reads the board from the old cursor.
 - **Fallback.** A manager that stalls after one replacement has its next tasks moved as the [run contract](../../shared/run-contract.md#coordination-boards-and-check-ins), item 8, says.
 
-## Research and review chats
+### Research and review chats
 
 A research or review chat explores or judges; it writes no code. Open one when work needs an independent, strong read:
 - a question while [scoping a release](../../shared/workstreams/scope-release.md);
@@ -153,3 +147,7 @@ Question: <one paragraph>. Read: <commit links to the proposal, baseline and evi
 Write one report at <path under evidence/>, commit it on report/<id> cut from banodoco/astrid-dev main at <sha>, and push. Change nothing else, and open no pull request.
 Board: <your board URL>. Post READY-REPORT <branch> <sha> <path>, or BLOCKED <what you need>, then stop.
 ```
+
+## Completion
+
+Every task is merged with its `closed:` line, or its wait or blocker is named on the board. The plan's review rows have a verdict. No chat is left running, and your hourly automation is cancelled.

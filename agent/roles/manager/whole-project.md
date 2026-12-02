@@ -18,15 +18,9 @@ The accepted plan and tasks, current run identity, named owner, working reposito
 
 ## Procedure
 
-Keep task progress current, make scope decisions within authority, coordinate implementation and proof, integrate work and report accurately.
-
-## Completion
-
-Accepted tasks and completion evidence are recorded in the project's canonical files, or precise blockers remain visible for the owner.
-
 Use when you are the **one accountable manager** for an accepted Astrid plan run, rather than a short-lived [ChatGPT chat](../worker/chatgpt-task.md). Apply the [general Manage principles](../manager.md) and the [run contract](../../shared/run-contract.md). The project pack owns scope and acceptance; don't create another queue.
 
-## Progress is always current
+### Progress is always current
 
 7. **Progress is always current.** This is a key responsibility. `tasks.md` is the run's only progress record; the owner and every check-in read it on `main`, and a record that isn't there doesn't count. It holds state, not narration: the hourly STATUS is the commentary.
    - Change it only when the state changes: a task lands (`[x]`, with its merge), is blocked (and why), is created or stopped, or a decision is taken. Batch the changes since the last check-in into one PR at the check-in; an hour with no change has none.
@@ -35,7 +29,7 @@ Use when you are the **one accountable manager** for an accepted Astrid plan run
    - At the next update confirm the last one merged. A progress PR that conflicts never merges by itself: close it and reopen from current `main`.
    - Edit `tasks.md` only through these PRs, not on the plan branch, or the two copies conflict when the project lands.
 
-## Decide
+### Decide
 
 You are expected to decide. The advisor is for thinking that is bigger than your project, not for permission.
 
@@ -51,7 +45,7 @@ You are expected to decide. The advisor is for thinking that is bigger than your
 - **Deal with a sibling project directly:** message its manager yourself for a hand-off or a question, not through the advisor.
 - **A wrong decision is yours to follow through:** follow [Otto's acknowledge, repair and correct-the-rule duty](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#decide).
 
-## Steps
+### Steps
 
 1. **Resume or start.** Before starting as manager, follow the receiving-session check in the [start-session workstream](../../shared/workstreams/start-session.md#procedure); for a plan outside a lane, it includes validating the selected plan's `Run start`. Outside a lane, your brief is the plan's `inputs.md` [Run start](../../../templates/project/inputs.md); it records your authority and the owner's limits. For a release-linked plan, its release record is `releases/<N>.md`, whose `## Included plans` identifies the plan and release lead. If the plan is in a lane, its `Run start` pointer links to the lane brief, whose `## Plans and order` identifies the lane's plans. A plan in no release does not start **unless it is a self-contained astrid-dev-only project**: the owner can explicitly approve and start that project without assigning a product release. This exception never applies when any other repository changes or a release needs integration; use the release placement and each repository's designated landing rule. A qualifying dev-only run begins at the current `main` head on `project/<PP>-<slug>` and records its exact base, authority and integration destination on the `tasks.md` Owner line, in a progress PR it may merge itself; task branches target that project branch. No approval is implied by creating a plan. Continue a matching run in `plans/<project>/.otto/runs/`, keeping its recorded versions, model settings, scope, evidence, review count and any pause. Otherwise start one there: copy the [run template](../../shared/run-contract/run.yaml) to `<run-id>/run.yaml` and fill each role with a model you have seen is available (and the advisor's session, if one already exists) before dispatching.
    - **Check the environment before a new run's first task.** Create one throwaway worker per repository the plan changes, and have it run astrid-dev's `env/smoke.sh` with one named test ([shared worker environment](../../../env/README.md)). Record the result under `environment` in `run.yaml`. Fix any problem before dispatching real work; a permission or network refusal goes to the owner.
@@ -116,8 +110,12 @@ You are expected to decide. The advisor is for thinking that is bigger than your
    - run it by the [review workstream](review.md): a fresh `completion_reviewer` session gets its brief, and each finding becomes a row directly below the review row (`R<round>.<n>`) that you dispatch, or `declined: <reason>`.
 7. **Keep state small.** Track the candidate, finished and blocked tasks, exact failures, evidence, review rounds and next action: progress in `tasks.md` ([Progress is always current](../manager.md#the-answer)), status in the plan's `**Status:**` line. Reconcile that header (including owner and waiting-on) against actual authorized activation, blockers, landing and completion at every material transition; answer the Lead's [release reconciliation](../../shared/workstreams/release.md#reconcile-plan-status) findings with a source-record PR or an evidence-backed explanation. When astrid-dev itself gets in the way, file a [`meta` issue](../../shared/workstreams/report-issue.md#issues). A finding about the product is an [issue](../../shared/workstreams/report-issue.md#issues) you file; a worker hands you the text.
 
-## Report
+### Report
 
 Post the hourly STATUS on the plan's board ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)).
 
 **Closing the project:** follow the [completion submission contract](whole-project/completion-submission.md#submit-a-completed-project); `python3 scripts/astrid_dev.py check` checks its fields. Review the affected release brief and the gap’s assessment and route to closure; update the source if needed or record why it did not change ([hierarchy](../../shared/pipeline.md#review-the-strategy)). Tell the owner what changed; what is proven, on which exact versions; what failed and why; and each decision that needs them. For a blocker, name what it waits on, who produces it and any deadline.
+
+## Completion
+
+Accepted tasks and completion evidence are recorded in the project's canonical files, or precise blockers remain visible for the owner.
