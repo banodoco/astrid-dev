@@ -1,6 +1,6 @@
 # Independent scope sense check
 
-Initial verdict: **HOLD** on local proposal `85f9f08dcc882d8412979e241b6113a6ae94015c`, against Astrid-dev `38c70c289e87e63ade648b8320ec64a984da135f` and Otto `3518cfada9c412b762cca59939adad81da3b2213`. On 1 December 2026, a fresh Astra reviewer checked the written pack against the [existing Cloud reader](../../../agent/shared/workstreams/codex-in-claude-cloud/board-read.sh), Otto parser, Plan 117 and the archived watcher.
+Initial verdict: **HOLD** on local proposal `85f9f08dcc882d8412979e241b6113a6ae94015c`, against Astrid-dev `38c70c289e87e63ade648b8320ec64a984da135f` and Otto `3518cfada9c412b762cca59939adad81da3b2213`. On 1 December 2026, a fresh Astra reviewer checked the written pack against the [existing Cloud reader](https://github.com/banodoco/astrid-dev/blob/9f4de6a880083130732e1a885b7b5dbb5bd915f0/agent/shared/workstreams/codex-in-claude-cloud/board-read.sh), Otto parser, Plan 117 and the archived watcher.
 
 | Finding | Disposition |
 | --- | --- |
