@@ -672,7 +672,7 @@ _DEV_FORMATS = {
 }
 _DEV_SHA = re.compile(r"[0-9a-f]{40}")
 _DEV_SESSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]*")
-_DEV_HOLDER = re.compile(r"(?:^|;\s*)holder:\s*([^\s;]+)")
+_DEV_HOLDER = re.compile(r"(?:^|\[ \]\s+|;\s*)holder:\s*([^\s;]+)")
 _DEV_READY_PROOF = re.compile(
     r"(?m)^READY-PROOF\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
     r"(\S+)\s+([0-9a-f]{40})\s+(.+?)\s+claims left:\s*(\S.*)$")
@@ -790,7 +790,7 @@ def _dev_role_ids(workspace, ctx, role):
         return _dev_named_identities(_dev_accountable_record(ctx)) if role == "manager" else set()
     roles = _dev_section(ctx.lane_text, "Roles")
     if role == "orchestrator":
-        return _dev_named_identities(_dev_field(ctx.lane_text, "Orchestrator") or "", role)
+        return _dev_named_identities(_dev_field(ctx.lane_text.split("\n## ", 1)[0], "Orchestrator") or "", role)
     if role != "manager":
         return set()
     # Many lane Roles sections contain all managers on one line. Never
@@ -1154,12 +1154,15 @@ def _dev_branch(ctx, repository):
 
 
 def _dev_git_root(workspace, ctx, args, repository):
-    from workspace import repository_identity
+    from workspace import _origin_identity
 
     # For another code repository the caller supplies its actual checkout;
     # reject a path whose origin does not identify that repository.
     root = Path(getattr(args, "checkout", None) or workspace.root).resolve()
-    if repository_identity(root) != repository.casefold():
+    origin = _dev_git(root, "remote", "get-url", "origin")
+    top = _dev_git(root, "rev-parse", "--show-toplevel")
+    if (origin.returncode or top.returncode or Path(top.stdout.strip()).resolve() != root
+            or _origin_identity(origin.stdout.strip()) != repository.casefold()):
         raise ValueError(f"checkout origin does not identify {repository}; use --checkout")
     return root
 
@@ -1290,7 +1293,7 @@ def _dev_close_evidence(workspace, args):
     if _dev_git(root, "show-ref", "--verify", f"refs/remotes/origin/{ready[2]}").returncode == 0:
         raise ValueError(f"{row.task_id}: task branch still exists in fetched refs")
     claims = ready[5]
-    closed = (f"closed: proof {proof}, review {args.review}, tree matches, "
+    closed = (f"closed: proof {proof} (READY-PROOF {args.ready_proof}), review {args.review}, tree matches, "
               f"claims left: {claims}, branch deleted, worktree removed")
     progress = (f"[x] merged {merge}; READY-PROOF {args.ready_proof}; "
                 f"proof {proof}; claims left: {claims}")
@@ -1351,6 +1354,424 @@ def _dev_task_close_args(parser):
     parser.add_argument("--worktree-removed", action="store_true")
 
 
+
+def _dev_review_row(ctx, card):
+    row = _dev_task_row(ctx, card)
+    if not _DEV_REVIEW.fullmatch(row.task_id):
+        raise ValueError(f"{card}: reviews exist only as R or RS rows")
+    used = _DEV_USED.search(row.progress)
+    maximum = _dev_maximum(row)
+    if not used or int(used[2]) != maximum or int(used[1]) > maximum:
+        raise ValueError(f"{card}: invalid rounds used counter (review step 5)")
+    return row, int(used[1]), maximum
+
+
+def _dev_review_covered(ctx, row):
+    covered = list(_dev_dependencies(ctx, row))
+    # A fresh round also reviews the fixes since the previous verdict.
+    for other in ctx.rows:
+        if other.task_id.startswith(row.task_id + ".") or (
+                row.task_id == "R" and re.fullmatch(r"R\d+\.\d+", other.task_id)):
+            if other not in covered:
+                covered.append(other)
+    missing = [other.task_id for other in covered if not _dev_closed(other)]
+    if missing:
+        raise ValueError(f"{row.task_id}: unmerged covered cards {', '.join(missing)}")
+    return [other for other in covered if not _DEV_REVIEW.fullmatch(other.task_id)
+            and not other.progress.startswith("declined: ")]
+
+
+def _dev_review_ranges(workspace, ctx, args):
+    from types import SimpleNamespace
+
+    pairs = _dev_branch_pairs(ctx)
+    repository = (args.repository or (next(iter(pairs)) if len(pairs) == 1 else "")).casefold()
+    raw = [(repository, args.base, args.head, args.checkout)]
+    # For a plan spanning multiple repositories, name each additional actual
+    # checkout and range. Never silently omit a covered repository.
+    for entry in getattr(args, "range", None) or ():
+        match = re.fullmatch(r"([^=]+)=([0-9a-f]{40})\.\.\.([0-9a-f]{40})=(.+)", entry)
+        if not match:
+            raise ValueError("--range must be owner/repo=base...head=/checkout")
+        raw.append((match[1].casefold(), match[2], match[3], match[4]))
+    ranges = {}
+    for repository, base, head, checkout in raw:
+        if not repository or not _DEV_SHA.fullmatch(base) or not _DEV_SHA.fullmatch(head):
+            raise ValueError("review requires repository and exact base/head SHAs")
+        if repository in ranges:
+            raise ValueError("duplicate review range for repository")
+        root = _dev_git_root(workspace, ctx, SimpleNamespace(checkout=checkout), repository)
+        branch = _dev_branch(ctx, repository)
+        tip = _dev_branch_tip(root, branch)
+        if head != tip or not _dev_ancestor(root, base, head):
+            raise ValueError(f"{repository}: review exact fetched plan branch head and ancestor base")
+        ranges[repository] = (base, head, root)
+    return ranges
+
+
+def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
+    covered = _dev_review_covered(ctx, row)
+    authors = set()
+    for other in covered:
+        links = re.findall(r"READY-PROOF\s+(https://github\.com/[^\s;,)<]+)",
+                           other.progress)
+        if len(links) != 1:
+            raise ValueError(f"{other.task_id}: covered card has no linked READY-PROOF")
+        _, message, proof = _dev_worker_ready(workspace, ctx, board, other, links[0])
+        authors.add(message.from_session)
+        repository = proof[1].casefold()
+        if repository not in ranges:
+            raise ValueError(f"{other.task_id}: no review range for covered repository {repository}")
+        base, head, root = ranges[repository]
+        if not _dev_ancestor(root, proof[3], head):
+            raise ValueError(f"{other.task_id}: covered READY-PROOF head is not in the reviewed tree")
+        merged = re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
+        if (not merged or not _dev_ancestor(root, merged[1], head)
+                or not _dev_ancestor(root, proof[3], merged[1])
+                or _dev_ancestor(root, merged[1], base)):
+            raise ValueError(f"{other.task_id}: covered merge is not in the reviewed range")
+    for repository, (base, head, root) in ranges.items():
+        result = _dev_git(root, "log", "--format=%B", f"{base}..{head}")
+        if result.returncode:
+            raise ValueError(f"{repository}: cannot inspect session trailers in covered commits")
+        authors.update(re.findall(
+            r"(?mi)^(?:Claude-Session|Codex-Session|ChatGPT-Session|Session(?:-ID)?):"
+            r"\s*([^\s,;]+)", result.stdout))
+    return authors
+
+
+def _dev_review_start_state(workspace, args):
+    ctx = _dev_context(workspace, args)
+    row, used, maximum = _dev_review_row(ctx, args.card)
+    reviewer = _dev_token(args.reviewer, "reviewer")
+    previous = _DEV_REVIEW_STARTED.search(row.progress)
+    # A retry of the same open round is a no-op, not another round.
+    ranges = _dev_review_ranges(workspace, ctx, args)
+    identity = "; ".join(f"repository: {repo}; reviewed: {base}...{head}"
+                         for repo, (base, head, _) in ranges.items())
+    declaration = f"reviewer: {reviewer}; {identity}"
+    if (_dev_closed(row) or "verdict:" in row.progress) and used >= maximum:
+        raise ValueError(f"{row.task_id}: review already closed or at maximum {maximum}; "
+                         "never start a round past its maximum (review step 5)")
+    if previous and "verdict:" not in row.progress:
+        if declaration in row.progress:
+            return ctx, row, row.progress
+        raise ValueError(f"{row.task_id}: round {used} already started with another reviewer or head")
+    if used >= maximum:
+        raise ValueError(f"{row.task_id}: review at maximum {maximum}; no further round")
+    if _dev_closed(row):
+        raise ValueError(f"{row.task_id}: review already accepted")
+    board = _dev_board(ctx)
+    authors = _dev_review_author_evidence(workspace, ctx, row, ranges, board)
+    if reviewer in authors:
+        raise ValueError(f"{row.task_id}: reviewer {reviewer} wrote covered code; "
+                         "select an independent session (review, Who)")
+    if previous and previous[1] == reviewer:
+        raise ValueError("each review round needs a fresh reviewer session")
+    for item in _dev_comments(ctx, board):
+        body = item.get("body") or ""
+        if re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:review:{re.escape(row.task_id)}:"
+                     r"round:\d+:verdict -->$", body):
+            message = _dev_parse_message(workspace, body)
+            if message.from_session == reviewer:
+                raise ValueError("this reviewer already reviewed a round of this row")
+    progress = f"rounds used: {used + 1} of {maximum}; {declaration}"
+    if len(progress) > 600:
+        raise ValueError("review declaration exceeds Progress cell limit; record a bounded review")
+    return ctx, row, progress
+
+
+def _dev_review_start_guard(workspace, args):
+    _dev_review_start_state(workspace, args)
+    return []
+
+
+def _dev_review_start_effects(workspace, args):
+    from otto.effects import update_table_row
+
+    ctx, row, progress = _dev_review_start_state(workspace, args)
+    return (update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER,
+                             row.task_id, {"Progress": progress}, task_id=True),)
+
+
+def _dev_verdict_document(workspace, document):
+    message = _dev_parse_message(workspace, document)
+    verdict = re.match(r"\s*(ACCEPT|HOLD)\b", message.body)
+    if not verdict or message.message_type != verdict[1]:
+        raise ValueError("review verdict must state ACCEPT or HOLD (review, The reviewer brief)")
+    # Findings use the existing task-card fields, in a numbered Markdown
+    # heading/list item, with one named value per line. No new workflow state.
+    body = message.body
+    headings = list(re.finditer(
+        r"(?mi)^(?:#{2,6}\s+(?:Finding\s+)?|(?:Finding\s+)?)(\d+)(?:[.)]\s*|:\s*)[^\n]*$",
+        body))
+    findings = []
+    fields = _DEV_FORMATS["verdict"]
+    for index, heading in enumerate(headings):
+        if int(heading[1]) != index + 1:
+            raise ValueError("review findings must be numbered consecutively from 1")
+        chunk = body[heading.end():headings[index + 1].start() if index + 1 < len(headings)
+                     else len(body)]
+        values = {}
+        for field in fields:
+            pattern = (r"(?mi)^\s*(?:[-*]\s+)?(?:\*\*)?" + re.escape(field)
+                       + r":(?:\*\*)?\s*([^\r\n]+)")
+            found = re.findall(pattern, chunk)
+            if len(found) != 1 or not found[0].strip():
+                raise ValueError(f"finding {index + 1}: missing or duplicate {field}")
+            value = found[0].strip()
+            if "|" in value:
+                raise ValueError(f"finding {index + 1}: {field} must fit a task table cell")
+            values[field] = value
+        if values["route"] not in {"N", "X", "S", "T"}:
+            raise ValueError(f"finding {index + 1}: invalid route")
+        if values["blocking"].casefold() not in {"yes", "no", "blocking", "nonblocking",
+                                                "non-blocking", "true", "false"}:
+            raise ValueError(f"finding {index + 1}: state blocking or nonblocking")
+        findings.append(values)
+    if (verdict[1] == "HOLD") != bool(findings):
+        raise ValueError("HOLD needs numbered finding cards; ACCEPT must not introduce findings")
+    return message, verdict[1], tuple(findings)
+
+
+def _dev_document_file(filename):
+    path = Path(filename)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("submit requires a regular document file")
+    return path.read_text(encoding="utf-8").rstrip("\n")
+
+
+def _dev_review_verdict_state(workspace, args):
+    ctx = _dev_context(workspace, args)
+    card = getattr(args, "row", None) or getattr(args, "card", None)
+    if not card:
+        raise ValueError("verdict requires --row or a review row argument")
+    row, used, maximum = _dev_review_row(ctx, card)
+    started = _DEV_REVIEW_STARTED.search(row.progress)
+    if not started or used < 1:
+        raise ValueError(f"{card}: review start must record the reviewer and reviewed head first")
+    reviewer = started[1]
+    actor_role = args.as_role
+    if actor_role == "manager":
+        _dev_require_role(workspace, ctx, "manager", args.session)
+    elif actor_role != "reviewer" or args.session != reviewer:
+        raise ValueError("session is not recorded for this review round")
+    document = _dev_document_file(args.file)
+    message, verdict, findings = _dev_verdict_document(workspace, document)
+    board = _dev_board(ctx)
+    if message.run != _dev_board_run(workspace, board):
+        raise ValueError("verdict is for a different run")
+    if message.from_session != reviewer:
+        raise ValueError("verdict must name the recorded reviewer; manager may relay verbatim")
+    reviewed = re.findall(r"\breviewed: [0-9a-f]{40}\.\.\.([0-9a-f]{40})", row.progress)
+    if any(not re.search(rf"(?<![0-9a-f]){head}(?![0-9a-f])", message.body) for head in reviewed):
+        raise ValueError("verdict must identify every exact reviewed head")
+    marker = f"<!-- otto:plan:{ctx.number}:review:{card}:round:{used}:verdict -->"
+    current = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+)", row.progress)
+    if current and current[1] != verdict:
+        raise ValueError("review already has a different verdict")
+    if _dev_closed(row) and not current:
+        raise ValueError("review already closed without this recorded verdict")
+    prior = re.search(r"\bfindings: ([A-Za-z0-9.,-]+)", row.progress)
+    if prior:
+        ids = prior[1].split(",")
+    elif card == "R":
+        ids = [f"R{used}.{n}" for n in range(1, len(findings) + 1)]
+    else:
+        existing = [int(other.task_id.rsplit(".", 1)[1]) for other in ctx.rows
+                    if re.fullmatch(re.escape(card) + r"\.\d+", other.task_id)]
+        offset = max(existing, default=0)
+        ids = [f"{card}.{offset + n}" for n in range(1, len(findings) + 1)]
+    if len(ids) != len(findings):
+        raise ValueError("recorded verdict finding IDs differ from submitted document")
+    known = {other.task_id for other in ctx.rows}
+    for identity, finding in zip(ids, findings):
+        dependencies = re.split(r"[\s,;]+", finding["depends on"].replace("\x60", ""))
+        if finding["depends on"] not in {"—", "-", "none"}:
+            if any(dep not in known | set(ids) or dep in {card, identity}
+                   for dep in dependencies if dep):
+                raise ValueError(f"{identity}: finding has unknown or circular review dependency")
+    return ctx, row, used, maximum, board, document, verdict, findings, ids, marker
+
+
+def _dev_verdict_record(workspace, state, link):
+    ctx, row, used, maximum, _, _, verdict, findings, ids, _ = state
+    lines = ctx.tasks.splitlines(keepends=True)
+    by_id = {other.task_id: other for other in ctx.rows}
+    new_rows = []
+    blocking_open = []
+    for identity, finding in zip(ids, findings):
+        blocking = finding["blocking"].casefold() in {"yes", "blocking", "true"}
+        outcome = finding["outcome"] + (" (blocking)" if blocking else " (nonblocking)")
+        existing = by_id.get(identity)
+        if existing:
+            if (existing.outcome, existing.route, existing.depends_on,
+                    existing.scope, existing.proof) != (
+                    outcome, finding["route"], finding["depends on"],
+                    finding["scope"], finding["focused proof"]):
+                raise ValueError(f"finding {identity} already exists with different card fields")
+        else:
+            new_rows.append("| " + " | ".join((
+                f"{identity} {outcome}", finding["route"], finding["depends on"],
+                finding["scope"], finding["focused proof"], "[ ]")) + " |\n")
+        if blocking and (not existing or not _dev_closed(existing)):
+            blocking_open.append(identity)
+    close = verdict == "ACCEPT" or (used == maximum and not blocking_open)
+    prefix = "[x] " if close else ""
+    started = re.sub(r"^(?:\[x\]\s+)?", "", row.progress)
+    started = started.split("; verdict:", 1)[0]
+    progress = f"{prefix}{started}; verdict: {verdict} {link}"
+    if ids:
+        progress += "; findings: " + ",".join(ids)
+    if len(progress) > 600:
+        raise ValueError("review Progress exceeds the documented cell limit")
+    old_line = lines[row.line - 1]
+    parts = old_line.rstrip("\r\n").split("|")
+    if len(parts) != len(_DEV_TASK_HEADER) + 2:
+        raise ValueError("review row is not a canonical task table row")
+    raw = parts[-2]
+    parts[-2] = raw[:len(raw) - len(raw.lstrip())] + progress + raw[len(raw.rstrip()):]
+    lines[row.line - 1] = "|".join(parts) + old_line[len(old_line.rstrip("\r\n")):]
+    if new_rows:
+        lines[row.line:row.line] = new_rows
+    return "".join(lines)
+
+
+def _dev_marked_link(ctx, board, marker):
+    hits = [item for item in _dev_comments(ctx, board)
+            if marker in (item.get("body") or "").splitlines()]
+    if len(hits) > 1:
+        raise ValueError("duplicate review/board marker")
+    return _dev_message_link(ctx, board, hits[0]) if hits else None
+
+
+def _dev_review_verdict_guard(workspace, args):
+    state = _dev_review_verdict_state(workspace, args)
+    # Validate row insertion even when the actual comment URL is not known
+    # yet, so a bad finding cannot create a post before its record refuses.
+    _dev_verdict_record(workspace, state, "https://github.com/example/example/issues/1#issuecomment-1")
+    return []
+
+
+def _dev_review_verdict_effects(workspace, args):
+    from otto.effects import record_from_template
+    from otto.transitions import Effect
+
+    state = _dev_review_verdict_state(workspace, args)
+    ctx, row, _, _, board, document, _, _, _, marker = state
+    target = ctx.path / "tasks.md"
+    post = _dev_comment(ctx, board, document, marker)
+
+    def desired(link):
+        return _dev_verdict_record(workspace, state, link)
+
+    def needed():
+        link = _dev_marked_link(ctx, board, marker)
+        if not link:
+            # Preflight candidate against the actual row shape; use a
+            # placeholder only in memory, never publish a fabricated link.
+            desired("https://github.com/example/example/issues/1#issuecomment-1")
+            return True
+        return _dev_read(workspace, target) != desired(link)
+
+    def apply():
+        link = _dev_marked_link(ctx, board, marker)
+        if not link:
+            raise ValueError("verdict post is not confirmed; inspect board before retry")
+        return record_from_template(workspace.root, target, desired(link),
+                                    previous=ctx.tasks).apply()
+
+    return (post, Effect(f"record verdict and finding rows in {target}", "change", needed, apply))
+
+
+def _dev_submit_state(workspace, args):
+    ctx = _dev_context(workspace, args)
+    board = _dev_board(ctx)
+    document = _dev_document_file(args.file)
+    message = _dev_parse_message(workspace, document)
+    if message.run != _dev_board_run(workspace, board):
+        raise ValueError("document is addressed to a different run")
+    if message.from_session != args.session:
+        raise ValueError("document sender does not match --session")
+    role = args.as_role
+    if role == "worker":
+        if not args.card:
+            raise ValueError("worker submission requires --card and its recorded holder")
+        row = _dev_task_row(ctx, args.card)
+        holder = _DEV_HOLDER.search(row.progress)
+        if not holder or holder[1] != args.session or _dev_closed(row):
+            raise ValueError("session is not the card's recorded open holder")
+    elif role == "reviewer":
+        if not args.row:
+            raise ValueError("reviewer submission requires --row")
+        row, _, _ = _dev_review_row(ctx, args.row)
+        started = _DEV_REVIEW_STARTED.search(row.progress)
+        if not started or started[1] != args.session:
+            raise ValueError("session is not the recorded reviewer")
+    else:
+        _dev_require_role(workspace, ctx, role, args.session)
+    format_name = args.format.lower()
+    if format_name == "ready-proof":
+        if role != "worker":
+            raise ValueError("READY-PROOF is the task holder's format")
+        _, proof = _dev_ready_document(workspace, document)
+        if proof[2] not in {f"task/{ctx.number}/{args.card}", f"task/{ctx.number:02d}/{args.card}"}:
+            raise ValueError("READY-PROOF names a different card")
+        _dev_branch(ctx, proof[1])
+    elif format_name == "closing-report":
+        if message.message_type not in {"STATUS", "DONE"}:
+            raise ValueError("closing report requires the existing STATUS or DONE format")
+    elif message.message_type != format_name.upper():
+        raise ValueError("document type differs from declared format")
+    marker = f"<!-- otto:message:{_dev_token(message.message_id, 'message_id')} -->"
+    return ctx, board, document, marker
+
+
+def _dev_submit_guard(workspace, args):
+    if args.format == "verdict":
+        return _dev_review_verdict_guard(workspace, args)
+    _dev_submit_state(workspace, args)
+    return []
+
+
+def _dev_submit_effects(workspace, args):
+    if args.format == "verdict":
+        return _dev_review_verdict_effects(workspace, args)
+    ctx, board, document, marker = _dev_submit_state(workspace, args)
+    return (_dev_comment(ctx, board, document, marker),)
+
+
+def _dev_review_start_args(parser):
+    _dev_card_args(parser)
+    parser.add_argument("--reviewer", required=True, help="fresh recorded reviewer session")
+    parser.add_argument("--repository", help="covered owner/repository (default if unique)")
+    parser.add_argument("--base", required=True)
+    parser.add_argument("--head", required=True)
+    parser.add_argument("--checkout", help="checkout of the covered repository")
+    parser.add_argument("--range", action="append", metavar="REPO=BASE...HEAD=CHECKOUT",
+                        help="additional covered repository and exact reviewed range")
+
+
+def _dev_review_verdict_args(parser):
+    _dev_card_args(parser)
+    parser.add_argument("file")
+    parser.add_argument("--as", dest="as_role", choices=("reviewer", "manager"), required=True)
+
+
+def _dev_submit_args(parser):
+    parser.add_argument("format", type=str.lower,
+                        choices=("status", "blocked", "request", "ready-proof",
+                                 "verdict", "closing-report"))
+    parser.add_argument("file")
+    parser.add_argument("--plan", required=True)
+    parser.add_argument("--session", required=True)
+    parser.add_argument("--as", dest="as_role",
+                        choices=("worker", "manager", "reviewer", "orchestrator", "lead"),
+                        required=True)
+    parser.add_argument("--card")
+    parser.add_argument("--row")
+
+
 # Each row is a declaration, not a workflow interpreter. Keep names tokenized
 # for Otto's registry; the Dev CLI presents the two-word verbs in WF-4.
 _DEV_TRANSITIONS = (
@@ -1372,6 +1793,15 @@ _DEV_TRANSITIONS = (
     ("task-close", "Record exact merged focused proof and closure",
      _dev_task_close_args, (("recorded-role", _dev_role_guard("manager")),
                             ("close-task", _dev_task_close_guard)), _dev_task_close_effects),
+    ("review-start", "Start one independent review round within its maximum",
+     _dev_review_start_args, (("recorded-role", _dev_role_guard("manager")),
+                              ("review-round-and-authorship", _dev_review_start_guard)),
+     _dev_review_start_effects),
+    ("review-verdict", "File the exact review verdict and finding cards",
+     _dev_review_verdict_args, (("started-round-and-verdict-format", _dev_review_verdict_guard),),
+     _dev_review_verdict_effects),
+    ("submit", "File a document in its declared board or verdict format",
+     _dev_submit_args, (("recorded-role-and-format", _dev_submit_guard),), _dev_submit_effects),
 )
 
 
