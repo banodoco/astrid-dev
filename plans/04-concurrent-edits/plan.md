@@ -12,7 +12,7 @@
 
 **Estimate:** TBD — shared implementation in P63; independent acceptance and demonstrated repairs only
 
-**Waiting on:** Plan 63 implements the residual and carries the independent concurrency verdict as a row beside DS-R; Plan 04 closes on that verdict. Map CE-FINAL’s seven SDK and eight hosted cases, run the cooperative limit, and retain two-writer acceptance ([#2057](https://github.com/banodoco/astrid-dev/issues/2057)) (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+**Waiting on:** Plan 63 implements the residual and carries the independent concurrency verdict as a row beside DS-R; Plan 04 closes on that verdict. Map the old CE-FINAL checks to today's tests and run them on Plan 63's final build, including one case for Undo after another agent's edit (sibling publication). Retain the cooperative limit and two-writer acceptance ([#2057](https://github.com/banodoco/astrid-dev/issues/2057)) (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Vision gaps:** [Trustworthy user control](../../vision/gaps/F-002-safe-user-control.md) (primary).
 
@@ -30,7 +30,7 @@ The following scope is historical where it conflicts with the Release 17 fold ab
 
 ## Sequence
 
-R17-0 starts mapping the seven SDK and eight hosted cases, recovering original selectors, CE-0 and CE-LIMIT definitions and wrapper evidence, or obtaining explicit equivalence for gaps. The independent verdict beside DS-R uses Plan 63's exact tuple and covers simultaneous same-actor writers, restart with an unknown flight, wrong-owner recovery, and Undo after a sibling publication. Plan 63 owns repairs.
+R17-0 maps the old CE-FINAL checks to today's tests. Run the mapped checks on Plan 63's final build and add one case for Undo after another agent's edit (sibling publication). Keep simultaneous same-actor writers, restart with an unknown flight, and wrong-owner recovery only when already covered by the mapped checks; do not add them as new requirements. Plan 63 owns repairs.
 
 The following sequence is historical and its compose and promote instructions are retired; R17-0 cards the verdict in Plan 63 under the accepted fold above.
 
