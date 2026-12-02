@@ -2207,6 +2207,84 @@ def _dev_submit_args(parser):
 
 
 
+def _dev_verified_review_record(workspace, ctx, board, row):
+    """Reconcile the closed round with its linked verdict, not just its tick."""
+    _, used, maximum = _dev_review_row(ctx, row.task_id)
+    if used < 1:
+        raise ValueError(f"{row.task_id}: review has no started round")
+    record = re.fullmatch(
+        r"\[x\]\s+rounds used:\s*\d+\s*of\s*\d+; reviewer: ([^\s;]+); "
+        r"(.+?); verdict: (ACCEPT|HOLD) (https://github\.com/[^\s;,)<]+)"
+        r"(?:; findings: ([A-Za-z0-9.,-]+))?", row.progress)
+    if not record:
+        raise ValueError(f"{row.task_id}: review start must record the reviewer, "
+                         "reviewed identities and linked verdict")
+    reviewer, declaration, kind, link, recorded_ids = record.groups()
+    _dev_token(reviewer, "reviewer")
+    ranges = re.findall(
+        r"repository: ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+); "
+        r"reviewed: ([0-9a-f]{40})\.\.\.([0-9a-f]{40})", declaration)
+    if (not ranges
+            or "; ".join(f"repository: {repo}; reviewed: {base}...{head}"
+                         for repo, base, head in ranges) != declaration
+            or len({repo.casefold() for repo, _, _ in ranges}) != len(ranges)):
+        raise ValueError(f"{row.task_id}: plan completion needs exact reviewed repository heads")
+
+    item = _dev_linked_comment(ctx, board, link)
+    message, verdict, findings = _dev_verdict_document(workspace, item.get("body") or "")
+    run = _dev_board_run(workspace, board)
+    marker = f"<!-- otto:plan:{ctx.number}:review:{row.task_id}:round:{used}:verdict -->"
+    if (verdict != kind or message.run != run
+            or message.from_session != reviewer
+            or message.from_role not in {"reviewer", reviewer}
+            or marker not in message.body.splitlines()
+            or _dev_marked_link(ctx, board, marker) != _dev_message_link(ctx, board, item)):
+        raise ValueError(f"{row.task_id}: linked verdict differs from the recorded review round "
+                         "or reviewer")
+    # Use the same exact-head contract as review verdict submission; the
+    # declared repository/head pairs are also required in the landing PR.
+    if any(not re.search(rf"(?<![0-9a-f]){head}(?![0-9a-f])", message.body)
+           for _, _, head in ranges):
+        raise ValueError(f"{row.task_id}: verdict must identify every exact reviewed head")
+    if verdict == "HOLD" and used != maximum:
+        raise ValueError(f"{row.task_id}: HOLD can close only at the round limit")
+
+    # Final-review IDs are round-qualified. Review-stop IDs accumulate across
+    # rounds; recover the offset from prior marked verdicts, not editable rows.
+    offset = 0
+    if row.task_id != "R" and findings:
+        for earlier in range(1, used):
+            prior_marker = (
+                f"<!-- otto:plan:{ctx.number}:review:{row.task_id}:round:{earlier}:verdict -->")
+            prior_link = _dev_marked_link(ctx, board, prior_marker)
+            if not prior_link:
+                raise ValueError(f"{row.task_id}: missing earlier review verdict for finding IDs")
+            prior = _dev_linked_comment(ctx, board, prior_link)
+            prior_message, prior_kind, prior_findings = _dev_verdict_document(
+                workspace, prior.get("body") or "")
+            if prior_kind != "HOLD" or prior_message.run != run:
+                raise ValueError(f"{row.task_id}: invalid earlier review verdict for finding IDs")
+            offset += len(prior_findings)
+    prefix = f"R{used}" if row.task_id == "R" else row.task_id
+    expected_ids = [f"{prefix}.{offset + n}" for n in range(1, len(findings) + 1)]
+    ids = recorded_ids.split(",") if recorded_ids else []
+    if ids != expected_ids:
+        raise ValueError(f"{row.task_id}: recorded finding IDs differ from the linked verdict")
+
+    for identity, finding in zip(ids, findings):
+        existing = _dev_task_row(ctx, identity)
+        blocking = finding["blocking"].casefold() in {"yes", "blocking", "true"}
+        outcome = finding["outcome"] + (" (blocking)" if blocking else " (nonblocking)")
+        if (existing.outcome, existing.route, existing.depends_on,
+                existing.scope, existing.proof) != (
+                outcome, finding["route"], finding["depends on"],
+                finding["scope"], finding["focused proof"]):
+            raise ValueError(f"{identity}: finding card fields differ from the linked verdict")
+        if not _dev_closed(existing):
+            raise ValueError(f"{identity}: finding needs a merged or declined disposition")
+    return [(repository, head) for repository, _, head in ranges]
+
+
 def _dev_complete_state(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
@@ -2237,26 +2315,7 @@ def _dev_complete_state(workspace, args):
             _, _, ready = _dev_worker_ready(workspace, ctx, board, row, proof_links[0])
             require_source(ready[1], merged[1], f"{row.task_id}: closed task merge")
             continue
-        _, used, maximum = _dev_review_row(ctx, row.task_id)
-        hit = re.search(r"\bverdict: (ACCEPT|HOLD) (https://github\.com/[^\s;,)<]+)", row.progress)
-        if not hit:
-            raise ValueError(f"{row.task_id}: closed review needs a linked ACCEPT or HOLD verdict")
-        item = _dev_linked_comment(ctx, board, hit[2])
-        message, verdict, _ = _dev_verdict_document(workspace, item.get("body") or "")
-        if verdict != hit[1] or message.run != _dev_board_run(workspace, board):
-            raise ValueError(f"{row.task_id}: linked verdict differs from record")
-        if verdict == "HOLD" and used != maximum:
-            raise ValueError(f"{row.task_id}: HOLD can close only at the round limit")
-        # A review may cover multiple repositories. Bind each recorded source
-        # identity separately, including review stops before the final round.
-        declaration = row.progress.split("; verdict:", 1)[0]
-        reviewed = re.findall(
-            r"\brepository: ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+); "
-            r"reviewed: [0-9a-f]{40}\.\.\.([0-9a-f]{40})(?=;|$)", declaration)
-        if (not reviewed or len(reviewed) != declaration.count("repository:")
-                or len(reviewed) != declaration.count("reviewed:")):
-            raise ValueError(f"{row.task_id}: plan completion needs exact reviewed repository heads")
-        for repository, head_sha in reviewed:
+        for repository, head_sha in _dev_verified_review_record(workspace, ctx, board, row):
             require_source(repository, head_sha, f"{row.task_id}: reviewed head")
     seen = set()
     links = []
