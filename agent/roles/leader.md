@@ -43,7 +43,7 @@ Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<
 
 Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section.
 
-Open, scope, qualify, freeze and close through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
+Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
 
 ## Always: Lead responsibilities
 
@@ -113,7 +113,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
 - [Astrid development release](../shared/workstreams/release.md)
-- [Scope a release](../shared/workstreams/scope-release.md)
+- [Prepare a release](../shared/workstreams/scope-release.md)
 - [Sense check a proposal](../shared/workstreams/sense-check.md)
 - [Start a session](../shared/workstreams/start-session.md)
 - [Triage a set of issues](../shared/workstreams/triage.md)
