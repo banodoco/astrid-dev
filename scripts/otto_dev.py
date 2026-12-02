@@ -888,12 +888,138 @@ def _dev_dependencies(ctx, row):
     return tuple(_dev_task_row(ctx, item) for item in ids if item)
 
 
+def _dev_dependency_message(text, kind):
+    from otto.boards import parse_message
+
+    # These are Dev's existing board message kinds, not new states.
+    extensions = {kind: "Recorded dependency evidence"} if kind != "STATUS" else None
+    message = parse_message(text, extra_types=extensions)
+    if message.message_type != kind or not message.from_session or not message.to_session:
+        raise ValueError(f"dependency evidence requires a recorded {kind} message")
+    return message
+
+
+def _dev_dependency_ancestor(repository, ancestor, descendant):
+    # Claims do not take --checkout. Resolve ancestry in the recorded remote
+    # repository, including dependencies in a different code repository.
+    if not all(_DEV_SHA.fullmatch(sha) for sha in (ancestor, descendant)):
+        raise ValueError("dependency ancestry requires exact commit SHAs")
+    comparison = _dev_api("GET", f"/repos/{repository}/compare/{ancestor}...{descendant}?per_page=1")
+    return (isinstance(comparison, dict)
+            and comparison.get("status") in {"ahead", "identical"}
+            and isinstance(comparison.get("base_commit"), dict)
+            and comparison["base_commit"].get("sha") == ancestor
+            and isinstance(comparison.get("merge_base_commit"), dict)
+            and comparison["merge_base_commit"].get("sha") == ancestor)
+
+
+def _dev_dependency_merge(ctx, row, board, run):
+    from urllib.parse import quote
+
+    match = re.fullmatch(r"\[x\] merged ([0-9a-f]{40}); READY-PROOF (\S+); "
+                         r"proof (\S+); claims left: (\S.*)", row.progress)
+    if not match:
+        raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
+    merge, ready_link, proof, claims = match.groups()
+    ready_item = _dev_linked_comment(ctx, board, ready_link)
+    message = _dev_dependency_message(ready_item.get("body") or "", "READY-PROOF")
+    ready = _DEV_READY_PROOF.search(message.body)
+    if (message.run != run or not ready or ready[2] not in {
+            f"task/{ctx.number}/{row.task_id}", f"task/{ctx.number:02d}/{row.task_id}"}
+            or ready[5] != claims):
+        raise ValueError("linked READY-PROOF must identify this dependency and its claims")
+    repository, head = ready[1].casefold(), ready[3]
+    branch = _dev_branch(ctx, repository)
+
+    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{merge} -->"
+    closure = [item for item in _dev_comments(ctx, board)
+               if marker in (item.get("body") or "").splitlines()]
+    if len(closure) != 1:
+        raise ValueError("missing or ambiguous MERGED closure on the recorded board")
+    merged = _dev_dependency_message(closure[0].get("body") or "", "MERGED")
+    lines = merged.body.splitlines()
+    closed = [line for line in lines if line.startswith("closed:")]
+    prefix = f"closed: proof {proof} (READY-PROOF {ready_link}), review "
+    suffix = f", tree matches, claims left: {claims}, branch deleted, worktree removed"
+    if (merged.run != run or merged.from_role not in {"manager", "orchestrator"}
+            or f"MERGED {row.task_id} {merge}" not in lines
+            or f"READY-PROOF {ready_link}" not in lines
+            or len(closed) != 1 or not closed[0].startswith(prefix)
+            or not closed[0].endswith(suffix)
+            or len(closed[0]) <= len(prefix) + len(suffix)):
+        raise ValueError("MERGED closed line does not match the recorded dependency evidence")
+
+    ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
+    obj = ref.get("object") if isinstance(ref, dict) else None
+    tip = obj.get("sha") if isinstance(obj, dict) else None
+    if (not isinstance(tip, str) or not _DEV_SHA.fullmatch(tip)
+            or ref.get("ref") != f"refs/heads/{branch}" or obj.get("type") != "commit"):
+        raise ValueError(f"cannot resolve recorded plan branch {repository}:{branch}")
+    if (not _dev_dependency_ancestor(repository, merge, tip)
+            or not _dev_dependency_ancestor(repository, head, merge)):
+        raise ValueError("dependency merge is not on the recorded plan branch "
+                         "or does not contain its READY-PROOF head")
+    # Use the same focused-proof evidence as task close; a link alone is not
+    # proof, and a passing run for another commit cannot unblock a card.
+    if _dev_run_evidence(ctx, board, row, repository, merge, proof) != proof:
+        raise ValueError("dependency proof is not the recorded canonical proof link")
+
+
+def _dev_dependency_review(ctx, row, board, run):
+    # Review stops have verdicts, not task merge SHAs. At the round limit a
+    # HOLD closes on its kept blocking findings, not on another ACCEPT.
+    _, used, maximum = _dev_review_row(ctx, row.task_id)
+    verdict = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+?)(?:;|$)", row.progress)
+    started = _DEV_REVIEW_STARTED.search(row.progress)
+    if not verdict or not started or used < 1:
+        raise ValueError("review dependency needs a recorded round and verdict")
+    item = _dev_linked_comment(ctx, board, verdict[2])
+    message = _dev_dependency_message(item.get("body") or "", verdict[1])
+    marker = f"<!-- otto:plan:{ctx.number}:review:{row.task_id}:round:{used}:verdict -->"
+    if (message.run != run or message.from_session != started[1]
+            or marker not in message.body.splitlines()
+            or not re.match(r"\s*" + verdict[1] + r"\b", message.body)):
+        raise ValueError("review dependency verdict differs from the recorded round")
+    if verdict[1] == "HOLD":
+        findings = re.search(r"\bfindings: ([A-Za-z0-9.,-]+)$", row.progress)
+        if used != maximum or not findings:
+            raise ValueError("review HOLD needs its round limit and finding dispositions")
+        for identity in findings[1].split(","):
+            finding = _dev_task_row(ctx, identity)
+            pattern = (r"R\d+\.\d+" if row.task_id == "R"
+                       else re.escape(row.task_id) + r"\.\d+")
+            if not re.fullmatch(pattern, identity):
+                raise ValueError("review dependency names a finding from another review")
+            if not finding.outcome.endswith(" (nonblocking)"):
+                if not _dev_closed(finding):
+                    raise ValueError(f"review dependency has open blocking finding {identity}")
+                if not finding.progress.startswith("declined: "):
+                    _dev_dependency_merge(ctx, finding, board, run)
+
+
 def _dev_check_dependencies(ctx, row):
-    missing = [other.task_id for other in _dev_dependencies(ctx, row)
-               if not _dev_closed(other)]
+    dependencies = _dev_dependencies(ctx, row)
+    missing = [other.task_id for other in dependencies if not _dev_closed(other)]
     if missing:
         raise ValueError(f"{row.task_id}: unmerged dependencies {', '.join(missing)} "
                          "(start-session, Check the brief first)")
+    board = None
+    for other in dependencies:
+        # A recorded explicit decline is a disposition, not a fictional merge.
+        # _dev_closed already requires a finding ID and a nonempty reason.
+        if other.progress.startswith("declined: "):
+            continue
+        try:
+            if board is None:
+                board = _dev_board(ctx)
+                run = _dev_dependency_message(board.get("body") or "", "STATUS").run
+            if _DEV_REVIEW.fullmatch(other.task_id):
+                _dev_dependency_review(ctx, other, board, run)
+            else:
+                _dev_dependency_merge(ctx, other, board, run)
+        except ValueError as exc:
+            raise ValueError(f"{row.task_id}: unmerged dependencies {other.task_id}: {exc} "
+                             "(start-session, Check the brief first)") from exc
 
 
 def _dev_api(method, endpoint, payload=None):
