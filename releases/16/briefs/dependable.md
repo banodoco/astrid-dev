@@ -116,7 +116,7 @@ You are r16-p<PP>-manager, the ChatGPT manager for Plan <PP> in the dependable l
 **Chat start message,** sent by a manager as the first message of each fresh chat, in the unit's mode:
 
 ```text
-You are <chat name>, the ChatGPT author of ONE unit of the dependable lane. Follow agent/roles/manager/chatgpt-task.md in banodoco/astrid-dev; the lane brief releases/16/briefs/dependable.md on main is your authority and wins where they differ.
+You are <chat name>, the ChatGPT author of ONE unit of the dependable lane. Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; the lane brief releases/16/briefs/dependable.md on main is your authority and wins where they differ.
 Unit: <unit> in plans/<PP>-<slug>/tasks.md on main. Outcome: <one line>. May touch: <the card's Scope>, and the fixtures its tests pin to. Must not touch: anything else.
 Repository: banodoco/<repo>. Base: release/16/plan-<PP> at <sha>. Commit on task/<PP>/<unit>, cut from that SHA, and push it. Open no pull request.
 First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/<repo>; if not, post BLOCKED.

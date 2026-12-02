@@ -87,7 +87,7 @@ Dated and append-only; this is the one home for this lane's rulings.
 
 - **Decisions and their reasons:** each plan's `inputs.md` Owner decisions: [Plan 113](../../../plans/113-cloneable-workspace-template/inputs.md#owner-decisions), [Plan 114](../../../plans/114-dev-declares-its-structure-once/inputs.md#owner-decisions).
 - **Skills:**
-  - [run a plan's ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md) and [do one task](../../../agent/roles/manager/chatgpt-task.md), for managers and chats;
+  - [run a plan's ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md) and [do one task](../../../agent/roles/worker/chatgpt-task.md), for managers and chats;
   - the [improve workstream](../../../agent/shared/workstreams/improve.md), for Plan 114's changes to astrid-dev's own checks;
   - Otto's own `README.md` and `docs/contract.md`, for Plan 113.
 
