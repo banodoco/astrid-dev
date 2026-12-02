@@ -52,6 +52,30 @@ The pinned source and destination are recorded.
 """
 
 
+# Each expected source is a real rule section, not just a documentation homepage.
+RULE_URL = "https://github.com/banodoco/astrid-dev/blob/main/"
+
+
+def assert_rule_links(test, receipt, expected, diagnostic=None):
+    rendered = receipt.render()
+    test.assertTrue(receipt.missing, rendered)
+    matching = [line for line in receipt.missing
+                if diagnostic is None or diagnostic in line.split(" — governing rule: ")[0]]
+    test.assertTrue(matching, rendered)
+    for rule in expected:
+        test.assertTrue(any(RULE_URL + rule in line for line in matching), rendered)
+    for missing in receipt.missing:
+        test.assertIn(" — governing rule: ", missing)
+        links = missing.split(" — governing rule: ")[-1].split("; ")
+        for link in links:
+            test.assertTrue(link.startswith(RULE_URL), missing)
+            path, anchor = link[len(RULE_URL):].split("#", 1)
+            headings = re.findall(r"(?m)^#{1,6} (.+)$", (ROOT / path).read_text(encoding="utf-8"))
+            anchors = {re.sub(r"[^a-z0-9 _-]", "", title.lower()).replace(" ", "-")
+                       for title in headings}
+            test.assertIn(anchor, anchors, link)
+
+
 class DevPlanningTransitionsTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -133,8 +157,21 @@ class DevPlanningTransitionsTests(unittest.TestCase):
         before = self.snapshot()
         receipt = self.invoke("plan-new", slug="demo")
         self.assertIn("slug already in use", receipt.render())
+        assert_rule_links(self, receipt, ("agent/shared/workstreams/plan.md#steps",))
         self.assertFalse(receipt.ok)
         self.assertEqual(self.snapshot(), before)
+
+    def test_invalid_slug_refusal_links_the_scaffold_rule(self):
+        before = self.snapshot()
+        for dry_run in (True, False):
+            receipt = self.invoke("plan-new", slug="Invalid Slug", dry_run=dry_run)
+            self.assertFalse(receipt.ok, receipt.render())
+            self.assertIn("slug must be lowercase words joined by hyphens", receipt.render())
+            assert_rule_links(self, receipt, ("agent/shared/workstreams/plan.md#steps",
+                                             "docs/workflow-transitions.md#commands"))
+            self.assertEqual(receipt.changed, ())
+            self.assertEqual(receipt.posted, ())
+            self.assertEqual(self.snapshot(), before)
 
     def test_ready_records_checklist_and_date_without_status_change(self):
         folder = self.define()
@@ -534,6 +571,23 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 result = self.invoke(name, *argv, dry_run=dry_run)
                 self.assertFalse(result.ok, result.render())
                 self.assertIn(diagnostic, result.render())
+                # Every non-readiness refusal keeps its original diagnostic
+                # and the actual source anchor in both execution modes.
+                expected = {
+                    "plan-claim": ("agent/shared/workstreams/start-session.md#procedure"
+                                   if diagnostic != "review-limits" else
+                                   "agent/shared/run-contract.md#review-and-promotion-boundaries"),
+                    "task-claim": "agent/shared/workstreams/start-session.md#procedure",
+                    "task-close": "agent/shared/workstreams/close-task.md#steps",
+                    "review-start": ("agent/roles/manager/review.md#who"
+                                     if "wrote covered code" in diagnostic else
+                                     "agent/roles/manager/review.md#steps"),
+                    "review-verdict": "agent/roles/manager/review.md#the-reviewer-brief",
+                    "submit": "agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox",
+                    "plan-complete": "agent/shared/workstreams/land.md#record-plan-completion",
+                    "plan-move": "agent/shared/workstreams/move-to-release.md#steps",
+                }
+                assert_rule_links(self, result, (expected[name],), diagnostic)
                 self.assertEqual(result.changed, ())
                 self.assertEqual(result.posted, ())
                 self.assertEqual(self.snapshot(), before)
