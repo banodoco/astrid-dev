@@ -12,7 +12,7 @@
 
 **Estimate:** About 3–5 weeks.
 
-**Waiting on:** Step 0 must determine whether an installed pack can run a renderer. Coordinate shared host and Remotion runtime files with the host lane's Plans 13 and 83 under the shared-execution-host ruling; Plan 87 supplies the real-render regression gate.
+**Waiting on:** Step 0 must determine whether an installed pack can run a renderer. Reserve specific shared host functions with Plans 13 and 83 when touched under the shared-execution-host ruling; Plan 87 supplies the real-render regression gate.
 
 **Vision gaps:** [Dependable pack lifecycle](../../vision/gaps/F-004-pack-lifecycle.md) (primary).
 
@@ -30,18 +30,18 @@ The pack provides schema and validation, an iframe preview, frame-exact renderin
 
 ## Sequence
 
-0. Freeze Lantern Valley stills, the text-plane fixture and Marketing film baselines; inventory focused tests and determine whether an installed pack can run a renderer.
-1. Define the clip contribution, capture-host API and capability routing contract.
+0. Freeze the Lantern Valley stills (t00/t30/t54) and the text-plane fixture as parity goldens; inventory focused tests. Run an installed renderer through the real command path before step 5 can be enabled. Freeze preview and export separately, with tolerance fixed up front.
+1. Define the clip contribution, capture-host API and capability routing contract. Preserve Runtime live-scene admission: the persisted clip ID (`store.py:2260`) and inline-scene envelope checked against immutable objects (`store.py:2301`); run `tests/test_canonical_render_admission.py:547` and neighboring mismatch cases against the packaged route.
 2. Replace App hard-coded routing and IDs with registration, generalize Agent timing and expose the capture host, and move compositions and npm packages into the pack.
 3. Prove frame, still, render-time and editor-load parity, retaining lazy loading and Plan 87's real-render check.
-4. Ship the separate in-repo pack included by default, retaining the old renderer ID as an alias.
+4. Ship the separate in-repo pack included by default, retaining the old renderer ID as an alias; repeat preview and export parity and the disabled-pack opening check after packaging.
 5. Only if step 0 confirms an installed pack can run a renderer, move to poms_packs with the existing install, update and rollback route and a clear missing-pack read-only message. A third-party 3D pack and stronger isolation are later work.
 
 The lane's records manager writes executable cards in [tasks.md](tasks.md).
 
 ## Definition of done
 
-All Three.js code, npm packages and docs belong to one pack whose manifest declares its clip type, editor extension and export path. A text search finds no Three.js or live-scene names in Agent core, the shared Remotion project or App source except compatibility aliases and tests. The App chooses by declared capability. Lantern Valley stills, Marketing's Lantern Valley film and the text-plane fixture match baseline frame for frame or within a recorded tolerance in preview and export. Render time stays within baseline; focused tests and Plan 87's real-render check pass; existing projects open and render unchanged. The pack ships by the existing default-pack route, and disabling it leaves projects openable with a clear message.
+All Three.js code, npm packages and docs belong to one pack whose manifest declares its clip type, editor extension and export path. A text search finds no Three.js or live-scene names in Agent core, the shared Remotion project or App source except compatibility aliases and tests. The App chooses by declared capability. The Lantern Valley stills (t00/t30/t54) and the text-plane fixture match baseline frame for frame or within the tolerance fixed up front, separately in preview and export. Render time stays within baseline; focused tests and Plan 87's real-render check pass; existing projects open and render unchanged. The pack ships by the existing default-pack route, and disabling it leaves projects openable with a clear message.
 
 ## Read next
 
