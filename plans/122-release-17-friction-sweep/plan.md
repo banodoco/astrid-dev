@@ -11,7 +11,7 @@
 
 ## Outcome and scope
 
-Fix the seven bounded issues on [the board](items.md), with each check made red first. Stop dispatch at Release 17 freeze; route unfinished work and close out Later before the plan PR. This sweep does not gate qualification.
+Fix the eight bounded issues on [the board](items.md), with each check made red first. Stop dispatch at Release 17 freeze; route unfinished work and close out Later before the plan PR. This sweep does not gate qualification.
 
 ## Existing work and decision
 

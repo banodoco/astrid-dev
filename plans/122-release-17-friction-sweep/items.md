@@ -25,6 +25,7 @@ No waves recorded.
 | I5 | [#1397](https://github.com/banodoco/astrid-dev/issues/1397) | Runtime-backed action errors buried in tracebacks | action errors | N | Agent / Runtime | A failing sdk.invoke(wait=True) presents the actionable error without repeated tracebacks. | message and hint: structural error-to-action test | yes | — | triaged |
 | I6 | [#1408](https://github.com/banodoco/astrid-dev/issues/1408) | Pack validation passes what admission rejects | pack validation | N | Agent / Runtime | The same invalid pack fails validation before admission; a valid pack passes both. | product behaviour: new kept test | yes | — | triaged |
 | I7 | [#2586](https://github.com/banodoco/astrid-dev/issues/2586) | No supported run-astrid python entry | launcher | N | Agent / Runtime | Invoke an SDK script through run-astrid python in a disposable install with the required environment; failure propagates. | product behaviour: new kept test | yes | — | triaged |
+| I8 | [#1253](https://github.com/banodoco/astrid-dev/issues/1253) | Installed timeline renders refused at launch validation | render launch | N | Agent / Runtime | Verify first on an installed Release 16 build: a timeline render is admitted and launched; if it no longer reproduces, close with that evidence; if the fix needs a contract change, make it a cause | verify-and-close, or product behaviour: new kept test | yes | — | triaged |
 
 ### Attempts
 

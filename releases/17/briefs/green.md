@@ -21,7 +21,6 @@ Runtime, App and Agent main are green by cause and stay green; recorded boundari
 | [39 green mains](../../../plans/39-green-mains/plan.md) | 17 | After the hold, GM-Q under D14 and D15; coordinate any urgent served-branch maintenance with the Release 16 Lead: the Runtime's nine quarantine entries expire 1 Dec on served `main` and `release/15/main` (12 Dec on `release/16/main`), the App's four on 8 Dec; reconcile the App ledger with Plan 79 LM-4 before changing it. GM-0 next, then GM-2 and GM-4 in parallel on the owner's go and CI room; GM-5 after GM-3/4. Merge forward the Release 16 Qualifier's App `test.yml` JSON reporter before writing another adapter. Re-base the cards to Release 17 first. | Plan `release/17/plan-39` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 | [91 agent main green](../../../plans/91-agent-main-green/plan.md) | 17 | Preserve draft astrid-agent#618 (AG-1); carry the owner’s STOP lift into mailbox #1826 and complete the Lead’s target handover before target-dependent dispatch. Independent repairs may proceed; full Agent CI after Release 16 is announced. | Agent continued branch: follow the [Continued branches ruling](../../17.md#rulings). |
 | [50 recorded boundaries](../../../plans/50-recorded-boundaries/plan.md) | 17 | Offline fixtures under the refreshed Release 17 D1. | Plan `release/17/plan-50` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
-
 | [122 Release 17 friction sweep](../../../plans/122-release-17-friction-sweep/plan.md) | 17 | At lane launch after Release 16 is done; each item’s failing check first; stop at Release 17 freeze and route leftovers. | `release/17/plan-122` in astrid-dev and affected product repositories; not yet cut. |
 
 ## Queue
@@ -74,7 +73,6 @@ Execution units are in [Plan 39](../../../plans/39-green-mains/tasks.md), [Plan 
 ## Owner only
 
 - Plan 122: decide the `down` authority question in #2584 before any authority change.
-
 - Plan 39’s other open decisions, including any assertion or quarantine decision reserved in its inputs.
 - Scope or completion changes, spending, access, machines, credentials and publication. Bring release-level landing order and pins to the Lead.
 
