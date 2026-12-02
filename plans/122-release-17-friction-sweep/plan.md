@@ -5,13 +5,13 @@
 **Status:** queued
 **Owner:** Unassigned
 **Estimate:** TBD
-**Waiting on:** Release 16 completion and green lane launch.
+**Waiting on:** Release 16 completion and hardening lane launch.
 
 **Vision role:** Foundational enabler — reliable everyday product journeys.
 
 ## Outcome and scope
 
-Fix the eight bounded issues on [the board](items.md), with each check made red first. Stop dispatch at Release 17 freeze; route unfinished work and close out Later before the plan PR. This sweep does not gate qualification.
+Reconcile the eight existing bounded items and the [shipping issue audit](../../releases/17/evidence/scoping/2026-12-02-shipping-issue-audit.md); verify on installed Release 16 before fixing, with each check made red first. Stop dispatch at Release 17 freeze; route unfinished work and close out Later before the plan PR. The whole sweep is not a shipping gate; reproduced failures blocking a supported 0.1 journey are, through [Plan 124](../124-release-17-qualification/checks.md). Do not defer harm merely because a freeze was reached. Larger causes get a bounded reviewed scope and a named owner; never weaken custody or save checks.
 
 ## Existing work and decision
 

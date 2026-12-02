@@ -18,7 +18,7 @@
 
 ## Outcome and scope
 
-Each [card](tasks.md) ships independently when proven or moves to Release 18 at the cut: Linux NVIDIA GPU via Docker/Podman and CDI, with its weaker shared-kernel boundary disclosed; in-box engines and ComfyUI where Plan 94 permits; macOS Apple Silicon through Docker Desktop using cloud or host-ComfyUI generation; Windows via experimental upstream WSL 2, labelled preview; opt-in folder shares for Plan 80 in-place media with risk disclosed; App box status and permissions; gateway restart after reboot. Plan 94 is in Release 18; do not imply its pieces are available in Release 17.
+Each [card](tasks.md) ships independently when proven or moves to Release 18 at the cut: Linux NVIDIA GPU via Docker/Podman and CDI, with its weaker shared-kernel boundary disclosed; in-box engines and ComfyUI where Plan 94 permits; macOS Apple Silicon through Docker Desktop using cloud or host-ComfyUI generation; Windows via experimental upstream WSL 2, labelled preview; opt-in folder shares for Plan 80 in-place media with risk disclosed; App box status and permissions; gateway restart after reboot. Plan 94's needed dependability rows are restored to Release 17 hardening; consume only actual landed and qualified engine pieces, and defer OS-2 if its own proof cannot pass. Do not infer in-box support from host support.
 
 ## Existing work and decision
 

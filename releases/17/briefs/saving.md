@@ -70,6 +70,8 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 ## Cut line and coordination
 
+- **0.1 recovery checks (owner, 2 Dec 2026):** [Shipping issue audit](../evidence/scoping/2026-12-02-shipping-issue-audit.md) routes #1246/#1402 stuck/overlapping SDK writes, #732/#1347 rejection and ACK-reload recovery, #2284 native track-edit persistence and #1793/#1521 large signed-realm reopen to Plans 63/121 (Plan 38 for actual startup/custody seam). Reproduce on exact installed candidate, credit already-landed work, retain every existing assertion and integrity check; do not clear unknown custody or widen timeouts as a substitute for correctness. [Plan 124](../../../plans/124-release-17-qualification/checks.md) independently proves the joined result. Existing 63/121 ownership remains unchanged; larger causes need bounded scope review.
+
 - **Never slips:** No harm on supported save journeys.
 - **Slips first:** Plan 80's phase 2 clone (D10), then Plan 18 Phase A.
 - **Shared functions and fixtures:** Agent #720 merged #718, #2576 and #2595 in `ee2d63f6`. Plan 121 owns commit-contract repairs in `sync.py` failure handling and `_commit_patch.py` inverse images; The saving lane obtains Plan 91 AG-A8, AG-B7 and AG-B10 failing selectors and proves the joined result itself, coordinating with test owners. The broader Plan 91 programme is deferred; these witnesses remain required. Reserve only overlapping functions; AG-B9 checks Plan 11’s rendering manifest and H3 imports before editing. Coordinate Plan 79 LM-R with Plan 63 DS-1/DS-5; DS-3 parity consumes Plan 121’s reply fixture. Plan 80 IP-1 proceeds independently in `media_add.py:_selection`; IP-4b follows Plan 63 DS-6 in `dataProvider.ts`.

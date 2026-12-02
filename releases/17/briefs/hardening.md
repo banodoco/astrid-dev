@@ -12,7 +12,7 @@ This is the lane's master document. For this lane it wins over the orchestrator 
 
 ## Outcome
 
-Safe install and update journeys preserve lived-in state and refuse harm.
+Safe install, update and recovery preserve lived-in state and refuse harm. Existing generation, preview, render/export and task restart/recovery work on advertised supported setups, without developer intervention.
 
 ## Plans and order
 
@@ -21,11 +21,13 @@ Safe install and update journeys preserve lived-in state and refuse harm.
 | [30 update everywhere](../../../plans/30-update-everywhere/plan.md) | 17 | R17-0, disposable systemd 249/252 probe and cards B/C now; disjoint UR-15 platform work after the probe; final Linux proof after 38-08U | `release/17/plan-30` in affected repositories; early base per release ruling |
 | [09 install and update confidence](../../../plans/09-install-and-update-confidence/plan.md) | 17 | R17-0, 09-B disk check code and 09-C writing now; 09-A takes the Qualifier’s journey-file handoff at freeze (3 Dec 08:00Z); 09-C runs after 38-03 | `release/17/plan-09` in affected repositories; early base per release ruling |
 | [10 Pinokio qualification](../../../plans/10-pinokio-qualification/plan.md) | 17 | PIN-0′ records, PR-1 paired recovery and KS-1 Linux kill-while-busy witness now; RB-1 after Release 16 is announced, based on 09-A’s workflow changes | `release/17/plan-10` in affected repositories, including astrid-pinokio; early base per release ruling |
-At Release 17 open, the carried rows of [Plan 29](../../../plans/29-update-and-release/plan.md), [Plan 31](../../../plans/31-releases-from-astrid-dev/plan.md) and [Plan 38](../../../plans/38-one-process-identity/plan.md) join after handover; cut their plan branches then.
+| [122 Release 17 friction sweep](../../../plans/122-release-17-friction-sweep/plan.md) | 17 | Reconcile the live issue audit on the installed Release 16 base; red first; fix bounded shipping blockers, route larger causes before dispatch | `release/17/plan-122` in affected repositories, not yet cut |
+
+At Release 17 open, the carried rows of [Plan 29](../../../plans/29-update-and-release/plan.md), [Plan 31](../../../plans/31-releases-from-astrid-dev/plan.md) and [Plan 38](../../../plans/38-one-process-identity/plan.md) join after handover, together with [Plan 94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) 94-C/D/I/J/P and the needed unlanded [Plan 90](../../../plans/90-workflow-setup-exact-plan/plan.md) setup/recovery rows; cut their plan branches then. Preserve the running Release 16 manager and all current branches until the handoff; one owner per shared function.
 
 ## Queue
 
-The execution units in [09](../../../plans/09-install-and-update-confidence/tasks.md), [30](../../../plans/30-update-everywhere/tasks.md), [10](../../../plans/10-pinokio-qualification/tasks.md), and the carried rows of [29](../../../plans/29-update-and-release/tasks.md), [31](../../../plans/31-releases-from-astrid-dev/tasks.md) and [38](../../../plans/38-one-process-identity/tasks.md) are the queue. Each manager first rewrites its plan's cards to its locked scope review as R17-0. Card missing units before dispatch; never weaken a check.
+The execution units in [09](../../../plans/09-install-and-update-confidence/tasks.md), [30](../../../plans/30-update-everywhere/tasks.md), [10](../../../plans/10-pinokio-qualification/tasks.md), [122](../../../plans/122-release-17-friction-sweep/tasks.md), and the carried rows of [29](../../../plans/29-update-and-release/tasks.md), [31](../../../plans/31-releases-from-astrid-dev/tasks.md) and [38](../../../plans/38-one-process-identity/tasks.md) plus [94](../../../plans/94-dependable-environment-setup-and-recovery/tasks.md) and the needed [90](../../../plans/90-workflow-setup-exact-plan/tasks.md) rows are the queue. Each manager first rewrites its plan's cards to its locked scope review as R17-0. Card missing units before dispatch; never weaken a check.
 
 ## How it runs
 
@@ -58,7 +60,9 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 ## Standing rulings
 
-- **Release gates:** Hosted product CI waits until Release 16 is announced. At Release 17 open, hand over carried rows of 29, 31 and 38 from `dependable-orchestrator`, cut `release/17/plan-<PP>` branches, merge `release/17/main` into early branches and re-run focused proof. Final Mac/Windows proofs for 09 and 10 wait for 38-02 and 38-03 (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **0.1 shipping cut (owner, 2 Dec 2026):** Retest the [shipping issue audit](../evidence/scoping/2026-12-02-shipping-issue-audit.md) on installed builds, first reuse landed fixes, and resolve supported-path blockers. Plan 09 owns the #2647/#2582 manifest compatibility witness (coordinate Plan 93 delivery/Plan 31 release guards). Plan 38 owns the custody/restart overlap review for #1514 and #2324; any gap beyond it becomes a bounded cause before new implementation. Plan 94 restores its needed real-hardware and recovery proof, with Plan 90's exact setup interface; RunPod safety is required without expanding paid authority. The independent [Plan 124 Qualifier](../../../plans/124-release-17-qualification/checks.md) verifies the integrated candidate and reports to the Lead. Fixing proof gaps is not permission to relax existing checks or accept a false ready state.
+
+- **Release gates:** Hosted product CI waits until Release 16 is announced. At Release 17 open, hand over carried rows of 29, 31, 38, 94 and needed 90 from `dependable-orchestrator`, cut `release/17/plan-<PP>` branches, merge `release/17/main` into early branches and re-run focused proof. Final Mac/Windows proofs for 09 and 10 wait for 38-02 and 38-03 (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 - **Process ownership:** 09 UR-15d/i, 10 adapter edits and 30 LA-5 remain held on Plan 38's Agent change (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 - **Chrome:** use the [shared lease](../../../agent/shared/workstreams/codex-app.md#share-chrome), release promptly and, if busy, wait five minutes and retry (owner, 1 Dec 2026).
 - **Old systemd:** Plan 30 keeps support; UR-16a moves to Release 18 (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).

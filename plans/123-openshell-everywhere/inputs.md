@@ -8,7 +8,7 @@
 
 **Prior art:** [Plan 15's review](../15-openshell-safe-execution/evidence/2026-12-02-scope-review.md) identifies drivers, platforms and existing scripts at the reviewed revisions.
 
-**Approach:** Extend the Linux preview in independently provable cards; retain the weaker GPU boundary and folder-share risk in user disclosures. Plan 94 remains a Release 18 dependency.
+**Approach:** Extend the Linux preview in independently provable cards; retain the weaker GPU boundary and folder-share risk in user disclosures. Plan 94's needed dependability rows are now Release 17 hardening carry; OS-2 still depends on the exact proved engine pieces, not the date or an unproved pin.
 
 **Challenge:** Reviewed — [scope review](../15-openshell-safe-execution/evidence/2026-12-02-scope-review.md); the owner chose broader scope than its first-release recommendation. See also the [saving and OpenShell sense check and Lead disposition](../../releases/17/evidence/scoping/2026-12-02-sense-check-saving-openshell-astra.md).
 

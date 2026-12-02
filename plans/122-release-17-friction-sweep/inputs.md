@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Accepted — seven friction items, green lane, held until Release 16 is done (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+**Scope decision:** Accepted — eight recorded friction items, now in hardening, held until Release 16 is done (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Prior art:** [Triage evidence](../../releases/17/evidence/scoping/2026-12-02-issue-triage.md) records the inventory and prior partial fixes; reuse those paths and existing test fixtures.
 
@@ -16,9 +16,11 @@
 
 **Review rounds:** R at most 1 round on the integrated result; total review budget 1 round, Lead recommendation pending owner confirmation. No intermediate review stop: the items are independent and reclassify if they require a contract change.
 
-**Run start:** Lane [green](../../releases/17/briefs/green.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until freeze and routing of remaining work.
+**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until freeze and routing of remaining work.
 
 ## Owner decisions
+
+- **2 Dec 2026 shipping cut:** Restore this sweep in hardening. Reconcile the [live shipping issue audit](../../releases/17/evidence/scoping/2026-12-02-shipping-issue-audit.md). Prioritize installed rendering, preview, restart and recovery; verify old reports first and do not duplicate landed repairs. A current supported-path blocker must be fixed or the support claim explicitly withdrawn by the owner; ordinary non-harm friction may carry. Reuse the existing SW-1 and review budget; broader causes need separate bounded owner disposition.
 
 - **D1:** Does `down` have authority on the install type in [#2584](https://github.com/banodoco/astrid-dev/issues/2584)? Options: support it with an explicit authority contract, or give an already supported recovery. Recommend the supported recovery unless the owner authorizes the contract change; reproduce first.
 
@@ -28,4 +30,4 @@ At launch record each affected repository, release base SHA, retained changes an
 
 ## References
 
-[Issue triage](../../releases/17/evidence/scoping/2026-12-02-issue-triage.md) and [green lane brief](../../releases/17/briefs/green.md).
+[Issue triage](../../releases/17/evidence/scoping/2026-12-02-issue-triage.md) and [hardening lane brief](../../releases/17/briefs/hardening.md).
