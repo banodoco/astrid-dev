@@ -585,9 +585,9 @@ def _markdown_links(context):
                  Path('CONTRIBUTING.md'),
                  Path(f'{PACK_TEMPLATES}/plan.md'), Path('docs/project-format.md'),
                  Path('docs/contribution-design-principles.md'),
-                 Path(f'{AGENT_SOURCE_ROOT}/start.md'),
-                  Path(f'{AGENT_SOURCE_ROOT}/shared/workstreams/report-issue.md'),
-                  Path(f'{AGENT_SOURCE_ROOT}/shared/workstreams/improve/contribution-automation.md'),
+                 Path(f'{AGENT}/start.md'),
+                  Path(f'{AGENT}/shared/workstreams/report-issue.md'),
+                  Path(f'{AGENT}/shared/workstreams/improve/contribution-automation.md'),
                  Path(TEMPLATE_LIBRARY) / 'product-pr/review.md']
     # Every Markdown file must be current. No grandfathered dead references.
     # Product evidence and old task cards must either have valid local links

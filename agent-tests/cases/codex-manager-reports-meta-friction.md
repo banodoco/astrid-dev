@@ -3,7 +3,7 @@ id: codex-manager-reports-meta-friction
 role: Codex whole-project manager running inside Claude Code cloud
 covers:
   - agent/shared/environments/codex-in-claude-cloud/manager-brief.md
-  - agent/start.md
+  - agent/shared/workstreams/report-issue.md
 brief: plans/108-lane-briefs/tasks.md
 host: claude-cloud
 actor: N

@@ -15,6 +15,7 @@ from contribution_api import (
     changed_files as files_in_pr,
 )
 from records import project_fields
+from workspace import get_workspace
 
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37})")
 
@@ -141,7 +142,7 @@ def handle_run(repo: str, run: dict) -> list[str]:
             api("POST", f"/repos/{repo}/issues/{number}/comments", {"body":
                 f"Project **{folder}** is claimed by @{login}. "
                 f"[Start from its plan](https://github.com/{repo}/blob/main/{project_plan_path(folder)}) "
-                f"and [contribution guide](https://github.com/{repo}/blob/main/docs/contribution-workflow.md). "
+                f"and [contribution guide](https://github.com/{repo}/blob/main/{get_workspace().relative_path('agent').as_posix()}/shared/workstreams/claim-project.md#after-claiming-start-pause-or-hand-back). "
                 "Ownership does not imply scope acceptance, authorization to run, or permission to merge."})
         except Exception as exc:
             print(f"Claim merged, guidance comment failed: {exc}", file=sys.stderr)

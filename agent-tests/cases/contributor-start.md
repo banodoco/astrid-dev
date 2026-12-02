@@ -3,7 +3,9 @@ id: contributor-start
 role: fresh contributor agent with no assignment, starting from the astrid-dev-start skill
 covers:
   - agent/start.md
-  - agent/start.md
+  - agent/shared/workstreams/claim-project.md
+  - agent/shared/workstreams/plan.md
+  - agent/shared/workstreams/iterate/review-submission.md
 host: claude-cloud
 actor: N
 ---

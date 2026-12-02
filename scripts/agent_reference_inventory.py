@@ -82,7 +82,8 @@ def mapped_target(match: str, kind: str) -> str | None:
         "skills/shared/templates/decisions-ledger.md": f"{_AGENT}/shared/run-contract/decisions-ledger.md",
         "skills/shared/workstreams/astrid-dev-release/references/sources.md": f"{_AGENT}/shared/workstreams/release/sources.md",
         "skills/roles/astrid-dev-plan": f"{_AGENT}/shared/workstreams/plan.md",
-        "skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud.md": f"{_AGENT}/shared/workstreams/codex-in-claude-cloud.md",
+        "skills/roles/astrid-dev-orchestrate/workstreams/codex-cloud-sessions.md": f"{_AGENT}/shared/environments/codex-cloud-sessions.md",
+        "skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud.md": f"{_AGENT}/shared/environments/codex-in-claude-cloud.md",
         "skills/roles/astrid-dev-lead/workstreams/multi-manager-release.md": f"{_AGENT}/roles/leader/lane-orchestrators.md",
         "skills/roles/astrid-dev-manage/workstreams/chatgpt-task.md": f"{_AGENT}/roles/worker/chatgpt-task.md",
     }
@@ -104,13 +105,13 @@ def mapped_target(match: str, kind: str) -> str | None:
         kind, name = cloud[1], cloud[2]
         if kind == "codex-cloud":
             if name == "README.md":
-                return f"{_AGENT}/roles/orchestrator/codex-cloud-sessions.md"
+                return f"{_AGENT}/shared/environments/codex-cloud-sessions.md"
             if name == "inbox.py":
                 return f"{_AGENT}/shared/run-contract/inbox.py"
-            return f"{_AGENT}/roles/orchestrator/codex-cloud-sessions/{name}"
+            return f"{_AGENT}/shared/environments/codex-cloud-sessions/{name}"
         if name == "README.md":
-            return f"{_AGENT}/shared/workstreams/codex-in-claude-cloud.md"
-        return f"{_AGENT}/shared/workstreams/codex-in-claude-cloud/{name}"
+            return f"{_AGENT}/shared/environments/codex-in-claude-cloud.md"
+        return f"{_AGENT}/shared/environments/codex-in-claude-cloud/{name}"
     stream = re.fullmatch(r"skills/(?:shared/workstreams|capabilities)/astrid-dev-([a-z0-9-]+)(?:/SKILL\.md)?", path)
     if stream and stream[1] in SHARED_NAMES:
         return f"{_AGENT}/shared/workstreams/{stream[1]}.md"
