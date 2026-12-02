@@ -18,15 +18,9 @@ The accepted speed plan, its `costs.md` board, its plan branch, the meter's fixt
 
 ## Procedure
 
-Trace the action until the stages sum to its wall time, give every cost a verdict, fix this plan's costs in a wave, re-measure live, and repeat until the stop.
-
-## Completion
-
-The board's last two rounds meet the budget, or the floor table shows what is left and the owner agrees to close. Every follow-up has a disposition.
-
 Speed specializes [live-loop](live-loop.md): it inherits its roles, strategist consultation, public-interface runs, stops and hygiene. It replaces the scenario set and round record with the meter and costs board, uses sweep slots for fixes, and adds the budget and in-scope exhaustion stops below. Follow [measurement](../../shared/workstreams/measurement.md) for setup and hygiene. The [run contract](../../shared/run-contract.md) governs delegation and test authority.
 
-## The board
+### The board
 
 - **Budget and meter.** One action, one fixture, one way of running the stack. A round that changes the meter records why, and is not compared with earlier rounds as if it were the same.
 - **A cost** is one named piece of the wall time: a stage, its seconds, how many times it runs, and a verdict. Count the repeated work in it: reads, hashes, copies, probes, discovery passes, process starts and round trips. A count catches what a time hides.
@@ -37,7 +31,7 @@ Speed specializes [live-loop](live-loop.md): it inherits its roles, strategist c
   - **Structural:** it is spread across many repeated small costs, or needs a contract or a long-lived process to change. It takes precedence over fix now. Route it through the follow-up workstream and consult the owner before dispatching any structural change, regardless of size. Reuse a recorded owner decision.
 - **States** of a fix-now cost: `named` → `red` → `fixing` → `verified` → `landed`, or `routed` with a link.
 
-## The round
+### The round
 
 1. **Trace the meter's action live,** inside a real task on a running stack, not only in tests. Inputs, sources and custody differ there, and some faults only show there.
 2. **Make the stages sum to the wall time.** A stretch with no span is the next thing to trace, not a rounding error. Split it until every second belongs to a named function at file:line.
@@ -47,11 +41,11 @@ Speed specializes [live-loop](live-loop.md): it inherits its roles, strategist c
 6. **Verify** by [sweep's slot rules](sweep.md#the-slots). Before claiming verification, turn every live-only defect into a minimal fixture and failing check under [Plan's rebuildable-proof rule](../../shared/workstreams/plan.md#write-the-task-list).
 7. **Re-measure the meter** on the integrated branch, warm and cold, and record the round. Check that the output is unchanged: frames, audio and quality for media, or the same bytes where the action should produce them.
 
-## The floor
+### The floor
 
 Fill the floor table with measured inherent minimums and avoidable costs, their removal and owners. A guarantee alone does not prove its current cost is minimal. Report the action time divided by the measured floor and by the accepted budget.
 
-## Stop
+### Stop
 
 - **Done:** the budget holds on two consecutive rounds.
 - **In-scope work exhausted:** remaining avoidable costs have owners and routes. Close the follow-ups, then close the plan only with the owner's agreement if the budget is unmet.
@@ -59,3 +53,7 @@ Fill the floor table with measured inherent minimums and avoidable costs, their 
   - a round's fixes move the time by less than its noise;
   - meeting the budget would weaken a guarantee.
 - **Freeze.** Stop dispatching at the release's freeze, as a sweep does.
+
+## Completion
+
+The board's last two rounds meet the budget, or the floor table shows what is left and the owner agrees to close. Every follow-up has a disposition.

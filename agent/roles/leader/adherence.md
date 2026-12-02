@@ -18,19 +18,13 @@ The rule-homes index in [agent/README.md](../../README.md), each role's page and
 
 ## Procedure
 
-Write the yardstick from the guidance, audit each session and each plan against it with cheap helpers, check the claims against the repositories, then synthesize and route.
-
-## Completion
-
-The result is posted on the Lead board; every doc-gap finding has a fix PR or an issue; every actor error has one correction on its board; every stall has a ruling; and the run sheet records what was checked.
-
 The governing idea: **judge each session against what its own role should be doing, not against what seems sensible.** A session that follows its guidance and gets a bad result points at the guidance. A session that departs from its guidance points at the session.
 
-## Two depths
+### Two depths
 
 The deep audit uses steps 1 to 7 below, over the last day, with the zoom-outs' posts as input.
 
-## Steps
+### Steps
 
 The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for every claim. The judgment and the routing are the Lead's, or one high-judgment session's ([routes](../../shared/run-contract.md#routing-and-bindings)).
 
@@ -70,8 +64,12 @@ The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for e
    Name the cause, the units it explains, and the one change that addresses it. Then rule on what is left unit by unit.
 7. **Report and record.** Post the one-page result on the Lead board: what is working, the ranked findings with their routes, and the owner's decisions. Record the run as an [agent-test run sheet](../../../agent-tests/runs/TEMPLATE.md), naming the commit read and the window.
 
-## Limits
+### Limits
 
 - It reads; it never edits a plan's code or merges anything.
 - A finding about the owner's own decisions goes to the owner as a question, not as a correction.
 - Run it on a window of at most a day, so each auditor's reading stays within its context.
+
+## Completion
+
+The result is posted on the Lead board; every doc-gap finding has a fix PR or an issue; every actor error has one correction on its board; every stall has a ruling; and the run sheet records what was checked.

@@ -20,13 +20,9 @@ The lane brief and the `tasks.md` files it links, on astrid-dev `main`; the owne
 
 Read only your brief, what it links (each plan's `tasks.md`, its guides and records) and your lane board. Decide within them. Come to the Lead or the owner only at the points the brief lists (its Owner only section for the owner, and each ready plan PR, for the Lead to merge), and at the anchor points below. The rules below, together with the [Codex-in-Claude workstream](../../shared/environments/codex-in-claude-cloud.md) for hosting Codex.
 
-## Completion
-
-Each plan landed: made ready by you, merged into `release/<N>/main` by the Lead, then its completion PR opened by you from the [completion template](../../../.github/PULL_REQUEST_TEMPLATE/project-completion.md). Then your last progress PR sets the brief's State to `done`; you tell the manager to stop, cancel your check-in, and post a closing note to the Lead and the owner.
-
 Written from Release 15's lanes (23 November 2026); the [process ledger](../../../docs/ledger/2026-11-23-lane-launch-lessons.md) has what went wrong without them.
 
-## Rules
+### Rules
 
 For an ordered queue, follow [keep a queue moving](start-project.md#keep-a-queue-moving).
 
@@ -44,3 +40,7 @@ For an ordered queue, follow [keep a queue moving](start-project.md#keep-a-queue
 - **Proof before hosted CI.** A speed change is profiled on the installed path before it is built and measured installed before CI; a functional change is shown working live. Hosted CI is the final check, never the discovery.
 - **Coordinate overlaps directly.** When the brief's Cut line and coordination names another lane touching the same code or fixture, agree the order with that session yourself; bring the Lead only a conflict you cannot settle.
 - **Merge your own records and plan branch.** Under the run contract's [merge rule](../../shared/run-contract.md#who-answers-for-a-run), your `tasks.md`-only progress PRs, your brief's ruling and State edits, evidence PRs of your own plan are yours (and your managers') to merge on a passing check or green CI. Task merges into a plan branch are the plan's manager's, as [the pipeline](../../shared/pipeline.md#branches-and-pull-requests) sets out. When a manager reports a plan ready (tasks merged, reviews accepted), run its full proof: send what fails back to the manager as tasks, or fix a small thing yourself. A merge into `release/<N>/main` is the Lead's: make the plan ready (merge `release/<N>/main` forward, settle conflicts through workers, get the full relevant suite green on CI), open the PR from the plan branch, and post it on the Lead's board.
+
+## Completion
+
+Each plan landed: made ready by you, merged into `release/<N>/main` by the Lead, then its completion PR opened by you from the [completion template](../../../.github/PULL_REQUEST_TEMPLATE/project-completion.md). Then your last progress PR sets the brief's State to `done`; you tell the manager to stop, cancel your check-in, and post a closing note to the Lead and the owner.
