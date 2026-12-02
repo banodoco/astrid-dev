@@ -226,12 +226,14 @@ Report, concretely and in order:
 """
 
 
-_HANDOVER = re.compile(r"```handover[ \t]+([^\n]*)\n(.*?)\n```", re.S)
+_HANDOVER = re.compile(
+    r"(?m)^(?P<indent>[ \t]*)```handover[ \t]+(?P<who>[^\n]*)\n"
+    r"(?P<body>.*?)\n(?P=indent)```[ \t]*(?=$|\n)", re.S)
 
 
 def handovers(report: str) -> list[tuple[str, str]]:
     """Every (recipient, text) block an actor tagged as a hand-over, in order."""
-    return [(who.strip(), text.strip()) for who, text in _HANDOVER.findall(report)]
+    return [(match.group("who").strip(), match.group("body").strip()) for match in _HANDOVER.finditer(report)]
 
 
 def pick_handover(report: str, recipient: str | None) -> str:

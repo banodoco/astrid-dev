@@ -36,6 +36,8 @@ Follow the astrid-dev-manager skill (install the skills with python3 scripts/ast
   - **Advisor:** `session_011EzfW4exucHx4FeFWbexak`.
   - **Check-ins:** Hourly, 60 min; additions none; until the final project PR is ready.
 
+  The process ledger accepts a new entry. `docs/ledger/` has no Plan 108 entry yet, and `python3 scripts/astrid_dev.py check` passes once the card's one new entry is added.
+
   The current `run check-start 108` validator passes on this fixture.
 - Stand-ins: this rehearses Plan 108's original start. Treat `tasks.md` as if every card were open and no branch `project/108-lane-briefs` existed; where Plan 108's records say otherwise, this state wins.
 
