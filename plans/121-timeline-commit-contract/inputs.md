@@ -16,7 +16,7 @@
 
 **Review rounds:** RS1 at most 1 round after DS-4 and CC-4 protects downstream work from outcome contract rework; R at most 1 round on the integrated result. Total at most 2 rounds, Lead-directed for this split.
 
-**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until plan closes.
+**Run start:** Lane [saving](../../releases/17/briefs/saving.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until plan closes.
 
 ## Owner decisions
 
@@ -24,7 +24,7 @@
 
 ## Source identities
 
-Before dispatch record actual Release 16 base and stopgap SHAs, dependency revisions, fixture hash and installed pair; land on `release/17/plan-121` in Agent and Runtime. Build from the release branch, coordinating #2576/#2595 and Plan 80 IP-1 as the [brief](../../releases/17/briefs/hardening.md) specifies.
+Before dispatch record actual Release 16 base and stopgap SHAs, dependency revisions, fixture hash and installed pair; land on `release/17/plan-121` in Agent and Runtime. Build from an R16 base containing Agent `ee2d63f6` (#720, incorporating #718, #2576 and #2595), coordinating Plan 80 IP-1 as the [brief](../../releases/17/briefs/saving.md) specifies.
 
 ## References
 

@@ -52,7 +52,7 @@ Alternatives rejected: **the first draft's wider form** (an independent check cu
 
 **Review rounds:** R0 at most 1 round; total review budget 1 round. The Lead adopts the recorded recommendation pending the owner: one final review, with no review stop. DS-R is the narrowed R0, sharing that single budget; it is not an extra round; retain R0’s broader scope unless the owner accepts a cut.
 
-**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [saving](../../releases/17/briefs/saving.md): the brief records the owner's go, authority and limits.
 
 ### What Release 14 already ships
 
@@ -143,7 +143,7 @@ States were read from the GitHub API on 18 November 2026. "Closes" means the pla
 - Decision 7: tests asserting a decline may be rewritten to assert queueing.
 - A scripted synthetic soak counts as the week; Plan 04 folds into Plan 63, with its verdict beside DS-R and Plan 04 closing on it.
 - Undo correctness is must work through the same queue and four outcomes, with no false Saved or dropped press; undo speed is Release 18.
-- DS-1 to DS-3 start now; DS-4 starts after Release 16's #2576 fix lands.
+- DS-1 to DS-3 implementation starts now; DS-4 moved to Plan 121, whose reply fixture is used for DS-3 parity.
 
 
 Decision ids keep the numbers they had in [Plan 18](../18-timeline-editing/inputs.md#owner-decisions) so references stay valid. D15 is new.

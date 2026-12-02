@@ -2,9 +2,9 @@
 
 **Lane:** host
 **Releases:** 17
-**State:** prepared; the owner gave the go and holds the launch until they say it is time (owner, 30 Nov 2026); launch order green, host, hardening, a few hours apart
+**State:** prepared; the owner's go is recorded and the launch is held until the owner says to start (owner, 2 Dec 2026)
 **Go:** given 30 Nov 2026 by the owner in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "I'm happy to go with what you recommend"
-**Orchestrator:** route S; `host-orchestrator`; session not started
+**Orchestrator:** Codex-app thread on the owner's computer, route S, signing `host-orchestrator`; session identity recorded at launch
 **Reviewer:** each manager starts an independent reviewer at the plan’s declared review rows by the [review workstream](../../../agent/roles/manager/review.md).
 **Board:** [`board: lane host`](https://github.com/banodoco/astrid-dev/issues/2427)
 
@@ -12,33 +12,34 @@ This is the orchestrator's master document and the home for this lane's current 
 
 ## Outcome
 
-Guard and characterize the execution host, then make a measured extraction without changing behavior; use that evidence to bound Plan 83.
+Guard and characterize the execution host, then make a measured extraction without changing behavior; use that evidence to bound Plan 83 and make Three.js a repeatable pack.
 
 ## Plans and order
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [13 execution host refactor](../../../plans/13-execution-host-refactor/plan.md) | 17 | Refreshed map and characterization tests alongside Plan 83, per the owner's partial-completion ruling; | Plan `release/17/plan-13` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
-| [83 execution host in modules](../../../plans/83-execution-host-in-modules/plan.md) | 17 | EX-4 → EX-5 and EX-6 → EX-7 as two tracks; EX-8 after Plan 38 custody rows 38-12/13; EX-9 after RS2. | Plan `release/17/plan-83` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [13 execution host refactor](../../../plans/13-execution-host-refactor/plan.md) | 17 | Refreshed map and characterization alongside Plan 83 tracks and Plan 11 baseline, per the owner's partial-completion ruling; | Plan `release/17/plan-13` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [83 execution host in modules](../../../plans/83-execution-host-in-modules/plan.md) | 17 | EX-4 → EX-5 and EX-6 → EX-7 as two tracks alongside Plan 13 and Plan 11 baseline; EX-8, RS2 and EX-9 are Release 18 unless the lane is ahead; EX-8 after Plan 38 custody rows 38-12/13 and EX-9 after RS2. | Plan `release/17/plan-83` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [11 Three.js as a pack](../../../plans/11-threejs-pack/plan.md) | 17 | R17-0 and step 0 baseline and installed-renderer check, then step 1 contract; steps 0–4 are in scope, and step 5 only if step 0 confirms an installed pack can run a renderer; packaging joins Plan 93 default-pack delivery and App projection before claiming installed parity | `release/17/plan-11` in affected repositories; early base per [release ruling](../../17.md#rulings) |
 
-On this brief's go, split into sibling modules now, preserving the `-m` entry point, patched lookups, class identity and source-closure measurement; Plan 38's and Plan 66's functions are reserved until they land in Release 16 ([Shared execution host ruling](../../17.md#rulings)).
+On lane launch, split into sibling modules now, preserving the `-m` entry point, patched lookups, class identity and source-closure measurement; Plan 38's and Plan 66's functions are reserved until they land in Release 16 ([Shared execution host ruling](../../17.md#rulings)).
 
 ## Queue
 
-First unit, R17-0: apply [the reconciliation](../evidence/reconciliation/2026-11-30-host.md) — re-base each plan and rewrite its stale cards in `tasks.md` before dispatching others.
+First unit, R17-0: apply [the reconciliation](../evidence/reconciliation/2026-11-30-host.md) to Plans 13 and 83, and rewrite Plan 11 cards to its locked scope; re-base and update stale cards in `tasks.md` before dispatching others.
 
-Execution units are in [Plan 13](../../../plans/13-execution-host-refactor/tasks.md), [Plan 83](../../../plans/83-execution-host-in-modules/tasks.md). Card missing units before dispatch; do not change a test or check to make it pass.
+Execution units are in [Plan 13](../../../plans/13-execution-host-refactor/tasks.md), [Plan 83](../../../plans/83-execution-host-in-modules/tasks.md), [Plan 11](../../../plans/11-threejs-pack/tasks.md). Card missing units before dispatch; do not change a test or check to make it pass.
 
 Plan 13’s Release 15 slice landed: the map and characterization, growth guard, first leaf extraction and EX-3 estimate, with eight review repairs. It reduced the host from 18,888 to 18,446 lines; exact plan-head full CI was cancelled. Only a small part is done: write the remaining Release 17 rows before dispatch, refresh the map and safety net alongside the next measured move. Do not repeat the landed extraction; remaining modular decomposition is Plan 83.
 
 ## How it runs
 
-**Option:** chatgpt. The route-as-named Claude cloud orchestrator writes no code; it supervises, proves, merges records, accepts plans and reports. Follow [How it runs](../../../agent/roles/leader/lane-orchestrators.md#how-it-runs) and [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md).
+**Option:** chatgpt. A Codex-app orchestrator on the owner's computer supervises one Codex-app manager per plan, proves each plan, accepts plans and reports; each manager runs ChatGPT chats. Follow [How it runs](../../../agent/roles/leader/lane-orchestrators.md#how-it-runs) and [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md).
 
-- **Start.** Open the lane board and post STATUS. When each plan's Starts-when is met, open `board: lane host plan <PP>` and post the [manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message) there as `LAUNCH r17-p<PP>-manager`, with review rows and limits filled in. The owner pastes it into a new Codex-app thread on their computer. Start only eligible managers to keep open threads few.
-- **Dispatch.** Each manager opens one fresh ChatGPT chat per task in its route mode. First R17-0, then two extraction writers and one characterization writer, with one writer per shared function. Card missing work before dispatch.
+- **Start.** Open the lane board and post STATUS. On lane launch, open `board: lane host plan <PP>` and post the [manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message) there as `LAUNCH r17-p<PP>-manager`, with review rows and limits filled in. The owner pastes it into a new Codex-app thread on their computer. Each manager starts on lane launch and works every unit whose own gates are met.
+- **Dispatch.** Each manager opens one fresh ChatGPT chat per task in its route mode. First R17-0, then work every eligible unit with one writer per shared function, including Plan 11. The orchestrator sequences Plans 13, 83 and 11 by function reservation in `generic_host.py` and the Remotion runtime under the [shared execution host ruling](../../17.md#rulings). Card missing work before dispatch.
 - **Chrome.** Follow the [shared lease](../../../agent/shared/workstreams/codex-app.md#share-chrome): lease briefly, release after use; if busy, wait five minutes and retry. Hold only for a real dependency, a same-branch collision or an owner decision.
-- **Fallback.** Codex only when ChatGPT refuses or withholds a response, or for a critical-path fix loop that must run tests; the post names the exception. The orchestrator hosts it by [Codex in Claude cloud](../../../agent/shared/workstreams/codex-in-claude-cloud.md).
+- **Fallback.** Codex only when ChatGPT refuses or withholds a response, or for a critical-path fix loop that must run tests; the post names the exception.
 - **Proof.** Chats prove their cards; managers prove the merged tree by the [pipeline](../../../agent/shared/pipeline.md#who-proves-what). The orchestrator runs full plan proof on the appropriate machine. Preserve all assertions and release capacity limits.
 - **Reviews.** Managers run only the plan's declared review rows, preserving their limits, consumed rounds and reviewed candidate: ChatGPT Pro first, then Codex Astra at highest effort; follow the [Release 16 review ruling](../../16/briefs/dependable.md#standing-rulings) for the route order.
 - **Merges.** Managers merge proved tasks to plan branches by the pipeline. The orchestrator accepts plans and opens plan PRs; the Lead merges them into `release/17/main` when it exists.
@@ -65,7 +66,7 @@ Plan 13’s Release 15 slice landed: the map and characterization, growth guard,
 
 - **Never slips:** Plan 83 EX-4, the next measured extraction.
 - **Slips first:** Plan 83 beyond EX-7.
-- **Other lanes:** Plan 66's custody merge (Agent `8ed2842a`) changed `_run_task_impl`. Coordinate with hardening and the Lead under the [Shared execution host ruling](../../17.md#rulings); host-orchestrator keeps the function reservation list on its board.
+- **Other lanes:** Plan 66's custody merge (Agent `8ed2842a`) changed `_run_task_impl`. Coordinate with the Lead under the [Shared execution host ruling](../../17.md#rulings); host-orchestrator keeps the function reservation list for Plans 13, 83 and 11 on its board.
 - **CI:** Follow the [Early work ruling](../../17.md#rulings); Release 16 takes shared capacity first.
 
 ## Owner only
@@ -75,10 +76,10 @@ Plan 13’s Release 15 slice landed: the map and characterization, growth guard,
 
 ## Launch
 
-The owner sends this line to a new orchestrator session ([start a session](../../../agent/shared/workstreams/start-session.md#procedure)):
+The owner pastes this line into a new Codex-app thread on their computer ([start a session](../../../agent/shared/workstreams/start-session.md#procedure)):
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/17/briefs/host.md on banodoco/astrid-dev main. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/17/briefs/host.md on banodoco/astrid-dev main. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead.
 ```
 
 ## Status

@@ -10,7 +10,7 @@
 
 **Estimate:** Must work about 4–5 engineering days; timeline folder drops add 0.5–1 day; phase 2 clone about 4–5 days plus a Mac session and pin move.
 
-**Waiting on:** Plan 63 DS-6 for timeline folder drops; Release 16’s #718 should land before final proof and is merged forward. Phase 2 pin follows RS1 and Plan 79 and Plan 38 pin alignment. The must work can start now.
+**Waiting on:** Plan 63 DS-6 for timeline folder drops; Agent #720 merged #718 at `ee2d63f6`; use an R16 base containing it. Phase 2 pin follows RS1 and Plan 79 and Plan 38 pin alignment. The must work can start now.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -28,7 +28,7 @@ Point Astrid at a file or folder through the CLI, a path in the creator’s chat
 
 ## Sequence and proof
 
-The manager rewrites cards first (R17-0), then IP-1 and IP-4a in parallel, IP-5 after IP-1, IP-4b after DS-6, merge `release/17/main`, prove and review; clone phase follows must work. Reserve `media_add.py:_selection` for IP-1 and merge astrid-agent #718 forward. No Plan 38 gate applies to must work. Preserve Plan 63 import outcomes and replay, Plan 75 commit timing and Plan 77 parked-drop retry.
+The manager rewrites cards first (R17-0), then IP-1 and IP-4a in parallel, IP-5 after IP-1, IP-4b after DS-6, merge `release/17/main`, prove and review; clone phase follows must work. Reserve `media_add.py:_selection` for IP-1 and use an R16 base containing Agent `ee2d63f6`. No Plan 38 gate applies to must work. Preserve Plan 63 import outcomes and replay, Plan 75 commit timing and Plan 77 parked-drop retry.
 
 On a real Linux stack, import a folder with same-named clips in two subfolders, hidden and text files, corrupt media and a file over a lowered Runtime limit. Each receives its own result or reason and processing continues. Place returned clips in one commit, save, reopen and play; reimport adds no catalog rows and placement causes no second upload or temporary copy. A creator-message folder path imports and places; a path only in a tool result does not. A composer folder drop gives one gallery item per media file. Source digests and modified times remain unchanged. Optional owner checks cover Windows quoted paths and a Mac Finder folder including `.DS_Store`. Phase 2 adds the real Mac clone proof and boundary cases in the existing cards. Network drives, cloud placeholders and long Windows paths remain unproven.
 
