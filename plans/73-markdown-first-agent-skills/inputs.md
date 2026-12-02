@@ -41,7 +41,7 @@ Planning snapshot: `banodoco/astrid-dev` `main` at `6d174521e6f3996349044e393d51
 
 ## References
 
-- [Contribution design principles](../../docs/contribution-design-principles.md), [contribution workflow](../../docs/contribution-workflow.md), [project format](../../docs/project-format.md).
+- [Contribution design principles](../../docs/contribution-design-principles.md), [contribution workflow](https://github.com/banodoco/astrid-dev/blob/9f4de6a880083130732e1a885b7b5dbb5bd915f0/docs/contribution-workflow.md), [project format](../../docs/project-format.md).
 - [CA-005 and route](../../vision/gaps/CA-005-parallel-contribution.md), [Plan 48](../48-one-record-model/plan.md), [Plan 51](../51-astrid-dev-clean-up/plan.md).
 - Prior work: [unify standalone workstreams](https://github.com/banodoco/astrid-dev/pull/1051), [one workstream contract](https://github.com/banodoco/astrid-dev/pull/1053), [generated role indexes](https://github.com/banodoco/astrid-dev/pull/1044), [earlier skill grouping](https://github.com/banodoco/astrid-dev/pull/788).
 - [Current shared workstream specification](../../agent/README.md), [source parser](https://github.com/banodoco/astrid-dev/blob/c49701679d3edb344c3c6638109d1be7ca1f01e8/scripts/workstreams.py), [view generator](../../scripts/views.py), [installation shell](https://github.com/banodoco/astrid-dev/blob/c49701679d3edb344c3c6638109d1be7ca1f01e8/sync.sh), [run contract](../../agent/shared/run-contract.md).
