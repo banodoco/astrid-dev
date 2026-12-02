@@ -28,7 +28,9 @@ Written from Release 15's lanes (23 November 2026); the [process ledger](../../.
 
 ## Rules
 
-- **Before you launch a manager, check its plan's review rows** (maxima, agreed rounds, `rounds used`) and name them in its start message: [the orchestrator's rule](../orchestrator.md#path-1-start-a-project), step 3.
+For an ordered queue, follow [keep a queue moving](start-project.md#keep-a-queue-moving).
+
+- **Before you launch a manager, check its plan's review rows** (maxima, agreed rounds, `rounds used`) and name them in its start message: [the orchestrator's rule](start-project.md#procedure), step 3.
 - **Check your Codex login once** before dispatching, as [start-session step 11](../../shared/workstreams/start-session.md#procedure) says, and tell the Lead in your next report if you fell back.
 - **Raise only at the points the brief lists, and at these anchor points,** which every lane keeps (a board comment on the lane board, plus a doorbell where the run contract says): a ready plan PR for the Lead to merge; changing an assertion in a test that exists at the base, or a pin outside the generator-only rule; changing a goal, gate or stop rule; relaxing an integrity fence or an accepted contract; anything paid or touching the owner's machine or media; a blocker you could not get round in two attempts.
 - **Decide everything else.** Before asking, answer "what would the Lead say, given the plan, the cards, the run contract and the rulings so far?" and act on it. Record each decision in one line in `tasks.md`. A question that comes up twice gets its answer written into the brief's Standing rulings, dated, with who ruled. A decision about one card stays in `tasks.md` and is not a ruling. A ruling can never widen Owner only or How it runs; an entry that tries to is void.
