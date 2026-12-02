@@ -1113,10 +1113,10 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
     reference = number if number is not None else _dev_board_reference(ctx)
     if reference is not None:
         issue = _dev_api("GET", f"{endpoint}/{reference}")
+        # A recorded link is the start record's own authority: number plus title.
+        # Boards opened by hand before the tool carry no marker, so none is required.
         matches = ([issue] if isinstance(issue, dict)
-                   and "pull_request" not in issue and issue.get("title") == title
-                   and f"<!-- otto:plan:{ctx.number}:board -->" in
-                   (issue.get("body") or "").splitlines() else [])
+                   and "pull_request" not in issue and issue.get("title") == title else [])
         if not matches:
             raise ValueError("recorded board link does not resolve to the canonical board")
     else:
