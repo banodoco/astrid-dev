@@ -10,7 +10,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** About 18–20 engineering days, an estimate.
+**Estimate:** About 23–29 engineering days, including undo speed, an estimate.
 
 **Waiting on:** DS-3 consumes Plan 121's DS-4 reply fixture; DS-5 waits for LM-R. R17-0 rewrites the cards to the accepted scope; follow the [saving lane](../../releases/17/briefs/saving.md) for release limits.
 
@@ -24,9 +24,9 @@ The Agent and Runtime contract portions of DS-4, CC-4/4b, CC-3 and inverse image
 
 The promise: edit a 300–600-clip timeline with history for a week. Edits are never refused or undone on screen. The badge says Saved, Saving or Needs you; Needs you offers Keep mine or Discard. Reloading, restarting or an expired login loses nothing. Neither an agent nor a person silently overwrites the other. Every save attempt ends as accepted, moved, refused or unavailable. The [scope review](evidence/2026-12-02-scope-review.md) records the residual work and evidence (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Release 17 must:** four outcomes on commit and import, App decoder with old-Runtime fallback consuming Plan 121's reply fixture; queue edits without declining or undoing them on screen; recover after reload and retry uploads with the same key while the tab is open; preserve two-writer acceptance with Plan 121; synthetic corpus and a real-route sweep of every supported editor gesture and agent operation, including readback and undo, with fixes for red rows capped at about three days. Undo correctness uses the same queue and four outcomes, with no false Saved or dropped press. Plan 04's independent verdict is a Plan 63 row beside DS-R and closes Plan 04.
+**Release 17 must:** four outcomes on commit and import, App decoder with old-Runtime fallback consuming Plan 121's reply fixture; queue edits without declining or undoing them on screen; recover after reload and retry uploads with the same key while the tab is open; preserve two-writer acceptance with Plan 121; synthetic corpus and a real-route sweep of every supported editor gesture and agent operation, including readback and undo, with fixes for red rows capped at about three days. Undo correctness uses the same queue and four outcomes, with no false Saved or dropped press. The queue carries named commands, payload-neutral and preserving command identity. Undo/Redo shows eligible changes immediately, queues repeated presses in order and prepares history off the press path; the [speed proof](tasks.md) gates it at 100 ms p95. Plan 04's independent verdict is a Plan 63 row beside DS-R and closes Plan 04.
 
-**Should:** truthful startup verification, exact-attempt custody for authoring bundles and agent guidance. **Release 18:** the rest of CC-5b (one-row rewrite, draft-store and owner deletion, migration and 50 ms measure), CC-5c, CC-3, CC-6, CC-15, CC-16, CC-17, the rest of CC-10, the full CC-5a burst bound, undo speed, and Plans 76 and 18. The 2 s / 4 s speed gate moves to [Plan 75](../75-fast-saving/plan.md).
+**Should:** truthful startup verification, exact-attempt custody for authoring bundles and agent guidance. **Release 18:** the rest of CC-5b (one-row rewrite, draft-store and owner deletion, migration and 50 ms measure), CC-5c, CC-3, CC-6, CC-15, CC-16, CC-17, the rest of CC-10, the full CC-5a burst bound, and Plan 76. Plan 18 phase B is not scheduled. The 2 s / 4 s speed gate moves to [Plan 75](../75-fast-saving/plan.md).
 
 ## Sequence and readiness
 
@@ -40,7 +40,7 @@ The accepted week is a scripted soak: five two-hour sessions on an installed Lin
 
 ## Interfaces and handoff
 
-**Historical target interfaces below:** The Release 17 must list above governs current consumers; the registry, batch and single queue row are Release 18 dependencies, not Release 17 deliverables. Release 16 is the current starting input; re-pin at setup.
+**Historical target interfaces below:** The Release 17 must list above governs current consumers; the registry and batch are historical targets; the Release 17 queue carries named commands. Release 16 is the current starting input; re-pin at setup.
 
 **Consumes (historical target):** `release/15/main` of each product repository at the cut (identified by SHA at CC-5a, in [inputs.md](inputs.md#source-identities)), including N1 to N12, the `_reference_basis` fix, Runtime #61 to #63 and #65, App #299 to #300, `release/14/save-recovery-2`, `release/14/quick-edits`, the model-test seed and the Agent's baseline rule from #842.
 
@@ -48,7 +48,7 @@ The accepted week is a scripted soak: five two-hour sessions on an installed Lin
 
 ## Target architecture (Release 18 and the plans that link here)
 
-Release 17 delivers the must list above; the full architecture below is the target Plans 75, 76 and 18 build toward in Release 18 (owner, 2 Dec 2026). It is stated once here and the other plans link to it.
+Release 17 delivers the must list above; the full architecture below is the target Plans 75 and 76 build toward, with Plan 18 phase B unscheduled (owner, 2 Dec 2026). It is stated once here and the other plans link to it.
 
 **The four plans, their order and what each owns** (solid arrows: cannot start product code before):
 

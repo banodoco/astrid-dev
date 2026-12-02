@@ -68,6 +68,7 @@ Execution units are in [Plan 39](../../../plans/39-green-mains/tasks.md), [Plan 
 - **Never slips:** Plans 39 and 91 green by cause.
 - **Slips first:** Plan 50; Plan 122 stops at freeze and does not gate qualification.
 - **Other lanes:** Plan 91 AG-A8, AG-B7 and AG-B10 supply failing selectors and verify the joined result; saving’s Plan 121 owns the commit-contract repairs in `sync.py` failure handling and `_commit_patch.py` inverse images. Reserve only overlapping functions. AG-B9 checks Plan 11’s rendering manifest and H3 imports before editing. Preserve evidence, mailbox and rulings; coordinate execution-host failures with host.
+- **Saving coordination:** Run RN-4/5 refusal selectors on the joined Runtime after Plan 121 US-3.
 - **CI:** Follow the [Early work ruling](../../17.md#rulings); Release 16 takes shared capacity first.
 
 ## Owner only
