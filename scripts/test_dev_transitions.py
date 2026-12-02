@@ -355,7 +355,9 @@ query = parse_qs(target.query)
 page = int(query.get("page", ["1"])[0])
 size = int(query.get("per_page", ["100"])[0])
 if path == "/issues" and method == "GET":
-    result = state["issues"][(page-1)*size:page*size]
+    unlisted = {int(number) for number in state.get("unlisted", [])}
+    visible = [issue for issue in state["issues"] if issue["number"] not in unlisted]
+    result = visible[(page-1)*size:page*size]
 elif path == "/issues" and method == "POST":
     number = state["next_issue"]
     state["next_issue"] += 1
@@ -708,6 +710,85 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("**Owner:** " + self.MANAGER,
                       (self.folder / "plan.md").read_text(encoding="utf-8"))
         self.check()
+
+    def test_plan_claim_records_unlisted_board_and_retry_is_noop(self):
+        self.define()
+        state = self.state()
+        state["unlisted"] = [1]
+        self.set_state(state)
+        before_comments = sum(len(items) for items in self.state()["comments"].values())
+        result = self.invoke("plan-claim", self.plan,
+                             "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertTrue(result.ok, result.render())
+        self.assertEqual(len(result.posted), 1)
+        self.assertEqual(len(self.state()["issues"]), 1)
+        self.assertIn(f"https://github.com/{self.REPOSITORY}/issues/1",
+                      self.inputs.read_text(encoding="utf-8"))
+        after_comments = sum(len(items) for items in self.state()["comments"].values())
+        self.assertEqual(after_comments, before_comments)
+        after = self.snapshot()
+        retry = self.invoke("plan-claim", self.plan,
+                            "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertTrue(retry.ok, retry.render())
+        self.assertEqual(retry.status, "no-op", retry.render())
+        self.assertEqual(len(self.state()["issues"]), 1)
+        self.assertEqual(sum(len(items) for items in self.state()["comments"].values()),
+                         after_comments)
+        self.assertEqual(self.snapshot(), after)
+
+    def test_plan_claim_interrupted_record_refuses_retry_with_board_to_inspect(self):
+        from unittest.mock import patch
+        import otto.effects
+
+        self.define()
+        state = self.state()
+        state["unlisted"] = [1]
+        self.set_state(state)
+        original = otto.effects.record_from_template
+
+        def fail_board_record(root, target, body, previous=None):
+            effect = original(root, target, body, previous=previous)
+            if (Path(target).name == "inputs.md" and "issues/1" in body
+                    and "board-pending" in (previous or "")):
+                return SimpleNamespace(name=effect.name, needed=effect.needed,
+                                       apply=lambda: (_ for _ in ()).throw(OSError("simulated interruption")))
+            return effect
+
+        with patch("otto.effects.record_from_template", side_effect=fail_board_record):
+            failed = self.invoke("plan-claim", self.plan,
+                                 "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertFalse(failed.ok, failed.render())
+        self.assertEqual(len(self.state()["issues"]), 1)
+        self.assertIn("board-pending", self.inputs.read_text(encoding="utf-8"))
+        retry = self.invoke("plan-claim", self.plan,
+                            "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertFalse(retry.ok, retry.render())
+        self.assertIn("inspect", retry.render())
+        self.assertIn("board: release 17 plan", retry.render())
+        self.assertEqual(len(self.state()["issues"]), 1)
+        self.assertEqual(sum(len(items) for items in self.state()["comments"].values()), 0)
+        # The person records the board the refusal named; the retry then resolves it
+        # directly, still unlisted, and clears the pending line without a second post.
+        text = self.inputs.read_text(encoding="utf-8")
+        link = f"- **Board:** https://github.com/{self.REPOSITORY}/issues/1\n\n"
+        self.inputs.write_text(text.replace("## Owner decisions", link + "## Owner decisions", 1),
+                               encoding="utf-8")
+        resumed = self.invoke("plan-claim", self.plan,
+                              "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertTrue(resumed.ok, resumed.render())
+        self.assertEqual(len(self.state()["issues"]), 1)
+        self.assertNotIn("board-pending", self.inputs.read_text(encoding="utf-8"))
+
+    def test_plan_claim_dry_run_with_unlisted_board_posts_nothing(self):
+        self.define()
+        before = self.snapshot()
+        result = self.invoke("plan-claim", self.plan,
+                             "--session", self.LEAD, "--manager", self.MANAGER,
+                             dry_run=True)
+        self.assertTrue(result.ok, result.render())
+        self.assertEqual(result.posted, ())
+        self.assertEqual(self.state()["issues"], [])
+        self.assertEqual(self.snapshot(), before)
 
     def message(self, kind, actor, role, body, identity):
         from otto.boards import BoardMessage, format_message, parse_message
