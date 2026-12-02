@@ -2,11 +2,11 @@
 
 Make Astrid an open, dependable, fast and extensible creative environment where people and agents pursue ambitious work and build on one another's tools and knowledge. See our [vision](vision/README.md).
 
-**Last reviewed:** 2026-11-26.
+**Last reviewed:** 2026-12-02.
 
 ## Focus now
 
-Complete Release 15, then deliver 0.1 in [Release 16](releases/16.md). Scope the work against the integrated Release 15 product branches. Keep the continuous hardening and fluidity releases on the path to 0.2.
+Complete [Release 16](releases/16.md) as the 0.1.0 minor release. Make [Release 17](releases/17.md) the user-facing shipping patch, focused on hardening, OpenShell and saving. [Release 18](releases/18.md) is a provisional 0.1-series patch backlog, to be split later; there is no assigned release for the 0.2 milestone yet.
 
 In parallel, investigate the [independent creative foundation](vision/gaps/LS-006-independent-creative-foundation.md) as a proposed route to the extensible-foundations milestone. Use the dependable and fast product as the behavioral reference; aim to establish the common native core before broad cross-modal expansion. See [the proposed architecture](plans/100-language-independent-foundation/architecture.md). This is direction, not a release assignment, a deadline, or a reason to interrupt Releases 15–18.
 
@@ -136,6 +136,8 @@ Future milestones are direction, not committed projects or release dates. Scope 
 
 <details>
 <summary>Decision history and operating context</summary>
+
+- **2026-12-02 (shipping cut):** Owner confirms Release 16 minor (0.1.0), Release 17 and 18 patch releases. Release 17 is the intended shipping patch with hardening, OpenShell and saving only; Otto/workspaces keeps its independent delivery. Defer the wider green, host and H3 work to the provisional Release 18 backlog, which will be split further later. Keep existing release gates and active evidence. Supersedes the provisional Release 18 minor declaration and assignment of 0.2 to it; no new publication or release 18 launch authority.
 
 - **2026-11-26 (native foundation direction):** In conversation the owner agreed to pursue an independently recoverable Rust core, shared native timeline semantics, React interfaces, managed Python/Node environments and interchangeable agents. Capture the proposed gap and scopes in [idea #2038](https://github.com/banodoco/astrid-dev/issues/2038). Detailed scope, independent critique, priority, sequencing within releases and cutover remain open; current release briefs and publication authority are unchanged.
 

@@ -1,5 +1,7 @@
 # H3 passes
 
+> **2 Dec 2026 shipping cut:** Deferred beyond Release 17 to the provisional Release 18 patch backlog; no new launch. The single-pass contract and all existing refusal and proof requirements remain unchanged. Historical Release 17 references below describe the earlier target.
+
 **Project:** H3 passes
 
 **Goal:** One H3 request can run several sampling passes, with the frame and audio transforms between them, so de-rope, edit-then-extend, refine and repair are single, exact, explainable jobs.

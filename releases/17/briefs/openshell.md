@@ -63,7 +63,7 @@ The execution units in [Plan 15](../../../plans/15-openshell-safe-execution/task
 ## Cut line and coordination
 
 - **Cut:** Plan 123 slips first, item by item; then Plan 15's should rows. Plan 15's must rows ship as a Linux preview or the plan moves to Release 18.
-- **Shared writers:** Coordinate `copy.ts` and update outcome wording with hardening: one writer across Plan 30 B and Plan 09. Post the `custody_broker.py` function list on [host board #2427](https://github.com/banodoco/astrid-dev/issues/2427) before editing; respect host reservations and Plan 38's carried rows.
+- **Shared writers:** Coordinate `copy.ts` and update outcome wording with hardening: one writer across Plan 30 B and Plan 09. Post the `custody_broker.py` function list on [hardening board #2428](https://github.com/banodoco/astrid-dev/issues/2428) for the Release Lead before editing; respect reservations recorded on host board #2427 and Plan 38's carried rows. Host modularisation is deferred, not a prerequisite.
 - **CI and machines:** Release 16 takes capacity first; use the Linux KVM machine and book the attended owner NVIDIA run with the owner.
 
 ## Owner only
