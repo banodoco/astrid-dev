@@ -4,7 +4,7 @@
 
 **Scope decision:** Accepted — a trusted clip-type pack using the Remotion host preserves current output and existing projects while removing hard-coded Three.js coupling (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Challenge:** Reviewed — [scope review](./evidence/2026-12-02-scope-review.md)
+**Parity goldens:** Lantern Valley stills (t00/t30/t54) and the text-plane fixture. Freeze preview and export separately with tolerance fixed up front.
 
 ## Owner decisions
 

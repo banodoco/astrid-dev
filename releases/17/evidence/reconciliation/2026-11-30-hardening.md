@@ -2,7 +2,7 @@
 
 Snapshot on 30 November 2026. Recheck all refs and PRs at opening. [Release rulings](../../../17.md#rulings) govern repository-specific early bases, forward merges, shared capacity and continued branches. Create fresh product `release/17/plan-<PP>` branches at opening, except the continued-branch ruling; Dev records go to `main` by ordinary PR. “Stale” means the card needs reconciliation, not that its underlying work is complete. Preserve every existing assertion and review boundary.
 
-**R17-0:** [Terra relevance check](../scoping/2026-12-02-relevance-09-30-10-80-terra.md): Plans 09, 30, 10 and 80 are needed but smaller; reuse Releases 15/16 work and rewrite stale cards. The owner decides the proposed 09 and 30 cuts; the pre-254 cut excludes Ubuntu 22.04 and Debian 12.
+**R17-0:** [Terra relevance check](../scoping/2026-12-02-relevance-09-30-10-80-terra.md): Plans 09, 30, 10 and 80 are needed but smaller; reuse Releases 15/16 work and rewrite stale cards. The owner decides the proposed Plan 09 cut; Plan 30 keeps old-systemd support under the Lead's standing ruling.
 
 ## Bases, branches and PRs
 
@@ -82,7 +82,7 @@ App `6976b017c` parks failed dropped files. Plan 79 LM-4 `20d8de26` is on `relea
 
 | Card | Disposition |
 | --- | --- |
-| CE-FINAL | Stale: map six missing of seven SDK selectors, original hosted eight-case wrapper, CE-0 and CE-LIMIT to exact R17 tuple; acceptance blocked pending evidence/equivalence. |
+| CE-FINAL | Stale: map the old CE-FINAL checks to today's tests and run them on Plan 63's final build; add one Undo-after-sibling-publication case. |
 | CE-REPAIR | Still good conditionally: route demonstrated failures to CC-4b/5b/13/14. |
 | CE-END | Stale: retain independent concurrency verdict and scope in Plan 63 R0. |
 | CE-COMPOSE | Stale: use normal provider→Agent→App pins and rerun impacted tuple proof. |
@@ -90,7 +90,7 @@ App `6976b017c` parks failed dropped files. Plan 79 LM-4 `20d8de26` is on `relea
 | CE-PROMOTE | Stale: Lead go on exact reviewed heads. |
 | CE-REF | Superseded implementation: reference builder `9310bf3b8`, guard `11030fde6`, FIX-29 `022b29e4c`; verify journey assertions before closing. |
 
-**R17-0 — X:** Re-base all three repositories, recover original controls and map each selector, add mapping and independent verdict cards, and seek owner equivalence decision only if the required evidence cannot be recovered. Coordinate Plan 63 without deleting either plan's acceptance.
+**R17-0 — X:** Re-base all three repositories, map old CE-FINAL checks to current tests, and add the independent verdict card with the sibling-publication Undo case. Coordinate Plan 63 without deleting either plan's acceptance.
 
 ## Plan 09
 
