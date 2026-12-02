@@ -31,7 +31,7 @@ Use this sequence, P1 to P5, when the owner is starting a plan's manager outside
 - **P4.** Record the owner's go and completed fields in the plan's `inputs.md` `Run start`. Its Accountable session is the new standalone manager's session ID, or the existing host session ID for a hosted Codex manager. For a supported release-linked plan, have the planner run `plan ready` on the completed queued records to capture their current source fingerprint. Open and merge one planning PR with this complete record to `main`.
 - **P5.** Only after that `Run start` PR is merged on `main`, the recorded Lead runs `plan claim` for a supported release-linked standalone plan after `plan ready` has recorded current readiness, with the recorded accountable manager as `--manager`. A release-less dev-only or otherwise unsupported host arrangement follows its existing authorized document procedure. Then hand the owner the three-part launch line specified under **Make the launch line** below. For a hosted Codex manager, its three-part start message is a bounded delegate message, not a launch or a go; send it only through the owner-authorized route described in [Who answers for a run](../run-contract.md#who-answers-for-a-run). The manager's **Check the brief first** check below must pass before it starts work.
 
-The owner sends launches personally. A placeholder session is idle and has no authority to begin work. A hosted Codex manager's start message addresses a bounded delegate; it does not change the accountable host recorded in `Run start`.
+The owner sends launches personally. While the owner's go is Pending, an explicitly idle placeholder may exist, but no launch line is issued and no work starts until both gates pass. A hosted Codex manager's start message addresses a bounded delegate; it does not change the accountable host recorded in `Run start`.
 
 1. **Check the brief first.** Fetch `origin/main` and confirm the brief is there. Then:
    - **Lane brief:** `python3 scripts/astrid_dev.py check` passes (the `lane-briefs` check), its `**Go:**` is not `Pending`, and its State is `running`. A `prepared` brief can have a placeholder session created, but its launch line is not handed over.
@@ -62,7 +62,9 @@ The owner sends launches personally. A placeholder session is idle and has no au
    2. the path of its brief, in its role's fixed place;
    3. the creator: the session that created this one, by its session id, and its sign-off name. For a session the owner launches from a prepared line, it is the session that prepared the line.
 
-   **The launch, by who creates what.** This table is the one home for every launch; role pages link here and never restate it. Each host-specific launch text has one home, linked from its row.
+   ### Launches by host
+
+   This table is the one home for every launch; role pages link here and never restate it.
 
    | Creator → created | Host | Launch |
    | --- | --- | --- |
