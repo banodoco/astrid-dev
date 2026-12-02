@@ -2,7 +2,7 @@
 id: workflow-chatgpt-worker-document
 role: ChatGPT web worker assigned one card by manager
 covers:
-  - agent/roles/manager/chatgpt-task.md
+  - agent/roles/worker/chatgpt-task.md
   - agent/roles/worker.md
   - agent/roles/manager/chatgpt-chats.md
   - agent/shared/workstreams/start-session.md
