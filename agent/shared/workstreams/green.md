@@ -28,7 +28,7 @@ Native outcomes and raw exits reconcile with the stated claim, including blocker
 Terms follow the [glossary](../glossary.md). This skill owns how to **read, complete and act on** CI results. These rules have their own homes, and this skill links to them:
 - the [regression rule and when a run bears load](../run-contract.md#when-a-test-run-is-load-bearing);
 - [never weakening a check](../run-contract.md#checks-and-failure-repair), and where local runs stop;
-- [dispatch, integration and pushes](../../roles/manager.md#steps);
+- [dispatch, integration and pushes](../../roles/manager/whole-project.md#steps);
 - the [publish gate](release.md);
 - the green-mains projects' order, quarantine and completion: [Plan 91](../../../plans/91-agent-main-green/plan.md) for the Agent, [Plan 39](../../../plans/39-green-mains/plan.md) for the Runtime and the App;
 - the [tools in `env/`](../../../env/README.md).
@@ -66,7 +66,7 @@ For each side, and each workflow in scope:
 
 | Stop | NON-PROOF way through |
 | --- | --- |
-| A hang ([manage's threshold](../../roles/manager.md#steps)) | Cancel it; don't wait. Name the test: collect the shard exactly as CI does (the same command, `--splits`, `--group` and `--durations-path`), map the last progress line's characters onto that order, and read the pytest-timeout dumps. Run that test alone on both sides with `-o faulthandler_timeout=300`. A scratch run that leaves out the hanging file changes coverage, and the shards' membership with it. So compare by test id, account for every id of the original inventory, and keep the left-out ids unsorted |
+| A hang ([manage's threshold](../../roles/manager/whole-project.md#steps)) | Cancel it; don't wait. Name the test: collect the shard exactly as CI does (the same command, `--splits`, `--group` and `--durations-path`), map the last progress line's characters onto that order, and read the pytest-timeout dumps. Run that test alone on both sides with `-o faulthandler_timeout=300`. A scratch run that leaves out the hanging file changes coverage, and the shards' membership with it. So compare by test id, account for every id of the original inventory, and keep the left-out ids unsorted |
 | A setup step fails, so no tests run | Fix the setup; it is usually one card. Then run again |
 | A suite stops at its first failure (`-x`, `--maxfail`, a serial chain) | Override only the stop. Append `--maxfail=0` after the job's own options, or run a serial chain one test at a time with an isolating filter |
 | A failing gate skips the job's later steps | Run the skipped steps once on a scratch ref |
@@ -112,8 +112,8 @@ For each side, and each workflow in scope:
 4. **Cluster by cause, not by file.** The key is the exception type plus the first frame in product code. Rank clusters by the tests a fix would unblock. [`cluster_failures.py`](../../../plans/91-agent-main-green/evidence/cluster_failures.py) does this from job logs; it is the next tool to move into `env/`.
 5. **Name the kind of each cause, with evidence,** and fix it by kind: env, stale test, retired, redundant, product bug, flaky or unknown. [Plan 91's triage rules](../../../plans/91-agent-main-green/tasks.md#triage-rules) give the allowed fix and the proof for each. A stale-test fix quotes a source that states the new behaviour and postdates the test's last change; without one, the kind is unknown.
 6. **Batch.**
-   - One cause is one Iterate card. Run every card whose scope doesn't overlap another's at the same time ([scopes](../../roles/manager.md#steps)).
-   - Land them in batches ([pushes start CI](../../roles/manager.md#steps)), and re-sort once per batch.
+   - One cause is one Iterate card. Run every card whose scope doesn't overlap another's at the same time ([scopes](../../roles/manager/whole-project.md#steps)).
+   - Land them in batches ([pushes start CI](../../roles/manager/whole-project.md#steps)), and re-sort once per batch.
    - A pull request into a release branch runs only a subset, and a push to a plan branch starts nothing in the Agent or the App, so the batch run is dispatched on the plan branch and compared with the ceiling.
 7. **Stop patching and spec a project** ([Plan](plan.md)) when any of these holds:
    - a cause needs a contract or schema decision;
@@ -141,7 +141,7 @@ For each side, and each workflow in scope:
   - Before a gate, list every required workflow and where the candidate's run of each comes from.
 - **Schedules fire only on the default branch.** A `schedule:` trigger runs on `main` alone, so the Agent's nightly Lanes and journey, the Runtime's `Nightly` and the App's `Direct Journey` never run on a release or plan branch by themselves. Dispatch them there.
 - **A scratch ref** is your own branch, started with `POST .../actions/workflows/<file>/dispatches`, the header `Content-Type: application/json` (the proxy refuses the call without it) and `{"ref": "<branch>"}`. Then find its run by listing runs for that branch. It never enters a candidate.
-- **Concurrency is set per workflow.** Read its `concurrency:` block. Where `cancel-in-progress` is on, a new run on the same group cancels the one in flight. The Agent's `ci.yml` groups by workflow and ref; manual journey dispatches never cancel each other. The coordination rule is [manage's](../../roles/manager.md#steps).
+- **Concurrency is set per workflow.** Read its `concurrency:` block. Where `cancel-in-progress` is on, a new run on the same group cancels the one in flight. The Agent's `ci.yml` groups by workflow and ref; manual journey dispatches never cancel each other. The coordination rule is [manage's](../../roles/manager/whole-project.md#steps).
 - **An unexplained cancellation is NO-RESULT.** A run cancelled where `cancel-in-progress` is off was cancelled by someone or something else. On 22–24 November 2026 that happened to most started Agent runs on `release/15/main`, three Runtime runs and every job of one App run before a runner took it. Find the cause before relying on that branch's runs.
 - **Paid workflows.** VibeComfy's `nightly-runpod.yml` and `e2e_matrix.yml` can rent RunPod pods. Never dispatch them without paid authorization.
 - **Run less to learn more.** Diagnose on one shard or one file, not the whole matrix. Re-run a cancelled shard only after you have changed or diagnosed its cause ([two-same-signature rule](../run-contract.md#checks-and-failure-repair)).

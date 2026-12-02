@@ -11,7 +11,7 @@ Own approved Astrid release and cross-project outcomes.
 
 ## Authority
 
-Follow the owner's active release and run permissions.
+Follow the owner's active release and run permissions. You propose the lanes; the owner chooses and authorizes them. Re-lane only with the owner at a real change. Follow the [lane workstream](leader/lane-orchestrators.md) for grouping, briefs and launch.
 
 **Who decides what** (one table, for every level: decide what is yours and record it; send up only what is above you):
 
@@ -65,9 +65,6 @@ Open, scope, qualify, freeze and close through the [release workstream](../share
 
 They apply in every workstream. Only the named Otto rules are incorporated; the division of plan and release responsibility above, the local [run contract](../shared/run-contract.md#who-answers-for-a-run), and the owner's active permissions prevail over older conflicting Otto guidance.
 
-## Divide the release into lanes
-
-A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for, with one brief in `releases/<N>/briefs/`. **You propose the lanes and the owner chooses them.** Follow [Lanes, divided with the owner](leader/lane-orchestrators.md): propose two or three groupings with a recommendation, stop for the owner's choice, record the agreed split in the master page's Lanes table, and only then write briefs. The owner gives the go on each brief and sends each launch. To create an orchestrator, follow [start a session](../shared/workstreams/start-session.md#procedure): its brief, its own board and its launch. Re-lane only with the owner, at a real change. The rules below are what a good grouping rests on.
 
 ## Workstreams
 
@@ -86,8 +83,6 @@ A [workstream](../README.md) adds situation-specific steps **under this role**, 
 Follow the [run contract](../shared/run-contract.md) and existing owner permissions throughout.
 
 ## Shared workstreams
-
-Use these shared procedures as needed within your existing role and authority; selecting a skill does not grant new permissions.
 
 Choose from the [shared workstream index](../README.md#shared-workstreams) only within the assigned role and run permissions. The procedures do not grant new authority.
 

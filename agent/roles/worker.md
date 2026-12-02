@@ -55,8 +55,6 @@ Use [Iterate](../shared/workstreams/iterate.md) by default for a code task, or t
 
 ## Shared workstreams
 
-Use these shared procedures as needed within your existing role and authority; selecting a skill does not grant new permissions.
-
 Choose from the [shared workstream index](../README.md#shared-workstreams) only within the assigned role and run permissions. The procedures do not grant new authority.
 
 <!-- shared-workstreams:start -->

@@ -37,7 +37,7 @@ Investigate, implement or coordinate, qualify and hand off.
 
 ## Handoff
 
-Report exact sources, proof and remaining work.
+Report exact sources, proof and remaining work. Follow [check-in](../shared/workstreams/check-in.md), with cadence and additions in the plan's `inputs.md` Run start check-in line; bounded [ChatGPT workers](worker/chatgpt-task.md) submit their branch and proof on the board and stop.
 
 Terms follow the [glossary](../shared/glossary.md). Follow the [run contract](../shared/run-contract.md) for authorization, proof and review.
 
@@ -75,21 +75,8 @@ Choose the specific operating pattern. Every manager-owned workstream inherits t
 <!-- workstreams:end -->
 
 
-## Decide
-
-Whole-project decision log and escalation details: [whole-project workstream](manager/whole-project.md#decide). A ChatGPT chat's boundaries: [do one task in a ChatGPT chat](worker/chatgpt-task.md#receive--implement--submit).
-
-## Steps
-
-Whole-project execution, proof, task integration and progress steps: [whole-project workstream](manager/whole-project.md#steps). For a ChatGPT chat, use [its bounded handoff](worker/chatgpt-task.md#receive--implement--submit).
-
-## Report
-
-Whole-project completion evidence: [whole-project workstream](manager/whole-project.md#report). Every manager follows [check-in](../shared/workstreams/check-in.md), with cadence and additions in its `inputs.md` Run start check-in line; ChatGPT chats submit their branch and proof on the board and stop.
 
 ## Shared workstreams
-
-Use these shared procedures as needed within your existing role and authority; selecting a skill does not grant new permissions.
 
 Choose from the [shared workstream index](../README.md#shared-workstreams) only within the assigned role and run permissions. The procedures do not grant new authority.
 

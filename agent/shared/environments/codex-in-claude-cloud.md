@@ -12,7 +12,7 @@ Choose when a Claude Cloud session runs Codex in its container, either as **work
 
 A session that waits on a prompt nobody sees is a stalled run. Before any work starts:
 
-- **Worker sessions and their permissions** are set up as in [manage step 1](../../roles/manager.md#steps). Add a missing allow rule by PR with the owner's OK: a rule change is a change to permissions.
+- **Worker sessions and their permissions** are set up as in [manage step 1](../../roles/manager/whole-project.md#steps). Add a missing allow rule by PR with the owner's OK: a rule change is a change to permissions.
 - **Refusals:** who may lift one is in the [run contract](../run-contract.md#who-answers-for-a-run).
 - **Merges:** a manager merges its own progress pull requests; every other merge into `main` needs the owner's go ([the rule](../run-contract.md#who-answers-for-a-run)). Auto mode refuses some merges, deletions and settings commits: ask once for the whole run ("merge the plan PRs; my progress PRs auto-merge") and record that go in the lane brief's Go, or outside a lane on the `Run start` line (`run.yaml` is local and git-ignored, so it can't carry it: [who answers for a run](../run-contract.md#who-answers-for-a-run)).
 
