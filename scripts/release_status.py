@@ -142,7 +142,7 @@ def report(root, number, text):
         lane = lanes.get(folder, "—")
         lines.append(f"| [Plan {n}]({project_link_root}/{folder}/plan.md) | {cell(lane)} | {status} | {cell(owner_text)} | {row} | {branch} |")
         if lane == "—":
-            findings.append(f"- Plan {n} has no lane: the Lead proposes lanes with the owner ({settings.relative_path('agent').as_posix()}/roles/leader.md#divide-the-release-into-lanes).")
+            findings.append(f"- Plan {n} has no lane: the Lead proposes lanes with the owner ({settings.relative_path('agent').as_posix()}/roles/leader/lane-orchestrators.md#grouping-and-route-criteria).")
         flags = []
         if owner.lower().startswith("unassigned") and (status == "active" or branch in ("open", "partial", "merged")):
             flags.append("check accountable owner")

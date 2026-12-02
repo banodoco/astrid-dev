@@ -670,7 +670,7 @@ class LinkAnchorTests(unittest.TestCase):
     def test_canonical_agent_fragments_are_checked_and_derived_packages_excluded(self):
         files = {
             "agent/roles/manager.md": "# Manager\n\n## Steps\n",
-            "agent/start.md": "[steps](roles/manager.md#steps)\n",
+            "agent/start.md": "[steps](roles/manager/whole-project.md#steps)\n",
             ".generated/skills/astrid-dev-manager/SKILL.md":
                 "[stale](../../../agent/roles/manager.md#missing)\n",
         }

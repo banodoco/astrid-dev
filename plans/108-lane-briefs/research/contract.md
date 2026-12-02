@@ -47,7 +47,7 @@ L-3 writes `templates/release/lane.md` with exactly these fields, in this order.
 | `**Releases:**` | One or more release numbers, first one first (for example `16, continuing in 17`). The first equals `<N>` in the path | Yes |
 | `**State:**` | Starts with one of `prepared`, `running`, `paused` or `done`; free text may follow | Yes |
 | `**Go:**` | `Pending` while prepared; otherwise the owner's go: date, the owner, and a link to where the owner gave it | Yes. It may start `Pending` only when State is `prepared` |
-| `**Orchestrator:**` | Route (`X` or `S`, chosen by [leader.md](../../../agent/roles/leader.md#divide-the-release-into-lanes)) and the session id once started | Yes |
+| `**Orchestrator:**` | Route (`X` or `S`, chosen by [leader.md](../../../agent/roles/leader/lane-orchestrators.md#grouping-and-route-criteria)) and the session id once started | Yes |
 | `**Reviewer:**` | The high-judgment binding and its brief | Yes |
 | `**Board:**` | The board issue title, `board: lane <lane>` (§3), and its link once opened | Yes |
 
@@ -130,7 +130,7 @@ Each of the six failures gets one injected-failure test. Checks 2 (including the
 
 **L-7 also relaxes the astrid-dev-only `Run start` check.** `_active_plans_in_releases` in `scripts/checks.py` (lines 113-120) requires an active astrid-dev-only plan's `inputs.md` `**Run start:**` line to contain `owner-authorized`. L-7 lets it accept instead a `Run start` pointer to a lane brief whose State is `running`.
 
-**L-8: `release status <N>`** shows a Lane column for each Included plan: the lane whose brief lists the plan with Release `<N>`, or `—`. For each Included plan with no lane, it prints one prompt line: `Plan <PP> has no lane: the Lead proposes lanes with the owner (agent/roles/leader.md#divide-the-release-into-lanes).` This is a prompt, not a failure: the exit code is unchanged.
+**L-8: `release status <N>`** shows a Lane column for each Included plan: the lane whose brief lists the plan with Release `<N>`, or `—`. For each Included plan with no lane, it prints one prompt line: `Plan <PP> has no lane: the Lead proposes lanes with the owner (agent/roles/leader/lane-orchestrators.md#grouping-and-route-criteria).` This is a prompt, not a failure: the exit code is unchanged.
 
 **CI does not check:**
 - the text of rulings, Context, Outcome, Owner only, Cut line or How it runs beyond the labels;

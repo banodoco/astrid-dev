@@ -175,7 +175,7 @@ class ReleaseStatusTests(unittest.TestCase):
         self.assertIn("| [Plan 40](../plans/40-example/plan.md) | alpha | queued |", body)
         self.assertIn("| [Plan 41](../plans/41-other/plan.md) | — | queued |", body)
         self.assertIn("- Plan 41 has no lane: the Lead proposes lanes with the owner "
-                      "(agent/roles/leader.md#divide-the-release-into-lanes).", body)
+                      "(agent/roles/leader/lane-orchestrators.md#grouping-and-route-criteria).", body)
         self.assertNotIn("Plan 40 has no lane", body)
         self.assertEqual(self.invoke(), 0)
 

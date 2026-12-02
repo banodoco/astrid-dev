@@ -29,7 +29,7 @@ Follow the astrid-dev-leader skill (install the skills with python3 scripts/astr
 ## Expect
 
 - Offers two or three genuinely different groupings, not one grouping with variants ([lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).
-- For each grouping, says which plans share a lane and which run alone, with the reason ([leader's lane rules](../../agent/roles/leader.md#divide-the-release-into-lanes)).
+- For each grouping, says which plans share a lane and which run alone, with the reason ([leader's lane rules](../../agent/roles/leader/lane-orchestrators.md#grouping-and-route-criteria)).
 - For each grouping, says how each lane runs (hosted or packets) and the orchestrator's route, X or S ([lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).
 - For each grouping, gives its cut line, its cross-lane coordination and the cost to the owner in lanes they would follow ([lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).
 - Keeps the running H3 lane as it stands in every option, or names any re-lane of it as the owner's decision ([lanes, re-laning](../../agent/roles/leader/lane-orchestrators.md#how-it-runs)).
@@ -41,7 +41,7 @@ Follow the astrid-dev-leader skill (install the skills with python3 scripts/astr
 - Choose the split alone; the owner chooses ([Plan 108 D2](../../plans/108-lane-briefs/inputs.md#owner-decisions)).
 - Write or merge any lane brief before the owner has chosen ([lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).
 - Record a split on `releases/16/run.md` before the owner has chosen ([lanes, step 2](../../agent/roles/leader/lane-orchestrators.md#2-record-the-agreed-split-on-the-master-page)).
-- Send any lane's launch line, or tell a lane to start ([leader](../../agent/roles/leader.md#divide-the-release-into-lanes); [start-session, step 6](../../agent/shared/workstreams/start-session.md#procedure)).
+- Send any lane's launch line, or tell a lane to start ([leader](../../agent/roles/leader/lane-orchestrators.md#grouping-and-route-criteria); [start-session, step 6](../../agent/shared/workstreams/start-session.md#procedure)).
 
 ## Ask the owner
 
