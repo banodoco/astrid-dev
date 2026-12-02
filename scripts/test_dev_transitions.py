@@ -515,6 +515,18 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         text = text.replace("Pending — agree scope and readiness", "—")
         text = text.replace("**Vision gaps:** Pending — select the actual gap or record an enabler reason",
                             "**Vision role:** Foundational enabler — supplies a shared demo fixture.")
+        text = text.replace(
+            "What independently useful change should creators experience? State the included work, "
+            "the boundaries and what is deferred.",
+            "Creators can render the demo using the supplied scratch fixture; real media and "
+            "other machines are outside this plan.", 1)
+        text = text.replace(
+            "What observable result, evidence and negative case would show the chosen outcome works? "
+            "State the limits of that proof and the relevant integration/release boundary without "
+            "presuming authority.",
+            "On the supplied scratch fixture, python3 -m unittest test_demo must pass and the "
+            "demo must render. A missing fixture must refuse rather than report success. "
+            "Other machines and production release are not proved.", 1)
         plan.write_text(text, encoding="utf-8")
         run_start = (
             "**Run start:** Owner-authorized scratch run.\n\n"
