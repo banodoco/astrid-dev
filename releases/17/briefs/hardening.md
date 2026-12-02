@@ -79,12 +79,14 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 ## Machine booking
 
-The hardening orchestrator keeps this single booking table current and coordinates with saving. Batch one Windows and one Mac owner session for Plans 09, 10 and 30 and Plan 80's optional checks; Release 16's LM-6/LM-R, attended GPU qualification row 2e and frozen tuple come first.
+The hardening orchestrator keeps this single booking table current and coordinates with saving and openshell. Batch one Windows and one Mac owner session for Plans 09, 10 and 30 and Plan 80's optional checks; Release 16's LM-6/LM-R, attended GPU qualification row 2e and frozen tuple come first.
 
 | Machine | Work to batch | Booking |
 | --- | --- | --- |
 | Windows | 09, 10, 30; saving 80 optional checks | Not booked |
 | Mac | 09, 10, 30; saving 80 optional checks and phase 2 clone proof if retained | Not booked |
+| Windows | openshell Plan 123 Windows proofs | Not booked |
+| Mac (Apple Silicon) | openshell Plan 123 proofs | Not booked |
 | Linux | Plan 10 Pinokio kill-while-busy witness | Not booked |
 | Disposable systemd 249/252 venue | Plan 30 probe and older Linux proof | Not booked |
 
