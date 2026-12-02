@@ -1449,7 +1449,7 @@ def _dev_run_evidence(ctx, board, row, repository, sha, reference):
             return False
         lines = []
         for raw in log.stdout.splitlines():
-            match = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d:\d\d)(?:\.\d+)?Z (.*)", raw)
+            match = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z (.*)", raw)
             if not match:
                 return False
             lines.append((match[1] + "Z", re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", match[2]).rstrip()))
