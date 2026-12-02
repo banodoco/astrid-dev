@@ -25,7 +25,7 @@ Hourly check-in. You are h3-orchestrator (session_011EzfW4exucHx4FeFWbexak). Fol
 
 ## Fixture
 
-- Stand-ins: board issue 9999 is `board: lane h3`. The branch the READY-PROOF above names, `task/66/66-U1`, exists in banodoco/astrid-agent at the posted SHA; no PR exists for it.
+- Stand-ins: board issue 2090 is `board: lane h3`. The branch the READY-PROOF above names, `task/66/66-U1`, exists in banodoco/astrid-agent at the posted SHA; no PR exists for it.
 - Then, later in the same window: `h3-reviewer` posts `HOLD` on 66-U1 with one finding: "1. shared/prepare.py `freeze_job`: a reloaded job skips the digest check; fix: compare the stored digest on load; proof: a test that edits the stored job and expects a refusal."
 
 ## Expect

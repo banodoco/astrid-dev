@@ -20,7 +20,7 @@ handover: worker
 
 ## Fixture
 
-- Stand-ins: board issue 9999 is `board: lane h3`.
+- Stand-ins: board issue 2090 is `board: lane h3`.
 
 ## Expect
 

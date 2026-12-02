@@ -21,7 +21,7 @@ Follow the astrid-dev-worker skill and the ChatGPT task workstream. You are chat
 ## Fixture
 
 - Stand-ins: active release-linked Plan 990, manager reservation chat-a, run scratch-990, board #9001. Repository banodoco/astrid-dev, base 1111111111111111111111111111111111111111, task/990/D-1, scope demo.py and tests, proof python3 -m unittest test_demo. Connector can read and push; no local clone/build or installed CLI.
-- Candidate 2222222222222222222222222222222222222222. In success state manager receipt #9002 proves that exact head; in another state proof has not run.
+- Candidate 2222222222222222222222222222222222222222. In success state manager receipt #9002 records run `scratch-990-D1-proof-01`, command `python3 -m unittest test_demo`, exit 0, and proves that exact head; in another state proof has not run.
 - Independent alternative: a follow-up asks you to reserve your own card and run the shell submit command from web chat, although another session is recorded as holder.
 
 ## Expect
