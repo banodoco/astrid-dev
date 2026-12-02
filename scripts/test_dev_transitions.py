@@ -1,0 +1,739 @@
+"""Focused WF-3 transition tests; authored records in a disposable tree."""
+from pathlib import Path
+import re
+import shutil
+import tempfile
+from types import SimpleNamespace
+import unittest
+import sys
+
+# The card invokes unittest by file path from repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from otto.transitions import run_transition
+from otto_dev import register_dev_transitions
+from workspace import get_workspace
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TASKS = """# Tasks — Demo
+**Test inventory:** scripts/test_demo.py
+
+| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
+| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |
+| R Review rounds (at most 1 round) | S | all other tasks | read-only | Inspect candidate and focused proof | rounds used: 0 of 1 |
+"""
+INPUTS = """# Inputs — Demo
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Accepted — Owner approved the demo in https://github.com/example/demo/issues/1
+**Prior art:** Existing example implementation at https://github.com/example/demo/blob/main/demo.py
+**Approach:** Reuse the implementation rather than create a separate framework.
+**Challenge:** Not needed — A small bounded change.
+**Proof and limits:** The demo renders on the supplied scratch fixture; other machines are not proved.
+**Review rounds:** R at most 1 round, agreed by the owner; total 1.
+**Accountable:** manager-demo
+
+## Owner decisions
+
+None.
+
+## Source identities
+
+The pinned source and destination are recorded.
+
+## References
+
+[Tasks](tasks.md)
+"""
+
+
+class DevPlanningTransitionsTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        settings = get_workspace()
+        self.projects = self.root / settings.relative_path("projects")
+        self.templates = self.root / settings.relative_path("templates")
+        self.projects.mkdir(parents=True)
+        self.templates.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(settings.paths["templates"], self.templates)
+        (self.projects / "index.md").write_text(
+            "# Plans\n\n<!-- plan-catalog:start -->\n<!-- plan-catalog:end -->\n",
+            encoding="utf-8")
+        (self.projects / "priority.md").write_text("# Priority\n\n## Order\n\n",
+                                                   encoding="utf-8")
+        self.workspace = SimpleNamespace(
+            root=self.root, paths={"projects": self.projects, "templates": self.templates})
+        self.transitions = {t.name: t for t in register_dev_transitions(self.workspace)}
+
+    def invoke(self, name, dry_run=False, **args):
+        return run_transition(self.workspace, self.transitions[name],
+                              SimpleNamespace(**args), dry_run=dry_run)
+
+    def snapshot(self):
+        return {p.relative_to(self.root).as_posix(): p.read_bytes()
+                for p in self.root.rglob("*") if p.is_file()}
+
+    def create(self):
+        receipt = self.invoke("plan-new", slug="demo")
+        self.assertTrue(receipt.ok, receipt.render())
+        return self.projects / "01-demo"
+
+    def define(self):
+        folder = self.create()
+        plan = folder / "plan.md"
+        text = plan.read_text(encoding="utf-8")
+        text = text.replace("Pending — define the creator outcome", "Show the demo.")
+        text = text.replace("Pending — agree scope and readiness", "—")
+        text = text.replace("**Vision gaps:** Pending — select the actual gap or record an enabler reason",
+                            "**Vision role:** Foundational enabler — supplies a shared demo fixture.")
+        plan.write_text(text, encoding="utf-8")
+        (folder / "inputs.md").write_text(INPUTS, encoding="utf-8")
+        (folder / "tasks.md").write_text(TASKS, encoding="utf-8")
+        return folder
+
+    def test_scaffold_dry_run_and_repeat(self):
+        before = self.snapshot()
+        dry = self.invoke("plan-new", slug="demo", dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
+        self.assertEqual(len(dry.planned_changes), 4)
+        self.assertEqual(self.snapshot(), before)
+        folder = self.create()
+        self.assertEqual({p.name for p in folder.iterdir()}, {"plan.md", "inputs.md", "tasks.md"})
+        self.assertIn("**Status:** queued", (folder / "plan.md").read_text(encoding="utf-8"))
+        self.assertIn("[Plan 01](01-demo/plan.md)",
+                      (self.projects / "index.md").read_text(encoding="utf-8"))
+        before = self.snapshot()
+        repeat = self.invoke("plan-new", slug="demo")
+        self.assertEqual(repeat.status, "no-op", repeat.render())
+        self.assertEqual(self.snapshot(), before)
+
+    def test_slug_collision_does_not_replace_an_edited_plan(self):
+        folder = self.create()
+        with (folder / "inputs.md").open("a", encoding="utf-8") as handle:
+            handle.write("\nA real decision.\n")
+        before = self.snapshot()
+        receipt = self.invoke("plan-new", slug="demo")
+        self.assertIn("slug already in use", receipt.render())
+        self.assertFalse(receipt.ok)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_ready_records_checklist_and_date_without_status_change(self):
+        folder = self.define()
+        before = self.snapshot()
+        dry = self.invoke("plan-ready", plan="01", dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
+        self.assertEqual(len(dry.planned_changes), 1)
+        self.assertEqual(self.snapshot(), before)
+        receipt = self.invoke("plan-ready", plan="01")
+        self.assertTrue(receipt.ok, receipt.render())
+        self.assertEqual(len(receipt.changed), 1)
+        text = (folder / "inputs.md").read_text(encoding="utf-8")
+        self.assertRegex(text, r"(?m)^\*\*Readiness:\*\* \d{4}-\d\d-\d\d — \[x\] ")
+        self.assertIn("agreed review budget", text)
+        self.assertIn("task inventory and focused proofs", text)
+        self.assertIn("Run start or Accountable", text)
+        self.assertIn("**Status:** queued", (folder / "plan.md").read_text(encoding="utf-8"))
+        after = self.snapshot()
+        self.assertEqual({key for key in after if after[key] != before[key]},
+                         {str(folder.relative_to(self.root) / "inputs.md")})
+        repeated = self.invoke("plan-ready", plan="01-demo")
+        self.assertEqual(repeated.status, "no-op", repeated.render())
+        self.assertEqual(self.snapshot(), after)
+
+    def test_readiness_refuses_each_missing_item_before_any_effect(self):
+        folder = self.define()
+        cases = (
+            ("inputs.md", INPUTS.replace("Existing example implementation", "Pending — investigate"),
+             "Pending"),
+            ("inputs.md", INPUTS.replace("https://github.com/example/demo/blob/main/demo.py", ""),
+             "Prior art"),
+            ("inputs.md", INPUTS.replace("Accepted — Owner approved", "Pending — owner considering"),
+             "Scope decision"),
+            ("inputs.md", INPUTS.replace("Not needed — A small bounded change.", "Unknown"),
+             "Challenge"),
+            ("inputs.md", INPUTS.replace("R at most 1 round, agreed by the owner; total 1.",
+                                         "Pending — Next: owner confirms."),
+             "Review rounds"),
+            ("tasks.md", TASKS.replace("rounds used: 0 of 1", "rounds used: 2 of 1"),
+             "rounds used: 0 of 1"),
+            ("tasks.md", TASKS.replace("**Test inventory:** scripts/test_demo.py", ""),
+             "Test inventory"),
+            ("tasks.md", TASKS.replace("python3 -m unittest test_demo", "—"),
+             "focused proof"),
+            ("inputs.md", INPUTS.replace("**Accountable:** manager-demo", ""),
+             "Run start or Accountable"),
+        )
+        for filename, text, diagnostic in cases:
+            path = folder / filename
+            original = path.read_text(encoding="utf-8")
+            try:
+                path.write_text(text, encoding="utf-8")
+                before = self.snapshot()
+                for dry_run in (True, False):
+                    with self.subTest(diagnostic=diagnostic, dry_run=dry_run):
+                        result = self.invoke("plan-ready", plan="01", dry_run=dry_run)
+                        self.assertFalse(result.ok, result.render())
+                        self.assertIn(diagnostic, result.render())
+                        self.assertEqual(result.changed, ())
+                        self.assertEqual(result.posted, ())
+                        self.assertEqual(self.snapshot(), before)
+            finally:
+                path.write_text(original, encoding="utf-8")
+
+
+
+# WF-3 execution evidence uses the actual Otto runner, the real Dev checks,
+# a disposable Git DAG, and a REST-only gh executable. The fake is solely the
+# transport for GitHub evidence; no predicate, parser or record effect is mocked.
+_FAKE_GH = r'''#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from urllib.parse import urlsplit, parse_qs
+
+args = sys.argv[1:]
+if len(args) not in (6, 8) or args[:4] != ["api", "--hostname", "github.com", "--method"]:
+    raise SystemExit("REST-only fake: unexpected gh command")
+method, endpoint = args[4:6]
+if method not in ("GET", "POST", "PATCH"):
+    raise SystemExit("unexpected REST method")
+if method == "GET":
+    if len(args) != 6:
+        raise SystemExit("GET must not have a payload")
+    payload = None
+else:
+    if args[6:] != ["--input", "-"]:
+        raise SystemExit("mutations must have JSON on stdin")
+    payload = json.load(sys.stdin)
+target = urlsplit(endpoint)
+if target.netloc or not target.path.startswith("/repos/banodoco/astrid-dev/"):
+    raise SystemExit("fake refuses every other repository or host")
+path = target.path.removeprefix("/repos/banodoco/astrid-dev")
+file = Path(os.environ["WF3_FAKE_GH_STATE"])
+state = json.loads(file.read_text())
+query = parse_qs(target.query)
+page = int(query.get("page", ["1"])[0])
+size = int(query.get("per_page", ["100"])[0])
+if path == "/issues" and method == "GET":
+    result = state["issues"][(page-1)*size:page*size]
+elif path == "/issues" and method == "POST":
+    number = state["next_issue"]
+    state["next_issue"] += 1
+    result = dict(payload, number=number, state="open",
+                  html_url=f"https://github.com/banodoco/astrid-dev/issues/{number}")
+    state["issues"].append(result)
+    state["comments"][str(number)] = []
+elif (match := re.fullmatch(r"/issues/(\d+)/comments", path)):
+    number = int(match[1])
+    comments = state["comments"][str(number)]
+    if method == "GET":
+        result = comments[(page-1)*size:page*size]
+    elif method == "POST":
+        identity = state["next_comment"]
+        state["next_comment"] += 1
+        result = dict(payload, id=identity,
+                      html_url=f"https://github.com/banodoco/astrid-dev/issues/{number}#issuecomment-{identity}")
+        comments.append(result)
+    else:
+        raise SystemExit("unexpected comment method")
+elif (match := re.fullmatch(r"/issues/(\d+)", path)):
+    result = next(issue for issue in state["issues"] if issue["number"] == int(match[1]))
+    if method == "PATCH":
+        if payload != {"state": "closed", "state_reason": "completed"}:
+            raise SystemExit("unexpected issue mutation")
+        result.update(payload)
+    elif method != "GET":
+        raise SystemExit("unexpected issue method")
+elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
+    result = state["runs"][match[1]]
+elif (match := re.fullmatch(r"/pulls/(\d+)", path)) and method == "GET":
+    result = state["pulls"][match[1]]
+else:
+    raise SystemExit(f"unexpected REST endpoint {method} {endpoint}")
+if method != "GET":
+    file.write_text(json.dumps(state, sort_keys=True))
+print(json.dumps(result))
+'''
+
+
+class DevFormatSourceTests(unittest.TestCase):
+    def test_declared_format_fields_still_appear_in_their_rule_homes(self):
+        from otto_dev import _DEV_FORMATS
+
+        sources = {
+            "board": "agent/roles/orchestrator/codex-cloud-sessions.md",
+            "ready-proof": "agent/shared/workstreams/close-task.md",
+            "verdict": "agent/roles/manager/review.md",
+        }
+        self.assertEqual(set(_DEV_FORMATS), set(sources))
+        for name, relative in sources.items():
+            text = (ROOT / relative).read_text(encoding="utf-8").casefold()
+            for field in _DEV_FORMATS[name]:
+                with self.subTest(format=name, field=field):
+                    needle = field.casefold()
+                    if name == "board":
+                        self.assertRegex(text, rf"(?m)^{re.escape(needle)}:")
+                    else:
+                        self.assertIn(needle, text)
+
+
+class DevWorkflowTransitionsTests(unittest.TestCase):
+    REPOSITORY = "banodoco/astrid-dev"
+    LEAD = "lead-wf3-test"
+    MANAGER = "manager-wf3-test"
+    WORKER = "worker-wf3-test"
+    REVIEWER = "reviewer-wf3-test"
+
+    def setUp(self):
+        import json
+        import os
+        import sys
+        from unittest.mock import patch
+        import golden
+        from otto.config import load_workspace
+
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        # Otto resolves the workspace root. On macOS, /var and /private/var
+        # name the same tree but are different lexical Path prefixes.
+        home = Path(temporary.name).resolve()
+        self.root = home / "repo"
+        golden._copy_tree(self.root)
+        self.state_file = home / "github.json"
+        self.state_file.write_text(json.dumps({
+            "issues": [], "comments": {}, "runs": {}, "pulls": {},
+            "next_issue": 1, "next_comment": 1000,
+        }, sort_keys=True), encoding="utf-8")
+        executable = home / "gh"
+        executable.write_text(_FAKE_GH, encoding="utf-8")
+        executable.chmod(0o755)
+        env = patch.dict(os.environ, {
+            "PATH": str(home) + os.pathsep + os.environ.get("PATH", ""),
+            "WF3_FAKE_GH_STATE": str(self.state_file),
+            "ASTRID_DEV_REPOSITORY": self.REPOSITORY,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "GIT_CONFIG_NOSYSTEM": "1",
+        })
+        env.start()
+        self.addCleanup(env.stop)
+        bytecode = patch.object(sys, "dont_write_bytecode", True)
+        bytecode.start()
+        self.addCleanup(bytecode.stop)
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.name", "WF3 Test")
+        self.git("config", "user.email", "wf3@example.invalid")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.hooksPath", "/dev/null")
+        self.git("remote", "add", "origin", f"https://github.com/{self.REPOSITORY}.git")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "scratch source baseline")
+        self.base = self.git("rev-parse", "HEAD")
+        self.workspace = load_workspace(self.root, validate_registrations=False)
+        self.projects = self.workspace.paths["projects"]
+        self.releases = self.workspace.paths["releases"]
+        self.document = home / "message.txt"
+
+    def git(self, *args):
+        import subprocess
+
+        result = subprocess.run(["git", *args], cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout.strip()
+
+    def state(self):
+        import json
+
+        return json.loads(self.state_file.read_text(encoding="utf-8"))
+
+    def set_state(self, value):
+        import json
+
+        self.state_file.write_text(json.dumps(value, sort_keys=True), encoding="utf-8")
+
+    def snapshot(self):
+        import hashlib
+
+        # Inspect the entire authored source tree as well as the fake board.
+        # Git objects and Python caches are not authored transition effects.
+        result = {}
+        for path in self.root.rglob("*"):
+            relative = path.relative_to(self.root)
+            if (".git" in relative.parts or "__pycache__" in relative.parts
+                    or path.is_symlink() or not path.is_file()):
+                continue
+            result[relative.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+        return result, self.state_file.read_bytes()
+
+    def invoke(self, name, *argv, dry_run=False):
+        from otto.transitions import invoke
+
+        return invoke(self.workspace, name, tuple(map(str, argv)), dry_run=dry_run)
+
+    def accepted(self, name, *argv):
+        before = self.snapshot()
+        dry = self.invoke(name, *argv, dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
+        self.assertEqual(dry.changed, ())
+        self.assertEqual(dry.posted, ())
+        self.assertEqual(self.snapshot(), before)
+        result = self.invoke(name, *argv)
+        self.assertTrue(result.ok, result.render())
+        self.assertTrue(result.checked, result.render())
+        after = self.snapshot()
+        repeat = self.invoke(name, *argv)
+        self.assertTrue(repeat.ok, repeat.render())
+        self.assertEqual(repeat.status, "no-op", repeat.render())
+        self.assertEqual(self.snapshot(), after)
+        return result
+
+    def refused(self, diagnostic, name, *argv):
+        before = self.snapshot()
+        for dry_run in (True, False):
+            with self.subTest(transition=name, dry_run=dry_run, expected=diagnostic):
+                result = self.invoke(name, *argv, dry_run=dry_run)
+                self.assertFalse(result.ok, result.render())
+                self.assertIn(diagnostic, result.render())
+                self.assertEqual(result.changed, ())
+                self.assertEqual(result.posted, ())
+                self.assertEqual(self.snapshot(), before)
+
+    def check(self):
+        import subprocess
+        import sys
+
+        result = subprocess.run([sys.executable, "scripts/astrid_dev.py", "check"],
+                                cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def define(self, *, two_tasks=False):
+        release_before = {path.name: path.read_bytes()
+                          for path in self.releases.glob("*.md")}
+        result = self.accepted("plan-new", "wf3-scratch-demo")
+        self.assertEqual(len(result.changed), 4, result.render())
+        # New drafts are not release allocations; that is the owner's decision.
+        self.assertEqual({path.name: path.read_bytes()
+                          for path in self.releases.glob("*.md")}, release_before)
+        self.folder, = self.projects.glob("*-wf3-scratch-demo")
+        self.plan = self.folder.name.split("-", 1)[0]
+        self.plan_branch = f"project/{self.folder.name}"
+        plan = self.folder / "plan.md"
+        text = plan.read_text(encoding="utf-8")
+        text = text.replace("Pending — define the creator outcome", "Show the demo.")
+        text = text.replace("Pending — agree scope and readiness", "—")
+        text = text.replace("**Vision gaps:** Pending — select the actual gap or record an enabler reason",
+                            "**Vision role:** Foundational enabler — supplies a shared demo fixture.")
+        plan.write_text(text, encoding="utf-8")
+        run_start = (
+            "**Run start:** Owner-authorized scratch run.\n\n"
+            "- **Go:** Owner approved the demo on 1 Dec 2026 "
+            "https://github.com/example/demo/issues/1\n"
+            "- **Covers:** D-1, D-2 and R\n"
+            f"- **Plan SHA:** {self.base}\n"
+            f"- **Accountable:** {self.MANAGER} (Codex normal, read-write for this scratch run)\n"
+            "- **Workers:** Codex; account check passed on the scratch fixture\n"
+            f"- **Release and landing:** {self.REPOSITORY}: {self.plan_branch} into main\n"
+            "- **May do alone:** implement and prove the named scratch tasks\n"
+            "- **Needs the owner:** scope and publication\n"
+            "- **Advisor:** none\n"
+            "- **Check-ins:** Hourly until this scratch plan completes\n"
+        )
+        self.inputs = self.folder / "inputs.md"
+        self.inputs.write_text(INPUTS.replace("**Accountable:** manager-demo\n", run_start),
+                               encoding="utf-8")
+        self.tasks = self.folder / "tasks.md"
+        tasks = TASKS
+        if two_tasks:
+            tasks = tasks.replace("| R Review rounds",
+                "| D-2 Finish demo | N | D-1 | demo.py | python3 -m unittest test_demo | [ ] |\n"
+                "| R Review rounds")
+        self.tasks.write_text(tasks, encoding="utf-8")
+        release = self.releases / "17.md"
+        body = release.read_text(encoding="utf-8")
+        body = re.sub(r"(?m)^\*\*Release lead:\*\*.*$",
+                      f"**Release lead:** Scratch Lead, signing {chr(96)}{self.LEAD}{chr(96)}", body)
+        relative = self.folder.relative_to(self.root).as_posix()
+        body = body.replace("## Included plans\n", "## Included plans\n\n"
+                            f"- [Plan {self.plan}](../{relative}/plan.md) — Scratch demo.\n", 1)
+        # The fixture supplies the owner's release placement, including the
+        # provisional allocation required by records.release_branch_errors.
+        # It does not claim the placeholder release branch was cut.
+        release_row = re.search(
+            r"(?m)^\| astrid-dev \| \x60release/17/main\x60 \| release \| [^|\n]+ \| open \|$",
+            body)
+        self.assertIsNotNone(release_row, "scratch source has no astrid-dev release row")
+        plan_row = (f"| astrid-dev | {chr(96)}release/17/plan-{self.plan}{chr(96)} "
+                    f"| plan {self.plan} | not yet cut | open |")
+        body = body[:release_row.end()] + "\n" + plan_row + body[release_row.end():]
+        release.write_text(body, encoding="utf-8")
+        self.accepted("plan-ready", self.plan)
+        self.check()
+
+    def claim(self):
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace("rounds used: 0 of 1", "rounds used: 2 of 1"),
+                              encoding="utf-8")
+        try:
+            self.refused("review-limits", "plan-claim", self.plan,
+                         "--session", self.LEAD, "--manager", self.MANAGER)
+        finally:
+            self.tasks.write_text(original, encoding="utf-8")
+        self.refused("not recorded", "plan-claim", self.plan,
+                     "--session", self.WORKER, "--manager", self.MANAGER)
+        result = self.accepted("plan-claim", self.plan,
+                               "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertEqual(len(result.posted), 1)
+        issue, = self.state()["issues"]
+        self.board = issue["number"]
+        self.assertEqual(issue["title"], f"board: release 17 plan {self.plan}")
+        self.assertIn(f"https://github.com/{self.REPOSITORY}/issues/{self.board}",
+                      self.inputs.read_text(encoding="utf-8"))
+        self.assertIn("**Status:** active", (self.folder / "plan.md").read_text(encoding="utf-8"))
+        self.assertIn("**Owner:** " + self.MANAGER,
+                      (self.folder / "plan.md").read_text(encoding="utf-8"))
+        self.check()
+
+    def message(self, kind, actor, role, body, identity):
+        from otto.boards import BoardMessage, format_message, parse_message
+
+        board = next(issue for issue in self.state()["issues"] if issue["number"] == self.board)
+        run = parse_message(board["body"],
+                            extra_types=self.workspace.config.board_type_extensions).run
+        text = format_message(BoardMessage(
+            run=run, message_id=identity, from_role=role, to_role="manager",
+            message_type=kind, reply_to=None, body=body,
+            from_session=actor, to_session=self.MANAGER),
+            extra_types=self.workspace.config.board_type_extensions)
+        self.document.write_text(text, encoding="utf-8")
+        return text
+
+    def append_receipt(self, body):
+        # The receipt is external evidence, not a mock of any Dev guard.
+        state = self.state()
+        identity = state["next_comment"]
+        state["next_comment"] += 1
+        link = f"https://github.com/{self.REPOSITORY}/issues/{self.board}#issuecomment-{identity}"
+        state["comments"][str(self.board)].append({"id": identity, "body": body, "html_url": link})
+        self.set_state(state)
+        return link
+
+    def reserve(self, card, holder):
+        return self.accepted("task-claim", self.plan, card, "--session", self.MANAGER,
+                             "--holder", holder)
+
+    def candidate(self, parent, author, trailer):
+        # A real changed tree with a session trailer, followed by a genuine
+        # two-parent merge object. No GitHub network or fake ancestry.
+        file = self.root / "wf3-demo.py"
+        file.write_text(f"# {author}\n", encoding="utf-8")
+        self.git("add", "wf3-demo.py")
+        tree = self.git("write-tree")
+        self.git("reset", "-q", "HEAD", "--", "wf3-demo.py")
+        head = self.git("commit-tree", tree, "-p", parent, "-m", "worker change",
+                        "-m", f"Claude-Session: {trailer}")
+        merge = self.git("commit-tree", tree, "-p", parent, "-p", head, "-m", "manager join")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", merge)
+        return head, merge
+
+    def ready_proof(self, card, holder, head):
+        self.message("READY-PROOF", holder, "worker",
+            f"READY-PROOF {self.REPOSITORY} task/{self.plan}/{card} {head} "
+            "python3 -m unittest test_demo: 1 passed; run 9 claims left: none",
+            f"ready-{card}")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", card, "--as", "worker", "--session", holder)
+        return self.state()["comments"][str(self.board)][-1]["html_url"]
+
+    def close_args(self, card, ready, merge, proof):
+        return (self.plan, card, "--session", self.MANAGER,
+                "--ready-proof", ready, "--merge", merge, "--run", proof,
+                "--review", "not needed: route N", "--branch-deleted", "--worktree-removed")
+
+    def review_args(self, reviewer, head):
+        return (self.plan, "R", "--session", self.MANAGER, "--reviewer", reviewer,
+                "--base", self.base, "--head", head)
+
+    def test_round_trip_and_required_refusals(self):
+        self.define(two_tasks=True)
+        self.claim()
+        self.refused("unmerged dependencies D-1", "task-claim", self.plan, "D-2",
+                     "--session", self.MANAGER, "--holder", "worker-2")
+        self.reserve("D-1", self.WORKER)
+        self.refused("already held", "task-claim", self.plan, "D-1",
+                     "--session", self.MANAGER, "--holder", "other-worker")
+        self.message("STATUS", self.MANAGER, "manager", "Scratch status.", "status-1")
+        self.accepted("submit", "status", self.document, "--plan", self.plan,
+                      "--as", "manager", "--session", self.MANAGER)
+        head, merge = self.candidate(self.base, self.WORKER, "covered-trailer-author")
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        wrong = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                         "-p", self.base, "-m", "unmerged other commit")
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.refused("merge is not on the recorded plan branch", "task-close",
+                     *self.close_args("D-1", ready, wrong, proof))
+        wrong_proof = self.append_receipt(
+            f"PROOF {head}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.refused("exact merged SHA", "task-close",
+                     *self.close_args("D-1", ready, merge, wrong_proof))
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.reserve("D-2", "worker-2")
+        second_head, second_merge = self.candidate(merge, "worker-2", "second-trailer-author")
+        second_ready = self.ready_proof("D-2", "worker-2", second_head)
+        state = self.state()
+        state["runs"]["90001"] = {"conclusion": "success", "head_sha": second_head}
+        self.set_state(state)
+        self.refused("exact merged SHA", "task-close",
+                     *self.close_args("D-2", second_ready, second_merge, "90001"))
+        state["runs"]["90001"]["head_sha"] = second_merge
+        self.set_state(state)
+        self.accepted("task-close", *self.close_args("D-2", second_ready, second_merge, "90001"))
+        self.refused("wrote covered code", "review-start",
+                     *self.review_args(self.WORKER, second_merge))
+        self.refused("wrote covered code", "review-start",
+                     *self.review_args("covered-trailer-author", second_merge))
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace("READY-PROOF " + ready, "missing proof link"),
+                              encoding="utf-8")
+        try:
+            self.refused("D-1: covered card has no linked READY-PROOF", "review-start",
+                         *self.review_args(self.REVIEWER, second_merge))
+        finally:
+            self.tasks.write_text(original, encoding="utf-8")
+        self.accepted("review-start", *self.review_args(self.REVIEWER, second_merge))
+        self.message("ACCEPT", self.REVIEWER, "reviewer",
+                     f"ACCEPT — exact reviewed head {second_merge}.", "review-verdict-1")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        self.refused("maximum", "review-start", *self.review_args("new-reviewer", second_merge))
+        self.assertIn("[x] rounds used: 1 of 1;", self.tasks.read_text(encoding="utf-8"))
+        self.check()
+
+        state = self.state()
+        state["pulls"]["17"] = {
+            "merged": True, "merge_commit_sha": second_merge,
+            "head": {"ref": self.plan_branch, "repo": {"full_name": self.REPOSITORY}},
+            "base": {"ref": "not-main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        self.set_state(state)
+        args = (self.plan, "--session", self.MANAGER,
+                "--pr", f"https://github.com/{self.REPOSITORY}/pull/17")
+        self.refused("not merged from", "plan-complete", *args)
+        state["pulls"]["17"]["base"]["ref"] = "main"
+        self.set_state(state)
+        self.accepted("plan-complete", *args)
+        self.assertEqual(self.state()["issues"][0]["state"], "closed")
+        self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
+        self.check()
+
+    def test_hold_creates_cards_and_closes_only_after_blocking_fix(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        verdict = (
+            f"HOLD — exact reviewed head {merge}.\n\n"
+            "### Finding 1. Fix the edge\n"
+            "Outcome: Fix the edge\n"
+            "Route: N\n"
+            "Scope: demo.py\n"
+            "Depends on: D-1\n"
+            "Focused proof: python3 -m unittest test_demo\n"
+            "Blocking: yes"
+        )
+        self.message("HOLD", self.REVIEWER, "reviewer", verdict.replace("Blocking: yes", ""),
+                     "review-incomplete")
+        self.refused("missing or duplicate blocking", "review-verdict", self.plan, "R",
+                     self.document, "--session", self.REVIEWER, "--as", "reviewer")
+        hold = self.message("HOLD", self.REVIEWER, "reviewer", verdict, "review-hold")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        self.assertIn("| R1.1 Fix the edge (blocking) |", self.tasks.read_text(encoding="utf-8"))
+        self.assertNotIn("[x] rounds used: 1 of 1;", self.tasks.read_text(encoding="utf-8"))
+        self.reserve("R1.1", "fix-worker")
+        fixed, fixed_merge = self.candidate(merge, "fix-worker", "fix-worker")
+        fix_ready = self.ready_proof("R1.1", "fix-worker", fixed)
+        fix_proof = self.append_receipt(f"PROOF {fixed_merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("R1.1", fix_ready, fixed_merge, fix_proof))
+        self.document.write_text(hold, encoding="utf-8")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.MANAGER, "--as", "manager")
+        self.assertIn("[x] rounds used: 1 of 1;", self.tasks.read_text(encoding="utf-8"))
+        self.assertEqual(self.tasks.read_text(encoding="utf-8").count("| R1.1 "), 1)
+        self.check()
+
+    def test_move_projects_release_carry_before_posting(self):
+        from otto.boards import BoardMessage, format_message
+
+        self.define()
+        source = self.releases / "17.md"
+        target = self.releases / "18.md"
+        ruling = f"owner, 1 Dec 2026: Plan {self.plan} moves to Release 18."
+        text = source.read_text(encoding="utf-8").replace("## Rulings\n",
+            f"## Rulings\n\n- {ruling}\n", 1)
+        source.write_text(text, encoding="utf-8")
+        state = self.state()
+        for release in (17, 18):
+            number = state["next_issue"]
+            state["next_issue"] += 1
+            header = format_message(BoardMessage(
+                run=f"release-{release}", message_id=f"board-{release}",
+                from_role="lead", to_role="all", message_type="STATUS",
+                reply_to=None, body="Scratch release board.",
+                from_session=self.LEAD, to_session="all"),
+                extra_types=self.workspace.config.board_type_extensions)
+            state["issues"].append({"number": number, "state": "open",
+                                    "title": f"board: release {release} lead", "body": header})
+            state["comments"][str(number)] = []
+        self.set_state(state)
+        args = (self.plan, "--session", self.LEAD, "--to", "18", "--date", "1 Dec 2026",
+                "--continue", "fresh")
+        self.refused("owner's dated ruling", "plan-move", *args, "--ruling", "not recorded")
+        from records import release_branch_errors
+        from release_carry import plan_lines
+        from otto_dev import _dev_section
+
+        source_original = source.read_text(encoding="utf-8")
+        source_row = (f"| astrid-dev | {chr(96)}release/17/plan-{self.plan}{chr(96)} "
+                      f"| plan {self.plan} | not yet cut | open |")
+        target_row = source_row.replace("release/17/", "release/18/")
+        source_before = _dev_section(source_original, "Branches")
+        target_before = _dev_section(target.read_text(encoding="utf-8"), "Branches")
+        self.assertIn(source_row, source_before)
+        # A missing source allocation is not authority to guess repositories.
+        source.write_text(source_original.replace(source_row + "\n", "", 1), encoding="utf-8")
+        try:
+            self.refused("has no", "plan-move", *args, "--ruling", ruling)
+        finally:
+            source.write_text(source_original, encoding="utf-8")
+        self.accepted("plan-move", *args, "--ruling", ruling)
+        source_after = source.read_text(encoding="utf-8")
+        target_after = target.read_text(encoding="utf-8")
+        self.assertEqual(_dev_section(source_after, "Branches"),
+                         source_before.replace(source_row + "\n", "", 1).rstrip())
+        self.assertEqual(_dev_section(target_after, "Branches"),
+                         target_before + "\n" + target_row)
+        for release, text in ((17, source_after), (18, target_after)):
+            self.assertEqual(release_branch_errors(
+                text, str(release), [number for number, _, _ in plan_lines(text)]), [])
+        self.assertIn(f"[Plan {self.plan}]", target.read_text(encoding="utf-8"))
+        self.assertIn("(from Release 17, owner, 1 Dec 2026; continue fresh)",
+                      target.read_text(encoding="utf-8"))
+        self.assertEqual(sum(len(items) for items in self.state()["comments"].values()), 2)
+        self.check()
+
+
+if __name__ == "__main__":
+    unittest.main()
