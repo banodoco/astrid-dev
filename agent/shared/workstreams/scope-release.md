@@ -32,7 +32,7 @@ For every release, before any of its plans start. The **incoming Lead** owns it 
 6. **Sense check it.** Run a [sense check](sense-check.md) on the proposed page before the owner sees it. Fix each blocking finding, or tell the owner why not.
 7. **Hand it to the owner.** Open one pull request that sets the Intent and the `## Included plans` list, with `Owner decision needed: accept Release <N> scope` in its description. Write the draft bar in `releases/<N>/qualification.md`. The release then runs from [step 1 of How a release runs](release.md#how-a-release-runs).
 
-Scoping does not start a plan, cut a branch or publish anything. Accepting scope is the owner's decision.
+Scoping does not start a plan, cut a release or implementation branch, or publish anything. Accepting scope is the owner's decision.
 
 ## Completion
 

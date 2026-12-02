@@ -228,6 +228,30 @@ class PromptTests(unittest.TestCase):
             self.assertIn("M2. SECONDMUST", prompt)
             self.assertIn("REPORT-BODY-DELTA", prompt)
             self.assertIn("VERDICT: pass", prompt)
+            self.assertIn("Start the lane from the board named in the brief.", prompt)
+            self.assertIn("The board exists and is empty.", prompt)
+
+    def test_judge_prompt_includes_rendered_given_fixture_and_upstream_handover(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_root(tmp)
+            path = write_case(root, "case-second",
+                              front=FRONT.format(id="case-second").replace("actor: N\n", "actor: N\nafter: case-first\nhandover: worker\n"),
+                              body=BODY.replace("Start the lane from the board named in the brief.",
+                                                "Continue from {upstream} now."))
+            case = agent_tests.parse_case(root, path)
+            prompt = agent_tests.judge_prompt(case, "REPORT", "/checkout", "UPSTREAM-HANDOVER-EPSILON\n")
+            self.assertIn("Given:\nContinue from UPSTREAM-HANDOVER-EPSILON now.", prompt)
+            self.assertIn("Fixture:\n- The board exists and is empty.", prompt)
+            self.assertIn("Actual upstream hand-over text:\nUPSTREAM-HANDOVER-EPSILON", prompt)
+
+    def test_judge_prompt_requires_upstream_for_chained_case(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_root(tmp)
+            path = write_case(root, "case-second",
+                              front=FRONT.format(id="case-second").replace("actor: N\n", "actor: N\nafter: case-first\n"))
+            case = agent_tests.parse_case(root, path)
+            with self.assertRaises(ValueError):
+                agent_tests.judge_prompt(case, "REPORT", "/checkout")
 
 
 SHEET_SECTIONS = ("Governing finding", "Round 1", "Synthesis", "Changes", "Round 2", "Owner questions", "Next")

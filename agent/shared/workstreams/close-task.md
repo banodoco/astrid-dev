@@ -52,7 +52,7 @@ This page is the one home for closing a task. The [pipeline](../pipeline.md#bran
 The MERGED post's last line shows the steps ran:
 
 ```text
-closed: proof <run id>, review <post id or "not needed: route N">, tree matches, claims left: <none or list>, branch deleted, worktree removed
+closed: proof <run id> (READY-PROOF <link>), review <post id or "not needed: no review stop declared for this card">, tree matches, claims left: <none or list>, branch deleted, worktree removed
 ```
 
 The transition includes the linked READY-PROOF beside the proof reference in this line. A MERGED post without it is a task that was not closed. The Lead's health check counts them.
