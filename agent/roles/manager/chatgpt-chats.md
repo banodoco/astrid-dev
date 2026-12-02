@@ -6,7 +6,7 @@ description: Run ChatGPT web chats from the Codex app: a plan's task chats and r
 
 ## When to use
 
-For a report-only research or review chat, see [research and review chats](#research-and-review-chats). Everything else on this page applies when a lane brief's How it runs names the `chatgpt` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](chatgpt-task.md), which its start message names.
+For a report-only research or review chat, see [research and review chats](#research-and-review-chats). Everything else on this page applies when a lane brief's How it runs names the `chatgpt` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](../worker/chatgpt-task.md), which its start message names.
 
 ## Outcome
 
@@ -33,7 +33,7 @@ The general [Manage role](../manager.md) still applies.
 | Owner | Pastes the manager's launch into a new Codex-app thread. Resumes a quiet manager. Answers when the account does not offer a mode. |
 | Orchestrator | Hands over the manager's launch ([start a session](../../shared/workstreams/start-session.md#procedure)). Says on the board when the plan's Starts-when is met. Answers what is above you. When you report a plan ready, runs its full proof, then sends fixes back as tasks, fixes a small one itself, or opens the plan's PR. Does whatever else the brief gives it. It opens no chats. |
 | Manager (you) | Opens one fresh chat per task and relays, resumes and replaces it. Merges each READY-PROOF task into the plan branch by [close a task](../../shared/workstreams/close-task.md) and ticks it. Runs the plan's reviews at the end, in ChatGPT Pro, then reports the plan ready. Does whatever else the brief gives you. |
-| Chat | Does one task by [chatgpt-task.md](chatgpt-task.md) and proves its card. |
+| Chat | Does one task by [chatgpt-task.md](../worker/chatgpt-task.md) and proves its card. |
 
 **The brief sets only its lane's values:**
 - which plans use this route;
@@ -90,7 +90,7 @@ A brief that holds its managers until a plan's Starts-when is met says so once; 
 This is the ChatGPT row of [creating a worker](../../shared/workstreams/start-session.md#procedure). Send it as the first message of each fresh chat, in the task's mode. When your brief has its own start message, send that one instead.
 
 ```text
-You are <chat name>, the ChatGPT author of ONE task of the <lane> lane, created by manager <manager name>. Follow agent/roles/manager/chatgpt-task.md in banodoco/astrid-dev; the lane brief <brief path> on main is your authority and wins where they differ.
+You are <chat name>, the ChatGPT author of ONE task of the <lane> lane, created by manager <manager name>. Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; the lane brief <brief path> on main is your authority and wins where they differ.
 Task: <task> in plans/<PP>-<slug>/tasks.md on main. Outcome: <one line>. May touch: <the card's Scope>, and the fixtures its tests pin to. Must not touch: anything else.
 Adjacent edits: <the brief's rule, where it is stricter than chatgpt-task.md's Scope bullet; otherwise omit this line>.
 Repository: banodoco/<repo>. Base: <plan branch> at <sha>. Commit on task/<PP>/<task>, cut from that SHA, and push it. Open no pull request.

@@ -71,7 +71,7 @@ The owner sends launches personally. A placeholder session is idle and has no au
    | Orchestrator → manager | Claude session, or a Codex manager hosted in the orchestrator's container | The three parts, with `astrid-dev-manager` and the lane brief or `plans/<PP>-<slug>/inputs.md`; a hosted Codex manager also gets [its runner prompt and keep-alive](codex-in-claude-cloud.md#start-a-run) |
    | Orchestrator → manager that runs ChatGPT chats | A Codex-app thread on the owner's computer | [Its launch message](../../roles/manager/chatgpt-chats.md#manager-launch-message): the three parts plus its name, its board and its first steps |
    | Manager → worker | Claude session or subagent, or `codex exec` | The three parts, with `astrid-dev-worker` and `plans/<PP>-<slug>/tasks.md` on the plan branch, naming card `<id>`; the card carries the rules in step 8 |
-   | Manager → worker in a ChatGPT chat | A fresh ChatGPT web chat, in the task's route mode | [The task start message](../../roles/manager/chatgpt-chats.md#task-start-message); the chat follows [do one task](../../roles/manager/chatgpt-task.md) |
+   | Manager → worker in a ChatGPT chat | A fresh ChatGPT web chat, in the task's route mode | [The task start message](../../roles/manager/chatgpt-chats.md#task-start-message); the chat follows [do one task](../../roles/worker/chatgpt-task.md) |
    | Manager → reviewer | A fresh session that wrote none of the code | [The reviewer brief](../../roles/manager/review.md#the-reviewer-brief), sent as its first message; that brief is its brief |
    | Manager → AI Studio session | A fresh AI Studio session on `main` | [The start prompt](../../roles/manager/ai-studio-packet.md#start-prompt), with the packet ID and commit filled in |
 
