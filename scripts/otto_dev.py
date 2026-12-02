@@ -1367,8 +1367,151 @@ def _dev_run_evidence(ctx, board, row, repository, sha, reference):
         return _dev_message_link(ctx, board, item)
     run_id = actions[2] if actions else reference
     run = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}")
-    if (run.get("conclusion") != "success" or run.get("head_sha") != sha):
+    if (not isinstance(run, dict) or run.get("conclusion") != "success" or run.get("head_sha") != sha):
         raise ValueError(f"{row.task_id}: focused Actions run must succeed on exact merged SHA")
+    # A green workflow (or even a green wrapper step) is not focused proof.
+    # Accept only direct test commands with native, nonempty passing results.
+    # Custom/compound recipes and unavailable logs need a board proof receipt.
+    import shlex
+    import subprocess
+
+    diagnostic = (f"{row.task_id}: focused Actions run needs a completed successful job and step "
+                  "with the exact focused selectors, checkout SHA and passing command result; "
+                  "use a board proof receipt when that evidence is unavailable")
+    if (run.get("status") != "completed" or run.get("id") != int(run_id)
+            or type(run.get("run_attempt")) is not int or run["run_attempt"] < 1):
+        raise ValueError(diagnostic)
+    required = _dev_proof_tokens(row.proof)
+
+    def runner(command):
+        # The Actions header is only the first line of a run script. Reject
+        # shell composition/expansion, even when the displayed tokens match.
+        if re.search(r"[;&|<>`$#\r\n]", command):
+            return None
+        try:
+            tokens = shlex.split(command)
+        except ValueError:
+            return None
+        argv = tokens[:]
+        while argv and re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", argv[0]):
+            argv.pop(0)
+        if len(argv) >= 3 and re.fullmatch(r"python(?:3(?:\.\d+)?)?", argv[0]) and argv[1] == "-m":
+            kind, selectors = argv[2], argv[3:]
+        elif argv[:1] == ["pytest"]:
+            kind, selectors = "pytest", argv[1:]
+        elif argv[:3] == ["npx", "vitest", "run"]:
+            kind, selectors = "vitest", argv[3:]
+        elif argv[:2] == ["vitest", "run"]:
+            kind, selectors = "vitest", argv[2:]
+        else:
+            return None
+        if kind not in {"unittest", "pytest", "vitest"} or not selectors:
+            return None
+        # A card may record a complete command or just the exact selector
+        # arguments. In the latter case permit only reporting-only options.
+        if tokens != required:
+            if any(t.startswith("-") for t in required) or argv != tokens:
+                return None
+            if [t for t in selectors if t not in {"-q", "-v", "-vv", "-rA"}] != required:
+                return None
+        return kind
+
+    def passed(kind, output):
+        lines = [line.strip() for _, line in output]
+        if any(re.match(r"(?:##\[error\]|Process completed with exit code (?!0\b)|FAILED(?:\s|$))", line)
+               for line in lines):
+            return False
+        if kind == "unittest":
+            return bool(re.search(r"(?m)^Ran [1-9]\d* tests? in [\d.]+s\n(?:\n)*OK$",
+                                  "\n".join(lines)))
+        if kind == "pytest":
+            return any(re.fullmatch(r"=*\s*[1-9]\d* passed(?:, \d+ warnings?)? in [\d.]+s"
+                                    r"(?: \([^)]+\))?\s*=*", line) for line in lines)
+        return all(any((m := re.fullmatch(label + r"\s+([1-9]\d*) passed \(([1-9]\d*)\)", line))
+                       and m[1] == m[2] for line in lines) for label in ("Test Files", "Tests"))
+
+    def proves(job):
+        if (job.get("status") != "completed" or job.get("conclusion") != "success"
+                or job.get("head_sha") != sha or job.get("run_id") != int(run_id)
+                or job.get("run_attempt") != run["run_attempt"]
+                or type(job.get("id")) is not int or job["id"] < 1
+                or not isinstance(job.get("steps"), list)
+                or any(not isinstance(step, dict) for step in job["steps"])):
+            return False
+        # Otto's JSON REST reader cannot read the native plaintext log endpoint.
+        endpoint = f"/repos/{repository}/actions/jobs/{job['id']}/logs"
+        try:
+            log = subprocess.run(["gh", "api", "--hostname", "github.com", "--method", "GET", endpoint],
+                                 capture_output=True, encoding="utf-8", timeout=60, check=False)
+        except (OSError, UnicodeError, subprocess.TimeoutExpired):
+            return False
+        if log.returncode:
+            return False
+        lines = []
+        for raw in log.stdout.splitlines():
+            match = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z (.*)", raw)
+            if not match:
+                return False
+            lines.append((match[1] + "Z", re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", match[2]).rstrip()))
+        starts = [i for i, (_, line) in enumerate(lines) if line.startswith("##[group]Run ")]
+        for start, stop in zip(starts, starts[1:] + [len(lines)]):
+            command = lines[start][1].removeprefix("##[group]Run ")
+            kind = runner(command)
+            if not kind or start + 3 >= stop or lines[start + 1][1] != command:
+                continue
+            if not re.fullmatch(r"shell: (?:\S*/)?(?:bash|sh) (?:--noprofile --norc )?"
+                                r"-e(?: -o pipefail)? \{0\}", lines[start + 2][1]):
+                continue
+            end = next((i for i in range(start + 3, stop) if lines[i][1] == "##[endgroup]"), stop)
+            if end == stop:
+                continue
+            # Standard checkout logs its resolved commit, which can differ
+            # from the run's head_sha (e.g. PR merge refs or an explicit ref).
+            checkouts = [lines[i + 1][1] for i in range(start - 1)
+                         if re.fullmatch(r"\[command\](?:\S*/)?git log -1 --format=%H", lines[i][1])]
+            if not checkouts or checkouts[-1] != sha:
+                continue
+            # Associate the log with exactly one native step, not a title or a
+            # passing result from the next command. Seconds are the API's
+            # resolution; ambiguous windows are not sufficient evidence.
+            windows = [step for step in job["steps"]
+                       if isinstance(step.get("started_at"), str)
+                       and isinstance(step.get("completed_at"), str)
+                       and step["started_at"] <= lines[start][0] <= step["completed_at"]]
+            qualifying = []
+            for step in windows:
+                output = [entry for entry in lines[end + 1:stop] if entry[0] <= step["completed_at"]]
+                if passed(kind, output):
+                    qualifying.append(step)
+            if len(qualifying) == 1:
+                step = qualifying[0]
+                if (step.get("status") == "completed" and step.get("conclusion") == "success"
+                        and not any(step["started_at"] <= lines[i][0] for i in starts if i < start)):
+                    return True
+        return False
+
+    jobs = []
+    for page in range(1, 10001):
+        listing = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}/jobs"
+                           f"?filter=latest&per_page=100&page={page}")
+        if (not isinstance(listing, dict) or type(listing.get("total_count")) is not int
+                or not isinstance(listing.get("jobs"), list) or len(listing["jobs"]) > 100
+                or any(not isinstance(job, dict) for job in listing["jobs"])):
+            raise ValueError(diagnostic)
+        jobs.extend(listing["jobs"])
+        if len(jobs) == listing["total_count"]:
+            break
+        if len(jobs) > listing["total_count"] or len(listing["jobs"]) < 100:
+            raise ValueError(diagnostic)
+    else:
+        raise ValueError(diagnostic)
+    if not any(proves(job) for job in jobs):
+        raise ValueError(diagnostic)
+    # A rerun may have begun while its jobs/logs were fetched.
+    current = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}")
+    if (not isinstance(current, dict) or any(current.get(key) != run[key]
+            for key in ("id", "status", "conclusion", "head_sha", "run_attempt"))):
+        raise ValueError(diagnostic)
     return f"https://github.com/{repository}/actions/runs/{run_id}"
 
 

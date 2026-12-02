@@ -255,6 +255,12 @@ elif (match := re.fullmatch(r"/issues/(\d+)", path)):
         raise SystemExit("unexpected issue method")
 elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
     result = state["runs"][match[1]]
+elif (match := re.fullmatch(r"/actions/runs/(\d+)/jobs", path)) and method == "GET":
+    jobs = state["jobs"][match[1]]
+    result = {"total_count": len(jobs), "jobs": jobs[(page-1)*size:page*size]}
+elif (match := re.fullmatch(r"/actions/jobs/(\d+)/logs", path)) and method == "GET":
+    sys.stdout.write(state["job_logs"][match[1]])
+    raise SystemExit(0)
 elif (match := re.fullmatch(r"/pulls/(\d+)", path)) and method == "GET":
     result = state["pulls"][match[1]]
 else:
@@ -561,6 +567,122 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         return (self.plan, "R", "--session", self.MANAGER, "--reviewer", reviewer,
                 "--base", self.base, "--head", head)
 
+    def actions_job(self, state, run_id, merge, *, command="python3 -m unittest test_demo",
+                    job_conclusion="success", step_conclusion="success", extra_script=(),
+                    result=("Ran 1 test in 0.001s", "", "OK"), checkout=None, job_attempt=1,
+                    run_attempt=1):
+        """Native run/jobs JSON and timestamped raw job log, not a guard stub."""
+        run_id = str(run_id)
+        state["runs"][run_id] = {"id": int(run_id), "status": "completed",
+                                 "conclusion": "success", "head_sha": merge, "run_attempt": run_attempt}
+        jobs = state.setdefault("jobs", {}).setdefault(run_id, [])
+        job_id = int(run_id) * 100 + len(jobs) + 1
+        job = {"id": job_id, "run_id": int(run_id), "run_attempt": job_attempt,
+               "head_sha": merge, "name": "focused tests", "status": "completed",
+               "conclusion": job_conclusion, "steps": [
+                   {"number": 1, "name": "Run actions/checkout@v4", "status": "completed",
+                    "conclusion": "success", "started_at": "2026-12-01T10:00:00Z",
+                    "completed_at": "2026-12-01T10:00:02Z"},
+                   {"number": 2, "name": "Focused proof", "status": "completed",
+                    "conclusion": step_conclusion, "started_at": "2026-12-01T10:00:03Z",
+                    "completed_at": "2026-12-01T10:00:05Z"},
+                   {"number": 3, "name": "After proof", "status": "completed",
+                    "conclusion": "success", "started_at": "2026-12-01T10:00:05Z",
+                    "completed_at": "2026-12-01T10:00:06Z"}]}
+        if job_conclusion == "skipped":
+            job["steps"] = []
+        jobs.append(job)
+        # The following step starts in the same API second as the focused
+        # step completes, as real Actions logs frequently do.
+        log = [(0, "##[group]Run actions/checkout@v4"), (0, "##[endgroup]"),
+               (2, "[command]/usr/bin/git log -1 --format=%H"), (2, checkout or merge),
+               (3, "##[group]Run " + command), (3, "\x1b[36;1m" + command + "\x1b[0m")]
+        log.extend((3, "\x1b[36;1m" + line + "\x1b[0m") for line in extra_script)
+        log.extend([(3, "shell: /usr/bin/bash -e {0}"), (3, "##[endgroup]")])
+        log.extend((4, line) for line in result)
+        log.extend([(5, "##[group]Run echo 'done'"), (5, "echo 'done'"),
+                    (5, "shell: /usr/bin/bash -e {0}"), (5, "##[endgroup]"), (6, "done")])
+        state.setdefault("job_logs", {})[str(job_id)] = "".join(
+            f"2026-12-01T10:00:{second:02d}.0012345Z {line}\n" for second, line in log)
+
+    def test_actions_closure_requires_focused_command_result(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, "focused-proof-author")
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        state = self.state()
+        # All runs report success and the exact merge. Only 90013 actually
+        # proves the card's focused selectors in a successful native step.
+        self.actions_job(state, "90002", merge, command="python3 -m unittest other_demo")
+        self.actions_job(state, "90003", merge, command="python3 -m unittest other_demo")
+        self.actions_job(state, "90003", merge, job_conclusion="skipped")
+        self.actions_job(state, "90004", merge, command="python3 -m unittest test_demo || true",
+                         result=("Ran 1 test in 0.001s", "FAILED (failures=1)"))
+        self.actions_job(state, "90005", merge, step_conclusion="skipped")
+        self.actions_job(state, "90006", merge, result=("Ran 0 tests in 0.001s", "", "OK"))
+        self.actions_job(state, "90007", merge, checkout=head)
+        self.actions_job(state, "90008", merge, job_attempt=1, run_attempt=2)
+        self.actions_job(state, "90009", merge,
+                         result=("Ran 1 test in 0.001s", "FAILED (failures=1)",
+                                 "##[error]Process completed with exit code 1."))
+        self.actions_job(state, "90010", merge, command="python3 -m unittest test_demo_extra")
+        self.actions_job(state, "90011", merge, result=("Ran 1 test in 0.001s", "", "OK (skipped=1)"))
+        self.actions_job(state, "90012", merge, command="set +e",
+                         extra_script=("python3 -m unittest test_demo", "exit 0"),
+                         result=("Ran 1 test in 0.001s", "FAILED (failures=1)"))
+        self.actions_job(state, "90013", merge)
+        self.set_state(state)
+        for run_id in range(90002, 90013):
+            with self.subTest(run=run_id):
+                self.refused("focused Actions run needs a completed successful job and step", "task-close",
+                             *self.close_args("D-1", ready, merge, run_id))
+        proof = f"https://github.com/{self.REPOSITORY}/actions/runs/90013"
+        before = len(self.state()["comments"][str(self.board)])
+        result = self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertEqual(len(result.posted), 1)
+        self.assertEqual(len(self.state()["comments"][str(self.board)]), before + 1)
+        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
+        self.assertIn(proof, self.tasks.read_text(encoding="utf-8"))
+
+    def test_actions_evidence_for_direct_selector_formats(self):
+        from otto_dev import _dev_run_evidence
+
+        merge = self.base
+        state = self.state()
+        self.actions_job(state, "90014", merge, command="pytest -q tests/test_demo.py::test_demo",
+                         result=("1 passed in 0.02s",))
+        self.actions_job(state, "90015", merge, command="npx vitest run src/demo.test.ts",
+                         result=("Test Files  1 passed (1)", "Tests  3 passed (3)"))
+        self.actions_job(state, "90016", merge, command="pytest -q tests/test_demo.py::test_demo",
+                         result=("1 passed, 1 skipped in 0.02s",))
+        self.actions_job(state, "90017", merge,
+                         command="pytest -q tests/test_demo.py::test_demo -k other",
+                         result=("1 passed in 0.02s",))
+        self.actions_job(state, "90018", merge, result=())
+        job_id = str(state["jobs"]["90018"][0]["id"])
+        state["job_logs"][job_id] = state["job_logs"][job_id].replace(
+            "10:00:06.0012345Z done", "10:00:06.0012345Z Ran 1 test in 0.001s\n"
+            "2026-12-01T10:00:06.0012345Z OK")
+        self.set_state(state)
+        before = self.snapshot()
+        for run_id, proof, valid in (
+            ("90014", "tests/test_demo.py::test_demo", True),
+            ("90015", "src/demo.test.ts", True),
+            ("90016", "tests/test_demo.py::test_demo", False),
+            ("90017", "tests/test_demo.py::test_demo", False),
+            ("90018", "python3 -m unittest test_demo", False),
+        ):
+            with self.subTest(run=run_id):
+                row = SimpleNamespace(task_id="D-1", proof=proof)
+                link = f"https://github.com/{self.REPOSITORY}/actions/runs/{run_id}"
+                if valid:
+                    self.assertEqual(_dev_run_evidence(None, None, row, self.REPOSITORY, merge, link), link)
+                else:
+                    with self.assertRaisesRegex(ValueError, "focused Actions run needs"):
+                        _dev_run_evidence(None, None, row, self.REPOSITORY, merge, link)
+                self.assertEqual(self.snapshot(), before)
+
     def test_round_trip_and_required_refusals(self):
         self.define(two_tasks=True)
         self.claim()
@@ -593,7 +715,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.refused("exact merged SHA", "task-close",
                      *self.close_args("D-2", second_ready, second_merge, "90001"))
-        state["runs"]["90001"]["head_sha"] = second_merge
+        self.actions_job(state, "90001", second_merge)
         self.set_state(state)
         self.accepted("task-close", *self.close_args("D-2", second_ready, second_merge, "90001"))
         self.refused("wrote covered code", "review-start",
