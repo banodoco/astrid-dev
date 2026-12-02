@@ -4,7 +4,9 @@ description: Operate Codex hosted in Claude Cloud using the approved session, pe
 
 # Claude Cloud hosted Codex environment
 
-Choose when a Claude Cloud session runs Codex in its container, either as **workers** (default) or, when justified, as a managed Codex process. Follow the general [Orchestrate role](../../roles/orchestrator.md) and [run contract](../run-contract.md); which model each route uses is the run contract's [table](../run-contract.md#routing-and-bindings). The scripts sit in the sibling folder [`codex-in-claude-cloud/`](../workstreams/codex-in-claude-cloud/): [`codex-runner.sh`](../workstreams/codex-in-claude-cloud/codex-runner.sh), [`codex-hold.sh`](../workstreams/codex-in-claude-cloud/codex-hold.sh), [`codex-hold-daemon.sh`](../workstreams/codex-in-claude-cloud/codex-hold-daemon.sh), [`board-read.sh`](../workstreams/codex-in-claude-cloud/board-read.sh), [`fetch-artifacts.sh`](../workstreams/codex-in-claude-cloud/fetch-artifacts.sh) and the [`manager-brief.md`](../workstreams/codex-in-claude-cloud/manager-brief.md). For managers in separate Codex Cloud chats use [separate Codex Cloud sessions](../../roles/orchestrator/codex-cloud-sessions.md) instead.
+Use only within an authorized run: the approved task or plan, named actors, permissions, tool availability and current checkout govern the host. Delegated work and blockers require verified receipts and an authorized handoff; hosting is not permission or merge escalation.
+
+Choose when a Claude Cloud session runs Codex in its container, either as **workers** (default) or, when justified, as a managed Codex process. Follow the general [Orchestrate role](../../roles/orchestrator.md) and [run contract](../run-contract.md); which model each route uses is the run contract's [table](../run-contract.md#routing-and-bindings). The scripts sit in the sibling folder [`codex-in-claude-cloud/`](codex-in-claude-cloud/): [`codex-runner.sh`](codex-in-claude-cloud/codex-runner.sh), [`codex-hold.sh`](codex-in-claude-cloud/codex-hold.sh), [`codex-hold-daemon.sh`](codex-in-claude-cloud/codex-hold-daemon.sh), [`board-read.sh`](codex-in-claude-cloud/board-read.sh), [`fetch-artifacts.sh`](codex-in-claude-cloud/fetch-artifacts.sh) and the [`manager-brief.md`](codex-in-claude-cloud/manager-brief.md). For managers in separate Codex Cloud chats use [separate Codex Cloud sessions](codex-cloud-sessions.md) instead.
 
 ## Claude Cloud setup: no permission prompts
 
@@ -60,7 +62,7 @@ Use this when a Claude manager session keeps managing (briefing, checking diffs,
 
 Everything from here to the end of this section applies only when you have chosen a Codex manager.
 
-- **Start it with the launch line.** Its start message is the manager row of [start-session's launch table](../workstreams/start-session.md#procedure): the three parts, naming the lane brief whose Roles and Merges grant it and the plan's `tasks.md`, plus the runner's finish line ([below](#start-a-run)). It restates neither file. The lane brief holds the plan, branches, timing and limits; [`manager-brief.md`](../workstreams/codex-in-claude-cloud/manager-brief.md), which the manager reads from the checkout, holds the mechanics every Codex manager shares: the workspace layout, route-to-model lines, the rules that differ under Codex (which cloud-session rules of the manage skill don't apply, and what stands in for them, are in its [Hard rules](../workstreams/codex-in-claude-cloud/manager-brief.md#hard-rules)) and what to report. Codex takes its authority only from its starting prompt: a board post can't later grant it merge rights or change its role. A prompt that forbids integrating ("never push to a release branch") makes Codex a worker, and you end up relaying every branch. To change a running Codex's role, have it checkpoint (push work in progress, write a handover entry, end `DONE`) and start a fresh manager run from the handover.
+- **Start it with the launch line.** Its start message is the manager row of [start-session's launch table](../workstreams/start-session.md#procedure): the three parts, naming the lane brief whose Roles and Merges grant it and the plan's `tasks.md`, plus the runner's finish line ([below](#start-a-run)). It restates neither file. The lane brief holds the plan, branches, timing and limits; [`manager-brief.md`](codex-in-claude-cloud/manager-brief.md), which the manager reads from the checkout, holds the mechanics every Codex manager shares: the workspace layout, route-to-model lines, the rules that differ under Codex (which cloud-session rules of the manage skill don't apply, and what stands in for them, are in its [Hard rules](codex-in-claude-cloud/manager-brief.md#hard-rules)) and what to report. Codex takes its authority only from its starting prompt: a board post can't later grant it merge rights or change its role. A prompt that forbids integrating ("never push to a release branch") makes Codex a worker, and you end up relaying every branch. To change a running Codex's role, have it checkpoint (push work in progress, write a handover entry, end `DONE`) and start a fresh manager run from the handover.
 - **You host it.** Codex can't keep itself alive, wake itself, reach the owner or run a model outside Codex; you hold all of those. Say "my run" and "my Codex manager". The hosting session answers for the run ([who answers for a run](../run-contract.md#who-answers-for-a-run)); Codex's own reviewer sub-agent reviews, and a Codex manager integrates its own work under the authority in its lane brief. At every check-in, without waiting for a board post:
   - **Compare `tasks.md` and the plan branch with the last check-in.** If nothing moved, read `codex.log` for why and post one next action on the run board.
   - **Start every task Codex can't run** (a route bound to a Claude model, including a Claude Opus reviewer a manager asks for) as soon as its inputs have landed, or Codex posts `READY: <task id>` on the board; don't wait to be asked.
@@ -74,7 +76,7 @@ This is the host step of [start-session](../workstreams/start-session.md); follo
 
 ```bash
 CODEX_BOARD=banodoco/astrid-dev#<board issue> CODEX_ME=<manager id> CODEX_HOST=<host id> CODEX_EFFORT=medium \
-  setsid nohup agent/shared/workstreams/codex-in-claude-cloud/codex-runner.sh <workdir> <prompt.md> <run-dir> 6 <model-id> >/dev/null 2>&1 </dev/null &
+  setsid nohup agent/shared/environments/codex-in-claude-cloud/codex-runner.sh <workdir> <prompt.md> <run-dir> 6 <model-id> >/dev/null 2>&1 </dev/null &
 ```
 
 - **The board** is the only channel between you and the Codex manager: `CODEX_BOARD` names it, and `CODEX_ME` and `CODEX_HOST` are the `from:` and `to:` ids in its header block. The runner tells Codex to post there and to read posts addressed to it with `board-read.sh`, and resumes a waiting Codex when you reply there. Nothing is exchanged through files.
@@ -89,7 +91,7 @@ CODEX_BOARD=banodoco/astrid-dev#<board issue> CODEX_ME=<manager id> CODEX_HOST=<
 Then arm the keep-alive with the Bash tool's `run_in_background` (timeout 7200000). Re-arm it at every check-in, with all live runs:
 
 ```bash
-agent/shared/workstreams/codex-in-claude-cloud/codex-hold.sh <run-dir> [<run-dir> ...]
+agent/shared/environments/codex-in-claude-cloud/codex-hold.sh <run-dir> [<run-dir> ...]
 ```
 
 It keeps the session busy for about 55 minutes, then exits so the next check-in re-arms it. Every 30 seconds it checks each run:

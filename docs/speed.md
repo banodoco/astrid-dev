@@ -1,10 +1,6 @@
-# Speed: what we know, how we measure, what is next
+# Speed: what we know and what is next
 
-A living summary of Astrid's speed work, so findings outlive the sessions that made them. Each section links to the evidence it rests on; the evidence is the record, this page is the map. Update it when a measurement changes the picture. [Plan 85](../plans/85-one-place-to-measure/plan.md) will give measurement one shared home; until then, this page is it.
-
-## How we measure
-
-The canonical measurement method is in [Measurement](../agent/shared/workstreams/measurement.md#how-we-measure). This page retains observations and source-linked results, not run instructions.
+A living summary of Astrid's speed work, so findings outlive the sessions that made them. Each section links to the evidence it rests on; the evidence is the record, this page is the map. Update it when a measurement changes the picture.
 
 ## Generate (`astrid generate`, installed, to "task queued", stand-in ComfyUI)
 

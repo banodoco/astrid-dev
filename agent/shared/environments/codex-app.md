@@ -4,7 +4,9 @@ description: Operate the authorized Codex desktop and Chrome toolkit, including 
 
 # Codex desktop and ChatGPT environment
 
-**Environment:** the Codex app and ChatGPT on the web, driven from a Lead or manager session. The steps below are the ones recorded in the `TOOLKIT` comments on the Lead board ([banodoco/astrid-dev#2030](https://github.com/banodoco/astrid-dev/issues/2030)). For Codex Cloud chats, use [separate Codex Cloud sessions](../../roles/orchestrator/codex-cloud-sessions.md) instead.
+Use only for an authorized Lead or manager operating the Codex desktop or ChatGPT web toolkit. Start with the approved brief, board, route and any authorized resume message; record the resulting session identity and verify the result on screen.
+
+**Environment:** the Codex app and ChatGPT on the web, driven from a Lead or manager session. The steps below are the ones recorded in the `TOOLKIT` comments on the Lead board ([banodoco/astrid-dev#2030](https://github.com/banodoco/astrid-dev/issues/2030)). For Codex Cloud chats, use [separate Codex Cloud sessions](codex-cloud-sessions.md) instead.
 
 The rows are the `TOOLKIT` comments on the Lead board. Each row is followed as recorded; a row not yet recorded is first tried once and then recorded on the Lead board.
 

@@ -4,7 +4,9 @@ description: Coordinate isolated Codex Cloud sessions using the approved GitHub 
 
 # Separate Codex Cloud environment
 
-Choose this when the orchestrator and plan managers work in **different Codex Cloud chats**. For Codex inside a Claude Code cloud session use [Codex hosted inside Claude Cloud](../workstreams/codex-in-claude-cloud.md) instead.
+Use only when an authorized orchestrator and plan manager work in different Codex Cloud chats. Start with an accepted plan, accountable manager, permitted session identities, boards, task boundaries and verified resume mechanism. Report unwakeable sessions rather than assuming they are active.
+
+Choose this when the orchestrator and plan managers work in **different Codex Cloud chats**. For Codex inside a Claude Code cloud session use [Codex hosted inside Claude Cloud](codex-in-claude-cloud.md) instead.
 
 ## Steps
 
@@ -12,7 +14,7 @@ Choose this when the orchestrator and plan managers work in **different Codex Cl
 2. Give each session the plan/task links, exact proof, branches, limits and its manager/advisor roles. Follow [Manage](../../roles/manager.md) inside the accountable manager session.
 3. Follow the agreed check-in cadence to reconcile GitHub evidence and recover stalled sessions ([Waiting and recovery](#waiting-and-recovery)); a GitHub comment or timer alone **cannot wake** an idle Codex Cloud chat. Do not promise unattended progress without a verified resume mechanism.
 
-When a Release Lead has prepared multiple packet briefs, combine this environment workstream with [run a plan's ChatGPT chats](../../roles/manager/chatgpt-chats.md). The board and any packet files still live under the release, not in GitHub issue bodies.
+When a Release Lead has prepared multiple packet briefs, combine this environment guide with [run a plan's ChatGPT chats](../../roles/manager/chatgpt-chats.md). The board and any packet files still live under the release, not in GitHub issue bodies.
 
 Follow Otto's [separate-session workspace isolation, same-task subagent messaging and published-environment limits](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#separate-codex-cloud-sessions).
 

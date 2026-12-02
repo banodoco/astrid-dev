@@ -116,11 +116,11 @@ class TitleTests(unittest.TestCase):
 
 
 class IssuesSectionTests(unittest.TestCase):
-    """The workflow guide's Issues section shows only headings the forms have, and links forms that exist."""
+    """The report-issue workstream's Issues section shows only headings the forms have, and links forms that exist."""
     def section(self):
-        text = (ROOT / "docs" / "contribution-workflow.md").read_text(encoding="utf-8")
+        text = (ROOT / "agent" / "shared" / "workstreams" / "report-issue.md").read_text(encoding="utf-8")
         match = re.search(r"^## Issues\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-        self.assertIsNotNone(match, "docs/contribution-workflow.md has no '## Issues' section")
+        self.assertIsNotNone(match, "agent/shared/workstreams/report-issue.md has no '## Issues' section")
         return match.group(1)
 
     def test_headings_shown_are_field_labels_of_the_forms_and_links_name_real_forms(self):
@@ -132,7 +132,7 @@ class IssuesSectionTests(unittest.TestCase):
         shown = re.findall(r"^### (.+?)[ \t]*$", section, re.M)
         self.assertTrue(shown)
         self.assertEqual([h for h in shown if h not in labels], [])
-        linked = re.findall(r"\]\(\.\./\.github/ISSUE_TEMPLATE/([\w.-]+)\)", section)
+        linked = re.findall(r"\]\(\.\./\.\./\.\./\.github/ISSUE_TEMPLATE/([\w.-]+)\)", section)
         self.assertEqual(sorted(linked), sorted(f"{word}.yml" for word in TYPES))
         for name in linked:
             self.assertTrue((ROOT / ".github" / "ISSUE_TEMPLATE" / name).is_file(), name)

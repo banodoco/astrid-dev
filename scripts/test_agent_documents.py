@@ -212,10 +212,10 @@ class AgentDocumentTests(unittest.TestCase):
             "roles/orchestrator/advise.md",
             "roles/orchestrator/supervise-check-in.md",
             "roles/manager/whole-project.md",
-            "roles/orchestrator/codex-cloud-sessions.md",
-            "shared/workstreams/codex-app.md",
-            "shared/workstreams/codex-in-claude-cloud.md",
-            "shared/workstreams/codex-in-claude-cloud/manager-brief.md",
+            "shared/environments/codex-cloud-sessions.md",
+            "shared/environments/codex-app.md",
+            "shared/environments/codex-in-claude-cloud.md",
+            "shared/environments/codex-in-claude-cloud/manager-brief.md",
             "shared/workstreams/measurement.md",
             "shared/workstreams/release-qualification.md",
             "shared/workstreams/release/sources.md",
@@ -236,7 +236,10 @@ class AgentDocumentTests(unittest.TestCase):
                 document = by_path[f"shared/workstreams/{name}.md"]
                 self.assertEqual(document.kind, "workstream")
                 self.assertIsNone(document.skill_name)
-        for path in ("shared/workstreams/gap/boundary-rubric.md",
+        for path in ("shared/environments/codex-app.md",
+                     "shared/environments/codex-cloud-sessions.md",
+                     "shared/environments/codex-in-claude-cloud.md",
+                     "shared/workstreams/gap/boundary-rubric.md",
                      "shared/workstreams/improve/extension-recipes.md",
                      "shared/workstreams/improve/contribution-automation.md"):
             with self.subTest(reference=path):

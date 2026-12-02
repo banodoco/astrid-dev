@@ -14,11 +14,11 @@ This directory holds the authored Markdown-first agent instructions: the one sou
 - Role-specific workstreams live in the sibling folder of their role file (for example worker/chatgpt-task.md). They inherit that role's authority and are usually loaded through it.
 - [Shared workstreams](shared/workstreams/) are independently callable procedures available to roles permitted by the active assignment.
 - [Shared run policy](shared/run-contract.md), [glossary](shared/glossary.md) and [domain map](shared/domains.md) are referenced sources, not another role.
-- **Classify instructions by responsibility or trigger, not packaging.** Role obligations apply regardless of the assignment; a workstream supplies the steps for a specific objective, condition or environment. Shared policy and reference material have one home. A reference supplies knowledge, criteria or tool instructions, not a second procedure or role. Place workstream-owned references in the workstream's sibling folder; shared environment and cross-procedure references use their named shared directories. Do not publish a skill merely because a document exists. A script, template or brief that belongs to one lives in a folder with the same name beside it (for example `shared/workstreams/codex-in-claude-cloud/` next to `codex-in-claude-cloud.md`, and `shared/run-contract/` next to `run-contract.md`). The `rule-homes` check enforces this.
+- **Classify instructions by responsibility or trigger, not packaging.** Role obligations apply regardless of the assignment; a workstream supplies the steps for a specific objective, condition or environment. Shared policy and reference material have one home. A reference supplies knowledge, criteria or tool instructions, not a second procedure or role. Place workstream-owned references in the workstream's sibling folder; shared environment and cross-procedure references use their named shared directories. Do not publish a skill merely because a document exists. A script, template or brief that belongs to one lives in a folder with the same name beside it (for example `shared/environments/codex-in-claude-cloud/` next to `codex-in-claude-cloud.md`, and `shared/run-contract/` next to `run-contract.md`). The `rule-homes` check enforces this.
 
 ## Shared environments
 
-Host-specific mechanics are [Codex desktop and Chrome](shared/environments/codex-app.md), [Codex hosted inside Claude Cloud](shared/environments/codex-in-claude-cloud.md), and [separate Codex Cloud sessions](shared/environments/codex-cloud-sessions.md). Load the selected environment reference only when the authorized workstream calls for it. The original host workstream paths remain launch-compatible.
+Host-specific mechanics are [Codex desktop and Chrome](shared/environments/codex-app.md), [Codex hosted inside Claude Cloud](shared/environments/codex-in-claude-cloud.md), and [separate Codex Cloud sessions](shared/environments/codex-cloud-sessions.md). Load the selected environment reference only when the authorized workstream calls for it. Choose the guide from the actual execution environment; the authorized workstream and run contract govern the work.
 
 ## Shared workstreams
 
@@ -30,8 +30,6 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [Check-in](shared/workstreams/check-in.md)
 - [Claim an existing project](shared/workstreams/claim-project.md)
 - [close a task](shared/workstreams/close-task.md)
-- [run codex from the codex app](shared/workstreams/codex-app.md)
-- [Codex hosted inside Claude Cloud](shared/workstreams/codex-in-claude-cloud.md)
 - [flags: raising and answering them](shared/workstreams/flags.md)
 - [Route a follow-up](shared/workstreams/follow-up.md)
 - [Work on an Astrid vision gap](shared/workstreams/gap.md)
