@@ -73,7 +73,7 @@ Proof follows [who proves what](../../shared/pipeline.md#who-proves-what):
    - how many ChatGPT sessions this account can run at once.
 5. **Find earlier sessions.** Find every earlier manager or chat on your plan. Stop any you can reach, and name for the owner any you cannot. List each one's task branch with its head.
 6. **First task alone.** Its early STATUS proves a chat can push a branch and comment. Each later chat's early STATUS proves its own repository.
-7. **One new chat per Ready task.** Open it in the task's route mode, send it the [task start message](#task-start-message), and name it in your next STATUS.
+7. **One new chat per Ready task.** For supported release-linked plans, choose the holder identity and reserve the card with `task claim <plan> <card> --session <manager> --holder <chat>` from the shell before sending it the [task start message](#task-start-message). Open the chat in its route mode and name it in your next STATUS. A reservation is not a launch; the chat's identity in its posts must match the holder. See [workflow commands](../../../docs/workflow-transitions.md).
 
 ## Manager launch message
 
@@ -97,7 +97,7 @@ Repository: banodoco/<repo>. Base: <plan branch> at <sha>. Commit on task/<PP>/<
 First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/<repo>; if not, post BLOCKED.
 Focused tests: <the card's proof command>. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <selectors>` (space-separated pytest node ids or Vitest files), so hosted CI records them on your push, and cite that run id. Your close-a-task step runs them on the merged tree.
 Board: <your manager's board URL> (post there, to: <manager name>). Follow-up messages from manager <manager name> on that board are part of this brief; follow them within this task's scope.
-Post STATUS once your branch is pushed. End by posting either:
+Post STATUS once your branch is pushed. Work from these documents and post plain text through the connector, not the workflow CLI. Use the board's canonical message header (agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox, including the board's run, unique message_id, from_session and to_session); keep the READY-PROOF body on one line with the exact repository, branch, full SHA, tests and claims left. End by posting either:
 - READY-PROOF <repo> task/<PP>/<task> <sha> <tests run, with the run id> claims left: <none, or what these tests cannot show>; or
 - BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
 Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another task.
@@ -107,18 +107,18 @@ You send it as the owner's message ([run contract](../../shared/run-contract.md#
 
 ## Every hour
 
-At each check-in (hourly, unless the brief sets another cadence), relay what came in, resume stalled chats and start Ready tasks. Don't stop while your plan may still need chats. If your own run ends, say so in your last STATUS, with the text the owner pastes to resume you.
+At each check-in (hourly, unless the brief sets another cadence), relay what came in, resume stalled chats and start Ready tasks using the reservation in Start step 7. Don't stop while your plan may still need chats. If your own run ends, say so in your last STATUS, with the text the owner pastes to resume you.
 
 1. **Read by cursor** ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)). First run `git pull --ff-only` in your astrid-dev checkout, then read your board.
 2. **Inspect every open chat.** The branch, not the chat, shows health.
    - **Resume** a chat with no commit or STATUS for 3 hours ([codex-app.md](../../shared/workstreams/codex-app.md#resume-a-chatgpt-chat)).
    - **Replace** a broken chat: one that will not load after one reload, is silent 30 minutes after a resume, or is quiet for 6 hours. Wait until its branch has not moved for 30 minutes, and name the head in the replacement's first message.
    - Never two writers on one branch.
-3. **READY-PROOF.** Answer each within 45 minutes. Check its head, its `Proof:` trailer and its run id. Findings go back to that chat. Merge by [close a task](../../shared/workstreams/close-task.md), unless the brief names someone else; then post the READY-PROOF to them.
+3. **READY-PROOF.** Answer each within 45 minutes. Check its head, its `Proof:` trailer and its run id. Findings go back to that chat. Merge and record with `task close` by [close a task](../../shared/workstreams/close-task.md), unless the brief names someone else; then post the READY-PROOF to them.
 4. **Relay, then confirm.** A message is delivered when it shows in the chat, or when the chat's next post answers it. Otherwise post it on your board with `to: <chat name>`, resume the chat, and mark it "unconfirmed" in STATUS.
-5. **Reviews, at the end.** When the plan's review rows are due, run them by the [review workstream](review.md). Each round is a fresh ChatGPT chat in Pro mode that wrote none of the plan's code. Kept findings become tasks for fresh chats. When every task is merged and the reviews are accepted, post `PLAN READY` on your own board: the plan branch head and the review verdicts. Your orchestrator then runs the plan's full proof.
+5. **Reviews, at the end.** When the plan's review rows are due, run them by the [review workstream](review.md), using `review start` and `review verdict` (the manager may file the reviewer's exact document verbatim). Each round is a fresh ChatGPT chat in Pro mode that wrote none of the plan's code. Kept findings become tasks for fresh chats. When every task is merged and the reviews are accepted, post `PLAN READY` on your own board: the plan branch head and the review verdicts. Your orchestrator then runs the plan's full proof and, after authorized landing, owns `plan complete`; you do not complete the lane plan yourself.
 6. **Escalate** genuine technical, permission or dependency blockers. An environment block (no way to start, resume or push) is one BLOCKED naming the missing capability.
-7. **Post one hourly STATUS** on your own board, where your orchestrator reads it:
+7. **Post one hourly STATUS** on your own board, where your orchestrator reads it (use `submit status` for the supported plan-board context by [check-in](../../shared/workstreams/check-in.md)):
    - the `acted on:` and `cursor:` lines;
    - then one line per open chat: its state, chat, branch head and next action.
    That STATUS is the live record of chats and handoffs. Task state also lives in each plan's `tasks.md` Progress.
