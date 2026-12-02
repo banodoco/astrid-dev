@@ -103,3 +103,7 @@ Record exact source identities at run start. Plan 79’s code gates have landed;
 - [research/upload-paths.md](research/upload-paths.md): every route by which media reaches the Runtime, on 29 November 2026.
 - [#1235](https://github.com/banodoco/astrid-dev/issues/1235), [#1237](https://github.com/banodoco/astrid-dev/issues/1237), [#1222](https://github.com/banodoco/astrid-dev/issues/1222).
 - Clone support: [Apple `clonefile`](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/clonefile.2), [Linux `FICLONE`](https://man7.org/linux/man-pages/man2/FICLONE.2const.html), [Python `fcntl`](https://docs.python.org/3/library/fcntl.html).
+
+## Release 17 issue evidence
+
+- [#1412](https://github.com/banodoco/astrid-dev/issues/1412): IP-1's media probe covers imported video missing resolution, including oversize and failed probes left after the bounded probe fix (owner, 2 Dec 2026).

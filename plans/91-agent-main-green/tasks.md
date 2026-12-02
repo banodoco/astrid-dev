@@ -171,3 +171,11 @@ These Plan 39 rows and packets are this plan's from 23 November 2026 (D2). Their
 | 4 | AG-10, R | 3–5 | three nights, then the review |
 
 The prune pass costs about 5.5 days and should save 15–20: with no users yet, it retires every test of behaviour older than the previous published release, and every duplicate, before anyone fixes them. That is about 370 candidates, 20% of the failures, before it looks further. Phase 1 carries most of the value. It clears about 1,000 of the 1,874 failing IDs and turns on the gate, so the Agent cannot get worse while the rest is fixed. The first estimate (13–25 days) assumed a long tail of 8–15. The triage found about 150 distinct causes, not 30 ([inputs](inputs.md#planning-evidence)).
+
+## Release 17 issue evidence (owner, 2 Dec 2026)
+
+- [#1307](https://github.com/banodoco/astrid-dev/issues/1307): use the matching Runtime pin to clear Agent timeline setup errors, then classify the three reported failures separately.
+- [#637](https://github.com/banodoco/astrid-dev/issues/637): AG-A1/A2 verify all affected Agent timeline tests with the matching Runtime pin; coordinate the Runtime pin as needed.
+- [#785](https://github.com/banodoco/astrid-dev/issues/785): verify the landed Agent H3 fixture fix on the release base and default branch before closure.
+- [#621](https://github.com/banodoco/astrid-dev/issues/621): AG-B13 repairs the Agent Pinokio readiness test; repeat on an IPv6-capable host.
+- [#2456](https://github.com/banodoco/astrid-dev/issues/2456): classify and repair Agent Darwin launch-validation test failures, including reported flaky candidates; retain the separate ETA warm-up guard follow-up and Linux observation.
