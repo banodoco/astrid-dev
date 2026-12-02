@@ -2,6 +2,8 @@
 
 Snapshot on 30 November 2026. Recheck all refs and PRs at opening. [Release rulings](../../../17.md#rulings) govern repository-specific early bases, forward merges, shared capacity and continued branches. Create fresh product `release/17/plan-<PP>` branches at opening, except the continued-branch ruling; Dev records go to `main` by ordinary PR. “Stale” means the card needs reconciliation, not that its underlying work is complete. Preserve every existing assertion and review boundary.
 
+**R17-0:** [Terra relevance check](../scoping/2026-12-02-relevance-09-30-10-80-terra.md): Plans 09, 30, 10 and 80 are needed but smaller; reuse Releases 15/16 work and rewrite stale cards. The owner decides the proposed 09 and 30 cuts; the pre-254 cut excludes Ubuntu 22.04 and Debian 12.
+
 ## Bases, branches and PRs
 
 Remote refs via `git ls-remote`; open PRs via GitHub GET. Counts are R16-only / branch-only commits. Recheck at opening.
@@ -72,7 +74,7 @@ App `6976b017c` parks failed dropped files. Plan 79 LM-4 `20d8de26` is on `relea
 | CC-17 | Blocked: owner decision 5 and installed 2s/4s measurement. |
 | R0 | Stale: remap Plan 04 and retain independent concurrency verdict. |
 
-**R17-0 — X:** Reconcile CC and DS tables on current bases, port or card #363 residuals, map LM-4 and shared Plan 29/35/04 ownership, add exact integrated proof cards, and surface owner decisions 2, 5, 7 and D10 as applicable. DS-1–4 may start together on go under the Save path ruling; one writer owns the DS-3/4 fixture.
+**R17-0 — X:** Reconcile CC and DS tables on current bases, port or card #363 residuals, map LM-4 and shared Plan 29/35/04 ownership, add exact integrated proof cards, and surface owner decisions 2, 5, 7 and D10 as applicable. DS-1–3 may start on go; DS-4 follows Release 16's #2576 fix under the Save path ruling; one writer owns the DS-3/4 fixture.
 
 ## Plan 04
 
