@@ -10,7 +10,7 @@
 
 **Estimate:** About 10–14 engineering days, an estimate based on #2603's L.
 
-**Waiting on:** DS-4 follows Release 16 #2576; re-pin Release 16 stopgaps at setup.
+**Waiting on:** R17-0 pins an R16 base containing Agent `ee2d63f6`.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -26,11 +26,11 @@ Reuse Release 16's stopgaps and existing admission and outcome paths; do not bui
 
 ## Sequence and readiness
 
-R17-0 prepares cards and pins; DS-4 follows #2576. CC-4 can proceed alongside DS-4; RS1 follows both and protects downstream evidence and inverse work from a changed contract. CC-3 and CC-13/14 follow RS1, then parity and final review. The two review rows have a total budget of at most 2 rounds. See [tasks](tasks.md). Phase 1 establishes outcomes; phase 2 delivers authenticated candidate and inverse evidence and parity. Recording this plan does not itself authorize implementation.
+R17-0 prepares cards and pins the R16 base containing `ee2d63f6`; DS-4 starts now. CC-4 can proceed alongside DS-4; RS1 follows both and protects downstream evidence and inverse work from a changed contract. CC-3 and CC-13/14 follow RS1, then parity and final review. The two review rows have a total budget of at most 2 rounds. See [tasks](tasks.md). Phase 1 establishes outcomes; phase 2 delivers authenticated candidate and inverse evidence and parity. Recording this plan does not itself authorize implementation.
 
 ## Interfaces and handoff
 
-Consumes Release 16 Agent and Runtime, re-pinned to exact SHAs at run setup, including astrid-agent#718, `release/16/fix-2576` (`f7e52b4ec`, `62aef4708`) and the #2595 fix. Produces the Agent-owned reply fixture with its hash for Plan 63 DS-3, Runtime outcome fields, authenticated candidate evidence and exact inverse images. Installed parity records the packaged pair and pins used; Plan 63's soak proves integration across both plans.
+Consumes Release 16 Agent and Runtime, re-pinned to exact SHAs at run setup, including Agent `ee2d63f6` (merged #718, #2576 and #2595 via #720). Produces the Agent-owned reply fixture with its hash for Plan 63 DS-3, Runtime outcome fields, authenticated candidate evidence and exact inverse images. Installed parity records the packaged pair and pins used; Plan 63's soak proves integration across both plans.
 
 ## Completion
 

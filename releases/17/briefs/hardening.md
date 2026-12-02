@@ -18,9 +18,9 @@ Safe install and update journeys preserve lived-in state and refuse harm.
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [30 update everywhere](../../../plans/30-update-everywhere/plan.md) | 17 | R17-0, disposable systemd 249/252 probe and cards B/C now; UR-15 code after the probe and 38-08U settles | `release/17/plan-30` in affected repositories; early base per release ruling |
-| [09 install and update confidence](../../../plans/09-install-and-update-confidence/plan.md) | 17 | R17-0, 09-B disk check code and 09-C writing now; 09-A after the Qualifier releases journey files at freeze (3 Dec 08:00Z); 09-C runs after 38-03 | `release/17/plan-09` in affected repositories; early base per release ruling |
-| [10 Pinokio qualification](../../../plans/10-pinokio-qualification/plan.md) | 17 | PIN-0′ records, PR-1 paired recovery and KS-1 Linux kill-while-busy witness now; RB-1 after the Qualifier releases journey files at freeze (3 Dec 08:00Z) | `release/17/plan-10` in affected repositories, including astrid-pinokio; early base per release ruling |
+| [30 update everywhere](../../../plans/30-update-everywhere/plan.md) | 17 | R17-0, disposable systemd 249/252 probe and cards B/C now; disjoint UR-15 platform work after the probe; final Linux proof after 38-08U | `release/17/plan-30` in affected repositories; early base per release ruling |
+| [09 install and update confidence](../../../plans/09-install-and-update-confidence/plan.md) | 17 | R17-0, 09-B disk check code and 09-C writing now; 09-A takes the Qualifier’s journey-file handoff at freeze (3 Dec 08:00Z); 09-C runs after 38-03 | `release/17/plan-09` in affected repositories; early base per release ruling |
+| [10 Pinokio qualification](../../../plans/10-pinokio-qualification/plan.md) | 17 | PIN-0′ records, PR-1 paired recovery and KS-1 Linux kill-while-busy witness now; RB-1 after Release 16 is announced, based on 09-A’s workflow changes | `release/17/plan-10` in affected repositories, including astrid-pinokio; early base per release ruling |
 At Release 17 open, the carried rows of [Plan 29](../../../plans/29-update-and-release/plan.md), [Plan 31](../../../plans/31-releases-from-astrid-dev/plan.md) and [Plan 38](../../../plans/38-one-process-identity/plan.md) join after handover; cut their plan branches then.
 
 ## Queue
@@ -73,7 +73,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 - **Never slips:** No harm on supported install and update journeys.
 - **Slips first:** Plan 30 UR-16a moves to Release 18.
-- **Shared functions:** Agent #697 (38-08U) overlaps 09-B and Plan 30 UR-15: one writer per function. Plan 30 cards B/C write before Plan 31 RL-2a/RL-3. The Release 16 Qualifier holds journey files against 09-A and 10 RB-1 until freeze (3 Dec 08:00Z). Hand over carried rows from `dependable-orchestrator` at Release 17 open.
+- **Shared functions:** Coordinate 09-B installer functions in `core.py`/`outcome.py` and overlapping Plan 30 UR-15 functions with Agent #697 (38-08U), one writer per function. At open credit Plan 29 Settings and Fully to Plan 30 B/C, and A to 09 `core.py:update_required`; no second UI writer. Plan 30 B/C precede Plan 31 RL-2a/RL-3; Plan 30 proof reuses Plan 10’s real Update driver. 09-A takes the Qualifier’s freeze handoff; RB-1 follows announcement on 09-A’s workflow changes. Hand over carries from `dependable-orchestrator` at open.
 - **Pinokio:** astrid-pinokio `main` ships immediately; Plan 10 launcher changes land on `release/17/plan-10` and fast-forward `main` only at publish.
 - **CI:** Release 16 takes capacity first; no hosted product CI until announced, focused local proof only beforehand.
 
@@ -84,7 +84,9 @@ The hardening orchestrator keeps this single booking table current and coordinat
 | Machine | Work to batch | Booking |
 | --- | --- | --- |
 | Windows | 09, 10, 30; saving 80 optional checks | Not booked |
-| Mac | 09, 10, 30; saving 80 optional checks | Not booked |
+| Mac | 09, 10, 30; saving 80 optional checks and phase 2 clone proof if retained | Not booked |
+| Linux | Plan 10 Pinokio kill-while-busy witness | Not booked |
+| Disposable systemd 249/252 venue | Plan 30 probe and older Linux proof | Not booked |
 
 ## Owner only
 

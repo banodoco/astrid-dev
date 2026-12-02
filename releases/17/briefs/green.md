@@ -18,8 +18,8 @@ Runtime, App and Agent main are green by cause and stay green; recorded boundari
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [39 green mains](../../../plans/39-green-mains/plan.md) | 17 | GM-Q now under D14 and D15: the Runtime's nine quarantine entries expire 1 Dec on served `main` and `release/15/main` (12 Dec on `release/16/main`), the App's four on 8 Dec; served-branch maintenance goes through the Release 16 Lead; reconcile the App ledger with Plan 79 LM-4 before changing it. GM-0 next, then GM-2 and GM-4 in parallel on the owner's go and CI room; GM-5 after GM-3/4. Merge forward the Release 16 Qualifier's App `test.yml` JSON reporter before writing another adapter. Re-base the cards to Release 17 first. | Plan `release/17/plan-39` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
-| [91 agent main green](../../../plans/91-agent-main-green/plan.md) | 17 | Resume draft astrid-agent#618 (AG-1) and independent repairs now that the owner has lifted its STOP (#1826); full Agent CI after Release 16 is announced. | Agent continued branch: follow the [Continued branches ruling](../../17.md#rulings). |
+| [39 green mains](../../../plans/39-green-mains/plan.md) | 17 | GM-Q now under D14 and D15, including urgent served-branch maintenance through the Release 16 Lead even while launch is held: the Runtime's nine quarantine entries expire 1 Dec on served `main` and `release/15/main` (12 Dec on `release/16/main`), the App's four on 8 Dec; reconcile the App ledger with Plan 79 LM-4 before changing it. GM-0 next, then GM-2 and GM-4 in parallel on the owner's go and CI room; GM-5 after GM-3/4. Merge forward the Release 16 Qualifier's App `test.yml` JSON reporter before writing another adapter. Re-base the cards to Release 17 first. | Plan `release/17/plan-39` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
+| [91 agent main green](../../../plans/91-agent-main-green/plan.md) | 17 | Preserve draft astrid-agent#618 (AG-1); carry the owner’s STOP lift into mailbox #1826 and complete the Lead’s target handover before target-dependent dispatch. Independent repairs may proceed; full Agent CI after Release 16 is announced. | Agent continued branch: follow the [Continued branches ruling](../../17.md#rulings). |
 | [50 recorded boundaries](../../../plans/50-recorded-boundaries/plan.md) | 17 | Offline fixtures under the refreshed Release 17 D1. | Plan `release/17/plan-50` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
 
 ## Queue
@@ -64,7 +64,7 @@ Execution units are in [Plan 39](../../../plans/39-green-mains/tasks.md), [Plan 
 
 - **Never slips:** Plans 39 and 91 green by cause.
 - **Slips first:** Plan 50.
-- **Other lanes:** Plan 91's coordinated move is the STOP lift by the owner or its orchestrator, the Lead's target handover and the continued-branch ruling; full Agent CI waits until Release 16 is announced. Preserve evidence, mailbox and rulings. Coordinate App save failures with saving and execution-host failures with host.
+- **Other lanes:** Plan 91 AG-A8, AG-B7 and AG-B10 supply failing selectors and verify the joined result; saving’s Plan 121 owns the commit-contract repairs in `sync.py` failure handling and `_commit_patch.py` inverse images. Reserve only overlapping functions. AG-B9 checks Plan 11’s rendering manifest and H3 imports before editing. Preserve evidence, mailbox and rulings; coordinate execution-host failures with host.
 - **CI:** Follow the [Early work ruling](../../17.md#rulings); Release 16 takes shared capacity first.
 
 ## Owner only

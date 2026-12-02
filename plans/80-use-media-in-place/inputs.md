@@ -94,7 +94,7 @@ The written plan and tasks were then critiqued on 29 November 2026 by a second f
 
 ## Source identities
 
-Record exact source identities at run start. Plan 79’s code gates have landed; see the [scope review](evidence/2026-12-02-scope-review.md) for observed commits. Cut `release/17/plan-80` branches under the lane’s release rules, merge #718 forward, and record the Runtime pin before and after phase 2.
+Record exact source identities at run start. Plan 79’s code gates have landed; see the [scope review](evidence/2026-12-02-scope-review.md) for observed commits. Cut `release/17/plan-80` branches under the lane’s release rules, use an R16 base containing Agent `ee2d63f6` (#720, including #718), and record the Runtime pin before and after phase 2.
 
 ## References
 

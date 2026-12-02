@@ -18,8 +18,8 @@ Safe saving preserves lived-in state and refuses harm; media can be used in plac
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | R17-0 and DS-1–DS-3 now; DS-3 consumes Plan 121 DS-4's reply fixture; DS-4 after Plan 121 DS-4 after Release 16 #2576; DS-5 after Plan 79 LM-R; DS-6 after DS-5 | `release/17/plan-63` in affected repositories; early base per [release ruling](../../17.md#rulings) |
-| [121 timeline commit contract](../../../plans/121-timeline-commit-contract/plan.md) | 17 | R17-0 now; DS-4 after Release 16 #2576; CC-4, CC-3, CC-13/14, then parity corpus | `release/17/plan-121` in Agent and Runtime; early base per release ruling |
+| [63 dependable saving](../../../plans/63-dependable-saving/plan.md) | 17 | R17-0 and DS-1–DS-3 implementation now; DS-3 parity consumes Plan 121 DS-4's reply fixture; DS-4 moved to Plan 121; DS-5 after Plan 79 LM-R; DS-6 after DS-5 | `release/17/plan-63` in affected repositories; early base per [release ruling](../../17.md#rulings) |
+| [121 timeline commit contract](../../../plans/121-timeline-commit-contract/plan.md) | 17 | R17-0 pins an R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 start in parallel now; RS1 before CC-3 and CC-13/14, then parity corpus | `release/17/plan-121` in Agent and Runtime; early base per release ruling |
 | [04 concurrent edits](../../../plans/04-concurrent-edits/plan.md) | 17 | Plan 63's manager includes its independent verdict as a Plan 63 row, alongside DS-R within its review budget | No product branch or separate manager |
 | [80 use media in place](../../../plans/80-use-media-in-place/plan.md) | 17 | R17-0, IP-1 and IP-4a now; IP-5 after IP-1; IP-4b after Plan 63 DS-6; phase 2 clone after must work | `release/17/plan-80` in affected repositories; early base per release ruling |
 
@@ -71,7 +71,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 - **Never slips:** No harm on supported save journeys.
 - **Slips first:** Plan 80's phase 2 clone (D10).
-- **Shared functions and fixtures:** Coordinate Release 16 #2576/#2595 with Plan 121 DS-4 and its Agent files; Plan 63 DS-4 follows Plan 121 DS-4. Coordinate Plan 79 LM-R with Plan 63 DS-1/DS-5; DS-5 waits for LM-R. Plan 63 DS-3 consumes Plan 121's reply fixture. Plan 80 IP-4b follows Plan 63 DS-6. Reserve `_selection` in `media_add.py` for Plan 80 IP-1; Plan 121 works in `commit.py` and `native_media_admission.py`. Merge astrid-agent #718 forward before the overlapping IP-1 work.
+- **Shared functions and fixtures:** Agent #720 merged #718, #2576 and #2595 in `ee2d63f6`. Plan 121 owns commit-contract repairs in `sync.py` failure handling and `_commit_patch.py` inverse images; Plan 91 AG-A8, AG-B7 and AG-B10 supply failing selectors and verify the joined result. Reserve only overlapping functions; AG-B9 checks Plan 11’s rendering manifest and H3 imports before editing. Coordinate Plan 79 LM-R with Plan 63 DS-1/DS-5; DS-3 parity consumes Plan 121’s reply fixture. Plan 80 IP-1 proceeds independently in `media_add.py:_selection`; IP-4b follows Plan 63 DS-6 in `dataProvider.ts`.
 - **CI:** Release 16 takes capacity first; no hosted product CI until announced, focused local proof only beforehand.
 
 ## Owner only

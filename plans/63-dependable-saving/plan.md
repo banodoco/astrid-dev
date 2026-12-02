@@ -30,7 +30,7 @@ The promise: edit a 300–600-clip timeline with history for a week. Edits are n
 
 ## Sequence and readiness
 
-DS-1 to DS-3 start now; DS-3 consumes Plan 121 DS-4's reply fixture. Then CC-7/CC-13; DS-5 after LM-R, then DS-6. Fix CC-14 red rows as they appear, then soak, DS-R and the Plan 04 verdict. DS-3's import call site is handled by DS-6. R17-0 rewrites the existing task cards; the [lane brief](../../releases/17/briefs/hardening.md) governs execution and proof limits.
+DS-1 to DS-3 start now; DS-3 consumes Plan 121 DS-4's reply fixture. Then CC-7/CC-13; DS-5 after LM-R, then DS-6. Fix CC-14 red rows as they appear, then soak, DS-R and the Plan 04 verdict. DS-3's import call site is handled by DS-6. R17-0 rewrites the existing task cards; the [lane brief](../../releases/17/briefs/saving.md) governs execution and proof limits.
 
 ## Completion
 

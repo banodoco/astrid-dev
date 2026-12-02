@@ -24,7 +24,7 @@
 
 ## Source identities
 
-Before dispatch record actual Release 16 base and stopgap SHAs, dependency revisions, fixture hash and installed pair; land on `release/17/plan-121` in Agent and Runtime. Build from the release branch, coordinating #2576/#2595 and Plan 80 IP-1 as the [brief](../../releases/17/briefs/hardening.md) specifies.
+Before dispatch record actual Release 16 base and stopgap SHAs, dependency revisions, fixture hash and installed pair; land on `release/17/plan-121` in Agent and Runtime. Build from an R16 base containing Agent `ee2d63f6` (#720, incorporating #718, #2576 and #2595), coordinating Plan 80 IP-1 as the [brief](../../releases/17/briefs/saving.md) specifies.
 
 ## References
 
