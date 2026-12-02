@@ -1959,11 +1959,17 @@ def _dev_review_start_state(workspace, args):
         raise ValueError("each review round needs a fresh reviewer session")
     for item in _dev_comments(ctx, board):
         body = item.get("body") or ""
-        if re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:review:{re.escape(row.task_id)}:"
-                     r"round:\d+:verdict -->$", body):
+        # A completed round consumes the reviewer session across this plan,
+        # not just the current review row. Keep the open-round retry above.
+        verdict = re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:review:({_DEV_REVIEW.pattern}):"
+                            r"round:\d+:verdict -->$", body)
+        if verdict:
             message = _dev_parse_message(workspace, body)
             if message.from_session == reviewer:
-                raise ValueError("this reviewer already reviewed a round of this row")
+                if verdict[1] == row.task_id:
+                    raise ValueError("this reviewer already reviewed a round of this row")
+                raise ValueError(f"this reviewer already reviewed a round of {verdict[1]}; "
+                                 "each review round needs a fresh reviewer session")
     progress = f"rounds used: {used + 1} of {maximum}; {declaration}"
     if len(progress) > 600:
         raise ValueError("review declaration exceeds Progress cell limit; record a bounded review")
