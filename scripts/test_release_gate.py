@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -34,16 +35,16 @@ class ApprovalTests(unittest.TestCase):
 
         def run(command, **kwargs):
             self.assertEqual(command[:4], ["gh", "api", "-X", "GET"])
-            self.assertEqual(kwargs, {"check": True, "capture_output": True, "text": True})
             endpoint = command[4]
             value = responses[endpoint]
+            self.assertEqual(kwargs, {"check": True, "capture_output": True, "text": not isinstance(value, str)})
             if isinstance(value, list):
                 self.assertEqual(command[5:], ["--paginate", "--slurp"])
             elif isinstance(value, str):
                 self.assertEqual(command[5:], ["-H", "Accept: application/vnd.github.raw+json"])
             else:
                 self.assertEqual(command[5:], [])
-            return subprocess.CompletedProcess(command, 0, value if isinstance(value, str) else json.dumps(value))
+            return subprocess.CompletedProcess(command, 0, value.encode("utf-8") if isinstance(value, str) else json.dumps(value))
 
         out, err = io.StringIO(), io.StringIO()
         with patch("release_gate.subprocess.run", side_effect=run), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -58,6 +59,51 @@ class ApprovalTests(unittest.TestCase):
 
     def test_good(self):
         self.run_gate(0, self.merge)
+
+    def test_equivalent_header_whitespace(self):
+        for name in ("before", "after"):
+            self.data[name] = self.data[name].replace("**Release:** 16", "**Release :**\t16  ")
+            self.data[name] = self.data[name].replace("**State:** ", "**State :**\t").replace(
+                "Draft\n", "Draft  \n").replace("Final\n", "Final  \n")
+        patch = self.data["files"][0][0]["patch"]
+        self.data["files"][0][0]["patch"] = patch.replace("**Release:** 16", "**Release :**\t16  ").replace(
+            "**State:** Draft", "**State :**\tDraft  ").replace("**State:** Final", "**State :**\tFinal  ")
+        self.run_gate(0, self.merge)
+
+    def test_identical_crlf_records(self):
+        for name in ("before", "after"):
+            self.data[name] = self.data[name].replace("\n", "\r\n")
+        self.run_gate(0, self.merge)
+
+    def test_raw_api_preserves_bytes(self):
+        endpoint = "repos/banodoco/astrid-dev/contents/releases/16.md?ref=" + self.head
+        payload = b"one\r\ntwo\r\nthree\n"
+        run = subprocess.run
+
+        def substitute(command, **kwargs):
+            self.assertEqual(command, ["gh", "api", "-X", "GET", endpoint,
+                                       "-H", "Accept: application/vnd.github.raw+json"])
+            return run([sys.executable, "-c", f"import sys; sys.stdout.buffer.write({payload!r})"],
+                       **kwargs)
+
+        with patch("release_gate.subprocess.run", side_effect=substitute):
+            self.assertEqual(release_gate.api(endpoint, raw=True), payload)
+
+    def test_merge_differs_only_by_line_endings(self):
+        self.data["approved"] = self.data["after"].replace("\n", "\r\n")
+        self.run_gate(1, "does not finalize releases/16.md")
+
+    def test_duplicate_header_fields(self):
+        after = self.data["after"]
+        for field in ("**State :** Final", "**Release :** 16"):
+            with self.subTest(field=field):
+                self.data["after"] = after.replace("**Kind:** minor", field + "\n**Kind:** minor")
+                self.run_gate(1, "does not finalize releases/16.md")
+
+    def test_section_state_does_not_finalize_header(self):
+        self.data["after"] = self.data["after"].replace("**State:** Final\n", "").replace(
+            "## Highlight\n", "## Highlight\n**State:** Final\n")
+        self.run_gate(1, "does not finalize releases/16.md")
 
     def test_not_merged(self):
         self.data["pr"]["merged"] = False
