@@ -20,10 +20,10 @@ Launch managers one at a time in the order below, using the [manager launch mess
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [09](../../../plans/09-install-and-update-confidence/plan.md) `r17-p09-manager` | 17 | R17-0, 09-B disk/pack check, 09-C writing and proof preparation | 09-A journey-file handoff from Qualifier at freeze (3 Dec 08:00Z); 09-C after 38-03; final native proof after 38-02/03; retained UR-15d/i on 38 Agent change; `release/17/plan-09` |
+| [09](../../../plans/09-install-and-update-confidence/plan.md) `r17-p09-manager` | 17 | R17-0, 09-B disk/pack check, 09-C writing and proof preparation | 09-A journey-file handoff from Qualifier at freeze (3 Dec 08:00Z); 09-C after 38-03; final native proof after 38-02/03; retained UR-15d/i on 38 Agent change; `banodoco/astrid-dev: release/17/plan-09`; `banodoco/astrid-agent: release/17/plan-09` |
 | [122](../../../plans/122-release-17-friction-sweep/plan.md) `r17-p122-manager` | 17 | SW-0a/b/c intake, causes and rebuildable checks | then SW-1 formal sweep, SW-2 routing and R; `release/17/plan-122` |
-| [121](../../../plans/121-timeline-commit-contract/plan.md) `r17-p121-manager` | 17 | R17-0 pins R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 in parallel | RS1 before CC-3 and CC-13/14, then parity corpus; `release/17/plan-121` |
-| [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `release/17/plan-63` |
+| [121](../../../plans/121-timeline-commit-contract/plan.md) `r17-p121-manager` | 17 | R17-0 pins R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 in parallel | RS1 before CC-3 and CC-13/14, then parity corpus; `banodoco/astrid-dev: release/17/plan-121`; `banodoco/astrid-agent: release/17/plan-121`; `banodoco/astrid-runtime: release/17/plan-121` |
+| [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `banodoco/astrid-dev: release/17/plan-63`; `banodoco/astrid-app: release/17/plan-63` |
 
 **Joins at Release 16 handoff.** Plans 38 and 94 stay in Release 16's [dependable lane](../../16/briefs/dependable.md) until the Lead records the handoff of their carried rows; then the Lead adds them to the table above and moves each **Run start:** pointer here.
 
