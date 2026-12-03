@@ -8,9 +8,9 @@
 
 **Goal:** With the normal install on Linux, Windows 11 or an Apple Silicon Mac, install and update safely, roll back automatically on update failure, and uninstall without losing work.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** core-orchestrator
 
 **Estimate:** About 12–16 engineering days of must work, plus about 10 days of should work.
 
@@ -36,7 +36,7 @@ The accepted scope above supersedes conflicting historical descriptions below.
 
 ## What we build on
 
-Start from Plan 08's verified Release 1 output, including its five-row hosted gate and update step. Freeze current `pre-main` heads for astrid-agent, astrid-runtime, and astrid-app when work starts; the exact heads and donor commits are not recorded here. Plan 01 shares installer files (`cli.py`, `backend.py`) and must be sequenced with IU-1. Historical source observations and the R1 stand-in do not prove current identities or real schema migration; see [inputs.md](inputs.md).
+Start from the current `release/16/main` heads for each affected product repository, with the observed refs and SHAs recorded in [inputs.md](inputs.md). Re-fetch the refs when a product task starts and merge forward if Release 16 moves. Recover Plan 08's verified predecessor output and retained donor evidence before any task relies on it; a stand-in update is not a real version migration. Plan 38's `core.py`/`outcome.py` overlap is coordinated by function with Agent #697; the core brief's one-writer rule controls. See [inputs.md](inputs.md).
 
 ### Proposed legacy-to-standalone conversion
 
@@ -44,7 +44,7 @@ The separately [paused conversion draft](legacy-conversion/plan.md) describes mo
 
 ## Sequence
 
-IU-0 freezes source identities and records the path × OS × evidence-mode baseline. IU-1 consolidates the update transaction; IU-2 and IU-3 then cover hosted runtime/rollback legs and real version migration, with IU-4 and IU-9 extending platform evidence. IU-5, IU-6, IU-7, IU-8, and IU-10 follow their indexed dependencies and can proceed independently where the graph permits. IU-END reviews and promotes the exact candidate. Full routes and acceptance are in [tasks.md](tasks.md).
+R17-0 reconciles the accepted Release 17 scope, evidence and task records. 09-B proceeds after that record and one-writer coordination with Agent #697. 09-C may prepare its Windows locked-file journey after R17-0, with its final proof after Plan 38 38-03. 09-A takes the journey files from the Release 16 Qualifier at the 3 Dec 08:00Z freeze; hosted execution follows the Release 16 announcement. Final Mac and Windows proof follows Plan 38 38-02/03. Retained UR-15d/i witnesses follow Plan 38's Agent changes in 38-06/07. The final independent review follows all three tasks. Full gates and focused proof are in [tasks.md](tasks.md).
 
 ## Phase 2: upgrade-safe installed state
 
