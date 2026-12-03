@@ -4,7 +4,7 @@
 
 **Goal:** The bugs and frictions that make Astrid undependable today are fixed one checkable item at a time, and the ones that are symptoms of deeper causes are named and routed instead of patched.
 
-**Status:** active
+**Status:** done
 
 **Owner:** the Issue Triage session (sweep manager), watched by the Release 16 Lead
 
@@ -17,6 +17,10 @@
 **Vision gaps:** [F-001 — Reliability isn't proven across supported setups](../../vision/gaps/F-001-platform-reliability.md) (primary): these are the failures a person meets on a real run. F-001's route does not name this plan, so there is no `Contributes to closure` line.
 
 **Template:** sweep
+
+## Release 16 closeout
+
+Closed under the [Release 16 Lead ruling](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7393795186): the sweep is complete. Owner-requested bug-fix work continues as Release 17 issues through [Follow-up](../../agent/shared/workstreams/follow-up.md); the existing issue and cause dispositions remain in [items.md](items.md).
 
 ## Outcome and scope
 
