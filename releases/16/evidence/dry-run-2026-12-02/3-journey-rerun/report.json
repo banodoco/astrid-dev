@@ -1,0 +1,24 @@
+{
+  "cleanup": "pass",
+  "failure": "failure: RuntimeError: The Update needs recovery: {\"accepted_at\": 1796261770, \"available\": true, \"cleanup_residue\": \"astrid-update-84804511460c48c7818a88cc0f9a6ab8.service\", \"cleanup_status\": \"deferred\", \"job_name\": \"astrid-update-84804511460c48c7818a88cc0f9a6ab8\", \"launch_status\": \"acknowledged\", \"log_path\": \"/home/runner/work/_temp/astrid-update-rollback/program/logs/astrid-update-84804511460c48c7818a88cc0f9a6ab8.log\", \"operation_id\": \"84804511460c48c7818a88cc0f9a6ab8\", \"reason\": \"busy\", \"remediation\": \"M1\", \"result\": \"Recovery needed.\", \"sel",
+  "failures": {
+    "failure": "failure: RuntimeError: The Update needs recovery: {\"accepted_at\": 1796261770, \"available\": true, \"cleanup_residue\": \"astrid-update-84804511460c48c7818a88cc0f9a6ab8.service\", \"cleanup_status\": \"deferred\", \"job_name\": \"astrid-update-84804511460c48c7818a88cc0f9a6ab8\", \"launch_status\": \"acknowledged\", \"log_path\": \"/home/runner/work/_temp/astrid-update-rollback/program/logs/astrid-update-84804511460c48c7818a88cc0f9a6ab8.log\", \"operation_id\": \"84804511460c48c7818a88cc0f9a6ab8\", \"reason\": \"busy\", \"remediation\": \"M1\", \"result\": \"Recovery needed.\", \"sel"
+  },
+  "post_update_identity": "not-run",
+  "stages": {
+    "admission": "pass",
+    "baseline": "pass",
+    "before_projection": "pass",
+    "candidate_projection": "not-run",
+    "candidate_save": "not-run",
+    "failure": "failed",
+    "final_projection": "not-run",
+    "fixture": "pass",
+    "old_edit": "not-run",
+    "reupdate": "not-run",
+    "rollback": "not-run",
+    "rollback_projection": "not-run",
+    "update": "not-run"
+  },
+  "status": "failed"
+}
