@@ -80,6 +80,17 @@ These are required or existing routes, not passes. Native machine availability a
 | Agent writes, save, concurrency, undo/redo, media and substantial project | Q5/Q6/Q7/Q10 | Required on installed candidate; parity, recovery and render receipts pending. |
 | Other OS/versions, vendors, combinations; OpenShell | Q8 | Unqualified where not proved; OpenShell new work Tier 3/deferred. No blanket VRAM floor. |
 
+#### Existing environment routes
+
+Each route requires its own applicable installed receipt. No route is passed by this inventory; the platform and venue for each receipt remain to be established.
+
+| Existing environment | Q2 discovery / readiness | Q4 existing workflow / output |
+| --- | --- | --- |
+| ComfyUI Desktop | pending | pending |
+| ComfyUI Portable | pending | pending |
+| ComfyUI Git | pending | pending |
+| ComfyUI in Pinokio | pending | pending |
+
 #### NVIDIA live proof cells
 
 No live GPU venue is authorized. Every cell is **NOT RUN / unqualified-live**; no compute configuration or result is inferred. This is a proof disposition, not a withdrawal of support.
