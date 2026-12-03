@@ -17,7 +17,7 @@ Set LM6_CONFIG to an absolute, private JSON file outside the repository. Require
   handle: distinct valid small video, for object-only import and ambiguity
   chat_cpu_approved: true only for the owner-approved no-cost local CPU agent
 The installed agent checkout must contain the unchanged LM-2 test and prepared
-worker environment. Python Playwright, Chromium CDP, ffprobe, ffmpeg, GNU time,
+worker environment. Python 3.11+, Python Playwright, Chromium CDP, ffprobe, ffmpeg, GNU time,
 git and ss are prerequisites. Nothing is installed or started by this driver.
 The operator selects the disposable project/timeline and seeks playback in the
 real editor when prompted. No operator assertion substitutes for wire, revision,
@@ -91,8 +91,17 @@ def snapshot(path):
 
 
 def command(args, **kwargs):
-    return subprocess.run([str(x) for x in args], text=True, capture_output=True,
-                          timeout=TIMEOUT, check=False, **kwargs)
+    argv = [str(x) for x in args]
+    with subprocess.Popen(argv, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          start_new_session=True, **kwargs) as process:
+        try:
+            stdout, stderr = process.communicate(timeout=TIMEOUT)
+        except BaseException:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            raise
+        return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
 def checked(args, **kwargs):
@@ -334,7 +343,13 @@ class Proof:
         require((result.returncode == 0) == good, name + " unexpected CLI exit")
         if not good:
             return (result.stdout + "\n" + result.stderr).lower()
-        return json.loads(result.stdout)
+        value = json.loads(result.stdout)
+        require(value.get("ok") is True and value.get("error") is None, name + " unsuccessful CLI envelope")
+        return value
+
+    def next_at(self):
+        return int(max((row["at"] + row["hold"] for row in self.clips_at_head(self.head()).values()),
+                       default=0)) + 5
 
     def edit_args(self, source, clip_id, at):
         return ("timelines", "edit", self.timeline, "--project", self.project,
@@ -352,11 +367,12 @@ class Proof:
 
     def cli_placement(self):
         name = self.id
-        self.run_cli("create-timeline", "timelines", "create", "--project", self.project,
-                     "--name", name, "--idempotency-key", self.id + "-timeline", "--json")
+        created = self.run_cli("create-timeline", "timelines", "create", "--project", self.project,
+                               "--name", name, "--idempotency-key", self.id + "-timeline", "--json")
+        self.timeline = created["data"]["timeline_id"]
         rows = self.rows(self.prefix + "/timelines")
-        require(len(rows) == 1, "expected exactly one newly created timeline")
-        self.timeline = rows[0]["timeline_id"]
+        require(len(rows) == 1 and rows[0].get("timeline_id", rows[0].get("id")) == self.timeline,
+                "CLI timeline creation not reflected in installed Runtime")
         before = self.head()
         require(not self.clips_at_head(before), "new timeline is not empty")
         result = self.run_cli("large-cli", *self.edit_args(self.clips[0], "lm6-cli", 0), measure=True)
@@ -388,11 +404,14 @@ class Proof:
                                    "runtime_limit_bytes": self.limit})
         require(status in (400, 413) and phrase in error_text(value) and "protocol_error" in error_text(value),
                 "actual Runtime did not return its configured limit before body")
-        error = self.run_cli("limit-cli", *self.edit_args(self.oversize, "lm6-limit", 30), good=False)
-        require(phrase in error and "runtime" in error, "CLI refusal does not name Runtime and actual byte limit")
-        require(self.head() == before and self.catalog() == catalog, "limit refusal changed durable state")
-        self.record("limit-no-placement", {"head": before["revision_id"], "catalog": catalog})
+        error = self.run_cli("limit-cli", *self.edit_args(self.oversize, "lm6-limit", self.next_at()), good=False)
+        after, after_catalog = self.head(), self.catalog()
+        self.record("limit-no-placement", {"head_before": before, "head_after": after,
+                                           "catalog_before": catalog, "catalog_after": after_catalog,
+                                           "cli_output": self.redact(error)})
         self.unchanged("limit")
+        require(after == before and after_catalog == catalog, "limit refusal changed durable state")
+        require(phrase in error and "runtime" in error, "CLI refusal does not name Runtime and actual byte limit")
 
     def fd_position(self, pid, path):
         proc = Path("/proc") / str(pid)
@@ -416,7 +435,7 @@ class Proof:
         # Source _metadata hashes once, then _staged_local_media opens and
         # hashes again while copying. Observe the actual CLI's two read passes
         # via /proc; never patch its importer or its returned result.
-        argv = self.cli_args(*self.edit_args(path, "lm6-changed", 30))
+        argv = self.cli_args(*self.edit_args(path, "lm6-changed", self.next_at()))
         observed = False
         high = 0
         offset = initial["size"] - 4096
@@ -490,7 +509,7 @@ class Proof:
         require(imported["ok"] and imported["receipt"] and data["object_id"] == digest
                 and data["filename"] == self.handle.name and "generation_id" not in data
                 and "variant_id" not in data and not self.matches(digest), "CLI object-only handle contract changed")
-        self.run_cli("handle-place", *self.edit_args(digest, "lm6-handle", 40))
+        self.run_cli("handle-place", *self.edit_args(digest, "lm6-handle", self.next_at()))
         head = self.check_placement("lm6-handle", digest)
         one = self.matches(digest)
         require(len(one) == 1, "handle did not catalog exactly one variant")
@@ -508,7 +527,7 @@ class Proof:
         require(status == 201 and len(two) == 2 and len({r["variant_id"] for r in two}) == 2,
                 "could not establish real ambiguous catalog")
         before, catalog = self.head(), self.catalog()
-        error = self.run_cli("ambiguous-handle", *self.edit_args(digest, "lm6-ambiguous", 50), good=False)
+        error = self.run_cli("ambiguous-handle", *self.edit_args(digest, "lm6-ambiguous", self.next_at()), good=False)
         require("media handle needs one exact catalog variant" in error, "ambiguity refusal missing")
         require(self.head() == before and self.catalog() == catalog, "ambiguous handle changed durable state")
         self.record("ambiguous-catalog", {"duplicate_import": value, "catalog": two,
@@ -621,17 +640,37 @@ class Proof:
                 self.record("browser-reopen-play", {"head": head["revision_id"], "clip": placed,
                                                    "before": before_video[0], "after": after_video})
                 self.unchanged("browser-play")
-                self.chat(page, imports)
             finally:
                 session.detach()
 
+    def browser_chat(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.connect_over_cdp(self.cdp)
+            pages = [p for context in browser.contexts for p in context.pages
+                     if p.url.startswith(self.app + "/")]
+            require(len(pages) == 1, "exactly one real installed App tab required for chat")
+            page = pages[0]
+            imports = lambda r: (r.request.method == "POST"
+                                 and urlsplit(r.url).path.endswith(self.prefix + "/media-imports"))
+            self.chat(page, imports)
+
     def chat(self, page, imports):
+        input("Open the real editor asset panel in the disposable project, then press Enter: ")
+        checkbox = page.get_by_role("checkbox", name="Show all", exact=True)
+        checkbox.wait_for(state="visible")
+        panel = checkbox.locator("xpath=ancestor::div[contains(@class,'space-y-3') and contains(@class,'transition-colors')][1]")
+        require(panel.count() == 1 and panel.get_by_role("checkbox", name="Show hidden", exact=True).count() == 1,
+                "cannot identify the actual mounted asset panel")
+        require(panel.locator('input[type=file]').count() == 0
+                and panel.get_by_role("button", name="Upload assets").count() == 0,
+                "unexpected asset picker in mounted asset panel")
+        page.screenshot(path=str(self.out / "asset-panel.png"))
+        self.record("asset-panel", {"mounted": True, "file_inputs": 0, "upload_assets_buttons": 0})
         input("Open a fresh real chat in this project with the approved no-cost local CPU agent, "
               "clear existing attachments, then press Enter: ")
         file_input = page.get_by_label("Attach images or videos", exact=True)
         require(file_input.count() == 1, "real composer file input missing")
-        require(not page.locator('input[type=file]').filter(has=page.locator('text=Upload assets')).count(),
-                "unexpected asset picker")
         catalog_before = self.catalog()
         responses = []
         turn_rows = []
@@ -732,6 +771,7 @@ def main():
         proof.changed_file()
         proof.handle_cases()
         proof.lm2()
+        proof.browser_chat()
         proof.evidence["status"] = "driver checks passed; orchestrator review and LM-R remain"
         proof.write()
         print("LM-6 evidence:", out)
