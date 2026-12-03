@@ -60,7 +60,7 @@ The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence.
 
 - **Orchestrator:** accountable for every plan in this lane and answers to the owner. It may cut and merge plan branches, dispatch, resume and replace chats and reviewers, and post on boards. Signs `dependable-orchestrator`.
 - **Managers:** open, resume and replace their plan's chats, write each unit's start message, relay to the orchestrator, run their plan's reviews. They never merge or run proof.
-- **Plan 90 manager:** `r16-p90-manager`, Codex Terra at `xhigh` (owner, 1 Dec 2026), on [Plan 90 board #2449](https://github.com/banodoco/astrid-dev/issues/2449). It opens ChatGPT author and reviewer chats under the [shared Chrome rules](../../../agent/shared/workstreams/codex-app.md), with short leases and a five-minute retry. [Lead routing](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297267289)
+- **Manager:** Plan 90 `r16-p90-manager`, Codex Terra at `xhigh` (owner, 1 Dec 2026), on [Plan 90 board #2449](https://github.com/banodoco/astrid-dev/issues/2449). It opens ChatGPT author and reviewer chats under the [shared Chrome rules](../../../agent/shared/workstreams/codex-app.md), with short leases and a five-minute retry. [Lead routing](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297267289)
 - **Owner:** see [Owner only](#owner-only).
 
 ## Standing rulings
