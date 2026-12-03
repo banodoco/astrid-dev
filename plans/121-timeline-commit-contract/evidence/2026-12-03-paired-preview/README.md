@@ -1,0 +1,11 @@
+# Paired preview test-intent proposal
+
+**Status: unapproved, red on safe product candidate.** Prepared for the Lead's decision requested in [#2696 comment 7393571139](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7393571139). It changes no product code, shared fixture or asserted terminal-preview outcome. Local proposal commit `fcac94cff450ff3a034b2cbf1721671e20c36b89` is based on Agent `694967d97da8e632fdb98d02169ec9aea9daa059` and changes only `tests/sdk/test_timeline_open_commit_v2.py`.
+
+[proposal.diff](proposal.diff) shows the exact proposed text. Whitespace-only context lines have had their leading space stripped for repository formatting; restore it before applying this illustrative patch. The existing terminal-preview case changes its input from legacy `{status: refused}` to attributable `{status: refused, outcome: refused}`. All 12 original assertion ASTs are unchanged. A new independent test uses the exact former no-outcome input and requires unknown, retained durable body/key, no pending, exact dry-run retry after reopen and no callback reevaluation.
+
+## Evidence and limits
+
+On the safe candidate, the original legacy-input test fails because there is no pending ID. With the proposal, the typed test still fails for the same missing pending ID and the new legacy test fails because it gets `CommitRefused` instead of unknown; existing named-unavailable and contradictory-preview controls pass: 2 failed, 2 passed. Python 3.13, joined source Runtime `2616b971aed240c2e9f949ca9a89bf384ebbe2b8`; shared fixture unchanged SHA256 `3077800d5a6937ba5ab48632bc25e33fabfbb1f705bc1f63ed6d811eb05624ae`.
+
+A scratch-only classifier injection made the new legacy test pass, including exact retry/no reevaluation. A second scratch plugin deliberately corrupted the retry key and the test failed at its byte/key assertion. These establish test sensitivity only; neither is product proof. The typed test still needs a safe terminal-preview custody mechanism. [Preview race evidence](../2026-12-03-preview-custody/README.md) shows why a separately retryable pending copy can duplicate queued intent after a competing preview; no new state, lineage or command is authorized. This proposal is for intent review, not a bypass of that unresolved custody requirement.
