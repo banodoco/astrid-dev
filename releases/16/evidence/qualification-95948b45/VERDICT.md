@@ -1,6 +1,6 @@
 # Release 16 qualification verdict (Qualifier, Thu 3 Dec 2026, ~14:10Z)
 
-**Shipping tuple.** Agent pin `d6e0ef63…` (landed head `6d621e40`, tree-equal); Runtime `d4274c6b…`; App `d977a46e…` (`q-promotion/d977a46e`, four files; awaiting the orchestrator's landing; base `5aeb9dfb`); VibeComfy `c6c897c2…`; Pinokio: the **Release 15 launcher `1e4c1e77`, a placeholder** (no Release 16 Pinokio exists, so no Pinokio proof). Every run named below used these commits, except where marked (Agent CI/Lanes ran on frozen `95948b45`, pins-only different).
+**Shipping tuple.** Agent pin `d6e0ef63…` (landed head `6d621e40`, tree-equal); Runtime `d4274c6b…`; App `3d3fbe07163083e1b5237842da9e3e387bc8cfe2` (App #431, landed 13:57Z; tree `dcaeba63…` equals the tested `d977a46e`, four files; base `5aeb9dfb`); VibeComfy `c6c897c2…`; Pinokio: the **Release 15 launcher `1e4c1e77`, a placeholder** (no Release 16 Pinokio exists, so no Pinokio proof). Every run named below used these commits, except where marked (Agent CI/Lanes ran on frozen `95948b45`, pins-only different).
 
 ## Tier 1
 | Row | Result | Evidence (run ids) |
