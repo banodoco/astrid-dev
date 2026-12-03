@@ -80,6 +80,15 @@ These are required or existing routes, not passes. Native machine availability a
 | Agent writes, save, concurrency, undo/redo, media and substantial project | Q5/Q6/Q7/Q10 | Required on installed candidate; parity, recovery and render receipts pending. |
 | Other OS/versions, vendors, combinations; OpenShell | Q8 | Unqualified where not proved; OpenShell new work Tier 3/deferred. No blanket VRAM floor. |
 
+#### NVIDIA live proof cells
+
+No live GPU venue is authorized. Every cell is **NOT RUN / unqualified-live**; no compute configuration or result is inferred. This is a proof disposition, not a withdrawal of support.
+
+| OS | RTX 20 | RTX 30 | RTX 40 | RTX 50 |
+| --- | --- | --- | --- | --- |
+| Windows | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| Linux | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+
 ## Verdict
 
 No verdict yet. On the frozen candidate the independent Qualifier records Tier 1 evidence, any unadvertised-route limits and Tier 2 dispositions, with the Lead's recommendation and separate owner approval. Release 17 is the 0.1 milestone only when this bar is actually met.
