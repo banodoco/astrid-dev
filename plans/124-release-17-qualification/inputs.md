@@ -21,8 +21,8 @@
 
 ## Owner decisions
 
-- **D1:** Release 17 is the intended 0.1 milestone. Retain six implementation projects in two product lanes and independent qualification; no new lane launch before Release 16 completion and owner go.
-- **Support matrix — Lead decision under owner's delegation (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)):** “I don't know what it means by support matrix, but I trust your call”. Required means proof is required, not that proof has passed. No new capability is advertised; a support reduction still requires owner approval.
+- **D1 — Decided 2 Dec 2026:** Release 17 is the intended 0.1 milestone. Retain six implementation projects in two product lanes and independent qualification; no new lane launch before Release 16 completion and owner go.
+- **D3 — Decided 2 Dec 2026:** Support matrix: Lead decision under owner's delegation ([Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). “I don't know what it means by support matrix, but I trust your call”. Required means proof is required, not that proof has passed. No new capability is advertised; a support reduction still requires owner approval.
 
 | Route | Status: qualified-required / existing-must-not-regress / unqualified-marked | Evidence source | Notes |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@
 
 **Machines and budget:** Owner, 3 Dec 2026: $0; GPU machines and paid venues are not used. Use no-spend CPU, fixture, code-path and prior recorded evidence; live-GPU qualification is not done in Release 17 and is unqualified-live, without blocking completion. Other native machines require applicable authority. Support exclusions require owner agreement ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-- **D2 — Six-project cut (owner, 2 Dec 2026):** qualification remains independent; retain the six implementation projects only. No new OpenShell or extended in-place/command surface promised. The delegated matrix above does not silently withdraw existing support, and no broken advertised path ships without a disposition. Reuse the R16 publisher and prior journey witnesses; missing prerequisites are reported for a bounded owner decision.
+- **D2 — Decided 2 Dec 2026:** Six-project cut (owner): qualification remains independent; retain the six implementation projects only. No new OpenShell or extended in-place/command surface promised. The delegated matrix above does not silently withdraw existing support, and no broken advertised path ships without a disposition. Reuse the R16 publisher and prior journey witnesses; missing prerequisites are reported for a bounded owner decision.
 
 ## Source identities
 
