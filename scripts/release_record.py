@@ -21,7 +21,7 @@ SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-fA-F]{64}")
 SEMVER = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 REQUIRED = {"version", "kind", "required", "app", "agent", "runtime",
-            "runtime_schema_digest", "tools", "versions"}
+            "runtime_schema_digest", "tools", "versions", "vibecomfy", "lifecycle"}
 
 
 def git_result(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -118,12 +118,22 @@ def final_errors(number: int, body: str, previous_version: str | None = None) ->
         errors.append("runtime_schema_digest must be sha256: followed by 64 hex digits")
     if not isinstance(payload.get("tools"), dict):
         errors.append("tools must be an object")
+    vibecomfy = payload.get("vibecomfy")
+    if (not isinstance(vibecomfy, dict) or vibecomfy.keys() != {"sha"}
+            or not _matches(SHA, vibecomfy.get("sha"))):
+        errors.append("vibecomfy must contain its full lowercase SHA")
+    lifecycle = payload.get("lifecycle")
+    if (not isinstance(lifecycle, dict) or lifecycle.keys() != {"repo", "sha", "version"}
+            or not _matches(SHA, lifecycle.get("sha"))
+            or any(not isinstance(lifecycle.get(key), str) or not lifecycle[key].strip()
+                   for key in ("repo", "version"))):
+        errors.append("lifecycle must contain its repository, full lowercase SHA and version")
     required = payload.get("required")
     if required is not None:
         if (not isinstance(required, dict) or type(required.get("release")) is not int
-                or not 1 <= required["release"] <= number
+                or not 0 <= required["release"] <= number
                 or not isinstance(required.get("reason"), str) or not required["reason"].strip()):
-            errors.append("required must be null or have a positive release <= N and a non-empty reason")
+            errors.append("required must be null or have a non-negative release <= N and a non-empty reason")
     versions = payload.get("versions")
     if not isinstance(versions, dict) or versions.keys() != {str(n) for n in range(1, number + 1)}:
         errors.append("versions must have exactly the keys 1 through N")
@@ -164,15 +174,17 @@ def render(number: int, body: str, source: str, previous_version: str | None = N
         "schema_version": 1,
         "release": number,
         "agent": {"sha": p["agent"]},
-        "runtime": {"sha": p["runtime"], "schema_digest": p["runtime_schema_digest"]},
+        "runtime": {"sha": p["runtime"], "schema_digest": p["runtime_schema_digest"].lower()},
     }
     if "packs" in p:
         manifest["packs"] = p["packs"]
     manifest["tools"] = p["tools"]
     for key in ("vibecomfy", "lifecycle"):
-        if key in p:
-            manifest[key] = p[key]
-    manifest.update(required=p["required"], version=p["version"],
+        manifest[key] = p[key]
+    # The App's existing no-floor representation is an omitted field, not JSON null.
+    if p["required"] is not None:
+        manifest["required"] = p["required"]
+    manifest.update(version=p["version"],
                     versions={str(n): p["versions"][str(n)] for n in range(1, number + 1)},
                     app={"sha": p["app"]},
                     source={"repo": SOURCE_REPO, "sha": source})
@@ -226,7 +238,7 @@ def verify(rendered: str, *, app: Path | None = None, ref: str | None = None,
         with urlopen(served_url, timeout=30) as response:
             raw = response.read()
         actual = _manifest_json(raw)
-        required = expected["required"]
+        required = expected.get("required")
         if required is not None:
             served = actual.get("required") if isinstance(actual, dict) else None
             floor = served.get("release") if isinstance(served, dict) else None

@@ -75,12 +75,47 @@ class FinalRecordTests(unittest.TestCase):
 
     def test_required(self):
         self.assertEqual(rr.final_errors(16, record_with(required=None)), [])
-        for required in ({"release": 17, "reason": "fix"}, {"release": 15, "reason": ""},
+        zero = {"release": 0, "reason": "No floor yet"}
+        self.assertEqual(rr.final_errors(16, record_with(required=zero)), [])
+        # Use the actual renderer for every floor representation, retaining the D3
+        # fixture byte-for-byte. Null is a record-only spelling, not a manifest value.
+        expected = json.loads(EXPECTED)
+        no_floor = rr.render(16, record_with(required=None), SOURCE)
+        self.assertEqual(json.loads(no_floor), {k: v for k, v in expected.items() if k != "required"})
+        self.assertEqual(json.loads(rr.render(16, record_with(required=zero), SOURCE)),
+                         dict(expected, required=zero))
+        self.assertEqual(rr.render(16, RECORD, SOURCE).encode(), EXPECTED)
+        for required in ({"release": -1, "reason": "fix"}, {"release": 17, "reason": "fix"}, {"release": 15, "reason": ""},
                          {"release": 15, "reason": "  "}, {"release": True, "reason": "fix"},
                          {"release": "15", "reason": "fix"}, 15):
             with self.subTest(required=required):
                 self.assertTrue(any(e.startswith("required") for e in
                                     rr.final_errors(16, record_with(required=required))))
+
+    def test_tuple_sources_are_required_and_valid_before_final(self):
+        payload = rr._payload(release_brief(RECORD))
+        for name in ("vibecomfy", "lifecycle"):
+            with self.subTest(name=name):
+                missing = dict(payload)
+                del missing[name]
+                start = RECORD.index("\x60\x60\x60json\n") + len("\x60\x60\x60json\n")
+                end = RECORD.index("\n\x60\x60\x60", start)
+                body = RECORD[:start] + json.dumps(missing) + RECORD[end:]
+                self.assertTrue(any(name in e for e in rr.final_errors(16, body)))
+                with self.assertRaisesRegex(ValueError, name):
+                    rr.render(16, body, SOURCE)
+                for invalid in (None, {}, dict(payload[name], sha="short")):
+                    self.assertTrue(any(name in e for e in rr.final_errors(
+                        16, record_with(**{name: invalid}))))
+        for field in ("repo", "version"):
+            self.assertTrue(any("lifecycle" in e for e in rr.final_errors(
+                16, record_with(lifecycle=dict(payload["lifecycle"], **{field: " "})))))
+
+    def test_runtime_digest_case_normalizes_to_exact_render(self):
+        payload = rr._payload(release_brief(RECORD))
+        digest = payload["runtime_schema_digest"]
+        upper = "sha256:" + digest.split(":")[1].upper()
+        self.assertEqual(rr.render(16, record_with(runtime_schema_digest=upper), SOURCE).encode(), EXPECTED)
 
     def test_version_map_gap_decrease_equality_and_numeric_order(self):
         original = rr._payload(release_brief(RECORD))["versions"]
@@ -289,6 +324,16 @@ class CheckoutTests(unittest.TestCase):
             status, _, error = served(edited)
             self.assertEqual(status, 1)
             self.assertIn("served manifest differs from render", error)
+
+    def test_verify_served_no_floor_and_zero_floor(self):
+        for required in (None, {"release": 0, "reason": "No floor yet"}):
+            with self.subTest(required=required):
+                body = record_with(required=required)
+                source = self.commit_record(body)
+                rendered = rr.render(16, body, source)
+                with patch.object(rr, "urlopen", return_value=io.BytesIO(rendered.encode())):
+                    self.assertEqual(self.cli(["verify", "16", "--source", source,
+                                               "--served-url", "https://example.invalid/manifest"])[0], 0)
 
     def test_verify_requires_targets_and_paired_app_ref(self):
         source = self.commit_record(RECORD)
