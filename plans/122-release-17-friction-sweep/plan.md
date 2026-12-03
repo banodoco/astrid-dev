@@ -2,8 +2,8 @@
 
 **Project:** Release 17 friction sweep
 **Goal:** Existing advertised creative journeys work dependably: eliminate reproducible bounded failures, and route deeper causes to the right owner without patching symptoms.
-**Status:** queued
-**Owner:** Unassigned
+**Status:** active
+**Owner:** core-orchestrator
 **Estimate:** TBD
 **Waiting on:** Release 16 completion and hardening lane launch.
 
@@ -21,7 +21,7 @@ Reuse existing product paths and tests, and the earlier partial fixes recorded i
 
 ## Sequence and readiness
 
-After Release 16 completion and the owner's launch, the manager runs SW-0a/SW-0b/SW-0c, establishing the exact installed base, intake, named dispositions and checked proof kinds. Dispatch SW-1 by the existing sweep procedure: four rolling slots within hardening's shared capacity cap, red first, one writer per overlapping function, escalation by evidence from N through X/S to high judgment, then cause or defer. Compare the integrated plan to the release base after about four merges and before its PR. SW-2 routes Later, then the existing R review. The `down` authority question goes to the owner before any such change.
+On the core orchestrator's GO, the manager runs SW-0a/SW-0b/SW-0c from current `release/16/main`, recording the available installed baseline, intake, named dispositions and checked proof kinds. After Release 16 Final and the `release/17/main` cut, pin the exact installed baseline and refresh the fixed checks before dispatching SW-1 by the existing sweep procedure: four rolling slots within hardening's shared capacity cap, red first, one writer per overlapping function, escalation by evidence from N through X/S to high judgment, then cause or defer. Compare the integrated plan to the release base after about four merges and before its PR. SW-2 routes Later, then the existing R review. The `down` authority question goes to the owner before any such change.
 
 ## Interfaces and handoff
 

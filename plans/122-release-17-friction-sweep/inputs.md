@@ -18,6 +18,7 @@
 
 **Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min, at the core brief's staggered minutes; additions: none; until freeze and routing of remaining work.
 
+**Readiness:** 2026-12-03 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:f709cffc41ccc120ee8f819acd616bf8f8808c2f474e7ab865817d98ea0ce186
 ## Owner decisions
 
 - **2 Dec 2026 shipping cut:** Restore this sweep in hardening. Reconcile the [live shipping issue audit](../../releases/17/evidence/scoping/2026-12-02-shipping-issue-audit.md). Prioritize installed rendering, preview, restart and recovery; verify old reports first and do not duplicate landed repairs. A current supported-path blocker must be fixed or the support claim explicitly withdrawn by the owner; ordinary non-harm friction may carry. Reuse SW-1 and existing review budget; SW-0a/b/c and SW-2 are the same setup/closeout pattern as Plan 112. Broader causes need separate bounded owner disposition. At open the orchestrator creates the actual manager session and board under the normal start-session procedure, binds actual routes and posts the standard launch. No launch, hardware use or spending is authorized here.

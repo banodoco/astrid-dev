@@ -89,6 +89,11 @@ The orchestrator posts its hourly STATUS on the lane board (#2686) and puts anyt
 
 The Codex orchestrator unblocks six managers, who dispatch, merge and review on their boards. The Lead is its escalation point for high-stakes decisions only, records the 38/94 handoff on the lane board and merges plan PRs. Reviewers are independent. The independent [Plan 124 Qualifier](../../../plans/124-release-17-qualification/checks.md) reports to the Lead, not this lane, and proves the integrated candidate. The owner retains the decisions below.
 
+- **Manager:** Plan 09 `r17-p09-manager` (board [#2687](https://github.com/banodoco/astrid-dev/issues/2687)).
+- **Manager:** Plan 122 `r17-p122-manager` (board [#2690](https://github.com/banodoco/astrid-dev/issues/2690)).
+- **Manager:** Plan 121 `r17-p121-manager` (board [#2691](https://github.com/banodoco/astrid-dev/issues/2691)).
+- **Manager:** Plan 63 `r17-p63-manager` (board [#2692](https://github.com/banodoco/astrid-dev/issues/2692)).
+
 ## Standing rulings
 
 - **Keep going:** Managers decide and proceed within their plan outcome and the run contract. Escalate high-stakes calls: scope or completion changes beyond a bounded fix, a seventh project, dropping or weakening a supported route or check, credentials, or publication. The orchestrator makes every decision it can (owner: it “should be equipped to make as many decisions as possible”), including approving bounded fixes within one of the six plans that add no capability, weaken no check and take about a day or less, extra review rounds within the pre-approved spare, splitting, restarting or re-routing tasks, and sequencing. Only the high-stakes calls above go to the Lead. The orchestrator unblocks managers; the Lead unblocks the orchestrator. Answer on the manager board by its next check-in. If stuck or repeating a failure for two check-ins, split the task, restart in a fresh thread, or decide; tell the owner afterwards. Owner: “figure out how to get it unblocked.”
