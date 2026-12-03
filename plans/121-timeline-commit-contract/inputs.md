@@ -18,6 +18,7 @@
 
 **Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min, at the core brief's staggered minutes; additions: none; until plan closes.
 
+**Readiness:** 2026-12-03 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:e2d6573030d476bf6ed7239ee2763c3072273a7b237e521906f61b089ab5fcce
 ## Owner decisions
 
 - **Undo speed:** Profile and fix Runtime history-read replay and pagination cost in Release 17, retaining integrity checks and reconciling with Plan 75 CC-2 ([undo-speed review](../63-dependable-saving/evidence/2026-12-02-undo-speed-review.md), owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
