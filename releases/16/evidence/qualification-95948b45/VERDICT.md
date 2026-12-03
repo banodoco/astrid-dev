@@ -28,3 +28,10 @@ A Release 15 Linux Runtime owner that is **not** a systemd user service (started
 - Row 1a Agent runs are on `95948b45`, not `6d621e40`; Agent diff is pins only. Darwin-only id is one trial.
 - Two promotion attempts: `e856b43a` failed `boundary`; `d977a46e` passes.
 - Nothing here is the owner's go (row 7). I merged nothing, spent nothing.
+
+## Addendum, Thu 3 Dec ~19:45Z: App `ae34bed22a2d12cfc9b27b79cdc91d71623aaba7` (NKD default delivery, Route A)
+Tuple: App `ae34bed2` (tree `5746ebeb`, manifest blob `4186db3a`, packs `astrid_motion` + `h3_nkd_steering`), Agent `d6e0ef63`, Runtime `d4274c6b`, VibeComfy `c6c897c2`, Pinokio R15 placeholder. `ea2c62bb` skipped (superseded).
+- **Row 3: PASS** (run 47176437373, quit-first setup): 13 of 13 stages, receipt-validation `[]`.
+- **App Tests 47173760976 and Lanes 47173760946: equal to `3d3fbe07` by id** (0 new; same inherited failures).
+- **App E2E 47173760971: five of six jobs equal by id; `playwright-default` was cancelled at about 60 minutes (control: 48), so it is not compared.** One re-run of that job is needed to close; the two failures it logged are in the control's set.
+- **NKD default delivery is a NEW claim, witness pending.** The orchestrator's installed-adapter receipt (#2030 7388312353) shows the default group applied with both packs and no `missing_approved_pin`; its witness job is red and no unchanged CS-11 pass or independent filesystem digest pass is claimed. My row 3 journey did not witness NKD staging.
