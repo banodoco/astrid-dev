@@ -52,9 +52,13 @@ The critique estimated only the inventory and baseline (1–2 days); the rest is
 
 **Proof and limits:** plan.md's [Completion](plan.md#completion): the focused CPU tests, which prove classification, refusal and resume logic. The live Windows NVIDIA rounds are later work. Wall-time differences in #1848 are unattributed and aren't a performance finding.
 
-**Review rounds:** RS1 and R are one review, 94-K, at most 1 round, on the install's write and consent boundary. Decided 28 November 2026 by the Release 16 Lead on D5 and D6's recorded recommendations ([dependable brief](../../releases/16/briefs/dependable.md#standing-rulings)).
+**Review rounds:** RS1 and R are one review, 94-K, at most 1 round, on the install's write and consent boundary. Decided 28 November 2026 by the Release 16 Lead on D5 and D6's recorded recommendations ([dependable brief](../../releases/16/briefs/dependable.md#standing-rulings)). Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan including 94-K; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits.
+
+## Release 17 proof ruling — 3 Dec 2026
+
+Owner: “we shouldn’t spend anything” ([session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). No live GPU or paid runs; budget $0. Prove 94-I/J/P with no-spend negatives, fixtures and code paths; record live-hardware proof deferred / not live-tested (unqualified-live), which does not block completion.
 
 ## Owner decisions
 
