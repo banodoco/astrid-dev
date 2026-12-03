@@ -4,9 +4,23 @@
 Run from astrid-dev: python3 plans/79-local-media-any-size/evidence/lm6_live_proof.py
 Set LM6_CONFIG to an absolute, private JSON file outside the repository. Required:
   approval: "owner-approved installed Linux CPU LM-6"
-  roots: {app, agent, runtime, vibecomfy}: actual installed Git checkout paths
-  cli: installed astrid console executable; agent_python: its interpreter
-  runtime_pid: installed Runtime daemon PID; runtime_python: its interpreter
+  shipping_selection: private JSON receipt of the orchestrator-selected tuple.
+    LM6_SELECTION_SHA256 (environment) must independently pin its raw bytes.
+    Required receipt fields: release=16, selection_receipt (board comment URL),
+    app_sha, agent_installer_sha, agent_landed_sha, runtime_sha, vibecomfy_sha,
+    manifest_sha256 (raw selected served manifest), chat (see below).
+  reference_repositories: {app, agent, runtime, vibecomfy}: independently
+    fetched local Git object stores with the selected commits, read-only
+    references separate from the installed archive and venv. Agent reference
+    must have the prepared worker environment for the unchanged LM-2 test.
+  program_root: selected managed install root (install.json/current/versions)
+  cli: actual selected version's py/bin/astrid
+  runtime_pid: installed Runtime daemon PID, matched against discovery/lock
+  shipping_selection.chat: {agent: "astrid", model_id: "ollama/...",
+    backend_origin: loopback Ollama origin, backend_pid: integer,
+    backend_model: exact Ollama model name, no_cost_local_cpu: true}.
+    Only this observed local CPU backend is admitted; another backend needs
+    review, not a bypass.
   runtime_endpoint: loopback HTTP origin; credential: existing credential JSON
   realm_id: expected realm; project_id: dedicated, empty, disposable project
   project_name: exact editor project label; app_origin: local installed App origin
@@ -16,8 +30,8 @@ Set LM6_CONFIG to an absolute, private JSON file outside the repository. Require
   oversize: real valid video larger than this daemon's actual configured limit
   handle: distinct valid small video, for object-only import and ambiguity
   chat_cpu_approved: true only for the owner-approved no-cost local CPU agent
-The installed agent checkout must contain the unchanged LM-2 test and prepared
-worker environment. Python 3.11+, Python Playwright, Chromium CDP, ffprobe, ffmpeg, GNU time,
+The separate reference checkout runs the unchanged LM-2 test, not the live
+installed CLI. Python 3.11+, Python Playwright, Chromium CDP, ffprobe, ffmpeg, GNU time,
 git and ss are prerequisites. Nothing is installed or started by this driver.
 The operator selects the disposable project/timeline and seeks playback in the
 real editor when prompted. No operator assertion substitutes for wire, revision,
@@ -28,6 +42,7 @@ LM-2 regression required by the card (#7296881263). No LM-6 closure is asserted.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import http.client
 import json
@@ -37,18 +52,28 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import tarfile
 import subprocess
 import sys
 import time
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 import uuid
 
-EXPECTED = {
-    "app": "3d3fbe07163083e1b5237842da9e3e387bc8cfe2",
-    "agent": "6d621e407b2753069035ccb264871198fa24d32d",
+FIXED_PINS = {
     "runtime": "d4274c6be12eda6662d64c164490edc742fdda34",
     "vibecomfy": "c6c897c24556cadf6b36b0ec2e8235bcfad3600c",
 }
+SUPERSEDED_APP = "3d3fbe07163083e1b5237842da9e3e387bc8cfe2"
+REPOS = {"app": "astrid-app", "agent": "astrid-agent",
+         "runtime": "astrid-runtime", "vibecomfy": "VibeComfy"}
+
+
+class ProductFailure(RuntimeError):
+    """Observed product contradiction of a required claim."""
+
+
+class Inconclusive(RuntimeError):
+    """Missing observation, not a demonstrated product failure."""
 LM2 = "tests/timeline/test_local_media_rss.py::test_300_mib_local_media_absolute_peak_rss"
 GIB = 1024 ** 3
 TIMEOUT = 1800
@@ -127,7 +152,7 @@ class Proof:
         self.evidence = {"run_id": self.id, "status": "incomplete",
                          "authority": "#7385979687 / #7386287506",
                          "dependency_receipts": ["#7296881263", "#7384115387"],
-                         "expected_tuple": EXPECTED, "cases": {}}
+                         "cases": {}}
         self.token = ""
         self.sources = {}
         self.write()
@@ -148,22 +173,259 @@ class Proof:
     def log(self, name, text):
         (self.out / (name + ".log")).write_text(self.redact(text))
 
+    def trusted_json(self, path):
+        path = real_path(path)
+        st = path.stat()
+        require(path.is_file() and st.st_uid == os.getuid() and not (st.st_mode & 0o022),
+                "foreign or writable identity receipt: " + str(path))
+        data = path.read_bytes()
+        require(len(data) <= 8 * 1024 ** 2, "oversized identity receipt")
+        return json.loads(data), hashlib.sha256(data).hexdigest()
+
+    def git(self, key, *args):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS="1")
+        return checked(["git", "-C", self.references[key], *args], env=env)
+
+    def selection(self):
+        path = real_path(self.c["shipping_selection"])
+        require(not path.is_relative_to(Path(__file__).resolve().parents[3]),
+                "shipping selection must be private and independent of task checkout")
+        selected, digest = self.trusted_json(path)
+        approval = os.environ.get("LM6_SELECTION_SHA256", "")
+        require(re.fullmatch(r"[a-f0-9]{64}", approval) and digest == approval,
+                "exact independently approved shipping receipt hash required")
+        require(selected["release"] == 16 and re.fullmatch(
+            r"https://github\.com/banodoco/astrid-dev/issues/(2086|2030)#issuecomment-\d+",
+            selected["selection_receipt"]), "missing exact release selection authority")
+        self.expected = {"app": selected["app_sha"], "agent": selected["agent_installer_sha"],
+                         "runtime": selected["runtime_sha"], "vibecomfy": selected["vibecomfy_sha"]}
+        landed = selected["agent_landed_sha"]
+        require(all(re.fullmatch(r"[0-9a-f]{40}", x) for x in [*self.expected.values(), landed])
+                and self.expected["app"] != SUPERSEDED_APP,
+                "full selected post-Docker-fix App and Agent identities required")
+        require(all(self.expected[k] == v for k, v in FIXED_PINS.items()), "Runtime/VibeComfy reservation changed")
+        require(re.fullmatch(r"[a-f0-9]{64}", selected["manifest_sha256"]), "missing selected manifest digest")
+        self.references = {k: real_path(self.c["reference_repositories"][k]) for k in REPOS}
+        self.trees = {}
+        for key, repo in REPOS.items():
+            origin = self.git(key, "remote", "get-url", "origin").lower().removesuffix(".git")
+            require(origin in ("https://github.com/banodoco/" + repo.lower(),
+                               "git@github.com:banodoco/" + repo.lower(),
+                               "ssh://git@github.com/banodoco/" + repo.lower()),
+                    "foreign reference repository: " + key)
+            require(self.git(key, "cat-file", "-t", self.expected[key]) == "commit",
+                    "missing exact reference commit: " + key)
+            self.trees[key] = self.git(key, "rev-parse", self.expected[key] + "^{tree}")
+        require(self.git("agent", "cat-file", "-t", landed) == "commit"
+                and self.git("agent", "rev-parse", landed + "^{tree}") == self.trees["agent"],
+                "Agent installer pin is not tree-equal to selected landed head")
+        self.selected = selected
+        self.evidence.update(expected_tuple=self.expected, agent_landed_sha=landed,
+                             selection_receipt=selected["selection_receipt"],
+                             selection_sha256=digest, reference_trees=self.trees)
+        self.write()
+
+    def verify_archive(self, key, root):
+        # Independently reproduce the exact Git archive projection. No .git
+        # metadata is required or accepted in a managed installed source root.
+        require(not (root / ".git").exists(), "editable checkout is not managed archive evidence")
+        archive = self.work / (key + ".reference.tar")
+        self.git(key, "archive", "--format=tar", "--output=" + str(archive), self.expected[key])
+        members = {}
+        try:
+            with tarfile.open(archive, "r:") as bundle:
+                for member in bundle:
+                    relative = Path(member.name)
+                    require(not relative.is_absolute() and ".." not in relative.parts,
+                            "unsafe pinned archive member")
+                    if member.isdir():
+                        continue
+                    require(member.isfile(), "nonregular member in pinned archive")
+                    if key == "vibecomfy" and (relative.parts[0] == "examples" or
+                            relative.parts[0] == "docs" and relative.parts !=
+                            ("docs", "templates", "strict_ready_exceptions.json")):
+                        continue  # installer tools.py's exact VibeComfy projection
+                    installed = root / relative
+                    require(installed.is_file() and installed.resolve() == installed,
+                            "missing or linked pinned source member: " + str(relative))
+                    with bundle.extractfile(member) as expected, installed.open("rb") as actual:
+                        reference_hash = hashlib.file_digest(expected, "sha256").hexdigest()
+                        installed_hash = hashlib.file_digest(actual, "sha256").hexdigest()
+                    require(member.size == installed.stat().st_size and reference_hash == installed_hash,
+                            "pinned source bytes differ: " + key + "/" + str(relative))
+                    members[relative.as_posix()] = reference_hash
+        finally:
+            archive.unlink(missing_ok=True)
+        require(members, "empty pinned source archive")
+        self.archive_members[key] = members
+        return {"source_root": str(root), "sha": self.expected[key], "tree": self.trees[key],
+                "verified_members": len(members), "member_inventory_sha256": hashlib.sha256(
+                    json.dumps(members, sort_keys=True).encode()).hexdigest()}
+
+    def authenticate_install(self):
+        program = real_path(self.c["program_root"])
+        marker, marker_hash = self.trusted_json(program / "install.json")
+        current = real_path(program / "current")
+        require(current.stat().st_uid == os.getuid() and not current.stat().st_mode & 0o022,
+                "foreign current pointer")
+        name = current.read_text().strip()
+        require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]+", name) and name not in (".", ".."),
+                "invalid managed current pointer")
+        version_root = real_path(program / "versions" / name)
+        version, version_hash = self.trusted_json(version_root / "version.json")
+        profile, profile_hash = self.trusted_json(version_root / "profile.json")
+        manifest, manifest_hash = self.trusted_json(version_root / "manifest.json")
+        self.data = real_path(marker["data_root"])
+        self.python = version_root / "py/bin/python"
+        self.cli = version_root / "py/bin/astrid"
+        require(Path(self.c["cli"]) == self.cli and self.cli.is_file() and os.access(self.cli, os.X_OK)
+                and self.python.is_file() and Path(version["python"]) == self.python
+                and Path(version["root"]) == version_root and Path(version["profile"]) == version_root / "profile.json",
+                "managed current version/venv/console entry point mismatch")
+        require(marker["owner"] == "haus.astrid.runtime" and marker.get("managed_by") in (None, "pinokio")
+                and version["identity"] == {"release": 16, "managed_by": marker.get("managed_by")},
+                "managed Release 16 installer ownership required")
+        self.roots = {key: real_path(version_root / suffix)
+                      for key, suffix in (("agent", "a"), ("runtime", "r"), ("vibecomfy", "v"))}
+        require(not any(root == ref or root.is_relative_to(ref) or ref.is_relative_to(root)
+                        for root in self.roots.values() for ref in self.references.values()),
+                "reference checkout must be distinct from installed source")
+        require(profile["profile"] == "astrid" and Path(profile["runtime_checkout"]) == self.roots["runtime"]
+                and Path(profile["runtime_environment"]) == version_root / "py"
+                and Path(profile["source_checkout"]).is_relative_to(version_root / "py")
+                and profile["source_digest"], "managed installed profile mismatch")
+        self.product_root = real_path(profile["source_checkout"])
+        require(manifest["release"] == 16 and all(manifest[key]["sha"] == self.expected[key]
+                for key in ("agent", "runtime", "vibecomfy")), "installed manifest pins differ")
+        require(all("repo" not in manifest[k] for k in ("agent", "runtime", "vibecomfy")),
+                "shipping proof requires the managed remote archive path, not developer repo overrides")
+        self.installed_manifest = manifest
+        self.install_identity = version["identity"]
+        self.version_root = version_root
+        self.record("managed-selection", {"program_root": str(program), "version_root": str(version_root),
+                    "install_marker_sha256": marker_hash, "version_receipt_sha256": version_hash,
+                    "profile_sha256": profile_hash, "installed_manifest_sha256": manifest_hash,
+                    "identity": self.install_identity, "source_digest": profile["source_digest"]})
+        self.archive_members = {}
+        self.record("component-archives", {k: self.verify_archive(k, root) for k, root in self.roots.items()})
+        self.env = {k: v for k, v in os.environ.items()
+                    if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")}
+        self.env.update({k: v for k, v in version["env"].items()
+                         if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")})
+        self.env.update(CUDA_VISIBLE_DEVICES="", HIP_VISIBLE_DEVICES="", PYTHONDONTWRITEBYTECODE="1")
+        # Validate installed noneditable wheel provenance, RECORD and actual
+        # package bytes against independently verified archive members.
+        observed = json.loads(checked([self.python, "-I", "-B", "-c", """
+import importlib.metadata as m, importlib.util as u, json, sys
+result = {}
+for name in ("astrid", "astrid-runtime", "astrid-runtime-client", "vibecomfy"):
+    d = m.distribution(name)
+    result[name] = {"location":str(d.locate_file("")), "direct_url":json.loads(d.read_text("direct_url.json")),
+                    "files":[{"path":str(f),"hash":f.hash.value if f.hash else None,
+                              "mode":f.hash.mode if f.hash else None} for f in d.files]}
+print(json.dumps({"prefix":sys.prefix,"distributions":result,
+   "modules":{n:u.find_spec(n).origin for n in ("astrid","runtime_protocol","astrid_runtime","astrid_runtime_client","vibecomfy")}}))
+"""], env=self.env))
+        require(Path(observed["prefix"]) == version_root / "py", "interpreter is outside selected installed venv")
+        origins = {"astrid": ("agent", ""), "astrid-runtime": ("runtime", ""),
+                   "astrid-runtime-client": ("runtime", "packages/python/"), "vibecomfy": ("vibecomfy", "")}
+        executable_members, reports = set(), {}
+        for dist, (key, prefix) in origins.items():
+            row = observed["distributions"][dist]
+            location = real_path(row["location"])
+            require(location == self.product_root, "foreign site-packages for " + dist)
+            direct = row["direct_url"]
+            uri = urlsplit(direct["url"])
+            require(uri.scheme == "file" and uri.netloc in ("", "localhost")
+                    and Path(unquote(uri.path)) == self.roots[key] / prefix
+                    and isinstance(direct.get("dir_info"), dict) and not direct["dir_info"].get("editable"),
+                    "noneditable pinned archive provenance missing for " + dist)
+            files = {}
+            for item in row["files"]:
+                relative = Path(item["path"])
+                require(not relative.is_absolute(), "absolute RECORD member")
+                actual = (location / relative).resolve()
+                if ".." in relative.parts:
+                    require(actual.parent == version_root / "py/bin"
+                            and relative.name in ("astrid", "astrid-tools", "astrid-credential",
+                            "astrid-with-credential", "astrid-upgrade", "astrid-runtime",
+                            "astrid-runtime-protocol", "vibecomfy", "vibecomfy-agent"),
+                            "unexpected external installed RECORD member")
+                else:
+                    require(actual == location / relative, "linked installed package member")
+                if not item["hash"]:
+                    require(relative.name == "RECORD" or "__pycache__" in relative.parts
+                            and relative.suffix == ".pyc", "unhashed installed package member")
+                    continue
+                require(item["mode"] == "sha256" and actual.is_file(), "missing or nonregular RECORD member")
+                with actual.open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").digest()
+                require(base64.urlsafe_b64encode(digest).decode().rstrip("=") == item["hash"],
+                        "installed distribution RECORD mismatch: " + str(relative))
+                if ".." in relative.parts or relative.parts[0].endswith(".dist-info"):
+                    continue
+                rel = relative.as_posix()
+                expected_path = prefix + rel
+                # Hatch's documented VibeComfy wheel projections.
+                if dist == "vibecomfy" and rel.startswith("vibecomfy/ready_templates/"):
+                    expected_path = rel.removeprefix("vibecomfy/")
+                elif dist == "vibecomfy" and rel == "vibecomfy/porting/strict_ready_exceptions.json":
+                    expected_path = "docs/templates/strict_ready_exceptions.json"
+                elif dist == "vibecomfy" and rel in ("vibecomfy/custom_nodes.lock", "vibecomfy/template_index.json"):
+                    expected_path = relative.name
+                expected_hash = self.archive_members[key].get(expected_path)
+                require(expected_hash == digest.hex(),
+                        "installed executable/resource differs from pinned archive: " + rel)
+                files[rel] = expected_hash
+                executable_members.add(rel)
+            require(files, "no verified installed source files: " + dist)
+            reports[dist] = {"source": str(self.roots[key] / prefix), "site_packages": str(location),
+                             "verified_members": len(files), "inventory_sha256": hashlib.sha256(
+                                 json.dumps(files, sort_keys=True).encode()).hexdigest()}
+        for name, origin in observed["modules"].items():
+            module = real_path(origin)
+            require(module.is_relative_to(self.product_root)
+                    and module.relative_to(self.product_root).as_posix() in executable_members,
+                    "module resolved outside verified installed venv: " + name)
+            for file in module.parent.rglob("*"):
+                if file.is_file() and file.suffix in (".py", ".so", ".mjs", ".js", ".pyd"):
+                    require(file.resolve() == file and file.relative_to(self.product_root).as_posix() in executable_members,
+                            "unrecorded executable in installed package: " + str(file))
+        actual_digest = checked([self.python, "-I", "-B", "-c",
+             "from astrid.core.execution.generic_host import source_checkout_digest; import pathlib,sys; print(source_checkout_digest(pathlib.Path(sys.argv[1])))",
+             self.product_root], env=self.env)
+        require(actual_digest == profile["source_digest"], "installed product profile source digest differs")
+        selection_path = checked([self.python, "-I", "-B", "-c",
+             "from pathlib import Path; from astrid.installer.service import install_selection; print(install_selection(Path.home(),'linux'))"],
+             env=self.env)
+        service_selection, selection_hash = self.trusted_json(selection_path)
+        require(service_selection.get("owner") == "haus.astrid.runtime"
+                and not service_selection.get("uninstalled")
+                and service_selection.get("program_root") == str(program)
+                and service_selection.get("data_root") == str(self.data)
+                and service_selection.get("realm_id") == self.c["realm_id"],
+                "installer service owner/realm selection does not bind this version")
+        self.realm_root = real_path(service_selection["realm_root"])
+        self.record("installed-source-integrity", {"distributions": reports, "modules": observed["modules"],
+                    "profile_source_digest": actual_digest, "service_selection_sha256": selection_hash})
+        self.module = observed["modules"]["astrid"]
+        self.runtime_module = observed["modules"]["runtime_protocol"]
+        launcher = self.cli.read_text()
+        require(launcher.startswith("#!" + str(self.python) + "\n")
+                and "from astrid.console import main" in launcher,
+                "managed console entry point differs from installed Agent")
+
     def preflight(self):
         c = self.c
         require(sys.platform == "linux" and c["approval"] == "owner-approved installed Linux CPU LM-6",
                 "orchestrator and Linux CPU approval required")
         require(c["chat_cpu_approved"] is True, "owner-approved no-cost local CPU chat required")
-        self.roots = {key: real_path(c["roots"][key]) for key in EXPECTED}
-        identities = {}
-        for key, root in self.roots.items():
-            sha = checked(["git", "-C", root, "rev-parse", "HEAD"])
-            require(sha == EXPECTED[key], key + " installed head differs from reservation")
-            require(not checked(["git", "-C", root, "status", "--porcelain", "--untracked-files=no"]),
-                    key + " has modified tracked files")
-            identities[key] = {"root": str(root), "sha": sha,
-                               "tree": checked(["git", "-C", root, "rev-parse", "HEAD^{tree}"])}
-        self.evidence["component_identities"] = identities
-        self.write()
+        self.selection()
+        self.scratch = real_path(c["scratch"])
+        self.work = self.scratch / self.id
+        self.work.mkdir(mode=0o700)
+        self.authenticate_install()
         self.endpoint = local_origin(c["runtime_endpoint"])
         self.app = local_origin(c["app_origin"])
         self.cdp = local_origin(c["cdp_endpoint"])
@@ -175,47 +437,50 @@ class Proof:
         self.project = c["project_id"]
         require(re.fullmatch(r"[A-Za-z0-9_-]+", self.project), "use canonical project ID")
         self.prefix = "/v1/projects/" + quote(self.project, safe="")
-        self.cli = Path(c["cli"])
-        self.python = Path(c["agent_python"])
-        require(self.cli.is_absolute() and self.cli.is_file() and os.access(self.cli, os.X_OK)
-                and self.python.is_absolute() and self.python.is_file(), "installed CLI/interpreter required")
-        # Require the actual console entry point, not python -m from a checkout
-        # or a command supplied by an evidence adapter.
-        launcher = self.cli.read_text()
-        require(self.cli.name == "astrid" and launcher.startswith("#!" + str(self.python) + "\n")
-                and "astrid" in launcher, "CLI must be the installed Agent console entry point")
-        self.env = {k: v for k, v in os.environ.items()
-                    if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")}
         self.env.update(ASTRID_TIMELINE_EVAL_ENDPOINT=self.endpoint,
                         ASTRID_TIMELINE_EVAL_CREDENTIAL=str(self.credential),
                         ASTRID_TIMELINE_EVAL_REALM_ID=c["realm_id"],
-                        ASTRID_TIMELINE_EVAL_ACTOR_ID=credential["actor_id"],
-                        CUDA_VISIBLE_DEVICES="", HIP_VISIBLE_DEVICES="",
-                        PYTHONDONTWRITEBYTECODE="1")
-        module = checked([self.python, "-I", "-c",
-                          "import astrid; print(astrid.__file__)"], env=self.env)
-        require(Path(module).resolve().is_relative_to(self.roots["agent"]),
-                "installed Agent interpreter is not importing reserved checkout")
-        # Bind the actual listening daemon, not a second test Runtime.
+                        ASTRID_TIMELINE_EVAL_ACTOR_ID=credential["actor_id"])
+        # Bind the actual daemon process to selected venv and owner receipts.
         pid = int(c["runtime_pid"])
         proc = Path("/proc") / str(pid)
         listener = checked(["ss", "-ltnp", "sport", "=", ":" + str(urlsplit(self.endpoint).port)])
         require(re.search(r"\bpid=" + str(pid) + r"[,)]", listener),
                 "Runtime PID does not own the configured listener")
         argv = proc.joinpath("cmdline").read_bytes().split(b"\0")
-        runtime_python = Path(c["runtime_python"])
-        require(runtime_python.is_absolute() and Path(os.fsdecode(argv[0])).resolve() == runtime_python.resolve(),
-                "Runtime daemon interpreter differs")
+        require(Path(os.fsdecode(argv[0])).parent == self.python.parent
+                and Path(os.fsdecode(argv[0])).resolve() == self.python.resolve(),
+                "Runtime daemon is not executing selected venv")
         runtime_env = dict(item.split(b"=", 1) for item in proc.joinpath("environ").read_bytes().split(b"\0") if b"=" in item)
-        require(not runtime_env.get(b"PYTHONPATH") and not runtime_env.get(b"PYTHONHOME"),
-                "Runtime source override prevents installed identity verification")
-        runtime_module = checked([runtime_python, "-I", "-c",
-                                  "import runtime_protocol; print(runtime_protocol.__file__)"], env=self.env)
-        require(Path(runtime_module).resolve().is_relative_to(self.roots["runtime"]),
-                "installed Runtime interpreter is not importing reserved checkout")
-        require(proc.joinpath("cwd").resolve().is_relative_to(self.roots["runtime"])
-                or any(str(self.roots["runtime"]) in os.fsdecode(arg) for arg in argv)
-                or b"runtime_protocol" in argv, "Runtime daemon source binding is not established")
+        require(not runtime_env.get(b"PYTHONPATH") and not runtime_env.get(b"PYTHONHOME")
+                and runtime_env.get(b"ASTRID_INSTALL_RELEASE") == b"16",
+                "Runtime live environment does not identify installed release")
+        discovery, discovery_hash = self.trusted_json(self.data / "runtime/discovery.json")
+        lock, lock_hash = self.trusted_json(self.data / "runtime/instance.lock")
+        instance = discovery["runtime_instance_id"]
+        require(discovery["pid"] == pid and discovery["endpoint"] == self.endpoint
+                and discovery["realm_id"] == c["realm_id"]
+                and lock["pid"] == pid and lock["runtime_instance_id"] == instance
+                and lock["realm_id"] == c["realm_id"] and lock["process_birth_id"],
+                "installed owner discovery and lock differ")
+        identity = json.loads(checked([self.python, "-I", "-B", "-c", """
+from pathlib import Path
+import json,sys
+from astrid_runtime.runtime_boundary import LocalRuntimeBoundary
+from astrid_runtime.identity import validate_live_owner_identity
+b=LocalRuntimeBoundary()
+endpoint,pid,instance,lock,birth,realm,root=sys.argv[1:]
+if not b.validate_owner(endpoint=endpoint,pid=int(pid),instance_id=instance,
+    owner_lock=Path(lock),process_birth_id=birth,expected_realm_id=realm,expected_realm_root=Path(root)):
+    raise RuntimeError("installed Runtime owner mismatch")
+print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=endpoint,instance_id=instance),
+    instance_id=instance)))
+""", self.endpoint, pid, instance, self.data / "runtime/instance.lock",
+             lock["process_birth_id"], c["realm_id"], self.realm_root], env=self.env))
+        require(identity == self.install_identity, "live canonical owner is not selected managed release")
+        self.record("live-owner", {"pid": pid, "instance": instance, "identity": identity,
+                    "process_birth_id": lock["process_birth_id"], "discovery_sha256": discovery_hash,
+                    "owner_lock_sha256": lock_hash})
         self.limit = int(runtime_env.get(b"RUNTIME_MAX_OBJECT_BYTES", b"5368709120"))
         require(GIB < self.limit <= 5 * GIB, "actual Runtime limit cannot admit required witness")
         health = self.get("/v1/health")
@@ -224,11 +489,9 @@ class Proof:
                 and health.get("runtime_instance_id"), "Runtime health/identity missing")
         require(realm.get("id", realm.get("realm_id")) == c["realm_id"], "wrong Runtime realm")
         self.health_identity = health["runtime_instance_id"]
+        require(self.health_identity == instance, "ordinary health differs from validated owner")
         require(not self.rows(self.prefix + "/timelines") and not self.catalog(),
                 "project is not an empty disposable proof project")
-        self.scratch = real_path(c["scratch"])
-        self.work = self.scratch / self.id
-        self.work.mkdir(mode=0o700)
         self.clips = [real_path(p) for p in c["clips"]]
         self.oversize, self.handle = real_path(c["oversize"]), real_path(c["handle"])
         require(len(self.clips) == 3 and len(set(self.clips + [self.oversize, self.handle])) == 5,
@@ -255,9 +518,9 @@ class Proof:
                 "witness sizes do not exercise both sides of actual Runtime limit")
         needed = sum(self.sources[str(p)]["size"] for p in self.clips) + 2 * self.sources[str(self.oversize)]["size"]
         require(shutil.disk_usage(self.scratch).free > needed, "insufficient scratch space for live proof")
-        self.record("installed", {"agent_module": module, "cli": str(self.cli),
+        self.record("installed", {"agent_module": self.module, "cli": str(self.cli),
                                   "cli_sha256": snapshot(self.cli.resolve())["digest"],
-                                  "runtime_module": runtime_module, "runtime_pid": pid,
+                                  "runtime_module": self.runtime_module, "runtime_pid": pid,
                                   "runtime_instance_id": self.health_identity, "realm": c["realm_id"],
                                   "runtime_limit_bytes": self.limit, "runtime_health": health,
                                   "project_id": self.project, "disk_free": shutil.disk_usage(self.scratch).free})
@@ -411,7 +674,11 @@ class Proof:
                                            "cli_output": self.redact(error)})
         self.unchanged("limit")
         require(after == before and after_catalog == catalog, "limit refusal changed durable state")
-        require(phrase in error and "runtime" in error, "CLI refusal does not name Runtime and actual byte limit")
+        if phrase not in error or "runtime" not in error:
+            self.record("limit-attribution-product-failure", {"classification": "product_failure",
+                        "expected_runtime_limit": self.limit, "cli_output": self.redact(error),
+                        "wire_response": value})
+            raise ProductFailure("installed CLI refusal does not name Runtime and actual byte limit")
 
     def fd_position(self, pid, path):
         proc = Path("/proc") / str(pid)
@@ -460,7 +727,10 @@ class Proof:
                             else:
                                 raise RuntimeError("CLI did not stop for controlled mutation")
                             current = self.fd_position(process.pid, path)
-                            require(current is not None and current < offset, "missed second hash window")
+                            if current is None or current >= offset:
+                                self.record("mutation-overlap", {"classification": "inconclusive",
+                                            "first_pass_high_water": high, "second_pass_position": current})
+                                raise Inconclusive("missed second hash window")
                             with path.open("r+b", buffering=0) as stream:
                                 stream.seek(offset)
                                 old = stream.read(1)
@@ -478,7 +748,10 @@ class Proof:
                             break
                         high = max(high, pos)
                     time.sleep(0.0005)
-                require(observed, "could not observe real first/second CLI hashing passes")
+                if not observed:
+                    self.record("mutation-overlap", {"classification": "inconclusive",
+                                "first_pass_high_water": high, "process_exit": process.poll()})
+                    raise Inconclusive("could not observe real first/second CLI hashing passes")
                 code = process.wait(timeout=TIMEOUT)
             finally:
                 if stopped:
@@ -544,9 +817,23 @@ class Proof:
             page = pages[0]
             page.set_default_timeout(120_000)
             build = page.evaluate("async () => (await fetch('/build.json', {cache:'no-store'})).json()")
-            require(build.get("app") == EXPECTED["app"] and build.get("release") == 16,
+            require(build.get("app") == self.expected["app"] and build.get("release") == 16,
                     "served App build is not the reserved R16 Git identity")
-            self.record("browser-build", {"build": build, "browser_version": browser.version, "origin": self.app})
+            served = page.evaluate("""async () => {
+                const r=await fetch('/install-manifest.json',{cache:'no-store'});
+                if(!r.ok) throw Error('served manifest unavailable');
+                return Array.from(new Uint8Array(await r.arrayBuffer()));
+            }""")
+            raw = bytes(served)
+            served_hash = hashlib.sha256(raw).hexdigest()
+            require(served_hash == self.selected["manifest_sha256"], "served manifest differs from selected shipping bytes")
+            require(json.loads(raw) == self.installed_manifest, "installed manifest differs from served selected manifest")
+            # Git show is text; compare semantic JSON with the selected App
+            # commit as well as the independently pinned served bytes.
+            committed = json.loads(self.git("app", "show", self.expected["app"] + ":public/install-manifest.json"))
+            require(committed == self.installed_manifest, "selected App commit manifest differs from installed pins")
+            self.record("browser-build", {"build": build, "browser_version": browser.version,
+                        "origin": self.app, "served_manifest_sha256": served_hash})
             input(f"Select the disposable project {self.c['project_name']} and timeline {self.id} in the real editor, "
                   "zoom out to leave an empty V1 lane after the CLI clip, then press Enter here: ")
             page.get_by_role("combobox", name="Select project").wait_for(state="visible")
@@ -736,12 +1023,17 @@ class Proof:
             page.remove_listener("response", on_response)
 
     def lm2(self):
-        root = self.roots["agent"]
+        root = self.references["agent"]
         test = LM2.split("::")[0]
-        blob = checked(["git", "-C", root, "rev-parse", "HEAD:" + test])
-        require(not checked(["git", "-C", root, "status", "--porcelain", "--", test]),
-                "unchanged LM-2 absolute RSS test required")
-        result = command(["bash", "scripts/worker-env/agent-pytest.sh", "-s", LM2], cwd=root, env=self.env)
+        blob = self.git("agent", "rev-parse", self.expected["agent"] + ":" + test)
+        require(self.git("agent", "rev-parse", "HEAD") in (self.expected["agent"], self.selected["agent_landed_sha"])
+                and not self.git("agent", "status", "--porcelain", "--untracked-files=no")
+                and self.git("agent", "hash-object", test) == blob,
+                "unchanged LM-2 test on a separate clean tree-equal reference checkout required")
+        # The regression must not touch the live installed owner.
+        test_env = {k:v for k,v in os.environ.items() if not k.startswith(("ASTRID_", "BANODOCO_", "RUNTIME_", "PYTHON"))}
+        test_env.update(CUDA_VISIBLE_DEVICES="", HIP_VISIBLE_DEVICES="", PYTHONDONTWRITEBYTECODE="1")
+        result = command(["bash", "scripts/worker-env/agent-pytest.sh", "-s", LM2], cwd=root, env=test_env)
         output = result.stdout + "\n" + result.stderr
         self.log("lm2-unchanged", output)
         peaks = re.findall(r"LM2_PEAK_RSS_KIB=(\d+)", output)
@@ -781,7 +1073,9 @@ def main():
         # a success marker on exceptions, skipped checks or a missing browser.
         message = proof.redact(str(exc)) if proof else str(exc)
         if proof:
-            proof.evidence.update(status="BLOCKED", failure=message)
+            classification = ("product_failure" if isinstance(exc, ProductFailure)
+                              else "inconclusive" if isinstance(exc, Inconclusive) else "blocked")
+            proof.evidence.update(status="BLOCKED", failure=message, classification=classification)
             proof.write()
         else:
             (out / "receipt.json").write_text(json.dumps({"status": "BLOCKED", "failure": message}) + "\n")
