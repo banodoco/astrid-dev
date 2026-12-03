@@ -72,7 +72,7 @@ Plan 122 follows the [sweep workstream](../../../agent/roles/manager/sweep.md): 
 | Manager STATUS | every 30 min, at its minutes below | Release 16 capacity and machine bookings | lane closes |
 | Zoom-out | off | none | — |
 
-The Lead checks in every 3 hours. Defaults: [check-in](../../../agent/shared/workstreams/check-in.md).
+The orchestrator posts its hourly STATUS on the lane board (#2686) and puts anything for the Lead on the Lead board (#2696), addressed to `release-17-lead`. The Lead checks in hourly (owner, 3 Dec 2026), reads both boards and answers there. Defaults: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 **Manager schedule** (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)): managers are staggered so they never dispatch at the same time. Each sets its 30-minute automation at its two minutes past the hour and, once the orchestrator has posted GO on its board, dispatches its first task only at its automation's next tick, so no two managers dispatch at once. High-judgment plans run their Codex-app manager thread on Terra; the others on Luna.
 
