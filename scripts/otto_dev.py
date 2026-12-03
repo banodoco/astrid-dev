@@ -1621,10 +1621,17 @@ def _dev_proof_tokens(proof):
 def _dev_passing_receipt(body, sha, proof):
     if not re.search(rf"(?<![0-9a-f]){sha}(?![0-9a-f])", body):
         return False
+    # A receipt quotes the card's proof cell verbatim; words inside that quoted
+    # cell (for example "failure linked to Plan 124") describe the proof, not
+    # its result, so only the rest of the receipt is scanned for failures.
+    result = body
+    quoted = {proof.strip(), *re.findall(r"\x60([^\x60]+)\x60", proof)}
+    for text in sorted((q for q in quoted if q.strip()), key=len, reverse=True):
+        result = result.replace(text, " ")
     if re.search(r"\bnot run\b|\bexit(?: code)?[: ]+[1-9]\d*\b|"
-                 r"\b[1-9]\d* (?:failed|failures|errors)\b|\bFAIL(?:ED|URE)?\b", body, re.I):
+                 r"\b[1-9]\d* (?:failed|failures|errors)\b|\bFAIL(?:ED|URE)?\b", result, re.I):
         return False
-    if not re.search(r"\b(?:[1-9]\d* passed|exit(?: code)?[: ]+0|success|OK)\b", body, re.I):
+    if not re.search(r"\b(?:[1-9]\d* passed|exit(?: code)?[: ]+0|success|OK)\b", result, re.I):
         return False
     return all(re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(token)
                          + r"(?![A-Za-z0-9_./-]|::)", body)
