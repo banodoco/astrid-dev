@@ -24,6 +24,7 @@ Set LM6_CONFIG to an absolute, private JSON file outside the repository. Require
   runtime_endpoint: loopback HTTP origin; credential: existing credential JSON
   realm_id: expected realm; project_id: dedicated, empty, disposable project
   project_name: exact editor project label; app_origin: local installed App origin
+  bridge_origin: loopback origin of actual App ACP transport (/api/astrid)
   cdp_endpoint: local Chromium CDP origin, with the real connected App open
   scratch: private existing writable directory with enough disk for staging
   clips: three distinct, nonsparse, valid >1 GiB video files (first also CLI/drop)
@@ -56,7 +57,7 @@ import tarfile
 import subprocess
 import sys
 import time
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 import uuid
 
 FIXED_PINS = {
@@ -423,12 +424,15 @@ print(json.dumps({"prefix":sys.prefix,"distributions":result,
         require(c["chat_cpu_approved"] is True, "owner-approved no-cost local CPU chat required")
         self.selection()
         self.scratch = real_path(c["scratch"])
+        require(self.scratch.is_dir() and self.scratch.stat().st_uid == os.getuid()
+                and not (self.scratch.stat().st_mode & 0o077), "private owner-only scratch directory required")
         self.work = self.scratch / self.id
         self.work.mkdir(mode=0o700)
         self.authenticate_install()
         self.endpoint = local_origin(c["runtime_endpoint"])
         self.app = local_origin(c["app_origin"])
         self.cdp = local_origin(c["cdp_endpoint"])
+        self.bridge = local_origin(c["bridge_origin"])
         require(len({self.endpoint, self.app, self.cdp}) == 3, "distinct local endpoints required")
         self.credential = real_path(c["credential"])
         credential = json.loads(self.credential.read_text())
@@ -490,6 +494,9 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
         require(realm.get("id", realm.get("realm_id")) == c["realm_id"], "wrong Runtime realm")
         self.health_identity = health["runtime_instance_id"]
         require(self.health_identity == instance, "ordinary health differs from validated owner")
+        project = self.get(self.prefix)
+        require(project.get("id", project.get("project_id")) == self.project and project["name"] == c["project_name"],
+                "configured scratch project does not match installed Runtime")
         require(not self.rows(self.prefix + "/timelines") and not self.catalog(),
                 "project is not an empty disposable proof project")
         self.clips = [real_path(p) for p in c["clips"]]
@@ -668,15 +675,25 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
         require(status in (400, 413) and phrase in error_text(value) and "protocol_error" in error_text(value),
                 "actual Runtime did not return its configured limit before body")
         error = self.run_cli("limit-cli", *self.edit_args(self.oversize, "lm6-limit", self.next_at()), good=False)
+        # Examine the actual CLI error envelope, not incidental "runtime" text
+        # in a path, stack trace, or command details.
+        try:
+            error_envelope = json.JSONDecoder().raw_decode(error.lstrip())[0]
+            error_message = error_envelope["error"]["message"]
+            require(error_envelope["ok"] is False and isinstance(error_message, str),
+                    "CLI did not return structured refusal")
+        except (ValueError, KeyError, TypeError):
+            error_message = ""
         after, after_catalog = self.head(), self.catalog()
         self.record("limit-no-placement", {"head_before": before, "head_after": after,
                                            "catalog_before": catalog, "catalog_after": after_catalog,
                                            "cli_output": self.redact(error)})
         self.unchanged("limit")
         require(after == before and after_catalog == catalog, "limit refusal changed durable state")
-        if phrase not in error or "runtime" not in error:
+        if phrase not in error_message or "runtime" not in error_message:
             self.record("limit-attribution-product-failure", {"classification": "product_failure",
-                        "expected_runtime_limit": self.limit, "cli_output": self.redact(error),
+                        "expected_runtime_limit": self.limit, "cli_error_message": self.redact(error_message),
+                        "cli_output": self.redact(error),
                         "wire_response": value})
             raise ProductFailure("installed CLI refusal does not name Runtime and actual byte limit")
 
@@ -807,6 +824,35 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
                                           "head_before": before, "head_after": self.head()})
         self.unchanged("ambiguous")
 
+    def check_browser_identity(self, page, browser):
+        build = page.evaluate("async () => (await fetch('/build.json', {cache:'no-store'})).json()")
+        require(build.get("app") == self.expected["app"] and build.get("release") == 16,
+                "served App build is not the reserved R16 Git identity")
+        served = page.evaluate("""async () => {
+            const r=await fetch('/install-manifest.json',{cache:'no-store'});
+            if(!r.ok) throw Error('served manifest unavailable');
+            return Array.from(new Uint8Array(await r.arrayBuffer()));
+        }""")
+        raw = bytes(served)
+        served_hash = hashlib.sha256(raw).hexdigest()
+        require(served_hash == self.selected["manifest_sha256"], "served manifest differs from selected shipping bytes")
+        require(json.loads(raw) == self.installed_manifest, "installed manifest differs from served selected manifest")
+        # Git show is text; compare semantic JSON with the selected App
+        # commit as well as the independently pinned served bytes.
+        committed = json.loads(self.git("app", "show", self.expected["app"] + ":public/install-manifest.json"))
+        require(committed == self.installed_manifest, "selected App commit manifest differs from installed pins")
+        self.record("browser-build", {"build": build, "browser_version": browser.version,
+                    "origin": self.app, "served_manifest_sha256": served_hash})
+
+    def browser_preflight(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.connect_over_cdp(self.cdp)
+            pages = [p for ctx in browser.contexts for p in ctx.pages
+                     if p.url.startswith(self.app + "/") and "/tools/video-editor" in p.url]
+            require(len(pages) == 1, "open exactly one installed real editor in approved Chromium")
+            self.check_browser_identity(pages[0], browser)
+
     def browser_cases(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
@@ -816,24 +862,7 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
             require(len(pages) == 1, "open exactly one installed real editor in the approved Chromium")
             page = pages[0]
             page.set_default_timeout(120_000)
-            build = page.evaluate("async () => (await fetch('/build.json', {cache:'no-store'})).json()")
-            require(build.get("app") == self.expected["app"] and build.get("release") == 16,
-                    "served App build is not the reserved R16 Git identity")
-            served = page.evaluate("""async () => {
-                const r=await fetch('/install-manifest.json',{cache:'no-store'});
-                if(!r.ok) throw Error('served manifest unavailable');
-                return Array.from(new Uint8Array(await r.arrayBuffer()));
-            }""")
-            raw = bytes(served)
-            served_hash = hashlib.sha256(raw).hexdigest()
-            require(served_hash == self.selected["manifest_sha256"], "served manifest differs from selected shipping bytes")
-            require(json.loads(raw) == self.installed_manifest, "installed manifest differs from served selected manifest")
-            # Git show is text; compare semantic JSON with the selected App
-            # commit as well as the independently pinned served bytes.
-            committed = json.loads(self.git("app", "show", self.expected["app"] + ":public/install-manifest.json"))
-            require(committed == self.installed_manifest, "selected App commit manifest differs from installed pins")
-            self.record("browser-build", {"build": build, "browser_version": browser.version,
-                        "origin": self.app, "served_manifest_sha256": served_hash})
+            self.check_browser_identity(page, browser)
             input(f"Select the disposable project {self.c['project_name']} and timeline {self.id} in the real editor, "
                   "zoom out to leave an empty V1 lane after the CLI clip, then press Enter here: ")
             page.get_by_role("combobox", name="Select project").wait_for(state="visible")
@@ -942,6 +971,49 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
                                  and urlsplit(r.url).path.endswith(self.prefix + "/media-imports"))
             self.chat(page, imports)
 
+    def local_chat_backend(self, *, require_loaded):
+        # The approved local backend has a concrete observable protocol. No
+        # model pull, generation, paid API, provider fallback or GPU is issued.
+        chat = self.selected["chat"]
+        require(chat["agent"] == "astrid" and chat["no_cost_local_cpu"] is True
+                and chat["model_id"] == "ollama/" + chat["backend_model"]
+                and "cloud" not in chat["backend_model"].lower(),
+                "only approved explicit local Ollama CPU model is admitted")
+        origin = local_origin(chat["backend_origin"])
+        parsed = urlsplit(origin)
+        pid = chat["backend_pid"]
+        require(type(pid) is int and pid > 0, "missing local backend PID")
+        listener = checked(["ss", "-ltnp", "sport", "=", ":" + str(parsed.port)])
+        require(re.search(r"\bpid=" + str(pid) + r"[,)]", listener),
+                "approved local backend does not own its listener")
+        exe = Path("/proc") / str(pid) / "exe"
+        require(exe.resolve().name == "ollama", "local backend is not Ollama")
+        def read(route):
+            conn = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=15)
+            try:
+                conn.request("GET", route)
+                res = conn.getresponse()
+                raw = res.read(2 * 1024 ** 2 + 1)
+                require(res.status == 200 and len(raw) <= 2 * 1024 ** 2, "local backend observation failed")
+                return json.loads(raw)
+            finally:
+                conn.close()
+        tags = [m for m in read("/api/tags")["models"] if m["name"] == chat["backend_model"]]
+        require(len(tags) == 1 and tags[0]["size"] > 0 and tags[0]["digest"],
+                "selected local model not present; never pull or substitute")
+        running = read("/api/ps")["models"]
+        require(all(m.get("size_vram") == 0 for m in running),
+                "GPU-backed model observed on the approved backend")
+        active = [m for m in running if m["name"] == chat["backend_model"]
+                  and m["digest"] == tags[0]["digest"]]
+        if require_loaded:
+            require(len(active) == 1 and active[0]["size"] > 0 and active[0]["size_vram"] == 0,
+                    "accepted prompt did not leave the selected local model observably loaded on CPU")
+        return {"agent": chat["agent"], "model_id": chat["model_id"], "backend_pid": pid,
+                "backend_origin": origin, "model_digest": tags[0]["digest"],
+                "loaded_cpu": bool(active), "loaded_model_size": active[0]["size"] if active else None,
+                "size_vram": active[0]["size_vram"] if active else None}
+
     def chat(self, page, imports):
         input("Open the real editor asset panel in the disposable project, then press Enter: ")
         checkbox = page.get_by_role("checkbox", name="Show all", exact=True)
@@ -954,78 +1026,283 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
                 "unexpected asset picker in mounted asset panel")
         page.screenshot(path=str(self.out / "asset-panel.png"))
         self.record("asset-panel", {"mounted": True, "file_inputs": 0, "upload_assets_buttons": 0})
-        input("Open a fresh real chat in this project with the approved no-cost local CPU agent, "
-              "clear existing attachments, then press Enter: ")
-        file_input = page.get_by_label("Attach images or videos", exact=True)
-        require(file_input.count() == 1, "real composer file input missing")
-        catalog_before = self.catalog()
-        responses = []
-        turn_rows = []
-        nonce = self.id + " attachment witness"
-        def walk(value):
-            if isinstance(value, dict):
-                if isinstance(value.get("attachments"), list) and (
-                        value.get("message") == nonce or value.get("text") == nonce or value.get("content") == nonce):
-                    ids = sorted(str(a.get("generationId", a.get("generation_id", "")))
-                                 for a in value["attachments"] if isinstance(a, dict))
-                    turn_rows.append({"generation_ids": ids, "role": value.get("role"),
-                                      "request_id": value.get("requestId", value.get("request_id"))})
-                for child in value.values():
-                    walk(child)
-            elif isinstance(value, list):
-                for child in value:
-                    walk(child)
+        approved_backend = self.local_chat_backend(require_loaded=False)
+        self.record("chat-local-backend-before", approved_backend)
+        prompt_route = "/api/astrid/acp/projects/" + quote(self.project, safe="") + "/chat/prompt"
+        project_route = prompt_route.removesuffix("/prompt")
+        prefix = "/api/astrid/acp/"
+        nonce = self.id + " attachment witness. Reply only OK; do not use tools, generate media or modify anything."
+        epoch = 0
+        requests, responses, imports_seen = [], [], []
+        callback_errors = []
+
+        def route_of(url):
+            value = urlsplit(url)
+            if value.scheme + "://" + value.netloc != self.bridge:
+                return None
+            return value.path
+
+        def on_request(request):
+            route = route_of(request.url)
+            if not route or not route.startswith(prefix):
+                return
+            if request.method == "POST" and (route == prompt_route or
+                    re.fullmatch(re.escape(prefix) + r"[^/]+/rpc", route)):
+                try:
+                    body = request.post_data_json
+                    if route == prompt_route or body.get("method") == "session/load":
+                        requests.append({"epoch": epoch, "route": route, "request": request, "body": body})
+                except Exception as exc:
+                    callback_errors.append("request parse: " + type(exc).__name__)
+
         def on_response(response):
             if imports(response):
-                responses.append(response)
+                imports_seen.append(response)
                 return
-            # Only inspect bounded JSON session/turn responses, never media,
-            # browser credentials, or unrelated provider messages.
-            path = urlsplit(response.url).path
-            if (response.status == 200 and re.search(r"/(?:agent|sessions|agent-sessions|turns)(?:/|$)", path)
-                    and "application/json" in response.headers.get("content-type", "")):
-                length = response.headers.get("content-length")
-                if length and length.isdecimal() and int(length) <= 2 * 1024 ** 2:
-                    walk(response.json())
+            route = route_of(response.url)
+            if not route or not (route == project_route or route == prompt_route or
+                    re.fullmatch(re.escape(prefix) + r"[^/]+/(rpc|events|models)", route)):
+                return
+            method = response.request.method
+            if not (route == prompt_route and method == "POST" or route == project_route and method == "GET"
+                    or route.endswith("/rpc") and method == "POST"
+                    or route.endswith(("/events", "/models")) and method == "GET"):
+                return
+            try:
+                # The exact ACP endpoints return JSON, never file bodies.
+                raw = response.body()
+                require(len(raw) <= 8 * 1024 ** 2, "oversized ACP evidence response")
+                body = json.loads(raw)
+                responses.append({"epoch": epoch, "route": route, "request": response.request,
+                                  "status": response.status, "body": body,
+                                  "query": parse_qs(urlsplit(response.url).query)})
+            except Exception as exc:
+                callback_errors.append("response parse: " + type(exc).__name__)
+
+        def wait_until(predicate, message, seconds=120):
+            deadline = time.monotonic() + seconds
+            while time.monotonic() < deadline:
+                if callback_errors:
+                    raise Inconclusive("could not observe ACP wire: " + ", ".join(callback_errors))
+                value = predicate()
+                if value:
+                    return value
+                page.wait_for_timeout(250)
+            raise Inconclusive(message)
+
+        def chat_state(e):
+            states = [r["body"] for r in responses if r["epoch"] == e
+                      and r["route"] == project_route and r["status"] == 200]
+            if states:
+                state = states[-1]
+                require(state["project_id"] == self.project, "ACP chat project differs")
+                if state["selected_session_id"]:
+                    return state
+            return None
+
+        def model_binding(session, e):
+            for response in reversed(responses):
+                if response["epoch"] != e or response["status"] != 200 or not response["route"].endswith("/models"):
+                    continue
+                if response["query"].get("sessionId") != [session]:
+                    continue
+                model = (response["body"].get("models") or {}).get("currentModelId")
+                if model:
+                    require(model == approved_backend["model_id"], "live chat model is not approved local CPU backend")
+                    return {"model_id": model, "connection_id": unquote(response["route"][len(prefix):].split("/")[0])}
+            return None
+
+        def context_in(text):
+            if text.count("<astrid_editor_context>") != 1 or text.count("</astrid_editor_context>") != 1:
+                return None
+            match = re.search(r"<astrid_editor_context>\s*([\s\S]*?)\s*</astrid_editor_context>", text)
+            if not match:
+                return None
+            try:
+                return json.loads(match[1])
+            except (TypeError, ValueError):
+                return None
+
+        def context_projection(ctx, request_id, expected_pairs):
+            require(ctx and ctx.get("schema") == "astrid.editor-context/v1"
+                    and ctx.get("request_id") == request_id and ctx["project"]["id"] == self.project
+                    and ctx["editor"]["tool"] == "video-editor" and ctx["timeline"]["id"] == self.timeline
+                    and isinstance(ctx.get("context_revision"), str) and isinstance(ctx.get("captured_at"), str),
+                    "ACP prompt editor context is not the selected project/timeline/request")
+            assets = ctx["selection"]["assets"]
+            pairs = [(a.get("generation_id"), a.get("variant_id")) for a in assets]
+            require(len(pairs) == 3 and len(set(pairs)) == 3 and set(pairs) == expected_pairs
+                    and all(a.get("media_type") == "video" for a in assets),
+                    "ACP prompt did not carry exactly the three imported generation/variant IDs")
+            return {"schema": ctx["schema"], "request_id": request_id, "project_id": self.project,
+                    "timeline_id": self.timeline, "context_revision": ctx["context_revision"],
+                    "captured_at": ctx["captured_at"], "assets": sorted(pairs)}
+
+        page.on("request", on_request)
         page.on("response", on_response)
         try:
+            input("Open a fresh real Astrid chat in this project with the approved local model. "
+                  "Clear attachments; do not send anything. Press Enter here: ")
+            page.reload(wait_until="domcontentloaded")
+            file_input = page.get_by_label("Attach images or videos", exact=True)
+            file_input.wait_for(state="attached")
+            require(file_input.count() == 1, "real composer file input missing")
+            state = wait_until(lambda: chat_state(0), "no real project chat selection")
+            session = state["selected_session_id"]
+            require(":" not in session, "selected chat is not the local Astrid agent")
+            selected_rows = [s for s in state["sessions"] if s["id"] == session]
+            require(len(selected_rows) == 1 and selected_rows[0].get("model_id") == approved_backend["model_id"]
+                    and not selected_rows[0].get("missing"),
+                    "durable selected session does not identify approved local model")
+            input("Open the selected chat's model details (read-only), then press Enter; do not send: ")
+            model = wait_until(lambda: model_binding(session, 0), "could not observe current model on the exact session")
+            require(not requests or not any(r["route"] == prompt_route for r in requests),
+                    "unexpected prompt before model/attachment verification")
+            self.record("chat-model-binding", {"session_id": session, "selected": selected_rows[0], "live": model})
+            catalog_before = self.catalog()
             file_input.set_input_files([str(p) for p in self.clips])
             for path in self.clips:
                 page.get_by_role("list", name="File attachments").get_by_text(path.name + " — Done", exact=True).wait_for(
                     state="visible", timeout=TIMEOUT * 1000)
-            require(len(responses) == 3 and all(r.status == 201 for r in responses),
+            require(len(imports_seen) == 3 and all(r.status == 201 for r in imports_seen),
                     "three real composer imports did not succeed")
-            data = [r.json()["data"] for r in responses]
+            data = [r.json()["data"] for r in imports_seen]
             expected = {self.sources[str(p)]["digest"]: self.sources[str(p)]["size"] for p in self.clips}
             require({d["entry"]["object_id"]: d["entry"]["size"] for d in data} == expected,
                     "chat uploads do not match all three actual large clips")
             generation_ids = sorted(d["generation_id"] for d in data)
-            require(len(set(generation_ids)) == 3 and not set(generation_ids).intersection(
-                r["generation_id"] for r in catalog_before), "chat did not create three fresh generations")
-            require(set(generation_ids).issubset(r["generation_id"] for r in self.catalog()),
-                    "chat generations missing from durable Runtime catalog")
+            expected_pairs = {(d["generation_id"], d["variant_id"]) for d in data}
+            require(len(expected_pairs) == 3 and len(set(generation_ids)) == 3
+                    and not set(generation_ids).intersection(r["generation_id"] for r in catalog_before),
+                    "chat did not create three fresh distinct generations")
+            after = self.catalog()
+            require(all(sum(row["generation_id"] == g and row["variant_id"] == v for row in after) == 1
+                        for g, v in expected_pairs), "chat generations missing or duplicate in durable Runtime catalog")
             page.screenshot(path=str(self.out / "chat-three-attachments.png"))
-            self.record("chat-imports", {"imports": data, "generation_ids": generation_ids})
-            input("In the approved local chat, send exactly this text: " + nonce +
-                  "\nAfter sending press Enter here; the driver will require an actual persisted user turn: ")
-            deadline = time.monotonic() + 120
-            while time.monotonic() < deadline:
-                if any(r["role"] == "user" and r["generation_ids"] == generation_ids for r in turn_rows):
-                    break
-                page.wait_for_timeout(500)
-            else:
-                raise RuntimeError("no real session response carried the user turn's three generation IDs")
-            self.record("chat-turn", {"generation_ids": generation_ids,
-                                      "observed_turns": [r for r in turn_rows if r["generation_ids"] == generation_ids]})
+            self.record("chat-imports", {"imports": data, "generation_ids": generation_ids,
+                                         "generation_variant_pairs": sorted(expected_pairs)})
+            composer = file_input.locator("xpath=..").locator("textarea")
+            require(composer.count() == 1 and composer.is_enabled(), "actual chat composer not ready")
+            composer.fill(nonce)
+            send = file_input.locator("xpath=..").get_by_role("button", name="Send", exact=True)
+            require(send.count() == 1 and send.is_enabled(), "actual chat send button not ready")
+            send.click()
+
+            def submitted():
+                rows = [r for r in requests if r["route"] == prompt_route]
+                require(len(rows) <= 1, "duplicate ACP prompt submission")
+                return rows[0] if rows else None
+
+            submission = wait_until(submitted, "no exact project ACP prompt request")
+            body = submission["body"]
+            request_id = body["request_id"]
+            require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}", request_id)
+                    and body["session_id"] == session and body["connection_id"] == model["connection_id"],
+                    "prompt request does not bind selected session/model connection")
+            blocks = body["prompt"]
+            require(len(blocks) >= 2 and blocks[0] == {"type": "text", "text": nonce}
+                    and blocks[1]["type"] == "text", "unexpected ACP prompt content")
+            projection = context_projection(context_in(blocks[1]["text"]), request_id, expected_pairs)
+            self.record("chat-prompt-request", {"route": prompt_route, "method": "POST",
+                        "connection_id": body["connection_id"], "session_id": session,
+                        "request_id": request_id, "message": nonce, "context": projection,
+                        "prompt_sha256": hashlib.sha256(json.dumps(blocks, sort_keys=True).encode()).hexdigest()})
+
+            def accepted():
+                matches = [r for r in responses if r["route"] == prompt_route
+                           and r["request"] == submission["request"]]
+                require(len(matches) <= 1, "duplicate response for exact prompt request")
+                return matches[0] if matches else None
+
+            reply = wait_until(accepted, "exact ACP prompt did not return", seconds=TIMEOUT)
+            require(reply["status"] == 200 and isinstance(reply["body"].get("result"), dict)
+                    and reply["body"]["result"].get("stopReason") == "end_turn",
+                    "local ACP prompt did not complete successfully")
+            self.record("chat-prompt-response", {"request_id": request_id, "session_id": session,
+                        "status": reply["status"], "result": reply["body"]["result"]})
+            cpu_after = self.local_chat_backend(require_loaded=True)
+            require(cpu_after["model_digest"] == approved_backend["model_digest"],
+                    "local backend model identity changed during turn")
+            self.record("chat-local-backend-after", cpu_after)
+            page.get_by_text(nonce, exact=True).wait_for(state="visible")
             page.screenshot(path=str(self.out / "chat-sent.png"))
+
+            # Reload the real App, then observe the new session/load RPC and
+            # its non-live user_message_chunk replay from the same connection.
+            # The App's durableAcceptedRequestIds uses this exact replay
+            # contract, not optimistic UI, generic JSON, or live echo.
+            epoch = 1
+            page.reload(wait_until="domcontentloaded")
+            def loaded_session():
+                for request in requests:
+                    if request["epoch"] != 1 or request["body"].get("method") != "session/load":
+                        continue
+                    if request["body"].get("params", {}).get("sessionId") != session:
+                        continue
+                    for response in responses:
+                        if response["epoch"] == 1 and response["request"] == request["request"]:
+                            control = response["body"].get("result", {}).get("_astridSession")
+                            if control is None:
+                                control = response["body"].get("result", {}).get("_meta", {}).get("_astridSession")
+                            if response["status"] == 200 and isinstance(control, dict) and control.get("active") is False:
+                                return {"connection_id": unquote(request["route"][len(prefix):].split("/")[0]),
+                                        "route": request["route"], "control": control}
+                return None
+            loaded = wait_until(loaded_session, "no completed post-reload session/load for exact accepted session")
+            state_after = wait_until(lambda: chat_state(1), "no real project chat selection after reload")
+            require(state_after["selected_session_id"] == session and any(
+                row["id"] == session and row.get("model_id") == approved_backend["model_id"]
+                for row in state_after["sessions"]), "reload selected another project chat or model")
+
+            def replay():
+                messages = {}
+                event_route = prefix + quote(loaded["connection_id"], safe="") + "/events"
+                for response in responses:
+                    if response["epoch"] != 1 or response["route"] != event_route or response["status"] != 200:
+                        continue
+                    for notification in response["body"]["notifications"]:
+                        params = notification.get("params", notification)
+                        update = params.get("update") or {}
+                        if (params.get("sessionId", params.get("session_id")) != session
+                                or update.get("sessionUpdate") != "user_message_chunk"
+                                or update.get("live") is True):
+                            continue
+                        message_id = update.get("messageId", update.get("message_id"))
+                        content = update.get("content") or {}
+                        if isinstance(message_id, str) and content.get("type") == "text":
+                            messages[message_id] = messages.get(message_id, "") + content["text"]
+                rows = []
+                for message_id, text in messages.items():
+                    ctx = context_in(text)
+                    if ctx and ctx.get("request_id") == request_id:
+                        require(text.split("<astrid_editor_context>", 1)[0].strip() == nonce,
+                                "replayed context is not the actual submitted user message")
+                        rows.append({"message_id": message_id, "context": context_projection(ctx, request_id, expected_pairs),
+                                     "raw_message_sha256": hashlib.sha256(text.encode()).hexdigest()})
+                require(len(rows) <= 1, "duplicate durable user turn for request ID")
+                return rows[0] if rows else None
+
+            durable = wait_until(replay, "no non-live durable replay of exact request and attachment IDs")
+            page.get_by_text(nonce, exact=True).wait_for(state="visible")
+            require(page.get_by_text(nonce, exact=True).count() == 1, "reopened chat duplicated user message")
+            page.wait_for_timeout(500)
+            require(replay() == durable and len([r for r in requests if r["route"] == prompt_route]) == 1,
+                    "reload duplicated prompt or durable turn")
+            self.record("chat-durable-turn-after-reload", {"request_id": request_id, "session_id": session,
+                        "load": loaded, "replay": durable, "selected_session": state_after["selected_session_id"],
+                        "prompt_request_count": 1})
+            page.screenshot(path=str(self.out / "chat-reopened.png"))
             self.unchanged("chat")
         finally:
+            page.remove_listener("request", on_request)
             page.remove_listener("response", on_response)
 
     def lm2(self):
         root = self.references["agent"]
         test = LM2.split("::")[0]
         blob = self.git("agent", "rev-parse", self.expected["agent"] + ":" + test)
+        require(blob == self.git("agent", "rev-parse", "cf0708b1:" + test),
+                "selected LM-2 test differs from the accepted landed LM-2 witness")
         require(self.git("agent", "rev-parse", "HEAD") in (self.expected["agent"], self.selected["agent_landed_sha"])
                 and not self.git("agent", "status", "--porcelain", "--untracked-files=no")
                 and self.git("agent", "hash-object", test) == blob,
@@ -1057,6 +1334,8 @@ def main():
         require(not config_path.is_relative_to(directory.parents[2]), "keep private config outside repository")
         proof = Proof(json.loads(config_path.read_text()), out)
         proof.preflight()
+        proof.browser_preflight()
+        proof.local_chat_backend(require_loaded=False)
         proof.cli_placement()
         proof.browser_cases()
         proof.limit_refusal()
