@@ -8,9 +8,9 @@
 
 **Goal:** Edit a long timeline without edits being refused or undone on screen; every save attempt has a truthful outcome and work survives reloads, restarts and expired sessions.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** core-orchestrator
 
 **Estimate:** About 23–29 engineering days, including undo speed, an estimate.
 
