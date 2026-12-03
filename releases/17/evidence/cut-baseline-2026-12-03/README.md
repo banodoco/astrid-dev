@@ -2,6 +2,10 @@
 
 The [cut receipt](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7382356234) identifies Agent `6d621e407b2753069035ccb264871198fa24d32d`, Runtime `d4274c6be12eda6662d64c164490edc742fdda34`, App `3d3fbe07163083e1b5237842da9e3e387bc8cfe2`. These are cut push runs, not an observed served Release 16 reference. Publication is held ([publisher review](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7383547653)); fixes may change the tuple. Nothing here is an installed product pass, a waiver, or the release verdict.
 
+## Lead confirmation rule
+
+The comparator's `regression` bucket denotes a failing test that passed the selected baseline; it does not by itself establish a code regression. The Lead directs [failed-job-only confirmation](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7385611553): up to two cut reruns; classify an ID as new only at 2/3 cut failures against 0/3 on the same-head base. The exact-head R16 base currently provides only one passing observation per selector; two base observations are missing and [clarification is requested](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7385917895). Redo cut [attempt 2](https://github.com/banodoco/astrid-agent/actions/runs/47132605010/attempts/2) is in progress; the two CI shard confirmations follow one at a time. No product repair or waiver is inferred.
+
 ## Runtime
 
 Cut [47132440520](https://github.com/banodoco/astrid-runtime/actions/runs/47132440520) and R16 qualification [47052197643](https://github.com/banodoco/astrid-runtime/actions/runs/47052197643) use the same Runtime `d4274c6b`. Full available job logs were retrieved, GitHub prefixes stripped, and `env/baseline-diff.py --baseline r16=<reference-log> --candidate <cut-log> --strict --out <directory>` used per job. Counts below describe the comparator's parsed IDs, not every execution; skipped tests and passing subtests are excluded.
