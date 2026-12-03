@@ -1,0 +1,212 @@
+diff --git a/astrid/sdk/timeline/sync.py b/astrid/sdk/timeline/sync.py
+index d2dd8f6..96b56b3 100644
+--- a/astrid/sdk/timeline/sync.py
++++ b/astrid/sdk/timeline/sync.py
+@@ -185,8 +185,8 @@ class PreviewUnanswered(CommitOutcomeUnknown):
+ def _release_preview(state, flight, *, refused=False):
+     """Drop every trace of a dry run from the outbox, as an answered preview does.
+
+-    The Runtime keeps nothing for a preview, so a dry-run request never needs
+-    an exact retry: no in-flight record, conflict or pending record survives it.
++    For a definitive reply, the preview request itself needs no exact retry.
++    A caller may first save refused edit intent in a separate pending record.
+     A refused preview also drops its queued commands, which cannot commit.
+     """
+     if refused or "commit_options" in state:
+@@ -1258,9 +1258,49 @@ class TimelineSession:
+                                                or details.get("outcome") == "refused")):
+                 failure = {"code": getattr(exc, "code", "conflict"), "message": str(getattr(exc, "message", exc)), "details": details}
+                 save_pending = _save_pending_or_refuse(self, failure, body, flight, dry_run, idempotency_key, release_conflict)
++                if (dry_run and save_pending and not flight.get("pending_id")
++                        and (details.get("status") in {"refused", "invalid"}
++                             or details.get("outcome") == "refused")):
++                    # Preserve the edit, not the answered preview request or
++                    # its key. A later real commit may reuse that key.
++                    from ._pending import snapshot
++                    saved_flight = copy.deepcopy(flight)
++                    saved_flight.pop("logical_key", None)
++                    saved_flight["explicit_key"] = False
++                    with self.outbox.locked():
++                        state = self._state()
++                        if state["flight"] == flight:
++                            self._flight_body(state, flight, idempotency_key, dry_run)
++                            record = snapshot(state, saved_flight, failure)
++                            record["flight"] = None
++                            record["preview_fence"] = flight["fence"]
++                            state.setdefault("pending_changes", {})[record["id"]] = record
++                            _release_preview(state, flight, refused=True)
++                            # The snapshot also captured any dependent suffix.
++                            state["pending"] = []
++                            for field in ("rationale", "group_id", "media_input", "media_imports"):
++                                state.pop(field, None)
++                            self.outbox.write(state)
++                        else:
++                            # Another send settled this flight. Reuse its saved
++                            # intent, or save this captured prefix without
++                            # changing the newer queue or flight.
++                            record = next((item for item in state.get("pending_changes", {}).values()
++                                           if item.get("preview_fence") == flight["fence"]), None)
++                            if record is None:
++                                detached = {"base": {"revision_id": body["base_revision_id"],
++                                                     "publication_id": body["base_publication_id"]},
++                                            "pending": copy.deepcopy(body["commands"])}
++                                record = snapshot(detached, saved_flight, failure)
++                                record["flight"] = None
++                                record["preview_fence"] = flight["fence"]
++                                state.setdefault("pending_changes", {})[record["id"]] = record
++                                self.outbox.write(state)
++                    raise CommitRefused(failure, timeline_id=self.timeline_id, project_id=self.project_id,
++                                        label=body.get("label"),
++                                        pending_id=record["id"] if record else None) from exc
+                 if dry_run and save_pending:
+-                    # A refused preview changed nothing in the Runtime. It is
+-                    # reported, never saved as a pending record to clear later.
++                    # Preserve existing conflict and saved-retry preview behavior.
+                     with self.outbox.locked():
+                         state = self._state()
+                         if state["flight"] == flight:
+diff --git a/tests/sdk/test_timeline_open_commit_v2.py b/tests/sdk/test_timeline_open_commit_v2.py
+index 6b4cdc9..2a3ec5d 100644
+--- a/tests/sdk/test_timeline_open_commit_v2.py
++++ b/tests/sdk/test_timeline_open_commit_v2.py
+@@ -976,6 +976,100 @@ def test_preview_refusal_saves_edit_without_commit_or_key_reservation(connected)
+     assert generated.accepted == {}
+
+
++@pytest.mark.parametrize("details", [
++    {"status": "refused", "reason": "policy", "outcome": "refused"},
++    {"status": "invalid"},
++    {"outcome": "refused"},
++])
++def test_terminal_preview_refusal_keeps_intent_but_releases_request_key(connected, details):
++    tl = opened(connected)
++    _, generated, path = connected
++    evaluations = []
++
++    def edit(working):
++        evaluations.append(1)
++        working.move("parent/clip:a", 6)
++
++    generated.refusal = ApiError(400, "protocol_error", "preview refused", details=details)
++    with pytest.raises(CommitRefused) as caught:
++        tl.commit(edit, dry_run=True, idempotency_key="caller-key")
++    state = json.loads(path.read_text())
++    record = state["pending_changes"][caught.value.pending_id]
++    assert evaluations == [1] and len(generated.calls) == 1
++    assert state["flight"] is None and state["pending"] == []
++    assert record["key"] != "caller-key" and record["key_generated"]
++    assert record["flight"] is None
++    assert record["parts"][0]["commands"]
++    assert record["failure"]["details"] == details
++
++    generated.refusal = None
++    reopened = opened(connected)
++    reopened.commit(lambda working: working.move("parent/clip:b", 4), idempotency_key="caller-key")
++    assert evaluations == [1]
++    assert generated.calls[-1][1] == "caller-key"
++    assert json.loads(path.read_text())["pending_changes"][caught.value.pending_id]["state"] == "pending"
++
++
++@pytest.mark.parametrize("other_reply", ["refused", "preview_then_new_flight"])
++def test_late_preview_refusal_preserves_intent_without_touching_new_flight(connected, monkeypatch, other_reply):
++    tl = opened(connected)
++    _, generated, path = connected
++    original = generated.commit_timeline
++    entered, release = Event(), Event()
++    calls = []
++
++    def replies(*args, **kwargs):
++        calls.append((copy.deepcopy(args[2]), kwargs["idempotency_key"]))
++        if len(calls) == 1:
++            entered.set()
++            assert release.wait(10)
++            raise ApiError(409, "refused", "late refusal", details={"status": "refused"})
++        if len(calls) == 2 and other_reply == "refused":
++            raise ApiError(409, "refused", "other refusal", details={"status": "refused"})
++        if len(calls) == 3:
++            raise ConnectionError("new request outcome unknown")
++        return original(*args, **kwargs)
++
++    monkeypatch.setattr(generated, "commit_timeline", replies)
++    evaluations = []
++    def edit(working):
++        evaluations.append(1)
++        working.move("parent/clip:a", 6)
++
++    with ThreadPoolExecutor(max_workers=1) as pool:
++        first = pool.submit(tl.commit, edit, dry_run=True, idempotency_key="preview-key")
++        try:
++            assert entered.wait(10)
++            if other_reply == "refused":
++                with pytest.raises(CommitRefused) as second:
++                    tl.session.flush(dry_run=True, idempotency_key=calls[0][1])
++                prior = json.loads(path.read_bytes())
++                expected_id = second.value.pending_id
++            else:
++                tl.session.flush(dry_run=True, idempotency_key=calls[0][1])
++                other = opened(connected).session
++                other.queue_move("parent/clip:b", 4)
++                with pytest.raises(CommitOutcomeUnknown):
++                    other.flush(idempotency_key="new-key")
++                prior = json.loads(path.read_bytes())
++                expected_id = None
++        finally:
++            release.set()
++        with pytest.raises(CommitRefused) as late:
++            first.result(timeout=10)
++
++    state = json.loads(path.read_bytes())
++    assert evaluations == [1]
++    assert calls[0] == calls[1]
++    assert state["flight"] == prior["flight"] and state["pending"] == prior["pending"]
++    assert len(state["pending_changes"]) == 1
++    assert late.value.pending_id
++    if expected_id:
++        assert late.value.pending_id == expected_id
++    saved = state["pending_changes"][late.value.pending_id]
++    assert saved["parts"][0]["commands"] == calls[0][0]["commands"]
++
++
+ def test_callback_exception_and_nested_commit_publish_nothing(connected):
+     tl = opened(connected)
+     _, generated, _ = connected
+diff --git a/tests/sdk/test_timeline_sync.py b/tests/sdk/test_timeline_sync.py
+index adc99e6..186ce4c 100644
+--- a/tests/sdk/test_timeline_sync.py
++++ b/tests/sdk/test_timeline_sync.py
+@@ -1041,6 +1041,35 @@ def test_final_refusal_saves_and_releases_dependent_queued_suffix(connected, mon
+     assert path.read_bytes() == before
+
+
++def test_refused_preview_saves_dependent_suffix_once(connected, monkeypatch):
++    session = open_session(connected)
++    _, generated, path = connected
++    entered, release = Event(), Event()
++
++    def refuse_after_suffix(*args, **kwargs):
++        entered.set()
++        assert release.wait(10)
++        raise ApiError(409, "refused", "preview refused", details={"status": "refused"})
++
++    monkeypatch.setattr(generated, "commit_timeline", refuse_after_suffix)
++    original = session.queue_move("parent/clip:a", 5)
++    with ThreadPoolExecutor(max_workers=2) as pool:
++        sending = pool.submit(session.flush, idempotency_key="preview-key", dry_run=True)
++        try:
++            assert entered.wait(10)
++            suffix = open_session(connected).queue_move("parent/clip:a", 7)
++        finally:
++            release.set()
++        with pytest.raises(CommitRefused):
++            sending.result(timeout=10)
++
++    state = json.loads(path.read_bytes())
++    assert state["flight"] is None and state["pending"] == []
++    record = next(iter(state["pending_changes"].values()))
++    assert [part["commands"] for part in record["parts"]] == [[original], [suffix]]
++    assert record["flight"] is None and record["key"] != "preview-key"
++
++
+ def test_rederived_refusal_replaces_current_part_and_keeps_suffix_ordered(connected):
+     session = open_session(connected)
+     _, generated, path = connected
