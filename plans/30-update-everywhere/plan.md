@@ -12,7 +12,7 @@
 
 **Estimate:** About 8–11 engineering days of must work plus two review rounds; 13–16 days including should work.
 
-**Waiting on:** R17-0, old-systemd probe and cards B/C can start now; UR-15 code follows the probe and 38-08U settling. Hosted proof waits for the Release 16 announcement; LA-5 waits on Plan 38. Follow the [hardening lane](../../releases/17/briefs/hardening.md).
+**Waiting on:** R17-0, old-systemd probe and cards B/C can start now; UR-15 code follows the probe and 38-08U settling. Hosted proof waits for the Release 16 announcement; LA-5 waits on Plan 38. Follow the [hardening lane](../../releases/17/briefs/core.md).
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 
@@ -32,7 +32,7 @@ The scope, evidence and reviews are in [Plan 29's inputs](../29-update-and-relea
 
 ## Sequence and readiness
 
-R17-0 rewrites the cards; probe disposable systemd 249 and 252 hosts and run cards B and C in parallel. UR-15 code follows the probe and 38-08U settling. Hosted proof follows the Release 16 announcement; Plan 10's Linux witness gates UR-18a. The [lane brief](../../releases/17/briefs/hardening.md) governs execution and collisions.
+R17-0 rewrites the cards; probe disposable systemd 249 and 252 hosts and run cards B and C in parallel. UR-15 code follows the probe and 38-08U settling. Hosted proof follows the Release 16 announcement; Plan 10's Linux witness gates UR-18a. The [lane brief](../../releases/17/briefs/core.md) governs execution and collisions.
 
 ## Interfaces and handoff
 

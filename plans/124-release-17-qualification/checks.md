@@ -8,7 +8,7 @@ This board is the authoritative 0.1 shipping bar. The [release qualification wor
 
 **Tier 1 — blocks 0.1 shipping:** no new failures by ID vs the served Release 16 reference, every supported installed journey works, Agent writes reopen correctly in the editor, previous-release update/rollback restores exact versions and preserves work, no loss/corruption/wrong output/unsafe billing or custody, and the owner's separate approval names exact SHAs. A broken existing supported capability is not acceptable merely because the defect is inherited. Reproduce historical reports first; no changed assertion, safety check or missing id is hidden.
 
-The integrated acceptance journey: a person on a supported fresh install sets up Astrid and generation using the documented flow, generates and imports media, edits a substantial real project with an agent, saves and reopens after clean and interrupted runs, recovers from a refused/failed task and a retry, renders and exports the correct project, updates/rolls back/re-updates without losing data. Run all materially applicable legs across advertised OS/install/engine combinations; do not substitute a CPU fixture for native/GPU proof. OpenShell is deferred to Release 18; no new sandbox path is advertised in 17. Revalidate existing supported behavior and explicitly mark any unqualified Pinokio/fully-local or other routes; owner approves the support matrix before launch.
+The integrated acceptance journey: a person on a supported fresh install sets up Astrid and generation using the documented flow, generates and imports media, edits a substantial real project with an agent, saves and reopens after clean and interrupted runs, recovers from a refused/failed task and a retry, renders and exports the correct project, updates/rolls back/re-updates without losing data. Run all materially applicable legs across advertised OS/install/engine combinations; Use CPU, fixture, code-path and recorded evidence for GPU-dependent work; mark live-GPU qualification unqualified-live, not done in Release 17, without blocking completion. Do not claim CPU proof is native GPU proof. OpenShell is deferred to Release 18; no new sandbox path is advertised in 17. Revalidate existing supported behavior and explicitly mark any unqualified Pinokio/fully-local or other routes; owner approves the support matrix before launch.
 
 **Tier 2:** broader non-harm friction, performance measurements against prior release, non-required hardware breadth (record NOT RUN rather than claiming support). Known limits require Lead recommendation and owner agreement.
 
@@ -38,7 +38,7 @@ At Release 16 publication record its served manifest, checks and exact heads; no
 | Q6 | Actual substantial project preview, seek, render and export correct authored result; supported launch on Mac/Linux/Windows where advertised; retry after preview failure | 1 | 87 prior heavy render, 79, 122 I2–I4/I8–I11; #1469/#1500 | re-run | reverify reports against installed build; no wrong output | not run yet |
 | Q7 | Failed/cancelled/lease-lost task and unclean restart recover through supported route; next task works, scratch/custody and queued intent accounted, no unauthorized stop or replay | 1 | 38, existing Pinokio proof, 122 task recovery cause #1514/#1472/#1473/#1474/#1475/#1502 | re-run | existing proof map first; missing leg becomes bounded new row after QP-3 | not run yet |
 | Q8 | New OpenShell sandbox and extensions | 3 | 15/123 deferred to Release 18 | N/A | Not shipped or advertised by Release 17; existing security/custody gates remain in Q3/Q7/Q9 | not run yet |
-| Q9 | Paid safety even if experimental: no unconsented claim, bounded expiry/cancel/release and truthful failure, no duplicate charge or unsafe retry | 1 | 94-P, existing paid-lifecycle/38, audit paid-safety cause | re-run | no-spend negatives first; any live test requires explicit owner go | not run yet |
+| Q9 | Paid safety even if experimental: no unconsented claim, bounded expiry/cancel/release and truthful failure, no duplicate charge or unsafe retry | 1 | 94-P, existing paid-lifecycle/38, audit paid-safety cause | re-run | no-spend negatives and code-path proof only; no paid runs | not run yet |
 | Q10 | Integrated cold → create → save → reopen → render → update → reopen journey and one substantial real project, all named applicable supported matrix legs | 1 | joined applicable Tier 1 Q2–Q7 and Q9, prior Plan 115 and existing direct/Pinokio journeys | re-run | QP-3 maps any missing seam; run native repeat where timing sensitive | not run yet |
 | Q11 | Exact served version/manifest, no harm and owner go | 1 | existing R16 Plan 31 publication path, Qualifier judgement and Lead | re-run | freeze and separate owner decision pending | not run yet |
 | Q12 | Non-blocking friction, reporting and prior-release speed comparison | 2 | 122, 115 Tier 2; 85 method | re-run | note limitations, don't demand 0.2 targets | not run yet |
@@ -53,14 +53,14 @@ At Release 16 publication record its served manifest, checks and exact heads; no
 
 | Claim or matrix row family | Owner and proof join |
 | --- | --- |
-| Linux standard install and local supported GPU route | hardening 09/94 and R16 Plan 90 producer; Q2/Q3/Q4/Q6/Q7/Q10 |
+| Linux standard install and local supported GPU route (proof-only; unqualified-live) | hardening 09/94 and R16 Plan 90 producer; Q2/Q3/Q4/Q6/Q7/Q10 |
 | Windows 11 direct and portable where advertised; macOS Apple Silicon direct | hardening 09/38/94; native real-machine cells Q2/Q3/Q6/Q10, explicit no-local-GPU route if applicable |
 | Pinokio hosted and fully local by OS | Existing support/no-regression verification by 09/38/122 and Qualifier; full 10/30 programme deferred; owner must explicitly approve any unqualified-route limit |
 | Existing ComfyUI Desktop, Portable, Git and Pinokio | 93/94; Q2/Q4, each named supported route separately |
 | NVIDIA RTX 20/30/40/50 cells on Windows/Linux | 94-I records eight cells PASS/FAIL/NOT RUN and exact compute configuration; only agreed and proved supported cells advertised |
 | Saving, concurrent writers, existing media and Undo/Redo | 63/121 (04 verdict), 122; Q5/Q10, actual installed project; new Plan 80 work deferred |
 | OpenShell Linux x86_64 KVM preview and extensions | 15/123 deferred to 18, Q8 Tier 3; no Release 17 sandbox claim |
-| RunPod experimental and any available paid route | 94-P/38; Q9, no-spend negatives and separately authorized live evidence if required |
+| RunPod experimental and any available paid route | 94-P/38; Q9, no-spend negatives and code-path proof only |
 | Every plan's remaining claims | Qualifier records each at plan PR landing, maps to row or asks for named support decision |
 
 ## Verdict

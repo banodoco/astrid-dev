@@ -8,15 +8,15 @@
 
 **Prior art:** [Plan 112](../112-release-16-friction-sweep/plan.md) uses the [sweep template](../../templates/project/sweep/template.toml), [manager sweep procedure](../../agent/roles/manager/sweep.md) and [triage procedure](../../agent/shared/workstreams/triage.md).  [Triage evidence](../../releases/17/evidence/scoping/2026-12-02-issue-triage.md) records the inventory and prior partial fixes; reuse those paths and existing test fixtures.
 
-**Approach:** One Codex-app manager, r17-p122-manager, under hardening-orchestrator, dispatches fresh ChatGPT task attempts using the lane's ChatGPT-chats workstream for the host, the sweep workstream for board/slots/escalation, and Iterate for each fix. At most four rolling slots, not a new batch or another product lane, subject to the lane/repository and shared CI caps. Manager keeps the canonical items.md board, proof kind and Kept choices, records each attempt and escalates N → X → S → high judgment as the run contract binds it, stops non-converging repairs and routes causes. Do not assign new repair ownership merely because a candidate is on the audit. Plan 124 remains independent and routes actual failures through triage.
+**Approach:** One Codex-app manager, r17-p122-manager, under core-orchestrator, dispatches fresh ChatGPT task attempts using the lane's ChatGPT-chats workstream for the host, the sweep workstream for board/slots/escalation, and Iterate for each fix. At most four rolling slots, not a new batch or another product lane, subject to the lane/repository and shared CI caps. Manager keeps the canonical items.md board, proof kind and Kept choices, records each attempt and escalates N → X → S → high judgment as the run contract binds it, stops non-converging repairs and routes causes. Do not assign new repair ownership merely because a candidate is on the audit. Plan 124 remains independent and routes actual failures through triage.
 
 **Challenge:** Reviewed — the Lead's issue-by-issue triage and owner-accepted routing distinguish existing plan ownership, causes and bounded fixes; see [triage evidence](../../releases/17/evidence/scoping/2026-12-02-issue-triage.md). Reproduction and exact source identity remain to be checked at launch.
 
-**Proof and limits:** Each eligible board row names a rebuildable behavior check and manager-set Kept decision before dispatch, run red on the current plan base before fixing; use the existing sweep-check runner and focused proof, review exact SHA/diff, then wider regression comparison after about four merges and before plan PR. Tests needing owner projects, native hardware, real GPU or paid services wait for separately authorized venue, and go to Plan 124's live rows. Unreproduced reports are not fixed or closed without proof. Existing branch/proof identities stay intact.
+**Proof and limits:** Each eligible board row names a rebuildable behavior check and manager-set Kept decision before dispatch, run red on the current plan base before fixing; use the existing sweep-check runner and focused proof, review exact SHA/diff, then wider regression comparison after about four merges and before plan PR. Tests needing owner projects or native hardware require their applicable venue authority. GPU and paid work uses no-spend proof and records live-only evidence as unqualified-live in Plan 124. Unreproduced reports are not fixed or closed without proof. Existing branch/proof identities stay intact.
 
-**Review rounds:** R at most 1 round on the integrated result; total review budget 1 round, Lead recommendation pending owner confirmation. No intermediate review stop: the items are independent and reclassify if they require a contract change.
+**Review rounds:** R at most 1 round on the integrated result; total review budget 1 round,  No intermediate review stop: the items are independent and reclassify if they require a contract change. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until freeze and routing of remaining work.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min, at the core brief's staggered minutes; additions: none; until freeze and routing of remaining work.
 
 ## Owner decisions
 
@@ -30,4 +30,4 @@ At launch record each affected repository, release base SHA, retained changes an
 
 ## References
 
-[Issue triage](../../releases/17/evidence/scoping/2026-12-02-issue-triage.md) and [hardening lane brief](../../releases/17/briefs/hardening.md).
+[Issue triage](../../releases/17/evidence/scoping/2026-12-02-issue-triage.md) and [core lane brief](../../releases/17/briefs/core.md).

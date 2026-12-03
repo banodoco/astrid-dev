@@ -4,7 +4,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
 
 ## Release 17 scope decisions
 
@@ -81,4 +81,4 @@ Carry P52/P53's recorded R16 move explicitly. Recommendation: complete bounded e
 
 The proposed transition depends on D-SYN-1/4, an actual origin inventory, per-volume peak-space accounting and operation/lifetime-lock handoff. Quarantine optional packs and refuse missing required packs; preserve defaults, tombstones and credentials. Rollback after new work requires explicit preservation. The required floor is the actual published floor, not an assumed historical 14. Bootstrap refusal may leave bounded owned tool/cache/log preparation unless moved earlier: source currently writes before validating pins; it cannot be described as literally zero filesystem writes.
 
-**Review rounds:** R at most 1 round; total review budget 1 round. Lead default pending the owner.
+**Review rounds:** R at most 1 round; total review budget 1 round.  Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).

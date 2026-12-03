@@ -50,9 +50,9 @@ Alternatives rejected: **the first draft's wider form** (an independent check cu
 
 **Proof and limits:** Completion is the list in [plan.md](plan.md#completion), each item guarded by a named test. Limits: nothing here was built or run; the stuck states were read from code, the pack and the map. The 30-day estimate is the independent checks' judgment on the plan's own figures (the cost work, 8.5 days, moved to Plan 75; the batch added 3), no more bottom-up than the first draft's 37. Whether `discardScope` can delete a row another tab holds under its Web Lock is unproven (the claim's generation check should fence the stale tab, reported at `commitOutbox.ts:272-273`; the model test's two-tab case must show it).
 
-**Review rounds:** R0 at most 1 round; total review budget 1 round. The Lead adopts the recorded recommendation pending the owner: one final review, with no review stop. DS-R is the narrowed R0, sharing that single budget; it is not an extra round; retain R0’s broader scope unless the owner accepts a cut.
+**Review rounds:** R0 at most 1 round; total review budget 1 round. The owner confirms: one final review, with no review stop. DS-R is the narrowed R0, sharing that single budget; it is not an extra round; retain R0’s broader scope unless the owner accepts a cut. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Run start:** Lane [saving](../../releases/17/briefs/saving.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
 
 ### What Release 14 already ships
 

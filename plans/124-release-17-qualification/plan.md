@@ -30,7 +30,7 @@ Agree support matrix and reference first; map existing checks, dry-run stable ro
 
 ## Interfaces and handoff
 
-Consume the exact served Release 16 tuple and published baseline, installed candidate SHAs and manifest, every plan's claims left and accepted proof, real machine receipts and issue dispositions. Produce the support matrix, logs and verdict under [Release 17 evidence](../../releases/17/evidence/). Qualification does not authorize publication, hardware use or spending.
+Consume the exact served Release 16 tuple and published baseline, installed candidate SHAs and manifest, every plan's claims left and accepted proof, applicable machine receipts, recorded evidence and issue dispositions; live GPU proof is unqualified-live in Release 17. Produce the support matrix, logs and verdict under [Release 17 evidence](../../releases/17/evidence/). Qualification does not authorize publication, hardware use or spending.
 
 ## Completion
 

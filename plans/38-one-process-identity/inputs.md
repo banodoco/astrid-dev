@@ -60,7 +60,7 @@ The estimate grows from 4–6 days to 10–13 because of those additions. An adv
 - Journals written by release 12 in the old Agent birth format fail closed after the update (D3).
 - Run and branch ids from the Runtime worker are as reported.
 
-**Review stops and rounds:** recommended; the owner confirms.
+**Review stops and rounds:** confirmed by the owner. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan including R2; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 - **RS1 after the provider (P1, P2r), at most 2 rounds.** A1, A2, A3, L1, F1, C1 and C2 all build on that API and its closure file. A late finding would redo both brokers' imports and the vendored lock.
 - **The final review (R), at most 3 rounds.** It is security, custody and cross-repository work.
 - **The phase 2 review (R2), at most 2 rounds.**
