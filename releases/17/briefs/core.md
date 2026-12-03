@@ -24,11 +24,11 @@ Launch managers one at a time in the order below, using the [manager launch mess
 | [122](../../../plans/122-release-17-friction-sweep/plan.md) `r17-p122-manager` | 17 | SW-0a/b/c intake, causes and rebuildable checks | then SW-1 formal sweep, SW-2 routing and R; `release/17/plan-122` |
 | [121](../../../plans/121-timeline-commit-contract/plan.md) `r17-p121-manager` | 17 | R17-0 pins R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 in parallel | RS1 before CC-3 and CC-13/14, then parity corpus; `release/17/plan-121` |
 | [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `release/17/plan-63` |
+| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) `r17-p94-manager` | 17 | Handed over 3 Dec 2026; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | `release/17/plan-94` |
 
-**Joins at Release 16 handoff.** Plans 38 and 94 stay in Release 16's [dependable lane](../../16/briefs/dependable.md) until the Lead records the handoff of their carried rows; then the Lead adds them to the table above and moves each **Run start:** pointer here.
+**Joins at Release 16 handoff.** Plan 38 stays in Release 16's [dependable lane](../../16/briefs/dependable.md) until the Lead records the handoff of its carried rows; then the Lead adds it to the table above and moves its **Run start:** pointer here.
 
 - Plan 38, `r17-p38-manager`: carried rows 38-02/03/08U/10/10W/12/13/14, each on its own gates; after handoff prioritize 38-02/03 native and 38-08U if applicable; `release/17/plan-38`.
-- Plan 94, `r17-p94-manager`: carried rows 94-C/D/I/J/P; after handoff, independent venue and compute preparation; 94-J needs the actual 90 producer and setup inputs; `release/17/plan-94`.
 
 Each early `release/17/plan-<PP>` branch is cut in the affected product repositories (banodoco/astrid-agent, astrid-runtime, astrid-app) from the current `release/16/main` head when its manager first needs it; record the base SHA on its board. Managers merge `release/16/main` forward when it moves. At Release 16 Final the Lead cuts `release/17/main` from the released head; rebase or merge plan branches onto it and rerun focused proof.
 
@@ -47,7 +47,7 @@ Review budgets, as recorded in each plan’s inputs:
 | [121](../../../plans/121-timeline-commit-contract/plan.md) `r17-p121-manager` | RS1 ≤1 after DS-4 and CC-4; R ≤1; + 1 spare total |
 | [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | R0 ≤1 + 1 spare; DS-R shares it; retain R0's broader scope unless owner cuts it |
 | 38 `r17-p38-manager` | RS1 ≤2, R ≤3, R2 ≤2; + 1 spare total, including R2 |
-| 94 `r17-p94-manager` | RS1 and R are one review, 94-K ≤1 + 1 spare |
+| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) `r17-p94-manager` | RS1 and R are one review, 94-K ≤1 + 1 spare |
 
 ## How it runs
 
