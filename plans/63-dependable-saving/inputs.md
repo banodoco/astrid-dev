@@ -50,7 +50,7 @@ Alternatives rejected: **the first draft's wider form** (an independent check cu
 
 **Proof and limits:** Completion is the list in [plan.md](plan.md#completion), each item guarded by a named test. Limits: nothing here was built or run; the stuck states were read from code, the pack and the map. The 30-day estimate is the independent checks' judgment on the plan's own figures (the cost work, 8.5 days, moved to Plan 75; the batch added 3), no more bottom-up than the first draft's 37. Whether `discardScope` can delete a row another tab holds under its Web Lock is unproven (the claim's generation check should fence the stale tab, reported at `commitOutbox.ts:272-273`; the model test's two-tab case must show it).
 
-**Review rounds:** R0 at most 1 round; total review budget 1 round. The owner confirms: one final review, with no review stop. DS-R is the narrowed R0, sharing that single budget; it is not an extra round; retain R0’s broader scope unless the owner accepts a cut. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+**Review rounds:** R (R0, including DS-R) at most 1 round; total review budget 1 round. The owner confirms: one final review, with no review stop. DS-R is the narrowed R0, sharing that single budget; it is not an extra round; retain R0’s broader scope unless the owner accepts a cut. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
 
@@ -134,6 +134,7 @@ States were read from the GitHub API on 18 November 2026. "Closes" means the pla
 | No guidance on what to do when the Runtime is unavailable, or on which timeline a test may write to (the owner's rule that test agents never write to the timeline the owner views lives only in a session memory; astrid-dev's `skills/` has no editing or testing guidance) | astrid-dev `skills/`, the Agent's skills | CC-12 |
 | No test puts the editor and an agent on one head | model test, Runtime test | CC-5a's two co-editing cases and CC-4's two-writer test |
 
+**Readiness:** 2026-12-03 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:b123bdf291b8d9ff65710440d6674d9b6064a962cedc751a5c05f6514839e506
 ## Owner decisions
 
 - **Undo speed:** Include Undo/Redo speed in Release 17, with the 100 ms p95 target and proof in [US-P](tasks.md) (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
