@@ -1,0 +1,6 @@
+reference: 21629 assertion records; 21612 unique file/name identities; 17 duplicate occurrences
+cut: 21629 assertion records; 21612 unique file/name identities; 17 duplicate occurrences
+reference-only: 1
+1	src/tools/video-editor/commands/trackLabelCapture.test.ts	portable parent track label capture refuses non-JSON authored input Thu Dec 03 2026 13:10:04 GMT+0000 (Coordinated Universal Time)	passed
+cut-only: 1
+1	src/tools/video-editor/commands/trackLabelCapture.test.ts	portable parent track label capture refuses non-JSON authored input Thu Dec 03 2026 15:06:06 GMT+0000 (Coordinated Universal Time)	passed
