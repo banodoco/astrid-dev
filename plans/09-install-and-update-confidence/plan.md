@@ -8,9 +8,9 @@
 
 **Goal:** With the normal install on Linux, Windows 11 or an Apple Silicon Mac, install and update safely, roll back automatically on update failure, and uninstall without losing work.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** core-orchestrator
 
 **Estimate:** About 12–16 engineering days of must work, plus about 10 days of should work.
 
