@@ -455,6 +455,13 @@ print(json.dumps({"prefix":sys.prefix,"distributions":result,
         require(Path(os.fsdecode(argv[0])).parent == self.python.parent
                 and Path(os.fsdecode(argv[0])).resolve() == self.python.resolve(),
                 "Runtime daemon is not executing selected venv")
+        arguments = [os.fsdecode(arg) for arg in argv]
+        def argument(flag):
+            return arguments[arguments.index(flag) + 1] if flag in arguments else None
+        child = (argument("--runtime-checkout") == str(self.roots["runtime"])
+                 and argument("--agent-checkout") == str(self.product_root))
+        foreground = (argument("--source-manifest") == str(self.version_root / "profile.json"))
+        require(child or foreground, "live Runtime arguments do not bind selected archive/profile")
         runtime_env = dict(item.split(b"=", 1) for item in proc.joinpath("environ").read_bytes().split(b"\0") if b"=" in item)
         require(not runtime_env.get(b"PYTHONPATH") and not runtime_env.get(b"PYTHONHOME")
                 and runtime_env.get(b"ASTRID_INSTALL_RELEASE") == b"16",
@@ -463,9 +470,12 @@ print(json.dumps({"prefix":sys.prefix,"distributions":result,
         lock, lock_hash = self.trusted_json(self.data / "runtime/instance.lock")
         instance = discovery["runtime_instance_id"]
         require(discovery["pid"] == pid and discovery["endpoint"] == self.endpoint
-                and discovery["realm_id"] == c["realm_id"]
+                and discovery["active_realm"] == c["realm_id"]
+                and discovery["realm_root"] == str(self.realm_root)
+                and discovery["identity"] == self.install_identity
                 and lock["pid"] == pid and lock["runtime_instance_id"] == instance
-                and lock["realm_id"] == c["realm_id"] and lock["process_birth_id"],
+                and lock["realm_id"] == c["realm_id"] and lock["realm_root"] == str(self.realm_root)
+                and lock["process_birth_id"] and discovery["process_birth_id"] == lock["process_birth_id"],
                 "installed owner discovery and lock differ")
         identity = json.loads(checked([self.python, "-I", "-B", "-c", """
 from pathlib import Path
@@ -482,6 +492,8 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
 """, self.endpoint, pid, instance, self.data / "runtime/instance.lock",
              lock["process_birth_id"], c["realm_id"], self.realm_root], env=self.env))
         require(identity == self.install_identity, "live canonical owner is not selected managed release")
+        require(self.bridge == self.app or discovery.get("door_endpoint", "").rstrip("/") == self.bridge,
+                "browser bridge is neither selected App proxy nor this owner's published door")
         self.record("live-owner", {"pid": pid, "instance": instance, "identity": identity,
                     "process_birth_id": lock["process_birth_id"], "discovery_sha256": discovery_hash,
                     "owner_lock_sha256": lock_hash})
@@ -680,26 +692,33 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
         try:
             error_envelope = json.JSONDecoder().raw_decode(error.lstrip())[0]
             error_message = error_envelope["error"]["message"]
+            error_code = error_envelope["error"]["code"]
             require(error_envelope["ok"] is False and isinstance(error_message, str),
                     "CLI did not return structured refusal")
         except (ValueError, KeyError, TypeError):
-            error_message = ""
+            error_message, error_code = "", None
         after, after_catalog = self.head(), self.catalog()
         self.record("limit-no-placement", {"head_before": before, "head_after": after,
                                            "catalog_before": catalog, "catalog_after": after_catalog,
                                            "cli_output": self.redact(error)})
         self.unchanged("limit")
         require(after == before and after_catalog == catalog, "limit refusal changed durable state")
-        if phrase not in error_message or "runtime" not in error_message:
+        if phrase not in error_message or error_code != "protocol_error":
+            raise Inconclusive("installed CLI did not expose the matching structured Runtime limit refusal")
+        if "runtime" not in error_message:
             self.record("limit-attribution-product-failure", {"classification": "product_failure",
                         "expected_runtime_limit": self.limit, "cli_error_message": self.redact(error_message),
-                        "cli_output": self.redact(error),
+                        "cli_error_code": error_code, "cli_output": self.redact(error),
                         "wire_response": value})
-            raise ProductFailure("installed CLI refusal does not name Runtime and actual byte limit")
+            raise ProductFailure("installed CLI limit refusal omits Runtime attribution")
 
     def fd_position(self, pid, path):
         proc = Path("/proc") / str(pid)
-        for fd in proc.joinpath("fd").iterdir():
+        try:
+            descriptors = list(proc.joinpath("fd").iterdir())
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            return None
+        for fd in descriptors:
             try:
                 if fd.resolve(strict=True) == path:
                     line = proc.joinpath("fdinfo", fd.name).read_text().splitlines()[0]
@@ -734,15 +753,23 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
                     pos = self.fd_position(process.pid, path)
                     if pos is not None:
                         if high > initial["size"] // 2 and pos < high // 4:
-                            os.kill(process.pid, signal.SIGSTOP)
+                            try:
+                                os.kill(process.pid, signal.SIGSTOP)
+                            except ProcessLookupError:
+                                self.record("mutation-overlap", {"classification": "inconclusive",
+                                            "first_pass_high_water": high, "process_exit": process.poll()})
+                                raise Inconclusive("CLI exited before controlled overlap")
                             stopped = True
                             for _ in range(1000):
-                                state = Path(f"/proc/{process.pid}/status").read_text()
+                                try:
+                                    state = Path(f"/proc/{process.pid}/status").read_text()
+                                except FileNotFoundError:
+                                    break
                                 if re.search(r"^State:\s+T", state, re.M):
                                     break
                                 time.sleep(0.001)
                             else:
-                                raise RuntimeError("CLI did not stop for controlled mutation")
+                                raise Inconclusive("CLI did not stop for controlled mutation")
                             current = self.fd_position(process.pid, path)
                             if current is None or current >= offset:
                                 self.record("mutation-overlap", {"classification": "inconclusive",
@@ -771,8 +798,11 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
                     raise Inconclusive("could not observe real first/second CLI hashing passes")
                 code = process.wait(timeout=TIMEOUT)
             finally:
-                if stopped:
-                    os.kill(process.pid, signal.SIGCONT)
+                if stopped and process.poll() is None:
+                    try:
+                        os.kill(process.pid, signal.SIGCONT)
+                    except ProcessLookupError:
+                        pass
                 if process.poll() is None:
                     os.killpg(process.pid, signal.SIGKILL)
                     process.wait()
@@ -783,7 +813,8 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
         final = snapshot(path)
         self.record("changed-file", {"initial": initial, "mutation": mutation, "final": final,
                                      "head_before": before, "head_after": self.head(), "exit_code": code})
-        require(code != 0 and "changed during import" in output.lower(), "changed-file refusal missing")
+        if code == 0 or "changed during import" not in output.lower():
+            raise ProductFailure("observed controlled mutation did not produce expected changed-file refusal")
         require(final == mutation["after_controlled_write"] and final["digest"] != initial["digest"]
                 and final["mtime_ns"] != initial["mtime_ns"] and final["size"] == initial["size"],
                 "source changed beyond controlled byte write or mutation not observed")
@@ -841,8 +872,16 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
         # commit as well as the independently pinned served bytes.
         committed = json.loads(self.git("app", "show", self.expected["app"] + ":public/install-manifest.json"))
         require(committed == self.installed_manifest, "selected App commit manifest differs from installed pins")
+        bridge_health = page.evaluate("""async url => {
+            const r=await fetch(url,{cache:'no-store',credentials:'include'});
+            if(!r.ok) throw Error('App-selected Runtime bridge health unavailable');
+            return await r.json();
+        }""", self.bridge + "/api/runtime/v1/health")
+        require(bridge_health.get("runtime_instance_id") == self.health_identity
+                and bridge_health.get("status") == "ok", "browser bridge is not the selected installed owner")
         self.record("browser-build", {"build": build, "browser_version": browser.version,
-                    "origin": self.app, "served_manifest_sha256": served_hash})
+                    "origin": self.app, "served_manifest_sha256": served_hash,
+                    "bridge_origin": self.bridge, "bridge_runtime_instance": self.health_identity})
 
     def browser_preflight(self):
         from playwright.sync_api import sync_playwright
@@ -884,9 +923,8 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
                     "drop point is not free timeline")
             before = self.head()
             digest = self.sources[str(self.clips[0])]["digest"]
-            imports = lambda r: r.request.method == "POST" and urlsplit(r.url).path.endswith(self.prefix + "/media-imports")
-            commits = lambda r: r.request.method == "POST" and urlsplit(r.url).path.endswith(
-                self.prefix + "/timelines/" + self.timeline + "/commit")
+            imports = lambda r: self.browser_runtime_post(r, self.prefix + "/media-imports")
+            commits = lambda r: self.browser_runtime_post(r, self.prefix + "/timelines/" + self.timeline + "/commit")
             session = page.context.new_cdp_session(page)
             # Chromium receives actual filesystem paths through its native drag
             # protocol, not a constructed File, byte array or forged size.
@@ -959,6 +997,11 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
             finally:
                 session.detach()
 
+    def browser_runtime_post(self, response, route):
+        url = urlsplit(response.url)
+        return (response.request.method == "POST" and url.scheme + "://" + url.netloc == self.bridge
+                and url.path in ("/api/runtime" + route, "/api/astrid" + route))
+
     def browser_chat(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
@@ -967,8 +1010,8 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
                      if p.url.startswith(self.app + "/")]
             require(len(pages) == 1, "exactly one real installed App tab required for chat")
             page = pages[0]
-            imports = lambda r: (r.request.method == "POST"
-                                 and urlsplit(r.url).path.endswith(self.prefix + "/media-imports"))
+            self.check_browser_identity(page, browser)
+            imports = lambda r: self.browser_runtime_post(r, self.prefix + "/media-imports")
             self.chat(page, imports)
 
     def local_chat_backend(self, *, require_loaded):
@@ -1033,7 +1076,7 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
         prefix = "/api/astrid/acp/"
         nonce = self.id + " attachment witness. Reply only OK; do not use tools, generate media or modify anything."
         epoch = 0
-        requests, responses, imports_seen = [], [], []
+        requests, responses, imports_seen, wire_requests = [], [], [], []
         callback_errors = []
 
         def route_of(url):
@@ -1046,34 +1089,37 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
             route = route_of(request.url)
             if not route or not route.startswith(prefix):
                 return
-            if request.method == "POST" and (route == prompt_route or
-                    re.fullmatch(re.escape(prefix) + r"[^/]+/rpc", route)):
-                try:
+            try:
+                if request.method == "POST" and (route == prompt_route or
+                        re.fullmatch(re.escape(prefix) + r"[^/]+/rpc", route)):
                     body = request.post_data_json
                     if route == prompt_route or body.get("method") == "session/load":
-                        requests.append({"epoch": epoch, "route": route, "request": request, "body": body})
-                except Exception as exc:
-                    callback_errors.append("request parse: " + type(exc).__name__)
+                        entry = {"epoch": epoch, "route": route, "request": request, "body": body}
+                        requests.append(entry)
+                        wire_requests.append(entry)
+                elif request.method == "GET" and (route == project_route or
+                        re.fullmatch(re.escape(prefix) + r"[^/]+/(events|models)", route)):
+                    wire_requests.append({"epoch": epoch, "route": route, "request": request})
+            except Exception as exc:
+                callback_errors.append("request parse: " + type(exc).__name__)
 
         def on_response(response):
             if imports(response):
                 imports_seen.append(response)
                 return
-            route = route_of(response.url)
-            if not route or not (route == project_route or route == prompt_route or
-                    re.fullmatch(re.escape(prefix) + r"[^/]+/(rpc|events|models)", route)):
+            matches = [r for r in wire_requests if r["request"] == response.request]
+            if not matches:
                 return
-            method = response.request.method
-            if not (route == prompt_route and method == "POST" or route == project_route and method == "GET"
-                    or route.endswith("/rpc") and method == "POST"
-                    or route.endswith(("/events", "/models")) and method == "GET"):
-                return
+            route = matches[0]["route"]
+            request_epoch = matches[0]["epoch"]
+            if request_epoch != epoch:
+                return  # never relabel an in-flight pre-reload response as replay
             try:
                 # The exact ACP endpoints return JSON, never file bodies.
                 raw = response.body()
                 require(len(raw) <= 8 * 1024 ** 2, "oversized ACP evidence response")
                 body = json.loads(raw)
-                responses.append({"epoch": epoch, "route": route, "request": response.request,
+                responses.append({"epoch": request_epoch, "route": route, "request": response.request,
                                   "status": response.status, "body": body,
                                   "query": parse_qs(urlsplit(response.url).query)})
             except Exception as exc:
@@ -1274,6 +1320,8 @@ print(json.dumps(validate_live_owner_identity(b.owner_startup_identity(endpoint=
                 rows = []
                 for message_id, text in messages.items():
                     ctx = context_in(text)
+                    if text.split("<astrid_editor_context>", 1)[0].strip() == nonce and ctx:
+                        require(ctx.get("request_id") == request_id, "duplicate/rebound request in durable replay")
                     if ctx and ctx.get("request_id") == request_id:
                         require(text.split("<astrid_editor_context>", 1)[0].strip() == nonce,
                                 "replayed context is not the actual submitted user message")
@@ -1332,17 +1380,27 @@ def main():
         require("LM6_CONFIG" in os.environ, "LM6_CONFIG must name the orchestrator's private installed-stack descriptor")
         config_path = real_path(os.environ["LM6_CONFIG"])
         require(not config_path.is_relative_to(directory.parents[2]), "keep private config outside repository")
+        require(config_path.stat().st_uid == os.getuid() and not config_path.stat().st_mode & 0o077,
+                "LM6_CONFIG must be owner-only")
         proof = Proof(json.loads(config_path.read_text()), out)
         proof.preflight()
         proof.browser_preflight()
         proof.local_chat_backend(require_loaded=False)
         proof.cli_placement()
         proof.browser_cases()
-        proof.limit_refusal()
+        limit_failure = None
+        try:
+            proof.limit_refusal()
+        except ProductFailure as exc:
+            # The refusal case already verified the head, catalog and original
+            # stayed unchanged. Retain the finding and collect independent cases.
+            limit_failure = exc
         proof.changed_file()
         proof.handle_cases()
         proof.lm2()
         proof.browser_chat()
+        if limit_failure:
+            raise limit_failure
         proof.evidence["status"] = "driver checks passed; orchestrator review and LM-R remain"
         proof.write()
         print("LM-6 evidence:", out)
