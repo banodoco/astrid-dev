@@ -74,7 +74,7 @@ Plan 122 follows the [sweep workstream](../../../agent/roles/manager/sweep.md): 
 
 The Lead checks in every 3 hours. Defaults: [check-in](../../../agent/shared/workstreams/check-in.md).
 
-**Manager schedule** (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)): managers are staggered so they never dispatch at the same time. Each sets its 30-minute automation at its two minutes past the hour and dispatches its first task only at its automation's first tick. High-judgment plans run their Codex-app manager thread on Terra; the others on Luna.
+**Manager schedule** (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)): managers are staggered so they never dispatch at the same time. Each sets its 30-minute automation at its two minutes past the hour and, once the orchestrator has posted GO on its board, dispatches its first task only at its automation's next tick, so no two managers dispatch at once. High-judgment plans run their Codex-app manager thread on Terra; the others on Luna.
 
 | Manager | Minutes past the hour | Manager thread model | Board |
 | --- | --- | --- | --- |
