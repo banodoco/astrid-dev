@@ -69,10 +69,21 @@ Plan 122 follows the [sweep workstream](../../../agent/roles/manager/sweep.md): 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Orchestrator STATUS | 2 h after launch, then every 3 h | Release 16 capacity and machine bookings | lane closes |
-| Manager STATUS | hourly | Release 16 capacity and machine bookings | lane closes |
+| Manager STATUS | every 30 min, at its minutes below | Release 16 capacity and machine bookings | lane closes |
 | Zoom-out | off | none | — |
 
-The owner's cadence above deviates from hourly orchestrator STATUS; managers remain hourly. Defaults: [check-in](../../../agent/shared/workstreams/check-in.md).
+The owner's cadence above deviates from hourly orchestrator STATUS; managers check in every 30 minutes. Defaults: [check-in](../../../agent/shared/workstreams/check-in.md).
+
+**Manager schedule** (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)): managers are staggered so they never dispatch at the same time. Each sets its 30-minute automation at its two minutes past the hour and dispatches its first task only at its automation's first tick. High-judgment plans run their Codex-app manager thread on Terra; the others on Luna.
+
+| Manager | Minutes past the hour | Manager thread model |
+| --- | --- | --- |
+| `r17-p09-manager` | :03 and :33 | Luna |
+| `r17-p122-manager` | :08 and :38 | Terra (high judgment) |
+| `r17-p121-manager` | :13 and :43 | Terra (high judgment) |
+| `r17-p63-manager` | :18 and :48 | Luna |
+| `r17-p38-manager` | :23 and :53 | Terra (high judgment) |
+| `r17-p94-manager` | :28 and :58 | Luna |
 
 ## Roles
 

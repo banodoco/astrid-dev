@@ -16,7 +16,7 @@
 
 **Review rounds:** R at most 1 round on the integrated result; total review budget 1 round, Lead recommendation pending owner confirmation. No intermediate review stop: the items are independent and reclassify if they require a contract change.
 
-**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until freeze and routing of remaining work.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min, at the core brief's staggered minutes; additions: none; until freeze and routing of remaining work.
 
 ## Owner decisions
 
