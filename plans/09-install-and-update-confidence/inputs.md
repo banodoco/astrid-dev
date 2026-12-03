@@ -22,7 +22,7 @@
 
 **Review rounds:** R at most 1 round plus one pre-approved spare; total budget 2 rounds; 0 used. Owner confirmed the declared limit and spare on 3 Dec 2026. [Owner decision](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9); [core brief](../../releases/17/briefs/core.md#review-limits).
 
-**Readiness:** 2026-12-03 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:7c8236a66a97e1b8bfae17c687a38c5dc2d545217b4c56647b27e91eec860086
+**Readiness:** 2026-12-03 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:76d7ce1f5c19d569e1666ded502f74c14cd0e1a5a88ca0d93bf658937af128fa
 ## Owner decisions
 
 - **D1 — Supported routes:** Linux standard, Windows 11 direct and Apple Silicon direct; all other setups are named limits. Old systemd belongs to Plan 30. (Owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9).)
