@@ -17,7 +17,7 @@
 **Review rounds:** Reuse existing qualification workstream; independent review for any new harness unit per the workstream, scoped before dispatch; no new product review budget granted.
 
 
-**Run start:** Pending — no run authorized. Next: Lead records the exact source, accountable Qualifier session, board, route bindings, authority, check-ins and allowed proof venues at launch after Release 16 Final and owner go.
+**Run start:** Go: Lead, 3 Dec 2026, “Plan 124 Qualifier: launch it now” under the owner's delegated matrix and $0 ruling ([GO](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7383909372)); Release 16 publication and final served reference remain pending. Covers QP-1–QP-4, subject to their dependencies and freeze. Plan SHA: `76916bd5c91dabfaf76f2f9e3786da9e42bb881e`. Accountable: Codex desktop session `01a23ca3-f641-7240-bf04-9ac0be759a56`, sign-off `r17-qualifier`, manager route S, permission profile disabled, on the owner's existing Mac; independent of product lanes. Created by `01a2397d-e5d5-7033-837b-d56364fa266f` (`core-orchestrator`) for Lead `session_011EzfVzwqZJRctZ5jAQnQc9`. Board [#2757](https://github.com/banodoco/astrid-dev/issues/2757); reports to Lead [#2696](https://github.com/banodoco/astrid-dev/issues/2696). Workers: bounded native Codex subagents for read-only evidence; no separate account assumed. Release and landing: qualification records by astrid-dev PR to `main`; product release branches `release/17/main`, Lead controls landing. May do alone: evidence inventory, comparisons, matrix, no-spend CPU and free hosted proof under the qualification workstream, one dispatch at a time, with Release 16 hosted priority. No new hardware, GPU, paid venue, credentials or use of the owner's machines without separate authority. Needs owner: spending, machines, access, support reductions, publication and exact-SHA go; Lead controls freeze, cut and venue. Advisor: none. Check-ins: Hourly, 60 min; additions: list open and merged release branch PRs, reconcile whole-run IDs and claims, report each landing to Lead; until qualification handoff or replacement. Scheduler: not yet established; see board status.
 
 ## Owner decisions
 
@@ -40,7 +40,7 @@
 
 ## Source identities
 
-At launch record Release 16 served manifest and exact repository SHAs, all candidate SHAs, previous-release by-ID baselines and machine details. No release branch has been cut by this scope change.
+The [cut receipt](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7382356234) records Agent `6d621e407b2753069035ccb264871198fa24d32d`, Runtime `d4274c6be12eda6662d64c164490edc742fdda34`, App `3d3fbe07163083e1b5237842da9e3e387bc8cfe2`; these are interim cut identities, not an observed served reference. Release 16 has not been published: [publisher review HOLD](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7383547653); [fixes may change the App candidate](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7384154006). Record the served manifest, independent App deployment identity, all exact published pins and previous-release by-ID sets after publication. Frozen Release 17 tuple and installed proof machine details remain pending.
 
 ## References
 

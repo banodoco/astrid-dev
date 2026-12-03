@@ -63,6 +63,23 @@ At Release 16 publication record its served manifest, checks and exact heads; no
 | RunPod experimental and any available paid route | 94-P/38; Q9, no-spend negatives and code-path proof only |
 | Every plan's remaining claims | Qualifier records each at plan PR landing, maps to row or asks for named support decision |
 
+### Initial support and proof inventory (3 Dec 2026)
+
+These are required or existing routes, not passes. Native machine availability and exact version are open where unspecified; each cell needs its own exact tuple, receipt and venue. The matrix does not authorize removal of support.
+
+| Route / claim | Checklist join | Present disposition |
+| --- | --- | --- |
+| Linux standard direct install, update, rollback, repair and removal | Q2/Q3/Q10 | Required; Linux hosted CPU may be used, real installed receipts pending. |
+| Windows 11 direct and Apple Silicon macOS direct | Q2/Q3/Q6/Q10 | Required; native venues and receipts pending; no new machine authorized. |
+| Linux CPU and existing compatible ComfyUI; H3/NKD and existing workflows | Q2/Q4/Q6/Q7/Q10 | Required; actual compute and admitted output pending. CPU is not GPU proof. |
+| Existing Desktop, Portable, Git and Pinokio ComfyUI environments; managed Windows/Linux setup | Q2/Q4/Q10 | Required applicable routes separately; one Windows managed route, not both. Setup through requirements preview remains in scope. The 94-J apply-dependent end is **unqualified, waits for Plan 90 in Release 18**; do not call preview apply ([Lead](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7383909372)). |
+| NVIDIA RTX 20/30/40/50 on Windows and Linux | Q2/Q4/Q6/Q10 | Eight live cells NOT RUN; unqualified-live; no GPU authority. |
+| Existing Apple Silicon MPS | Q2/Q4/Q6/Q10 | Live GPU unqualified; no managed Mac provisioning claim. |
+| Genuine Pinokio hosted and fully local, and other existing install/update routes | Q3/Q7/Q10 | Existing must not regress; full programme deferred. Mark unproved routes unqualified; no support withdrawal without owner decision. |
+| Experimental RunPod and other available paid routes | Q9 | Existing must not regress; no-spend negatives and code-path proof only. Consent, cost, expiry and cleanup safety remain required. |
+| Agent writes, save, concurrency, undo/redo, media and substantial project | Q5/Q6/Q7/Q10 | Required on installed candidate; parity, recovery and render receipts pending. |
+| Other OS/versions, vendors, combinations; OpenShell | Q8 | Unqualified where not proved; OpenShell new work Tier 3/deferred. No blanket VRAM floor. |
+
 ## Verdict
 
 No verdict yet. On the frozen candidate the independent Qualifier records Tier 1 evidence, any unadvertised-route limits and Tier 2 dispositions, with the Lead's recommendation and separate owner approval. Release 17 is the 0.1 milestone only when this bar is actually met.
