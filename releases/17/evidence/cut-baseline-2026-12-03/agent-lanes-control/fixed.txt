@@ -1,0 +1,1 @@
+tests/integrations/test_generic_host_remotion_render.py::test_short_managed_contract_project_and_collection_elements_through_command_worker

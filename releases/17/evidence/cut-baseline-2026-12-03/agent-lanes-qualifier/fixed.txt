@@ -1,0 +1,1 @@
+tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof
