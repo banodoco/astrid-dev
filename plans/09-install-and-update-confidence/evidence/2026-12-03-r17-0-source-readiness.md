@@ -19,9 +19,15 @@ This is a remote ref observation, not a local clean-checkout, product test, reta
 - Merged docs [PR #2712](https://github.com/banodoco/astrid-dev/pull/2712), head `c29ee4e2376fcf5f12d1f1f424825e2f75d5420e`, merge `03710396c2bf094af8c0686ec8094e6cb9b2f9a4`: [readiness record at merge](https://github.com/banodoco/astrid-dev/blob/03710396c2bf094af8c0686ec8094e6cb9b2f9a4/plans/09-install-and-update-confidence/inputs.md#planning-evidence), `sources sha256:7c8236a66a97e1b8bfae17c687a38c5dc2d545217b4c56647b27e91eec860086`. The manager reported the applied `plan ready 09` receipt and passed records check in [#2687 comment 7365109286](https://github.com/banodoco/astrid-dev/issues/2687#issuecomment-7365109286); after syncing the PR head, readiness dry-run still passed with no changes ([comment 7365686940](https://github.com/banodoco/astrid-dev/issues/2687#issuecomment-7365686940)). The orchestrator confirmed the merge and readiness/activation sequence in [comment 7366176552](https://github.com/banodoco/astrid-dev/issues/2687#issuecomment-7366176552).
 - Merged activation [PR #2714](https://github.com/banodoco/astrid-dev/pull/2714), merge `6d3a98b70ee230056ebd7e59e5a668aec1a2359e`, updated the R17-0 focused proof to read back the accepted receipt and source refs, and refreshed the readiness digest to `sources sha256:76d7ce1f5c19d569e1666ded502f74c14cd0e1a5a88ca0d93bf658937af128fa`. That successor digest is present at the pinned task base (linked above). Neither digest is a newly executed proof; the first is the merged preparation receipt, the second is the activation successor. The live readiness line is left unchanged.
 
-## Local records proof — pending
+## Local records proof — parent passed; final evidence head pending
 
-Required: from the exact task checkout with Astrid Dev's pinned sibling Otto environment, run `PYTHONPATH=../otto python3 scripts/astrid_dev.py check`. The local sandbox has no Astrid Dev or Otto checkout available in the inspected locations; `git ls-remote https://github.com/banodoco/astrid-dev.git HEAD` returned exit 128, `Could not resolve host: github.com`. The required check was not executed, and the historical #2712 check is not substituted for it. No tests or hosted proof were run. The manager must arrange the exact local check on the permitted pinned checkout and record its result and required `Proof:` trailer before accepting R17-0.
+The worker sandbox could not resolve GitHub (`git ls-remote` exited 128), so `r17-p09-manager` ran the required non-test check in a clean worktree at exact commit [`7fda440d157831964a692ac8ceca532eee4e3a50`](https://github.com/banodoco/astrid-dev/commit/7fda440d157831964a692ac8ceca532eee4e3a50), with Astrid Dev's pinned sibling Otto environment.
+
+- Command: `PYTHONPATH=../otto python3 scripts/astrid_dev.py check`
+- Result: exit 0 (passed), reported by the manager in [#2687 comment 7367841414](https://github.com/banodoco/astrid-dev/issues/2687#issuecomment-7367841414).
+- No tests or hosted CI ran. This is the manager's local proof of that exact parent commit, not a new check executed by this worker or a result on the follow-up evidence commit.
+
+The manager will rerun the same check on the final evidence head. R17-0 remains open; no `Proof:` trailer or READY-PROOF is issued yet.
 
 ## Boundaries
 
