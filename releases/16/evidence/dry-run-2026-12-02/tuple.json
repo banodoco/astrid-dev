@@ -1,0 +1,451 @@
+{
+  "card": "R16-Q-78",
+  "classification": "Local interim update/rollback diagnostic",
+  "fetch_started_utc": "2026-12-02T07:28:17Z",
+  "fetch_completed_utc": "2026-12-02T07:28:35Z",
+  "snapshot_0726z": {
+    "agent": "b005b6a335dcf34f87555ad8d465157eddfd3b0b",
+    "app": "a7707532e32c8ec9c9b9b1f3e943f53b7937482f",
+    "runtime": "1c90c7436363725af57eb9434d6e681e4b6fd3e7",
+    "vibecomfy": "de14d94a05a8e24761befe61223ff8a47a0b9eec"
+  },
+  "input_heads": {
+    "agent": "b005b6a335dcf34f87555ad8d465157eddfd3b0b",
+    "app": "a7707532e32c8ec9c9b9b1f3e943f53b7937482f",
+    "runtime": "1c90c7436363725af57eb9434d6e681e4b6fd3e7",
+    "vibecomfy": "de14d94a05a8e24761befe61223ff8a47a0b9eec",
+    "dev": "7194140455f853643d09e9fef2b013e00120c7ec"
+  },
+  "moved_since_0726z": [],
+  "candidate": {
+    "agent": "246f074342a9ed1353e0fbed7876eb186467ab62",
+    "app": "05714b9bb0f0f44f689df0a6f6e2bbcb4e3be8bc",
+    "runtime": "1c90c7436363725af57eb9434d6e681e4b6fd3e7",
+    "pinokio": "1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb",
+    "manifest_sha256": "5b37d8f23823e8861e56c8b6c0d16337840ee998c0962b99f49dfdd885c32078",
+    "artifacts": {
+      "public/install": "c268a5fae7ff318414745cee7bfcec13b6d7a81434f7aaa10d218ffe28248fff",
+      "public/install.sh": "591c4c51b148fccef2a7d1c45782d9ff949d5fd03d46cd82b5591e3a23d1b285",
+      "public/install.ps1": "ea581d5d7c2d02f9f062dc15affabe1f7c3e38d641984cecf4797f13ac58b3a9"
+    }
+  },
+  "agent_interim_commit": "246f074342a9ed1353e0fbed7876eb186467ab62",
+  "app_pin_commit": "53ad4ea0c78555d0b18a218e5ce21ec3c0c1218a",
+  "app_interim_commit": "05714b9bb0f0f44f689df0a6f6e2bbcb4e3be8bc",
+  "record_commit": "fc3fee287ca819f943397542361612f5aba85d78",
+  "dev_main": "7194140455f853643d09e9fef2b013e00120c7ec",
+  "record_tool_source": "astrid-dev origin/main",
+  "record_tool_otto": "3518cfada9c412b762cca59939adad81da3b2213",
+  "proposed_branches": {
+    "agent": "q-interim/246f0743",
+    "app": "q-interim/05714b9b"
+  },
+  "pinokio_placeholder": {
+    "sha": "1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb",
+    "reason": "Release 15 launcher placeholder. The Release 16 branch is absent."
+  },
+  "manifest": {
+    "schema_version": 1,
+    "release": 16,
+    "agent": {
+      "sha": "246f074342a9ed1353e0fbed7876eb186467ab62"
+    },
+    "runtime": {
+      "sha": "1c90c7436363725af57eb9434d6e681e4b6fd3e7",
+      "schema_digest": "sha256:b5c178e460975878651bbacd35813e0338dab26599d8c2c964b2a27ca30c3e61"
+    },
+    "packs": {
+      "astrid_motion": {
+        "repo": "https://github.com/banodoco/poms_packs",
+        "commit": "2379ab54aca522019ff4f869cfdf9375bdb56dfc",
+        "digest_rule": "pack-tree-v1",
+        "digest": "75234c10217e67ec0f111a4cb6be4a6252e172a9cd382506498d07ce1d241029"
+      }
+    },
+    "tools": {
+      "uv": {
+        "version": "0.11.32"
+      },
+      "python": {
+        "version": "3.11.13"
+      },
+      "bun": {
+        "version": "1.3.14",
+        "assets": {
+          "linux-x64": {
+            "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-linux-x64.zip",
+            "sha256": "951ee2aee855f08595aeec6225226a298d3fea83a3dcd6465c09cbccdf7e848f"
+          },
+          "linux-arm64": {
+            "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-linux-aarch64.zip",
+            "sha256": "a27ffb63a8310375836e0d6f668ae17fa8d8d18b88c37c821c65331973a19a3b"
+          },
+          "macos-x64": {
+            "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-darwin-x64.zip",
+            "sha256": "4183df3374623e5bab315c547cfa0974533cd457d86b73b639f7a87974cd6633"
+          },
+          "macos-arm64": {
+            "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-darwin-aarch64.zip",
+            "sha256": "d8b96221828ad6f97ac7ac0ab7e95872341af763001e8803e8267652c2652620"
+          },
+          "windows-x64": {
+            "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-windows-x64.zip",
+            "sha256": "0a0620930b6675d7ba440e81f4e0e00d3cfbe096c4b140d3fff02205e9e18922"
+          }
+        }
+      },
+      "omp": {
+        "source": {
+          "repo": "https://github.com/banodoco/oh-my-pi",
+          "sha": "78f0e0960f471c2c62b943272a48c33366f239fe"
+        }
+      },
+      "node": {
+        "version": "20.19.4",
+        "assets": {
+          "linux-x64": {
+            "url": "https://nodejs.org/dist/v20.19.4/node-v20.19.4-linux-x64.tar.gz",
+            "sha256": "d80a33707605ced9a31b8f543cea9ab512bc3d2fef2c148f31a50e939ff07560"
+          },
+          "linux-arm64": {
+            "url": "https://nodejs.org/dist/v20.19.4/node-v20.19.4-linux-arm64.tar.gz",
+            "sha256": "d200798332b7a56d355888ce58e6a639fac7939a4833e5bc8780c66888e1ce4d"
+          },
+          "macos-x64": {
+            "url": "https://nodejs.org/dist/v20.19.4/node-v20.19.4-darwin-x64.tar.gz",
+            "sha256": "cc47ed094c1876b211a9091d09a78537c1cbbb0f8cf5a49c9fd79933ee8fd7fd"
+          },
+          "macos-arm64": {
+            "url": "https://nodejs.org/dist/v20.19.4/node-v20.19.4-darwin-arm64.tar.gz",
+            "sha256": "8b89801f527a85e3f7de539512c9dde08673ac99db6458cc7cc627e05d707054"
+          },
+          "windows-x64": {
+            "url": "https://nodejs.org/dist/v20.19.4/node-v20.19.4-win-x64.zip",
+            "sha256": "1bf83e5958157d13673507349238236aec4f6efc95cf426cbe126a999a3e4c0b"
+          },
+          "windows-arm64": {
+            "url": "https://nodejs.org/dist/v20.19.4/node-v20.19.4-win-arm64.zip",
+            "sha256": "1554251027d777d3dbb276af0553b2e9f89822a1579067216bc0b9522a3a22d3"
+          }
+        }
+      },
+      "ffmpeg": {
+        "version": "7.0.2",
+        "assets": {
+          "linux-x64": {
+            "url": "https://github.com/banodoco/astrid-agent/releases/download/deps-ffmpeg-7.0.2-20261104/ffmpeg-7.0.2-amd64-static.tar.xz",
+            "sha256": "abda8d77ce8309141f83ab8edf0596834087c52467f6badf376a6a2a4c87cf67"
+          },
+          "linux-arm64": {
+            "url": "https://johnvansickle.com/ffmpeg/releases/ffmpeg-7.0.2-arm64-static.tar.xz",
+            "sha256": "f4149bb2b0784e30e99bdda85471c9b5930d3402014e934a5098b41d0f7201b1"
+          },
+          "macos-x64": {
+            "urls": [
+              "https://ffmpeg.martin-riedl.de/download/macos/amd64/1726075833_7.0.2/ffmpeg.zip",
+              "https://ffmpeg.martin-riedl.de/download/macos/amd64/1726075833_7.0.2/ffprobe.zip"
+            ],
+            "sha256": [
+              "2b11f1ad35a67b9bbe0bf726a3eb0171d4eeabf95081bb34af1b371ecaa1c607",
+              "efb9b2153dd7748dc8e09027bddb13f4a1472ae4381966f3d2e6646e4350df37"
+            ]
+          },
+          "macos-arm64": {
+            "urls": [
+              "https://ffmpeg.martin-riedl.de/download/macos/arm64/1726073313_7.0.2/ffmpeg.zip",
+              "https://ffmpeg.martin-riedl.de/download/macos/arm64/1726073313_7.0.2/ffprobe.zip"
+            ],
+            "sha256": [
+              "cb0c071e58945231ae9596ce21c46b94810142d0a664ed1dcc2e9c6f1b2525c4",
+              "77a8678ea1e47a8495ddebf6561a142abfd8105c1286bfda080dba5f5b064ee2"
+            ]
+          },
+          "windows-x64": {
+            "url": "https://github.com/GyanD/codexffmpeg/releases/download/7.0.2/ffmpeg-7.0.2-full_build.zip",
+            "sha256": "0aa623feec95066839db4125679cd04d4a8fc1039ed8877acca9826113e42768"
+          }
+        }
+      }
+    },
+    "vibecomfy": {
+      "sha": "de14d94a05a8e24761befe61223ff8a47a0b9eec"
+    },
+    "lifecycle": {
+      "repo": "https://github.com/banodoco/runpod-lifecycle.git",
+      "sha": "9f88ef7640bc664f697112d966ecefa123d44340",
+      "version": "0.3.1.dev0"
+    },
+    "required": {
+      "release": 15,
+      "reason": "This update fixes renders that could fail on a fresh install, keeps large projects saving reliably, and makes updates and rollbacks safer."
+    },
+    "version": "0.1.0",
+    "versions": {
+      "1": "0.0.1",
+      "2": "0.0.2",
+      "3": "0.0.3",
+      "4": "0.0.4",
+      "5": "0.0.5",
+      "6": "0.0.6",
+      "7": "0.0.7",
+      "8": "0.0.8",
+      "9": "0.0.9",
+      "10": "0.0.10",
+      "11": "0.0.11",
+      "12": "0.0.12",
+      "13": "0.0.13",
+      "14": "0.0.14",
+      "15": "0.0.15",
+      "16": "0.1.0"
+    },
+    "app": {
+      "sha": "53ad4ea0c78555d0b18a218e5ce21ec3c0c1218a"
+    },
+    "source": {
+      "repo": "https://github.com/banodoco/astrid-dev",
+      "sha": "fc3fee287ca819f943397542361612f5aba85d78"
+    }
+  },
+  "agent_runtime_lock": {
+    "files": {
+      "astrid/core/timeline/schema/timeline-config.schema.json": {
+        "from": "contract/schemas/timeline-config.schema.json",
+        "sha256": "sha256:599f6fc2ff76a3385f99427f5861a81f3eb1b5c4232a5017fc143f0a154741cf"
+      },
+      "astrid_runtime_client/__init__.py": {
+        "from": "packages/python/astrid_runtime_client/__init__.py",
+        "sha256": "sha256:3892dbf37a38b4fb8222056a41bfed477c35345aa7f85e21c25ec65248247787"
+      },
+      "astrid_runtime_client/contract_metadata.py": {
+        "from": "packages/python/astrid_runtime_client/contract_metadata.py",
+        "sha256": "sha256:4542509f16cd9b7ec26a3df40626fc7093abf3485c52c058d1898ee0d371f2f3"
+      },
+      "astrid_runtime_client/generated.py": {
+        "from": "packages/python/astrid_runtime_client/generated.py",
+        "sha256": "sha256:fcba22cfa7c92ca14c6e309ee714159c7949e6713bd0b557f283b1e162e4b635"
+      },
+      "astrid_runtime_client/timeline_commit_types.py": {
+        "from": "packages/python/astrid_runtime_client/timeline_commit_types.py",
+        "sha256": "sha256:8a6156cf5bf04be3c59957aebc8211fd13605618244a84ba2edc5ccc38099e06"
+      },
+      "tests/fixtures/runtime-responses/commit_conflict_409.json": {
+        "from": "conformance/responses/commit_conflict_409.json",
+        "sha256": "sha256:e06c5818e9c37a1e1118d3e2df2447808277d148553bb3c418e48b1a3c6e4c08"
+      },
+      "tests/fixtures/runtime-responses/events_page_1_200.json": {
+        "from": "conformance/responses/events_page_1_200.json",
+        "sha256": "sha256:235b4de800c6a234d537c2607682f0ba9a03331af76c664e4bbf890acba285fb"
+      },
+      "tests/fixtures/runtime-responses/events_page_2_200.json": {
+        "from": "conformance/responses/events_page_2_200.json",
+        "sha256": "sha256:d5bffdc93e9939779c92a18c047e70df21711f12e16c345f43f3cbdec5b27eb2"
+      },
+      "tests/fixtures/runtime-responses/invalid_cursor_400.json": {
+        "from": "conformance/responses/invalid_cursor_400.json",
+        "sha256": "sha256:16a1db399e06b8d059472f567a091b4bd579d13d8885595376f61835646bfbff"
+      },
+      "tests/fixtures/runtime-responses/managed_outputs_200.json": {
+        "from": "conformance/responses/managed_outputs_200.json",
+        "sha256": "sha256:6bcef19aca4ad8d574c60d738b54ba57fce6a3a9d4e1481c6f8f088dd460858d"
+      },
+      "tests/fixtures/runtime-responses/not_found_404.json": {
+        "from": "conformance/responses/not_found_404.json",
+        "sha256": "sha256:4a40fedbeccd345f24944e4af368c50430593d976a923c12af93ba21faa21af6"
+      },
+      "tests/fixtures/runtime-responses/retired_route_410.json": {
+        "from": "conformance/responses/retired_route_410.json",
+        "sha256": "sha256:e3b43083786aae88fe3aabaaf8de631803c6a11610607eb7c3527f999aa80292"
+      },
+      "tests/fixtures/runtime-responses/task_admission_201.json": {
+        "from": "conformance/responses/task_admission_201.json",
+        "sha256": "sha256:108559a92c9e681e3ade37fa6b567e1eaac3edce221665a07a81c2c2c06bb48c"
+      },
+      "tests/fixtures/runtime-responses/task_read_200.json": {
+        "from": "conformance/responses/task_read_200.json",
+        "sha256": "sha256:cc590c4f7d34820382b684d737f1cdb45eebeb20fbad2d5edda2dadac8ab2829"
+      },
+      "tests/fixtures/runtime-responses/validation_error_422.json": {
+        "from": "conformance/responses/validation_error_422.json",
+        "sha256": "sha256:2a02a9147bc0a8b74727d9c577803b0aca333bd0dd035602dafcf2503b00ff1a"
+      },
+      "tests/fixtures/visual-boundary-v1.json": {
+        "from": "conformance/fixtures/visual-boundary-v1.json",
+        "sha256": "sha256:1fc778b42f7a5ef91a1fd8620fd92417131e44f97dd5c6a238c78f13bcabfc55"
+      }
+    },
+    "manifest": "contract/artifacts.json",
+    "producer": "astrid-runtime",
+    "producer_version": "sha256:ce3ef5665f5c49b8e4d31169397c11090b2b161205a18d5446ce738e8dcc78bf",
+    "source_commit": "1c90c7436363725af57eb9434d6e681e4b6fd3e7"
+  },
+  "app_runtime_lock": {
+    "files": {
+      "src/integrations/runtime/fixtures/responses/commit_conflict_409.json": {
+        "from": "conformance/responses/commit_conflict_409.json",
+        "sha256": "sha256:e06c5818e9c37a1e1118d3e2df2447808277d148553bb3c418e48b1a3c6e4c08"
+      },
+      "src/integrations/runtime/fixtures/responses/events_page_1_200.json": {
+        "from": "conformance/responses/events_page_1_200.json",
+        "sha256": "sha256:235b4de800c6a234d537c2607682f0ba9a03331af76c664e4bbf890acba285fb"
+      },
+      "src/integrations/runtime/fixtures/responses/events_page_2_200.json": {
+        "from": "conformance/responses/events_page_2_200.json",
+        "sha256": "sha256:d5bffdc93e9939779c92a18c047e70df21711f12e16c345f43f3cbdec5b27eb2"
+      },
+      "src/integrations/runtime/fixtures/responses/invalid_cursor_400.json": {
+        "from": "conformance/responses/invalid_cursor_400.json",
+        "sha256": "sha256:16a1db399e06b8d059472f567a091b4bd579d13d8885595376f61835646bfbff"
+      },
+      "src/integrations/runtime/fixtures/responses/managed_outputs_200.json": {
+        "from": "conformance/responses/managed_outputs_200.json",
+        "sha256": "sha256:6bcef19aca4ad8d574c60d738b54ba57fce6a3a9d4e1481c6f8f088dd460858d"
+      },
+      "src/integrations/runtime/fixtures/responses/not_found_404.json": {
+        "from": "conformance/responses/not_found_404.json",
+        "sha256": "sha256:4a40fedbeccd345f24944e4af368c50430593d976a923c12af93ba21faa21af6"
+      },
+      "src/integrations/runtime/fixtures/responses/retired_route_410.json": {
+        "from": "conformance/responses/retired_route_410.json",
+        "sha256": "sha256:e3b43083786aae88fe3aabaaf8de631803c6a11610607eb7c3527f999aa80292"
+      },
+      "src/integrations/runtime/fixtures/responses/task_admission_201.json": {
+        "from": "conformance/responses/task_admission_201.json",
+        "sha256": "sha256:108559a92c9e681e3ade37fa6b567e1eaac3edce221665a07a81c2c2c06bb48c"
+      },
+      "src/integrations/runtime/fixtures/responses/task_read_200.json": {
+        "from": "conformance/responses/task_read_200.json",
+        "sha256": "sha256:cc590c4f7d34820382b684d737f1cdb45eebeb20fbad2d5edda2dadac8ab2829"
+      },
+      "src/integrations/runtime/fixtures/responses/validation_error_422.json": {
+        "from": "conformance/responses/validation_error_422.json",
+        "sha256": "sha256:2a02a9147bc0a8b74727d9c577803b0aca333bd0dd035602dafcf2503b00ff1a"
+      },
+      "src/integrations/runtime/generated-contract-metadata.ts": {
+        "from": "packages/typescript/src/contract-metadata.ts",
+        "sha256": "sha256:91efc097dde64b65aa0aa07e7ebbee84211d7ede69362a210c7960ea1d116ebb"
+      },
+      "src/integrations/runtime/generated.ts": {
+        "from": "packages/typescript/src/generated.ts",
+        "sha256": "sha256:c5a004bf2907628be6cb13d3b4a9883e897f60aa199ce27babdccd41f93afef5"
+      },
+      "src/integrations/runtime/timeline-commit-types.ts": {
+        "from": "packages/typescript/src/timeline-commit-types.ts",
+        "sha256": "sha256:20793264436c663a3b4409125c066c60850072b8305fa9ab98a0f2785ffe5322"
+      },
+      "vendor/timeline-schema/python/banodoco_timeline_schema/timeline.schema.json": {
+        "from": "contract/schemas/timeline-config.schema.json",
+        "sha256": "sha256:599f6fc2ff76a3385f99427f5861a81f3eb1b5c4232a5017fc143f0a154741cf"
+      }
+    },
+    "manifest": "contract/artifacts.json",
+    "producer": "astrid-runtime",
+    "producer_version": "sha256:ce3ef5665f5c49b8e4d31169397c11090b2b161205a18d5446ce738e8dcc78bf",
+    "source_commit": "1c90c7436363725af57eb9434d6e681e4b6fd3e7"
+  },
+  "app_agent_vendor_lock": {
+    "files": {
+      "config/astrid-cli-surface/cli-surface.json": {
+        "from": "cli-surface.json",
+        "sha256": "sha256:f6e36d00244a41a032b0471496021f193717c47a3b59106d25357a7fadfb6473"
+      },
+      "config/astrid-public-boundary/README.md": {
+        "from": "schemas/public-boundary/README.md",
+        "sha256": "sha256:5569e1ab7b115ae280a2d62913e9e71b3d92e1ebb2cdf5124066c67d92ad96ab"
+      },
+      "config/astrid-public-boundary/bundle.json": {
+        "from": "schemas/public-boundary/bundle.json",
+        "sha256": "sha256:4113040c9f6375b67667b42056e8008e9f2457811682d7c60211634b6340ced7"
+      },
+      "config/astrid-public-boundary/diagnostic.schema.json": {
+        "from": "schemas/public-boundary/diagnostic.schema.json",
+        "sha256": "sha256:b6083b778888edfb39ae455f4ce6285831abcf0c3f8f1f8793275ea8a8a6261b"
+      },
+      "config/astrid-public-boundary/fixtures/command-effects.json": {
+        "from": "schemas/public-boundary/fixtures/command-effects.json",
+        "sha256": "sha256:c030169046f7085a3d14d34f5c312ab8ad20ebd1dd87c84fff1f14fac2f87dcd"
+      },
+      "config/astrid-public-boundary/fixtures/diagnostics.json": {
+        "from": "schemas/public-boundary/fixtures/diagnostics.json",
+        "sha256": "sha256:a8298f95aaa7ff85df2abb401dbd1b298fef2611b273c07322c44c2402e47763"
+      },
+      "config/astrid-public-boundary/fixtures/redaction.json": {
+        "from": "schemas/public-boundary/fixtures/redaction.json",
+        "sha256": "sha256:d827821a8b1c1bd9b50fa695550deeb770175e283b9949635d1c85ee03bece46"
+      }
+    },
+    "manifest": "artifacts.json",
+    "producer": "astrid-agent",
+    "producer_version": "sha256:0d794041dfb54089bc440ce7e7c946e33c7e4d467d4212b04cf76e55d5a232ee",
+    "source_commit": "246f074342a9ed1353e0fbed7876eb186467ab62"
+  },
+  "changed_file_sha256": {
+    "agent": {
+      "astrid/packs/runpod/pins.json": {
+        "before_sha256": "d6bb24f80778e1bf3b55b326095ab6629209cd4cf359f47f392e225bf4fae4d6",
+        "after_sha256": "1ce504db61ca49549c446adb6aae010c178245d49a9ec58bf6c7d058b6c3a9c4"
+      },
+      "astrid/packs/runpod/recipe.linux-cu130.json": {
+        "before_sha256": "88d6ac710802a0e01c4b29f3ed90aa22e970a1cceb4b30d48b1c3b0561109e80",
+        "after_sha256": "6a57f77b08188acf3bdd815894cc6adfa0e0612aa0bfdbbfc1fb4c3586bae97f"
+      },
+      "astrid/packs/vibecomfy/environment.windows-nvidia.json": {
+        "before_sha256": "a7b5e6718dceeb7e15fb7b0bcdeeddfd825b07bf48538de768e20f924780afbf",
+        "after_sha256": "675dece529785a830758bdda737c0d078e8cdae4bd97b553a7e1edb3c5a28454"
+      },
+      "astrid/packs/vibecomfy/extensions/generation.engine/comfyui.yaml": {
+        "before_sha256": "f8131ad625159fcefe42e67f88587f9476380cd59eded7f024ad5148f4c6270c",
+        "after_sha256": "0d24428c86224d1209005081ae212c8ed790989ccf60cc1d91d9617e300a21f1"
+      },
+      "astrid/packs/vibecomfy/pins.json": {
+        "before_sha256": "d220fa8d0b06456e38709e4003d92043240968b9a12f0c3b40e06b19254542a8",
+        "after_sha256": "f8b545133f66b0623f2487c42464d0a2064c74184fcffa93bdc950780129271e"
+      },
+      "astrid/packs/vibecomfy/recipe.windows-cu130.json": {
+        "before_sha256": "5ccd2fe6fb599b127a3999ac37fc16093b73f22fd739299a492496c2208f1d23",
+        "after_sha256": "c4a01fcad0283b937dd43d15493a0922b389d6883e34a182b64198c31a9dcc08"
+      },
+      "astrid/resources/runtime.lock.json": {
+        "before_sha256": "d60981c44d8f8b8a6b5353debeba23013a28a66aa5432ce08c81649389559c44",
+        "after_sha256": "fe4aac753db7b8316c5cb3b5dd5fab8b93c503a6763c1d411014c54ddd4cd3bc"
+      },
+      "runtime.lock.json": {
+        "before_sha256": "d60981c44d8f8b8a6b5353debeba23013a28a66aa5432ce08c81649389559c44",
+        "after_sha256": "fe4aac753db7b8316c5cb3b5dd5fab8b93c503a6763c1d411014c54ddd4cd3bc"
+      }
+    },
+    "app": {
+      "config/astrid-cli-surface/cli-surface.json": {
+        "before_sha256": "0251204d685d57324b16ae9e3a84f06558b049b78f403059d1ba0b02a358377c",
+        "after_sha256": "f6e36d00244a41a032b0471496021f193717c47a3b59106d25357a7fadfb6473"
+      },
+      "config/astrid-cli-surface/vendor.lock.json": {
+        "before_sha256": "12f42ac4b9d962dab4a2930a67a5f6ecb2f9b7045dbd203340a3eecfd9cd8124",
+        "after_sha256": "6db5cdc370abec83758da9c1063d73711e0e2054deddc4fe62f2c6d594e0c0de"
+      },
+      "public/install-manifest.json": {
+        "before_sha256": "3ccc767c11fa0d08551bce7e73f88e72877a9657fb8dec08dc20ac3a4739e4bb",
+        "after_sha256": "5b37d8f23823e8861e56c8b6c0d16337840ee998c0962b99f49dfdd885c32078"
+      }
+    },
+    "dev": {
+      "releases/16.md": {
+        "before_sha256": "ad5f69da187fc758ec89472c98e0a75e5b2738d46b2a2f559e6aa9658ee19e87",
+        "after_sha256": "30fac4f43d4e69667dd2c3719043b6148759a652dae2faf951681cd082c0d248"
+      }
+    }
+  },
+  "record_fetchability": "The update/rollback journey serves the candidate App manifest and bootstraps from the candidate checkout. The embedded astrid-dev source is local provenance and the workflow does not fetch it.",
+  "verdict": "Aligned and consistent locally. The focused Agent P4 note test fails identically on the fetched base and candidate.",
+  "focused_tests": {
+    "app_update_status_passed": 184,
+    "agent_regenerate_runtime_pins_passed": 4,
+    "agent_workspace_timeline_passed": 11,
+    "agent_p4_note": "Same history-limit assertion failure at base and candidate"
+  },
+  "pin_check_status": {
+    "direct_app_pin_check": "HTTP 404 for the local-only Agent SHA",
+    "direct_app_release_guard": "HTTP 404 for the local-only Agent SHA",
+    "scoped_local_git_blob_reader": "Both checks pass locally",
+    "public_fetchability": "Pending Qualifier push and direct rerun"
+  }
+}

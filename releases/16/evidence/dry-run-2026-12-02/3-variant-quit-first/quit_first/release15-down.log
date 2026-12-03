@@ -1,0 +1,15 @@
+{
+  "idle": {
+    "active_tasks": [],
+    "blockers": [],
+    "claimed_or_stale_bindings": [],
+    "headline": null,
+    "message": null,
+    "safe": true,
+    "task_count": 0,
+    "unreconciled_attempts": [],
+    "unreleased_reservations": []
+  },
+  "realm_id": "937c0659-8e93-4710-894b-eeb204c53336",
+  "status": "stopped"
+}
