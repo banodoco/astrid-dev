@@ -1069,21 +1069,46 @@ def _dev_dependencies(ctx, row):
         return tuple(other for other in ctx.rows if other.task_id != row.task_id
                      and not other.task_id.startswith(row.task_id + "."))
     local, external = [], []
-    for clause in re.split(r"[,;]", depends.replace("\x60", "").replace("**", "")):
-        clause = " ".join(clause.split())
+
+    def cross_plan_rows(number, card):
+        try:
+            path = _dev_project(ctx.workspace, number)
+            return [other for other in _dev_rows(_dev_read(ctx.workspace, path / "tasks.md"))
+                    if other.task_id == card]
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"{row.task_id}: cross-plan dependency Plan {number} {card}: {exc}") from exc
+
+    def check_cross_plan(number, card, matches):
+        if len(matches) != 1 or not matches[0].progress.startswith("[x]"):
+            raise ValueError(f"{row.task_id}: cross-plan dependency Plan {number} {card} "
+                             "is missing, ambiguous or not closed")
+
+    clauses = []
+    for group in depends.replace("\x60", "").replace("**", "").split(";"):
+        # "Plan 66 CC-13b, CC-14" lists two Plan 66 cards: a bare ID after a
+        # Plan clause, in the same ;-separated group, may belong to that plan.
+        plan = None
+        for clause in group.split(","):
+            clause = " ".join(clause.split())
+            match = re.fullmatch(r"Plan ([0-9]+) ([A-Za-z0-9][A-Za-z0-9.-]*)", clause)
+            if match:
+                plan = match[1]
+            clauses.append((clause, plan if not match else None))
+    for clause, plan in clauses:
+        if plan and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", clause):
+            here = [other for other in ctx.rows if other.task_id == clause]
+            there = cross_plan_rows(plan, clause)
+            if here and there:
+                raise ValueError(f"{row.task_id}: dependency {clause!r} names a card in this plan "
+                                 f"and in Plan {plan}; write 'Plan {plan} {clause}' or move it")
+            if there:
+                check_cross_plan(plan, clause, there)
+                continue
         if clause.casefold() in {"an otto release", "the otto release"}:
             external.append(clause)
         elif re.fullmatch(r"Plan [0-9]+ [A-Za-z0-9][A-Za-z0-9.-]*", clause):
             match = re.fullmatch(r"Plan ([0-9]+) ([A-Za-z0-9][A-Za-z0-9.-]*)", clause)
-            identity = f"Plan {match[1]} {match[2]}"
-            try:
-                path = _dev_project(ctx.workspace, match[1])
-                matches = [other for other in _dev_rows(_dev_read(
-                    ctx.workspace, path / "tasks.md")) if other.task_id == match[2]]
-            except (OSError, ValueError) as exc:
-                raise ValueError(f"{row.task_id}: cross-plan dependency {identity}: {exc}") from exc
-            if len(matches) != 1 or not matches[0].progress.startswith("[x]"):
-                raise ValueError(f"{row.task_id}: cross-plan dependency {identity} is missing, ambiguous or not closed")
+            check_cross_plan(match[1], match[2], cross_plan_rows(match[1], match[2]))
         else:
             words = clause.split()
             known = [word for word in words if sum(other.task_id == word for other in ctx.rows) == 1]

@@ -1149,6 +1149,40 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                              "--holder", "worker-2", dry_run=True)
         self.assertNotIn("unmerged dependencies", result.render())
 
+    def test_plan_prefix_carries_over_a_listed_card(self):
+        self.define(two_tasks=True)
+        plan_text = (self.folder / "plan.md").read_text(encoding="utf-8")
+        (self.folder / "plan.md").write_text(plan_text.replace("**Status:** queued", "**Status:** active"),
+                                               encoding="utf-8")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        other = self.projects / "99-other"
+        other.mkdir()
+        (other / "plan.md").write_text("# Plan 99\n", encoding="utf-8")
+        other_tasks = other / "tasks.md"
+        both = TASKS.replace("| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |",
+                             "| CC-5 Build demo | N | — | demo.py | python3 -m unittest test_demo | [x] |\n"
+                             "| CC-6 More demo | N | — | demo.py | python3 -m unittest test_demo | [x] |")
+        other_tasks.write_text(both, encoding="utf-8")
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | Plan 99 CC-5, CC-6 |"), encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("expected exactly one card", result.render())
+        self.assertNotIn("Plan 99", result.render())
+        # The carried card must be closed in that plan.
+        other_tasks.write_text(both.replace("| CC-6 More demo | N | — | demo.py | python3 -m unittest test_demo | [x] |",
+                                            "| CC-6 More demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |"),
+                               encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertIn("Plan 99 CC-6", result.render())
+        # After the ; the prefix no longer applies: D-1 is this plan's open card.
+        other_tasks.write_text(both, encoding="utf-8")
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | Plan 99 CC-5; D-1 |"), encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertIn("D-1", result.render())
+        self.tasks.write_text(original, encoding="utf-8")
+
     def test_prose_prerequisites_are_not_read_as_cards(self):
         self.define(two_tasks=True)
         self.claim()
