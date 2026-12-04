@@ -395,6 +395,14 @@ elif path.startswith("/git/ref/heads/") and method == "GET":
         ["git", "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"],
         cwd=file.parent / "repo", text=True).strip()
     result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": tip}}
+elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "GET":
+    import subprocess
+
+    resolved = subprocess.run(["git", "rev-parse", "--verify", "--quiet", match[1] + "^{commit}"],
+                              cwd=file.parent / "repo", text=True, capture_output=True)
+    if resolved.returncode:
+        raise SystemExit("commit unavailable")
+    result = {"sha": resolved.stdout.strip()}
 elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
     result = state["runs"][match[1]]
 elif (match := re.fullmatch(r"/actions/runs/(\d+)/jobs", path)) and method == "GET":
@@ -1151,6 +1159,29 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         plan.write_text(text, encoding="utf-8")
         result = self.accepted("plan-claim", *claim)
         self.assertIn("**Owner:** " + self.MANAGER + "\n", plan.read_text(encoding="utf-8"))
+
+    def test_legacy_closed_dependency_must_be_on_the_plan_branch(self):
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        original = self.tasks.read_text(encoding="utf-8")
+        # A commit on the recorded plan branch: the legacy row counts as merged.
+        _, on_branch = self.candidate(self.base, self.WORKER, self.WORKER)
+        legacy = original.replace("test_demo | [ ] |", f"test_demo | [x] {on_branch[:8]} |", 1)
+        self.assertNotEqual(legacy, original)
+        self.tasks.write_text(legacy, encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+        # A commit that is not on the plan branch, or no commit at all, is refused.
+        stray = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                         "-p", self.base, "-m", "not on the plan branch")
+        self.tasks.write_text(original.replace("test_demo | [ ] |", f"test_demo | [x] {stray[:8]} |", 1),
+                              encoding="utf-8")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        self.tasks.write_text(original.replace("test_demo | [ ] |", "test_demo | [x] 0badc0de |", 1),
+                              encoding="utf-8")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        self.tasks.write_text(original, encoding="utf-8")
 
     def test_cross_plan_dependencies_require_closed_card_without_local_board_proof(self):
         self.define(two_tasks=True)
