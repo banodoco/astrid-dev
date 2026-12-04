@@ -23,15 +23,15 @@ Release 16 shipped safely. It ran slowly at the hand-off points: a gate that che
 
 | # | Cause | Route | Fix |
 |---|---|---|---|
-| 1 | Work moved to a later release loses its owner: H3 sat in a release with no Lead; Plan 115 row 2e is recorded nowhere; `plan move` refuses a release with no Lead, so records were hand-edited | Rule + check + tool | [#2806](https://github.com/banodoco/astrid-dev/issues/2806); rule in the retro-fixes PR |
-| 2 | Publication checks run after the step they guard: owner approval checked after the Final merge; ancestry checked for the App only | Rule + check | [#2807](https://github.com/banodoco/astrid-dev/issues/2807); rule in the retro-fixes PR |
-| 3 | The deploy path was assumed: nothing checked that pushing App `main` still deploys, or named who redeploys | Rule + environment | Rule in the retro-fixes PR; owner question 1 |
+| 1 | Work moved to a later release loses its owner: H3 sat in a release with no Lead; Plan 115 row 2e is recorded nowhere; `plan move` refuses a release with no Lead, so records were hand-edited | Rule + check + tool | [#2806](https://github.com/banodoco/astrid-dev/issues/2806); rule in [#2814](https://github.com/banodoco/astrid-dev/pull/2814) |
+| 2 | Publication checks run after the step they guard: owner approval checked after the Final merge; ancestry checked for the App only | Rule + check | [#2807](https://github.com/banodoco/astrid-dev/issues/2807); rule in [#2814](https://github.com/banodoco/astrid-dev/pull/2814) |
+| 3 | The deploy path was assumed: nothing checked that pushing App `main` still deploys, or named who redeploys | Rule + environment | Rule in [#2814](https://github.com/banodoco/astrid-dev/pull/2814); owner question 1 |
 | 4 | Boards hit GitHub's comment cap with no warning (#2086 → #2795) | Otto, with a Dev overlay | [banodoco/otto#98](https://github.com/banodoco/otto/issues/98); Dev workaround [#2808](https://github.com/banodoco/astrid-dev/issues/2808) |
-| 5 | Silences: requests unanswered past their limit, scheduled check-ins with no stop condition, messages to a retired or Codex-hosted session that went nowhere | Rule | `check-in.md` in the retro-fixes PR |
-| 6 | The by-id gate was argued, not computed: stale bases, partial or shard runs, renamed tests counted as new | Rule | `green.md` in the retro-fixes PR |
-| 7 | Proof ran on stand-in bytes, and some proof rows could not be executed as written | Rule | `release-qualification.md` in the retro-fixes PR |
-| 8 | Owner decisions had no default or date, so rows waited (Plan 38 still waits on D1) | Rule | Owner-decision home in the retro-fixes PR |
-| 9 | Generated App PR body had no plan reference, and editing the body does not re-run `landing reference` | Rule | `release.md` step 3 in the retro-fixes PR |
+| 5 | Silences: requests unanswered past their limit, scheduled check-ins with no stop condition, messages to a retired or Codex-hosted session that went nowhere | Rule already in place (run contract item 7, check-in Hourly step): actor error | None |
+| 6 | The by-id gate was argued, not computed: stale bases, partial or shard runs, renamed tests counted as new | Rule | `green.md` in [#2814](https://github.com/banodoco/astrid-dev/pull/2814) |
+| 7 | Proof ran on stand-in bytes, and some proof rows could not be executed as written | Rule | `release-qualification.md` in [#2814](https://github.com/banodoco/astrid-dev/pull/2814) |
+| 8 | Owner decisions had no default or date, so rows waited (Plan 38 still waits on D1) | Rule | Owner-decision home in [#2814](https://github.com/banodoco/astrid-dev/pull/2814) |
+| 9 | Generated App PR body had no plan reference, and editing the body does not re-run `landing reference` | Rule | `release.md` step 3 in [#2814](https://github.com/banodoco/astrid-dev/pull/2814) |
 
 ## Already fixed during the release
 
