@@ -1,5 +1,6 @@
 """Focused proof of the R16+ Final release record contract."""
 import contextlib
+import hashlib
 import io
 import json
 import subprocess
@@ -35,6 +36,55 @@ def step_record(kind, version):
 
 
 class FinalRecordTests(unittest.TestCase):
+    def test_adopted_release_12_matches_original_manifest(self):
+        # The digest is from the original publication/gate receipt, not from
+        # the adopted record. Reconstruct the historical manifest, not an R16
+        # render with newly added metadata.
+        body = (rr.ROOT / "releases/12.md").read_text(encoding="utf-8")
+        brief = release_brief(body)
+        self.assertEqual(brief["state"], "Final")
+        self.assertEqual(brief["number"], "12")
+        p = rr._payload(brief)
+        self.assertEqual(p["release"], 12)
+        self.assertEqual(p["version"], 12)
+        self.assertEqual(p["app"], "237b28be935af49c23464fa6ca1cf30db67ebaa0")
+        self.assertIsNone(p["required"])
+        expected_hash = "1f3cd5b0b06579a035adf42e62e953edca07042554fd7e8af6f357a3e0bc69f1"
+        self.assertEqual(p["evidence"]["manifest_sha256"], expected_hash)
+        self.assertEqual(p["evidence"]["manifest_blob"], "1148bd608f355465a9d4beb343fad4ba563825f0")
+        self.assertEqual(p["evidence"]["canary"],
+                         "https://github.com/banodoco/astrid-app/actions/runs/43155773142")
+        original = {
+            "schema_version": p["schema_version"],
+            "release": p["release"],
+            "agent": {"sha": p["agent"]},
+            "runtime": {"sha": p["runtime"], "schema_digest": p["runtime_schema_digest"]},
+            "tools": p["tools"],
+            "vibecomfy": p["vibecomfy"],
+            "lifecycle": p["lifecycle"],
+        }
+        raw = (json.dumps(original, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), expected_hash)
+
+    def test_finalized_number_continuity(self):
+        def brief(n, state):
+            return f"# Release {n} — Fixture\n\n**Release:** {n}\n**State:** {state}\n"
+        self.assertEqual(rr.finalized_number_errors({}), [])
+        self.assertEqual(rr.finalized_number_errors({12: brief(12, "Draft")}), [])
+        self.assertEqual(rr.finalized_number_errors({12: brief(12, "Draft"),
+                                                     13: brief(13, "Final"),
+                                                     14: brief(14, "Final"),
+                                                     15: brief(15, "Draft")}), [])
+        self.assertEqual(rr.finalized_number_errors({14: brief(14, "Final"),
+                                                     12: brief(12, "Final"),
+                                                     13: brief(13, "Draft")}),
+                         ["finalized release number gap: 13 must be Final between 12 and 14"])
+        self.assertEqual(rr.finalized_number_errors({12: brief(12, "Final"),
+                                                     15: brief(15, "Final"),
+                                                     17: brief(17, "Final")}),
+                         ["finalized release number gap: 13-14 must be Final between 12 and 15",
+                          "finalized release number gap: 16 must be Final between 15 and 17"])
+
     def test_fixture_and_exact_render_bytes(self):
         self.assertEqual(rr.final_errors(16, RECORD, "0.0.15"), [])
         self.assertEqual(rr.render(16, RECORD, SOURCE, "0.0.15").encode("utf-8"), EXPECTED)
@@ -204,6 +254,31 @@ class CheckoutTests(unittest.TestCase):
         self.assertNotEqual(self.cli(["check", "16"])[0], 0)
         self.path.write_text(RECORD, encoding="utf-8")
         self.assertEqual(self.cli(["check", "16"])[0], 0)
+
+    def test_cli_rejects_missing_or_draft_interior_and_accepts_unpinned_tail(self):
+        def legacy(n):
+            return (record_with(version=n, kind="PENDING")
+                    .replace("# Release 16", f"# Release {n}")
+                    .replace("**Release:** 16", f"**Release:** {n}"))
+
+        def draft(n):
+            return (f"# Release {n} — Fixture\n\n**Release:** {n}\n**State:** Draft\n"
+                    "\n## Publication\n\nNot pinned.\n")
+
+        self.path.write_text(RECORD, encoding="utf-8")
+        (self.root / "releases/14.md").write_text(legacy(14), encoding="utf-8")
+        middle = self.root / "releases/15.md"
+        for state in ("absent", "Draft"):
+            with self.subTest(state=state):
+                if state == "Draft":
+                    middle.write_text(draft(15), encoding="utf-8")
+                status, _, error = self.cli(["check", "16"])
+                self.assertEqual(status, 1)
+                self.assertIn("finalized release number gap: 15", error)
+        middle.write_text(legacy(15), encoding="utf-8")
+        (self.root / "releases/17.md").write_text(draft(17), encoding="utf-8")
+        self.assertEqual(self.cli(["check", "16"])[0], 0)
+        self.assertEqual(self.cli(["check", "17"])[0], 0)
 
     def test_registered_check_catches_changed_and_deleted_base_final(self):
         base = self.commit_record(RECORD)

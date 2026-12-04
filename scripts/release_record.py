@@ -266,6 +266,22 @@ def _records(root: Path, source: str | None = None):
     return result
 
 
+def finalized_number_errors(records: dict[int, str]) -> list[str]:
+    """Final numbers form an uninterrupted interval; leading/trailing Drafts are allowed.
+
+    The first recorded Final anchors the ledger, not the earliest release ever
+    shipped. A Draft in the interior is a gap just like an absent record.
+    """
+    finalized = sorted(n for n, body in records.items()
+                       if release_brief(body, strict=False)["state"] == "Final")
+    errors = []
+    for left, right in zip(finalized, finalized[1:]):
+        if right > left + 1:
+            missing = str(left + 1) if right == left + 2 else f"{left + 1}-{right - 1}"
+            errors.append(f"finalized release number gap: {missing} must be Final between {left} and {right}")
+    return errors
+
+
 def main(argv=None, *, root=ROOT):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -293,7 +309,7 @@ def main(argv=None, *, root=ROOT):
         previous = next((v for n in sorted(records, reverse=True) if n < number
                          and (v := final_version(records[n])) is not None), None)
         if args.command == "check":
-            errors = final_errors(number, body, previous)
+            errors = finalized_number_errors(records) + final_errors(number, body, previous)
             if errors:
                 raise ValueError("; ".join(errors))
         else:
