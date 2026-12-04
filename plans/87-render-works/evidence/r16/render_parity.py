@@ -201,6 +201,17 @@ def check_timing(wall_seconds, deadline_seconds, peak_rss_bytes):
 # App tests/e2e/timeline/viewing-parity/frames.ts. No simulated editor pixels.
 PREVIEW = r"""
 const cfg = JSON.parse(process.env.RENDER_PARITY_CAPTURE);
+// Unlike viewing-parity/media.ts, save-loop's generated sources have no
+// verified per-frame marker or equivalent decoded-source readback contract.
+// A ready PlayerRef, native readyState, or matching RGB is not that witness.
+// Absence of DOM media is also not proof of an authored empty frame.
+function requireIndependentMediaWitness(sample, observed) {
+  throw Error(`missing independent source-frame witness at timeline frame ${sample.frame} ` +
+    `(observed canvases=${observed.canvases}, native videos=${observed.videos}): ` +
+    'need the accepted-revision active-media inventory at this sample (including expected empty) ' +
+    'and source object identity plus mapped frame/PTS independently verified on every actual ' +
+    'managed decoder canvas or native video after seek; save-loop fixtures do not supply this witness');
+}
 const {chromium} = await import(process.env.SAVE_LOOP_PLAYWRIGHT || 'playwright');
 const browser = await chromium.launch({executablePath: process.env.SAVE_LOOP_CHROME, headless: true});
 try {
@@ -252,6 +263,14 @@ try {
     }, {...sample,width:cfg.width,height:cfg.height,revision:cfg.revision}, {timeout:60000});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     if (await page.evaluate(()=>window.__frameParityPlayer.getCurrentFrame())!==sample.frame) throw Error('preview frame moved');
+    const observed = await page.evaluate(() => {
+      const node=document.querySelector('[data-testid="video-editor-preview-surface"] .__remotion-player');
+      if (!node) throw Error('missing native composition viewport');
+      return {canvases:node.querySelectorAll('canvas').length, videos:node.querySelectorAll('video').length};
+    });
+    // Intentionally refuses until a separately verified source witness exists.
+    // Keep the full composition comparison behind this gate, not a substitute for it.
+    requireIndependentMediaWitness(sample, observed);
     await player.screenshot({path:sample.path, animations:'disabled'});
   }
 } finally { await browser.close(); }
@@ -500,7 +519,11 @@ def main(argv=None):
     parser.add_argument('--content-extent', action='store_true')
     parser.add_argument('--times', required=True)
     args = parser.parse_args(argv)
-    report = {'unit': '87-02', 'variant': args.variant, 'status': 'fail', 'stage': 'preflight'}
+    report = {'unit': '87-02', 'variant': args.variant, 'status': 'fail', 'stage': 'preflight',
+              'preview_media_readiness': {'status': 'unproven', 'reason':
+                  'missing independent accepted-revision active-media and source-frame readback'},
+              'audio_level_parity': {'status': 'unproven', 'reason':
+                  'decoded dBFS measures output only; missing independent authored expected-level oracle'}}
     try:
         run(args, report)
     except (Exception, KeyboardInterrupt) as exc:
