@@ -59,9 +59,9 @@ The helpers are cheap (`N`) and read-only. Each one quotes times, comment ids an
 3. **Sort.** Group the findings by cause before routing any ([synthesize](../../shared/workstreams/improve.md#synthesize-dont-react)), then give each group one route:
    - **Absorbed:** a one-off that the session caught and fixed in the moment, under clear guidance. Record it in one line. If an earlier retrospective or a `meta` issue records the same thing, it is not a one-off.
    - **Already fixed:** a fix landed during the release. Link it, and check that work after the fix did not hit the problem again.
-   - **Rule:** guidance is missing, unclear, or has two homes. The home comes from [improve's table](../../shared/workstreams/improve.md#where-things-go).
-   - **Check or tool:** a check refused too late, or a tool forced a workaround.
-   - **Upstream:** the rule is an Otto rule that Dev links to.
+   - **Rule:** Dev guidance is missing, unclear, or has two homes. The home comes from [improve's table](../../shared/workstreams/improve.md#where-things-go).
+   - **Check or tool:** a Dev check refused too late, or a Dev script forced a workaround.
+   - **Otto:** a workspace with no Astrid in it would have hit this too, whether through Otto's package or a rule Dev links to ([Dev or Otto](../../shared/workstreams/improve.md#dev-or-otto)).
    - **Product:** a defect in Astrid itself, found along the way.
    - **Environment:** a host, setting, permission or credential outside the repositories, which is the owner's to change.
 
@@ -88,7 +88,7 @@ The helpers are cheap (`N`) and read-only. Each one quotes times, comment ids an
    | Route | Where |
    |---|---|
    | Rule, check or tool | A `meta` issue. A change to what a check accepts is its own announced change ([improve](../../shared/workstreams/improve.md#steps), step 4). |
-   | Upstream | An issue on [Otto](https://github.com/banodoco/otto/issues) quoting the linked rule, plus a `meta` issue when Dev needs a local overlay meanwhile. |
+   | Otto | An issue on [Otto](https://github.com/banodoco/otto/issues) with a reproduction that has no Astrid in it, plus a linked `meta` issue when Dev needs a local workaround meanwhile ([Dev or Otto](../../shared/workstreams/improve.md#dev-or-otto)). |
    | Product | A `bug` or `observation`, for the next Lead's [triage](../../shared/workstreams/triage.md). |
    | Environment | A question for the owner in the report, naming the setting and who can change it. |
 
