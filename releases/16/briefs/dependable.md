@@ -6,7 +6,7 @@
 **Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026. The owner added Plan 90 on [1 December](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069).
 **Orchestrator:** Codex app chat `Set up dependable orchestrator` on the owner's computer, route S (Sol), mailbox `dependable-orchestrator` (owner, 28 Nov 2026)
 **Reviewer:** started by each plan's manager, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
-**Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2086), this lane's one message board.
+**Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2795). Earlier messages are on [#2086](https://github.com/banodoco/astrid-dev/issues/2086).
 
 **Precedence:** this brief wins over the orchestrator skill for the dependable lane. The [run contract](../../../agent/shared/run-contract.md)'s safety, proof and permission rules win over this brief. Branches, merges and pull requests follow [the pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests).
 
@@ -51,7 +51,7 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 | Plan 31 manager | Every 30 minutes at :20 and :50 | Plan complete or owner stops it |
 | Dependable orchestrator | Hourly at :55, after the second manager round | Lane complete or owner stops it |
 
-Checks retain their times. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. [Plan 90 posts on change](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7337267084). Plan 38 triage posts on change in Release 17. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Wait only for live reports through hour end. Edit the [Chrome slot](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7333405720) in place. Retry a busy slot in five minutes.
+Checks retain their times. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. [Plan 90 posts on change](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7337267084). Plan 38 triage posts on change in Release 17. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Wait only for live reports through hour end. Edit the [Chrome lease](https://github.com/banodoco/astrid-dev/issues/2795) in place. Retry a busy slot in five minutes.
 
 The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence. Plan 94’s manager check-in is closed. Urgent issues for the orchestrator go to the owner.
 
@@ -59,7 +59,7 @@ The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence.
 
 - **Orchestrator:** accountable for every plan in this lane and answers to the owner. It may cut and merge plan branches, dispatch, resume and replace chats and reviewers, and post on boards. Signs `dependable-orchestrator`.
 - **Managers:** open, resume and replace their plan's chats, write each unit's start message, relay to the orchestrator, run their plan's reviews. They never merge or run proof.
-- **Manager:** Plan 79 `r16-p79-manager`, Codex app thread `01a223eb-0bb4-7321-a96e-8d4e798755ac`, on the [lane board #2086](https://github.com/banodoco/astrid-dev/issues/2086). Existing packet manager. [Role-record request](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7383707109).
+- **Manager:** Plan 79 `r16-p79-manager`, Codex app thread `01a223eb-0bb4-7321-a96e-8d4e798755ac`, on the [lane board #2795](https://github.com/banodoco/astrid-dev/issues/2795). Existing packet manager. [Role-record request](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7383707109).
 - **Manager:** Plan 90 `r16-p90-manager`, Codex Terra at `xhigh` (owner, 1 Dec 2026), on [Plan 90 board #2449](https://github.com/banodoco/astrid-dev/issues/2449). It opens ChatGPT author and reviewer chats under the [shared Chrome rules](../../../agent/shared/workstreams/codex-app.md), with short leases and a five-minute retry. [Lead routing](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297267289)
 - **Owner:** see [Owner only](#owner-only).
 
