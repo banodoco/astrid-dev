@@ -71,7 +71,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
         self.assertEqual(workspace.config.views.hint, "run python3 scripts/astrid_dev.py sync")
         self.assertEqual([entry.id for entry in checks.REGISTRY], [
             "workspace-roots", "plan-catalog", "run-start-structure", "unique-project-numbers", "release-documents", "release-carry",
-            "active-plans-in-releases", "review-limits", "lane-briefs", "strategy-consistency",
+            "active-plans-in-releases", "review-limits", "task-table-integrity", "lane-briefs", "strategy-consistency",
             "catalog-paths", "gap-structure", "plan-files", "subjects",
             "obsolete-sources", "canonical-principles", "obsolete-templates",
             "agent-tests", "ledger", "rule-homes", "markdown-links", "link-anchors",
@@ -80,11 +80,11 @@ class ConsumerDeclarationTests(unittest.TestCase):
             "gap-boundary-assessment", "project-planning-evidence", "pack-shape",
         ])
         self.assertEqual([entry.id for entry in checks.REGISTRY if entry.trigger == "pr"],
-                         ["generated-views", "completion-assessment", "gap-boundary-assessment",
+                         ["task-table-integrity", "generated-views", "completion-assessment", "gap-boundary-assessment",
                           "project-planning-evidence", "pack-shape"])
         entries = register_dev_checks(workspace)
         self.assertEqual([entry.id for entry in entries], [
-            "dev-record-contracts", "dev-project-addresses", "dev-workspace-roots", "dev-run-start-structure", "dev-release-carry", "dev-review-limits", "dev-lane-briefs",
+            "dev-record-contracts", "dev-project-addresses", "dev-workspace-roots", "dev-run-start-structure", "dev-release-carry", "dev-review-limits", "dev-task-table-integrity", "dev-lane-briefs",
             "dev-obsolete-sources", "dev-obsolete-templates", "dev-agent-tests",
             "dev-ledger", "dev-rule-homes", "dev-mandatory-markdown-links", "dev-workstream-structure",
             "dev-generated-skills-untracked", "dev-completion-assessment",
@@ -92,7 +92,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
             "dev-new-pack-shape",
         ])
         self.assertEqual([entry.id for entry in entries if entry.trigger == "pr"],
-                         ["dev-completion-assessment", "dev-gap-boundary-assessment",
+                         ["dev-task-table-integrity", "dev-completion-assessment", "dev-gap-boundary-assessment",
                           "dev-project-planning-evidence", "dev-new-pack-shape"])
 
     def test_declared_pipeline_inventory_and_directions(self):
