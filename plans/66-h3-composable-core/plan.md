@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** h3-orchestrator, session [`session_011EzfW4exucHx4FeFWbexak`](https://claude.ai/code/session_011EzfW4exucHx4FeFWbexak)
+**Owner:** session_011EzfW4exucHx4FeFWbexak
 
 **Target milestone:** 0.3
 
