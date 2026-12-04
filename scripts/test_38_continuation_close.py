@@ -128,6 +128,15 @@ class ContinuationCloseTests(unittest.TestCase):
                 dev._dev_dependency_merge(ctx, task, {}, "run")
             dev._dev_dependency_merge(ctx, task, {}, "run")
 
+    def test_windows_review_must_explicitly_accept_one_exact_lifetime_node(self):
+        task = SimpleNamespace(task_id="38-03")
+        node = "tests/test_windows_process_binding.py::test_real_retained_handle_lifetime"
+        line = f"retained-handle-lifetime: {node} - ACCEPT new retained-handle lifetime authority"
+        self.assertEqual(dev._dev_38_retained_review(task, line), node)
+        for body in ("", line + "\n" + line, f"retained-handle-lifetime: {node}"):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, "one independent ACCEPT"):
+                dev._dev_38_retained_review(task, body)
+
     def test_close_record_uses_compare_and_publish(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

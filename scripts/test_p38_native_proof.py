@@ -40,6 +40,7 @@ class NativeProofTests(unittest.TestCase):
         self.image = "macos-26-arm64 20261123.0526.1"
         self.os = "macOS 26.7.2"
         self.retained = None
+        self.approved_retained = None
         self.extra_output = []
         self.extra_receipt = ""
         self.command_override = None
@@ -54,6 +55,7 @@ class NativeProofTests(unittest.TestCase):
         self.image = "windows-2025-vs2026 20261123.321.1"
         self.os = "Microsoft Windows Server 2025 10.0.26100"
         self.retained = RETAINED
+        self.approved_retained = RETAINED
 
     def receipt(self):
         selectors = list(FILES[self.card]) + ([self.retained] if self.retained else [])
@@ -109,7 +111,8 @@ class NativeProofTests(unittest.TestCase):
         body = receipt or self.receipt()
         claims = next(line.removeprefix("claims left: ") for line in body.splitlines() if line.startswith("claims left: "))
         return verify_native_proof(card=self.card, sha=SHA, receipt=body, claims=claims,
-                                   api=self.api, read_log=lambda repo, job: self.log())
+                                   api=self.api, read_log=lambda repo, job: self.log(),
+                                   approved_retained=self.approved_retained)
 
     def test_default_plaintext_log_fetch_and_fail_closed_errors(self):
         expected = ["gh", "api", "--hostname", "github.com", "--method", "GET",
@@ -315,6 +318,23 @@ class NativeProofTests(unittest.TestCase):
             self.verify(body)
         self.log_override = self.log().replace('PASSED ' + RETAINED, 'SKIPPED ' + RETAINED)
         with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_windows_rejects_missing_or_different_independently_approved_node(self):
+        self.as_windows()
+        self.approved_retained = None
+        with self.assertRaisesRegex(ValueError, "independent exact-tree approval"):
+            self.verify()
+        # The alternate looks like a valid Windows retained-handle test and is
+        # both selected and reported PASS, but was not the independently reviewed node.
+        self.approved_retained = RETAINED
+        self.retained = "tests/test_windows_process_binding.py::test_windows_native_retained_handle_other"
+        with self.assertRaisesRegex(ValueError, "independent exact-tree approval"):
+            self.verify()
+
+    def test_macos_rejects_stray_windows_approval(self):
+        self.approved_retained = RETAINED
+        with self.assertRaisesRegex(ValueError, "only to 38-03"):
             self.verify()
 
     def test_unavailable_skip_requires_truthful_claim(self):

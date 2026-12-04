@@ -1028,6 +1028,16 @@ def _dev_38_review_remote(ctx, board, run, review, merge, head, holder):
         trees.append(tree["sha"])
     if trees[0] != trees[1]:
         raise ValueError("continuation reviewed tree differs from merged tree")
+    return message.body
+
+
+def _dev_38_retained_review(row, body):
+    if row.task_id != "38-03":
+        return None
+    lines = re.findall(r"(?m)^retained-handle-lifetime: (\S+) - ACCEPT new retained-handle lifetime authority$", body)
+    if len(lines) != 1 or len(re.findall(r"(?m)^retained-handle-lifetime:", body)) != 1:
+        raise ValueError("38-03 requires one independent ACCEPT of the exact new retained-handle lifetime authority test")
+    return lines[0]
 
 
 def _dev_closed(row, ctx=None):
@@ -1191,10 +1201,11 @@ def _dev_dependency_merge(ctx, row, board, run):
         _dev_38_source_evidence(ctx, row, check_live_ref=True)
         _dev_38_first_merge_remote(row, head)
         review = closed[0][len(prefix):-len(suffix)]
-        _dev_38_review_remote(ctx, board, run, review, merge, head, holder)
+        review_body = _dev_38_review_remote(ctx, board, run, review, merge, head, holder)
+        approved_retained = _dev_38_retained_review(row, review_body)
         from p38_native_proof import verify_native_proof
         receipt = _dev_linked_comment(ctx, board, proof)
-        verify_native_proof(card=row.task_id, sha=merge, receipt=receipt.get("body") or "", api=_dev_api, claims=claims)
+        verify_native_proof(card=row.task_id, sha=merge, receipt=receipt.get("body") or "", api=_dev_api, claims=claims, approved_retained=approved_retained)
 
 
 def _dev_legacy_38_01(ctx, row, board, run):
@@ -2096,10 +2107,6 @@ def _dev_close_evidence(workspace, args):
         _dev_38_source_evidence(ctx, row, check_live_ref=True)
         _dev_38_first_merge(root, row, head)
     proof = _dev_run_evidence(ctx, board, row, repository, merge, args.run)
-    if _dev_is_38_continuation(ctx, row):
-        from p38_native_proof import verify_native_proof
-        item = _dev_linked_comment(ctx, board, proof)
-        verify_native_proof(card=row.task_id, sha=merge, receipt=item.get("body") or "", api=_dev_api, claims=ready[5])
     # Closure does not delete anything. Confirm the manager already performed
     # the cleanup named by close-task rather than emitting a false closed line.
     if not args.branch_deleted or not args.worktree_removed:
@@ -2130,6 +2137,12 @@ def _dev_close_evidence(workspace, args):
             raise ValueError("review evidence needs resolvable reviewed and merged trees")
         if reviewed_tree.stdout.strip() != merged_tree.stdout.strip():
             raise ValueError("reviewed tree differs from merged tree; ACCEPT on the exact merged SHA required")
+    if _dev_is_38_continuation(ctx, row):
+        approved_retained = _dev_38_retained_review(row, review_message.body)
+        from p38_native_proof import verify_native_proof
+        item = _dev_linked_comment(ctx, board, proof)
+        verify_native_proof(card=row.task_id, sha=merge, receipt=item.get("body") or "", api=_dev_api,
+                            claims=ready[5], approved_retained=approved_retained)
     # With an explicitly not-needed review, the exact merged-head proof above
     # supplies the tree match; there is no reviewed candidate to compare.
     claims = ready[5]

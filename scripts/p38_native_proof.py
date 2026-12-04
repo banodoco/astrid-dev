@@ -250,13 +250,15 @@ def _read_github_log(repository, job_id):
     return result.stdout
 
 
-def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None):
+def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None, approved_retained=None):
     """Return the canonical job URL or raise ValueError; never launch a job.
 
     ``api(method, endpoint)`` returns decoded GitHub JSON. ``read_log(repo,
     job_id)`` optionally supplies the decoded exact job log; by default it is
-    fetched via ``gh api``. The receipt is the board proof
-    document also checked by the caller's normal focused-proof machinery.
+    fetched via ``gh api``. The receipt is the board proof document also
+    checked by the caller's normal focused-proof machinery. For 38-03,
+    ``approved_retained`` is the exact node independently approved on the
+    merged tree by the caller's review-evidence validation.
     """
     if card not in FILES or not isinstance(sha, str) or not _SHA.fullmatch(sha):
         raise ValueError("native proof is only defined for exact 38-02/03 SHAs")
@@ -319,11 +321,16 @@ def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None):
     retained = None
     if card == "38-03":
         retained = _field(receipt, "retained-handle")
+        if (not isinstance(approved_retained, str) or not _NODE.fullmatch(approved_retained)
+                or approved_retained != retained):
+            raise ValueError("native Windows retained-handle test must match independent exact-tree approval")
         if (not _NODE.fullmatch(retained) or not retained.startswith("tests/test_windows_")
                 or not re.search(r"handle|authority", retained, re.I)
                 or not re.search(r"retain|outlive|lifetime|preserv|adopt", retained, re.I)):
             raise ValueError("native Windows proof needs a named retained-handle lifetime test")
         required.append(retained)
+    elif approved_retained is not None:
+        raise ValueError("native retained-handle approval applies only to 38-03")
     if len(selectors) != len(set(selectors)) or set(selectors) != set(required):
         raise ValueError("native receipt must name exactly the required selectors")
     passed, full_files = _proof_nodes(lines, job, sha, card, retained)
