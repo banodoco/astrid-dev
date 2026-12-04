@@ -999,6 +999,22 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             with self.subTest(receipt=failing):
                 self.assertFalse(_dev_passing_receipt(failing, sha, proof))
 
+    def test_receipt_token_may_end_a_sentence(self):
+        from otto_dev import _dev_passing_receipt, _dev_proof_tokens
+
+        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
+        proof = "python3 -m pytest -k US-P"
+        tokens = _dev_proof_tokens(proof)
+        self.assertTrue(tokens)
+        ending = f"Proof at {sha}: 12 passed, exit 0 for " + " ".join(tokens) + "."
+        self.assertTrue(_dev_passing_receipt(ending, sha, proof))
+        # A token that continues into a longer name is not the token.
+        for longer in (" ".join(token + ".py" for token in tokens),
+                       " ".join(token + "x" for token in tokens)):
+            with self.subTest(receipt=longer):
+                self.assertFalse(_dev_passing_receipt(
+                    f"Proof at {sha}: 12 passed, exit 0 for {longer}", sha, proof))
+
     def distinct_merge_candidate(self):
         # The worker commit is genuinely contained in a merge whose tree has
         # additional manager changes; the merge is itself on the plan branch.
