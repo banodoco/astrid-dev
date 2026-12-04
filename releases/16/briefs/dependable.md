@@ -18,7 +18,7 @@ Release 16 delivered the qualified Linux baseline. In Release 17, finish the acc
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [93 ComfyUI Desktop and existing environments](../../../plans/93-comfyui-desktop-and-existing-environments/plan.md) | 16 | Base landed in Agent `release/16/main`; Desktop worker and App evidence before the cut, Windows witnesses after publication | astrid-agent and astrid-app `release/16/plan-93` |
+| [93 ComfyUI Desktop and existing environments](../../../plans/93-comfyui-desktop-and-existing-environments/plan.md) | 17 | Confirm the remaining CD-3 claim on the current Agent base. CD-4 and PACK-C retain their existing evidence and custody. CD-5 and CD-0L await verified served Release 16 and the owner’s tester handoff. | astrid-agent: `release/17/plan-93`; astrid-app: `release/17/plan-93` (uncut). |
 | [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 18 | LM-6 continues on its exact task branch in Release 17 once the integrated tuple and owner-approved venue are available | `task/79/LM-6` at `2d71dc7785cad1755dc7167abbe8a4b40c444384` |
 | [90 Workflow set-up exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 18 | The Release 17 continuation starts from the preserved WS-9 branch. Plan 94 consumes the producer only after release integration | Agent `task/90/ws9-preview-r2` at `5661a4790748536121365a5b7e6eba4ea5e2da3f`; Dev `task/90/ws-9-evidence-r1` at `6f9507a094599dd0aeab7c2cce3e501dd583596b` is evidence only |
 | [31 Releases from astrid-dev](../../../plans/31-releases-from-astrid-dev/plan.md) | 16 | [Dev #2485](https://github.com/banodoco/astrid-dev/pull/2485) and [App #420](https://github.com/banodoco/astrid-app/pull/420) landed. The [freeze alignment sequence](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7303389747) supplies the frozen inputs. The [Lead approved](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7303640546) a scratch-only rehearsal from frozen inputs. R16-31-R follows the rehearsal and the Lead runs R16-31-G | astrid-dev and astrid-app `release/16/plan-31` |
@@ -30,6 +30,8 @@ Release 16 delivered the qualified Linux baseline. In Release 17, finish the acc
 Current work is the [Release 17 inclusion table](../../17.md#rulings), which names the carried rows and exact continuation refs for Plans 31, 35, 79, 87, 90, 93 and 110. It supersedes the older Release 18 hold in the plan rows above. Card scopes and review limits are in each plan’s task record, including [Plan 35](../../../plans/35-one-home-for-user-state/tasks.md), [Plan 87](../../../plans/87-render-works/tasks.md) and [Plan 93](../../../plans/93-comfyui-desktop-and-existing-environments/tasks.md). Activate new managers only once their Run start and claim prerequisites pass on main. Plan 94 and Plan 38 are in core.
 
 For Plan 35, preserve Agent `release/16/plan-35` at `f59cc40cba7f25872def3be4603fd78a10bf1431` and Runtime `release/16/plan-35` at `c7019b00f270a1cb173d9e4f0bf9852c95a3147c`. Confirm the exact App base for S35-2a. For Plan 87, preserve the Release 15 plan refs Agent `a2ca3b7f7780891997a5ac8ee41c42631c066882`, Runtime `753d39911db5b7bc3117d871898a75c1f624601d` and App `7040f5f6735df30c73c2b4312390fa5390a37172`.
+
+Plan 93 continues from Agent `release/16/plan-93` at `93515dba8276200ba3557d17c3b1ce8a9ce272d6` and App `release/16/plan-93` at `cc1d48f016fde55ad6b0609c619d8a4bcec56823`. PACK-C stays with its existing writer on [App #413](https://github.com/banodoco/astrid-app/pull/413). The 59 focused public Desktop cases passed on Agent `6d621e407b2753069035ccb264871198fa24d32d`; reconcile the specific remaining claim before dispatch. [Current-base proof](https://github.com/banodoco/astrid-agent/actions/runs/47383469467)
 
 ## How it runs
 
@@ -67,13 +69,19 @@ The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the W
 - **Orchestrator:** accountable for every plan in this lane and answers to the owner. It may cut and merge plan branches, dispatch, resume and replace chats and reviewers, and post on boards. Signs `dependable-orchestrator`.
 - **Managers:** open, resume and replace their plan's chats, write each unit's start message, relay to the orchestrator, run their plan's reviews. They never merge or run proof.
 - **Manager:** Plan 31 `r16-p31-manager`, local Codex app thread `01a224c9-8f24-7393-bbb1-37e1e149960f`, reports on [#2795](https://github.com/banodoco/astrid-dev/issues/2795).
-- **Manager:** Plan 35 `r17-p35-manager`, local Codex Terra at `xhigh`, thread `01a241c6-905f-74a0-bac7-e64a9d455185`. Waits for recorded Release 17 activation and plan board. Earlier [#2033](https://github.com/banodoco/astrid-dev/issues/2033) and any live author reservations stay with their existing custodians.
+- **Manager:** Plan 35 `r17-p35-manager`, local Codex Terra at `xhigh`, thread `01a241c6-905f-74a0-bac7-e64a9d455185`. Waits for the claim record on main before worker dispatch. Earlier [#2033](https://github.com/banodoco/astrid-dev/issues/2033) and any live author reservations stay with their existing custodians.
 - **Manager:** Plan 79 `r16-p79-manager`, local Codex app thread `01a223eb-0bb4-7321-a96e-8d4e798755ac`, reports on [#2795](https://github.com/banodoco/astrid-dev/issues/2795).
-- **Manager:** Plan 87 `r17-p87-manager`, local Codex Terra at `xhigh`, thread `01a241c6-a478-7da0-b467-37f5cbcf3099`. Waits for recorded Release 17 activation and plan board. Earlier [#1776](https://github.com/banodoco/astrid-dev/issues/1776) is history.
+- **Manager:** Plan 87 `r17-p87-manager`, local Codex Terra at `xhigh`, thread `01a241c6-a478-7da0-b467-37f5cbcf3099`. Waits for the claim record on main before worker dispatch. Earlier [#1776](https://github.com/banodoco/astrid-dev/issues/1776) is history.
 - **Manager:** Plan 90 `r16-p90-manager` (board [#2449](https://github.com/banodoco/astrid-dev/issues/2449)), local Codex Terra at `xhigh`, thread `01a22f32-5d99-7fc0-b208-c913ef47c3a5`.
-- **Manager:** Plan 93 `r16-p93-manager`, local Codex Terra thread `01a21581-e1ef-7012-9383-ce40dfbad178`, reports on [#2795](https://github.com/banodoco/astrid-dev/issues/2795) during handoff. Earlier [#2032](https://github.com/banodoco/astrid-dev/issues/2032) is closed. The original R and recovery RF each used 1 of 1 rounds.
+- **Manager:** Plan 93 `r16-p93-manager`, local Codex Terra thread `01a21581-e1ef-7012-9383-ce40dfbad178`, reports on the Plan 93 board and uses [#2795](https://github.com/banodoco/astrid-dev/issues/2795) for lane coordination. Earlier [#2032](https://github.com/banodoco/astrid-dev/issues/2032) is closed. The original R and recovery RF each used 1 of 1 rounds.
 - **Manager:** Plan 110 `plan-110-manager`, existing Codex manager hosted in Claude session `session_011EzfVz36HWvaAAYCWA8ow8`, reports on [#2141](https://github.com/banodoco/astrid-dev/issues/2141). The host retains its existing keep-alive and accountability.
 - **Owner:** see [Owner only](#owner-only).
+
+- **Manager board, Plan 35:** https://github.com/banodoco/astrid-dev/issues/2847
+
+- **Manager board, Plan 87:** https://github.com/banodoco/astrid-dev/issues/2848
+
+- **Manager board, Plan 93:** https://github.com/banodoco/astrid-dev/issues/2849
 
 ## Standing rulings
 
