@@ -19,8 +19,9 @@
 
 **Proof and limits:** The Release 16 CPU queue landed all 11 items. Runtime candidate `b1ba26e8` passed 127 focused tests, including 17 revocation cases, and reproduced its generated clients. Current-base and consumer joins, App proof and installed proof remain open. [Grant receipt](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7322098222)
 
-**Review rounds:** Not agreed for the Release 17 carry. The historical [Runtime RS1](https://github.com/banodoco/astrid-dev/issues/2033#issuecomment-7182454772) and [Agent R](https://github.com/banodoco/astrid-dev/issues/2033#issuecomment-7183416613) each ran once and closed. The receiving security check uses the next already-declared Plan 35 or Plan 90 stop.
+**Review rounds:** Accepted — zero new rounds for the Release 17 carry. The historical [Runtime RS1](https://github.com/banodoco/astrid-dev/issues/2033#issuecomment-7182454772) and [Agent R](https://github.com/banodoco/astrid-dev/issues/2033#issuecomment-7183416613) each ran once and closed. Independent per-task review stays. Receiving-security review uses the declared Plan 90 stop. The pre-approved spare remains available if a finding requires it. [Lead disposition](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7419695346)
 
+**Readiness:** 2026-12-04 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:fe77d9bfec60ec24cd3238297f4a18629e9f2956d7729c3e17fc204ea8f63ccb
 ## Owner decisions
 
 The owner and Lead accepted only the named carry. The typed store, restore enrollment and recovery-hook decisions below remain open. No live RunPod run or spend is authorized. [Owner handoff](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413464855) · [Release 17 limits](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413487073)
