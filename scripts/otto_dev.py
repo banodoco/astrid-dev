@@ -1952,8 +1952,10 @@ def _dev_passing_receipt(body, sha, proof):
         return False
     if not re.search(r"\b(?:[1-9]\d* passed|exit(?: code)?[: ]+0|success|OK)\b", result, re.I):
         return False
+    # A token may end a sentence ("… US-P."), but not continue as a longer
+    # path or name ("US-P.py", "US-Px").
     return all(re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(token)
-                         + r"(?![A-Za-z0-9_./-]|::)", body)
+                         + r"(?![A-Za-z0-9_/-]|\.[A-Za-z0-9_/-]|::)", body)
                for token in _dev_proof_tokens(proof))
 
 
