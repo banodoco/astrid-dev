@@ -1,0 +1,40 @@
+name: PACK-C exact App browser proof
+
+on:
+  push:
+    branches: ['proof/93/pack-c-browser']
+
+permissions:
+  contents: read
+
+jobs:
+  original-browser-files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: banodoco/astrid-app
+          ref: 9b0d60d92487c827a0eb1f6b49e7b1e7cb957a0f
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.19.0'
+      - name: Verify the reviewed source and install pinned App dependencies
+        working-directory: app
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '9b0d60d92487c827a0eb1f6b49e7b1e7cb957a0f'
+          test "$(git rev-parse 'HEAD^{tree}')" = '6c18c9b30e0bdfb9698452658250116dd75c1709'
+          npm ci --legacy-peer-deps
+      - name: Install the App lockfile's Playwright Chromium
+        working-directory: app
+        run: npx --no-install playwright install chromium
+      - name: Run the three unchanged browser test files
+        working-directory: app
+        run: |
+          npx --no-install vitest run --config config/testing/vitest.config.ts \
+            config/vite/extensionImportMap.test.ts \
+            src/tools/video-editor/runtime/admittedElement.realModule.test.ts \
+            src/tools/video-editor/runtime/useExtensionLoaderWiring.hydration.test.tsx
