@@ -1316,7 +1316,11 @@ def _dev_dependency_review(ctx, row, board, run):
 
 
 # A row closed by hand before the close transition existed: "[x] <sha> …".
-_DEV_LEGACY_CLOSED = re.compile(r"\[x\] ([0-9a-f]{7,40})(?![0-9A-Za-z])")
+_DEV_LEGACY_CLOSED = re.compile(r"\[x\] (?:(Agent|Runtime|App|Dev|VibeComfy) )?([0-9a-f]{7,40})(?![0-9A-Za-z])")
+# "[x] Agent 6adc9b79" names the repository; the check then looks only there.
+_DEV_LEGACY_REPOSITORIES = {"Agent": "banodoco/astrid-agent", "Runtime": "banodoco/astrid-runtime",
+                            "App": "banodoco/astrid-app", "Dev": "banodoco/astrid-dev",
+                            "VibeComfy": "banodoco/vibecomfy"}
 
 
 def _dev_legacy_merge(ctx, row):
@@ -1328,8 +1332,12 @@ def _dev_legacy_merge(ctx, row):
     """
     from urllib.parse import quote
 
-    sha = _DEV_LEGACY_CLOSED.match(row.progress)[1]
-    for repository, branch in _dev_branch_pairs(ctx).items():
+    label, sha = _DEV_LEGACY_CLOSED.match(row.progress).groups()
+    pairs = _dev_branch_pairs(ctx)
+    if label:
+        named = _DEV_LEGACY_REPOSITORIES[label]
+        pairs = {repository: branch for repository, branch in pairs.items() if repository == named}
+    for repository, branch in pairs.items():
         try:
             commit = _dev_api("GET", f"/repos/{repository}/commits/{sha}")
             ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
