@@ -41,7 +41,7 @@ The governing idea: **a flag is a symptom.** Answer the question, and also ask w
    - **what I will do if nobody answers, and by when**;
    - what is blocked meanwhile, and what I carry on with.
 
-   For a shell-capable recorded plan role filing on its plan's manager board, use `submit blocked` or `submit request` with the complete board document (see [workflow commands](../../../docs/workflow-transitions.md)); record in-scope decisions via `submit status` or `submit ready-proof` as appropriate. ChatGPT workers post the same documents directly. For flags routed to a different board (for example the Lead's or lane board), or a message type not supported by `submit`, use the existing board procedure; never redirect a flag merely to fit the CLI. A flag with a default never stalls the run.
+   For a shell-capable recorded plan role filing on its plan's manager board, use `submit blocked` or `submit request` with the complete board document (see [workflow commands](../../../docs/workflow-transitions.md)); record in-scope decisions via `submit status` or `submit ready-proof` as appropriate. ChatGPT workers post the same documents directly. For flags routed to a different board (for example the Lead's or lane board), or a message type not supported by `submit`, use the existing board procedure; never redirect a flag merely to fit the CLI. A flag with a default never stalls the run: when its time passes unanswered, the sender applies the default and records it at the answer's home as `(default, <date>)`.
 4. **Before calling something a code failure, check the venue.** If it fails only on one machine, CI pool or harness, say so: that is a different flag, about the venue.
 
 ## Answering a flag
