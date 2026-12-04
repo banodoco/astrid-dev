@@ -82,6 +82,9 @@ Evidence: first-parent history of `origin/release/16/plan-35` in astrid-agent an
 | R16-P35-04 state survives backup and restore | N | 03 | astrid-runtime | `python -m pytest -p no:cacheprovider --noconftest -q tests/test_user_state_restore.py tests/test_app_state.py -k "not http_owner and not generated_python_client"` | [x] PR #126, merge `b7e21c61593920e9e0c6006d5eef8cc8e73522b6` |
 | R16-P35-RS1 review of Runtime work | S | 03, 04 | astrid-runtime | review receipt | [x] PR #127, merge `c7019b00f270a1cb173d9e4f0bf9852c95a3147c` |
 
+
+**Test inventory:** App `src/shared/hooks/projects/__tests__/useProjectSelection.test.ts`, `src/shared/contexts/__tests__/projectSelectionStore.test.ts`, `src/tools/video-editor/runtime/extensionStateRepositoryProvider.test.ts`, `src/tools/video-editor/runtime/extensionStateRepositoryIndexedDB.test.ts`, `src/tools/travel-between-images/hooks/__tests__/useHiddenShots.test.ts`, `src/tools/join-clips/lib/__tests__/clipPendingActions.test.ts`, `src/tools/travel-between-images/hooks/settings/useShotSettings.test.tsx`, `src/shared/settings/settingsStore.test.ts`, and the existing ESLint checks. Agent `tests/core/pack/test_source_setup.py`, `tests/core/execution/test_custody_broker.py`, and `tests/integrations/test_runpod_cpu_path.py`. Runtime `tests/test_user_grants.py`, `tests/test_app_state.py`, and `tests/test_user_state_restore.py`. Verify each card’s selectors against its exact current base.
+
 ### Remaining cards (owner-deferred to after Release 16, 26 November)
 
 All rows below are outside the 4 December cut unless the owner says otherwise. They are dispatchable as written once their blocker is cleared.
