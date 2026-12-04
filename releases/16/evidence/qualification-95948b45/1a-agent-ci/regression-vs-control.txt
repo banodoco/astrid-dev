@@ -1,0 +1,1 @@
+tests/packs/test_text_card_render.py::TextCardRenderTest::test_text_card_render_smoke
