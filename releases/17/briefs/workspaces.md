@@ -81,6 +81,7 @@ Dated and append-only; this is the one home for this lane's rulings.
   - Check-ins run every 30 minutes, for the orchestrator and all three managers; the STATUS stays hourly.
   - 1 Dec 2026 (owner): Plan 117 joins the lane under its own Codex manager, `r17-p117-manager`, Terra at High effort, "driven to completion" by this orchestrator. Its Otto work lands on Otto `main` like Plan 113's; its astrid-dev work follows Release 17's record (`release/17/plan-117`, the Lead merges into `release/17/main`).
   - 1 Dec 2026 (owner, ~21:40Z: "I'm happy for you to land everything else"): Plan 117's astrid-dev cards land on `main` like Plans 113 and 114, through plan branch `project/117-workflow-cli`, not `release/17/*`, which waits for Release 16 Final. The Plan 114 rename window (D2) is delegated to the orchestrator: Friday 4 December from 10:00Z, or the first hour after Release 16 is announced Final if later, announced on the lane boards on 3 December.
+  - 2 Dec 2026 (owner): **Plan 114 is cancelled.** What landed on `main` stays. DD-5 (the rename), DD-8 and R do not run, and `r17-p114-manager` stops. Its remaining ground moves to banodoco/otto's astrid-dev adoption project. Plan 117 lands when its last rows are done.
   - The owner accepted the planner's recommendations on the open decisions: Plan 114's D2 and Plan 113's D6 and D9.
 
 ## Context

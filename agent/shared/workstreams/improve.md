@@ -29,6 +29,8 @@ Enter through [astrid-dev](../../start.md). Words follow the [glossary](../gloss
 
 ## Where things go
 
+**Otto or astrid-dev first.** Ask: would a new `otto new` workspace that has never seen Astrid need this? If yes, the change belongs in Otto. File an issue on `banodoco/otto` and fix it there, and astrid-dev receives it by a pin bump. If no, it belongs here, at one of the homes below. If both, the mechanism goes to Otto and the Astrid policy stays here as configuration or a named local rule. The rule and its reasons are [Otto's layer rule](https://github.com/banodoco/otto/blob/main/guidance/workstreams/improve.md#which-layer-otto-or-the-workspace); the guidance still to move is tracked in [otto#65](https://github.com/banodoco/otto/issues/65).
+
 Classify instructions by responsibility or trigger using [Otto's author guidance](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance). A procedure belongs to the role that performs it, not the role that dispatches it; shared policy has one home. Regenerate both indexes in each role after moving a workstream.
 
 | Kind of thing | Its one home | Enforced by |
