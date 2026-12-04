@@ -1,0 +1,179 @@
+{
+  "fields": {
+    "progress": {
+      "source": "agent/shared/run-contract.md#coordination-boards-and-check-ins",
+      "source_text": "\"no change\" is one line",
+      "example": "progress: D-1 reserved; D-2 waits"
+    },
+    "acted on": {
+      "source": "agent/shared/run-contract.md#coordination-boards-and-check-ins",
+      "source_text": "what was acted on since the last update",
+      "example": "acted on: none",
+      "roles": [
+        "manager",
+        "orchestrator",
+        "lead"
+      ],
+      "types": [
+        "STATUS"
+      ]
+    },
+    "cursor": {
+      "source": "agent/shared/run-contract.md#coordination-boards-and-check-ins",
+      "source_text": "putting each cursor in your STATUS",
+      "example": "cursor: 1000",
+      "roles": [
+        "manager",
+        "orchestrator",
+        "lead"
+      ],
+      "types": [
+        "STATUS"
+      ]
+    },
+    "flags": {
+      "source": "agent/shared/workstreams/flags.md#counts",
+      "source_text": "flags: raised <n> (<n> up a level, <n> to the owner), answered <n>, sent back <n>, doc gaps fixed <n>",
+      "example": "flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0",
+      "roles": [
+        "manager",
+        "orchestrator",
+        "lead"
+      ],
+      "types": [
+        "STATUS"
+      ],
+      "pattern": "raised [0-9]+ \\([0-9]+ up a level, [0-9]+ to the owner\\), answered [0-9]+, sent back [0-9]+, doc gaps fixed [0-9]+"
+    },
+    "decision needed": {
+      "source": "agent/shared/workstreams/flags.md#raising-a-flag",
+      "source_text": "the decision needed;",
+      "example": "decision needed: choose a proof venue"
+    },
+    "options": {
+      "source": "agent/shared/workstreams/flags.md#raising-a-flag",
+      "source_text": "the options;",
+      "example": "options: Mac or Linux"
+    },
+    "recommendation": {
+      "source": "agent/shared/workstreams/flags.md#raising-a-flag",
+      "source_text": "my recommendation and why;",
+      "example": "recommendation: Mac"
+    },
+    "why": {
+      "source": "agent/shared/workstreams/flags.md#raising-a-flag",
+      "source_text": "my recommendation and why;",
+      "example": "why: exact pinned environment is available"
+    },
+    "default": {
+      "source": "agent/shared/workstreams/flags.md#raising-a-flag",
+      "source_text": "what I will do if nobody answers, and by when",
+      "example": "default: leave the guarded action blocked"
+    },
+    "deadline": {
+      "source": "agent/shared/workstreams/flags.md#raising-a-flag",
+      "source_text": "what I will do if nobody answers, and by when",
+      "example": "deadline: next check-in"
+    },
+    "blocked": {
+      "source": "agent/shared/workstreams/flags.md#raising-a-flag",
+      "source_text": "what is blocked meanwhile, and what I carry on with.",
+      "example": "blocked: merged proof"
+    },
+    "continuing": {
+      "source": "agent/shared/workstreams/flags.md#raising-a-flag",
+      "source_text": "what is blocked meanwhile, and what I carry on with.",
+      "example": "continuing: inspect independent evidence"
+    },
+    "outcome": {
+      "source": "agent/roles/manager/whole-project.md#report",
+      "source_text": "what changed;",
+      "example": "outcome: demo landed"
+    },
+    "proof": {
+      "source": "agent/roles/manager/whole-project.md#report",
+      "source_text": "what is proven, on which exact versions;",
+      "example": "proof: exact SHA and passing receipt"
+    },
+    "failures": {
+      "source": "agent/roles/manager/whole-project.md#report",
+      "source_text": "what failed and why;",
+      "example": "failures: none, or failure and reason"
+    },
+    "decisions needed": {
+      "source": "agent/roles/manager/whole-project.md#report",
+      "source_text": "each decision that needs them.",
+      "example": "decisions needed: none"
+    },
+    "check-ins": {
+      "source": "agent/shared/run-contract.md#coordination-boards-and-check-ins",
+      "source_text": "confirming in its closing report that none remain",
+      "example": "check-ins: cancelled; none remain",
+      "roles": [
+        "manager",
+        "orchestrator",
+        "lead"
+      ],
+      "pattern": "cancelled; none remain"
+    }
+  },
+  "formats": {
+    "status": {
+      "types": [
+        "STATUS"
+      ],
+      "fields": [
+        "progress",
+        "acted on",
+        "cursor",
+        "flags"
+      ]
+    },
+    "blocked": {
+      "types": [
+        "BLOCKED"
+      ],
+      "fields": [
+        "decision needed",
+        "options",
+        "recommendation",
+        "why",
+        "default",
+        "deadline",
+        "blocked",
+        "continuing"
+      ]
+    },
+    "request": {
+      "types": [
+        "REQUEST"
+      ],
+      "fields": [
+        "decision needed",
+        "options",
+        "recommendation",
+        "why",
+        "default",
+        "deadline",
+        "blocked",
+        "continuing"
+      ]
+    },
+    "closing-report": {
+      "types": [
+        "STATUS",
+        "DONE"
+      ],
+      "fields": [
+        "outcome",
+        "proof",
+        "failures",
+        "decisions needed",
+        "check-ins",
+        "acted on",
+        "cursor",
+        "flags"
+      ]
+    }
+  }
+}

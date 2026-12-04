@@ -38,26 +38,27 @@ This page is the one home for closing a task. The [pipeline](../pipeline.md#bran
    - The reviewed tree equals the tree you will merge (`git rev-parse <sha>^{tree}`). If it differs, run the next review round, not a merge.
 3. **Make the evidence durable.** Every claim cites something another session can read: a CI run id, or the counts and failing ids pasted into the post. A path inside your container is never the only evidence: logs that back a reported count go into a CI run or into the post before the folder is deleted.
 4. **Merge and record.**
-   - Merge with `--no-ff` in a scratch worktree, run the task's focused proof on the merged tree, push, and post MERGED with the merge SHA, its tree, the proof's run id, the review link and `claims left:`.
-   - The task's `tasks.md` row gets its tick, its `claims left:` and any kept review findings, in the next progress PR.
+   - Merge with `--no-ff` in a scratch worktree, run the task's focused proof on the merged tree and push. Record the merge SHA, tree, proof's run id, review link and `claims left:` in durable evidence; do not post a second MERGED by hand.
+   - At step 6, after cleanup, use `task close <plan> <card>` with the linked READY-PROOF, exact merge SHA, passing merged-head proof, review evidence and cleanup attestations (see [workflow commands](../../../docs/workflow-transitions.md)). It writes the tick and `claims left:` into the Progress cell and posts MERGED with the `closed:` line. Put that row and any kept review findings in the next progress PR.
 5. **Clean up.**
    - Delete the remote task branch, and any scratch branch made for this task.
    - Remove the worker's worktree, its environment folder (`<worktree>.env`), and the scratch merge and proof folders.
    - Once step 3 has copied what they back, delete the local logs.
    - Check the disk before the next dispatch. If less than a fifth of the session's allowance is free, clean further first; a full disk loses evidence and stalls every unit.
-6. **Hand on.** Find the rows whose Depends this merge completes, dispatch the next one, and name any that still wait, with what they wait on, in the next STATUS.
+6. **Hand on.** Run the `task close` checkpoint after cleanup for a supported release-linked plan; confirm the receipt and publish the progress record before dispatching the next dependent card. Find the rows whose Depends this merge completes, dispatch the next one, and name any that still wait, with what they wait on, in the next STATUS.
 
 ## The closed line
 
 The MERGED post's last line shows the steps ran:
 
 ```text
-closed: proof <run id>, review <post id or "not needed: route N">, tree matches, claims left: <none or list>, branch deleted, worktree removed
+closed: proof <run id> (READY-PROOF <link>), review <post id or "not needed: no review stop declared for this card">, tree matches, claims left: <none or list>, branch deleted, worktree removed
 ```
 
-A MERGED post without it is a task that was not closed. The Lead's health check counts them.
+The transition includes the linked READY-PROOF beside the proof reference in this line. A MERGED post without it is a task that was not closed. The Lead's health check counts them.
 
 ## Limits
 
+- The command does not merge, run tests, delete branches or remove worktrees; attest cleanup only after doing it. Fetch the actual plan and task refs before invoking it. A board proof receipt must name the exact merged SHA, focused selectors and passing result; a worker's candidate proof alone is not sufficient. On the explicitly authorized release-less manual path, link the manager's focused run on the returned SHA and separate focused run on the scratch merge in the receipt, then retain the manual tick and MERGED/closed line procedure after proof and cleanup. For a supported plan with missing or legacy holder/evidence, escalate reconciliation; do not bypass a guard by fabricating evidence.
 - It closes one task. A plan closes by its review rows and its plan PR ([pipeline](../pipeline.md#branches-and-pull-requests)).
 - It deletes only what this task made, never a shared clone, another task's worktree, or a branch someone else may still push.

@@ -5,6 +5,8 @@ import re
 import subprocess
 import sys
 
+from otto.markdown import key_value_lines
+
 
 class Refused(Exception):
     pass
@@ -16,7 +18,8 @@ def api(path, *, pages=False, raw=False):
         command += ["--paginate", "--slurp"]
     if raw:
         command += ["-H", "Accept: application/vnd.github.raw+json"]
-    output = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    # Raw record bytes must not pass through universal-newline translation.
+    output = subprocess.run(command, check=True, capture_output=True, text=not raw).stdout
     if raw:
         return output
     value = json.loads(output)
@@ -33,14 +36,24 @@ def sha(value):
     return value
 
 
+def field_values(text, name):
+    return [value for key, separator, value in key_value_lines(text, style="bold")
+            if separator and key == name]
+
+
 def state(record, release):
-    # The release record's metadata is before the first section heading.
-    header = record.split("\n## ", 1)[0]
-    numbers = re.findall(r"^\*\*Release:\*\* (.+)$", header, re.M)
-    states = re.findall(r"^\*\*State:\*\* (.+)$", header, re.M)
+    # Match the release record parser's header boundary and field semantics.
+    header = re.split(r"^## ", record.decode("utf-8"), maxsplit=1, flags=re.M)[0]
+    numbers = field_values(header, "Release")
+    states = field_values(header, "State")
     if numbers != [str(release)] or len(states) != 1:
         return None
     return states[0]
+
+
+def patch_states(patch, marker):
+    changed = "\n".join(line[1:] for line in patch.splitlines() if line.startswith(marker))
+    return field_values(changed, "State")
 
 
 def approval(repo, pr, release, owner):
@@ -57,8 +70,8 @@ def approval(repo, pr, release, owner):
     if len(files) != info["changed_files"] or len(matches) != 1 or matches[0]["status"] != "modified":
         raise Refused(failure)
     patch = matches[0].get("patch", "")
-    if (patch.splitlines().count("-**State:** Draft") != 1
-            or patch.splitlines().count("+**State:** Final") != 1):
+    if (patch_states(patch, "-").count("Draft") != 1
+            or patch_states(patch, "+").count("Final") != 1):
         raise Refused(failure)
     head = sha(info["head"]["sha"])
     merged = sha(info["merge_commit_sha"])
@@ -69,7 +82,7 @@ def approval(repo, pr, release, owner):
     def record(ref):
         return api(f"{root}/contents/{path}?ref={ref}", raw=True)
     before, after, approved = record(parent), record(merged), record(head)
-    if state(before, release) != "Draft" or state(after, release) != "Final" or after != approved:
+    if after != approved or state(before, release) != "Draft" or state(after, release) != "Final":
         raise Refused(failure)
     # GitHub returns reviews in chronological order; retain every owner review,
     # including comments and dismissals, rather than searching for any approval.

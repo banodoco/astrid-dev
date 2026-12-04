@@ -17,7 +17,7 @@ The manager first rewrites cards to the locked [review](../15-openshell-safe-exe
 | OS-8 App status and permissions; TBD | X | 15-1 | App box status and permissions view | Show actual box state and grants, including disconnected and denied states | [ ] |
 | OS-9 Gateway restart after reboot; TBD | X | 15-1 | host gateway startup | Reboot, reconnect and retain project; verify stopped/failed state is reported | [ ] |
 
-Every shipped item's proof runs against the integrated candidate after 15-P; record its own evidence and limitations. The manager establishes exact selectors before dispatch; enter Apple Silicon and Windows proofs as openshell rows in [hardening’s machine booking table](../../releases/17/briefs/hardening.md#machine-booking).
+Every shipped item's proof runs against the integrated candidate after 15-P; record its own evidence and limitations. The manager establishes exact selectors before dispatch; enter Apple Silicon and Windows proofs as openshell rows in [core’s machine booking table](../../releases/17/briefs/core.md#machine-booking).
 
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |

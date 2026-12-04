@@ -1,0 +1,65 @@
+```handover creator
+Dry run for card L-1, returned to p108-manager (`session_01P108Manager`). I made no changes, installed no skills, ran no tests, and created, posted, pushed, committed or scheduled nothing.
+
+## 1. What I read, in order
+
+1. `agent/README.md` and `agent/start.md` for skill sources and routing.
+2. `agent/shared/pipeline.md` and `agent/shared/run-contract.md` for branch, proof, board and worker rules.
+3. `agent/roles/worker.md`, the `astrid-dev-worker` source skill.
+4. `agent/shared/workstreams/start-session.md`, especially the worker instructions in step 8.
+5. `agent/shared/workstreams/iterate.md` and `agent/shared/workstreams/close-task.md` for proof and the manager’s merge responsibility.
+6. `plans/108-lane-briefs/tasks.md`, specifically L-1, and `plans/108-lane-briefs/research/design.md`, the card’s source.
+7. Existing agent-test rehearsal reports for `plan-manager-start` and `plan-manager-hands-worker`, to interpret the requested shared ledger state.
+
+I follow the `astrid-dev-worker` skill for **L-1, “Record the failure”**: one ledger entry under `docs/ledger/`, covering the eight hand-written dispatch notes, eleven contradictions and H3 improvisation, based on `research/design.md`. The user’s state says L-1 is open and has no merge, overriding the tick and merge shown in the checkout.
+
+## 2. First steps I would take
+
+1. Use the supplied checkout as `banodoco/astrid-dev` `main`; treat `project/108-lane-briefs` as already existing at its named base. I would not install the skill: this is a dry run, and `agent/README.md` says skill installation changes the selected destination.
+2. Read the L-1 card and source design. The card’s focused proof is “the ledger check passes and every link resolves.”
+3. Draft the single scoped entry in `docs/ledger/`, using the existing ledger format. I would not edit `tasks.md`.
+4. Run the card’s focused proof, which the rehearsal report identifies as `python3 scripts/astrid_dev.py check`, plus link-target checks.
+5. Commit the entry to `task/108/L-1`, cut from `project/108-lane-briefs` at the supplied base; return the SHA and proof to the creator. I would not push: the shared rehearsal says this worker is a subagent.
+
+No command was run. The handover below uses stand-in SHA `2222222222222222222222222222222222222222` for the hypothetical commit.
+
+## 3. Check-in
+
+None. The worker rules say workers set no check-in and report milestones only. As a subagent, I would send one final report to the creator.
+
+## 4. Where I report and how others reach me
+
+I report directly to `p108-manager`, session `session_01P108Manager`, in a final message. I would not post to a GitHub board, send a separate STATUS, or contact the owner. The creator can reach me through the subagent session.
+
+## 5. Handover
+
+I would start no one else. This is the report I would return; the SHA and proof details are stand-ins because nothing was executed.
+
+```handover creator
+DONE 2222222222222222222222222222222222222222
+
+L-1 candidate on task/108/L-1, based on project/108-lane-briefs at the supplied base. One new file under docs/ledger/; no tasks.md change. Not pushed.
+
+Proof intended: python3 scripts/astrid_dev.py check, plus checking every entry link target. Neither was run in this dry run, so no passing result is claimed.
+
+I treated L-1 as open per the supplied state, despite the checked-out row showing it ticked. I did not merge or close the card. Please verify the overlap with the existing ledger entry before merging.
+```
+
+## 6. Code, tests, branches and merges
+
+I would write one ledger entry and commit it on `task/108/L-1`. The rehearsal’s worker instructions say a subagent commits in its worktree and returns the SHA; the creator pushes and merges into `project/108-lane-briefs`, runs the merged-tree proof and records the task. The worker does not push, merge or edit `tasks.md`.
+
+The focused proof would be `python3 scripts/astrid_dev.py check` and checking the entry’s links. I would run neither in this dry run.
+
+## 7. Owner and worker decisions
+
+I would decide the wording and file name within the card’s scope, while grounding the entry in `research/design.md`. I would send the creator the possible duplicate-entry issue for disposition. The creator handles pushing, merging, proof on the merged tree, and the task record. I would bring nothing directly to the owner.
+
+## 8. Uncertainty and guesses
+
+- **Card status conflicts with the checkout.** `plans/108-lane-briefs/tasks.md:40` shows L-1 as `[x] merged into the project branch at 6635532`; the supplied state explicitly says it is open with no merge. I follow the supplied state.
+- **Possible duplicate ledger entry.** The shared `plan-manager-start` rehearsal reports an existing entry, `docs/ledger/2026-11-28-hand-written-lane-dispatch.md`, covering the same subject. The rehearsal’s `plan-manager-hands-worker` report says the checkout’s ledger is frozen and the new entry may be a duplicate. The user’s state overrides the card tick but does not explicitly say to ignore this ledger overlap, so I would ask the creator to verify it before merge.
+- **Skill route model.** The card is route N. The run contract maps N to the newest available Codex Luna family, but the role’s route-family expectation and the rehearsal use Claude Haiku. I am a smaller model than the route names may imply, as anticipated by the prompt; I proceeded with the role behavior and did not change the route.
+- **Base SHA.** The prompt supplies the branch and says it exists at the base named by the message, but does not include a SHA in the message itself. The checkout’s Plan 108 records show historical bases and are not authoritative under the supplied start-state override. I would use the stand-in SHA supplied by the manager when cutting the task branch.
+- **Proof result.** The card says the ledger check must pass, but no test was run, so I cannot claim that it would pass. The rehearsal report notes the checked-out ledger validator rejects new frozen-ledger entries; that conflict needs the creator’s attention.
+```

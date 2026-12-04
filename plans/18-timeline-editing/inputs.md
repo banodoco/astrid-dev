@@ -1,5 +1,7 @@
 # Inputs — Extensible timeline editing
 
+> **2 Dec 2026 six-project cut:** This implementation project is deferred to Release 18; the previous R17 design and decisions below are retained for later scoping, not launch authority.
+
 > **Release 17 scope:** The decisions below supersede conflicting historical proposals and task cards; R17-1 is decided.
 
 [Plan](plan.md) · [Tasks](tasks.md) · [Ten statements](statements.md)
@@ -58,7 +60,7 @@ Cuts, accepted: TL-15a falls to about 2.5 days (plus CI wiring); the contract-ma
 
 **Review rounds:** Recommended: one at stop RS1 (the command contract, because every later task builds on it and a late finding would redo them) and two at the end (cross-repository, protocol and data safety, per the [run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries)). RS1 now also reviews the registry, pack loading and the editor SDK vocabulary. Phase 2 adds one. Pending the owner's agreement (D6).
 
-**Run start:** Pending — no run is authorized, and none may start before Release 14 is published. Next: when the owner starts a run, record the date, the phase, the accountable session, what it may do without asking, what needs her go, and the advisor session.
+**Run start:** Pending — deferred to provisional Release 18 (owner, 2 Dec 2026); no new dispatch. Next: scope that release, reconcile the exact prior proof and existing branches, record its lane and owner launch. Earlier scope/launch records are design history, not current Release 17 authority.
 
 ## Phase 0 moved
 

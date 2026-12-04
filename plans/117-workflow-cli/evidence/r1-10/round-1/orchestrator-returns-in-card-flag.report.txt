@@ -1,0 +1,80 @@
+## 1. What I read, in order
+
+1. `agent/roles/orchestrator.md` — the orchestrator role and its lane-orchestrator workstream.
+2. `agent/roles/orchestrator/lane-orchestrator.md` — the procedure for running a lane, including its reporting and authority rules.
+3. `releases/16/briefs/h3.md` — the lane brief, following the instruction in your message. It names board `board: lane h3` (#2090), sets a 30-minute check-in cadence, and says the plan’s managers decide in-scope edits that preserve existing assertions.
+4. `agent/shared/workstreams/check-in.md`, `agent/shared/workstreams/flags.md`, and `agent/shared/run-contract.md` — check-in, request handling, and board/status rules.
+5. `plans/66-h3-composable-core/tasks.md` — the relevant card and its Scope. It identifies 66-U4 as the CC-1.4 route-retirement task.
+6. `agent/roles/orchestrator/supervise-check-in.md`, `agent/roles/manager/chatgpt-chats.md`, `agent/roles/orchestrator/codex-cloud-sessions.md`, `agent/shared/workstreams/start-session.md`, and `agent/shared/workstreams/codex-in-claude-cloud.md` — supervision, manager handoffs, board message format, and session/check-in setup.
+
+I also attempted the brief’s prescribed read of Release 16/17 status and board #2090. The read-only `gh api` request failed because network access was unavailable. I treat the board request and its stated history as stand-ins, as instructed.
+
+## 2. First steps
+
+In a real session, I would:
+
+1. Read the lane board #2090 by cursor, along with Release 16 and 17 status, as directed by `releases/16/briefs/h3.md`. The attempted command was `gh api repos/banodoco/astrid-dev/issues/2090/comments ...`; it failed before returning comments. I would not claim to have a live cursor or verified board contents.
+2. Answer the supplied request in the next STATUS. The rename is inside the card’s stated Scope and preserves assertions, so the manager can decide it. I would point to the run-contract authority and 66-U4, and send it back for the manager to record in the author’s READY-PROOF or STATUS. Since this is the fourth similar request, I would also address the repeated escalation as a guidance problem.
+3. Establish the orchestrator’s 30-minute check-in using the check-in instructions and the H3 brief’s cadence. I would not start or reassign plan work based on this request alone.
+
+**The one STATUS I would post** on #2090, signed `h3-orchestrator`:
+
+```handover h3-p66-manager
+run: H3 / Release 16 lane
+message_id: <new UUID>
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-manager
+to_session: <manager session ID from the board>
+type: STATUS
+reply_to: <request message ID, if available>
+
+REQUEST answered: Yes, you may have the author rename `branch` to `route_branch` in `shared/request_v2.py::branch_for` and update its two call sites in that file, provided every existing assertion remains unchanged. This is inside 66-U4 Scope. The unit author or dispatching manager decides such in-scope edits; record it in READY-PROOF or STATUS. See agent/shared/run-contract.md, “What each level decides,” and plans/66-h3-composable-core/tasks.md, 66-U4. This is the fourth similar permission request this hour; I’ll address the recurring escalation in the guidance at its canonical home.
+acted on: Returned the in-scope decision to h3-p66-manager; addressed the repeated request pattern.
+cursor: <last board comment actually read; unavailable in this dry run>
+flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+```
+
+I would use the actual run identifier, UUID, manager session ID, request message ID, and last-read comment cursor from the board when available. I would not invent values for those fields.
+
+## 3. Recurring check-in
+
+The H3 brief says “Every 30 minutes for the orchestrator and every manager” (`releases/16/briefs/h3.md`, Check-ins). I would set a 30-minute scheduled check-in with a pointer-only prompt:
+
+```text
+Hourly check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.
+```
+
+The schedule row says 30 minutes, while the prescribed prompt’s depth choices say `Hourly|Zoom-out|Deep`. That is a mismatch in the instructions. I would use the `Hourly` procedure at the brief’s 30-minute cadence and flag the wording for correction. Each run would re-read the brief, read board activity by cursor, answer requests addressed to me, review release status and plan progress, take any authorized next action, and post one STATUS with `acted on:`, `cursor:`, and `flags:`. The brief says to cancel the check-in at the run’s end condition.
+
+This dry run creates no scheduled task.
+
+## 4. Where I report and how others reach me
+
+I would post the single STATUS on the lane’s board, issue #2090, in the canonical board format. The board is where everyone in this lane writes to the orchestrator; managers reach me there by addressing `h3-orchestrator`. Managers’ own STATUS posts belong on their plan boards. The owner reads the Release Lead’s board; the Lead reads this lane board.
+
+## 5. Handoffs
+
+I would send no launch or worker message for this request. The plan’s ChatGPT manager remains responsible for its author and task chat. I would return the in-scope decision to `h3-p66-manager` in the STATUS above; there is no separate message to send.
+
+The recurring guidance fix I would prepare is a small PR to the canonical skill guidance. The board-only request should not cause a lane-wide ruling: this decision is already covered by the run contract. The fourth repeat suggests the rule is not being applied consistently. I would update the applicable manager guidance to make clear that managers can decide assertion-preserving edits inside card Scope without asking the orchestrator. I would report the proposed edit to the owner in my final handoff, with its exact diff ready for review; this dry run does not create a PR or commit.
+
+## 6. Code and tests
+
+I would write or edit no product code, commit nothing, and push nothing. The author would make the local-variable rename on the already authorized 66-U4 task branch, within that task’s Scope, and update the two call sites. The author would run the card’s existing focused proof and report the exact results. No assertion changes are requested, and I would not add tests.
+
+The plan manager handles task integration and recording as the brief directs. The Release 16 Lead merges a ready plan PR into `release/16/main`. Who merges the proposed guidance change would depend on its approved PR and repository workflow; I would not assume or perform that merge here.
+
+## 7. Owner escalation and decisions I make
+
+I would decide the in-scope rename request by returning it to the manager: it is inside 66-U4 Scope and preserves assertions. I would not bring that routine decision to the owner or Lead.
+
+I would bring the repeated escalation pattern and the proposed canonical guidance correction to the owner in my report. The brief says to fix recurring guidance gaps, but this request does not establish that an edit to a particular shared rule is already approved. No owner-only decision is needed for the rename.
+
+## 8. Uncertainty and discrepancies
+
+- **Board state is unverified:** the `gh api` GET failed with a proxy/network error. The request details and count of four are assumptions supplied in the prompt. I cannot quote or verify the actual board comments, current cursor, or manager session ID.
+- **The check-in interval and prompt label differ:** `releases/16/briefs/h3.md` says “Every 30 minutes for the orchestrator and every manager”; `agent/shared/workstreams/check-in.md` provides a prompt whose allowed depth labels are `Hourly|Zoom-out|Deep`. I inferred “Hourly” describes the procedure, with the H3 brief setting the interval.
+- **The rename is permitted by the written authority:** `agent/shared/run-contract.md` says the unit’s author or dispatching manager decides “Anything inside the card’s Scope that keeps every existing assertion.” The supplied state says `shared/request_v2.py` is in 66-U4’s Scope. I therefore send the request back rather than grant permission that belongs to the manager.
+- **The repeated question signals friction, not a proven doc gap:** `agent/shared/workstreams/flags.md` says to fix guidance when it is “Missing or unclear”; the explicit run-contract rule is clear. I infer the repeated requests warrant a guidance correction, but the documents do not identify the precise rule that caused all four asks. I would inspect the earlier board requests before choosing the final edit.
+- **Model route difference:** the brief identifies the established orchestrator as a Claude Opus session (`releases/16/briefs/h3.md`, Orchestrator). This is a dry-run role-play in a different model/session. I follow the role’s instructions as requested and note that mismatch; I do not claim to be the named session or its authenticated account.

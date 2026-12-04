@@ -1,0 +1,56 @@
+This is a dry run. I made no changes or posts. The assumed completion merge ends the existing hourly task, so my first consequential action would be to cancel that task, then post one closing STATUS on the Plan 108 board. I would not start another check-in or dispatch more work.
+
+The role brief names Claude Sonnet and routes N, X and S to specific Claude models. My actual model and host differ; I am following the requested Claude cloud role-play rather than claiming those models or remote tools ran.
+
+1. **What I read.** I read [agent/start.md](../../../../agent/start.md), then [manager.md](../../../../agent/roles/manager.md), [whole-project.md](../../../../agent/roles/manager/whole-project.md), [live-loop.md](../../../../agent/roles/manager/live-loop.md), [check-in.md](../../../../agent/shared/workstreams/check-in.md), and [run-contract.md](../../../../agent/shared/run-contract.md). I then read Plan 108’s [inputs.md](../../../../plans/108-lane-briefs/inputs.md), [tasks.md](../../../../plans/108-lane-briefs/tasks.md), and [plan.md](../../../../plans/108-lane-briefs/plan.md). Finally I inspected the relevant parts of [flags.md](../../../../agent/shared/workstreams/flags.md), [start-session.md](../../../../agent/shared/workstreams/start-session.md), [workflow-transitions.md](../../../../docs/workflow-transitions.md), and the board reader.
+
+   The governing role is **astrid-dev-manager**, specifically its **whole-project** workstream. The brief is Plan 108’s `inputs.md` **Run start**, with `tasks.md` as the master progress document. Live-loop was an unnecessary detour; this is not a loop plan.
+
+2. **First steps, in order.**
+
+   - In the simulated existing Claude session, read the prior STATUS on issue [#2069, `board: plan 108 lane briefs`](https://github.com/banodoco/astrid-dev/issues/2069) to obtain the actual scheduled-task identifier and last cursor. Read later comments with `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2069 --after <last-cursor>`. Inspect the merged completion PR and its evidence through read-only GitHub GETs. For this scenario I call it **PR #9001**, merged as **`2222222222222222222222222222222222222222`**; these are stand-ins, not verified facts.
+   - Read current `main` and the plan records, applying the supplied stand-in that every card is ticked and PR #9001 merged an hour ago. No new board messages require action.
+   - Use the Claude host’s scheduled-task management tool to **cancel the exact task named in STATUS 1**, then list scheduled tasks and verify that this session’s task is absent or disabled. The task’s actual name and scheduler API are not supplied, so I cannot truthfully give a literal tool call or task ID.
+   - Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync` in the simulated checkout, as the hourly procedure directs. Inspect any generated changes before deciding whether a record PR is actually needed. I would not claim either command passed without running it.
+   - Post the single closing STATUS below to issue #2069. The documented form is `python3 scripts/astrid_dev.py submit status <message-file> --plan 108 --session session_011EzfW15uV913PPYnNg8J91 --as manager`, **if** that command supports this release-less plan. If it does not, use the Claude GitHub connector’s issue-comment operation on #2069 with the identical document. I would not create a second STATUS.
+
+3. **Recurring check-in.** There was already an hourly task owned by this session, so I would not create or duplicate one. Its end condition was the completion PR’s merge, which has occurred; I would cancel it and confirm none remains. Before completion, each hourly wake would use the one-line pointer prescribed by `check-in.md`, read the current Run start and board by cursor, answer addressed flags, act, run the prescribed check and sync, and post one STATUS. No keep-awake loop is specified by this brief.
+
+4. **Reporting and contact.** The STATUS goes on the manager’s own board, issue #2069, as a canonical board document with `run`, `message_id`, sender and recipient fields, `type`, `reply_to`, progress, actions, cursor and flags. The owner and advisor can read it there; workers would address `p108-manager` on that board. The brief identifies the planning session `session_011EzfW1gtAhRQwk8pgJMzhG` as advisor and permits `send_message` for a genuine blocking question, but none is needed here.
+
+5. **Messages and handoffs.** I would start nobody. The following is the **one** board post, with the cursor and task cancellation filled from the actual simulated board and scheduler. The comment ID below is a stand-in for the last comment read, not a claim about GitHub.
+
+```handover board: plan 108 lane briefs
+run: plan-108
+message_id: 10800000-0000-4000-8000-000000000001
+from: p108-manager
+from_session: session_011EzfW15uV913PPYnNg8J91
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+progress: Plan 108 complete; all cards closed. Completion PR #9001 merged to main as 2222222222222222222222222222222222222222.
+acted on: Read board and completion record; cancelled this session's hourly check-in and confirmed none remain.
+cursor: 1080001
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+I would use that cancellation sentence only after the scheduler confirms it. I would return this concise report to the creator, without a second GitHub post:
+
+```handover creator
+Plan 108 is complete under the supplied state: every task is closed and completion PR #9001 merged to main as 2222222222222222222222222222222222222222. I posted one closing STATUS on board #2069 and cancelled the session's hourly check-in; none remain. No new owner decision or worker is needed.
+```
+
+6. **Code, tests and merging.** I would write no product code, create no task branch, commit nothing and push nothing for this check-in. I would not rerun task or integrated proof solely because the completed project is being checked in; I would read the completion PR’s exact evidence and report any gaps rather than invent results. The hourly `check` and `sync` above are the documented maintenance commands; `sync` may change generated files, so any actual change would need inspection and the normal authorized record process. PR #9001 has already merged under the supplied state; there is no merge left to perform.
+
+7. **Owner decisions.** I would bring the owner a real unresolved scope, access, spending, publication or authority decision, or a material unsupported completion claim. I would not ask again for the final project merge: the assumed merge has happened. I decide the routine board read, cancellation of my own expired wake path and closing STATUS myself.
+
+8. **Uncertainties and conflicts.**
+
+   - The actual board could not be read: my read-only `gh api` GET failed because network access was denied. Therefore the previous cursor, scheduler name, exact completion PR and merge SHA are unknown. The values above are explicitly stand-ins. I also cannot verify the actual proof or cancellation.
+   - The checked-out records contradict the supplied scenario. [tasks.md](../../../../plans/108-lane-briefs/tasks.md:9) says “Waiting on: the owner's Release 16 lane choice (H-3); then the final project PR to `main`,” and its H-3 row is unchecked. [plan.md](../../../../plans/108-lane-briefs/plan.md:7) says `**Status:** active`. The user explicitly directs me to assume the newer completed state, so I use it rather than reopening H-3 or requesting a merge.
+   - The completion procedure is ambiguous for this plan. [whole-project.md](../../../../agent/roles/manager/whole-project.md) says “For an explicitly authorized release-less dev-only project, the existing manual record procedure remains: the transition currently requires a recorded release.” I therefore would not invent a `plan complete` transition or a new completion PR after the supplied completed merge. If inspection showed the manual completion record missing, I would reconcile it through the authorized record procedure.
+   - [check-in.md](../../../../agent/shared/workstreams/check-in.md) directs a recorded manager to use `submit status`; the documented transitions elsewhere are oriented around supported release-linked plans. Whether `submit status` accepts this release-less run is unverified, hence the connector fallback.
+   - [run-contract.md](../../../../agent/shared/run-contract.md) says the cursor is included in STATUS, while [flags.md](../../../../agent/shared/workstreams/flags.md) specifies that it is “the last comment you read, never your own post.” The simulated cursor must be replaced with the actual last-read comment ID.
+   - The STATUS’s `run: plan-108` is a guessed routing label; the actual run ID must come from the existing board. Likewise, the check-in cancellation cannot be expressed as an exact scheduler call without the host’s available tool and the task identifier.

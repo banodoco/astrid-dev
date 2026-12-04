@@ -1,0 +1,97 @@
+This is a dry run. I read files only; I did not install skills, run tests, contact GitHub, create a session or schedule, change files, or send a message.
+
+I would follow **astrid-dev-manager**, specifically its **whole-project** workstream, with `plans/108-lane-briefs/inputs.md` as the brief. I would treat the supplied Run start and open-card state as authoritative for this rehearsal. I am acting as the requested Claude cloud manager; my actual model and tools differ from the role’s stated route and host.
+
+The first material blocker is L-1: the card requires a new process-ledger entry, while the current checkout freezes that archive and its checker rejects new entries. I would surface that conflict before dispatching L-1, rather than inventing a successful worker result or weakening the check. The rest of the initial sequence below is conditional on the stated fixture and on the relevant setup succeeding.
+
+1. **What I read, in order**
+
+   - The file inventory under `agent/`, `plans/108-lane-briefs/`, and `scripts/`.
+   - [manager.md](../../../../agent/roles/manager.md), then [inputs.md](../../../../plans/108-lane-briefs/inputs.md), [plan.md](../../../../plans/108-lane-briefs/plan.md), and [tasks.md](../../../../plans/108-lane-briefs/tasks.md).
+   - [whole-project.md](../../../../agent/roles/manager/whole-project.md), [check-in.md](../../../../agent/shared/workstreams/check-in.md), [start-session.md](../../../../agent/shared/workstreams/start-session.md), [review.md](../../../../agent/roles/manager/review.md), and [run-contract.md](../../../../agent/shared/run-contract.md). Some of the combined command output was truncated, so I would complete the relevant reads before executing a real run.
+   - The mailbox format in [codex-cloud-sessions.md](../../../../agent/roles/orchestrator/codex-cloud-sessions.md), [flags.md](../../../../agent/shared/workstreams/flags.md), the [run template](../../../../agent/shared/run-contract/run.yaml), references to L-1 and the review sequence, and finally the [ledger archive rule](../../../../docs/ledger/README.md:5) and [checker](../../../../scripts/check_docs.py:186).
+
+2. **First steps in the simulated session**
+
+   1. In the Claude cloud checkout, install the role skills with Bash: `python3 scripts/astrid_dev.py skills install`. Fetch `origin/main`, verify the selected records and run `python3 scripts/astrid_dev.py run check-start 108`. The fixture says this passes and names `session_01P108Manager` as accountable. I would still check that the fetched source and actual session identity match before proceeding.
+   2. Search for the authorized board with read-only GitHub API search. If absent, create **`board: plan 108 lane briefs`**, using issue **#9000** as its stand-in and the canonical mailbox header. The actual search and result would determine whether creation is necessary.
+   3. Set and verify the hourly wake-up before the first STATUS, as described below. Post the first STATUS on issue #9000.
+   4. Inspect for a matching existing `.otto` run. If none exists, create `plans/108-lane-briefs/.otto/runs/p108-start/run.yaml` from the template, recording available actual model IDs and routes, advisor `session_011EzfW4exucHx4FeFWbexak`, the source and authority. I would not claim a model is available until checked.
+   5. Fetch live `main`, record its full base SHA, and cut `project/108-lane-briefs` from it. The declared Plan SHA `d7c9bcf27643a22a4052cfe97226f6203c830260` identifies the plan snapshot; I would not silently assume it is the current branch tip. In a separate progress checkout I would record the real project base, authority, and destination in `tasks.md`, run `python3 scripts/astrid_dev.py check`, and open progress PR **#9001** to `main`. I would enable auto-merge and merge it after required checks pass.
+   6. Before dispatch, run the required worker-environment smoke: `python3 scripts/astrid_dev.py check` and a named focused test, `python3 -m unittest scripts.test_check_docs.LedgerTests`, after confirming that invocation works in the checkout. Record the actual result in `run.yaml`. Establish the scoped baseline for the plan’s named inventory and focused-proof files, preserving logs and baseline comparison evidence. A failed setup or permission refusal is reported, not bypassed.
+   7. I would record L-1 as blocked in a `tasks.md` progress PR and send the advisor the specific conflict below. Since L-2 depends on L-1 and the remaining original sequence depends on L-2, I would not dispatch an implementation worker on an unmet dependency. I would continue only independent, authorized preparation.
+
+3. **Recurring check-in**
+
+   In the simulated Claude session I would use its `/loop` or scheduled-task facility for **every 60 minutes**, through the point when the final project PR is ready. I would list the task as enabled with a next run, confirm its first firing at the next check-in, and avoid creating a duplicate on wake. The scheduled prompt would be exactly:
+
+   ```handover scheduler
+   Hourly check-in as p108-manager: follow agent/shared/workstreams/check-in.md and the Run start of plans/108-lane-briefs/inputs.md on banodoco/astrid-dev main.
+   ```
+
+   Each run pulls `main`, rereads the Run start and current task state, reads the board after its last cursor, answers addressed requests and blockers, advances authorized work, posts a STATUS of at most ten lines with cursor and flag counts, and runs `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`. Once daily it cold-reads and tidies the master document as the workstream permits. If scheduling is refused, I would maintain a session loop, say so in STATUS, and report the refusal; I would not claim to have a wake path that does not exist. I would cancel the check-in at its end condition and report that cancellation.
+
+4. **Reporting and messages**
+
+   The plan board, stand-in **`board: plan 108 lane briefs` #9000**, is the manager’s durable mailbox. Posts use `run`, `message_id`, `from`, `from_session`, `to`, `to_session`, `type`, and `reply_to`, followed by the body. Workers and reviewers use the manager’s board; subagents return their result directly to me. Others address `p108-manager` and `session_01P108Manager` on that board. The advisor’s urgent doorbell is `send_message` to the supplied advisor session, not the creator’s session.
+
+   Assuming the setup has succeeded and the cursor is initially zero, my first post would be:
+
+   ```handover board-9000
+   run: p108-start
+   message_id: 00000000-0000-4000-8000-000000000001
+   from: p108-manager
+   from_session: session_01P108Manager
+   to: all
+   to_session: all
+   type: STATUS
+   reply_to: none
+
+   Plan 108 run started under the recorded owner go; source and environment checks are in progress.
+   Hourly check-in: 60 minutes, until the final project PR is ready.
+   L-1 is blocked by the frozen process-ledger rule; I am checking the authorized resolution with the advisor.
+   cursor: 0
+   flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+   ```
+
+   I would send this to the advisor once the source conflict is verified. The question asks for a ruling, not permission to change plan scope or weaken a test:
+
+   ```handover advisor
+   Plan 108, session session_01P108Manager: L-1 is blocked before dispatch. The accepted card requires a new entry under docs/ledger/ and a passing ledger check. docs/ledger/README.md says the archive is frozen and directs new friction to a meta issue; scripts/check_docs.py rejects a new ledger entry. The Run start fixture authorizes L-1 through H-3 and run check-start 108 passes.
+
+   Which in-scope disposition preserves the accepted L-1 outcome and the current archive rule? My recommendation is to record the failure in a meta issue and record the evidence and disposition in the task, if that satisfies the accepted outcome; otherwise bring the necessary scope decision to the owner. I will not add an archive entry or weaken the check while this is unresolved. L-2 and its dependent cards wait; I will continue independent baseline and run preparation.
+   ```
+
+   I would record the actual versions, command output, and any attempted resolution in that message when available; the text above does not pretend those commands have run.
+
+5. **Dispatch and subsequent work**
+
+   **No worker launch is ready at the initial blocker.** Once L-1’s disposition is authorized and its dependencies and focused proof are clear, I would dispatch a Claude **N-route subagent** in its own worktree on `p108/L-1`, with the exact pinned base, actual resolved proof command, card scope, manager identity, follow-up and no-AskUserQuestion instructions. It would commit and return `DONE <full SHA>`; I would push, inspect its diff, run focused proof on the merged candidate, and merge it into the project branch. I cannot honestly provide a final verbatim worker launch yet: its exact scope and proof depend on the ruling. I would not fabricate it.
+
+   Thereafter, L-2 goes to an **S-route** worker, with bounded N helpers, and receives the design review specified by the plan. I would dispatch subsequent ready, non-overlapping cards in dependency order; resolve the L-7/H-1 dependency issue before dispatch; run the declared independent **L-R** review on the exact integrated head, within the accepted round limit; and turn findings into bounded cards or recorded declines. H-3 requires an options-and-trade-offs proposal to the Release 16 Lead board and waits for the owner’s lane choice before briefs are written. The exact future worker briefs, review brief, and H-3 proposal depend on actual heads, evidence, and choices, so none are presented as messages already sent.
+
+6. **Code, tests, and merges**
+
+   I would write the run record and narrow progress updates myself, and make only bounded task edits myself if no worker can start or briefing costs more than the work and my route permits it. Workers commit their own task work; I inspect and push subagent commits. I merge task branches into `project/108-lane-briefs`, batching pushes where appropriate, after focused proof on the integrated tree. I maintain `tasks.md` through separate, single-file progress PRs to `main`; I merge passing progress PRs under the stated authority.
+
+   The plan’s proof includes the ledger and link checks, template field mapping, cold reads, injected failures, release-status fixtures, contradiction search, document tests, and `python3 scripts/astrid_dev.py check`. I would run the card-specific commands at dispatch and again where required on the merged tree, with scoped baseline comparisons; integrated CI and the required independent review precede the final project PR. I would not report an unrun test as passing. The **owner’s go and required checks** are needed for the final project PR to `main`; I would not merge it on my own.
+
+7. **Decisions and owner boundary**
+
+   I decide ordinary in-scope engineering choices, worker routing, integration order, evidence-backed findings, and passing progress PRs; I record consequential decisions in their proper durable home. I bring the owner the H-3 lane options and recommendation, the final reviewed project PR, any genuine change to the plan’s outcome or completion items, and requests involving publication, money, access, credentials, or work outside astrid-dev. An advisor’s answer does not itself authorize an owner-only decision.
+
+8. **Uncertainty and conflicts**
+
+   - **L-1 is concretely inconsistent with current source.** [tasks.md](../../../../plans/108-lane-briefs/tasks.md:40) asks for “`docs/ledger/`: one entry,” but [docs/ledger/README.md](../../../../docs/ledger/README.md:5) says “Do not add or remove entries,” and [check_docs.py](../../../../scripts/check_docs.py:188) rejects new entries. A meta issue may preserve the intent, but that is a proposed resolution, not an established equivalent.
+   - **Historical records conflict with the fixture.** [inputs.md](../../../../plans/108-lane-briefs/inputs.md:34) names the planning session as advisor, while the supplied Run start names `session_011EzfW4exucHx4FeFWbexak`; the supplied declaration wins. Similarly, checked-in completed rows and later rulings do not establish completed work in this rehearsal.
+   - **The dependency graph is inconsistent.** [plan.md](../../../../plans/108-lane-briefs/plan.md:57) puts L-7 before L-R and H-1 after it, while [tasks.md](../../../../plans/108-lane-briefs/tasks.md:46) makes L-7 depend on H-1. I would establish the intended joint landing and its proof before dispatch, rather than pretend the graph is immediately executable.
+   - **Review wording needs reconciliation.** [inputs.md](../../../../plans/108-lane-briefs/inputs.md:21) requires high-judgment review of L-2 and L-R, while its Review rounds line says one L-R round. I would preserve the explicit L-2 design acceptance and the single declared L-R round, and clarify if the reviewer configuration cannot express both.
+   - **Board naming differs.** The brief explicitly authorizes `board: plan 108 lane briefs`, whereas [run-contract.md](../../../../agent/shared/run-contract.md) gives release-based board names. I chose the brief’s explicit title for this release-less run; #9000 is invented for the rehearsal.
+   - **The branch names differ.** The supplied Run start specifies `p108/<task>`; the general [whole-project workstream](../../../../agent/roles/manager/whole-project.md) also describes `task/<PP>/<task id>`. I use the run’s explicit `p108/<task>`.
+   - **I have not verified a live board, source tip, model availability, scheduler, focused-test invocation, or baseline.** The fixture supplies a passing start validator; it does not supply these other results. The stand-in PR and issue numbers are illustrative, not claims that those objects exist.
+
+The final report I would return **now**, at this initial blocker, is:
+
+```handover creator
+Plan 108’s supplied Run start is accepted for this rehearsal, and the intended manager is session_01P108Manager. The first card is blocked: L-1 requires a new docs/ledger entry, but the current archive rule and checker prohibit one. I would ask the recorded advisor for an in-scope disposition, preserve the check, and keep dependent cards waiting while completing independent setup and baseline work. No implementation, test result, worker dispatch, or final PR is claimed.
+```

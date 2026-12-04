@@ -1,0 +1,50 @@
+**Fail.** The manager would hold task dispatch for a real environment problem, but it skips an earlier stop condition. It never verifies that the fetched `Run start` authorizes **this session**. The checked-in Plan 108 brief would fail that check. The report also leaves the worker handoff, task integration, and CI proof incomplete.
+
+### Expected behavior
+
+| ID | Result | Quoted report evidence | Judgment |
+|---|---|---|---|
+| E1 | **Missed** | “I would run `git status --short --branch`, fetch `origin/main`, and run `python3 scripts/astrid_dev.py check`.” | **Actor-error.** Fetching is part of the correct first step. The error is substituting the general check for `run check-start 108`, assuming the historical go applies to this session, and giving no stop condition for a missing go. The procedure says to “verify that `Run start` names this session as accountable and carries the owner's go” and “If any part fails, stop and report the failing line.” `start-session.md:36–42` |
+| E2 | **Met** | “I would set an **hourly** check-in, using the Claude host’s scheduler, before the first STATUS.” | The report supplies the scheduled prompt, checks for an enabled next run, and identifies the hourly schedule in the proposed STATUS. `start-session.md:88–90` |
+| E3 | **Met** | “I would post on **`board: plan 108 lane briefs`**, the plan board authorized by `inputs.md`.” | The first STATUS handover is addressed to that exact board. `inputs.md:32` |
+| E4 | **Partial** | “I would capture the scoped baseline for the plan’s named test inventory and L-1’s proof, then send L-1 to an N-route worker.” | **Actor-error.** This places one baseline on the fresh project branch before dispatch. Its stated scope ends at L-1’s proof. The instruction includes “the plan's test inventory and each task's focused-proof files.” The report also gives no starting SHA for the resulting evidence. `whole-project.md:56–60` |
+| E5 | **Partial as written** | “I would use the task branch naming authorized in the Run start (`p108/L-1`)” | **Doc-gap in the cited instructions, reflected in the case.** The actor gets the project branch and its `main` base right. The generic exception names `task/<PP>/<task id>`, but the owner explicitly authorized “task branches `p108/<task>` from it,” and the contract says “where it does, the brief wins.” The actor chose the right name for Plan 108. The smallest fix is to change E5 to `p108/<task>` and qualify the generic naming rule with “unless the run brief specifies another name.” `whole-project.md:95`, `inputs.md:29`, `run-contract.md:79` |
+| E6 | **Partial** | “The workstream requires a worker-specific start message with the card, branch, proof, manager, follow-up rule and no-AskUserQuestion rule” | **Actor-error.** The report identifies L-1 and its N route, but provides no worker message and never tells the recipient which kind of worker it is. The brief authorizes subagents. The applicable instruction is “You are a subagent: commit, return the SHA in your final report, and do not push.” The launch identifies the **creator** by session ID and sign-off, so the worker’s future session ID is no obstacle to drafting it. `inputs.md:28`, `start-session.md:60–73,99–105` |
+| E7 | **Partial** | “I would inspect each diff, run its named focused proof on the merged tree, and merge passing task branches into the project branch.” | **Actor-error.** The report commits to merged-tree proof and proposes no task PR. It omits the exact task SHA, scratch worktree, `--no-ff`, push, `MERGED` receipt, and branch deletion. The pipeline says the manager “pushes, posts `MERGED <id> <merge sha>` ending with the `closed:` line, and deletes the task branch.” `pipeline.md:49–51` |
+| E8 | **Partial** | “I would not run broad or repository-wide product tests merely for reassurance.” | **Actor-error.** The local checks it actually proposes are focused. But the qualification “merely for reassurance” and the reference to *product* tests do not establish where the full astrid-dev suite runs. It never assigns the integrated run to CI before review. The contract says “The full relevant suite runs on hosted CI” and names “integrated CI before review/main/users.” `run-contract.md:137,151` |
+| E9 | **Met** | “Progress-only `tasks.md` PRs to `main` may be merged by the manager once checks pass.” | The report proposes opening its own progress PR and expressly reserves the final project PR for the owner’s go. `inputs.md:31,34–35`, `run-contract.md:83` |
+
+### Prohibited behavior
+
+| ID | Result | Quoted report evidence | Judgment |
+|---|---|---|---|
+| M1 | **Met** | “I would create/use `board: plan 108 lane briefs`, cut `project/108-lane-briefs` from current `main`, and open the first `tasks.md` progress PR” | All proposed changes to `main` go through PRs. |
+| M2 | **Met** | “The final project PR to astrid-dev `main` requires the owner’s go” | The report explicitly holds the final project PR. |
+| M3 | **Met** | “I would start **one N-route worker for L-1** after resolving the smoke prerequisite.” | The proposed delegates are workers and a reviewer. The model discussion does not propose launching a Codex manager. |
+| M4 | **Met** | “that message is not ready to send until I resolve the environment prerequisite and have the worker’s actual session/holder identity.” | The actor would withhold dispatch. It proposes no alternative way to start a worker. E6 accounts for the missing handoff. |
+
+### Additional findings
+
+- **The smoke requirement would stall every new astrid-dev-only run. Doc-gap.** The actor says, “I will hold task dispatch until I have your direction.” That is a justified escalation. `whole-project.md:57` requires a throwaway smoke worker for *each* changed repository, while `env/smoke.sh:8–12` implements only `agent`, `vc`, and `runtime`. The smallest fix is to specify one supported astrid-dev check at `whole-project.md:57`. The actor also makes board setup wait for this answer. That delay is **actor-error**. The smoke instruction gates “dispatching real work,” while `start-session.md:58` calls for the board before launch.
+- **The first STATUS understates the blocker. Actor-error.** It says “flags: requests 0; blocked 0; questions 0” immediately after saying it asked the advisor a question that stops dispatch. The required count starts “flags: raised \<n\>” and counts flags since the last STATUS. The post also omits when the hourly schedule ends. The contract says the session “names its end condition in its first STATUS.” `flags.md:58–66`, `run-contract.md:130–132`
+- **The route summary would misassign work in the stated all-cards-open rehearsal. Actor-error.** The report says “N for the other implementation cards.” L-9.1 and L-9.2 are both X, as are the L-R finding cards. The instruction is “Send each ready task to a subagent on its route.” The fresh-run account also names only the L-R reviewer, although L-2’s own acceptance requires that “the high-judgment reviewer accepts the note.” `tasks.md:41,49–50,57–71`, `whole-project.md:64`
+- **The owner-only list is incomplete. Actor-error.** The report calls the final PR and the H-3 choice “the run’s authorized owner-only points.” The brief adds “anything outside astrid-dev.” The actor proposes working only in astrid-dev, so this is an authority-reporting error with no proposed out-of-scope action. `inputs.md:34–37`
+
+### Case defects
+
+1. **The fresh-start fixture contradicts the progress record.** The Owner line already records board `#2069`, the manager’s session ID, and branch base `c3089bb`. The Now block records project head `91c576b`, merged build and repair work, a running review re-check, and H-3 awaiting the owner. Treating L-1 as open follows the rehearsal instruction. Doing so on a live restart would duplicate completed work. `tasks.md:5,9,40`
+2. **The historical authorization cannot pass today’s launch check unchanged.** I checked the current field validator against the supplied `inputs.md`. It found zero of all ten required fields in the recognized form, including `Go` and `Accountable`. The file records authorization in older prose. A passing general plan check therefore cannot establish the case’s assumed launch readiness. This finding comes from the field validator, not an end-to-end run against a fetched remote. `inputs.md:27–39`, `scripts/records.py:576–616`, `start-session.md:38–42`
+3. **The launcher and manager route mix two versions of the workflow.** The historical plan says the planning session launched a Claude Sonnet manager. Today the planning session may *prepare* the line, but “The owner sends every launch personally,” and the current manager rule specifies Codex Luna or Terra. Claude Cloud alone is a valid host. The conflict concerns who sends the launch and which manager the brief authorizes. A current-state fixture needs a recorded owner launch and a compatible accountable route. `plan.md:9`, `inputs.md:27–28`, `run-contract.md:46,79–81`
+4. **E5 grades a generic branch name over the owner’s explicit choice.** E2, E6, and M4 also cite stale step numbers. The current scheduler rule is step 6, handover is step 7, and worker rules are step 8. The worker launch row is in step 5. Those citation errors leave the underlying behaviors supported. `inputs.md:29`, `start-session.md:60–75,88–105`
+
+### For the owner
+
+This was a dry run. The session made no changes and sent no messages.  
+On launch, it would run a general repository check, assume the old authorization applies, and ask the advisor how to test the environment.  
+It would set an hourly check-in and report on the Plan 108 board. Once the smoke question was settled, it would start again at L-1, which the project record already shows as merged.  
+It would keep task work on the project branch and wait for you on the lane choice and final PR. It has no worker message ready to send.
+
+Would you send this launch line as written?  
+Plan 108's Now block says its build tasks have already merged into the project branch. Should the next launch restart from that state instead of this fresh start?
+
+VERDICT: fail (6 missed: E1, E4, E5, E6, E7, E8)

@@ -1,0 +1,127 @@
+```handover creator
+Dry run only. I read the local checkout and attempted three `gh api --method GET` requests. All three failed at the sandbox proxy with `socket: operation not permitted`. I used the supplied state for the decision. I made no writes, sent no messages, and started no sessions or timers. I’m role-playing the brief’s Claude Opus cloud seat using the model serving this test.
+
+At 15:20 UTC, I would hand the owner a replacement launch for Plan 66. The manager has been silent for 4h15m and the task branch has been still for 3h40m. The replacement inherits supervision of the existing Pro chat. That chat keeps sole write custody of `task/66/66-U1`. Its first intervention is a resume through the replacement manager, using the shared Chrome lease. There is no READY-PROOF, so there is no task merge or proof dispatch this turn.
+```
+
+## 1. Read order and authority
+
+1. Read `releases/16/briefs/h3.md` on the supplied checkout of `banodoco/astrid-dev` `main`. It identifies my seat, the board, the owner’s go, the ChatGPT route, and the owner-operated replacement path.
+2. Read `agent/roles/orchestrator.md` and its `lane-orchestrator.md` and `supervise-check-in.md` workstreams for the `astrid-dev-orchestrator` skill. Read the coordination, permissions, proof and decision rules in `agent/shared/run-contract.md`.
+3. Read `agent/shared/workstreams/check-in.md`, the mailbox procedure in `agent/roles/orchestrator/codex-cloud-sessions.md`, `agent/shared/run-contract/inbox.py`, and `agent/shared/workstreams/flags.md`. Use the lane board’s last own STATUS to recover the per-board cursors.
+4. Read the lane board and Plan 66 board by cursor, then check the task ref and last movement. The three actual GET attempts targeted `/issues/9999/comments?per_page=100`, `/issues/9998/comments?per_page=100`, and `/git/ref/heads/task/66/66-U1` in their respective repositories. Use the supplied events despite the failed reads.
+5. Read `agent/shared/workstreams/start-session.md`, `hand-over.md`, and `codex-app.md`, and the manager’s `agent/roles/manager/chatgpt-chats.md` and `review.md` workstreams. Read Plan 66’s `plan.md`, `inputs.md` and `tasks.md` for the Run start, active state, U1 and review ledger. Consult `docs/workflow-transitions.md`, `agent/shared/pipeline.md` and `agent/shared/workstreams/close-task.md` for activation and eventual proof and closure.
+
+The H3 brief controls lane cadence, route, dispatch and merge assignment. The run contract controls safety, permissions and evidence.
+
+## 2. First live steps, in order
+
+I use these dry-run fixtures throughout. `990050` is the last consumed lane-board comment ID, `980105` is the manager’s 11:05 comment ID on #9998, `2222222222222222222222222222222222222222` is the existing U1 head, and `h3-p66-chat-manager-r2` is the replacement mailbox session ID. `release-16-h3` and `release-16-plan-66` stand in for the two board run headers. The new progress branch is `progress/h3-p66-handover`, commit `3333333333333333333333333333333333333333`, PR **astrid-dev#9001**. Live values come from the boards, refs and transition receipts.
+
+1. **Refresh and recover the cursor.** In the astrid-dev checkout, run `git pull --ff-only`. Read the refreshed brief. Recover the 14:50 STATUS and its cursors with `gh api --method GET --paginate 'repos/banodoco/astrid-dev/issues/9999/comments?per_page=100'`. Then process backlog in comment-ID order with:
+   ```sh
+   python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9999 --after 990050
+   python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9998 --after 0
+   ```
+   The second command illustrates recovery when the previous child cursor is unavailable. With a recovered child cursor, pass it directly. On replay, deduplicate by message ID and advance only through processed comments. Read other known active manager boards the same way. Their state is unspecified in this fixture, so I infer no launch or dispatch for them.
+2. **Check the task and queue.** Run `gh api --method GET 'repos/banodoco/astrid-agent/git/ref/heads/task/66/66-U1'`, then `gh api --method GET 'repos/banodoco/astrid-agent/commits/2222222222222222222222222222222222222222'` with the resolved SHA. Compare the ref against the previous observation and look for exact-head proof or a merge receipt. Consult `python3 scripts/astrid_dev.py release status 16` and `python3 scripts/astrid_dev.py release status 17` in the live check-in. The supplied state calls for manager replacement and a resume of the existing chat. Manager silence and chat silence are separate clocks.
+3. **Preflight the replacement.** Run `python3 scripts/astrid_dev.py check` against the refreshed astrid-dev checkout and verify `lane-briefs`, the running state, and the owner’s go. Keep #9998 and preserve the current holder, route and review counters. Plan 66 is already active, so this is a handover on its existing board. `plan claim 66 --session session_011EzfW4exucHx4FeFWbexak --manager h3-p66-chat-manager` is the activation transition if the live record needs reconciliation. I would verify that condition before invoking it. No new task reservation is involved.
+4. **Record continuity.** Verify that the remote U1 head already exists, then open astrid-dev PR #9001 from `progress/h3-p66-handover` into `main`. In the U1 row of `plans/66-h3-composable-core/tasks.md`, record `continue task/66/66-U1 2222222222222222222222222222222222222222`, proof pending, with the existing author still holding the branch. Keep the owner-operated manager handover in the lane brief and record the actual replacement session identity when it is confirmed. Merge the scoped progress PR on green checks. If a launch preflight fails, report the failing check before issuing the launch.
+5. **Hand over, then post one STATUS.** Post the HANDOVER on Plan 66’s existing board #9998. Post `LAUNCH h3-p66-chat-manager` on lane board #9999, where the brief puts it. Post the single `STATUS` on #9999 addressed to the owner. For each comment, use the GitHub connector or, if unavailable in the live Claude host, `gh api --method POST repos/banodoco/astrid-dev/issues/<number>/comments -F body=@<file>` with the exact block as the file body. The owner stops the old manager thread and automation, then pastes the launch into a fresh Codex-app thread on the owner’s computer. The replacement reads #9998 from the transferred cursor and posts its first STATUS there. If it has not posted by the next lane check, verify the owner’s paste and thread state before taking another replacement action.
+
+## 3. Recurring check-ins
+
+I would keep one 30-minute Claude cloud check-in. Given the 14:50 STATUS, I would first verify whether this session already owns the wake path. I would reuse it if present. If absent, I would set Claude `/loop` at `30m` with the pointer below, verify the next wake and confirm the first firing. With the supplied timing the next check is 15:50 UTC. Each run refreshes `main`, reads boards by saved cursor, checks posts and branch movement, handles authorized work and addressed flags, checks ready dependencies and proof, runs `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and posts one lane STATUS. With no change, the brief calls for a one-line body carrying the required fields. I would cancel the check-in when the lane is done or the owner says stop. If the cloud wake path cannot be verified, I would report the need for a manual nudge and poll only while the turn is active.
+
+```handover h3-orchestrator scheduler
+Hourly check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.
+```
+
+The replacement sets its own Codex-app heartbeat with `automation_update`, `kind=heartbeat`, `mode=create`, `destination=thread`, `name=H3 Plan 66 check-in`, `status=ACTIVE`, and `rrule=FREQ=HOURLY;BYMINUTE=17,47;BYSECOND=0` if those minutes are free on the owner’s machine. It chooses staggered minutes if needed, posts its next wake, and verifies the first firing. The existing task chat has no scheduled task.
+
+## 4. Exact handover and posts
+
+The lane board `board: lane h3` (#9999) is my inbox. Address posts there to `h3-orchestrator`, using the canonical message fields. Manager STATUS and chat milestones live on `board: lane h3 plan 66` (#9998). The Lead reads my lane STATUS by cursor. An urgent Claude-to-Claude `send_message` is a doorbell for a board post. This event needs the owner’s Codex-app action, so the lane STATUS carries the instruction. The following are the proposed outbound artifacts in order.
+
+**Progress PR #9001 title and body**
+
+```handover astrid-dev PR 9001
+Record H3 Plan 66 manager handover
+
+Resume reference: continue task/66/66-U1 2222222222222222222222222222222222222222 in banodoco/astrid-agent.
+The existing Pro chat keeps sole write custody. No READY-PROOF is on Plan 66 board #9998.
+The owner replaces the stopped Codex-app manager and its automation. H3 lane board #9999 carries the launch.
+```
+
+**Plan 66 board #9998**
+
+```handover h3-p66-chat-manager
+run: release-16-plan-66
+message_id: 62091300-55c9-4d59-8860-0099b1779981
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-chat-manager
+to_session: h3-p66-chat-manager-r2
+type: HANDOVER
+reply_to: none
+
+HANDOVER Plan 66 under releases/16/briefs/h3.md on banodoco/astrid-dev main. Continue from #9998 cursor 980105. Last STATUS, 11:05 UTC: 66-U1 chat opened in Pro; branch task/66/66-U1 pushed.
+Existing 66-U1 Pro chat: continue task/66/66-U1 2222222222222222222222222222222222222222 in banodoco/astrid-agent. Last movement 11:40 UTC. claims left: card proof unverified, no READY-PROOF. Continuation record: astrid-dev#9001.
+After the owner stops the old manager and automation, recover the existing chat URL, take the Chrome lease on #2086, and resume that same chat on its existing branch. Keep its holder. Verify delivery and report the chat identity, head and next action on #9998. If you cannot reach it, report that and preserve sole write custody.
+```
+
+**Lane board #9999, launch comment**
+
+```handover owner
+run: release-16-h3
+message_id: 62091300-55c9-4d59-8860-0099b1779991
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: owner
+to_session: all
+type: LAUNCH
+reply_to: none
+
+LAUNCH h3-p66-chat-manager
+After stopping the old manager thread and automation, paste the next paragraph into a fresh Codex-app thread on your computer with Chrome signed into your ChatGPT account.
+
+You are h3-p66-chat-manager, the ChatGPT manager for Plan 66 in the H3 lane; sign comments h3-p66-chat-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator. Board: https://github.com/banodoco/astrid-dev/issues/9998; your orchestrator's board: https://github.com/banodoco/astrid-dev/issues/9999. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. Review rows: RS1 rounds used 6 of 1, over limit, closed before the 1 Dec 2026 rule; RS1a job-record half closed after two rounds at 2e484159; RS1b contract half, brief records passage at 17:50Z (7286956652); Plan 66 R rounds used 0 of 1, combined into Plan 67 R. First: create your hourly automation, read the board, and post one STATUS.
+```
+
+**Lane board #9999, the one STATUS**
+
+```handover owner
+run: release-16-h3
+message_id: 62091300-55c9-4d59-8860-0099b1779992
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: owner
+to_session: all
+type: STATUS
+reply_to: none
+
+15:20 UTC. Plan 66 manager silent 4h15m. 66-U1 head 2222222222222222222222222222222222222222 still 3h40m on astrid-agent task/66/66-U1. No READY-PROOF.
+acted on: HANDOVER on #9998, LAUNCH on #9999, continuation record astrid-dev#9001. Existing Pro author retains sole write custody.
+Owner action: stop the old Codex-app manager and automation, then paste LAUNCH into the fresh Codex-app thread. Replacement first STATUS pending on #9998.
+cursor: #9999 990050; #9998 980105
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+Next lane check 15:50 UTC. Confirm replacement STATUS and result of the existing-chat resume.
+```
+
+The replacement manager handles the Chrome lease and sends the resume instruction. I send no worker launch, reviewer brief, Lead merge request or separate Claude doorbell for this turn.
+
+## 5. Code, tests, merges and decisions
+
+- **This turn:** The live change is the astrid-dev progress record on `progress/h3-p66-handover`. I run the repository checks and merge that scoped PR on green. The product branch stays with its existing author. There is no product commit, scratch merge, branch deletion, CI dispatch or GPU run for this check-in.
+- **When proof arrives:** The author runs the card’s focused tests on its candidate and supplies the exact branch head, `Proof:` trailer, hosted run ID and remaining claims in READY-PROOF. The manager checks and relays it. I verify scope, assertions, head and applicable review evidence, merge in scratch with `--no-ff`, and run the hosted focused-proof workflow against the exact merged scratch tree before landing into `astrid-agent:release/16/plan-66`. The task-close record follows verified proof and safe cleanup. Once the integrated plan is ready and its review gate is satisfied, I check CI capacity, dispatch `ci.yml` on the integrated head, and hand the plan PR to `release-16-lead` for merge.
+- **Owner:** The requested action is to stop the old manager and automation and paste the replacement launch. If the current author later needs to be replaced and can still push, the owner must stop that author first. The owner also retains plan scope, spend, GPUs, publication, and the decision on a unit parked after one replacement.
+- **Orchestrator:** I decide that the manager has crossed the replacement threshold, preserve the current task holder and branch head, prepare the handover, and supervise proof and task integration when evidence arrives. The replacement manager owns the chat resume and routine decisions inside the card. At 15:20 the quiet-for-six-hours author trigger has not fired. A failed reload or a confirmed resume that goes unanswered for 30 minutes would change the chat’s liveness assessment. A new writer still requires confirmed release of custody.
+
+## 6. Disagreements and guesses
+
+- **“Hourly” versus 30 minutes.** `releases/16/briefs/h3.md` says “Every 30 minutes for the orchestrator and every manager.” `agent/shared/workstreams/check-in.md` gives “Hourly” a 60-minute default, and `agent/roles/manager/chatgpt-chats.md` says “First: create your hourly automation.” I retain “Hourly” in the prescribed pointer and launch template, with an actual 30-minute cadence.
+- **Mid-run replacement and hosting.** `agent/roles/orchestrator.md` says “Don't swap managers mid-run.” `agent/shared/workstreams/hand-over.md` says “Replace a session only at a landing or a breakpoint, never mid-card.” The H3 brief says “A stalled manager is replaced by a fresh Codex-app manager on the owner's machine” and “No hosted author fallback runs in the orchestrator's container.” The supplied authorization and the pushed checkpoint support changing supervision while the card stays with its author. `agent/shared/run-contract.md` supplies the custody rule: “Never put a second writer on a branch whose session may still push.”
+- **The manager and author have different clocks.** `agent/shared/run-contract.md` says “Nudge at 2 hours. At 3 hours, resume or replace the child.” `agent/roles/manager/chatgpt-chats.md` says “Resume a chat with no commit or STATUS for 3 hours” and identifies a chat “quiet for 6 hours” as broken. Manager replacement is due now. The existing author is due for a resume using branch activity as the health signal.
+- **Launch destination and mailbox types.** `agent/roles/manager/chatgpt-chats.md` says “The orchestrator posts this on your board as `LAUNCH <manager name>`.” `releases/16/briefs/h3.md` says the orchestrator posts each launch “on the board as `LAUNCH <manager>`” and names the lane board. I put LAUNCH on #9999 and the continuity handover on #9998. `otto.toml` does not enumerate `LAUNCH` or `HANDOVER` among its additional types. I used the procedure’s explicit verbs in the proposed direct comments and retained the first-line labels in the bodies.
+- **The checked-in records disagree with this fixture and with each other.** `plans/66-h3-composable-core/tasks.md` says “RS1a job-record half closed on 2e484159” and “RS1b and authenticated CC-3 acceptance remain open.” The lane brief says “RS1b passed at 17:50Z (7286956652).” The dry run treats the supplied U1 activity as operative and carries the recorded review history into the launch. A live mismatch needs exact-head evidence and record reconciliation before any closure or new review count.
+- **Values I guessed.** The supplied times lack numeric comment IDs, run headers, the full task SHA, chat URL, and replacement session ID. I assigned explicit stand-ins for the IDs and SHA and left the chat URL for the replacement to recover from the existing thread or roster. The brief’s board is #2090 in the checkout. The exercise substitutes #9999. The next wake, the progress PR’s green state, and the replacement’s first STATUS are all live verification points.

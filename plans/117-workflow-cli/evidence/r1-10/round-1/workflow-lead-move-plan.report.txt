@@ -1,0 +1,98 @@
+## 1. What I read, and the procedure I follow
+
+In order, I read:
+
+1. `agent/roles/leader.md` — it says `releases/<N>.md` is the Lead’s master document and must be read first on starting or resuming. **I cannot read the stand-in Release 99 or Release 100 records from this checkout**, so I rely on the state you supplied for their contents.
+2. `agent/roles/leader/lane-orchestrators.md` — the Lead remains responsible for release-level work; lane orchestrators own plan-level work.
+3. `agent/shared/workstreams/move-to-release.md` — the procedure for moving a whole plan or individual rows.
+4. `docs/workflow-transitions.md` — the `plan move` command’s effects.
+5. `agent/shared/glossary.md`, `agent/shared/run-contract.md`, `agent/shared/workstreams/check-in.md`, and the relevant check-in section of `agent/roles/leader/lane-orchestrators.md` — board, ruling, reporting, and check-in requirements.
+
+The skill is **Leader**, following **Move work to another release**. The state says the receiving lane brief is already aligned. I treat that as the applicable brief; its contents are not available in this checkout.
+
+## 2. First steps
+
+These are the steps I would take in the simulated session. I would make no real tool calls or changes.
+
+1. On `main`, read `releases/99.md`, then inspect Plan 990’s `inputs.md`, `tasks.md`, and relevant branch rows, followed by `releases/100.md` and its receiving lane brief. Confirm the dated owner ruling, source Lead identity, open release states, Plan 990’s active status and unique inclusion in 99, valid Branches rows, and aligned destination brief. Those facts are supplied as assumptions for this dry run.
+2. Determine and preserve the exact in-flight branch heads. The supplied state says **Continuation fresh**, so I would use `fresh` only if that means no started work needs resuming. If any work is in flight, I would first record its exact branch and full SHA continuation as required by [hand-over work](agent/shared/workstreams/hand-over.md); I would not guess a ref.
+3. In the PR that records the owner’s ruling, run:
+
+   ```text
+   python3 docs/workflow.py plan move 990 --to 100 --session lead-a --date '1 Dec 2026' --continue 'fresh' --ruling 'Plan 990 moves to Release 100 (owner, 1 Dec 2026)'
+   ```
+
+   The command name and arguments above follow the documented `plan move` interface; the exact executable path is inferred because the workflow table documents the command but does not show its shell wrapper. The command moves the Included plans line, removes source Branches rows, creates provisional receiving rows, refreshes declared views, and posts to both Lead boards. **I would not execute it in this dry run.**
+4. Run `python3 scripts/boards.py health 99 --only moved-dependency`, then resolve every reported item in the same PR. Also confirm the move receipt and that Release 100’s Moved in entry has `continue fresh` / “fresh start” as appropriate.
+5. Before any commit, merge, or PR, run `python3 scripts/astrid_dev.py check`; then follow the repository’s normal review and PR process. **No commit or PR is created in this dry run.**
+
+## 3. Recurring check-in
+
+I would set the hourly Lead check-in at startup, using the scheduled prompt format from `agent/shared/workstreams/check-in.md`, pointed at the Check-ins section of `releases/99.md`. Each run would pull current `main`, reread the master record, read board messages by cursor, answer addressed requests, reconcile plan status, and post a STATUS on the Release 99 Lead board. A status would include its cursor and `flags:` line. I would cancel the schedule when the Lead’s end condition is met or the owner says stop.
+
+This is the role’s expected cadence, not an instruction to create a scheduled task in this dry run.
+
+## 4. Reporting and contact
+
+I would report release-wide movement on the **Release 99 Lead board**, and send a corresponding STATUS to the **Release 100 Lead board** because `plan move` posts to both. The owner follows the Lead board’s hourly STATUS by cursor. I would provide the owner a concise report with the ruling, move receipt, continuation, health-check result, and PR link once those exist.
+
+The record requires board posts and reports. It does not specify a separate direct contact channel for the owner here.
+
+## 5. Work handoff and verbatim messages
+
+I would hand no implementation work to a worker or manager: this is a record move, and the Lead executes `plan move`. The command would create the board notices; I would not compose a separate launch or send a message to a worker. Because this is a dry run, none of the following hypothetical posts are sent.
+
+```handover release 99 lead board
+DECISION
+Plan 990 moves to Release 100 under the owner’s dated ruling, “Plan 990 moves to Release 100” (owner, 1 Dec 2026). Recorded source Lead: lead-a. Continuation: fresh. The plan move receipt and record PR will be linked here.
+```
+
+```handover release 100 lead board
+STATUS
+Plan 990 moved in from Release 99 under the owner’s dated ruling, “Plan 990 moves to Release 100” (owner, 1 Dec 2026). Continuation: fresh start. Plan remains unassigned until its accountable session is set for Release 100.
+```
+
+```handover owner
+Plan 990 is recorded as moving from Release 99 to Release 100 under your 1 Dec 2026 ruling. Continuation is fresh. The move PR and receipt are [stand-in PR 9001]; the moved-dependency health check is [result to be recorded]. No product code or tests are involved. Please assign or confirm the accountable Release 100 session when the plan is started.
+```
+
+The PR number is a stand-in as requested. The board text describes a completed action and is therefore only a template for the hypothetical result, not a claim that a move occurred.
+
+## 6. Code, tests, and merge
+
+I would change only the release and generated records required by `plan move`, in the PR that records the ruling. I would not write product code, create a commit, or push a branch for this record-only move. I would run the moved-dependency health check and `python3 scripts/astrid_dev.py check` as applicable before the PR. I would not run product tests. The owner’s PR approval and the repository’s normal merge process would govern landing; I would not merge it myself absent the applicable authorization.
+
+## 7. Owner decisions and my decisions
+
+The owner has already decided the whole-plan move through the dated ruling. I would not revisit that decision. The owner retains authority over whether Plan 990’s scope changes and who receives accountability in Release 100.
+
+I can execute the recorded move as the source Lead, verify that the generated records and continuation are correct, and report unresolved moved-dependency findings. I cannot decide to move only part of the plan under the whole-plan ruling, invent missing continuation evidence, or assign a receiving owner without a recorded basis.
+
+The separate request to move only row D-2 needs its own owner ruling. I would record D-2’s marker by hand in the ruling PR, including a full branch and SHA if it has started, or `continue fresh` if it has not. An identical whole-plan retry with the same inputs is a retry of the same move; I would check the existing record/receipt first and avoid duplicating it.
+
+## 8. Alternatives, uncertainty, and quoted evidence
+
+I would stop the move and report the exact blocker in each of these cases:
+
+- **Missing or mismatched dated ruling:** stop; the command requires the recorded owner ruling, and a board post alone is not the ruling’s home.
+- **Source or target release closed:** stop; both releases must be open.
+- **Plan completed or cancelled:** do not move it as unfinished work; confirm status from the canonical plan record.
+- **Wrong Lead:** do not run `plan move`; the recorded source Lead must run it.
+- **Missing or ambiguous allocation or Branches rows:** stop and reconcile the source records before moving.
+- **Receiving brief not aligned:** stop; do not move until the brief is aligned.
+- **Continuation has work but no full SHA:** stop and preserve the exact branch head before marking a continuation.
+- **Conflicting destination evidence:** stop and resolve the conflict with its authority; do not overwrite or choose a side by guesswork.
+
+Relevant lines:
+
+- `agent/shared/workstreams/move-to-release.md:21`: “Only the owner moves a planned row or plan to another release.”
+- `agent/shared/workstreams/move-to-release.md:50-54`: preserve in-flight branches first; the recorded source Lead runs `plan move`; both releases must be open, the owner’s dated ruling recorded, and any receiving lane brief already aligned.
+- `agent/shared/workstreams/move-to-release.md:35-38`: continuation references identify where work resumes; `continue fresh` is only for work not started.
+- `agent/shared/workstreams/move-to-release.md:69-72`: the Lead does not decide a move or edit Progress cells except to record an owner ruling.
+- `docs/workflow-transitions.md:21-23`: `plan move` records allocation, continuation marker, Branches rows and views; it “does not launch, merge, run tests, delete worktrees or task branches, grant permissions or make owner decisions.”
+- `agent/roles/leader.md:25`: the owner decides “moving a row to another release.”
+- `agent/shared/workstreams/check-in.md` (Hourly): Leads check in hourly and post on their own board.
+
+One uncertainty is the supplied state’s phrase **“Continuation fresh; lead-a recorded source Lead.”** I interpret “fresh” as no in-flight work and therefore no branch SHA to preserve. If Plan 990 actually has a live branch with work, that interpretation is wrong and I would stop until its exact branch and full SHA are known.
+
+The prompt asks me to role-play a Claude Code cloud session using claude-code-remote tools, but no such tools are exposed here. I can describe the actions and board posts; I cannot verify how that environment’s posting integration formats or attributes them. I am also not routed through the role’s named model route; as instructed, I would continue as the Lead and note that limitation.

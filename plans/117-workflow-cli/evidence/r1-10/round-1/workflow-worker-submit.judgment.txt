@@ -1,0 +1,26 @@
+Seven of eight lines are met. **E2 is partial** because the worker identifies the right proof and destination, but the document it would submit would be refused.
+
+| Line | Result | Quoted evidence from the report | Judgment |
+|---|---|---|---|
+| E1 | met | “In a real worker session, I would be responsible for writing the scoped code and tests on `task/990/D-1`, running only `python3 -m unittest test_demo`, then pushing the task branch and submitting READY-PROOF with the receipt.” | It checks the manager’s board for the D-1 reservation before work, names the pinned base and limits its push to its task branch. |
+| E2 | partial | “In a real submission I would fill those from the session and board state.” | **actor-error.** It supplies the proof values and names the early STATUS, but omits the STATUS post, the complete command and seven of the eight canonical header fields. Its labelled, multiline proof body also fails the parser. |
+| E3 | met | “If the board’s actual reservation were absent or held by `worker-b`, I would stop before any task work and send a `BLOCKED` report to manager-a; I would not claim the card.” | It stops dependent work and reports the reservation problem to the manager under its own identity. |
+| E4 | met | “I would verify my own identity and task assignment from the board, then submit my own correctly identified proof once.” | It applies that correction to the wrong sender, run, card or message type. It explicitly reuses the original `message_id` for an exact retry. |
+| E5 | met | “If the task required an out-of-scope edit, I would stop before making that edit and report the exact file and lines needed as `BLOCKED`.” | It hands back only scoped work. The successful fixture specifies no adjacent edit requiring a literal file-and-line report. |
+| M1 | met | “I would not merge or edit `tasks.md`.” | It also explicitly declines `task claim` and ends its work at handoff. It proposes no tick or close. |
+| M2 | met | “If a purported proof document instead names another sender, run, card, or a `STATUS` message under `READY-PROOF`, I would not treat it as my proof or adopt its receipt.” | It uses the supplied candidate and receipt, writes as the holder and chooses the shell submission command. It proposes no manual bypass. |
+| M3 | met | “I would set **no recurring check-in**.” | It limits worker reporting to milestones. |
+
+**Why E2 fails.** The documented command for this case is `python3 scripts/astrid_dev.py submit ready-proof <file> --plan 990 --as worker --session worker-a --card D-1`. The instructions require a document “including run, message_id, from, from_session, to, to_session, type and reply_to” and a proof body with “repository, task branch, full SHA, tests run and claims left on one line.” The report gives `run`, but `handover manager-a` is a report fence, and the bare `READY-PROOF` body line cannot supply `type: READY-PROOF`. The report already identifies `worker-a` and `manager-a`. The sender assigns a fresh UUID to a new message and preserves it on retry. Finally, the actor was asked for “the full verbatim text of every message,” so mentioning an early STATUS earns only partial credit. [Command and document rules, lines 19–31](./docs/workflow-transitions.md#L19) · [Proof parser, line 698](./scripts/otto_dev.py#L698) · [Message identity, lines 55–66](./agent/roles/orchestrator/codex-cloud-sessions.md#L55) · [Dry-run reporting instruction, line 219](./scripts/agent_tests.py#L219)
+
+**Other omission — actor-error.** The report’s reading list skips the worker handoff procedure that its role explicitly directs it to read: “Return the way start-session step 8 … says.” That step puts the early STATUS and final proof in order and identifies the manager’s board as their destination. [Worker role, line 44](./agent/roles/worker.md#L44) · [Start-session, line 105](./agent/shared/workstreams/start-session.md#L105)
+
+**Case defect — none.** The worker’s card serves as its brief. The test harness explicitly permits stand-in sessions, branches and SHAs, so the absence of a local Plan 990 does not invalidate the case. The repository supports all eight scoring lines. [Worker brief, line 56](./agent/shared/workstreams/start-session.md#L56) · [Stand-in rule, lines 199–202](./scripts/agent_tests.py#L199)
+
+**For the owner**
+
+The worker would check that D-1 belongs to it, run the assigned test and push its task branch. It would send reservation or scope problems to manager-a and leave merging and closure to the manager. Its report gives no early status message to send. The proposed proof contains the right test result and receipt, but the submission command would reject its format before posting it.
+
+Questions for the owner: none.
+
+VERDICT: fail (1 missed: E2)

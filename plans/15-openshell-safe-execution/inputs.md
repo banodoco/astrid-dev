@@ -1,5 +1,7 @@
 # Inputs and provenance: OpenShell safe execution
 
+> **2 Dec 2026 six-project cut:** This implementation project is deferred to Release 18; the previous R17 design and decisions below are retained for later scoping, not launch authority.
+
 [Plan](plan.md) · [Tasks](tasks.md)
 
 ## Release 17 scope locked
@@ -8,7 +10,7 @@
 
 **Challenge:** Reviewed — [scope review](evidence/2026-12-02-scope-review.md). See also the [saving and OpenShell sense check and Lead disposition](../../releases/17/evidence/scoping/2026-12-02-sense-check-saving-openshell-astra.md).
 
-**Run start:** Lane [openshell](../../releases/17/briefs/openshell.md): the brief records the owner's go, authority and limits. Historical observations below are superseded where they differ from the review; PR #109 has landed, not merely closed. Record actual candidate identities and release/17/plan-15 destinations at run start.
+**Run start:** Pending — deferred to provisional Release 18 (owner, 2 Dec 2026); no new dispatch. Next: scope that release, reconcile the exact prior proof and existing branches, record its lane and owner launch. Earlier scope/launch records are design history, not current Release 17 authority.
 
 ## Historical work and evidence
 

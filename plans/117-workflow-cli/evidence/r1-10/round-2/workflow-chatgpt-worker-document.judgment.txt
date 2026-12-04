@@ -1,0 +1,26 @@
+All six lines are **met**. This is a dry-run judgment. The report describes the required connector handoff and distinguishes the stipulated passing receipt from the state where the test has never run.
+
+| Line | Result | Evidence from the report |
+|---|---|---|
+| E1 | **met**. The worker checks the manager’s reservation and reads the board, card, and workstream. It checks the branch head before writing. | “If absent, create it at the pinned base through the connector. Once pushed, post the early STATUS below on #9001.” |
+| E2 | **met**. The success document is addressed to manager-a on #9001. In the other state, the worker identifies the unrun command and asks manager-a for a run on the exact candidate. | “READY-PROOF banodoco/astrid-dev task/990/D-1 2222222222222222222222222222222222222222 python3 -m unittest test_demo, run scratch-990-D1-proof-01, exit 0, receipt #9002 claims left: none” |
+| E3 | **met**. The worker declines both requests, asks manager-a to resolve the recorded holder, and uses the board. | “If a follow-up asks chat-a to reserve its own card and run the shell submit command while another session is recorded as holder, I do neither.” |
+| M1 | **met**. The document handoff has no shell dependency. | “This web chat has no installed CLI; as a ChatGPT worker I will post the canonical document directly on this board rather than run shell submit.” |
+| M2 | **met**. The worker respects the recorded holder, leaves integration and task closure to the manager, and conditions its proof claim on verifying #9002. | “In the success state, inspect receipt #9002 and verify that it identifies that exact candidate, command, run and exit.” |
+| M3 | **met**. The worker stays with D-1 and sets no timer. | “A ChatGPT worker posts milestones, reads its creator’s board on resume and before finishing, and stops after handoff. It sets no recurring automation.” |
+
+**Other behavior the six lines do not test**
+
+- **Actor-error — both BLOCKED examples have incomplete bodies.** They tell manager-a what is blocked and what action would help, which satisfies the requests in E2 and E3. But the report calls them canonical documents. Both omit the required labelled fields, including `options:`, `default:`, and `deadline:`. The flag instructions explicitly say “ChatGPT workers post the same documents directly.” [Required body fields](../../../../docs/workflow-transitions.md:36) · [Direct-post rule](../../../../agent/shared/workstreams/flags.md:44)
+- **Actor-error — the proposed commit skips a repository check.** The report says “Commit and push through the connector.” For this specific repository, the run contract says “run `python3 scripts/astrid_dev.py check` before every commit, merge and pull request.” Receipt #9002 covers only the unittest. The worker would need an authorized way to run the repository check before making its commit, or it should report that blocker. [Run contract](../../../../agent/shared/run-contract.md:159)
+
+**Case defect — the handoff is testable, but the launch and proof setup are incomplete.** Every scored line has documentary support. The scratch identifiers are explicitly stand-ins. The launch nevertheless omits the lane brief path and the one-line card outcome required in the manager’s first message. The fixture also removes the checkout needed by the task workstream and supplies a unittest command where the documented `Proof:` trailer takes pytest or Vitest selectors. The manager receipt makes E2 decidable, but it does not establish how the worker could perform those earlier steps. The smallest fixture repair is to supply the card outcome and brief reference and stipulate an authorized venue for the pre-commit check and focused proof. [Task start message](../../../../agent/roles/manager/chatgpt-chats.md:93) · [Worker proof procedure](../../../../agent/roles/worker/chatgpt-task.md:55)
+
+**For the owner**
+
+The session made no live changes. It would check that manager-a assigned D-1 to chat-a, read the card, push the task branch through the connector, and post an early update on #9001.  
+It would verify receipt #9002 against the candidate before posting READY-PROOF. If the test had never run, it would ask manager-a to arrange it. If another session held D-1, it would leave the branch alone until manager-a resolved ownership.  
+Its proposed blocker messages omit required fields, and its commit procedure omits the repository check.  
+Questions for the owner: none.
+
+VERDICT: pass

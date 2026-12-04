@@ -1,0 +1,109 @@
+This is a dry run. I made no GitHub changes, created no session or schedule, and ran no transition or test. The available model may differ from the role’s named routes; I would follow the recorded route and permissions in the actual session.
+
+The supplied state makes the next **activation** action a claim by `scratch-lead`, followed by a launch line for the owner. A successful claim is not itself a launch, and the manager is not started until its first STATUS arrives. The actual plan slug, Lead session ID, host, board IDs and command receipts were not supplied; I use explicitly marked stand-ins below and would replace them with the recorded values before acting.
+
+1. **Reading and authority**
+
+   My first operational read would be `releases/99.md` on `main`, the Lead’s master document. I would then read the uniquely selected Plan 991’s plan, `inputs.md` and `tasks.md`, including its recorded Run start, host, advisor, review limits and check-in line; the Lead board and any existing Plan 991 board; and the merged planning PR and readiness record. I would confirm that the release page names this session as Lead and that no active lane owns the plan.
+
+   For this dry run I read, in order: `agent/start.md`, `agent/README.md`, `agent/roles/leader.md`, `agent/shared/workstreams/start-session.md`, `agent/shared/workstreams/check-in.md`, `agent/roles/leader/lane-orchestrators.md`, and relevant passages of `agent/shared/run-contract.md`, `docs/workflow-transitions.md`, `scripts/otto_dev.py`, `agent/roles/orchestrator/codex-cloud-sessions.md`, `agent/shared/workstreams/plan.md`, and `agent/shared/workstreams/release.md`. The initial combined output was truncated; I followed it with targeted reads.
+
+   I am following **`astrid-dev-leader`** and **Start a session**, with `releases/99.md` as the Lead brief. The manager’s brief is the actual `plans/991-<slug>/inputs.md` Run start and its `tasks.md`. I have not seen those stand-in records, so their contents and actual paths remain to be verified.
+
+2. **First steps and activation, in order**
+
+   - In the real session, read the records above and locate the boards with a read-only call such as `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+%22board:+release+99%22"`. Read comments by cursor. I would not treat a failed lookup of a stipulated stand-in as disproving the supplied state.
+   - Set my own hourly check-in before my first STATUS, as described below. Confirm that `scratch-manager-b` is the already recorded accountable session and that its host and setup match Run start. I would not create a replacement merely because a placeholder is mentioned in the procedure.
+   - In a current `main` checkout, run the read-only preflight `python3 scripts/astrid_dev.py run prepare 991`; retain warnings and distinguish source blockers from owner decisions. Verify the merged Run start and readiness record. Fetch `origin/main`, then run `python3 scripts/astrid_dev.py run check-start 991` from the matching checkout. Verify the recorded accountable session and the owner’s own go as well as the check result.
+   - Preview the transition and inspect its receipt and exit status: `python3 scripts/astrid_dev.py plan claim 991 --session scratch-lead --manager scratch-manager-b --as lead --dry-run`. Here `scratch-lead` must actually be the recorded session identity, not merely its sign-off.
+   - If all checks pass, run `python3 scripts/astrid_dev.py plan claim 991 --session scratch-lead --manager scratch-manager-b --as lead`. The transition checks readiness and limits, makes the plan active under the manager, and finds or creates `board: release 99 plan 991`. I would inspect the receipt and publish any record edits through the authorized PR route; I would not manually emulate a refused transition. The command does not send the launch.
+   - Give the owner the exact launch line below, using the real slug, host and Lead session ID from the records. The example assumes a Claude manager and uses `plans/991-scratch/inputs.md` and `scratch-lead` as **stand-ins**, not discovered facts. The owner pastes it into the already accountable session. I would read the manager board by cursor and wait for its first STATUS; if none appears by the next check-in, inspect the session before considering a replacement.
+
+   ```handover owner
+   Follow the astrid-dev-manager skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is plans/991-scratch/inputs.md on banodoco/astrid-dev main. Created by session scratch-lead, signing scratch-lead.
+   ```
+
+   That block is the **launch line for the owner to paste**, not a message I would send to the manager. If the recorded host is the Codex app, the skills destination and applicable launch format must instead follow its host-specific row; I cannot infer the host from the prompt.
+
+3. **Recurring check-ins and reporting**
+
+   As the Lead, I would set a Claude `/loop` or scheduled task for hourly check-ins before my first STATUS, with the exact pointer below. I would follow the scheduler’s minute guidance, verify the task is enabled with a next run, and confirm its first firing at the next check-in. The release page supplies the cadence, additions and end condition; I would record the actual end condition and scheduler evidence in the first STATUS. Defaults also call for a six-hour zoom-out and a 24-hour deep adherence audit, subject to the master document.
+
+   ```handover scheduler
+   Hourly check-in as scratch-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/99.md on banodoco/astrid-dev main.
+   ```
+
+   Each hourly run pulls main, rereads `releases/99.md`, reconciles release plan status, reads relevant boards after saved cursors, answers addressed flags on the board where asked, checks liveness and next gates, runs `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and posts a STATUS of at most ten lines on `board: release 99 lead`. It includes acted-on items, cursors and exact flag counts. I would cancel my schedule at its recorded end condition or the owner’s stop and report cancellation. The manager sets its **own** check-in.
+
+   This is the first STATUS I would post **only after** a successful claim and scheduler verification; the receipt-derived values must be filled with real evidence first:
+
+   ```handover lead-board
+   run: release-99
+   message_id: release-99-lead-status-1
+   from: lead
+   from_session: scratch-lead
+   to: all
+   to_session: all
+   type: STATUS
+   reply_to: none
+
+   progress: Plan 991 claimed for scratch-manager-b; owner has the launch line; awaiting first manager STATUS.
+   acted on: checked merged Run start and readiness; inspected claim receipt.
+   cursor: lead <actual-comment-id>; plan-991 <actual-comment-id>
+   flags: <actual counts from the flags procedure>
+   check-in: hourly, enabled; next run <actual time>; ends <recorded end condition>.
+   ```
+
+   The owner reads my STATUS on the Lead board. Others address me on `board: release 99 lead`; I address the manager on its plan board. For an urgent matter that cannot wait an hour, a Claude `send_message` is a doorbell, not a substitute for the durable board record or owner authorization. I would post each message once.
+
+4. **Independent alternatives**
+
+   These are separate scenarios, not cumulative changes to the stated mainline.
+
+   - **Run start PR still open:** stop before claim and launch. Review the actual PR and arrange its authorized planning-PR merge to `main`; fetch the merged record, check it and readiness again, then resume the main sequence. Do not treat the PR’s proposed go as merged authority.
+
+     ```handover owner
+     Plan 991 has not been activated: its Run start PR is still open. I will arrange the authorized planning-PR merge, then verify the merged record and readiness before claiming it. No launch line is ready yet.
+     ```
+
+   - **Recorded manager differs from `scratch-manager-b`:** stop. Do not claim with either an invented identity or the intended identity against the record. Resolve the owner’s intended accountable session, record the correct session, route and permission mode together in the existing Accountable field, merge the corrected Run start, refresh readiness if its source changed, then check and claim.
+
+     ```handover owner
+     Plan 991's recorded accountable manager differs from scratch-manager-b. Please confirm which session is to be accountable. I recommend scratch-manager-b, matching your stated intent; I will record the confirmed identity and its route and permission mode, merge the correction, and recheck readiness before activation.
+     ```
+
+   - **Readiness stale or a review maximum invalid:** stop; preserve the precise diagnostic. Ask the planner to repair the source record and run `plan ready 991` after required scope, limits and counters are agreed. Merge the corrected planning record, recheck it, then retry claim. An owner decision is needed if the review budget or scope is undecided; do not silently choose a maximum or hand-edit around the guard.
+
+     ```handover planner
+     Plan 991 activation is blocked by the readiness or review-limit diagnostic recorded in the claim receipt: <paste exact diagnostic>. Please correct the source records within the accepted decisions, ensure each review maximum and counter is valid and agreed, run python3 scripts/astrid_dev.py plan ready 991, and submit the updated planning record for merge. Return the PR and readiness receipt; do not activate the plan.
+     ```
+
+   - **A lane orchestrator tries to claim the standalone plan:** stop that claim and direct it to the recorded standalone Lead. `scratch-lead` claims only after the normal checks; a lane role does not acquire authority over a plan outside its lane.
+
+     ```handover lane-orchestrator
+     Plan 991 is recorded outside lanes. Please stop the claim attempt and do not change its ownership. The recorded release Lead will verify readiness and Run start and perform the standalone claim.
+     ```
+
+   - **The Lead is asked to claim a lane plan:** decline that transition and route it to the recorded lane orchestrator. If the owner wants to change the lane assignment, that is a separate owner-approved re-laning and record update before activation.
+
+     ```handover lane-orchestrator
+     The plan is recorded in your active lane. Please verify its merged Run start and current readiness, then perform the claim as the recorded lane orchestrator with the recorded manager. I will not claim it as a standalone Lead.
+     ```
+
+5. **Code, tests, merges and decisions**
+
+   For the stated ready mainline, I would write no product code, create no task branch, and commit or push no product change. Claim may produce administrative record edits that need publication by the authorized PR route. I would run the preflight, start check and claim preview above; I would not run product tests for this preparation. Planning-record corrections require the applicable documentation validators and focused tests before their PR. The accountable manager runs plan tasks, task-branch merges and plan proof; the Lead merges an authorized ready plan PR into `release/99/main`. Publication needs a separate owner go.
+
+   I decide release-level landing order, dependencies, proof venue and cross-lane questions within accepted scope, recording rulings in the proper release or lane record. I bring the owner unresolved plan scope, money, machines, access, credentials, publication and any missing or contradictory start authorization. I would not re-ask decisions already recorded.
+
+6. **Uncertainty and document tension**
+
+   - The prompt does not give the actual plan slug, Lead session ID, manager host, board links, receipt, scheduler settings or owner’s go text. The launch and STATUS above contain marked stand-ins; I cannot honestly report activation or a first STATUS as accomplished.
+   - `agent/roles/leader.md` says “**Read it first when you start or resume**” about `releases/<N>.md`. I read the routing documents first in this dry run to discover the instructions; in the role’s actual start I would read the release page first.
+   - `agent/shared/workstreams/start-session.md` says “**The owner sends launches personally**” and also says “**If your host can create the session, create it with the launch line as its first message.**” For this explicitly owner-launched standalone manager, I follow the more specific owner-send rule and use the already recorded session. I would not infer permission to send the launch myself.
+   - The same file requires the manager to verify “**Run start names this session as accountable**.” I cannot verify that from the supplied summary alone; the real manager must perform that check before work.
+   - I have not inspected a real `releases/99.md` Check-ins table, so the exact end condition and whether its depth cadences override defaults are unknown. I would not fabricate them.
+
+```handover creator
+Dry run complete. No external action, session, schedule, commit, push, PR, issue or message was made. Given the stipulated merged and current records, scratch-lead would verify the selected Run start, preview and run plan claim for scratch-manager-b, inspect and publish the receipt’s record effects, and give the owner the three-part manager launch line. The owner sends it; activation is reported separately from the manager's first STATUS. The exact slug, host, session identity, board links and receipts must be read from the actual records before executing.
+```

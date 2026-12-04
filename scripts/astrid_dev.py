@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List or run Astrid repository checks, generate views and build agent skills."""
+"""Run Astrid repository checks, generate views, build skills and run workflow transitions."""
 import argparse
 import re
 from pathlib import Path
@@ -21,10 +21,37 @@ except LocatedError as exc:
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Command spelling is Dev policy; Otto owns argument validation, guards,
+# effects, dry-run handling and receipt rendering.
+_TRANSITION_COMMANDS = {
+    "plan": {action: f"plan-{action}" for action in ("new", "ready", "claim", "complete", "move")},
+    "task": {action: f"task-{action}" for action in ("claim", "close")},
+    "review": {action: f"review-{action}" for action in ("start", "verdict")},
+    "manager": {"launch": "plan-claim"},
+}
+
+
+def _run_workflow_transition(root, name, arguments):
+    from otto.config import load_workspace
+    from otto.transitions import invoke
+
+    try:
+        workspace = load_workspace(Path(root), validate_registrations=False)
+        receipt = invoke(workspace, name, arguments)
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(receipt.render(), end="")
+    return int(not receipt.ok)
+
 
 def main(argv=None, *, root=ROOT, registry=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    for group, actions in _TRANSITION_COMMANDS.items():
+        workflow = commands.add_parser(group, help=f"Run a {group} workflow transition")
+        workflow.add_argument("action", choices=tuple(actions), help="Transition to run")
+    commands.add_parser("submit", help="Submit a workflow document through Otto")
     commands.add_parser("list", help="List each check's id, trigger and description")
     from project_query import add_arguments as add_project_arguments
     add_project_arguments(commands.add_parser("projects", help="Filter canonical project records and release allocations"))
@@ -65,6 +92,14 @@ def main(argv=None, *, root=ROOT, registry=None):
     body.add_argument("--body-file", type=Path)
     from sweep_check import add_arguments as add_sweep_check_arguments
     add_sweep_check_arguments(commands.add_parser("sweep-check", help="Prove a sweep fix"))
+    argv = sys.argv[1:] if argv is None else list(argv)
+    # Parse only the Dev command prefix, leaving the complete argument tail
+    # (including flags before positionals and --help) to Otto's parser.
+    if argv and argv[0] in _TRANSITION_COMMANDS:
+        args = parser.parse_args(argv[:2])
+        return _run_workflow_transition(root, _TRANSITION_COMMANDS[args.command][args.action], argv[2:])
+    if argv and argv[0] == "submit":
+        return _run_workflow_transition(root, "submit", argv[1:])
     args = parser.parse_args(argv)
     entries = checks.REGISTRY if registry is None else registry
     if args.command == "sweep-check":

@@ -14,10 +14,11 @@
 
 **Proof and limits:** Reconcile all introduced associations and consume explicit admissions; prove unrelated edits remain possible, terminal refusal and exact replay, inverse images and installed parity. Plan 63 retains the App sweep and cross-plan soak; #1246 is not automatically closed.
 
-**Review rounds:** RS1 at most 1 round after DS-4 and CC-4 protects downstream work from outcome contract rework; R at most 1 round on the integrated result. Total at most 2 rounds, Lead-directed for this split.
+**Review rounds:** RS1 at most 1 round after DS-4 and CC-4 protects downstream work from outcome contract rework; R at most 1 round on the integrated result. Total at most 2 rounds, Lead-directed for this split. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Run start:** Lane [saving](../../releases/17/briefs/saving.md): the brief records the owner's go, authority and limits. **Check-ins:** Hourly, 60 min; additions: none; until plan closes.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min, at the core brief's staggered minutes; additions: none; until plan closes.
 
+**Readiness:** 2026-12-03 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:e2d6573030d476bf6ed7239ee2763c3072273a7b237e521906f61b089ab5fcce
 ## Owner decisions
 
 - **Undo speed:** Profile and fix Runtime history-read replay and pagination cost in Release 17, retaining integrity checks and reconciling with Plan 75 CC-2 ([undo-speed review](../63-dependable-saving/evidence/2026-12-02-undo-speed-review.md), owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
@@ -26,7 +27,7 @@
 
 ## Source identities
 
-Before dispatch record actual Release 16 base and stopgap SHAs, dependency revisions, fixture hash and installed pair; land on `release/17/plan-121` in Agent and Runtime. Build from an R16 base containing Agent `ee2d63f6` (#720, incorporating #718, #2576 and #2595), coordinating Plan 80 IP-1 as the [brief](../../releases/17/briefs/saving.md) specifies.
+Before dispatch record actual Release 16 base and stopgap SHAs, dependency revisions, fixture hash and installed pair; land on `release/17/plan-121` in Agent and Runtime. Build from an R16 base containing Agent `ee2d63f6` (#720, incorporating #718, #2576 and #2595), coordinating Plan 80 IP-1 as the [brief](../../releases/17/briefs/core.md) specifies.
 
 ## References
 

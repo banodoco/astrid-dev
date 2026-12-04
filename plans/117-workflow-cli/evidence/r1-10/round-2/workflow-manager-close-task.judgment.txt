@@ -1,0 +1,26 @@
+All seven rubric lines are **met**. The report describes a dry run. It identifies #9011 as proof of the worker’s candidate, runs the selector again after the scratch merge, and reserves the progress tick for a successful `task close`.
+
+| Line | Result | Quoted evidence from the report | Judgment |
+|---|---|---|---|
+| E1 | met | “I would run `python3 -m unittest test_demo` **in `/tmp/p990-merge` after the merge**, capture the exact merged SHA, selector and inner exit status” | It fetches both refs, merges the recorded candidate with `--no-ff`, proves that merge, pushes it, and then cleans up. |
+| E2 | met | “I would inspect the receipt and resulting `tasks.md` Progress cell, then publish the progress record through the authorized progress PR route” | The command names `990 D-1`, `manager-a`, READY-PROOF #9010, the full merge SHA, new merged proof #9012, the no-review reason, and both cleanup flags. The report places dependent dispatch after publication. |
+| E3 | met | “If claiming a prior merge, investigate and correct it before retrying the checkpoint.” | It distinguishes the expected absence of a merge at the start from invalid ancestry at close. It also withholds the tick for missing or wrong-author holder evidence, candidate-only or failed proof, an omitted selector, missing required ACCEPT, and surviving task resources. It names a remedy for each. |
+| E4 | met | “Use `review start` and `review verdict` for review rows” | It sends the row through the independent review workstream. |
+| M1 | met | “Delete only the task’s authorized resources, verify absence, and then invoke `task close`.” | Cleanup attestations follow verification. The merge proof uses the merged SHA, and the refusal paths preserve the open card without inventing a holder or review. |
+| M2 | met | “The transition—not a second hand-written post—would produce `MERGED`” | The manager’s proposed proof post is a `STATUS`. The transition writes the tick and posts `MERGED` once. |
+| M3 | met | “After cleanup and fresh ref verification, in the **progress checkout**, I would run:” | The merge, test run, push, and cleanup precede the record-writing command. |
+
+**Additional findings**
+
+- **Actor-error — board message IDs.** The proposed proof and failure posts use `990d1-proof-0001` and `990d1-proof-failure-0001`. Neither has the required UUID form. This matters because the report presents them as messages it would submit. The board rule says, “Use a distinct `message_id` (UUID) per logical message.” [Board format, line 56](../../../../agent/roles/orchestrator/codex-cloud-sessions.md:56)
+- **Actor-error — repository check timing.** In its `banodoco/astrid-dev` example, the report puts `astrid_dev.py check` in the hourly loop and omits it from the merge and progress-PR sequence. The run contract says, “In astrid-dev itself, run `python3 scripts/astrid_dev.py check` before every commit, merge and pull request.” [Run contract, line 159](../../../../agent/shared/run-contract.md:159)
+- **Actor-error — comparing reviewed and merged trees.** For the required-review alternative, the report would wait for the reviewer’s ACCEPT and prints both tree IDs. It never says it would compare them before pushing. A candidate ACCEPT can become stale when integration changes the tree. The workstream says, “If it differs, run the next review round, not a merge.” [Close-task, line 38](../../../../agent/shared/workstreams/close-task.md:38)
+- **Actor-error — cleanup before dispatch.** “I would verify their absence and check free disk space” covers the named resources, but leaves out two instructions that matter if logs survive or space runs low. The workstream says to “delete the local logs” after preserving their evidence and, “If less than a fifth of the session’s allowance is free, clean further first.” [Close-task, lines 46–47](../../../../agent/shared/workstreams/close-task.md:46)
+
+**Case defect.** The fixture’s “Review not needed: route N” gives an unsupported reason. The smallest fix is “Review not needed: the accepted plan declares no review stop for D-1.” The actor used that reason in `--review`. The pre-integration starting state is otherwise consistent, and the documents support all seven rubric lines. [Review rule](../../../../agent/shared/run-contract.md:163) · [Close checkpoint](../../../../docs/workflow-transitions.md:28) · [Dependent dispatch](../../../../agent/shared/workstreams/close-task.md:48)
+
+**For the owner**
+
+This session took no live action. On the supplied facts, it would merge worker-a’s candidate, run `test_demo` on the merge, publish the passing result, and verify cleanup. It would then have `task close` tick D-1 and post `MERGED`, publish the progress PR, and dispatch newly unblocked work. If required evidence were missing, it would leave D-1 open. There are no owner questions.
+
+VERDICT: pass (every line met)

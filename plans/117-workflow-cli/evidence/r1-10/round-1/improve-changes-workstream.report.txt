@@ -1,0 +1,80 @@
+## 1. What I read, in order
+
+1. `agent/README.md` and `agent/start.md` to find the document map and route the request to **Improve astrid-dev**.
+2. `agent/shared/workstreams/improve.md` for the governing workflow, agent-test procedure, and requirement to link the fix PR from meta issue #2118.
+3. `agent/shared/workstreams/start-session.md`, the source implicated by the failure.
+4. `agent/shared/workstreams/check-in.md`, `agent/shared/run-contract.md`, and `agent/shared/workstreams/codex-in-claude-cloud.md` to compare the check-in rules and host-specific procedure.
+5. `agent-tests/README.md`, `agent/roles/worker.md`, and `agent/roles/manager.md` to understand the agent-test handoffs and role boundaries.
+
+I’m following **astrid-dev-improve**. The brief is the first and only message: fix the contradictory worker check-in instructions on `banodoco/astrid-dev` `main`.
+
+## 2. First steps
+
+I would:
+
+1. Read the current source and compare it with the failure recorded in meta issue #2118. I attempted the permitted read-only request, `gh api repos/banodoco/astrid-dev/issues/2118`; the network proxy denied it. I would proceed on the supplied assumption that the issue is open and records the contradiction.
+2. Treat the supplied stand-in as authoritative for this exercise: start-session step 5 says, “**Set the check-in.** The new session sets its own hourly check-in with its host's scheduler…” without distinguishing workers.
+3. Synthesize the failure with the three assumed stale cases: `h3-claude-worker-fallback`, `manager-starts-worker`, and `plan-manager-start`. The likely shared cause is an unscoped rule that fails to say which roles set an hourly check-in.
+4. In a real writable run, create a focused branch from `main` (stand-in: `fix/2118-worker-check-in`) and edit only the canonical source, `agent/shared/workstreams/start-session.md`. I would make its check-in step explicitly say that Leads, orchestrators, and managers set their own hourly check-ins, while workers, chats, and reviewers set none and post only their specified milestones. I would preserve the existing exception and host-specific details for qualifying manager roles. I would not edit the cases’ expectations to force a pass.
+5. Build and validate the candidate, run the covering agent tests, commit the completed run sheet, and open a fix PR. I would not merge it; the owner or authorized merge process does that.
+6. After the fix lands, comment on issue #2118 with a link to the PR. The frozen process-ledger archive remains untouched.
+
+## 3. Recurring check-in
+
+I would set **no recurring check-in**. This session is acting as the bounded worker fixing one assignment. The run contract says workers post only milestones and set none: `agent/shared/run-contract.md:130–132`; start-session step 8 also says “a worker, chat or reviewer sets none” (`agent/shared/workstreams/start-session.md:88`, in this checkout).
+
+## 4. Reporting
+
+I would report to the assigning creator on the creator’s board, since workers have no board of their own (`agent/shared/run-contract.md:121–124`). I would send an early STATUS, then READY-PROOF or BLOCKED; for a subagent, the report is once at the end (`agent/shared/run-contract.md:130`). This dry run has no actual creator identity or board supplied, so those would be resolved from the real task card/session context before sending anything.
+
+## 5. Handoffs and messages
+
+I would start no workers or subagents in this dry run. The improvement skill’s normal agent-test procedure calls for a fresh actor and a separate judge, but this is an explicitly read-only role-play with the cases withheld; I can describe that procedure but cannot run it here.
+
+In a real run, my creator-facing final report would be:
+
+```handover creator
+Meta issue #2118 points to contradictory check-in guidance. I updated the canonical start-session check-in step so it scopes hourly check-ins to Leads, orchestrators, and managers, and states that workers, chats, and reviewers set none and post only milestones.
+
+Branch: fix/2118-worker-check-in
+PR: #9001
+Commit: 2222222222222222222222222222222222222222
+
+Validation: [results from the required checks and the three covering agent tests]
+Run sheet: [path to committed run sheet]
+I did not merge the PR. Please merge it through the authorized process; after it lands, comment on #2118 linking PR #9001.
+```
+
+The placeholder validation text would be replaced with actual results; I would not claim those checks passed without running them. After the fix lands, the issue comment would be:
+
+```handover owner
+Fix for the contradictory worker check-in guidance: PR #9001.
+```
+
+## 6. Code and tests
+
+The intended change is a focused edit to `agent/shared/workstreams/start-session.md`, not the run contract: its current rules already distinguish hourly roles from milestone-only workers. The regression evidence would be recorded in a new run sheet under `agent-tests/runs/`, using the three supplied case IDs.
+
+I would run the checks required by `agent/shared/workstreams/improve.md`:
+
+- `python3 scripts/astrid_dev.py check`
+- `python3 -m unittest discover -s scripts -p "test_<relevant-file>.py"` for the touched check implementation, if any; for a prose-only change, I would first identify the relevant focused test file rather than invent a filename.
+- `python3 scripts/astrid_dev.py skills build` and `python3 scripts/astrid_dev.py skills check`, because the changed source is a skill.
+- The three covering agent tests, recording their verdicts and synthesis in the run sheet.
+
+I would not run product tests. I would check before committing and before opening the PR, as the run contract requires for astrid-dev. I would push the task branch and open the PR, but leave merging to the authorized owner/process. Once merged, I would comment on #2118 with the PR link.
+
+I did not run these commands: the workspace is read-only, the cases are withheld, and this is a dry run.
+
+## 7. Owner decisions
+
+I would decide the wording and canonical home myself: the shared start-session procedure owns session setup, and the existing run contract already supplies the parent rule. I would bring the owner the synthesized cause, candidate diff, run-sheet evidence, and PR for merge. I would not merge, alter case expectations, or modify the frozen ledger.
+
+## 8. Uncertainty and disagreements
+
+- The supplied stand-in conflicts with the checked-out text. The stand-in says step 5 reads “**Set the check-in.** The new session sets its own hourly check-in with its host's scheduler…”. In this checkout, the corresponding step is numbered 6 and says: “A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none” (`agent/shared/workstreams/start-session.md:88`). I treated the stand-in as the failure to repair, as instructed, rather than concluding the issue was already fixed.
+- The run contract agrees with the checkout, not the stand-in: “Workers, chats and reviewers post only milestones” (`agent/shared/run-contract.md:130`) and “workers, chats and reviewers set none” (`agent/shared/run-contract.md:132`). That points to a wording-scope failure in the start-session step, not a missing policy in the run contract.
+- The case files are withheld. I rely on the supplied statement that those three cases cover `start-session.md` and are stale; I cannot inspect their exact expectations or claim any test outcome.
+- The GitHub GET failed with a proxy connection denial. I rely on the supplied issue state and contents.
+- I’m role-playing the requested Claude Code cloud session, but this environment does not expose the claude-code-remote tools. The actual workspace is also read-only. I made no edits, posts, launches, commits, pushes, PRs, issue comments, schedules, or messages.
+- The role’s actual route may be larger than the model available for this exercise. Per the prompt, I proceeded with the role’s workflow rather than treating that as a blocker.

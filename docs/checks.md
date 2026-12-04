@@ -9,6 +9,7 @@
 - `release-carry always Validate release move records and the generated Moved in and out sections`
 - `active-plans-in-releases always Require every active plan in an unpublished release brief`
 - `review-limits always Require every active plan's review rows to state a maximum and its Review rounds line to be agreed`
+- `task-table-integrity pr Require active and queued plans' task tables to be whole: no hidden, malformed or duplicate rows`
 - `lane-briefs always Validate lane briefs: shape, plans, releases, active lanes and Run start pointers`
 - `strategy-consistency always Validate strategy structure and release kinds`
 - `catalog-paths always Validate catalog paths`

@@ -4,43 +4,53 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
 
-## Release 17 scope decisions
+- **Check-ins:** Every 30 minutes at :03 and :33; additions: Release 16 capacity and machine bookings; until the core lane closes.
 
-**Scope decision:** Accepted — Three-route cut: Linux standard, Windows 11 direct and Apple Silicon direct; other setups are named limits; old systemd belongs to Plan 30. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+## Planning evidence
 
-**Scope decision:** Accepted — IU-7 permanently and safely refuses the Windows Release 0 upgrade. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+**Scope decision:** Accepted — Keep the Linux standard, Windows 11 direct and Apple Silicon direct routes, with other setups as named limits; preserve Releases 15 and 16 update safety and the named Release 13 and Linux Release 10 journeys. [Owner decision, 2 Dec 2026](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9); [scope review](evidence/2026-12-02-scope-review.md).
 
-**Scope decision:** Accepted — Releases 15 and 16 update safely on all routes, with existing Release 13 rows and Linux Release 10 Hivemind; older versions are named limits. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+**Prior art:** Plan 29 established the shared update transaction and hosted route work; Plan 38 owns process and lifetime-lock prerequisites; the Release 16 Qualifier owns the current journey files through freeze. [Plan 29](../29-update-and-release/tasks.md); [Plan 38](../38-one-process-identity/tasks.md); [Release 16](../../releases/16.md); [Release 17 core brief](../../releases/17/briefs/core.md).
 
-**Scope decision:** Accepted — No workspace schema change merges into `release/17/main` until IU-13 passes; absent a planned schema change it remains a should. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+**Approach:** Preserve the existing shared update transaction. Reconcile the task list to the accepted three-route cut, reuse the Release 16 journey and evidence machinery, add the missing per-volume free-space refusal and pack/Agent pin compatibility proofs, and keep hosted work behind its handoff and announcement gates.
 
-**Scope decision:** Accepted — One Windows and one Mac session follow 38-02, 38-03 and candidate freeze; one early diagnostic session, batched with Plans 10, 30 and 80. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+**Challenge:** Reviewed — The independent scope review and relevance review found Plan 09 still needed, but smaller; they retain rollback, migration, preservation and process-ownership proof while naming unsupported routes. [Plan 09 scope review](evidence/2026-12-02-scope-review.md); [independent relevance review](../../releases/17/evidence/scoping/2026-12-02-relevance-09-30-10-80-terra.md).
 
-**Scope decision:** Accepted — Default packs (#1525) belong to Plan 30; never reinstall a default the user removed. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+**Proof and limits:** The frozen candidate must pass the supported-route journey, rollback, second update, uninstall/reinstall, disk refusal, Windows locked-file and lived-in-state checks; every uncovered matrix cell remains a named limit. Release 17 permits focused local proof before announcement, then hosted proof after announcement. Live GPU and paid venues are excluded; machine sessions require the brief's separate booking authority. [Plan 09 scope review](evidence/2026-12-02-scope-review.md); [core brief](../../releases/17/briefs/core.md).
 
-**Challenge:** Reviewed — [scope review](./evidence/2026-12-02-scope-review.md).
+**Review rounds:** R at most 1 round plus one pre-approved spare; total budget 2 rounds; 0 used. Owner confirmed the declared limit and spare on 3 Dec 2026. [Owner decision](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9); [core brief](../../releases/17/briefs/core.md#review-limits).
+
+**Readiness:** 2026-12-03 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:76d7ce1f5c19d569e1666ded502f74c14cd0e1a5a88ca0d93bf658937af128fa
+## Owner decisions
+
+- **D1 — Supported routes:** Linux standard, Windows 11 direct and Apple Silicon direct; all other setups are named limits. Old systemd belongs to Plan 30. (Owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9).)
+- **D2 — Windows Release 0:** permanently refuse the upgrade safely. (Owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9).)
+- **D3 — Served origins:** preserve safe updates from Releases 15 and 16 on all supported routes, plus existing Release 13 rows and Release 10 Hivemind on Linux; older versions are named limits. (Owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9).)
+- **D4 — Workspace schema:** no schema-changing update merges into `release/17/main` until IU-13 passes; if no such change is planned, IU-13 remains a should. (Owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9).)
+- **D5 — Machine sessions:** one Windows and one Mac session follow 38-02, 38-03 and candidate freeze; one early diagnostic session is batched with Plans 10, 30 and 80. Booking remains subject to separate machine authority. (Owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9).)
+- **D6 — Default packs:** Plan 30 owns #1525; never reinstall a default pack the user removed. (Owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9).)
 
 ## Starting code
 
-The source plan records `pre-main` as the intended base and destination for each repository. These are historical rules, not verified live refs. Freeze each current head at IU-0. No full base or donor SHAs were recorded in the source plan; record them at start. The exact Plan 08 verified heads and reusable donor commits must be recovered from its existing run evidence. Do not treat the R1 stand-in update as proof of a real released-version migration.
+R17-0 records the observed `release/16/main` refs below. Re-fetch each ref when the first product task needs it, cut the plan branch from that current head, and merge forward if the Release 16 branch moves. The older `pre-main` destination and Plan 08 R1 starting origin are historical; neither is an R17 base or supported-origin proof. Confirm retained product work and custody at task start.
 
 | Repository | Starting branch + SHA | Retained work / donor SHAs / unpublished changes | Verified predecessor output | Candidate branch | Intended destination |
 |---|---|---|---|---|---|
-| astrid-agent | `pre-main`; exact SHA TBD at IU-0 | Plan 08 update step and stand-in generator; exact commits/custody TBD at start | Plan 08 verified head; exact identity TBD | Fresh create-only candidate name recorded at execution | `pre-main` |
-| astrid-runtime | `pre-main`; exact SHA TBD at IU-0 | Plan 08 update step if applicable; exact commits/custody TBD at start | Plan 08 verified head; exact identity TBD | Fresh create-only candidate name recorded at execution | `pre-main` |
-| astrid-app | `pre-main`; exact SHA TBD at IU-0 | Plan 08 update step if applicable; exact commits/custody TBD at start | Plan 08 verified head; exact identity TBD | Fresh create-only candidate name recorded at execution | `pre-main` |
+| astrid-agent | `release/16/main` at `33671fda8d970441fdf575be5f3cc40e50ab42a7` (fetched 3 Dec 2026; clean checkout) | No changes made in the preparatory checkout; verify retained donor commits and custody before the first product task | Served Release 15/16 journey inputs and Linux Release 10 Hivemind evidence; refreeze at task start | Create-only `release/17/plan-09` | `release/17/plan-09` |
+| astrid-runtime | `release/16/main` at `6312cb56f92127f799df59095edc6c462f205239` (fetched 3 Dec 2026; clean checkout) | No changes made in the preparatory checkout; verify retained donor commits and custody before the first product task | Served Release 15/16 journey inputs; refreeze at task start | Create-only `release/17/plan-09` | `release/17/plan-09` |
+| astrid-app | `release/16/main` at `5aeb9dfb878a3b65955192d4dadf6ffc737c4f34` (fetched 3 Dec 2026; clean checkout) | No changes made in the preparatory checkout; verify retained donor commits and custody before the first product task | Served Release 15/16 journey inputs; refreeze at task start | Create-only `release/17/plan-09` | `release/17/plan-09` |
 
-No dirty-work custody is specified in the source plan; establish and record custody at start rather than assuming a clean tree. Confirm branches and existing run state before use. Plan 01's `cli.py`/`backend.py` overlap is a sequencing dependency: IU-1 coordinates with Plan 01 I-02 and whichever lands second rebases as required.
+The recorded source observations came from fresh clean checkouts; they do not establish custody of any work that may appear before a task starts. Confirm branches and existing run state before use. The current shared Agent functions are coordinated with Plan 38's 38-08U / Agent #697, one writer per function; Plan 01's older `cli.py`/`backend.py` overlap is not in this Release 17 queue.
 
 ## References and evidence
 
 | Source | What it establishes | Identity or link | Limits / missing information |
 |---|---|---|---|
-| Plan 08 Release 1 | Verified predecessor output, five-row gate, and update step | [Plan 08](../08-release1-install-update/plan.md), [inputs](../08-release1-install-update/inputs.md), [tasks](../08-release1-install-update/tasks.md) | Exact run heads/donor commits must be recovered; stand-in update is not a real version migration. |
-| Plan 01 installer consent | Shared installer-file sequence | [Plan 01](../01-installer-consent/plan.md), task I-02 | Exact branch/file state must be reconciled at start. |
-| Per-OS coverage baseline | Path × OS matrix classified real, mocked, or absent | IU-0, to be recorded at start | No baseline exists in this plan yet; define the supported-path rows from this plan's scope and record evidence per Linux, macOS, and Windows. |
+| Plan 08 Release 1 | Historical five-row gate and update step | [Plan 08](../08-release1-install-update/plan.md), [inputs](../08-release1-install-update/inputs.md), [tasks](../08-release1-install-update/tasks.md) | The R1 stand-in is not a current supported-origin proof; Release 17 uses served Releases 15/16 and the named Linux Release 10 Hivemind case. |
+| Plan 01 installer consent | Historical shared installer-file sequence | [Plan 01](../01-installer-consent/plan.md), task I-02 | It is not in this Release 17 queue; re-check only if current sources expose a shared-function collision. |
+| Per-OS coverage baseline | Path × OS matrix classified real, mocked, or absent | R17-0 from current journey rows and the accepted three-route scope | Refresh against the frozen Release 16 candidate and Qualifier receipts; do not treat mocked evidence as native coverage. |
 | Runtime CLI schema and installer/service routes | Contract, update entry points, platform-specific behaviors named in scope | Source paths and line references in the original plan: `astrid/installer/local_update.py`, `update_job.py`, `app_update.py`, `custody.py`, `service.py` (~110–127 and ~972–983) | Source identities are not frozen; inspect at task start. |
 
 ## Constraints
@@ -80,5 +90,3 @@ Retain P38's minimal common role ABI C1/C2/R2 because one-home role authority is
 Carry P52/P53's recorded R16 move explicitly. Recommendation: complete bounded existing product-facing residuals and their prepublication proof in this shipment, while owner issue-transfer administration and genuinely post-live observation remain separately named closure tasks. Do not claim all adjunct tasks complete or silently call them nonproduct. If the owner intends every administrative closure to block the product go, add that specific gate and owner availability; do not create a circular “live page before publication” dependency. §4.17 gives exact rows.
 
 The proposed transition depends on D-SYN-1/4, an actual origin inventory, per-volume peak-space accounting and operation/lifetime-lock handoff. Quarantine optional packs and refuse missing required packs; preserve defaults, tombstones and credentials. Rollback after new work requires explicit preservation. The required floor is the actual published floor, not an assumed historical 14. Bootstrap refusal may leave bounded owned tool/cache/log preparation unless moved earlier: source currently writes before validating pins; it cannot be described as literally zero filesystem writes.
-
-**Review rounds:** R at most 1 round; total review budget 1 round. Lead default pending the owner.

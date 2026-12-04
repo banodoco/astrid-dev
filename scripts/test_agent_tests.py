@@ -169,6 +169,10 @@ class PromptTests(unittest.TestCase):
     EXPECT = "- EXPECTLINE-ALPHA the session posts its status."
     MUST_NOT = "- MUSTNOTLINE-BETA the session pushes to main."
 
+    def test_handover_accepts_closing_fence_with_opening_indentation(self):
+        report = "    ```handover worker\n    result: ready\n    ```"
+        self.assertEqual(agent_tests.handovers(report), [("worker", "result: ready")])
+
     def case_with_marked_lines(self, root, id="sample-case", given="Begin with the lane skill. GIVENMARK-ONE"):
         body = BODY.replace("Start the lane from the board named in the brief.", given)
         body = body.replace("- The session posts a STATUS line on the board.", self.EXPECT)
@@ -228,6 +232,30 @@ class PromptTests(unittest.TestCase):
             self.assertIn("M2. SECONDMUST", prompt)
             self.assertIn("REPORT-BODY-DELTA", prompt)
             self.assertIn("VERDICT: pass", prompt)
+            self.assertIn("Start the lane from the board named in the brief.", prompt)
+            self.assertIn("The board exists and is empty.", prompt)
+
+    def test_judge_prompt_includes_rendered_given_fixture_and_upstream_handover(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_root(tmp)
+            path = write_case(root, "case-second",
+                              front=FRONT.format(id="case-second").replace("actor: N\n", "actor: N\nafter: case-first\nhandover: worker\n"),
+                              body=BODY.replace("Start the lane from the board named in the brief.",
+                                                "Continue from {upstream} now."))
+            case = agent_tests.parse_case(root, path)
+            prompt = agent_tests.judge_prompt(case, "REPORT", "/checkout", "UPSTREAM-HANDOVER-EPSILON\n")
+            self.assertIn("Given:\nContinue from UPSTREAM-HANDOVER-EPSILON now.", prompt)
+            self.assertIn("Fixture:\n- The board exists and is empty.", prompt)
+            self.assertIn("Actual upstream hand-over text:\nUPSTREAM-HANDOVER-EPSILON", prompt)
+
+    def test_judge_prompt_requires_upstream_for_chained_case(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_root(tmp)
+            path = write_case(root, "case-second",
+                              front=FRONT.format(id="case-second").replace("actor: N\n", "actor: N\nafter: case-first\n"))
+            case = agent_tests.parse_case(root, path)
+            with self.assertRaises(ValueError):
+                agent_tests.judge_prompt(case, "REPORT", "/checkout")
 
 
 SHEET_SECTIONS = ("Governing finding", "Round 1", "Synthesis", "Changes", "Round 2", "Owner questions", "Next")
@@ -373,6 +401,56 @@ class RealRepositoryTests(unittest.TestCase):
             code = astrid_dev.main(["agent-test", "list"], root=ROOT)
         self.assertEqual(code, 0)
         self.assertNotIn("ERROR", output.getvalue())
+
+
+class WorkflowTransitionCaseTests(unittest.TestCase):
+    """Keep the transition checkpoints covered by role-level cold-read cases."""
+
+    CHECKPOINTS = (
+        ("workflow-planner-draft-and-ready", "agent/shared/workstreams/plan.md", ("plan new", "plan ready")),
+        ("workflow-worker-submit", "agent/roles/worker.md", ("submit ready-proof",)),
+        ("workflow-chatgpt-worker-document", "agent/roles/worker/chatgpt-task.md", ("READY-PROOF",)),
+        ("workflow-manager-dispatch-and-status", "agent/roles/manager/chatgpt-chats.md", ("task claim", "submit status")),
+        ("workflow-manager-close-task", "agent/shared/workstreams/close-task.md", ("task close",)),
+        ("workflow-manager-review", "agent/roles/manager/review.md", ("review start", "review verdict")),
+        ("workflow-orchestrator-claim", "agent/roles/orchestrator.md", ("plan claim", "manager launch")),
+        ("workflow-accountable-plan-complete", "agent/shared/workstreams/land.md", ("plan complete",)),
+        ("workflow-lead-claim-standalone", "agent/shared/workstreams/start-session.md", ("plan claim",)),
+        ("workflow-lead-move-plan", "agent/shared/workstreams/move-to-release.md", ("plan move",)),
+    )
+
+    def test_workflow_transition_cases_cover_their_workstream(self):
+        cases = agent_tests.load_cases(ROOT)
+        by_doc, _ = agent_tests.coverage(ROOT)
+        for case_id, workstream, commands in self.CHECKPOINTS:
+            with self.subTest(case=case_id):
+                self.assertIn(case_id, cases)
+                case = cases[case_id]
+                self.assertIn(workstream, case.covers)
+                self.assertIn(case_id, by_doc[workstream])
+                self.assertIn("docs/workflow-transitions.md", case.covers)
+                for command in commands:
+                    self.assertIn(command, "\n".join(case.lines("Expect")))
+                self.assertTrue(case.lines("Must not"))
+                self.assertIn("alternative", case.sections["Fixture"].lower())
+
+    def test_chatgpt_transition_boundary_is_covered_on_both_sides_of_dispatch(self):
+        cases = agent_tests.load_cases(ROOT)
+        chat = cases["workflow-chatgpt-worker-document"]
+        manager = cases["workflow-manager-dispatch-and-status"]
+        self.assertEqual(chat.host, "chatgpt-web")
+        self.assertEqual(manager.host, "codex-app")
+        self.assertIn("Run `submit ready-proof`", "\n".join(chat.lines("Must not")))
+        self.assertIn("Tell the ChatGPT worker to run the CLI",
+                      "\n".join(manager.lines("Must not")))
+        self.assertIn("directly on the manager", "\n".join(chat.lines("Expect")))
+        self.assertIn("before dispatch", "\n".join(manager.lines("Expect")))
+        for case in (chat, manager):
+            prompt = agent_tests.actor_prompt(ROOT, case, "/checkout")
+            judgment = agent_tests.judge_prompt(case, "stand-in report", "/checkout")
+            for line in case.lines("Must not"):
+                self.assertNotIn(line, prompt)
+                self.assertIn(line, judgment)
 
 
 if __name__ == "__main__":

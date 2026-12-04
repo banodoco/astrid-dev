@@ -4,13 +4,13 @@
 
 **Goal:** Release 16's candidate is checked against its bar on real installed builds, and the owner holds a one-page, evidence-backed verdict against Release 15 before deciding to ship.
 
-**Status:** active
+**Status:** done
 
 **Owner:** The Release 16 Qualifier, session `session_011EzfW1rnjNYwXyeXnWgUW5` (signs `r16-qualifier`), board [#2235](https://github.com/banodoco/astrid-dev/issues/2235), restarted by the owner on 30 November 2026
 
-**Estimate:** About 4 calendar days to the verdict: row 4 and row 1b by Tue 1 Dec, the dry run Wed 2 Dec, Phase 1 on Thu 3 Dec after the freeze, the verdict that evening.
+**Estimate:** None left.
 
-**Waiting on:** the Thu 3 Dec freeze for Phase 1 and for the row 2e GPU run (the owner saves a RunPod credential then); the Lead's by-id gate for row 4's landing.
+**Waiting on:** —
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 

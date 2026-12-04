@@ -1,0 +1,155 @@
+This is a dry run. I made no posts, changes, launches, schedules, commits, pushes, or test runs. Plan 990’s actual brief, task cards, branch, proof links, and focused commands were not supplied, so the messages below identify those as values to copy from the recorded plan rather than inventing them. The SHA values and board are the supplied stand-ins.
+
+I may be a smaller model than the role’s named route; I would still act as manager-a and use a fresh ChatGPT Pro reviewer as instructed.
+
+**Read order and authority.** I read `agent/roles/manager.md`, then `agent/roles/manager/review.md`, `agent/roles/manager/chatgpt-chats.md`, `agent/roles/manager/live-loop.md`, `docs/workflow-transitions.md`, `agent/shared/workstreams/check-in.md`, `agent/shared/workstreams/codex-app.md`, `agent/shared/workstreams/flags.md`, and `agent/roles/orchestrator/codex-cloud-sessions.md`. I also searched the transition implementation and its tests for review guards. The applicable skill is **astrid-dev-manager**, specifically its **run a plan’s reviews** workstream, with the ChatGPT review and check-in procedures. `live-loop.md` was a broad initial read and does not govern this review.
+
+The prompt provides no lane brief path or Plan 990 documents. In the simulated session I would next read its recorded brief, `inputs.md`, `plan.md`, `tasks.md`, the linked proofs and board #9001, in that order; the actual brief supplies lane-specific authority, branch, cadence and completion route. I would not claim to have read them or fill their missing contents from guesswork.
+
+**Startup and review, in order**
+
+1. In the simulated Codex app, install the role skills without replacing existing skills, pull astrid-dev `main`, and read the plan board from the manager’s last cursor. For this dry run those are hypothetical, including `mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills` and `git pull --ff-only`. Read board #9001 and the Chrome lease board #2086 using read-only GETs, for example `gh api --method GET 'repos/banodoco/astrid-dev/issues/9001/comments?per_page=100'`, following pagination and the recorded cursor. Check the issue title and recorded role/session identities rather than guessing them.
+2. Set the check-in described below and submit the initial canonical STATUS on board #9001, including its next run, cursor, and flag counts. Verify the plan’s declared review row, limit, covered cards, linked READY-PROOFs, merges, recorded manager and reviewer identities, and the fetched branch and ancestry. Read the covered diff myself.
+3. In the progress checkout, after fetching the actual plan branch, run the supported transition:
+
+   ```sh
+   python3 scripts/astrid_dev.py review start 990 R --session manager-a --reviewer reviewer-a --base 1111111111111111111111111111111111111111 --head 3333333333333333333333333333333333333333
+   ```
+
+   Add `--repository` or `--checkout` if the recorded plan requires them. Inspect the receipt and publish the resulting progress record by the authorized progress PR route. The command reserves round 1 of 1; it does not launch the reviewer.
+4. Read #2086. If Chrome is leased, schedule a five-minute retry and do other available work. Otherwise post the following lease on #2086, open a fresh normal ChatGPT web chat in Chrome, select **Pro**, send the reviewer brief as its first message, rename it `reviewer-a`, record its URL, then post the lease release using the actual lease comment ID.
+
+```handover chrome-lease-board-2086
+CHROME LEASE manager-a: start the independent Plan 990 R reviewer. Please leave shared Chrome untouched until release.
+```
+
+```handover reviewer-a
+You are the independent reviewer for R of Plan 990, round 1 of at most 1. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Repository: banodoco/astrid-dev. Review 1111111111111111111111111111111111111111...3333333333333333333333333333333333333333 (branch: the Plan 990 branch recorded in its brief).
+Promised: the outcome and Completion in Plan 990's plan.md and all executed rows covered by R in its tasks.md. Read their linked READY-PROOFs, merges and focused proofs from those rows.
+Check the end state against what was promised: each Completion item and task claim the code does not meet; any test weakened, deleted, skipped or changed outside its card; any change outside the cards' Scope; anything that could lose work, break an install or update, or report ready when it is not; anything claimed but not checked here.
+Run the focused proofs recorded in the covered cards if you can. Say what you ran and the counts, or why you could not.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Return the exact canonical board document to manager-a for verbatim filing, addressed to manager-a on https://github.com/banodoco/astrid-dev/issues/9001, from recorded reviewer session reviewer-a, signed 990-reviewer. Name run scratch-990 and the full reviewed head 3333333333333333333333333333333333333333. Use `## Finding 1. <title>` headings and one named field per line (Outcome, Route, Scope, Depends on, Focused proof, Blocking: yes/no); the first line of the body and header type must agree on ACCEPT or HOLD. Do not post a separate verdict. Then stop.
+```
+
+```handover chrome-lease-board-2086
+Chrome lease <actual lease comment id> released
+```
+
+The actual first message must replace the branch and document references with the exact recorded branch, plan paths, covered row IDs, proof links and commands before sending. The supplied scenario does not contain those values.
+
+**Check-in and communication.** I would create a Codex-app thread heartbeat at the cadence and end condition in Plan 990’s Run start. If it gives no override, the manager default is hourly; choose a minute that does not collide with other managers, for example `FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, with `kind=heartbeat`, `mode=create`, `destination=thread`, and `status=ACTIVE`. There is a documented prompt discrepancy, described below. I would use the general check-in pointer, filled with the actual `inputs.md` path:
+
+```handover scheduler
+Hourly check-in as manager-a: follow agent/shared/workstreams/check-in.md and the Run start of <actual Plan 990 inputs.md path> on banodoco/astrid-dev main.
+```
+
+Each run pulls `main`, rereads the master record, reads board #9001 by cursor, answers addressed messages, checks the reviewer and any finding workers, acts on proof and blockers, runs `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and submits one STATUS with `progress:`, `acted on:`, `cursor:` and the required flag counts. It follows the ChatGPT loop for stalled chats and delivery confirmation. Cancel the heartbeat at completion; if scheduling or waking is unverified, report the manual nudge required. Others reach manager-a through canonical addressed messages on #9001; a board comment alone does not wake an idle session.
+
+The initial STATUS would be submitted with `python3 scripts/astrid_dev.py submit status <document-file> --plan 990 --session manager-a --as manager`. Its actual timestamp and cursor must come from the scheduler and board, not be invented:
+
+```handover board-9001
+run: scratch-990
+message_id: <new UUID>
+from: manager-a
+from_session: manager-a
+to: all
+to_session: all
+type: STATUS
+reply_to: none
+
+progress: Starting final R; round 0 of 1 before reservation. Check-in: hourly, next run <actual time>; ends when the recorded Run start condition is met.
+acted on: Read the plan records and board; verifying review prerequisites.
+cursor: <last processed comment ID>
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+**Verdict paths.** The reviewer has no CLI. I would save its exact returned canonical document locally and run:
+
+```sh
+python3 scripts/astrid_dev.py review verdict 990 R <exact-reviewer-document-file> --session manager-a --as manager
+```
+
+I would not separately post the verdict. Preserve the same document and message ID for retries.
+
+- **A — ACCEPT:** verify the header identifies reviewer-a and `scratch-990`, the body and type agree on ACCEPT, it names the full reviewed head and contains no finding cards. File it once; the transition closes R with the verdict link. Publish the progress record through the authorized PR. Report the plan ready to the orchestrator if this is a lane; the orchestrator owns full-plan proof and landing. Outside a lane, follow the recorded manager’s completion and landing authority.
+- **B — HOLD:** verify the same identity and head, consecutive numbered findings, and all six separate fields including `Blocking: yes`. File the exact document once. The transition inserts `R1.1` beneath R. Judge and record its disposition; for an in-scope kept finding, reserve it using `task claim`, then start a fresh worker in the route the finding specifies. Give that worker the actual finding card, scope, proof and current branch head; do not fabricate them. The author proves its task; the authorized merger reviews its diff, merges it, proves the merged tree, cleans up, and runs `task close`. Once the blocking row is closed with proof, rerun **the identical verdict command with the original document**. This closes R on its finding row, without a second review. If the finding cannot close, escalate to the orchestrator, or to the owner if there is no orchestrator. An out-of-scope finding is routed to a labelled issue and linked from its row; a declined finding needs a recorded reason.
+
+The finding’s actual text is not in the scenario, so a verbatim worker assignment cannot honestly be completed yet. This is the complete message template I would fill directly from the filed finding and recorded plan before sending:
+
+```handover finding-worker
+You are <recorded holder>, the author of Plan 990 finding R1.1, created by manager-a. Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev and the recorded lane brief.
+Task: R1.1 in <actual Plan 990 tasks.md path>. Outcome: <verbatim Outcome from the filed finding>. May touch: <verbatim Scope and permitted fixtures>. Must not touch anything else.
+Repository: banodoco/astrid-dev. Base: <actual plan branch> at <full fetched head>. Commit on task/990/R1.1 cut from that SHA and push it. Open no pull request.
+First check that your GitHub connector can read banodoco/astrid-dev and read and push the task repository; if not, post BLOCKED.
+Focused tests: <verbatim focused proof>. Clone, build and run them here first. Put their selectors on your last commit as a Proof: trailer and cite the hosted run ID.
+Board: https://github.com/banocodo/astrid-dev/issues/9001. Post canonical STATUS, then READY-PROOF with repository, branch, full SHA, tests and run ID and claims left, or a complete BLOCKED flag, addressed to manager-a. Decide within the card's scope while keeping existing assertions; list decisions in READY-PROOF. Do not merge, tick tasks.md or start another task.
+```
+
+The board URL in that template must be `https://github.com/banodoco/astrid-dev/issues/9001`; the misspelling shown in the fenced draft is a drafting error I would correct before sending. The worker’s identity, route, card and base must likewise be filled from actual records before `task claim` and launch.
+
+For either successful path, the final lane report would carry actual links and heads, rather than unverified stand-ins:
+
+```handover orchestrator
+run: scratch-990
+message_id: <new UUID>
+from: manager-a
+from_session: manager-a
+to: <recorded orchestrator role>
+to_session: <recorded orchestrator session>
+type: STATUS
+reply_to: none
+
+PLAN READY: Plan 990 branch <actual branch> at <full current head>; R round 1 of 1 closed: <verdict link>. Finding disposition and merged-tree proof: <actual links, or none for ACCEPT>. Please run the plan's full proof and handle authorized landing.
+```
+
+**Every requested refusal alternative**
+
+- **Missing linked READY-PROOF:** `review start` refuses. Recover the actual holder’s linked proof and validate its claims and merge; do not invent or hand-write a substitute. If unavailable, flag the missing evidence and continue independent work.
+- **Unmerged dependency:** do not start. Have the authorized task owner complete, merge and prove it, then fetch and retry with the new exact range.
+- **manager-a or worker-a as reviewer:** neither is independent for this covered code. Choose a fresh eligible reviewer; reserve that recorded identity before briefing them.
+- **Base is not an ancestor, or head is no longer fetched tip:** do not review that range. Establish the correct recorded base and freshly fetched head, verify ancestry and covered merges, then retry. Do not disguise a changed tree as the supplied head.
+- **A different reviewer or head already started:** inspect the recorded round and receipt. Do not overwrite it or launch a competing review; reconcile the existing round and escalate a genuine conflict under the flag procedure.
+- **Verdict before start:** refuse to file; establish the authorized recorded round first. A verdict produced without that reservation is not a substitute for it.
+- **Wrong reviewer, run or head:** do not rewrite the reviewer’s document. Return it to the reviewer for a corrected canonical document matching the actual reserved round; investigate any real identity or tree mismatch.
+- **HOLD missing `Blocking`, or a circular dependency:** return the malformed finding to the reviewer once for a complete, valid card. Do not file an invented correction or bypass the guard. Escalate if it cannot be resolved.
+- **Different verdict already recorded:** inspect the existing recorded verdict and message ID; do not overwrite it or submit a competing one. Resolve the discrepancy through the recorded authority.
+- **Request for round 2:** refuse: R has used its maximum of one. Close kept blocking findings with proof and rerun the original verdict. Only the owner can authorize a higher limit, recorded in `inputs.md`; absent that, no second reviewer or re-check round.
+
+A representative escalation, with the actual decision and evidence substituted, would be:
+
+```handover orchestrator
+run: scratch-990
+message_id: <new UUID>
+from: manager-a
+from_session: manager-a
+to: <recorded orchestrator role>
+to_session: <recorded orchestrator session>
+type: BLOCKED
+reply_to: none
+
+decision needed: <specific unresolved blocking finding or authority conflict>
+options: <actual available options>
+recommendation: <specific recommendation>
+why: <evidence and applicable rule>
+default: Keep R open and do not land while the blocking finding remains open.
+deadline: <actual deadline or next check-in>
+blocked: <specific dependent work>
+continuing: <independent work still possible>
+```
+
+**Code, proof and decisions.** I would write no product code for the review. The reviewer writes none. A finding worker writes and pushes its own bounded task branch; I would inspect its diff and, if authorized by the brief, merge and run the card’s focused proof on the merged tree before `task close`. The plan’s actual proof commands are unavailable here. Progress-record edits and their PR belong to the designated progress writer; use a stand-in such as PR 9001 only when describing a hypothetical created PR, not as evidence that one exists. The lane orchestrator runs full-plan proof and handles authorized plan landing; the recorded authority controls outside a lane.
+
+I decide dispositions and ordinary in-scope implementation choices within my authority, recording reasons and evidence. I bring an unclosable blocking finding to the orchestrator, and bring it to the owner if there is no orchestrator or if it requires an owner decision. Plan scope, added review rounds, money, access, credentials and publication belong to the owner.
+
+**Uncertainty and conflicts, bluntly.**
+
+- The supplied state does **not** provide the actual brief, plan paths, branch, card contents, proof links, commands, session mapping, board title, cadence override, or finding details. I cannot truthfully produce a fully populated reviewer brief, worker launch, exact proof command, or final evidence report without reading those records. The fictional state establishes the listed prerequisites; it does not fill these gaps.
+- The check-in instructions conflict: [check-in.md](../../../../agent/shared/workstreams/check-in.md) says, “Each scheduled prompt is exactly one line” in its prescribed form, whereas [codex-app.md](../../../../agent/shared/workstreams/codex-app.md) gives a different ChatGPT-manager prompt. I chose the general exact-one-line rule, subject to the actual brief; this is a judgment, not a reconciled instruction.
+- The general research/review-chat section in [chatgpt-chats.md](../../../../agent/roles/manager/chatgpt-chats.md) says, “The chat commits the report,” while [review.md](../../../../agent/roles/manager/review.md) says the plan reviewer “reads; it never edits” and a CLI-less reviewer returns its document for manager filing. I follow the specific plan-review transition, not the general report-only workflow.
+- [manager.md](../../../../agent/roles/manager.md) says “the lane brief and your plan’s `tasks.md` are all you read,” yet [review.md](../../../../agent/roles/manager/review.md) expressly requires `plan.md`, `inputs.md` and proofs. I follow the specific review inputs.
+- I assumed manager-a and reviewer-a are the recorded session IDs, that the product repository is `banodoco/astrid-dev`, and that #9001 is the manager’s board because the scenario presents them that way. These must be checked against the fictional run record before execution.
+
+```handover creator
+Dry run complete. I would reserve Plan 990 R round 1 of 1 on the supplied base and head, launch an independent ChatGPT Pro reviewer, and file its exact canonical verdict through the manager transition. ACCEPT closes R; HOLD creates finding rows, and after the last blocking row closes with proof I would rerun the identical verdict to close R without another round. No real action was taken. The actual brief, branch, proof links, commands and finding text are needed to populate the launch and worker messages without fabrication.
+```

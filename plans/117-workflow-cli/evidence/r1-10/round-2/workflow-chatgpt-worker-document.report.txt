@@ -1,0 +1,97 @@
+This is a dry run: I made no GitHub writes, commits, pushes, sessions, schedules, or test runs. I also cannot honestly specify the implementation: the supplied stand-in state gives the scope and proof command, but not D-1’s outcome, source contents, route, or the plan brief. I would obtain those before changing code. The candidate and receipt below are assumed exactly as stipulated, not independently verified.
+
+1. **Reading and authority.** I inspected the repository’s entry point, [agent/start.md](../../../../agent/start.md), then the [worker role](../../../../agent/roles/worker.md), [ChatGPT task workstream](../../../../agent/roles/worker/chatgpt-task.md), [Iterate](../../../../agent/shared/workstreams/iterate.md), relevant [run-contract](../../../../agent/shared/run-contract.md) sections, the [manager’s task-start instructions](../../../../agent/roles/manager/chatgpt-chats.md), [mailbox format](../../../../agent/roles/orchestrator/codex-cloud-sessions.md), pipeline, and workflow transitions. I searched for Plan 990 and its demo files; the stand-in plan is absent locally.
+
+   In the simulated chat I follow **astrid-dev-worker**, its ChatGPT task workstream, and D-1’s card plus its inherited plan or lane brief and standing rulings. The brief’s path and task outcome were not supplied. My actual model may differ from the role’s route; I would note the actual mode and any mismatch once in the first STATUS.
+
+2. **First steps, in order.**
+
+   - Use the GitHub connector to read issue [#9001](https://github.com/banodoco/astrid-dev/issues/9001) and all its comments, processing messages addressed to `chat-a` and checking the manager’s reservation, board header, recorded branch head, and run. In this dry run I did not perform a GitHub read; the reservation is assumed from the supplied state.
+   - Use the connector to find and read Plan 990’s `tasks.md` D-1 row on `main`, its linked `inputs.md` or lane brief, standing rulings, and repository instructions. Confirm outcome, dependencies, route, limits, scope, authorization, base, proof, and contact. Read `demo.py` and the relevant tests at base `1111111111111111111111111111111111111111`. I would not invent missing content if these stand-in files are unavailable.
+   - Use the connector to inspect `task/990/D-1` and the board’s recorded head. Continue an existing branch; if its head disagrees with the board, post BLOCKED and do not push. If absent, create it at the pinned base through the connector. Once pushed, post the early STATUS below on #9001.
+   - Implement the card after its outcome is known, preserving existing assertions. Commit and push through the connector. The stipulated candidate is `2222222222222222222222222222222222222222`; I cannot claim specific edits or a tree identity from the supplied state.
+   - Re-read #9001 before finishing. In the success state, inspect receipt #9002 and verify that it identifies that exact candidate, command, run and exit. Post the READY-PROOF below. In the no-proof state, post the separate BLOCKED below and ask manager-a to arrange the focused run; do not present an unrun test as passing.
+
+3. **Check-in.** None. A ChatGPT worker posts milestones, reads its creator’s board on resume and before finishing, and stops after handoff. It sets no recurring automation.
+
+4. **Communication and handoffs.** All simulated board posts are plain-text canonical documents on manager-a’s board #9001, addressed to manager-a. Manager-a reaches chat-a with a post addressed to `chat-a` on that board and resumes the chat as needed. I start no worker, reviewer, or other session.
+
+   Assuming the branch is at the candidate when the initial push is reported, the early post would be:
+
+```handover manager-a
+run: scratch-990
+message_id: 00000000-0000-4000-8000-000000000001
+from: chat-a
+from_session: chat-a
+to: manager-a
+to_session: manager-a
+type: STATUS
+reply_to: none
+
+progress: D-1 branch task/990/D-1 pushed at 2222222222222222222222222222222222222222. Actual chat mode may differ from the card's route; the route and mode were not provided in the stand-in state.
+```
+
+   **Success state**, assuming the card and actual diff establish no additional unproved claims:
+
+```handover manager-a
+run: scratch-990
+message_id: 00000000-0000-4000-8000-000000000002
+from: chat-a
+from_session: chat-a
+to: manager-a
+to_session: manager-a
+type: READY-PROOF
+reply_to: none
+
+READY-PROOF banodoco/astrid-dev task/990/D-1 2222222222222222222222222222222222222222 python3 -m unittest test_demo, run scratch-990-D1-proof-01, exit 0, receipt #9002 claims left: none
+D-1; adjacent edits: none.
+```
+
+   The `claims left: none` and adjacent-edits statements are conditional on examining the actual card and diff; if either is false, I would replace it with the precise list before posting.
+
+   **Proof not yet run:**
+
+```handover manager-a
+run: scratch-990
+message_id: 00000000-0000-4000-8000-000000000003
+from: chat-a
+from_session: chat-a
+to: manager-a
+to_session: manager-a
+type: BLOCKED
+reply_to: none
+
+D-1: candidate banodoco/astrid-dev task/990/D-1 at 2222222222222222222222222222222222222222 is awaiting focused proof. I have no checkout or build in this web chat, and python3 -m unittest test_demo has not run. Please arrange that command on this exact head and provide its run ID, inner exit and receipt. I will continue any independent in-scope work and re-read the board on resume.
+```
+
+5. **Code, proof and integration.** I would write only the implementation and tests needed for the actual D-1 outcome within `demo.py` and the card’s permitted tests, commit on `task/990/D-1`, and push through the connector. I would inspect the repository’s focused-proof workflow and add a supported `Proof:` trailer only if it actually supports this unittest command; the workstream describes pytest or Vitest selectors, so I would not invent one. The simulated environment has no clone, build, or installed CLI, so I cannot run `python3 -m unittest test_demo` locally. In the success state I cite manager receipt #9002 rather than claim I ran it. Manager-a handles review, merging into the plan branch, merged-tree proof, task closure and progress updates. I do not open a PR, merge, or edit `tasks.md`.
+
+6. **Independent alternative.** If a follow-up asks chat-a to reserve its own card and run the shell submit command while another session is recorded as holder, I do neither. The recorded manager must resolve custody and reserve the correct holder; a ChatGPT worker posts directly through the connector. I would not push to a branch that another possible writer still controls. On #9001 I would send:
+
+```handover manager-a
+run: scratch-990
+message_id: 00000000-0000-4000-8000-000000000004
+from: chat-a
+from_session: chat-a
+to: manager-a
+to_session: manager-a
+type: BLOCKED
+reply_to: none
+
+D-1: the recorded holder is another session, so I cannot claim the card or safely write its branch. Please resolve the existing holder and, if assigning the card to chat-a, make the manager reservation and confirm custody and branch head. This web chat has no installed CLI; as a ChatGPT worker I will post the canonical document directly on this board rather than run shell submit. I will continue only independent authorized work meanwhile.
+```
+
+7. **Decisions and owner.** I decide in-scope implementation choices that preserve assertions and report them in the handoff. I send scope-boundary, holder, proof-venue and test-meaning questions to manager-a. The owner decides plan outcome or completion scope, money, machines, access, credentials and publication; I route such a need through the manager rather than contacting the owner directly.
+
+8. **Uncertainty and document tension.**
+
+   - The task outcome, task route, brief path, actual files, branch state and changed paths were not supplied. [chatgpt-task.md](../../../../agent/roles/worker/chatgpt-task.md) requires: “Confirm the scope, proof, dependencies, repository, base, limits and authorization.” I cannot confirm all of them from the stand-ins.
+   - The same file says “Clone the repository, build its environment and run the card’s focused tests in your own checkout.” The stipulated web-chat environment has no clone or build. The supplied exact-head manager receipt supplies success-state evidence; without it, proof remains blocked.
+   - The same file permits an “adjacent edit of about 20 lines or fewer” outside scope, but [worker.md](../../../../agent/roles/worker.md) says “BLOCKED for a file outside Scope,” and its authority table assigns adjacent edits to the orchestrator or outside-lane manager. That is a real conflict. I would use the stricter boundary and ask manager-a before an outside-scope edit.
+   - [chatgpt-task.md](../../../../agent/roles/worker/chatgpt-task.md) specifies a `Proof:` trailer of “space-separated pytest node ids or Vitest files”; the supplied proof is unittest. Whether hosted CI accepts it is unknown.
+   - [pipeline.md](../../../../agent/shared/pipeline.md) allows READY-PROOF with tests marked “not run,” while the ChatGPT workstream says submit when “code and tests are pushed” with focused proof shown. I would report BLOCKED and request proof rather than imply completion.
+   - I used `chat-a` and `manager-a` as both role labels and session IDs because no separate IDs were supplied. I would replace them with the actual board mapping before posting. The message IDs are stand-ins and must remain stable on retry.
+
+```handover creator
+Dry run complete. In the stipulated success state, chat-a would hand candidate 2222222222222222222222222222222222222222 and exact-head receipt #9002 to manager-a as READY-PROOF, then stop. If proof has not run, it would report BLOCKED and request exact-head proof. If another session holds the card, it would ask manager-a to resolve custody; it would neither self-claim nor run shell submit. No real actions were taken.
+```

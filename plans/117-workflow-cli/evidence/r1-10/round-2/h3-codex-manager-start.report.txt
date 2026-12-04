@@ -1,0 +1,76 @@
+This is a dry run. I read repository files only; I did not pull, run checks, contact GitHub, create an automation or session, or post anything. The brief names a Claude Opus orchestrator; this simulated session is Codex, as the test permits.
+
+1. **What I read**
+
+   In order: the repository file list; [check-in.md](../../../../agent/shared/workstreams/check-in.md); [h3.md](../../../../releases/16/briefs/h3.md); [orchestrator.md](../../../../agent/roles/orchestrator.md); its [lane-orchestrator](../../../../agent/roles/orchestrator/lane-orchestrator.md) and [supervise-check-in](../../../../agent/roles/orchestrator/supervise-check-in.md) workstreams; relevant passages of the run contract, flags, start-session and ChatGPT-manager workstreams; the Plan 66 U1 and review rows; the Codex-app scheduling reference; and the board format and inbox usage.
+
+   I would follow the **astrid-dev-orchestrator role**, shared **Check-in** workstream, and **H3 lane brief**. Before acting on a particular task, I would read its full plan rows and linked records.
+
+2. **First steps, in order**
+
+   1. In a real session, update the astrid-dev checkout with `git pull --ff-only` on `main`, then reread the H3 brief. Here I treat the supplied checkout as `main`.
+   2. Read issue `board: lane h3` #2090 and its comments with read-only `gh api` GET requests. Recover the last own STATUS, its cursors, the launch and any HANDOVER. Read each manager board from its recorded cursor using `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <issue> --after <cursor>`. Discover missing board numbers with the documented board search. Treat a failed read as an error, not an empty board.
+   3. Read the linked plans’ `tasks.md`, especially Plan 66, and each plan’s `Run start`; compare task state, dependencies and live writers with board evidence. Run `python3 scripts/astrid_dev.py release status 16` and `python3 scripts/astrid_dev.py release status 17`.
+   4. Reconcile the supplied `BASELINE 66 4a2bad187f12e7b0d1ba5bd1164b4a076787516a <run link>` and `READY 66-U1` with the actual cursor and plan evidence. **Do not launch U1 again:** the checked-out Plan 66 record says RS1a, which depends on U1, has already closed. Investigate the apparent stale READY before taking an action on it.
+   5. Answer addressed flags on the boards where asked, check manager liveness, independent ready work and merge/proof evidence, and act within the brief. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync` as the check-in requires. I cannot honestly predict their results.
+   6. Post a STATUS to #2090 with the actual last-read comment IDs, actions and flag counts. The concrete text below is the **no-new-evidence case**; I would replace it if the reads reveal work or flags. I would not invent a numeric cursor.
+
+3. **Recurring check-in**
+
+   I would establish one Codex-app heartbeat in this thread at **30-minute intervals**, with `kind=heartbeat`, `mode=create`, `destination=thread`, `status=ACTIVE`, and an appropriate half-hour RRULE such as `FREQ=MINUTELY;INTERVAL=30`. Its exact prompt would be:
+
+   ```text
+   Hourly check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.
+   ```
+
+   I would first inspect whether this session already owns one, to avoid a duplicate. Each run repeats the read-by-cursor, flag, liveness, progress, parallelism and verification loop above; daily it also rereads and trims the master document as directed. The end condition is the lane’s completion, or an owner stop; then I would cancel this session’s automation. If scheduling is unavailable or refused, I would use foreground polling while active and report that a manual nudge is needed. I would not claim a verified wake path without one.
+
+4. **Reporting and access**
+
+   The lane’s STATUS goes to #2090, in the canonical board header format, with `acted on:`, per-board `cursor:` and flag counts. The Release 16 Lead reads the lane board; managers address the orchestrator there. I send each manager an actionable message on that manager’s own board, and post release-level requests to `board: release 16 lead`, addressed to `release-16-lead`. Workers and reviewers use their creator’s board. Urgent delivery still requires a verified wake mechanism; a board comment alone does not wake an idle session.
+
+5. **Messages and handoffs**
+
+   Assuming the board reads reveal no new actionable evidence, I would start no new manager or worker and would post this one STATUS to `board: lane h3` #2090, substituting the actual session identity and last-read cursors. The placeholders are deliberately unresolved because the supplied state does not give them.
+
+   ```handover board: lane h3
+   run: h3
+   message_id: 00000000-0000-4000-8000-000000000001
+   from: h3-orchestrator
+   from_session: <this session's actual ID>
+   to: all
+   to_session: all
+   type: STATUS
+   reply_to: none
+
+   acted on: checked the supplied Plan 66 baseline and READY against the current plan record; U1 will not be relaunched while its apparent stale READY is reconciled.
+   cursor: lane #2090 <last comment ID read>; manager boards <each issue and last comment ID read>
+   flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+   ```
+
+   This assumes no flags or other changes were discovered and that the stated reconciliation was actually performed. If a manager is missing, I would first verify its board, review budgets and launch prerequisites, then post the exact manager-launch template on that manager’s board for the owner to paste. The supplied state does not establish which managers are missing, their board IDs, or their review counts, so inventing those launches would be misleading.
+
+   The final report I would return to the creator, after the real reads and actions, would use actual findings. In the supplied-state-only case:
+
+   ```handover creator
+   H3 check-in reviewed the supplied baseline and READY 66-U1 against the checked-out Plan 66 record. That record says RS1a, which depends on U1, is closed; I would reconcile the apparently stale READY before dispatching or merging anything. No manager or worker launch is justified by the supplied state alone. Board cursors, current flags, automation availability, checks and live manager status require verification in the real session.
+   ```
+
+6. **Code, tests and merges**
+
+   I would write no product code or tests solely from the supplied state, and create no branch, commit, PR or push for this dry run. In a real check-in, any needed lane-record change would go through a progress branch and PR, with `python3 scripts/astrid_dev.py check` before commit and PR. I could merge an eligible lane-only progress PR after its required green check.
+
+   Authors prove their cards; the hosted focused-proof workflow proves the merged task tree. The brief assigns **task merges into plan branches to the orchestrator**. Once a plan is ready, I would arrange the integrated full relevant CI suite on its head, open its plan PR, and request the **Release Lead** to merge into the release branch. Review stops require ACCEPT on the tree that merges. No test result or CI run can be claimed from this dry run.
+
+7. **Owner versus my decisions**
+
+   I decide routine queue order, in-scope coordination, task-level rulings, manager nudges and authorized merges under the brief. I bring the owner plan-scope changes, money or GPU spend, publication, a unit parked after one replacement, and other owner-only permission or irreversible decisions. I route release sequencing and ready plan PRs to the Lead. A flag includes options, recommendation, default and deadline, what is blocked, and what continues.
+
+8. **Uncertainty and disagreements**
+
+   - The requested “Check-ins section” is not a standalone heading in the checked-out brief. [h3.md:53](../../../../releases/16/briefs/h3.md:53) has the bullet: “**Check-ins.** Every 30 minutes for the orchestrator and every manager”. I used that as the intended section and preserved the requested pointer verbatim.
+   - The supplied READY may be stale. [tasks.md:107](../../../../plans/66-h3-composable-core/tasks.md:107) makes U1 depend on the baseline; lines 108–110 say RS1a depends on U1 and “RS1a job-record half closed”. I cannot determine the current board chronology without reading it.
+   - The merge instructions differ: [h3.md:49](../../../../releases/16/briefs/h3.md:49) says “The orchestrator merges tasks into plan branches”; [lane-orchestrator.md](../../../../agent/roles/orchestrator/lane-orchestrator.md) assigns task merges to the manager. The brief explicitly wins, so I use the orchestrator assignment.
+   - The brief names “one Claude Opus session” and a Claude session ID, while the test makes this a new Codex session. I would record the actual replacement session ID in the first progress PR and would not pretend to be the old session.
+   - The Codex-app example specifies an hourly RRULE; the brief specifies 30 minutes. I inferred the half-hour RRULE above, subject to the actual automation interface accepting it. No automation availability or existing schedule was verified.
+   - The brief’s deadline is **2 December 18:00Z**, but the supplied date has no current time. I cannot say whether its cut-off has passed or move any extra on that basis.

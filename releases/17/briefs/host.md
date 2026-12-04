@@ -1,9 +1,9 @@
 # Lane brief — host
 
 **Lane:** host
-**Releases:** 17
-**State:** prepared; the owner's go is recorded and the launch is held until the owner says to start (owner, 2 Dec 2026)
-**Go:** given 30 Nov 2026 by the owner in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "I'm happy to go with what you recommend"
+**Releases:** 17, continuing in 18
+**State:** prepared; deferred to the provisional Release 18 patch backlog, no new launch until the owner scopes and authorizes it (owner, 2 Dec 2026)
+**Go:** Pending new Release 18 scope and owner launch; the earlier Release 17 go is superseded by the 2 December shipping cut.
 **Orchestrator:** Codex-app thread on the owner's computer, route S, signing `host-orchestrator`; session identity recorded at launch
 **Reviewer:** each manager starts an independent reviewer at the plan’s declared review rows by the [review workstream](../../../agent/roles/manager/review.md).
 **Board:** [`board: lane host`](https://github.com/banodoco/astrid-dev/issues/2427)
@@ -18,9 +18,9 @@ Guard and characterize the execution host, then make a measured extraction witho
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [13 execution host refactor](../../../plans/13-execution-host-refactor/plan.md) | 17 | Refreshed map and characterization alongside Plan 83 tracks and Plan 11 baseline, per the owner's partial-completion ruling; | Plan `release/17/plan-13` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
-| [83 execution host in modules](../../../plans/83-execution-host-in-modules/plan.md) | 17 | EX-4 → EX-5 and EX-6 → EX-7 as two tracks alongside Plan 13 and Plan 11 baseline; EX-8, RS2 and EX-9 are Release 18 unless the lane is ahead; EX-8 after Plan 38 custody rows 38-12/13 and EX-9 after RS2. | Plan `release/17/plan-83` in each affected repository; not yet cut, base per the [Early work ruling](../../17.md#rulings). |
-| [11 Three.js as a pack](../../../plans/11-threejs-pack/plan.md) | 17 | R17-0 and step 0 baseline and installed-renderer check, then step 1 contract; steps 0–4 are in scope, and step 5 only if step 0 confirms an installed pack can run a renderer; packaging joins Plan 93 default-pack delivery and App projection before claiming installed parity | `release/17/plan-11` in affected repositories; early base per [release ruling](../../17.md#rulings) |
+| [13 execution host refactor](../../../plans/13-execution-host-refactor/plan.md) | 18 | Refreshed map and characterization alongside Plan 83 tracks and Plan 11 baseline, per the owner's partial-completion ruling; | Plan `release/18/plan-13` in each affected repository; not yet cut, base per the [Early work ruling](../../18.md#rulings). |
+| [83 execution host in modules](../../../plans/83-execution-host-in-modules/plan.md) | 18 | EX-4 → EX-5 and EX-6 → EX-7 as two tracks alongside Plan 13 and Plan 11 baseline; EX-8, RS2 and EX-9 are Release 18 unless the lane is ahead; EX-8 after Plan 38 custody rows 38-12/13 and EX-9 after RS2. | Plan `release/18/plan-83` in each affected repository; not yet cut, base per the [Early work ruling](../../18.md#rulings). |
+| [11 Three.js as a pack](../../../plans/11-threejs-pack/plan.md) | 18 | R17-0 and step 0 baseline and installed-renderer check, then step 1 contract; steps 0–4 are in scope, and step 5 only if step 0 confirms an installed pack can run a renderer; packaging joins Plan 93 default-pack delivery and App projection before claiming installed parity | `release/18/plan-11` in affected repositories; early base per [release ruling](../../18.md#rulings) |
 
 On lane launch, split into sibling modules now, preserving the `-m` entry point, patched lookups, class identity and source-closure measurement; Plan 38's and Plan 66's functions are reserved until they land in Release 16 ([Shared execution host ruling](../../17.md#rulings)).
 
@@ -55,6 +55,8 @@ Plan 13’s Release 15 slice landed: the map and characterization, growth guard,
 
 ## Standing rulings
 
+- **Deferred (owner, 2 Dec 2026):** This is preserved planning material for Release 18 or its later split, not current dispatch authority. No new Release 17 work or landing from this lane. Retain existing branches, proofs, reservation history and boards. Release 17's Lead handles only bounded shipping blockers, required checks and expiring quarantines. Reconcile this brief, branch destinations, cut lines, timing and proofs before any later launch.
+
 - **Early work:** Follow the [release rulings](../../17.md#rulings) for bases, capacity and continued branches. (Lead, 30 Nov 2026)
 
 ## Context
@@ -76,6 +78,8 @@ Plan 13’s Release 15 slice landed: the map and characterization, growth guard,
 - Scope or completion changes, spending, access, machines, credentials and publication. Bring release-level landing order and pins to the Lead.
 
 ## Launch
+
+**Held:** the launch text below is historical preparation; do not send it until the later release is scoped and the owner gives fresh go.
 
 The owner pastes this line into a new Codex-app thread on their computer ([start a session](../../../agent/shared/workstreams/start-session.md#procedure)):
 

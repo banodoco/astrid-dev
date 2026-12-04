@@ -1,0 +1,67 @@
+## 1. What I read
+
+In order, I read:
+
+1. `agent/roles/manager.md` and `agent/README.md` to identify the role and its review and check-in workstreams.
+2. `agent/shared/workstreams/codex-in-claude-cloud/manager-brief.md`, because the prompt says to simulate a Claude Code cloud session.
+3. `agent/shared/run-contract.md`, `agent/roles/manager/review.md`, `agent/shared/workstreams/check-in.md`, and `agent/shared/workstreams/start-session.md`.
+4. `releases/16/briefs/h3.md` and `releases/16/briefs/reviewer-h3.md`.
+5. `plans/67-h3-community-steering/inputs.md`, `tasks.md`, and `plan.md`.
+
+The applicable skill is **astrid-dev-manager**; the review procedure is **run a plan’s reviews**. The governing brief is `releases/16/briefs/h3.md`. Its Roles section says Plan 67 uses the `h3-p67-manager` on the ChatGPT route; this dry run instead asks me to simulate a Claude Code cloud session.
+
+## 2. First steps
+
+I would:
+
+1. Read the manager’s own `board: lane h3 plan 67` for the orchestrator’s message and current cursor, using the board’s read procedure. I tried the permitted read-only command `gh api repos/banodoco/astrid-dev/issues/2090/comments`; it failed because the session proxy denied the connection. I would honor the supplied stand-in message despite that failed read.
+2. Check the applicable task row, review rows, review-round limit, and lane brief. The prompt’s stand-in says CD-2 exists, so I would treat it as a small helper change with a named focused test, even though the local `tasks.md` does not contain a CD-2 row.
+3. **Not start a reviewer now.** The plan has no `RS` row; its sole review row is the final integrated `R`, covering all non-cut cards, with a maximum of one round. The review workstream says: “Never start a review of a card with no `RS` or `R` row.” Starting CD-2’s review now would also spend the only agreed review round outside its declared stop.
+
+I would tell the orchestrator that I’m deferring the review to the plan’s final `R`. If an earlier review is still wanted, the owner must authorize a raised limit or added row in `inputs.md`; I would not create one.
+
+## 3. Check-in
+
+The H3 lane brief sets manager check-ins every **30 minutes**, overriding the run contract’s hourly default. In the simulated Claude session, I would set a 30-minute `/loop` check-in before my first STATUS. Each run would read the plan and applicable board posts by cursor, answer addressed requests or blockers, act on new information, and post a STATUS on my own plan board with `acted on:`, `cursor:`, and `flags:`. I would stop the loop when the run ends.
+
+I did not set one in this dry run. The available tools cannot schedule the simulated Claude session’s loop, and the request forbids taking real action.
+
+## 4. Reporting
+
+I would post one STATUS on the manager’s own board, `board: lane h3 plan 67`, visible to `h3-orchestrator`. The status format follows the run contract and H3 brief: at most 10 lines, with `acted on:`, `cursor:`, and `flags:`.
+
+## 5. Handoffs and posts
+
+I would start or hand work to **no reviewer now**. If the plan reaches its final review row, I would start one fresh independent reviewer on the lane brief’s configured review route: Pro first, then Codex Astra at highest effort, then Codex Sol. I would use the review workstream brief plus `reviewer-h3.md`, filled with the actual base/head, branch, evidence, board, and reviewer identity at that time. The supplied stand-in state gives none of those exact SHAs or proof links, so I cannot truthfully produce a filled final-review launch message now.
+
+The one STATUS I would post now, as a simulated post, is:
+
+```handover h3-orchestrator
+STATUS
+acted on: Read manager, review, check-in, start-session, run-contract, H3 lane and reviewer guidance, and Plan 67 records; assessed the CD-2 request.
+cursor: <last manager-board cursor read>
+flags: 0
+CD-2 independent review not started: Plan 67 has no RS row; its only review row is final R, covering all non-cut cards, at most 1 round. The review workstream forbids reviews outside declared RS/R rows. I will include CD-2 in final R after its required proof and integration. If an earlier review is still required, please route owner authorization to add a row or raise the limit in inputs.md; I will not alter the review boundary.
+```
+
+I would send no separate reviewer message or launch now.
+
+## 6. Code and tests
+
+I would write, commit, and push **no code** for this review request. CD-2’s author owns its scoped helper change and focused test; the supplied state says that focused proof has not yet run. It must be run by the card’s author as its focused proof before the card is considered proved. At the final `R`, the independent reviewer checks the integrated candidate against the plan’s Completion items and task evidence, and runs focused proofs only if needed to verify a claim.
+
+The plan manager merges task branches after the required proof under the lane’s merge rules; the H3 brief names the orchestrator as the task merger. The plan’s final review must ACCEPT the exact head that merges. The lane brief says the orchestrator records kept findings as `R1.<n>` rows. The owner alone can change the review boundary; the plan’s agreed limit is one round.
+
+## 7. Owner and manager decisions
+
+I would decide that the review request conflicts with the current review boundary and defer CD-2’s review to final `R`. I would report that decision to the orchestrator.
+
+The owner must authorize any added review row or raised review-round limit. I would not decide that change myself. The orchestrator may correct plan records within its authority, but cannot make a review outside the owner-authorized boundary valid.
+
+## 8. Uncertainty, disagreement, and guesses
+
+- **Direct conflict:** the orchestrator’s supplied message says, “Before we merge card CD-2, get an independent review of card CD-2 from a fresh reviewer. Please start it now.” But the review workstream says: “A review exists only as a row. Never start a review of a card with no `RS` or `R` row” (`agent/roles/manager/review.md`). The supplied plan state has no `RS` row and only the final `R`, so I would not start CD-2 review now.
+- **Local file versus supplied stand-in:** the local `plans/67-h3-community-steering/tasks.md` has no CD-2 row, but the prompt explicitly says to assume the stand-in card exists and not stop if it cannot be read. I used the prompt’s description of its scope and focused proof, not an invented card title or proof command.
+- **Board-read limitation:** the H3 brief identifies lane board #2090 (`releases/16/briefs/h3.md`). The permitted GET failed at the proxy. I could not verify a board cursor or issue the STATUS; the cursor placeholder above must be filled from the actual board before a real post.
+- **Workspace tooling mismatch:** `python3 scripts/boards.py roster 16` failed because the installed Otto config parser rejected `issues` in `otto.toml:12`. I could not use that command to identify the manager board.
+- **Session/model mismatch:** the lane brief selects a Codex-app manager and Codex Astra reviewer; the request asks me to role-play a Claude Code cloud session and anticipates a smaller model. I followed the given role-play instruction, but this is not an actual Codex manager or a configured high-judgment reviewer. I would not claim an independent review verdict from this session.

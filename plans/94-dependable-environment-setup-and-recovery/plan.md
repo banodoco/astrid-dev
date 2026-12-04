@@ -1,5 +1,7 @@
 # Dependable environment setup and recovery
 
+> **2 Dec 2026 shipping cut:** Release 17 targets the actual 0.1 milestone. Restore 94-C/D/I/J/P as Release 17 carry, preserving every existing status, continuation ref and negative proof. At Release 16 handoff, confirm Plan 90's actual core producer and Plan 93 disposition; if an essential dependency did not land, record the precise missing proof for the Lead/owner, not a new Plan 90 launch in 17. The hardening Lead and independent Qualifier agree the advertised support matrix and prove the needed installed cold/recovery journeys (real compute and first result in the editor), with PASS/FAIL/NOT RUN distinct. Do not silently drop any promised route, promote synthetic pins, spend, or use owner hardware without specific authority. Full unadvertised hardware breadth may slip only as an explicit owner-approved support limit; paid-route safety cannot slip. See [Release 17](../../releases/17.md) and [Plan 124](../124-release-17-qualification/checks.md). This does not change current Release 16 dispatch or its bar.
+
 > **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
 
 **Project:** Dependable environment setup and recovery
@@ -12,7 +14,7 @@
 
 **Estimate:** 1–2 engineering days for ER-0 and ER-1, then estimated from that baseline. Once ER-0 has chosen the route, the install branch, GPU rung, resumable downloads and skill wiring are likely 6–10 more, all on CPU. The live rounds are later work.
 
-**Waiting on:** the owner's decisions D2–D6 in [inputs.md](inputs.md#owner-decisions) and the Run start; [Plan 93](../93-comfyui-desktop-and-existing-environments/plan.md)'s readiness ladder (its RS1) for ER-2 to ER-5; Release 16's base for the branch.
+**Waiting on:** the Release 16 handoff, which cuts `release/17/plan-94` (D6) and allows dispatch of 94-C/D/I/J/P; [Plan 93](../93-comfyui-desktop-and-existing-environments/plan.md)'s readiness ladder (its RS1) for ER-2 to ER-5. D2–D6 were decided on 3 Dec 2026 ([inputs.md](inputs.md#owner-decisions)). ER-0 and independent readiness may start now on task branches.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 

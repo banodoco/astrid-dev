@@ -54,4 +54,4 @@ One report, in the owning plan's or release's `evidence/` folder, with a verdict
 
 ## Completion
 
-The report is on `main`, or in the plan's scope pull request, with its verdict. Every finding has a recorded outcome. The owner sees the verdict before deciding.
+The report is on `main`, or in the plan's scope pull request, with its verdict. Every finding has a recorded outcome. The owner sees the verdict before deciding. Once the planner has recorded the accepted decision, resolved outstanding readiness items and recorded the review budget and run authority, the planner uses `plan ready` by [Readiness](plan.md#readiness) (and `plan new` by [planning](plan.md#steps) for initial draft creation). A sense-check report alone is not a started plan review and does not go through `review verdict`.

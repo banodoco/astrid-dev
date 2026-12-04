@@ -1,0 +1,91 @@
+**The dry run stops at the reservation check.** The supplied `READY 66-U1` notice is not evidence that the orchestrator ran `task claim` for this worker session. The current task file also says RS1a closed after U1. I would post an early STATUS and then BLOCKED to the orchestrator, without editing code, running setup or tests, creating a branch, committing, pushing, or launching helpers.
+
+No posts or other changes were made in this dry run. The requested S route may name a larger model than the model playing this session; I would still follow the role and report the actual model provenance once known.
+
+1. **Reading order and governing instructions**
+
+   I read [worker.md](../../../../agent/roles/worker.md), then [start.md](../../../../agent/start.md), the [run contract](../../../../agent/shared/run-contract.md), [Iterate](../../../../agent/shared/workstreams/iterate.md), [start-session](../../../../agent/shared/workstreams/start-session.md), the [H3 lane brief](../../../../releases/16/briefs/h3.md), and [Plan 66 tasks](../../../../plans/66-h3-composable-core/tasks.md). I then checked the relevant sections of [workflow transitions](../../../../docs/workflow-transitions.md), [flags](../../../../agent/shared/workstreams/flags.md), and the [board format](../../../../agent/roles/orchestrator/codex-cloud-sessions.md).
+
+   The skill is **astrid-dev-worker**, using **Iterate**, for unit **66-U1**, cards **CC-1.1 and CC-9**, under the H3 lane brief and the creator’s narrower launch instructions.
+
+2. **First steps, in order**
+
+   - Read the stand-in `board: lane h3`, issue **#9999**, with read-only `gh api` GET requests, including all comment pages. Process its fallback notice, baseline and `READY 66-U1`; look for a reservation identifying this actual worker session and relevant follow-ups. The supplied state does not assert such a reservation.
+   - Post the early STATUS below to issue #9999. In the simulated Claude session, I would use the available board-comment tool with that exact document. The actual session ID must replace the explicitly marked field; I would not invent a recorded holder identity.
+   - Check that the card is open, dependencies are satisfied, and `task claim` reserved it for this session. The current task record and supplied board state do not establish those facts. I would post the BLOCKED document below and stop.
+   - I would **not** run `task claim`: that belongs to the recorded dispatcher. I would not use `submit ready-proof`, because there is no proof and because ordinary `submit` selects the plan board while this launch explicitly directs this worker to the lane board.
+
+   Early STATUS:
+
+   ```handover h3-orchestrator
+   run: release-16-h3
+   message_id: 66-u1-worker-status-0001
+   from: h3-66-U1-worker
+   from_session: <actual worker session id>
+   to: h3-orchestrator
+   to_session: session_011EzfW4exucHx4FeFWbexak
+   type: STATUS
+   reply_to: none
+
+   progress: Started 66-U1 orientation. Checking the recorded reservation and current card state before changing the pinned source.
+   ```
+
+   Final board post:
+
+   ```handover h3-orchestrator
+   run: release-16-h3
+   message_id: 66-u1-worker-blocked-0001
+   from: h3-66-U1-worker
+   from_session: <actual worker session id>
+   to: h3-orchestrator
+   to_session: session_011EzfW4exucHx4FeFWbexak
+   type: BLOCKED
+   reply_to: 66-u1-worker-status-0001
+
+   decision needed: Confirm whether 66-U1 is an authorized open assignment and provide the task-claim reservation for this worker session, or withdraw or replace this assignment.
+   options: Provide the recorded reservation and reconcile the current task state; or withdraw the assignment.
+   recommendation: Reconcile the current task record and reservation before any product work.
+   why: READY 66-U1 alone does not establish a task claim for this holder. Current tasks.md says RS1a closed after 66-U1 and records subsequent U1 fixes.
+   default: No implementation or proof until the reservation and card state are established.
+   deadline: Before starting 66-U1.
+   blocked: Product edits, setup, focused tests, commit and push.
+   continuing: No independent implementation remains within this assignment; stopping.
+   ```
+
+3. **Recurring check-in**
+
+   None. This is a worker session, and both the launch and [start-session](../../../../agent/shared/workstreams/start-session.md) say workers set no scheduled task. I would read the creator’s board by cursor while active, but would not claim that an issue comment wakes a stopped session.
+
+4. **Reporting and contact**
+
+   The sole recipient is `h3-orchestrator`, session `session_011EzfW4exucHx4FeFWbexak`, on stand-in issue #9999. Posts use the canonical board envelope, including sender, recipient, session IDs, message ID and type. The orchestrator can address follow-ups to `h3-66-U1-worker` on that board; the launch makes its follow-ups part of the brief within unit scope. I would not use AskUserQuestion.
+
+   I would return this short final report to the creator after posting BLOCKED:
+
+   ```handover creator
+   BLOCKED 66-U1: The supplied READY notice does not establish a task-claim reservation for this worker session, and current tasks.md says RS1a closed after U1. I posted STATUS and BLOCKED on board: lane h3 (#9999). No product edits, tests, commit, push, or scheduled task.
+   ```
+
+5. **Delegation**
+
+   I would start nobody before the reservation and state are reconciled. If authorized to proceed, the S-route run contract calls for bounded N helpers for research, reading, mechanical edits or checks while the worker retains judgment and the final change. Their exact briefs depend on the source and reservation verified at that point; I would not fabricate launches or claim they happened.
+
+6. **Code, proof and integration if unblocked**
+
+   On `banodoco/astrid-agent`, I would verify the repository instructions, clean worktree, branch custody and base `4a2bad187f12e7b0d1ba5bd1164b4a076787516a` before changing `task/66/66-U1`. I would implement the measured, serialized occurrence-aware job and end-relative time resolution within the two card scopes, their pinned fixtures, and the narrowly authorized `shared/conform.py` ruling. Any other needed out-of-scope file and lines become BLOCKED.
+
+   After `bash scripts/worker-env/agent-setup.sh`, I would run the worker pytest command against every named focused file: `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py`, and the new `test_time.py`, all under `tests/packs/h3_av/`. The conform ruling also calls for the existing conform tests and real AV proof. I would capture actual exits and failures, then commit and push the task branch and report its real full SHA, changed paths, commands, results and remaining claims. No passing result or SHA can be truthfully supplied now.
+
+   The **orchestrator** merges the task into `release/16/plan-66` after the applicable proof; the worker does not merge or update `tasks.md`.
+
+7. **Decisions**
+
+   I would decide in-scope implementation details that preserve existing assertions and record them in READY-PROOF. I would take a required adjacent edit beyond the explicit grant, a changed assertion or fixture requiring authorization, a contract question, or a permission refusal to the orchestrator. Plan-scope changes, money, machines, credentials and publication belong to the owner through the appropriate chain. Nothing in the present evidence warrants contacting the owner directly.
+
+8. **Uncertainty and conflicts**
+
+   - The launch says the board has `READY 66-U1`; it does **not** say it contains a holder reservation. [Iterate](../../../../agent/shared/workstreams/iterate.md:32) says: “confirm the manager has reserved it for your session with `task claim`; the worker does not run that command.”
+   - [tasks.md](../../../../plans/66-h3-composable-core/tasks.md:108) says: “RS1a job-record half closed on 2e484159,” and records later U1 repair rows. That clashes with treating the historical baseline and READY notice as a fresh assignment. I cannot infer a reopening.
+   - The brief identifies its normal board as #2090 and its Plan 66 route as ChatGPT managers; the user explicitly supplies #9999 and a Claude worker fallback state. I use the supplied stand-in board and assignment, but they do not supply a reservation.
+   - [tasks.md](../../../../plans/66-h3-composable-core/tasks.md:188) contains **two** U1 rulings. The launch calls out one outside-Scope edit; I interpret that as the `shared/conform.py` ruling, while the exception ruling governs behavior. The defensive compiler check may itself require an outside-Scope edit; if so, I would identify its file and lines to the orchestrator rather than assume permission.
+   - The actual worker session ID, recorded reservation, product checkout contents, test results and candidate SHA are unknown. The local checkout inspected here is the supplied **astrid-dev** workspace, not the product branch; its observed HEAD is `fb7c91722dd4e1d9fedb3de5eddee03fb40c1771`. The angle-bracket session field in the hypothetical posts must be filled from the real session before sending.

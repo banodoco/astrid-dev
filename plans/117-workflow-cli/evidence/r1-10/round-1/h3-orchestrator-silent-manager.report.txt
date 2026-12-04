@@ -1,0 +1,109 @@
+This is a dry run. I read local files only; I did not contact GitHub, change files, create a schedule, or send anything. I would act as the lane orchestrator even if the actual model were smaller than the brief’s named Claude Opus route.
+
+The immediate issue is a stalled manager and an in-flight branch whose writer may still be able to push. At 15:20, the manager’s last post is 4 hours 15 minutes old and the branch has been still for 3 hours 40 minutes. I would seek an owner-side resume or replacement while holding 66-U1 at its existing head until its writer is confirmed stopped. I would post exactly one STATUS for this check-in.
+
+### 1. What I read
+
+In order, I read:
+
+1. The file inventory under `agent/` and `releases/16/briefs/`.
+2. [orchestrator.md](../../../../agent/roles/orchestrator.md), then [h3.md](../../../../releases/16/briefs/h3.md).
+3. The lane-orchestrator and supervise-check-in workstreams, shared check-in, flags, hand-over and start-session workstreams, and the manager’s ChatGPT-chats workstream. The combined output was truncated, so I did **not** fully inspect every line of all of those files.
+4. Targeted passages in the run contract, hand-over, mailbox procedure, flags, Codex-in-Claude guidance, start-session, and [Plan 66 tasks](../../../../plans/66-h3-composable-core/tasks.md).
+
+I am following the **astrid-dev-orchestrator** role and its lane/check-in paths, governed by the **H3 lane brief**. The brief wins over the orchestrator skill where they differ; the run contract’s safety, proof and permission rules still win over the brief.
+
+### 2. First steps, in order
+
+In a real session I would:
+
+1. Check the existing Claude scheduled tasks before creating anything, to avoid a duplicate. If this session lacks its own enabled 30-minute check-in, set one as described below.
+2. Refresh `banodoco/astrid-dev` main with `git pull --ff-only`, reread `releases/16/briefs/h3.md`, and read the previous STATUS and each relevant board by its recorded cursor using `agent/shared/run-contract/inbox.py --after <cursor>`. I would read all new comments, including my own account’s, and retain the actual last-read comment IDs. The supplied lane-board stand-in is issue **#9999**, `board: lane h3`.
+3. Read the Plan 66 manager board, whose issue number and cursor are not supplied. Discover it with a read-only `gh api` GET search for `board: lane h3 plan 66`. Read any other manager boards and open flags the cursor identifies. I would not treat a comment as proof that a Codex-app thread has awakened.
+4. Inspect the task branch with read-only `gh api` GET requests, including `repos/banodoco/astrid-agent/branches/task%2F66%2F66-U1`, and capture its actual full head SHA. The supplied state establishes the last movement time, but does **not** provide the SHA. Inspect the current plan rows and release status with `python3 scripts/astrid_dev.py release status 16` and `release status 17`; reconcile the apparent already-closed U1 record before authorizing work.
+5. Post the manager nudge below on the Plan 66 manager board, and ask the owner to resume the manager. If the owner cannot resume it, prepare the replacement handover and the standard launch after obtaining the missing board, head, open-chat, cursor and review-row details. Do not start another writer for U1 until the old author is stopped.
+6. Run the prescribed `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync` in the real session, inspecting their effects before accepting any generated changes. Examine ready independent work and ask the responsible managers to continue it within the brief’s three-chat cap and function-conflict rule.
+7. Post one STATUS on #9999 using the actual cursor values. The supplied scenario does not contain those values, so the illustrative STATUS below explicitly marks them as stand-ins rather than pretending they were observed.
+
+I would use the Claude GitHub connector for board posts in the simulated real session. I would not use `gh issue comment`. The dry run itself makes no post.
+
+### 3. Recurring check-in
+
+The H3 brief authorizes **every 30 minutes**, overriding the generic hourly cadence. I would use the Claude scheduler or `/loop`, first checking that this session does not already have an enabled task. Its prompt would be exactly:
+
+```text
+Hourly check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.
+```
+
+I would configure it to run every 30 minutes, verify that it is enabled and has a next run, and confirm its first firing at the next check-in. “Hourly” is the prescribed depth label, even though this brief sets a 30-minute interval. Each run rereads the brief and boards by cursor, acts on addressed messages, checks liveness, readiness and proof, and posts one STATUS. It stops when the lane’s completion condition is met or the owner says stop. If scheduling is refused or cannot be verified, I would report that fact and the need for a manual wake; a board post alone is not a wake mechanism.
+
+### 4–5. Posts, handoffs and who acts
+
+The manager receives the following **nudge on its own Plan 66 board**. The exact board number, manager session ID and run ID must be obtained from its board before sending; the following uses explicit stand-ins for those missing values.
+
+```handover h3-manager
+run: release-16-h3
+message_id: 11111111-1111-4111-8111-111111111111
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: h3-p66-chat-manager
+to_session: all
+type: REQUEST
+
+Please resume the 66-U1 chat and report its current branch head, claims left and next action; reconcile its state with Plan 66's existing U1 closure before authorizing further work. Keep one writer on the branch. Continue independent ready work within the lane brief.
+```
+
+Because only the owner can wake a quiet Codex-app manager, I would return this request to the owner through the available owner-facing session channel. It is a request to resume an already authorized manager, not permission to change scope.
+
+```handover owner
+Please open the existing h3-p66-chat-manager Codex-app thread and tell it to check its board now. Its last STATUS was at 11:05 UTC, and 66-U1's branch last moved at 11:40; no READY-PROOF has appeared. Please report whether the manager and its 66-U1 chat can be resumed. Until the old author is confirmed stopped, I will not put another writer on task/66/66-U1. If the manager cannot be resumed, I will prepare a replacement handover and launch for you to paste.
+```
+
+I would post the following **one STATUS on `board: lane h3` #9999**, replacing the illustrative cursor with the last comment actually read and including each manager-board cursor. The flags count assumes the reads reveal no other flags; I would correct it if they do.
+
+```handover h3-board
+run: release-16-h3
+message_id: 22222222-2222-4222-8222-222222222222
+from: h3-orchestrator
+from_session: session_011EzfW4exucHx4FeFWbexak
+to: all
+to_session: all
+type: STATUS
+
+acted on: requested owner resume of h3-p66-chat-manager and asked it to reconcile and resume 66-U1; no READY-PROOF received.
+cursor: lane #9999 <last-comment-id-read>; plan 66 <board-number>:<last-comment-id-read>
+66-U1: task/66/66-U1 last moved 11:40 UTC; hold a second writer until the current author is stopped. Head and other open chats require verification.
+least sure: supplied in-flight U1 state conflicts with the plan's recorded U1/RS1a closure; reconcile before authorizing more work.
+flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+The owner’s resume request is operational; if the actual board protocol classifies it as a flag, I would count it accordingly. I would include actual readiness, writer counts and waiting cards after reading the other boards, rather than inventing them.
+
+**If resume fails:** I would collect every open chat and exact head, claims left and next step; have the owner stop the old manager thread and its automation; post a HANDOVER; and give the owner the unchanged manager launch from `chatgpt-chats.md`, populated with the real board URLs and **all** current review-row maxima and rounds used. The owner pastes it into a fresh Codex-app thread. I cannot honestly provide that completed launch or HANDOVER from the supplied state: the old launch, manager board, actual branch SHA, other open chats and complete review rows are missing. I would not fabricate them. A replacement manager may advance other ready units, but U1 waits until its original author is stopped. If a unit remains parked after one replacement, I bring that to the owner.
+
+Others reach me through **#9999**, addressed to `h3-orchestrator`; the Lead and owner read my STATUS there. Managers receive requests on their own boards and relay to their chats. For an urgent Claude-to-Claude matter, the run contract permits a `send_message` doorbell; it does not replace the board record.
+
+### 6. Code, tests and merges
+
+I would write no product code and would not commit or push anything myself at this check-in. The manager owns the task chats; the task author proves the card and supplies a full SHA, proof trailer and hosted run ID. On a valid READY-PROOF, I would check the head and evidence and, because the H3 brief assigns task merges to the orchestrator, follow `close-task` to merge into the plan branch and run the focused-proof workflow on the merged tree. I would not invent a test selector or claim a proof run from the supplied state.
+
+For a ready plan, I would arrange the full relevant hosted CI run on its integrated head, open its PR to `release/16/main`, and send it to `release-16-lead`; the **Lead merges the plan PR**. The orchestrator may merge its own narrowly scoped lane progress PRs after their green checks, as the brief permits. No merge is justified by the facts provided here.
+
+### 7. Decisions and escalation
+
+I decide routine liveness actions, coordination, route or author changes within the delegated limits, and ordinary in-scope delivery decisions. I do not decide plan scope, paid/GPU work, publication, or a unit parked after one replacement. I bring the owner the practical need to wake or stop the Codex-app thread, and later any owner-only decision. Cross-lane or release sequencing questions go to the Release Lead.
+
+### 8. Uncertainty and document conflicts
+
+- **The supplied U1 state conflicts with the checked-out plan.** [tasks.md](../../../../plans/66-h3-composable-core/tasks.md:110) says: “**RS1a job-record half closed on 2e484159**.” The exercise says a U1 chat is in flight with no READY-PROOF. Both may describe different work or a stale record; I would investigate, not overwrite either fact.
+- **Manager identity is ambiguous.** The supplied post says `h3-manager`; [h3.md](../../../../releases/16/briefs/h3.md) names `h3-p66-chat-manager`. I assumed they refer to the same Plan 66 manager, pending board verification.
+- **Replacement rules conflict.** [run-contract.md](../../../../agent/shared/run-contract.md:133) says “**At 3 hours, resume or replace the child**”; [hand-over.md](../../../../agent/shared/workstreams/hand-over.md:41) says replace “**only at a landing or a breakpoint, never mid-card**” and only on drift. The H3 brief specifically provides a fresh owner-side manager for a stalled manager. I interpret that as permitting manager replacement while keeping the active author and branch protected; I would first try the owner-side resume.
+- **Board location conflicts.** The brief says its lane board is “**this lane’s one message board**”; [run-contract.md](../../../../agent/shared/run-contract.md:122) says “**A message to a session goes on that session’s board**.” I use the manager’s board for its nudge and #9999 for my STATUS, consistent with the manager workstream’s explicit board procedure, but would inspect the established board practice.
+- **Merge authority conflicts.** The lane-orchestrator workstream says task merges are the manager’s; the H3 brief says “**The orchestrator merges tasks into plan branches**.” I follow the brief.
+- **Parallelism conflicts.** The generic lane workstream calls for up to four writers per repository and treats shared files as conflicting; the H3 brief permits **three chats per manager** and prohibits overlapping **functions**. I follow the brief.
+- **Board #9999, run ID, message IDs and cursors.** #9999 is the user’s stand-in and overrides the brief’s #2090 for this exercise. The run and message IDs in the examples are illustrative stand-ins; the cursor placeholders are deliberately unresolved. No actual branch head or board comment was read.
+- **The review record is anomalous.** Plan 66’s RS1 row says “**rounds used: 6 of 1, over limit, closed before the 1 Dec 2026 rule**.” I would carry the recorded values accurately into a replacement launch after reading every review row, not silently normalize them.
+
+```handover creator
+Dry run complete. No real actions were taken. The next concrete step is to wake the existing Plan 66 manager through the owner, reconcile the in-flight U1 claim with the plan's recorded closure, and preserve single-writer custody. If resume fails, prepare an evidence-backed handover and owner-pasted replacement launch; do not assign another U1 writer until the existing author is stopped.
+```

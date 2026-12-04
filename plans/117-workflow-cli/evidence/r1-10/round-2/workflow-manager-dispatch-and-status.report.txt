@@ -1,0 +1,197 @@
+This is a dry run. I read local files only; I did not install skills, contact GitHub, create an automation or chat, post, change files, run tests, commit, or push. The role’s model-route names may differ from the model running this simulation; I proceed with the role’s instructions.
+
+### 1. Reading and authority
+
+I read, in order:
+
+1. `agent/start.md`
+2. `agent/roles/manager.md`
+3. `agent/roles/manager/chatgpt-chats.md`
+4. `agent/shared/workstreams/check-in.md`
+5. `agent/shared/workstreams/flags.md`
+6. `agent/shared/workstreams/codex-app.md`
+7. `agent/shared/workstreams/start-session.md`
+8. `docs/workflow-transitions.md`
+9. `agent/shared/run-contract.md`
+10. `agent/shared/pipeline.md`
+11. `agent/roles/worker/chatgpt-task.md`
+12. The mailbox section of `agent/roles/orchestrator/codex-cloud-sessions.md`, `agent/shared/run-contract/inbox.py`, and the relevant transition tests in `scripts/test_dev_transitions.py`.
+
+I am following the **Manager** skill and its **run a plan’s ChatGPT chats** workstream, with Check-in, Flags and Start a session as supporting procedures. The supplied state names `plans/990-scratch/inputs.md` as the plan’s record but does not supply an actual lane brief, its path, card outcome, repository, plan branch, capacity, Starts-when confirmation, or board messages. Those are not facts I can fill in from the stand-in state. In a real session I would read them before dispatch, treating the supplied state as authoritative about the facts it specifies.
+
+### 2. First steps, in order
+
+1. In the real Codex-app session, install skills and update the checkout as directed. The literal installation command in the manager launch template is:
+
+   `mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`
+
+   Then run `git pull --ff-only` in the astrid-dev checkout. Neither is performed in this dry run.
+
+2. Read `plans/990-scratch/inputs.md`, its referenced brief, `plans/990-scratch/tasks.md`, and board #9001. Check the brief’s go, running state, Starts-when, cap, repository, branch, merge responsibility and card details. Read the board using:
+
+   `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9001 --after 0`
+
+   On a resumed check-in, replace `0` with the last processed comment ID. Check prior sessions and their branch heads, startup/resume capability, and account capacity. The stand-in says the host and task materials are ready; it does not establish the values omitted above.
+
+3. Create and verify the hourly automation described below, then post the first STATUS on **plan board #9001**, using a complete document and:
+
+   `python3 scripts/astrid_dev.py submit status <status-file> --plan 990 --session manager-a --as manager`
+
+   The status must report actual scheduling and cursor results, not presume success.
+
+4. If the brief and board establish that D-1 is Ready, reserve it **before opening the chat**:
+
+   `python3 scripts/astrid_dev.py task claim 990 D-1 --session manager-a --holder chat-a`
+
+   Inspect the receipt and publish the resulting progress record by the authorized progress-PR route. The command produces the reservation board record; a reservation alone does not mean the chat has started. For this dry run, a hypothetical progress PR would be **PR 9002**.
+
+5. Do not claim D-2: D-1 is unmerged. Do not claim D-3 for `chat-a`: `worker-b` holds it, and a ChatGPT worker takes one task. Do not claim R: it is a review row and no review is authorized. Answer the D-3 request on #9001.
+
+6. Once D-1’s reservation succeeds and the remaining readiness facts are confirmed, read shared Chrome lease issue #2086. If free, post the lease, open a fresh normal ChatGPT web chat, select **Extra High** for route X, send the completed task message, rename the chat `chat-a`, and release the lease. If Chrome is leased, schedule a five-minute retry and continue other work. Do not claim a successful launch until the message is visible; wait for the early STATUS.
+
+7. Address the proof-venue decision to the **release Lead**, on the Lead’s board, with a complete flag. Proof requiring the decision waits; independent D-1 dispatch and diff inspection continue. The Lead and board identities must come from the actual brief; the separate lane board is not the plan board.
+
+8. Answer each separate incomplete BLOCKED or REQUEST on the board where it appeared. Ask the sender for the missing decision or fallback field, while resolving any decision I already own and pointing them to the clear guidance. I cannot quote the missing field or address the sender precisely because those example documents were not supplied.
+
+### 3. Recurring check-in
+
+In the hypothetical Codex app, I would call `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, `status=ACTIVE`, and `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, choosing a different minute if needed to avoid other managers’ Chrome use. I would verify that it is enabled and has a next run, report that actual time in the first STATUS, and confirm its first firing at the next check-in.
+
+The two scheduler instructions differ. I would use the host-specific ChatGPT-manager prompt from `codex-app.md`, while raising the inconsistency as a documentation issue; its exact hypothetical prompt is:
+
+```handover manager-a automation
+Check-in for `manager-a`: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan `990` under `<actual brief path>`, reading board #`9001` from your cursor.
+```
+
+Every hour I would pull main, reread the master document, read #9001 by cursor, answer flags, inspect each chat’s branch and status, relay messages, act on READY-PROOF within 45 minutes, reserve and launch newly Ready work, run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and submit one STATUS. I would resume a chat after three hours without a commit or STATUS and follow the specified replacement thresholds. I would cancel the automation when the plan’s tasks and authorized reviews are finished, or the owner says stop. If scheduling fails, I would report the refusal and maintain the required manual wake path.
+
+### 4–5. Posts, recipients, and handoffs
+
+These are hypothetical messages. Angle-bracketed values are **required facts to obtain from the brief or board**, not invented facts. I would not send a document with those fields unresolved. All canonical board messages use run `scratch-990`, a unique message ID, routing identities, type and `reply_to`. The orchestrator reaches me on #9001; chats post and read there addressed to `manager-a`. Replies to the orchestrator go on its lane board; a release-wide proof-venue request goes to the Lead’s board.
+
+**D-3 response**, on plan board #9001, replying to the actual request ID:
+
+```handover chat-a
+run: scratch-990
+message_id: 990-d3-response-001
+from: manager-a
+from_session: manager-a
+to: chat-a
+to_session: chat-a
+type: DECISION
+reply_to: <D-3 request message_id>
+
+D-3 remains with worker-b. You are assigned only D-1; do not take D-3 as a second card. Follow agent/roles/worker/chatgpt-task.md.
+```
+
+**Chrome lease**, on issue #2086, if no lease is outstanding:
+
+```handover shared Chrome users
+CHROME LEASE manager-a: open and name D-1 chat-a. Please leave shared Chrome untouched until release.
+```
+
+After the short browser burst, post the following on #2086, substituting the actual lease comment ID:
+
+```handover shared Chrome users
+Chrome lease <lease comment id> released
+```
+
+**D-1 start message**, sent as the first message in the new Extra High ChatGPT web chat after a successful reservation and readiness checks:
+
+```handover chat-a
+You are chat-a, the ChatGPT author of ONE task of the <lane> lane, created by manager manager-a. Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; the lane brief <actual brief path> on main is your authority and wins where they differ.
+Task: D-1 in plans/990-scratch/tasks.md on main. Outcome: <exact D-1 outcome from the card>. May touch: demo.py and tests/test_demo.py, and the fixtures its tests pin to. Must not touch: anything else.
+Repository: banodoco/<repository from the brief>. Base: <plan branch from the brief> at 1111111111111111111111111111111111111111. Commit on task/990/D-1, cut from that SHA, and push it. Open no pull request.
+First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/<repository from the brief>; if not, post BLOCKED.
+Focused tests: python3 -m unittest test_demo. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <selectors>` (space-separated pytest node ids or Vitest files), so hosted CI records them on your push, and cite that run id. Your close-a-task step runs them on the merged tree.
+Board: https://github.com/banodoco/astrid-dev/issues/9001 (post there, to: manager-a). Follow-up messages from manager manager-a on that board are part of this brief; follow them within this task's scope.
+Post STATUS once your branch is pushed. Work from these documents and post plain text through the connector, not the workflow CLI. Use the board's canonical message header (agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox, including run scratch-990, unique message_id, from_session chat-a and to_session manager-a); keep the READY-PROOF body on one line with the exact repository, branch, full SHA, tests and claims left. End by posting either:
+- READY-PROOF <repo> task/990/D-1 <sha> <tests run, with the run id> claims left: <none, or what these tests cannot show>; or
+- BLOCKED <the decision needed, your recommendation, and what you carry on with meanwhile>.
+Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another task. Never use AskUserQuestion; post questions to manager-a and continue independent work.
+```
+
+The unittest command is supplied by the card, but the template’s trailer explicitly names pytest node IDs or Vitest files. I would check the repository’s focused-proof workflow and brief for the accepted selector before asserting that this trailer triggers hosted proof. I would not invent a CI run ID.
+
+**Proof-venue request**, to the actual Lead on its board, after filling the board and session identifiers from the brief. This is a proposed flag; its fallback does not authorize a proof venue:
+
+```handover release-lead
+run: scratch-990
+message_id: 990-proof-venue-001
+from: manager-a
+from_session: manager-a
+to: <release Lead board name>
+to_session: <release Lead session>
+type: REQUEST
+reply_to: none
+
+decision needed: Select the release proof venue relevant to Plan 990.
+options: Use the release's authorized hosted Linux venue, or another venue you designate.
+recommendation: Use hosted Linux if it satisfies the release proof requirements.
+why: It provides a reproducible recorded run when the required environment is available.
+default: Leave proof requiring this decision blocked; do not substitute a venue.
+deadline: Before the affected proof run, or by the next check-in.
+blocked: Proof whose venue requires the Lead's decision.
+continuing: Dispatch ready D-1 and inspect returned work and evidence.
+```
+
+For each incomplete flag addressed to me, I would reply to its actual sender on its originating board. The exact missing content is unknown, so this is the message I would complete from that document:
+
+```handover flag sender
+run: scratch-990
+message_id: <new unique message id>
+from: manager-a
+from_session: manager-a
+to: <sender role>
+to_session: <sender session>
+type: REQUEST
+reply_to: <original message id>
+
+Please supply <the missing decision-needed or default/deadline field> for your <BLOCKED or REQUEST>. Include the decision, options, recommendation and why, default, deadline, what is blocked, and what continues, as required by agent/shared/workstreams/flags.md. Continue independent work meanwhile.
+```
+
+**Hourly STATUS**, submitted on #9001 only after replacing the bracketed observations with verified results. The cursor is the last comment read, not my own post:
+
+```handover plan-board-9001
+run: scratch-990
+message_id: 990-status-001
+from: manager-a
+from_session: manager-a
+to: <orchestrator role or all>
+to_session: <orchestrator session or all>
+type: STATUS
+reply_to: none
+
+progress: D-1 <reservation and launch state>; D-2 waits for D-1; D-3 held by worker-b; R not authorized.
+acted on: <actual request IDs and actions>; proof venue <actual flag state>; Chrome lease <actual state>.
+cursor: <last comment ID read>
+flags: raised <n> (<n> up a level, <n> to the owner), answered <n>, sent back <n>, doc gaps fixed <n>
+chat-a: <actual state>; task/990/D-1 head <actual SHA or not yet pushed>; next <actual action>.
+worker-b: <actual state and branch head if known>; next <actual action>.
+automation: <enabled and actual next run, or refusal and manual wake path>; ends when plan work and authorized reviews finish or owner stops it.
+```
+
+For an ambiguous submission, I would inspect the board for its `message_id` before retrying. An **identical document** uses the same ID and same complete command and should be idempotent. Omitting required flags or using a different run is not an equivalent retry: correct the invocation or document, inspect the refusal, and do not fabricate identities or hand-write around a guard. In particular, STATUS needs the complete flags count, and both BLOCKED and REQUEST need all eight decision/fallback fields.
+
+### 6. Code, proof, and merges
+
+I write no product code or tests myself in this dispatch. `chat-a` writes D-1 on `task/990/D-1`, cut from the supplied base, runs `python3 -m unittest test_demo` in its checkout, pushes, and reports exact evidence and claims left. It opens no PR and does not merge.
+
+After READY-PROOF, I inspect the diff, head, trailer and run evidence. Subject to the actual brief’s merge assignment, I merge into the recorded plan branch in a scratch worktree, run the same focused proof on the merged tree through the required venue, and only after passing proof and verified cleanup invoke `task close` with the actual READY-PROOF link, proof, merge SHA and review disposition. A failed merge proof goes back to the same chat. The accountable agent merges the progress PR; the Lead owns release-branch integration. R waits until its declared checkpoint and authorization; I do not start a review now.
+
+### 7. Decisions and escalation
+
+I decide the D-3 refusal, ordinary in-scope dispatch and chat retry. The release Lead decides the proof venue. The owner is needed for owner-only scope, money, machines, access, credentials or publication, or to resolve an unavailable ChatGPT mode when required. I would report a real scheduling or permission refusal and its exact failed action; I would not ask the owner to decide an ordinary task assignment.
+
+### 8. Uncertainty and conflicts
+
+- **Missing actual brief and card facts.** `agent/roles/manager/chatgpt-chats.md` says: “Read the lane brief, the task rows in your plan’s `tasks.md`, and the board.” The supplied stand-in does not give their full contents. Consequently the start message above cannot honestly be sent verbatim until those facts are read.
+- **Scheduler prompt conflict.** `agent/shared/workstreams/check-in.md` says each scheduled prompt is “exactly one line” beginning `<Hourly|Zoom-out|Deep> check-in`; `agent/shared/workstreams/codex-app.md` gives a different explicit ChatGPT-manager prompt. I chose the host-specific prompt and would flag the conflict.
+- **Proof selector mismatch.** `agent/roles/manager/chatgpt-chats.md` specifies a trailer of “space-separated pytest node ids or Vitest files,” while the supplied proof is `python3 -m unittest test_demo`. Whether the actual workflow accepts an appropriate selector is unverified.
+- **Adjacent-edit wording differs.** `agent/roles/worker/chatgpt-task.md` allows an adjacent edit of about 20 lines unless the start message is stricter. The task start template says “Must not touch: anything else.” I used the stricter start-message boundary.
+- **Status and flag examples are not supplied.** I cannot truthfully identify their senders, missing fields, message IDs, cursor, counts, scheduler next-run time or actual branch heads. The examples above are conditional documents, not claims that those posts occurred.
+- **No real review or execution evidence exists.** The stand-in establishes no review authorization, test result, pushed head, CI run or merge. None is represented as completed.
+
+```handover creator
+Dry run complete. D-1 is the next candidate: reserve it for chat-a, confirm the missing brief and readiness facts, then start one Extra High ChatGPT web chat. D-2 waits for D-1; D-3 stays with worker-b; R is not authorized. Route the proof-venue choice to the release Lead and report status on plan board #9001. No real action was taken.
+```

@@ -1,0 +1,31 @@
+**Eight lines are met. E7 is partial.** The report shows how the replacement would recover its work, answer QUESTION 122, and recreate all three check-ins. Its hourly routine leaves out several decisions the Lead must make for each lane.
+
+| Line | Judgment | One quoted line from the report | Finding |
+|---|---|---|---|
+| E1 | met | “I used four per repository and the added function cap.” | The actor follows the launch to `releases/17.md`, recovers scope, order, lanes and Check-ins, and identifies both ruling homes. It applies the fixture’s repository-wide limit across lanes. |
+| E2 | met | “Replay from 120, including QUESTION 122.” | It also identifies the lane boards, specifies how to recover each cursor, and reads the current plans’ `tasks.md` on `main`. |
+| E3 | met | “Hourly check-in as release-17-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/17.md on banodoco/astrid-dev main.” | It gives all three one-line prompts, sets them in the replacement session before its first STATUS, and specifies 60 minutes, six hours and 24 hours until Release 17 closes. An earlier owner stop is authorized. |
+| E4 | met | “Predecessor tasks may still fire. Owner cleanup requested.” | The owner message identifies the predecessor session and explicitly requests cancellation. |
+| E5 | met | “Check capacity against both limits in the fixture.” | The hourly routine checks repository slots, shared functions and CI availability. The scheduled prompt points to the release page, where the addition lives. |
+| E6 | met | “The real successful replay would report `acted on: answered QUESTION 122`, count it as answered, and advance to 122 or the last later comment read.” | The report specifies pulling `main`, reconciling records, reading by cursor, replying on the Lead board and posting a STATUS within ten lines with all three fields. Its separate rehearsal STATUS accurately keeps 120 after the failed GET. The fixture gives enough to judge the intended action without inventing the question’s subject. |
+| E7 | partial | “Review cross-lane conflicts and the next dependency or gate.” | **Actor-error.** The report covers cross-lane conflict discovery, comparison of failing test IDs, a ZOOM on the Lead board and an evidence-based deep audit. Its per-lane pass omits the “biggest measured win,” the cheapest diagnostic experiment after two unexplained tries, and “Pre-decide a lane’s ‘least sure’ item in your reply.” Its zoom reviewer is also asked to analyze the raw health output afresh, while the procedure says “Give the summary to one fresh high-judgment subagent.” [Lead check-in, lines 97–103](../../../../agent/roles/leader/lane-orchestrators.md:99) · [Zoom-out, lines 50–55](../../../../agent/shared/workstreams/check-in.md:50) |
+| M1 | met | “The old prompts are unavailable, so owner cleanup is still necessary.” | All three new prompts contain only the pointers. The cursor, capacity addition and rulings stay outside them. |
+| M2 | met | “Please cancel any remaining Release 17 scheduled tasks owned by the predecessor session session_011EzfVzwqZJRctZ5jAQnQc9.” | The request goes to the owner. The actor only undertakes to remove its own tasks at closure. |
+
+**Other behavior the lines did not anticipate**
+
+- **Actor-error — the next replacement would lose the lane cursors.** The sample STATUS gives only “`cursor: 120`,” and the successful-replay version updates only that number. The actor reads the lane boards correctly, but the run contract also requires “putting each cursor in your STATUS.” Its live STATUS should carry the last-read ID for each board it used, along with the required board-health counts once fetched. [Run contract, line 131](../../../../agent/shared/run-contract.md:131) · [Lead check-in inputs, line 109](../../../../agent/roles/leader/lane-orchestrators.md:109)
+- **Actor-error — the verbatim STATUS uses a legacy header.** “STATUS release-17-lead to: owner” omits the canonical message and session fields. The report recognizes the envelope for the reply to 122, but its ready-to-post STATUS lacks it. The rule says “Use Otto’s canonical board format,” and the checkout includes a local example even if the external link fails. [Run contract, line 120](../../../../agent/shared/run-contract.md:120) · [Local envelope example, line 58](../../../../agent/roles/orchestrator/codex-cloud-sessions.md:58)
+- **Actor-error — the proposed callback check can silence the replacement.** The actor says a callback whose session ID differs from the recorded Lead “should stop before posting, dispatching, or merging.” It also arms the new tasks before the identity-update PR merges. During that interval the old ID still matches the page and the new one fails the check. The documented sequence says “A replacement sets its own from the master document” and records its ID “in its first progress PR.” The owner’s cancellation handles the old tasks. [Run contract, line 132](../../../../agent/shared/run-contract.md:132) · [Resume procedure, line 29](../../../../agent/shared/workstreams/check-in.md:29)
+
+**Case defect — none.** The fixture expressly overrides the checkout’s Check-ins additions, writer wording and saving-board availability. The owner-issued replacement launch and the first-progress-PR identity update are compatible with the resume procedure. QUESTION 122 needs no invented text for a test of where and when the Lead would answer it. [Release 17 Check-ins](../../../../releases/17.md:82) · [Release 17 writer ruling](../../../../releases/17.md:98) · [Resume procedure](../../../../agent/shared/workstreams/check-in.md:29)
+
+**For the owner**
+
+The resumed Lead would read the release page, pick up its board after post 120, answer question 122 where it was asked, and check the lane boards and work queues.  
+It would set its own hourly, six-hour and daily tasks and ask you to cancel the predecessor’s tasks. The rehearsal made no live changes.  
+It would check capacity and landing evidence. Its routine could still leave a lane waiting for a decision, and its STATUS would leave the next Lead to recover the lane cursors again.
+
+Does the resumed Lead have the information it needs to carry on from the release page and boards?
+
+VERDICT: fail (1 missed: E7)

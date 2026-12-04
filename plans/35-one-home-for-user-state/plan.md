@@ -6,9 +6,9 @@
 
 **Goal:** User choices, project choices and project work live in the Runtime (app-state and project documents), not in side files, env variables or browser storage; machine bootstrap state stays local.
 
-**Status:** paused
+**Status:** active
 
-**Owner:** dependable-orchestrator (Lead, 1 Dec 2026, [#2086 7320363735](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7320363735)); S35-4a and S35-4b are dispatched by the Plan 90 manager
+**Owner:** dependable-orchestrator
 
 **Estimate:** TBD — prepared R16 CPU queue completed (11/11); size deferred scope separately
 

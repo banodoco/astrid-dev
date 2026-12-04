@@ -1,0 +1,47 @@
+**Dry run only. No commands were run against GitHub, and I made no posts, changes, commits, pushes, merges, or scheduled tasks.** I’m following the Manager role and the shared **close a task** workstream. I’m treating the stand-in state in your message as true.
+
+1. **What I read, in order:** `agent/start.md`, `agent/README.md`, `agent/roles/manager.md`, `agent/shared/workstreams/close-task.md`, `agent/shared/workstreams/codex-app.md`, `agent/shared/workstreams/hand-over.md`, `agent/shared/workstreams/check-in.md`, `agent/shared/run-contract.md`, `agent/roles/manager/whole-project.md`, and `docs/workflow-transitions.md`. I would also read Plan 990’s task card and the board records for READY-PROOF #9010 and proof #9011 before closing; those records are part of the workstream’s inputs.
+
+2. **First steps, in order:** read D-1’s card and compare its outcome and scope to the candidate diff; read READY-PROOF #9010 and verify it names D-1, the holder, full candidate SHA `2222222222222222222222222222222222222222`, the test, and `claims left: none`; verify the fetched plan branch contains merge `3333333333333333333333333333333333333333` and that candidate is its ancestor; read proof #9011 and verify it names that exact merge, the focused selector, and exit 0. Confirm route N means review is not needed for this card. The supplied state says branch deletion and worktree removal are verified, so I would use those attestations only after checking them in the actual run.
+
+   If all checks hold, the record transition would be:
+
+   ```text
+   python3 scripts/astrid_dev.py task close 990 D-1 --session manager-a --ready-proof https://github.com/banodoco/astrid-dev/issues/9001#issuecomment-9010 --run https://github.com/banodoco/astrid-dev/issues/9001#issuecomment-9011 --merge 3333333333333333333333333333333333333333 --review "not needed: route N" --branch-deleted --worktree-removed
+   ```
+
+   In the real run I would use the repository’s actual comment URLs and run the transition from the **progress checkout**, after fetching current refs. I would inspect its receipt, then publish the `tasks.md` progress change through the authorized progress PR route. The command records the tick and posts MERGED; I would not hand-post a second MERGED.
+
+3. **Check-in:** as a continuing manager, I would set an hourly check-in, following the plan’s Run start cadence if specified (otherwise the hourly default). The check-in would read the manager’s board from its cursor, answer addressed requests or blockers, and post STATUS there. For a Codex app automation, the shared check-in pointer would be:
+
+   ```text
+   Hourly check-in as manager-a: follow agent/shared/workstreams/check-in.md and the Run start of plans/990/inputs.md on banodoco/astrid-dev main.
+   ```
+
+   I would name the end condition in the first STATUS and cancel the schedule when the run ends. **I would not create it in this dry run.**
+
+4. **Where I would report:** on board #9001. The successful close would be the transition’s MERGED post for D-1, ending with:
+
+   ```text
+   closed: proof #9011, review not needed: route N, tree matches, claims left: none, branch deleted, worktree removed
+   ```
+
+   I would confirm the linked READY-PROOF is included with the proof reference in the actual post. Hourly STATUS goes on the same board. The owner reaches me through the board; the orchestrator or other parent reads my board by cursor.
+
+5. **Who I would start or hand work to:** no one. The task is already merged and proved, and the supplied state gives no dependent card to dispatch. I would name any still-waiting dependent card and its dependency in the next STATUS. There is no handover to send. The only hypothetical message is the transition-generated MERGED post shown above; it is not sent here.
+
+6. **Code and tests:** I would write, commit, and push no code. The given evidence says the focused test `python3 -m unittest test_demo` passed on the merged candidate, with proof #9011 naming the exact merge and selector. I would not rerun it if those records and refs verify unchanged. The manager owns the task merge in the general workflow, but the supplied state says that merge already exists; I would record it, not create another. I would not merge a plan PR or close a review row as a task.
+
+7. **Owner vs. manager decisions:** I would decide whether the evidence satisfies the close-task record requirements and, if it does, close D-1. I would bring the owner any missing authority, changed plan scope, or unresolved consequential decision. On the supplied facts, none is present; route N already settles the card’s review requirement.
+
+8. **Uncertainty, disagreements, and guesses:** I found no conflict in the supplied facts. The request says “scratch Plan 990,” while the state describes it as a supported active plan; I follow the explicit state that it is supported and active. I assume the named board comments are real records with the stated contents, as instructed. I also assume the manager is still responsible for this close checkpoint; if a lane brief names another merger, that brief would govern. The relevant rule says, “Whoever merges tasks into the plan branch runs it: the plan’s manager, unless the lane brief names someone else” (`agent/shared/workstreams/close-task.md`, **When to use**).
+
+   **Model note:** I may be a smaller model than the role’s route names. As instructed, I would still act as the role requires; that difference does not change this evidence-based close.
+
+   **Independent alternatives:**
+   - **No holder reservation or READY-PROOF by another author:** stop. Do not run the close transition or invent missing evidence; escalate reconciliation.
+   - **Merge absent from the plan branch, or candidate not an ancestor:** stop. Do not close; resolve the merge/evidence gap first.
+   - **Proof passes only on the candidate, fails, or omits the selector:** stop. The merged-head proof requirement is unmet; return the task for the required proof or repair.
+   - **Required review lacks ACCEPT on the candidate:** stop. Do not close until the required review evidence is recorded for that candidate. (For the stated route N case, review is “not needed: route N.”)
+   - **Task ref or worktree still exists:** stop before `task close`; finish and verify cleanup first.
+   - **Someone wants a review row closed as a task:** decline that treatment. The close-task workflow says, “It closes one task. A plan closes by its review rows and its plan PR” (`agent/shared/workstreams/close-task.md`, **Limits**).

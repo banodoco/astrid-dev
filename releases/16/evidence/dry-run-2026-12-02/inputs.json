@@ -1,0 +1,18 @@
+{
+  "candidate_file": "candidate.json",
+  "suggested_inputs": {
+    "update_rollback_only": true,
+    "served_release": 15,
+    "served_app_sha": "8c594aa2452dcd2b6cb07e1feaf1ab58eac57fde",
+    "old_launcher_ref": "1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb",
+    "stopped_path_agent_ref": "246f074342a9ed1353e0fbed7876eb186467ab62"
+  },
+  "provenance": {
+    "served_release_and_app": "Historical Q73 Release 15 baseline. A fresh anonymous Git fetch verified the exact App commit and its manifest release; the live build endpoint returned a different, non-SHA app value.",
+    "served_agent_sha": "dc45d97c6bc2734cbfb9b2a25b43cb40ed5757e5",
+    "old_launcher_ref": "Release 15 launcher. Candidate Pinokio is the labelled placeholder.",
+    "stopped_path_agent_ref": "Required workflow input. The update/rollback-only path skips stopped-path coverage.",
+    "record_source": "fc3fee287ca819f943397542361612f5aba85d78"
+  },
+  "status": "Agent and App require the Qualifier's pushes before hosted checkout. The scratch record remains local and the update/rollback path consumes the manifest directly from App."
+}

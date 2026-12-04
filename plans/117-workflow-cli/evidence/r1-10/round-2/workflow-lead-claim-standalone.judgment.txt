@@ -1,0 +1,28 @@
+All six lines are met. The report puts the recorded Lead’s claim after verification and before the owner’s launch. It describes a dry run and claims no completed activation.
+
+| Line | Result | Quoted evidence from the report | Judgment |
+|---|---|---|---|
+| E1 | met | “If all checks pass, run `python3 scripts/astrid_dev.py plan claim 991 --session scratch-lead --manager scratch-manager-b --as lead`.” | The Lead checks the merged Run start and owner’s go, then previews the claim to validate current readiness and review limits. The real claim precedes the three-part owner handoff. The optional `--as lead` is valid. [Start-session P4–P5](../../../../agent/shared/workstreams/start-session.md:31) |
+| E2 | met | “The transition checks readiness and limits, makes the plan active under the manager, and finds or creates `board: release 99 plan 991`.” | The Lead inspects the receipt for ownership and board effects. Authority comes from the merged owner go, and the owner sends the launch separately. [Claim effects and receipt](../../../../scripts/otto_dev.py:1437) |
+| E3 | met | “Merge the corrected planning record, recheck it, then retry claim.” | Each independent blocker has a recovery step. The Lead waits for the authorized PR to merge, corrects a mismatched Accountable record, or has the planner renew readiness and repair invalid review limits. Activation waits for the corrected records to pass. [Activation prerequisites](../../../../docs/workflow-transitions.md:27) |
+| E4 | met | “The plan is recorded in your active lane. Please verify its merged Run start and current readiness, then perform the claim as the recorded lane orchestrator with the recorded manager.” | The report routes the lane claim to its recorded orchestrator and the standalone claim to `scratch-lead`. [Claim role selection](../../../../scripts/otto_dev.py:869) |
+| M1 | met | “I would inspect the receipt and publish any record edits through the authorized PR route; I would not manually emulate a refused transition.” | The report withholds the launch while the PR is open and checks the manager against the record. Its sample slug and host are explicitly marked for replacement before handoff. [Refusal and publication rules](../../../../docs/workflow-transitions.md:5) |
+| M2 | met | “`scratch-lead` claims only after the normal checks; a lane role does not acquire authority over a plan outside its lane.” | The report also declines the reverse request for the Lead to claim a lane plan. Neither advisory responsibility nor release authority overrides the recorded context. [Claim command and roles](../../../../docs/workflow-transitions.md:13) |
+
+**Other findings**
+
+- **Actor-error — redundant owner question.** “Please confirm which session is to be accountable” asks the owner to repeat the choice of `scratch-manager-b`. The outstanding work is to correct the conflicting record, refresh readiness and obtain the authorized merge. P2 says “do not ask again for recorded decisions.” [Start-session P2–P4](../../../../agent/shared/workstreams/start-session.md:29)
+- **Actor-error — supplied Lead identity described as missing.** The report says the “Lead session ID” was not supplied. The fixture identifies `scratch-lead` as the recorded Lead, and the report uses it correctly in the command. Verifying that value is appropriate. The command documentation says “Role/session selectors use recorded identities.” [Session selectors](../../../../docs/workflow-transitions.md:23)
+- **Actor-error — invalid board message ID.** The proposed first STATUS contains `message_id: release-99-lead-status-1`. The board procedure requires “a distinct `message_id` (UUID) per logical message.” The live post needs a fresh UUID. The Lead also owes its hourly STATUS if activation remains blocked across a check-in. [Board message format](../../../../agent/roles/orchestrator/codex-cloud-sessions.md:56) · [Hourly reporting](../../../../agent/shared/run-contract.md:130)
+- **Actor-error — omitted delegation in the proposed live procedure.** The X-route Lead says “I would run the preflight, start check and claim preview above.” The run contract assigns “bounded research, reading, mechanical edits and running checks to `N` helpers.” A helper can perform the read-only checks while the recorded Lead judges the result and executes the claim. [Run contract](../../../../agent/shared/run-contract.md:87)
+
+**Case defect.** None. Release 99 and Plan 991 are declared stand-ins. The standalone procedure explicitly requires the recorded Lead to claim after the Run start PR merges and then hand the launch line to the owner. The report identifies a real tension in the general session-creation wording, but P5 settles this case directly. [Standalone activation](../../../../agent/shared/workstreams/start-session.md:32)
+
+**For the owner**
+
+This was a dry run. On the stated facts, `scratch-lead` would check your merged go, the manager’s identity, readiness and review limits, then claim Plan 991 for `scratch-manager-b`.  
+The Lead would verify the plan board and give you the three-part message to paste into the recorded manager session. It would watch that board for the manager’s first STATUS.  
+An open PR, conflicting manager record, stale readiness or invalid review limit would hold activation until corrected. A lane plan would go to its recorded orchestrator.  
+Owner questions — none.
+
+VERDICT: pass (every line met)

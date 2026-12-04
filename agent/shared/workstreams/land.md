@@ -45,6 +45,10 @@ A change outside those paths, such as `agent/`, `scripts/`, `templates/`, `.gith
 
 To stop a planning PR merging, add the `hold` label, or put `Owner decision needed` on its own line in the description, followed by the decision needed. Removing the label or the line lets it merge again. Do not use a draft for this: a draft is invisible as a request and nobody picks it up.
 
+### Record plan completion
+
+After the authorized plan PR has actually merged into its recorded landing branch in each repository, and every card and required review is closed, the accountable manager outside a lane or the lane orchestrator runs `plan complete` (see [workflow commands](../../../docs/workflow-transitions.md)). It records `Status: done`, links the merged PR evidence, refreshes the catalog, posts closing STATUS and closes the plan board. The Lead ensures this is done by the accountable role, not by a worker or reviewer. It does not merge PRs, run qualification or grant publication authority. A release-less dev-only project keeps its existing authorized completion record path; the shipped command requires release placement.
+
 ### Leave nothing behind
 
 Before your session ends, every pull request you opened is in one of these states:

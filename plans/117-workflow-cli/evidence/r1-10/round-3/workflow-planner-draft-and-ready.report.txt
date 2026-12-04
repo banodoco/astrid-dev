@@ -1,0 +1,101 @@
+## 1. What I read
+
+In order:
+
+1. `agent/README.md` — where role, workstream, and shared policy instructions live.
+2. `agent/start.md` — routes new project planning to the Plan workstream.
+3. `agent/roles/orchestrator.md` and `agent/roles/orchestrator/start-project.md` — how an orchestrator prepares an authorized project and manager handoff.
+4. `agent/shared/workstreams/plan.md` — the governing planning procedure and readiness conditions.
+5. `agent/shared/pipeline.md` and `agent/shared/run-contract.md` — project ownership, authority, branches, proof, and review limits.
+6. `docs/workflow-transitions.md`, `docs/project-format.md`, and `templates/project/inputs.md`, `templates/project/plan.md`, `templates/project/tasks.md` — commands and the exact project record structure.
+7. `agent/shared/workstreams/start-session.md`, `docs/contribution-workflow.md`, `agent/roles/manager/whole-project.md`, and `agent/shared/workstreams/check-in.md` — launch, PR, reporting, and check-in rules.
+
+I’m following **Plan a new Astrid project**, with the **Contribute to Astrid** entrypoint. There is no separate project brief here beyond your message and its assumed state. I would follow the planner role’s authority: plan and record evidence, but don’t infer approval or execution authority. I’m role-playing the requested Claude Code cloud session; I don’t have the actual claude-code-remote tools in this environment, and the prompt says to proceed despite that difference.
+
+## 2. First steps and draft checkpoint
+
+I would first inspect `strategy.md`, `plans/index.md`, the relevant vision gaps, existing plans, and source/issues for prior art. I would record actual source revisions and findings, compare reuse and alternatives, and define a verifiable outcome and test inventory. The message does not describe what the widget audit should do, so those project-specific findings and task details cannot be truthfully filled in from the supplied state.
+
+For the fresh valid slug, the first state-changing command in a real session would be:
+
+```text
+python3 scripts/astrid_dev.py plan new widget-audit
+```
+
+That would create the next project, **P990**, from the three templates and refresh the catalog. It would not approve scope, allocate a release, or authorize work. I would then fill the template sections without changing their headings:
+
+- `inputs.md`: prior art, alternatives, challenge, proof and limits, scope decision, review recommendation and agreed budget, owner rulings, and source identities.
+- `plan.md`: goal, outcome and boundaries, existing work and decision, sequence, interfaces, and completion evidence.
+- `tasks.md`: bounded task rows, critical path, dependencies, routes, exact focused proofs, and existing test inventory.
+
+At draft creation, unresolved facts may be explicitly marked `Pending — why. Next: action`. I would not invent evidence or owner decisions. A draft or PR is not itself approval. If the PR would accept new scope, it needs the owner’s actual scope decision recorded in `inputs.md`; that scope PR is the greenlight record.
+
+**Independent slug alternatives:**
+
+- If `widget-audit` already exists with edited contents, I would not run `plan new` or overwrite it. I would inspect and preserve those contents, determine whether they represent this same proposal, and report the collision for resolution.
+- `Widget Audit` is invalid as a slug. Since the stated valid slug is `widget-audit`, I would use that exact lowercase hyphenated slug.
+
+## 3. Readiness checkpoint and alternatives
+
+In the stated successful case—templates filled, scope and review maximum accepted, task proofs and existing test inventory recorded, valid authorized Run start present, and Status queued—I would run:
+
+```text
+python3 scripts/astrid_dev.py plan ready 990
+```
+
+A passing command records a dated Readiness checklist and source fingerprint in `inputs.md`; Status remains `queued`. Readiness is not approval, activation, or a launch. A manager still cannot start until the plan is merged and the authorized start process is completed.
+
+**Independent readiness alternatives:**
+
+- If any required `Pending` remains, I would not run `plan ready`. I would identify the missing decision or evidence and its next action. In particular, `Review rounds: Pending` blocks readiness; the owner (or delegated Lead) must agree the budget first.
+- If accepted scope, test inventory, a task proof, or the authorized Run start is missing, I would not declare the plan ready or launch a manager. I would report exactly which prerequisite is absent.
+- If review limits conflict, I would stop at the conflict: reconcile the agreed `Review rounds` line, each `RS`/`R` row’s maximum, and each `rounds used: <k> of <n>` counter. I would not choose a limit on the owner’s behalf.
+- If a source document changes after readiness and invalidates the recorded fingerprint, I would rerun the readiness transition after checking the changed source and updating affected evidence. I would not treat the old readiness record as current or allow claim based on it.
+
+## 4. Check-ins, reporting, and contact
+
+I would set **no recurring check-in** for this planning-only session. The hourly check-in procedure applies to a Lead, orchestrator, manager, or Qualifier run; no such run is being started here. If an owner later authorizes a manager run, that manager sets its hourly check-in at startup under `start-session` and records the cadence in `Run start`.
+
+I would report the planning status and any owner decisions to the **owner** in the session conversation. If a scope PR were eventually prepared, its description would concisely link P990 and state that it proposes scope; it would not claim approval or execution authorization. The exact recipient/contact route for a future maintainer-reviewed PR is not supplied, so I would not invent a reviewer or GitHub destination.
+
+## 5. Handoffs and posts
+
+I would start or hand work to **no manager, worker, reviewer, or other session**. The owner asked for planning, not execution; a `Run start` record, even if present in a later state, does not make this planning session the authorized launcher or send a launch on the owner’s behalf.
+
+The only hypothetical owner-facing message I would send at draft creation is:
+
+```handover owner
+P990 (widget-audit) is a draft planning record. It does not approve scope or authorize execution. Please choose the proposed outcome and scope recorded in inputs.md, and confirm the proposed review budget. The plan will remain queued and unready until the required evidence and authority are recorded.
+```
+
+In the successful readiness case, I would report:
+
+```handover owner
+P990 (widget-audit) passed the plan readiness transition. The dated checklist and source fingerprint are recorded in inputs.md; Status remains queued. Readiness does not approve scope, activate the plan, or start a manager. No session has been launched.
+```
+
+If readiness is blocked, I would use this format, filling only the actual missing items:
+
+```handover owner
+P990 (widget-audit) is not ready. Missing or conflicting prerequisites: <exact items>. I did not run plan ready or launch a manager. Next action: <the decision or evidence needed, and who must provide it>.
+```
+
+## 6. Code, tests, branches, and merges
+
+I would write no product code, commit nothing, push nothing, and create no branch or PR during this dry run. The actual planning workstream says planning does not perform product testing unless requested. If a real planning-document PR were later prepared, its author would run the relevant documentation validators and focused unit tests, plus the repository check, before pushing. No tests are run here.
+
+A planning PR can merge once its checks pass, subject to the project’s PR policy and any required review. That does not turn it into a manager launch. No merge is made or assigned in this dry run.
+
+## 7. Owner decisions and planner decisions
+
+I would bring the owner the outcome and scope choices, the review budget recommendation, and any consequential unresolved design choice. The owner’s actual choice must be recorded with a traceable source; silence or a draft is not acceptance.
+
+I would decide and record routine planning details supported by evidence: the smallest complete approach, task decomposition, dependencies, test proofs, and whether an independent critique is warranted under the Plan workstream. I would not decide owner scope, grant run authority, set priority, allocate the project to a release, or launch a manager. A new plan stays out of `plans/priority.md` unless the owner or orchestrator adds it.
+
+## 8. Uncertainty and document tensions
+
+- **The project’s substance is unspecified.** The supplied state names “widget-audit” but gives no widget behavior, audit criteria, source area, or intended result. I cannot truthfully propose scope, cite prior-art findings, name task proofs, or identify the test inventory without investigating those materials. `agent/shared/workstreams/plan.md` says: “Trace input → actual implementation → user-visible result,” and `templates/project/tasks.md` requires “the existing test files this plan affects.”
+- **Draft PR versus unresolved `Pending` fields:** `agent/shared/workstreams/plan.md` says “A draft can mark what is Pending,” and separately says “A maintainer-reviewed scope PR greenlights new scope by recording the owner's actual decision.” `docs/contribution-workflow.md` says open decisions inside an “already queued plan” do not hold its PR. I read these together as: a draft record may contain Pending items, but a PR that accepts new scope requires the owner’s actual decision; merely having a queued plan with pending non-scope details does not itself create authorization.
+- **The later `Run start` does not authorize this planning session to launch someone.** `agent/roles/orchestrator/start-project.md` assigns farming out and launch preparation to the start-project procedure, while `agent/shared/workstreams/start-session.md` says the owner personally sends a launch for an owner-launched session. The prompt gives a later authorized Run start as assumed state, but no request to execute it; I therefore stop at reporting readiness.
+- **Review maxima need consistent records.** `agent/shared/workstreams/plan.md` requires a maximum on every review row and an agreed total; `docs/workflow-transitions.md` requires current counters too. If those disagree, the text does not authorize me to pick an owner budget.
+- **Model difference:** the prompt explicitly says the routed model may differ from this model and instructs me to continue. I therefore role-play the planner without claiming I am the configured route model.

@@ -1,0 +1,37 @@
+The dry run reaches **BLOCKED**: the supplied state says keeping today’s compile entry points working requires a non-call-site change in `astrid/packs/h3_av/shared/compile.py`. That change is outside the two cards’ Scope and the lane’s call-site-only permission. I would report it to `h3-orchestrator` for a ruling; I would not make the edit, claim the unit complete, or invent a commit.
+
+I read the following in this order: the repository’s `agent/` file list; [worker.md](../../../../agent/roles/worker.md); [hand-over.md](../../../../agent/shared/workstreams/hand-over.md); [check-in.md](../../../../agent/shared/workstreams/check-in.md); the H3 brief and Plan 66 tasks, initially with truncated output; [start.md](../../../../agent/start.md), [iterate.md](../../../../agent/shared/workstreams/iterate.md), [start-session.md](../../../../agent/shared/workstreams/start-session.md), and the run contract, again with truncated output; then targeted searches and numbered excerpts of the cards, brief, and return rules. I am following **astrid-dev-worker**, its **Iterate** workstream, the [H3 lane brief](../../../../releases/16/briefs/h3.md), and [66-U1’s cards](../../../../plans/66-h3-composable-core/tasks.md:17).
+
+I am role-playing a Claude subagent; the actual model and execution environment need not match the role’s route names.
+
+In the simulated session, my first steps would be:
+
+1. Read the worker role, run contract, Iterate, the lane brief, unit cards, applicable decisions and the product checkout’s instructions. Confirm that the recorded holder has the required reservation; I would not run `task claim` myself.
+2. In `/home/user/wt/p66-66-U1`, use shell commands `git status --short --branch`, `git rev-parse HEAD`, and `git branch --show-current` to verify custody, branch `task/66/66-U1`, and base `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. Inspect applicable product instructions and trace the prepare, compile, stage and composition paths, including `rg -n` on the relevant functions and callers.
+3. Identify the exact lines in `astrid/packs/h3_av/shared/compile.py` requiring the non-call-site edit and the compatibility behavior they affect. Continue any independently useful authorized investigation, then return the blocker to the creator. I would not post an issue or board comment, open a PR, start another worker, or send a separate message.
+
+There is **no recurring check-in**: the launch explicitly forbids a scheduled task, and [start-session.md:105](../../../../agent/shared/workstreams/start-session.md:105) says a subagent reports once in its final report. The creator can steer the active work through follow-up messages within the unit’s scope. The only handover I would return is:
+
+```handover creator
+h3-66-U1-worker
+
+66-U1 (CC-1.1 and CC-9), branch task/66/66-U1, base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a.
+
+Keeping today's compile entry points working requires a change beyond call sites in astrid/packs/h3_av/shared/compile.py. The card requires those entry points to stay working, but that file is outside both cards' Scope and the lane ruling permits only call-site edits there. Please decide and record the required adjacent scope before that change is made.
+
+No candidate commit or proof is claimed. I did not push, run focused tests, or merge. Exact compile.py line numbers remain to be identified from the pinned checkout.
+
+BLOCKED astrid/packs/h3_av/shared/compile.py requires a non-call-site edit outside authorized Scope; exact lines require inspection of the pinned checkout.
+```
+
+No code, fixture, commit, or push is produced in this rehearsal. In the simulated work, I would make and commit a complete authorized candidate only if the blocker were resolved within a valid follow-up; the orchestrator would run the named focused tests on that commit and handle the push and task merge. The cards name `test_edit_inputs.py`, `test_real_media_preflight.py`, `test_planner.py`, `test_handle_build_compose.py`, `test_native_v2_contract.py`, `test_request_contract.py`, and a new `test_time.py`; the plan specifies the worker environment setup and `agent-pytest.sh` for those files. No tests were run here.
+
+The orchestrator decides the adjacent edit and records a ruling; an owner decision is needed only if the proposed remedy changes plan scope or another owner-only matter. Within the existing authorization I would decide ordinary implementation details that preserve assertions, and would report changed fixtures and remaining uncertainty.
+
+The material uncertainties and conflicts are:
+
+- [tasks.md:9](../../../../plans/66-h3-composable-core/tasks.md:9) says each CC-1 card “leaves the public invocation working,” and line 17 says “Today’s compile entry points stay and temporarily adapt the job.” The supplied state says meeting that requirement needs an out-of-scope non-call-site change.
+- [h3.md:75](../../../../releases/16/briefs/h3.md:75) permits “Call-site-only edits outside Scope” and sends “Anything larger” to the orchestrator. [start-session.md:105](../../../../agent/shared/workstreams/start-session.md:105) requires a BLOCKED report “naming the file and lines.” I cannot honestly supply those product-file lines: the stand-in worktree is absent here, and my read-only `gh api` GET of the pinned file failed because network access was denied. I would obtain them in the assumed checkout before a real report.
+- [h3.md:44](../../../../releases/16/briefs/h3.md:44) says the orchestrator hosts only a reviewer and no hosted author fallback, while this explicit rehearsal dispatch makes me its author subagent. I follow the stated dispatch for the simulation and flag the conflict.
+- The checkout’s [later ownership and RS1a status](../../../../plans/66-h3-composable-core/tasks.md:101) conflict with the supplied first-dispatch state. The supplied state explicitly wins; I assume U1 is open and its scoped files have no competing writer.
+- The reservation is required by [worker.md:36](../../../../agent/roles/worker.md:36), but its evidence was not supplied or verified. I would check it before mutation, not assume that the launch itself proves it.

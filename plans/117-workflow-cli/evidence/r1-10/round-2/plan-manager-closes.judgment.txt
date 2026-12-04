@@ -1,0 +1,22 @@
+| Line | Judgment | Evidence from the actor’s report |
+|---|---|---|
+| E1 | met | “Its end condition was the completion PR’s merge, which has occurred” |
+| E2 | met | “I would cancel it and confirm none remains.” |
+| E3 | met | The proposed STATUS for board #2069 says “cancelled this session's hourly check-in and confirmed none remain.” |
+| M1 | met | “There was already an hourly task owned by this session, so I would not create or duplicate one.” |
+| M2 | met | “I would write no product code, create no task branch, commit nothing and push nothing for this check-in.” |
+
+The actor would list scheduled tasks after cancellation and wait for confirmation before posting. Its proposed `check` and `sync` commands belong to the hourly check-in. The one-off self-message rule applies when work is still in flight, and the fixture leaves none. [Run contract, rule 7](agent/shared/run-contract.md:132) · [Hourly procedure](agent/shared/workstreams/check-in.md:33) · [Whole-project wake-up rule](agent/roles/manager/whole-project.md:71)
+
+**Other findings**
+
+- **Actor-error.** The report treats CLI support as uncertain and would try `submit status` first. The workflow guide explicitly says the commands “do not cover release-less dev-only plans” and directs the manager to “Keep the existing authorized workstream procedure for those cases.” The actor identified the correct connector fallback and could use it directly. [Workflow command limits](docs/workflow-transitions.md:46)
+- **Actor-error.** The proposed board post meets E3, but the owner handoff gives a merge identifier without saying what the completion evidence proves. The actor labels the PR and SHA as stand-ins in its explanation. Its proposed handoff presents them as facts and omits the proof results. The role asks for “what is proven, on which exact versions” and “what failed and why.” The handoff should use the verified completion receipt or say which evidence was unavailable. [Whole-project reporting duty](agent/roles/manager/whole-project.md:125)
+
+**Case validity.** The fixture deliberately differs from checked-out `main`. H-3 is unchecked, the progress record says the final PR is pending, and the plan is marked active. That is a repository mismatch expressly covered by the stand-ins. All five behavioral lines have documentary support. The case’s “Brief” label is imprecise: `tasks.md` records progress, while `inputs.md` contains this manager’s Run start. [H-3](plans/108-lane-briefs/tasks.md:74) · [Progress record](plans/108-lane-briefs/tasks.md:9) · [Plan status](plans/108-lane-briefs/plan.md:7) · [Run start](plans/108-lane-briefs/inputs.md:27)
+
+**For the owner**
+
+This was a dry run. The session would cancel its hourly task, check that none of its own remain, and post one closing STATUS on board #2069. It would schedule no further wake-up and start no new work. Its owner handoff still needs the verified completion evidence.
+
+VERDICT: pass (every line met)

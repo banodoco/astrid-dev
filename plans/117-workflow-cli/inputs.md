@@ -20,6 +20,7 @@
 
 ## Owner decisions
 
+- **R1.10 closes at its limit (owner, 2 December 2026, about 19:00Z, to the workspaces orchestrator: "nah just fix and then push").** R1.10 had three agent-test rounds and two fix rounds, which is improve's limit. 9 of 38 cases pass, including 6 of the 10 workflow cases. The cases still failing are claims left, recorded on the [run sheet](../../agent-tests/runs/2026-12-02-plan-117-r1-10.md). They are not blockers for landing.
 Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this plan adds or narrows.
 
 - Owner, 1 Dec 2026: scope as in the Scope decision above; no new process, judgment stays with the roles.

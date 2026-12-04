@@ -6,6 +6,8 @@ This file is the manager's master document ([manager](../../agent/roles/manager.
 
 **Task ids:** one short prefix for the project and a number (`AB-1`, `AB-2`, …). **Critical path:** the ordered ids that bound the finish. **Test inventory:** the existing test files this plan affects.
 
+**Keep the table whole:** workflow tools read only the rows directly under the header, so give each row its own bare id (`AB-3`, not a link, and never an id used above), put no blank line, note, phase heading or status history inside the table (write those below it), and write no `|` in a cell, escaped or not (write `or`). The `task-table-integrity` check enforces this on changed task files.
+
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
 | | | | | | |

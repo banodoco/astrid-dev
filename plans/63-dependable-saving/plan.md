@@ -1,18 +1,20 @@
 # 63 — Dependable saving
 
+> **2 Dec 2026 six-project cut:** Plans 63 and 121 are the only saving implementation projects. Preserve Plan 04's two-writer verdict and credit it to its later record; no separate manager. Keep existing media correctness (#1412 if reproduced, coordinate 122) and commit/undo proofs; defer new Plan 80 and 18 capabilities. See [Release 17](../../releases/17.md).
+
 > **Release 17 scope locked:** The [scope review](evidence/2026-12-02-scope-review.md) and owner decisions supersede the historical proposal below (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Project:** Dependable saving
 
 **Goal:** Edit a long timeline without edits being refused or undone on screen; every save attempt has a truthful outcome and work survives reloads, restarts and expired sessions.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** core-orchestrator
 
 **Estimate:** About 23–29 engineering days, including undo speed, an estimate.
 
-**Waiting on:** DS-3 consumes Plan 121's DS-4 reply fixture; DS-5 waits for LM-R. R17-0 rewrites the cards to the accepted scope; follow the [saving lane](../../releases/17/briefs/saving.md) for release limits.
+**Waiting on:** DS-3 consumes Plan 121's DS-4 reply fixture; DS-5 waits for LM-R. R17-0 rewrites the cards to the accepted scope; follow the [core lane](../../releases/17/briefs/core.md) for release limits.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -30,7 +32,7 @@ The promise: edit a 300–600-clip timeline with history for a week. Edits are n
 
 ## Sequence and readiness
 
-DS-1 to DS-3 start now; DS-3 consumes Plan 121 DS-4's reply fixture. Then CC-7/CC-13; DS-5 after LM-R, then DS-6. Fix CC-14 red rows as they appear, then soak, DS-R and the Plan 04 verdict. DS-3's import call site is handled by DS-6. R17-0 rewrites the existing task cards; the [lane brief](../../releases/17/briefs/saving.md) governs execution and proof limits.
+DS-1 to DS-3 start now; DS-3 consumes Plan 121 DS-4's reply fixture. Then CC-7/CC-13; DS-5 after LM-R, then DS-6. Fix CC-14 red rows as they appear, then soak, DS-R and the Plan 04 verdict. DS-3's import call site is handled by DS-6. R17-0 rewrites the existing task cards; the [lane brief](../../releases/17/briefs/core.md) governs execution and proof limits.
 
 ## Completion
 

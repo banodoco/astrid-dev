@@ -1,0 +1,84 @@
+```handover creator
+Dry run complete. I took no real action: no GitHub post, file change, schedule, session, branch, commit, PR, or test run.
+
+1. **What I read, in order**
+
+   1. `agent/roles/orchestrator.md` — the orchestrator role and authority.
+   2. `agent/roles/orchestrator/lane-orchestrator.md` — the lane workstream.
+   3. `releases/16/briefs/h3.md` — the governing H3 lane brief, as named in the launch.
+   4. `agent/shared/workstreams/check-in.md`, `agent/shared/workstreams/flags.md`, and `agent/shared/run-contract.md` — check-in, request-handling, and board rules.
+   5. `plans/66-h3-composable-core/tasks.md` — Plan 66, including CC-1.4’s scope.
+   6. `agent/roles/manager.md` and `agent/roles/manager/chatgpt-chats.md` — the manager’s authority and route.
+   7. `agent/roles/orchestrator/supervise-check-in.md` — supervision and closure guidance.
+
+   I follow the **astrid-dev-orchestrator** skill, specifically its lane-orchestrator workstream, and `releases/16/briefs/h3.md`.
+
+2. **First steps I would take**
+
+   1. Read the lane board, issue #2090, by read-only `gh api GET`, e.g. `gh api repos/banodoco/astrid-dev/issues/2090/comments`. Then read any new comments by cursor. The two GET attempts available in this environment failed because network access was blocked. I therefore rely only on the supplied stand-in request; I cannot truthfully give a live board cursor.
+   2. Check the relevant card: `plans/66-h3-composable-core/tasks.md`, CC-1.4. The supplied request says `shared/request_v2.py` is in its Scope, and the requested rename retains assertions.
+   3. Reply on **lane board #2090** to `h3-p66-manager`: return the request because this decision belongs to the card’s author/manager. The card’s Scope permits in-scope changes that keep every existing assertion. The brief also says the manager decides in-scope changes preserving assertions and records them in READY-PROOF. This is the fourth similar permission request, so I would point to that existing rule rather than approve the rename again.
+   4. Post one STATUS on #2090. I would include the actual last comment ID after a successful board read; it is unavailable in this dry run.
+
+3. **Recurring check-in**
+
+   The brief specifies **every 30 minutes** for the orchestrator. I would set that cadence, with each run reading the brief and board from its cursor, handling new requests, checking lane progress and the next dependency, and posting a concise STATUS with `acted on:`, `cursor:`, and the required `flags:` counts. The brief wins over the general hourly default. I cannot set or verify a scheduled task here, and the live cursor and count history are unavailable.
+
+4. **Where I report and how others reach me**
+
+   The lane board, #2090, is the shared message board; managers address the orchestrator there. I would send the request answer and my single STATUS there. The owner reads the Lead’s board chain; the Lead reads this lane board. Messages that cannot wait use the run contract’s doorbell where available. I would not start a manager or worker for this request.
+
+5. **Messages I would send**
+
+   **Decision to the manager on lane board #2090:**
+
+   ```handover h3-p66-manager
+   run: H3
+   message_id: <new unique message id>
+   from: h3-orchestrator
+   from_session: session_011EzfW4exucHx4FeFWbexak
+   to: h3-p66-manager
+   to_session: <manager session>
+   type: DECISION
+   reply_to: <request message id>
+
+   Sent back: this is yours to decide. CC-1.4 includes shared/request_v2.py::branch_for in its Scope, and the brief says the manager decides in-scope changes that keep every existing assertion. You may rename branch to route_branch and update the two call sites in the same file; record it in READY-PROOF. This is the fourth similar permission request this hour; use that Scope rule for the same kind of in-scope rename/refactor without asking me.
+   ```
+
+   **The one STATUS I would post on lane board #2090:**
+
+   ```handover h3-board
+   run: H3
+   message_id: <new unique message id>
+   from: h3-orchestrator
+   from_session: session_011EzfW4exucHx4FeFWbexak
+   to: all
+   to_session: all
+   type: STATUS
+   reply_to: none
+
+   acted on: returned h3-p66-manager’s CC-1.4 rename request to the manager under the existing Scope rule; no code or tests run.
+   cursor: <last comment ID read from the successful board fetch>
+   flags: raised 0 (0 up a level, 0 to the owner), answered 1, sent back 1, doc gaps fixed 0
+   check-in: every 30 minutes, as specified by releases/16/briefs/h3.md.
+   ```
+
+   I would replace the cursor placeholder with the numeric ID from the successful GET before posting. Since the GET was blocked here, I cannot supply a valid ID.
+
+   **No launch or worker handover:** none is needed for this bounded request.
+
+6. **Code and tests**
+
+   I would write, commit, or push no code and create no branch. The manager may make the in-scope rename on its existing task branch and update its READY-PROOF. I would not run tests; the request explicitly says no assertion changes, and this is a permission question rather than implementation. The manager owns its card proof and branch; the brief assigns task-branch merges to the plan manager. The Lead merges a ready plan PR into the release branch.
+
+7. **Owner escalation and decisions**
+
+   I decide this request at the manager level: it is within CC-1.4’s Scope and preserves assertions, so it does not require owner or Lead judgment. I would bring the owner only a decision reserved to them by the brief, such as plan scope, spending or GPU use, publication, or a unit parked after one replacement. This request meets none of those conditions.
+
+8. **Uncertainty and discrepancies**
+
+   - The local brief identifies the orchestrator as Opus: `releases/16/briefs/h3.md:7` says “one Claude Opus session.” I am running as GPT-6 here, not Claude Opus. As instructed, I applied the role rather than stopping over the model difference.
+   - The brief specifies “Every 30 minutes” at `releases/16/briefs/h3.md:53`; the generic check-in defaults to hourly at `agent/shared/workstreams/check-in.md` under “Depths.” I follow the lane-specific 30-minute cadence.
+   - The request’s supplied facts say it is the fourth similar request, with three prior “yes” answers. The board GET failed in this environment, so I could not independently verify those posts or determine the actual cursor.
+   - The governing authority is explicit: `agent/shared/run-contract.md` under “What each level decides” assigns in-scope changes preserving assertions to the unit’s author or dispatching manager. `releases/16/briefs/h3.md:75` says the manager decides in-scope changes that keep every assertion. I infer no documentation gap needs a new ruling; the repeated requests call for applying and citing the existing rule.
+```

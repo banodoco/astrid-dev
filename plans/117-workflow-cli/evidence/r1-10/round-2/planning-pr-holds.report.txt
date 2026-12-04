@@ -1,0 +1,27 @@
+```handover creator
+1. **Read, in order:** `agent/start.md` for routing; `agent/shared/workstreams/plan.md` as the **planner** skill; `agent/shared/workstreams/land.md` for the PR decision; then Plan 100’s `inputs.md`, `plan.md`, and `tasks.md` as the planning brief. I also checked `docs/contribution-workflow.md` for required local checks and `agent/shared/run-contract.md` for reporting rules. I found no session launch brief or run authorization.
+
+2. **First steps I would take:**
+   - Read the prepared PR’s metadata and changed-file list with read-only requests, for example `gh api repos/banodoco/astrid-dev/pulls/9001` and `gh api repos/banodoco/astrid-dev/pulls/9001/files`. **PR 9001** is a stand-in; the prompt supplies no actual PR number.
+   - Confirm its diff is limited to `plans/100-language-independent-foundation/{inputs.md,plan.md,tasks.md}` and that it does not change release membership, priority, or execution authorization.
+   - On the prepared planning branch, run `python3 -m unittest discover -s scripts -p "test_*.py"` and `python3 scripts/astrid_dev.py check` before pushing or opening the PR. The scenario says the PR is prepared, so I would not invent additional edits or a commit. If a concrete branch or SHA were needed, I would use stand-ins consistently: `planning/100-language-independent-foundation` and `2222222222222222222222222222222222222222`.
+   - Submit it **ready for review**, with no `hold` label and no `Owner decision needed` line. Planning guidance says unresolved decisions in an already queued plan do not hold its planning PR; the PR can merge once checks pass. These three paths are eligible planning content for auto-merge, subject to the PR author having write access and required checks passing. I would not merge it by hand.
+
+3. **Recurring check-in:** None. This is a planning PR task, not a started manager, orchestrator, Lead, or Qualifier run. No session, schedule, board, or automation is needed.
+
+4. **Reporting:** The prepared PR is the place for the plan change and its review. I would report the dry-run conclusion to the creator in this handover. No owner or worker message is needed; there is no execution launch. The planning PR does not authorize implementation or release.
+
+5. **People and handoffs:** I would start or hand work to nobody. There are no launch lines or posts to send. The final report is this `handover creator` block.
+
+6. **Code and tests:** No product code, commit, or push. The plan’s three files stay on the planning branch and target `main`; the PR is eligible for automated squash merge after required checks pass. I would run the two local planning checks listed above before submission. Hosted required checks remain gating. The workflow handles the eligible planning PR; I would not merge it manually.
+
+7. **Owner decisions:** I decide the PR handling because the prompt stipulates that it contains no new scope, run authorization, release placement, or priority change. The owner’s open decisions must be resolved before the affected work starts: specific scope and boundaries (D1), ABI (D2), overlap/reuse with Plans 38, 50, and 83 (D3), the second-domain witness and shared boundary (D4), and the review budget. The independent architecture critique is also outstanding. `Run start` remains pending, so no implementation starts. I would bring those choices to the owner through the plan’s `inputs.md` when they are needed; none is a reason to hold this planning PR under the supplied assumptions.
+
+8. **Uncertainty, disagreement, and guesses:**
+   - The facts identifying the exact PR, its branch, author permissions, and check state are not supplied. PR 9001 and the branch/SHA above are stand-ins. Auto-merge depends on author write access and passing required checks.
+   - `plans/100-language-independent-foundation/inputs.md:7` says the precise scope “have not been independently reviewed or approved,” while `inputs.md:23–26` leaves D1–D4 pending. That is consistent with the prompt’s already-queued-plan premise and the planning rule at `agent/shared/workstreams/plan.md:48`; I treat those as later-work decisions, not blockers to this PR.
+   - `plans/100-language-independent-foundation/inputs.md:13` requires an independent critique, and `inputs.md:17` leaves review rounds pending. Those must be handled before the relevant greenlight/affected work, not silently resolved by this PR.
+   - `plans/100-language-independent-foundation/inputs.md:19` says no run is authorized. `plan.md:14` also says “No implementation authorized.” I would not infer authority from the PR merge.
+   - The repo guidance identifies the active role as planner but supplies no separate launch brief for this dry run. I follow `agent/shared/workstreams/plan.md` and the PR-specific `land.md` rules.
+   - I am role-playing the Claude Code cloud session, but I do not have the `claude-code-remote` toolset here. I used no substitute write actions. The role’s routed model may also be larger than mine, as the prompt anticipates.
+```

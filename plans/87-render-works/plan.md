@@ -6,9 +6,9 @@
 
 **Goal:** A heavy real timeline renders from first frame to last in one product render on a build of `release/15/main` with no local patches, and the file matches what the editor shows.
 
-**Status:** done
+**Status:** active
 
-**Owner:** the Release 16 Lead (closed by the owner, 28 November 2026)
+**Owner:** dependable-orchestrator
 
 **Estimate:** TBD — R16 residual only; RN-14 historical estimate 12–16 h plus separately sized fixes/proof (original whole-plan estimate about 9 days)
 

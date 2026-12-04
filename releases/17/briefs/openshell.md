@@ -1,9 +1,9 @@
 # Lane brief — openshell
 
 **Lane:** openshell
-**Releases:** 17
-**State:** prepared; the owner's go is recorded and all Release 17 work is held until Release 16 is done and the owner says to start (owner, 2 Dec 2026)
-**Go:** given 2 Dec 2026 by the owner in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "let's add the full OpenShell one, maybe split into 2 projects to release 17"
+**Releases:** 17, continuing in 18
+**State:** prepared; held in provisional Release 18; no new launch (owner, 2 Dec 2026)
+**Go:** Pending — Release 18 scoping and separate owner launch; prior 17 approval is superseded by the six-project cut.
 **Orchestrator:** Codex-app thread on the owner's computer, route X, signing `openshell-orchestrator`; session identity recorded at launch
 **Reviewer:** each manager starts an independent reviewer at declared review rows by the [review workstream](../../../agent/roles/manager/review.md)
 **Board:** not opened yet (`board: lane openshell`); the Lead opens it.
@@ -18,8 +18,8 @@ A sealed-box Linux preview and independently proven OpenShell extensions, subjec
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [15 sealed box](../../../plans/15-openshell-safe-execution/plan.md) | 17 | Release 16 announced and owner launches; records then 15-1 | `release/17/plan-15` in affected repositories, not yet cut |
-| [123 OpenShell everywhere](../../../plans/123-openshell-everywhere/plan.md) | 17 | Items start as 15-1 clears them; release proof after 15-P | `release/17/plan-123` in affected repositories, not yet cut |
+| [15 sealed box](../../../plans/15-openshell-safe-execution/plan.md) | 18 | Release 18 scoped and owner launches; records then 15-1 | `release/18/plan-15` in affected repositories, not yet cut |
+| [123 OpenShell everywhere](../../../plans/123-openshell-everywhere/plan.md) | 18 | Items start as 15-1 clears them; release proof after 15-P | `release/18/plan-123` in affected repositories, not yet cut |
 
 ## Queue
 
@@ -53,7 +53,9 @@ The execution units in [Plan 15](../../../plans/15-openshell-safe-execution/task
 
 ## Standing rulings
 
-- **Hold:** All Release 17 work is held until Release 16 is done and the owner says to start; launch follows Release 16's announcement (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **Six-project cut (owner, 2 Dec 2026):** both Plan 15 and 123 move to provisional Release 18. Do not launch either from this brief until its release is scoped and the owner separately authorizes start. All earlier R17 launch, machine, review and scope descriptions below are retained design history, not authority. Preserve the existing dependencies and custody reservations. No OpenShell capability is advertised in Release 17.
+
+- **Hold:** Release 18 scope and start are pending; no Release 17 dispatch.
 
 ## Context
 
@@ -63,7 +65,7 @@ The execution units in [Plan 15](../../../plans/15-openshell-safe-execution/task
 ## Cut line and coordination
 
 - **Cut:** Plan 123 slips first, item by item; then Plan 15's should rows. Plan 15's must rows ship as a Linux preview or the plan moves to Release 18.
-- **Shared writers:** Coordinate `copy.ts` and update outcome wording with hardening: one writer across Plan 30 B and Plan 09. Post the `custody_broker.py` function list on [host board #2427](https://github.com/banodoco/astrid-dev/issues/2427) before editing; respect host reservations and Plan 38's carried rows.
+- **Shared writers:** Coordinate `copy.ts` and update outcome wording with hardening: one writer across Plan 30 B and Plan 09. Post the `custody_broker.py` function list on [hardening board #2428](https://github.com/banodoco/astrid-dev/issues/2428) for the Release Lead before editing; respect reservations recorded on host board #2427 and Plan 38's carried rows. Host modularisation is deferred, not a prerequisite.
 - **CI and machines:** Release 16 takes capacity first; use the Linux KVM machine and book the attended owner NVIDIA run with the owner.
 
 ## Owner only
