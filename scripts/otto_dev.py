@@ -776,7 +776,7 @@ def _dev_context(workspace, args):
             branch_record = match[1] if match else ""
     if release is None:
         raise ValueError("plan has no recorded release placement")
-    return SimpleNamespace(path=path, number=number, plan=plan, inputs=inputs,
+    return SimpleNamespace(workspace=workspace, path=path, number=number, plan=plan, inputs=inputs,
                            tasks=tasks, rows=_dev_rows(tasks), fields=project_fields(plan),
                            release=release, lane=lane, lane_text=lane_text,
                            lane_path=lane_path, branch_record=branch_record,
@@ -1061,6 +1061,17 @@ def _dev_dependencies(ctx, row):
         clause = " ".join(clause.split())
         if clause.casefold() in {"an otto release", "the otto release"}:
             external.append(clause)
+        elif re.fullmatch(r"Plan [0-9]+ [A-Za-z0-9][A-Za-z0-9.-]*", clause):
+            match = re.fullmatch(r"Plan ([0-9]+) ([A-Za-z0-9][A-Za-z0-9.-]*)", clause)
+            identity = f"Plan {match[1]} {match[2]}"
+            try:
+                path = _dev_project(ctx.workspace, match[1])
+                matches = [other for other in _dev_rows(_dev_read(
+                    ctx.workspace, path / "tasks.md")) if other.task_id == match[2]]
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"{row.task_id}: cross-plan dependency {identity}: {exc}") from exc
+            if len(matches) != 1 or not matches[0].progress.startswith("[x]"):
+                raise ValueError(f"{row.task_id}: cross-plan dependency {identity} is missing, ambiguous or not closed")
         else:
             local.extend(_dev_task_row(ctx, item) for item in clause.split())
     # Resolve external evidence, not a fictional row. Review coverage also uses
