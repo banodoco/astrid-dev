@@ -26,10 +26,16 @@ class NativeProofTests(unittest.TestCase):
     def setUp(self):
         import p38_native_proof
         self._source_checker = p38_native_proof._verify_linux_only_source
+        self._inventory_source_checker = p38_native_proof._verify_inventory_sources
+        inventory_source = patch("p38_native_proof._verify_inventory_sources")
+        inventory_source.start()
+        self.addCleanup(inventory_source.stop)
         source = patch("p38_native_proof._verify_linux_only_source")
         source.start()
         self.addCleanup(source.stop)
         self.card = "38-02"
+        self.approved_inventory = {"nodes": [path + "::test_selected" for path in FILES["38-02"]] + list(_LINUX_ONLY),
+                                   "source_hashes": {path: "a" * 64 for path in FILES["38-02"]}}
         self.anchor = {"id": 7409002271, "issue_url": "https://api.github.com/repos/banodoco/astrid-dev/issues/2696",
                        "user": {"login": "AstridPseudon"}, "created_at": ANCHOR_TIME,
                        "body": "with the owner's go: Push and hosted-CI hold lifted"}
@@ -61,6 +67,7 @@ class NativeProofTests(unittest.TestCase):
         self.os = "Microsoft Windows Server 2025 10.0.26100"
         self.retained = RETAINED
         self.approved_retained = RETAINED
+        self.approved_inventory = None
 
     def receipt(self):
         selectors = list(FILES[self.card]) + ([self.retained] if self.retained else [])
@@ -125,21 +132,21 @@ class NativeProofTests(unittest.TestCase):
         claims = next(line.removeprefix("claims left: ") for line in body.splitlines() if line.startswith("claims left: "))
         return verify_native_proof(card=self.card, sha=SHA, receipt=body, claims=claims,
                                    api=self.api, read_log=lambda repo, job: self.log(),
-                                   approved_retained=self.approved_retained)
+                                   approved_retained=self.approved_retained, approved_inventory=self.approved_inventory)
 
     def test_default_plaintext_log_fetch_and_fail_closed_errors(self):
         expected = ["gh", "api", "--hostname", "github.com", "--method", "GET",
                     "/repos/banodoco/astrid-runtime/actions/jobs/777/logs"]
         with patch("subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=self.log())) as run:
             self.assertEqual(verify_native_proof(card=self.card, sha=SHA, receipt=self.receipt(),
-                                                 claims="none", api=self.api), RUN)
+                                                 claims="none", api=self.api, approved_inventory=self.approved_inventory), RUN)
             run.assert_called_once_with(expected, capture_output=True, encoding="utf-8", timeout=60, check=False)
         for failure in (SimpleNamespace(returncode=1, stdout=""), subprocess.TimeoutExpired("gh", 60)):
             with self.subTest(failure=failure):
                 kwargs = ({"side_effect": failure} if isinstance(failure, Exception)
                           else {"return_value": failure})
                 with patch("subprocess.run", **kwargs), self.assertRaisesRegex(ValueError, "log unavailable"):
-                    verify_native_proof(card=self.card, sha=SHA, receipt=self.receipt(), claims="none", api=self.api)
+                    verify_native_proof(card=self.card, sha=SHA, receipt=self.receipt(), claims="none", api=self.api, approved_inventory=self.approved_inventory)
 
     def test_receipt_claims_must_equal_worker_and_closure_claims(self):
         with self.assertRaisesRegex(ValueError, "claims must match"):
@@ -427,6 +434,51 @@ class NativeProofTests(unittest.TestCase):
             values['tests/lanes.py'] = b'changed registry'
             with self.assertRaisesRegex(ValueError, "differs"):
                 native._verify_linux_only_source(SHA, api)
+
+    def test_exact_inventory_rejects_consistently_omitted_or_extra_node(self):
+        expected = list(self.approved_inventory["nodes"])
+        self.approved_inventory["nodes"] = expected + [FILES[self.card][1] + "::test_real_additional"]
+        with self.assertRaisesRegex(ValueError, "source-reviewed exact-SHA inventory"):
+            self.verify()
+        self.approved_inventory["nodes"] = expected[:-1]
+        with self.assertRaisesRegex(ValueError, "source-reviewed exact-SHA inventory"):
+            self.verify()
+        self.approved_inventory["nodes"] = expected + [expected[0]]
+        with self.assertRaisesRegex(ValueError, "source-reviewed exact-SHA inventory"):
+            self.verify()
+        self.approved_inventory = None
+        with self.assertRaisesRegex(ValueError, "source-reviewed exact-SHA inventory"):
+            self.verify()
+
+    def test_macos_parametrized_node_with_spaces_is_preserved(self):
+        old = FILES[self.card][1] + "::test_selected"
+        node = (FILES[self.card][1] + "::test_retained_binding_diagnostics_preserve_refusal"
+                "[before-absent-stage=retained_child.before; identity=absent; mismatched_fields=none]")
+        self.log_override = self.log().replace(old, node)
+        self.approved_inventory["nodes"] = [node if item == old else item for item in self.approved_inventory["nodes"]]
+        self.assertEqual(self.verify(), RUN)
+        self.approved_inventory["nodes"] = [old if item == node else item for item in self.approved_inventory["nodes"]]
+        with self.assertRaisesRegex(ValueError, "source-reviewed exact-SHA inventory"):
+            self.verify()
+
+    def test_inventory_source_hashes_are_read_at_exact_tested_commit(self):
+        import base64
+        import hashlib
+        sources = {path: path.encode() for path in FILES["38-02"]}
+        hashes = {path: hashlib.sha256(data).hexdigest() for path, data in sources.items()}
+        endpoints = []
+        def api(method, endpoint):
+            endpoints.append(endpoint)
+            path = endpoint.split('/contents/', 1)[1].split('?', 1)[0]
+            return {"path": path, "encoding": "base64", "content": base64.b64encode(sources[path]).decode()}
+        self._inventory_source_checker(SHA, api, hashes)
+        self.assertEqual(len(endpoints), 3)
+        self.assertTrue(all(endpoint.endswith('?ref=' + SHA) for endpoint in endpoints))
+        sources[FILES["38-02"][1]] = b"changed"
+        with self.assertRaisesRegex(ValueError, "differs"):
+            self._inventory_source_checker(SHA, api, hashes)
+        with self.assertRaisesRegex(ValueError, "all three"):
+            self._inventory_source_checker(SHA, api, {})
 
     def test_run_change_during_read_refused(self):
         self.reread_mutation = lambda run: run.update(run_attempt=2)

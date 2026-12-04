@@ -17,6 +17,8 @@ TREE = "e" * 40
 READY = "https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-1"
 PROOF = "https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-2"
 REVIEW = "https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-3"
+SOURCES = "".join("\nnative-source-sha256: " + path + " " + "a" * 64 for path in (
+    "tests/test_process_binding_provider.py", "tests/test_role_custody_authority.py", "tests/test_local_worker_handoff.py"))
 
 
 def row():
@@ -62,7 +64,7 @@ class ContinuationCloseTests(unittest.TestCase):
         ready = [None, "banodoco/astrid-runtime", "task/38/38-02", HEAD, "pass", "none"]
         args = SimpleNamespace(card="38-02", ready_proof=READY, merge=MERGE, run=PROOF,
                                review=REVIEW, branch_deleted=deleted, worktree_removed=True)
-        review = SimpleNamespace(message_type="ACCEPT", run="r17-core", body=MERGE,
+        review = SimpleNamespace(message_type="ACCEPT", run="r17-core", body=(MERGE + "\nnative-inventory-commit: " + MERGE + "\nnative-inventory: source-reviewed complete macOS collection\nnative-node: tests/test_process_binding_provider.py::test_a" + SOURCES),
                                  from_session=review_session)
         native = SimpleNamespace(verify_native_proof=lambda **kwargs: (_ for _ in ()).throw(native_error) if native_error else None)
         def git(root, *args):
@@ -122,11 +124,26 @@ class ContinuationCloseTests(unittest.TestCase):
              patch.object(dev, "_dev_38_main_progress", side_effect=[row().progress, task.progress]), \
              patch.object(dev, "_dev_38_source_evidence"), \
              patch.object(dev, "_dev_38_first_merge_remote"), \
-             patch.object(dev, "_dev_38_review_remote"), \
+             patch.object(dev, "_dev_38_review_remote", return_value=("native-inventory-commit: " + MERGE + "\nnative-inventory: source-reviewed complete macOS collection\nnative-node: tests/test_process_binding_provider.py::test_a" + SOURCES)), \
              patch.dict(sys.modules, {"p38_native_proof": native}):
             with self.assertRaisesRegex(ValueError, "close must first be recorded on main"):
                 dev._dev_dependency_merge(ctx, task, {}, "run")
             dev._dev_dependency_merge(ctx, task, {}, "run")
+
+    def test_macos_inventory_must_be_unique_and_bound_to_merge_sha(self):
+        task = row()
+        prefix = (f"native-inventory-commit: {MERGE}\n"
+                  "native-inventory: source-reviewed complete macOS collection\n")
+        node = "tests/test_role_custody_authority.py::test_case[before; identity=absent]"
+        body = prefix + "native-node: " + node + SOURCES
+        self.assertEqual(dev._dev_38_inventory_review(task, body, MERGE)["nodes"], [node])
+        for bad in ("", body.replace(MERGE, HEAD), body + "\nnative-node: " + node,
+                    body.replace("source-reviewed complete macOS collection", "claimed"),
+                    body + "\nnative-inventory-commit: " + MERGE,
+                    body + "\nnative-node:", body + "\nnative-source-sha256: broken",
+                    body + "\nnative-inventory: bogus"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                dev._dev_38_inventory_review(task, bad, MERGE)
 
     def test_windows_review_must_explicitly_accept_one_exact_lifetime_node(self):
         task = SimpleNamespace(task_id="38-03")

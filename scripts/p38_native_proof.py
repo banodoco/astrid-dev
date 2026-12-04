@@ -200,6 +200,41 @@ def _neutral_pytest_env(lines):
             and not any(sensitive(key) and key not in expected and key not in benign_hints for key in entries))
 
 
+def _verify_inventory_sources(sha, api, hashes):
+    if not isinstance(hashes, dict) or set(hashes) != set(FILES["38-02"]):
+        raise ValueError("macOS reviewed inventory must identify all three exact source files")
+    for path, digest in hashes.items():
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("macOS inventory source hash is malformed")
+        data = api("GET", f"/repos/{REPO}/contents/{path}?ref={sha}")
+        if (not isinstance(data, dict) or data.get("path") != path
+                or data.get("encoding") != "base64" or not isinstance(data.get("content"), str)):
+            raise ValueError("cannot verify reviewed inventory source at tested SHA")
+        try:
+            content = base64.b64decode("".join(data["content"].split()), validate=True)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("cannot decode reviewed inventory source") from exc
+        if hashlib.sha256(content).hexdigest() != digest:
+            raise ValueError("macOS inventory reviewed source differs from tested SHA")
+
+
+def _summary_pass_node(line):
+    if not line.startswith("PASSED tests/"):
+        return None
+    text = line.removeprefix("PASSED ")
+    depth = 0
+    for i, char in enumerate(text):
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth -= 1
+            if depth < 0:
+                return None
+        elif depth == 0 and text[i:i + 3] == " - ":
+            return text[:i]
+    return text if depth == 0 else None
+
+
 def _proof_nodes(lines, job, sha, card, retained):
     seen_nodes = set()
     linux_skips = set()
@@ -257,7 +292,7 @@ def _proof_nodes(lines, job, sha, card, retained):
         if card == "38-02":
             # Verbose progress provides each skipped node identity, while -rA
             # supplies per-node passes and file/line/reason skip summaries.
-            progress = re.findall(r"(?m)^(tests/\S+?::\S+)\s+(PASSED|SKIPPED)(?:\s+\([^\r\n]*\))?(?:\s+\[[^\]\r\n]+\])?\s*$", joined)
+            progress = re.findall(r"(?m)^(tests/[^\r\n]+::[^\r\n]+?)[ \t]+(PASSED|SKIPPED)(?:[ \t]+\([^\r\n]*\))?(?:[ \t]+\[[^\]\r\n]+\])?[ \t]*$", joined)
             if not progress:
                 raise ValueError("macOS proof lacks verbose node-level results")
             nodes = [node for node, _ in progress]
@@ -266,7 +301,9 @@ def _proof_nodes(lines, job, sha, card, retained):
             seen_nodes.update(nodes)
             pass_nodes = [node for node, result in progress if result == "PASSED"]
             skips = {node for node, result in progress if result == "SKIPPED"}
-            short_pass = re.findall(r"(?m)^PASSED (tests/\S+)", joined)
+            short_pass = [_summary_pass_node(line) for line in output if line.startswith("PASSED ")]
+            if any(node is None for node in short_pass):
+                raise ValueError("macOS passing result has malformed node identity")
             short_skip = re.findall(r"(?m)^SKIPPED \[([1-9]\d*)\] (tests/[^\s:]+\.py):(\d+): (.+)$", joined)
             match_counts = re.fullmatch(r"=*\s*([1-9]\d*) passed(?:, (\d+) skipped)?(?:, \d+ warnings?)? in [\d.]+s(?: \([^)]+\))?\s*=*", summary[0])
             summaries = re.findall(r"(?m)^=*\s*[1-9]\d* passed(?:, \d+ skipped)?(?:, \d+ warnings?)? in [\d.]+s(?: \([^)]+\))?\s*=*$", joined)
@@ -293,16 +330,21 @@ def _proof_nodes(lines, job, sha, card, retained):
             raise ValueError("native skipped checks require an authoritative supported disposition")
         full_files.update(selector for selector in selectors if "::" not in selector)
         for text in output:
-            match = re.match(r"^PASSED (tests/[^\s]+)", text)
-            if not match:
-                continue
-            node = match[1]
+            if card == "38-02":
+                node = _summary_pass_node(text)
+                if node is None:
+                    continue
+            else:
+                match = re.match(r"^PASSED (tests/[^\s]+)", text)
+                if not match:
+                    continue
+                node = match[1]
             # Do not credit a node that the displayed command did not select.
             if not any(node == sel or node.startswith(sel + "::") or
                        ("::" in sel and node.startswith(sel + "[")) for sel in selectors):
                 continue
             proved.add(node)
-    return proved, full_files, linux_skips
+    return proved, full_files, linux_skips, seen_nodes
 
 
 def _read_github_log(repository, job_id):
@@ -322,7 +364,7 @@ def _read_github_log(repository, job_id):
     return result.stdout
 
 
-def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None, approved_retained=None):
+def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None, approved_retained=None, approved_inventory=None):
     """Return the canonical job URL or raise ValueError; never launch a job.
 
     ``api(method, endpoint)`` returns decoded GitHub JSON. ``read_log(repo,
@@ -405,8 +447,19 @@ def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None, appro
         raise ValueError("native retained-handle approval applies only to 38-03")
     if len(selectors) != len(set(selectors)) or set(selectors) != set(required):
         raise ValueError("native receipt must name exactly the required selectors")
-    passed, full_files, linux_skips = _proof_nodes(lines, job, sha, card, retained)
+    passed, full_files, linux_skips, observed_nodes = _proof_nodes(lines, job, sha, card, retained)
     if card == "38-02":
+        if not isinstance(approved_inventory, dict):
+            raise ValueError("macOS proof requires the independently source-reviewed exact-SHA inventory")
+        expected_nodes = approved_inventory.get("nodes")
+        if (not isinstance(expected_nodes, (list, tuple)) or not expected_nodes
+                or any(not isinstance(node, str) or not re.fullmatch(r"tests/[^\r\n]+\.py::[^\r\n]+", node)
+                       or not any(node.startswith(path + "::") for path in FILES[card])
+                       for node in expected_nodes)
+                or len(expected_nodes) != len(set(expected_nodes))
+                or set(expected_nodes) != observed_nodes):
+            raise ValueError("macOS node results differ from the independently source-reviewed exact-SHA inventory")
+        _verify_inventory_sources(sha, api, approved_inventory.get("source_hashes"))
         if linux_skips != set(_LINUX_ONLY):
             raise ValueError("macOS job lacks the three reviewed Linux-only skip results")
         _verify_linux_only_source(sha, api)

@@ -1040,6 +1040,29 @@ def _dev_38_retained_review(row, body):
     return lines[0]
 
 
+
+def _dev_38_inventory_review(row, body, sha):
+    if row.task_id != "38-02":
+        return None
+    # An independently reviewed exact-tree ACCEPT must explicitly attest the
+    # complete source-backed macOS collection; a count or a log is not enough.
+    if (re.findall(r"(?m)^native-inventory-commit: ([0-9a-f]{40})$", body) != [sha]
+            or len(re.findall(r"(?m)^native-inventory-commit:", body)) != 1
+            or re.findall(r"(?m)^native-inventory: (.+)$", body) != ["source-reviewed complete macOS collection"]
+            or len(re.findall(r"(?m)^native-inventory:", body)) != 1):
+        raise ValueError("38-02 needs an independent source-reviewed exact-SHA macOS inventory")
+    nodes = re.findall(r"(?m)^native-node: ([^\r\n]+)$", body)
+    source = re.findall(r"(?m)^native-source-sha256: (tests/[A-Za-z0-9_./-]+\.py) ([0-9a-f]{64})$", body)
+    paths = {"tests/test_process_binding_provider.py", "tests/test_role_custody_authority.py",
+             "tests/test_local_worker_handoff.py"}
+    if (not nodes or len(nodes) != len(set(nodes))
+            or len(re.findall(r"(?m)^native-node:", body)) != len(nodes)
+            or len(source) != len(paths)
+            or len(re.findall(r"(?m)^native-source-sha256:", body)) != len(source)
+            or {path for path, _ in source} != paths):
+        raise ValueError("38-02 native inventory or reviewed source hashes are missing or ambiguous")
+    return {"nodes": nodes, "source_hashes": dict(source)}
+
 def _dev_closed(row, ctx=None):
     if ctx is not None and _dev_is_38_continuation(ctx, row):
         return _dev_38_continuation_state(row)[2] is not None
@@ -1214,9 +1237,10 @@ def _dev_dependency_merge(ctx, row, board, run):
         review = closed[0][len(prefix):-len(suffix)]
         review_body = _dev_38_review_remote(ctx, board, run, review, merge, head, holder)
         approved_retained = _dev_38_retained_review(row, review_body)
+        approved_inventory = _dev_38_inventory_review(row, review_body, merge)
         from p38_native_proof import verify_native_proof
         receipt = _dev_linked_comment(ctx, board, proof)
-        verify_native_proof(card=row.task_id, sha=merge, receipt=receipt.get("body") or "", api=_dev_api, claims=claims, approved_retained=approved_retained)
+        verify_native_proof(card=row.task_id, sha=merge, receipt=receipt.get("body") or "", api=_dev_api, claims=claims, approved_retained=approved_retained, approved_inventory=approved_inventory)
 
 
 def _dev_legacy_38_01(ctx, row, board, run):
@@ -2153,10 +2177,11 @@ def _dev_close_evidence(workspace, args):
             raise ValueError("reviewed tree differs from merged tree; ACCEPT on the exact merged SHA required")
     if _dev_is_38_continuation(ctx, row):
         approved_retained = _dev_38_retained_review(row, review_message.body)
+        approved_inventory = _dev_38_inventory_review(row, review_message.body, merge)
         from p38_native_proof import verify_native_proof
         item = _dev_linked_comment(ctx, board, proof)
         verify_native_proof(card=row.task_id, sha=merge, receipt=item.get("body") or "", api=_dev_api,
-                            claims=ready[5], approved_retained=approved_retained)
+                            claims=ready[5], approved_retained=approved_retained, approved_inventory=approved_inventory)
     # With an explicitly not-needed review, the exact merged-head proof above
     # supplies the tree match; there is no reviewed candidate to compare.
     claims = ready[5]
