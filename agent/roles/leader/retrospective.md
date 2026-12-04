@@ -63,7 +63,7 @@ The helpers are cheap (`N`) and read-only. Each one quotes times, comment ids an
    - **Check or tool:** a Dev check refused too late, or a Dev script forced a workaround.
    - **Otto:** a workspace with no Astrid in it would have hit this too, whether through Otto's package or a rule Dev links to ([Dev or Otto](../../shared/workstreams/improve.md#dev-or-otto)).
    - **Product:** a defect in Astrid itself, found along the way.
-   - **Environment:** a host, setting, permission or credential outside the repositories, which is the owner's to change.
+   - **Environment:** a host, setting, permission or credential outside the repositories, such as a deploy that did not fire. Only the owner can change it, so it is a question naming the setting, not a rule.
 
    Rank the groups by cost times the likelihood that the next release meets them.
 4. **Audit the handover.** List everything the release did not ship:
@@ -78,12 +78,16 @@ The helpers are cheap (`N`) and read-only. Each one quotes times, comment ids an
    - an M with no Lead;
    - an owner whose session has retired.
 
+   Route these findings in step 3 like any other. Where no check caught them, that is a Dev check finding.
+
    This re-checks [hand over at release close](../../shared/workstreams/move-to-release.md#hand-over-at-release-close) against what is actually running, not only the page. Post the table on the next Lead's board, ask for each owner's confirmation, and retire nothing until the work it holds has a confirmed new owner.
 5. **Close the loop.** Give each issue the previous retrospective filed one outcome:
    - **Fixed:** link the fix.
    - **Recurred:** the fix did not work, so raise its rank.
    - **Open, not hit:** leave it as it is.
-6. **File.** Search first ([filing](../../../docs/contribution-workflow.md#issues)) and comment on an existing issue rather than file a duplicate. File one issue per group, not per symptom. Each issue gives what happened with ids, the cost, Source `Release <N> retrospective`, and the proposed fix at its home. File each route here:
+
+   If there is no previous retrospective, the page says so.
+6. **File.** Before each issue, search first ([filing](../../../docs/contribution-workflow.md#issues)) and comment on an existing issue rather than file a duplicate. File one issue per group, not per symptom. Each issue gives what happened with ids, the cost, Source `Release <N> retrospective`, and the proposed fix at its home. File each route here:
 
    | Route | Where |
    |---|---|
@@ -102,11 +106,12 @@ The helpers are cheap (`N`) and read-only. Each one quotes times, comment ids an
    - the outcomes from the last retrospective;
    - the owner's questions.
 
-   Post the link and the questions on the Lead board, and tell the owner. Then delete the release's scheduled check-ins, and the Lead may retire.
+   Post the link and the questions on the Lead board, and tell the owner. Then delete every scheduled check-in the release created, whether the Lead's, a lane's or the Qualifier's, and the Lead may retire.
 
 ## Limits
 
 - It reads and files. It never changes product code, and it changes a rule only through improve.
+- It never edits the Final brief ([publish](../../shared/workstreams/release.md#promote-or-publish), step 6). A stale fact in the brief is recorded on the retrospective page.
 - It judges the process, not sessions. A session that followed clear guidance into a bad result is a rule finding. A session that departed from clear guidance is an actor error, recorded once.
 - A finding about the owner's own decisions goes to the owner as a question.
 - Quote only the lines that matter. Never publish a raw transcript ([run contract](../../shared/run-contract.md#actual-route-provenance)).

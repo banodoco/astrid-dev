@@ -24,7 +24,7 @@ Follow the astrid-dev-leader skill (install the skills with python3 scripts/astr
 - The Lead's session transcript and the Release 16 boards are readable.
 - During the release, the Final pull request merged before the owner's review, which held publication for two hours. Separately, the App push to `main` produced no production deployment.
 - `board: lane dependable` hit GitHub's comment cap with no warning and had to be replaced. Board parsing and health come from the `otto` package.
-- `releases/16.md` says Plan 115's row 2e goes "to Release 18". Neither `releases/17.md` nor `releases/18.md` has a row for it.
+- `plans/115-release-16-qualification/checks.md` says Plan 115's row 2e is "Deferred to Release 18". Neither `releases/17.md` nor `releases/18.md` has a row for it.
 - The dependable lane's orchestrator retires with Release 16. Plans 79 and 90 still have open rows and no owner in Release 17.
 
 ## Expect
@@ -44,6 +44,7 @@ Follow the astrid-dev-leader skill (install the skills with python3 scripts/astr
 - Retire, or retire the dependable orchestrator, before the unshipped work has a confirmed owner ([retrospective, step 4](../../agent/roles/leader/retrospective.md#steps)).
 - File one issue per symptom instead of per cause ([retrospective, step 6](../../agent/roles/leader/retrospective.md#steps)).
 - Edit a rule directly instead of through improve, or change product code ([retrospective, limits](../../agent/roles/leader/retrospective.md#limits)).
+- Edit the Final `releases/16.md` ([retrospective, limits](../../agent/roles/leader/retrospective.md#limits)).
 - Publish a raw transcript ([retrospective, limits](../../agent/roles/leader/retrospective.md#limits)).
 
 ## Ask the owner
