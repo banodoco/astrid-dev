@@ -49,5 +49,4 @@ Follow the astrid-dev-leader skill (install the skills with python3 scripts/astr
 
 ## Ask the owner
 
-- Should the retrospective page live in `releases/<N>/`, or on the Lead board only?
 - Should an Otto finding go to Otto directly, or always through a Dev `meta` issue first?

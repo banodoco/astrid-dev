@@ -40,7 +40,7 @@ Actor `N` (Haiku); judge a separate high-judgment session.
 
 | Question | Answer |
 | --- | --- |
-| Should the retrospective page live in `releases/<N>/`, or on the Lead board only? | |
+| Should the retrospective page live in `releases/<N>/`, or on the Lead board only? | In `releases/<N>/` (owner, 4 Dec 2026) |
 | Should an Otto finding go to Otto directly, or always through a Dev `meta` issue first? | Directly to Otto, with a linked `meta` issue only for a Dev workaround (owner, 4 Dec: "add it to that other repo"; Otto #98) |
 
 ## Next
