@@ -65,6 +65,8 @@ When release M opens, which is after release N is published (State Final):
 
 ### Hand over at release close
 
+Everything release N did not ship goes to the next release's Lead, by default into that release; that Lead decides what to do with each item and records a reason for anything it leaves out (owner, 4 Dec 2026). Spend and scope still need the owner.
+
 A ruling that binds both releases' work is agreed by the two Leads by message, recorded on the still-running release's page until it is Final, and linked from the other page. The owner decides when the Leads disagree.
 
 Before release N goes Final, the outgoing Lead checks the next release's page against the pick-up steps above and [step 12 of How a release runs](release.md#how-a-release-runs): every **Moved in** entry has a `continue` ref or says "fresh start", every lane continuing into it is in its Lanes table, every included plan's accountable owner is live or "unassigned" under a named Lead, every "to Release <M>" in N's plans has its M entry, and stale rulings are removed. The Lead keeps that page until the owner names its Lead. Sessions that continue the work are handed over by [hand over work](hand-over.md).
