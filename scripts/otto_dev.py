@@ -1315,9 +1315,12 @@ def _dev_dependency_review(ctx, row, board, run):
                     _dev_dependency_merge(ctx, finding, board, run)
 
 
-# A row closed by hand before the close transition existed: "[x] <sha> …".
-_DEV_LEGACY_CLOSED = re.compile(r"\[x\] (?:(Agent|Runtime|App|Dev|VibeComfy) )?([0-9a-f]{7,40})(?![0-9A-Za-z])")
-# "[x] Agent 6adc9b79" names the repository; the check then looks only there.
+# A row closed by hand before the close transition existed. Its wording varies
+# ("[x] 63a3298f", "[x] Agent merge `6adc9b79`", "[x] astrid-dev plan-31 63a3298f: …"),
+# so the text is only a source of candidate commits; each is checked on the branch.
+_DEV_LEGACY_COMMIT = re.compile(r"(?:\b(Agent|Runtime|App|Dev|VibeComfy)\s+`?)?(?<![0-9A-Za-z])([0-9a-f]{7,40})(?![0-9A-Za-z])")
+_DEV_LEGACY_CANDIDATES = 8
+# "[x] Agent 6adc9b79" names the repository; that commit is then looked for only there.
 _DEV_LEGACY_REPOSITORIES = {"Agent": "banodoco/astrid-agent", "Runtime": "banodoco/astrid-runtime",
                             "App": "banodoco/astrid-app", "Dev": "banodoco/astrid-dev",
                             "VibeComfy": "banodoco/vibecomfy"}
@@ -1332,25 +1335,31 @@ def _dev_legacy_merge(ctx, row):
     """
     from urllib.parse import quote
 
-    label, sha = _DEV_LEGACY_CLOSED.match(row.progress).groups()
+    candidates = _DEV_LEGACY_COMMIT.findall(row.progress)[:_DEV_LEGACY_CANDIDATES]
+    if not candidates:
+        raise ValueError("closed row names no commit; close it with task close")
     pairs = _dev_branch_pairs(ctx)
-    if label:
-        named = _DEV_LEGACY_REPOSITORIES[label]
-        pairs = {repository: branch for repository, branch in pairs.items() if repository == named}
-    for repository, branch in pairs.items():
-        try:
-            commit = _dev_api("GET", f"/repos/{repository}/commits/{sha}")
-            ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
-        except ValueError:
-            continue
-        full = commit.get("sha") if isinstance(commit, dict) else None
-        obj = ref.get("object") if isinstance(ref, dict) else None
-        tip = obj.get("sha") if isinstance(obj, dict) else None
-        if (isinstance(full, str) and _DEV_SHA.fullmatch(full) and full.startswith(sha)
-                and isinstance(tip, str) and _DEV_SHA.fullmatch(tip)
-                and _dev_dependency_ancestor(repository, full, tip)):
-            return full
-    raise ValueError(f"legacy closed row names {sha}, which is not on a recorded plan branch; "
+    tips = {}
+    for label, sha in candidates:
+        for repository, branch in pairs.items():
+            if label and repository != _DEV_LEGACY_REPOSITORIES[label]:
+                continue
+            try:
+                commit = _dev_api("GET", f"/repos/{repository}/commits/{sha}")
+                if repository not in tips:
+                    ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
+                    obj = ref.get("object") if isinstance(ref, dict) else None
+                    tips[repository] = obj.get("sha") if isinstance(obj, dict) else None
+            except ValueError:
+                continue
+            full = commit.get("sha") if isinstance(commit, dict) else None
+            tip = tips[repository]
+            if (isinstance(full, str) and _DEV_SHA.fullmatch(full) and full.startswith(sha)
+                    and isinstance(tip, str) and _DEV_SHA.fullmatch(tip)
+                    and _dev_dependency_ancestor(repository, full, tip)):
+                return full
+    named = ", ".join(sha for _, sha in candidates)
+    raise ValueError(f"closed row names {named}, not on a recorded plan branch; "
                      "close it with task close")
 
 
@@ -1375,7 +1384,8 @@ def _dev_check_dependencies(ctx, row):
             elif (ctx.number == 38 and ctx.release == 17 and other.task_id == "38-01"
                   and not other.progress.startswith("[x] merged ")):
                 _dev_legacy_38_01(ctx, other, board, run)
-            elif _DEV_LEGACY_CLOSED.match(other.progress):
+            elif (other.progress.startswith("[x]") and not other.progress.startswith("[x] merged ")
+                  and _DEV_LEGACY_COMMIT.search(other.progress)):
                 _dev_legacy_merge(ctx, other)
             else:
                 _dev_dependency_merge(ctx, other, board, run)

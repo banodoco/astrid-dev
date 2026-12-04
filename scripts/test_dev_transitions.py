@@ -1205,6 +1205,16 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.tasks.write_text(original.replace(
             "test_demo | [ ] |", f"test_demo | [x] Agent {on_branch[:8]} |", 1), encoding="utf-8")
         self.refused("not on a recorded plan branch", "task-claim", *claim)
+        # Older wordings: the commit may follow prose, a backtick or a run number.
+        for progress in (f"[x] astrid-dev plan-31 {on_branch[:8]}: 20 focused tests passed",
+                         f"[x] run 47409139509; Dev merge `{on_branch[:10]}`"):
+            self.tasks.write_text(original.replace("test_demo | [ ] |", f"test_demo | {progress} |", 1),
+                                  encoding="utf-8")
+            result = self.invoke("task-claim", *claim, dry_run=True)
+            self.assertNotIn("unmerged dependencies", result.render(), progress)
+        # A tick naming no commit still needs the recorded merge.
+        self.tasks.write_text(original.replace("test_demo | [ ] |", "test_demo | [x] done |", 1), encoding="utf-8")
+        self.refused("record the exact merge", "task-claim", *claim)
         self.tasks.write_text(original, encoding="utf-8")
 
     def test_cross_plan_dependencies_require_closed_card_without_local_board_proof(self):
