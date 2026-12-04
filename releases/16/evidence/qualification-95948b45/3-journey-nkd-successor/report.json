@@ -1,0 +1,26 @@
+{
+  "active_stage": null,
+  "cleanup": "pass",
+  "diagnostic_variant": "quit-first",
+  "failure": null,
+  "failures": {},
+  "post_update_identity": "not-run",
+  "receipt_validation": "pass",
+  "rollback_verification": "pass",
+  "stages": {
+    "admission": "pass",
+    "baseline": "pass",
+    "before_projection": "pass",
+    "candidate_projection": "pass",
+    "candidate_save": "pass",
+    "failure": "pass",
+    "final_projection": "pass",
+    "fixture": "pass",
+    "old_edit": "pass",
+    "reupdate": "pass",
+    "rollback": "pass",
+    "rollback_projection": "pass",
+    "update": "pass"
+  },
+  "status": "pass"
+}

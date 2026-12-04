@@ -1,8 +1,8 @@
 # Lane brief — dependable
 
 **Lane:** dependable
-**Releases:** 16
-**State:** running; Plan 93 base landed, with Desktop evidence before and after publication, Plan 94 landed, Plan 38 continues in Release 17, Plan 79 App and Agent landed, Plan 90 WS-2 landed on its plan branch and RS1 findings are open, Plan 31 Dev and App tooling landed
+**Releases:** 16, continuing in 18
+**State:** running; Plan 93 base landed, with remaining Linux and Desktop evidence on their recorded routes; Plan 94 landed; Plan 38 continues in Release 17; Plans 79 and 90 have moved to provisional Release 18 with their existing continuation branches preserved; Plan 31 Dev and App tooling landed
 **Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026. The owner added Plan 90 on [1 December](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069).
 **Orchestrator:** Codex app chat `Set up dependable orchestrator` on the owner's computer, route S (Sol), mailbox `dependable-orchestrator` (owner, 28 Nov 2026)
 **Reviewer:** started by each plan's manager, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
@@ -12,7 +12,7 @@
 
 ## Outcome
 
-By the cut, Plans 93, 94, 38 and 79 are in `release/16/main` with their CPU and Linux scope proven: an existing ComfyUI is found, set up and recovered (93, 94), Agent and Runtime agree on one process identity on Linux (38), and local media of any size imports without loading whole files into memory (79). Plan 31 prepares publication from the astrid-dev record, to its Release 16 slice. Desktop and Windows paths are marked unqualified; their real-machine cells are Release 17 work.
+By the cut, Release 16 carries its qualified Linux work: an existing ComfyUI is found and set up (93, 94), with the recorded supported limits. Plan 79 product changes have landed, while its installed proof and final review continue from the preserved task branch in provisional Release 18. Plan 38 follows its recorded Release 17 path. Plan 31 prepares publication from the astrid-dev record, to its Release 16 slice. Desktop and Windows paths remain unqualified.
 
 ## Plans and order
 
@@ -20,13 +20,13 @@ By the cut, Plans 93, 94, 38 and 79 are in `release/16/main` with their CPU and 
 | --- | --- | --- | --- |
 | [93 ComfyUI Desktop and existing environments](../../../plans/93-comfyui-desktop-and-existing-environments/plan.md) | 16 | Base landed in Agent `release/16/main`; Desktop worker and App evidence before the cut, Windows witnesses after publication | astrid-agent and astrid-app `release/16/plan-93` |
 | [94 Dependable environment setup and recovery](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 16 | Release 16 landed. [ER-0 inventory and venue preparation](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7363345914) before handoff | astrid-agent `release/16/plan-94` |
-| [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 16 | [App #418](https://github.com/banodoco/astrid-app/pull/418) and [Agent #714](https://github.com/banodoco/astrid-agent/pull/714) landed. LM-6 and LM-R run on the frozen tuple | astrid-runtime, astrid-agent and astrid-app `release/16/plan-79`, cut from `release/16/main` |
-| [90 Workflow set-up exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 16 | [WS-2 and paired preview](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7323779495) landed on plan branches. [RS1 used 1 of 1 rounds](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7311148436). [F4](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7328511727) and [bounded entry selection](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7328512124) landed there too. [WS-9 preview #722 landed at `31dd6c69`](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7347693947). [Reinstated WS-4 landed](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7362694090) in VibeComfy #232 and Agent #730. Apply and WS-17 continue for [provisional Release 18](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7363204657) | Agent, Runtime and VibeComfy `release/16/plan-90` |
+| [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 18 | [Lead ruling #7393795186](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7393795186); LM-6 continues on its exact task branch when Release 18 is scoped, the frozen tuple and owner-approved venue are available | `task/79/LM-6` at `2d71dc7785cad1755dc7167abbe8a4b40c444384` |
+| [90 Workflow set-up exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 18 | R16 producer remains available to Release 17 Plan 94. Remaining work continues on the preserved WS-9 branch under the provisional Release 18 scope; no new task is dispatched until that release is scoped | Agent `task/90/ws9-preview-r2` at `5661a4790748536121365a5b7e6eba4ea5e2da3f`; Dev `task/90/ws-9-evidence-r1` at `6f9507a094599dd0aeab7c2cce3e501dd583596b` is evidence only |
 | [31 Releases from astrid-dev](../../../plans/31-releases-from-astrid-dev/plan.md) | 16 | [Dev #2485](https://github.com/banodoco/astrid-dev/pull/2485) and [App #420](https://github.com/banodoco/astrid-app/pull/420) landed. The [freeze alignment sequence](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7303389747) supplies the frozen inputs. The [Lead approved](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7303640546) a scratch-only rehearsal from frozen inputs. R16-31-R follows the rehearsal and the Lead runs R16-31-G | astrid-dev and astrid-app `release/16/plan-31` |
 
 ## Queue
 
-Each plan's `tasks.md` is the queue, in order: [Plan 93](../../../plans/93-comfyui-desktop-and-existing-environments/tasks.md), [Plan 94](../../../plans/94-dependable-environment-setup-and-recovery/tasks.md), [Plan 79](../../../plans/79-local-media-any-size/tasks.md), [Plan 90](../../../plans/90-workflow-setup-exact-plan/tasks.md), [Plan 31](../../../plans/31-releases-from-astrid-dev/tasks.md) (its `Release 16 slice` only). Rows marked `blocked:` or `Release 17` are not dispatched.
+The active Release 16 queue is: [Plan 93](../../../plans/93-comfyui-desktop-and-existing-environments/tasks.md), [Plan 94](../../../plans/94-dependable-environment-setup-and-recovery/tasks.md), and [Plan 31](../../../plans/31-releases-from-astrid-dev/tasks.md) (its `Release 16 slice` only). Plans 79 and 90 remain visible above as provisional Release 18 carry; their existing branches are preserved, with no new work dispatched until Release 18 is scoped. Rows marked `blocked:` or `Release 17` are not dispatched.
 
 ## How it runs
 
@@ -45,9 +45,9 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 
 | Role | Cadence, Europe/Berlin | End condition |
 | --- | --- | --- |
-| Plan 90 manager | Every 30 minutes at :05 and :35 | Plan complete or owner stops it. Continues on task branches toward provisional Release 18 |
+| Plan 90 manager | Every 30 minutes at :05 and :35 | Preserve the existing branch; no new task dispatch until Release 18 is scoped |
 | Plan 38 manager | Closed by the [owner](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7360780415) | Release 16 triage reports on change |
-| Plan 79 manager | Every 30 minutes at :15 and :45 | Plan complete or owner stops it |
+| Plan 79 manager | Every 30 minutes at :15 and :45 | Preserve LM-6 on its exact task branch; hold for Release 18 scope, the frozen tuple and owner-approved venue |
 | Plan 31 manager | Every 30 minutes at :20 and :50 | Plan complete or owner stops it |
 | Dependable orchestrator | Hourly at :55, after the second manager round | Lane complete or owner stops it |
 
@@ -66,6 +66,7 @@ The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence.
 ## Standing rulings
 
 - **Scope:** Release 16 is CPU/Linux. Desktop and Windows remain unqualified. Only the owner restores rows marked Release 17. No automatic paid rental. (Owner and Lead, 28 Nov)
+- **Final handoff:** Plans 79 and 90 move to provisional Release 18 on their recorded continuation refs under the Release 16 Lead ruling [#7393795186](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7393795186). This records allocation only; no new Release 18 launch or paid venue is authorized.
 - **Plan 93:** The owner restored CD-3L and CD-4L for pre-freeze evidence, and CD-5 and CD-0L for the published Windows build. The orchestrator owns follow-up. The owner shares the request and the orchestrator records the reports on [#2414](https://github.com/banodoco/astrid-dev/issues/2414). (Owner, 30 Nov)
 - **Plan 94:** 94-C/D moved to Release 18. The Linux CPU offer names manual setup and says managed install is unavailable in Release 16. The release notes say it arrives later. 94-E is a compute check. (Owner and Lead, 29–30 Nov, 7259327660)
 - **Qualification fixes:** Row 3 fixes the Release 15 Linux update stop. Row 1c aligns Runtime fixtures. [Final recipe](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7370180434): Agent `d6e0ef63`, Runtime `d4274c6b`, Qualifier-owned App manifest and two update journeys. Full proof starts by 13:00Z and eligible fixes land by 18:00Z. Phase 1 starts at 08:00Z on the [landed tuple](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7370664822).
