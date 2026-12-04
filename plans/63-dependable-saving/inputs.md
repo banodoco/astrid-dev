@@ -50,7 +50,7 @@ Alternatives rejected: **the first draft's wider form** (an independent check cu
 
 **Proof and limits:** Completion is the list in [plan.md](plan.md#completion), each item guarded by a named test. Limits: nothing here was built or run; the stuck states were read from code, the pack and the map. The 30-day estimate is the independent checks' judgment on the plan's own figures (the cost work, 8.5 days, moved to Plan 75; the batch added 3), no more bottom-up than the first draft's 37. Whether `discardScope` can delete a row another tab holds under its Web Lock is unproven (the claim's generation check should fence the stale tab, reported at `commitOutbox.ts:272-273`; the model test's two-tab case must show it).
 
-**Review rounds:** R0 at most 1 round; total review budget 1 round. The owner confirms: one final review, with no review stop. DS-R is the narrowed R0, sharing that single budget; it is not an extra round; retain R0’s broader scope unless the owner accepts a cut. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+**Review rounds:** R (R0, including DS-R) at most 1 round; total review budget 1 round. The owner confirms: one final review, with no review stop. DS-R is the narrowed R0, sharing that single budget; it is not an extra round; retain R0’s broader scope unless the owner accepts a cut. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
 
@@ -134,6 +134,7 @@ States were read from the GitHub API on 18 November 2026. "Closes" means the pla
 | No guidance on what to do when the Runtime is unavailable, or on which timeline a test may write to (the owner's rule that test agents never write to the timeline the owner views lives only in a session memory; astrid-dev's `skills/` has no editing or testing guidance) | astrid-dev `skills/`, the Agent's skills | CC-12 |
 | No test puts the editor and an agent on one head | model test, Runtime test | CC-5a's two co-editing cases and CC-4's two-writer test |
 
+**Readiness:** 2026-12-03 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:b123bdf291b8d9ff65710440d6674d9b6064a962cedc751a5c05f6514839e506
 ## Owner decisions
 
 - **Undo speed:** Include Undo/Redo speed in Release 17, with the 100 ms p95 target and proof in [US-P](tasks.md) (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
@@ -147,8 +148,8 @@ The [undo-speed review](evidence/2026-12-02-undo-speed-review.md) supersedes its
 - Decision 2: add the Runtime `outcome` wire field this release, with fallback decoders until it lands.
 - Decision 7: tests asserting a decline may be rewritten to assert queueing.
 - A scripted synthetic soak counts as the week; Plan 04 folds into Plan 63, with its verdict beside DS-R and Plan 04 closing on it.
-- Undo correctness is must work through the same queue and four outcomes, with no false Saved or dropped press; undo speed is Release 18.
-- DS-1 to DS-3 implementation starts now; DS-4 moved to Plan 121, whose reply fixture is used for DS-3 parity.
+- Undo correctness is must work through the same queue and four outcomes, with no false Saved or dropped press. The scope review's initial Release 18 speed deferral is superseded by the subsequent owner decision above: US-1/US-2/US-P and the 100 ms p95 target are Release 17 must work.
+- DS-1 and DS-2 may dispatch after R17-0 under reservations; DS-3 consumes Plan 121 DS-4's exact reply fixture (hash recorded; no parity/landing without it). Plan 79 LM-R gates DS-5, which gates DS-6. Retain the single R0/DS-R/CE-END/CE-REVIEW review (0 of 1 used, one spare).
 
 
 Decision ids keep the numbers they had in [Plan 18](../18-timeline-editing/inputs.md#owner-decisions) so references stay valid. D15 is new.
@@ -198,7 +199,7 @@ Plan 18 keeps D1 to D8 (D4, the release for phase 1, now reads "the release afte
 
 ## Source identities
 
-Before code work, record the actual repository, ref and SHA for each. This plan changes three product repositories and astrid-dev. Branches follow the rule for a plan in Release 14 or later: `release/15/plan-63` in each repository the plan changes (astrid-app, astrid-runtime, astrid-agent), cut from that repository's `release/15/main`.
+The following Release 15 register is historical, not a live base or current writer grant. See the [Release 17 early bases](#release-17-early-bases) and [mapping](evidence/r17-0-proof-mapping.md).
 
 | Repository | Starting branch + SHA | Retained work / donor SHAs / unpublished changes | Verified predecessor output | Candidate branch | Intended destination |
 |---|---|---|---|---|---|
@@ -245,3 +246,15 @@ Historical proposal: retain D12/D15/D16 keep/park/discard intent. D-SYN-2 below 
 - [Saving and OpenShell sense check and Lead disposition](../../releases/17/evidence/scoping/2026-12-02-sense-check-saving-openshell-astra.md).
 
 - [#966](https://github.com/banodoco/astrid-dev/issues/966): DS-1 ports #363 and verifies that an edit after “Saved” does not remain an unpublished draft. Prior branch evidence is not live-editor verification (owner, 2 Dec 2026).
+
+## Release 17 early bases
+
+Resolved from each repository's current `release/16/main` through GitHub on 3 Dec 2026; these are source observations, not proof of an installed or coordinated candidate. Dev task base: `7a18b332c0a756711b95bb9f8326c49005952969`. The manager cuts/records each affected product branch when needed, not this author; do not make a branch in Runtime merely because its evidence is consumed. The branch joins R16 forward as it moves, then R17 main at R16 Final; repeat relevant focused proof and record exact new source/pin identities.
+
+| Repository | Observed `release/16/main` head | Plan branch / responsibility |
+| --- | --- | --- |
+| astrid-app | [`5aeb9dfb878a3b65955192d4dadf6ffc737c4f34`](https://github.com/banodoco/astrid-app/commit/5aeb9dfb878a3b65955192d4dadf6ffc737c4f34) | `release/17/plan-63` — DS/US, retained lint and App sweep |
+| astrid-agent | [`33671fda8d970441fdf575be5f3cc40e50ab42a7`](https://github.com/banodoco/astrid-agent/commit/33671fda8d970441fdf575be5f3cc40e50ab42a7) | `release/17/plan-63` for retained corpus/guidance/sweep only; Plan 121 owns moved outcome/writer/auth/inverse implementation |
+| astrid-runtime | [`6312cb56f92127f799df59095edc6c462f205239`](https://github.com/banodoco/astrid-runtime/commit/6312cb56f92127f799df59095edc6c462f205239) | `release/17/plan-63` only if retained sweep/approved demonstrated repair needs a branch; consume Plan 121 producer/contract/inverse evidence with no competing writer |
+
+[R17-0 proof mapping](evidence/r17-0-proof-mapping.md) names the donor and existing proof inputs, CE-FINAL's stale/current selectors and residual cases, and final R0 gate. No product case passed by source inspection. The manager ran the local planning check at `91330eb2e0c1366f1c9f397dc12e27949c1e3a20` (exit 0; `git diff --check` clean), recorded on [#2692](https://github.com/banodoco/astrid-dev/issues/2692#issuecomment-7368468083). See the mapping's verification boundary for the exact-head recheck requirement after this documentation follow-up; no product tests were run.

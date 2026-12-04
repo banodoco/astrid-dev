@@ -985,6 +985,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                         _dev_run_evidence(None, None, row, self.REPOSITORY, merge, link)
                 self.assertEqual(self.snapshot(), before)
 
+    def test_receipt_quoting_a_proof_cell_that_names_failure(self):
+        from otto_dev import _dev_passing_receipt
+
+        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
+        proof = ("Every open release:17 item has a cause note; each implicated "
+                 "supported-path failure linked to Plan 124")
+        passing = f"Proof at {sha}: {proof} ; check exit 0; 3 passed."
+        self.assertTrue(_dev_passing_receipt(passing, sha, proof))
+        for failing in (f"Proof at {sha}: {proof} ; 1 failed, 2 passed.",
+                        f"Proof at {sha}: {proof} ; FAILURE in check; 2 passed.",
+                        f"Proof at {sha}: {proof} ; Result: failure; 2 passed."):
+            with self.subTest(receipt=failing):
+                self.assertFalse(_dev_passing_receipt(failing, sha, proof))
+
     def distinct_merge_candidate(self):
         # The worker commit is genuinely contained in a merge whose tree has
         # additional manager changes; the merge is itself on the plan branch.

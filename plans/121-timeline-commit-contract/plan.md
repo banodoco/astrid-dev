@@ -4,9 +4,9 @@
 
 **Goal:** Every timeline commit has a truthful outcome and authenticated media and undo effects.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** core-orchestrator
 
 **Estimate:** About 13–20 engineering days, including 3–6 days for history-read cost, an estimate based on #2603's L.
 

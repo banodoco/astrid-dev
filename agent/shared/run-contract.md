@@ -31,7 +31,7 @@ Within Astrid Dev, this table is the sole local route-to-model-family table, ret
 
 When a task runs in a ChatGPT session (ChatGPT web sessions only: a fresh chat a plan's manager opens ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)); a Codex manager or worker run by `codex exec` takes its model and effort from the run's bindings, not from this table), the session's mode follows the task's route. The owner set the [N/X/S ChatGPT mode table](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#chatgpt-session-modes) on 23 November 2026.
 
-A chat takes the mode of its task's hardest card (a legacy packet file names it in `**Route:**`). `T` work follows the run's brief; this table sets nothing for it. A mode that is not offered on the account is resolved explicitly (the next mode up, or the owner), never silently substituted. Moving a card up a route moves its session up a mode, on the same evidence as [Cheapest model first](#cheapest-model-first).
+A chat takes the mode of its task's hardest card (a legacy packet file names it in `**Route:**`). `T` work follows the run's brief; this table sets nothing for it. A mode that is not offered on the account is resolved explicitly (the next mode up, or the owner), never silently substituted. **ChatGPT Pro at its limit or not offered:** the chat runs at ChatGPT Extra High instead, and the chat's first post names the substitution (owner, 3 Dec 2026). Moving a card up a route moves its session up a mode, on the same evidence as [Cheapest model first](#cheapest-model-first).
 
 ### Cheapest model first
 
