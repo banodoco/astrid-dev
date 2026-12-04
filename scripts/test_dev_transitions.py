@@ -1120,6 +1120,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("review not needed: route N, tree matches,", closed)
         self.assertIn(f"closed: proof {proof}", closed)
         self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
+    def test_carried_row_keeps_its_move_marker_through_claim_and_close(self):
+        self.define(two_tasks=True)
+        self.claim()
+        marker = "Release 17 (owner, 2 Dec 2026; continue fresh)"
+        original = self.tasks.read_text(encoding="utf-8")
+        carried = original.replace("test_demo | [ ] |", f"test_demo | {marker} — [ ] not started |", 1)
+        self.assertNotEqual(carried, original)
+        self.tasks.write_text(carried, encoding="utf-8")
+        # Other recorded state is still refused.
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | {marker} — [ ] not started; [x] other |", 1), encoding="utf-8")
+        self.refused("not an unclaimed cell", "task-claim", self.plan, "D-1",
+                     "--session", self.MANAGER, "--holder", self.WORKER)
+        self.tasks.write_text(carried, encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        self.assertIn(f"| {marker} — [ ] not started; holder: {self.WORKER} |",
+                      self.tasks.read_text(encoding="utf-8"))
+        head, merge = self.distinct_merge_candidate()
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertIn(f"| [x] {marker} — merged {merge}; READY-PROOF {ready}; proof {proof}; claims left: none |",
+                      self.tasks.read_text(encoding="utf-8"))
+        # The closed carried row satisfies a dependency through the full merge check.
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                             "--holder", "worker-2", dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+
     def test_dependencies_require_recorded_closure_on_plan_branch(self):
         self.define(two_tasks=True)
         self.claim()

@@ -698,6 +698,18 @@ _DEV_FORMATS = {
 _DEV_SHA = re.compile(r"[0-9a-f]{40}")
 _DEV_SESSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]*")
 _DEV_HOLDER = re.compile(r"(?:^|\[ \]\s+|;\s*)holder:\s*([^\s;]+)")
+# A row moved between releases keeps its move marker at the front of Progress
+# (move-to-release.md), and the release pages read it there. Claim and close keep it:
+#   Release 17 (owner, 2 Dec 2026; continue fresh) — [ ] not started
+#   Release 17 (owner, 2 Dec 2026; continue fresh) — [ ] not started; holder: w
+#   [x] Release 17 (owner, 2 Dec 2026; continue fresh) — merged <sha>; READY-PROOF …
+_DEV_CARRIED_OPEN = re.compile(r"(Release \d+ \([^()|]+\)) — \[ \][^;|\[\]]*")
+_DEV_CARRIED_CLOSED = re.compile(r"\[x\] (Release \d+ \([^()|]+\)) — (merged .*)")
+
+
+def _dev_carried_marker(progress):
+    match = _DEV_CARRIED_OPEN.match(progress) or _DEV_CARRIED_CLOSED.fullmatch(progress)
+    return match[1] if match else None
 _DEV_READY_PROOF = re.compile(
     r"(?m)^READY-PROOF\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
     r"(\S+)\s+([0-9a-f]{40})\s+(.+?)\s+claims left:\s*(\S.*)$")
@@ -1154,6 +1166,9 @@ def _dev_dependency_merge(ctx, row, board, run):
 
     progress = (_dev_38_continuation_state(row)[2] if _dev_is_38_continuation(ctx, row)
                 else row.progress)
+    carried = _DEV_CARRIED_CLOSED.fullmatch(progress or "")
+    if carried:
+        progress = f"[x] {carried[2]}"
     match = re.fullmatch(r"\[x\] merged ([0-9a-f]{40}); READY-PROOF (\S+); "
                          r"proof (\S+); claims left: (\S.*)", progress or "")
     if not match:
@@ -1385,6 +1400,7 @@ def _dev_check_dependencies(ctx, row):
                   and not other.progress.startswith("[x] merged ")):
                 _dev_legacy_38_01(ctx, other, board, run)
             elif (other.progress.startswith("[x]") and not other.progress.startswith("[x] merged ")
+                  and not _DEV_CARRIED_CLOSED.fullmatch(other.progress)
                   and _DEV_LEGACY_COMMIT.search(other.progress)):
                 _dev_legacy_merge(ctx, other)
             else:
@@ -1785,7 +1801,7 @@ def _dev_task_claim_guard(workspace, args):
     holder = _DEV_HOLDER.search(row.progress)
     if holder and holder[1] != args.holder:
         return [f"{row.task_id}: already held by {holder[1]}; resolve its reservation"]
-    if not holder and row.progress not in {"[ ]", ""}:
+    if not holder and row.progress not in {"[ ]", ""} and not _DEV_CARRIED_OPEN.fullmatch(row.progress):
         return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
     return []
 
@@ -1824,7 +1840,12 @@ def _dev_task_claim_effects(workspace, args):
         if main_progress not in {original, progress}:
             raise ValueError(f"{row.task_id}: canonical Progress on main differs; refresh before claim")
     else:
-        progress = row.progress if _DEV_HOLDER.search(row.progress) else f"[ ] holder: {args.holder}"
+        if _DEV_HOLDER.search(row.progress):
+            progress = row.progress
+        elif _DEV_CARRIED_OPEN.fullmatch(row.progress):
+            progress = f"{row.progress}; holder: {args.holder}"
+        else:
+            progress = f"[ ] holder: {args.holder}"
         main_progress = progress
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:holder:{args.holder} -->"
     # Main, not an unmerged checkout or board post, serializes the two carried
@@ -2224,6 +2245,8 @@ def _dev_close_evidence(workspace, args):
         progress = f"{original}; holder: {holder}; {progress}"
         from types import SimpleNamespace
         _dev_38_continuation_state(SimpleNamespace(task_id=row.task_id, progress=progress))
+    elif _dev_carried_marker(row.progress):
+        progress = f"[x] {_dev_carried_marker(row.progress)} — {progress.removeprefix('[x] ')}"
     if "|" in progress or len(progress) > 600:
         raise ValueError("Progress would exceed its documented single-cell limit")
     if _dev_closed(row, ctx) and row.progress != progress:
