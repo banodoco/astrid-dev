@@ -1135,6 +1135,23 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(len(result.posted), 1)
         self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
 
+    def test_active_plan_claim_accepts_owner_named_in_prose(self):
+        self.define()
+        plan = self.folder / "plan.md"
+        text = plan.read_text(encoding="utf-8").replace("**Status:** queued", "**Status:** active")
+        text = re.sub(r"(?m)^\*\*Owner:\*\*.*$", "**Owner:** the lane manager, session "
+                      f"[`{self.MANAGER}`](https://example.com/session)", text)
+        plan.write_text(text, encoding="utf-8")
+        claim = (self.plan, "--session", self.LEAD, "--manager", self.MANAGER)
+        result = self.invoke("plan-claim", *claim, dry_run=True)
+        self.assertNotIn("different recorded accountable session", result.render())
+        for other in (f"{self.MANAGER}-2", f"x-{self.MANAGER}", "someone-else"):
+            plan.write_text(text.replace(f"`{self.MANAGER}`", f"`{other}`"), encoding="utf-8")
+            self.refused("different recorded accountable session", "plan-claim", *claim)
+        plan.write_text(text, encoding="utf-8")
+        result = self.accepted("plan-claim", *claim)
+        self.assertIn("**Owner:** " + self.MANAGER + "\n", plan.read_text(encoding="utf-8"))
+
     def test_cross_plan_dependencies_require_closed_card_without_local_board_proof(self):
         self.define(two_tasks=True)
         plan_text = (self.folder / "plan.md").read_text(encoding="utf-8")
