@@ -6,9 +6,9 @@
 
 **Goal:** A heavy real timeline renders from first frame to last in one product render on a build of `release/15/main` with no local patches, and the file matches what the editor shows.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** dependable-orchestrator for the Release 17 carry
+**Owner:** dependable-orchestrator
 
 **Estimate:** TBD — R16 residual only; RN-14 historical estimate 12–16 h plus separately sized fixes/proof (original whole-plan estimate about 9 days)
 
