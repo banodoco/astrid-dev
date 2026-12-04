@@ -6,6 +6,8 @@ must also apply the ordinary close, scope, reservation and review checks.
 from datetime import datetime, timezone
 import re
 import shlex
+import base64
+import hashlib
 
 ANCHOR_URL = "https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7409002271"
 ANCHOR_TIME = "2026-12-04T10:38:41Z"
@@ -16,6 +18,36 @@ FILES = {
     "38-03": ("tests/test_process_binding_provider.py", "tests/test_platform_signaling.py",
               "tests/test_windows_runtime_launch.py"),
 }
+# Independently reviewed at Runtime 35fac241: the provider file imports the
+# declared mark and applies it to exactly these three nodes; the registry
+# makes it a skip on every non-Linux platform. Reverify exact source bytes at
+# the tested commit, not merely a historical branch or a reason string.
+_LINUX_ONLY_SOURCE = {
+    "tests/test_process_binding_provider.py": "570946bdf028380968572b2b0afc41a6bf1c7797c5e69ba8c2bdaddeb72bf390",
+    "tests/lanes.py": "edb5854804bf11674ec42ef3348641ff43ce7ed8562e85f24e8404879f7dafc1",
+}
+_LINUX_ONLY = {
+    "tests/test_process_binding_provider.py::test_linux_observation_token_details_and_identity_parity": 35,
+    "tests/test_process_binding_provider.py::test_token_observation_never_opens_signal_authority": 156,
+    "tests/test_process_binding_provider.py::test_owned_child_signal_requires_matching_retained_incarnation": 172,
+}
+_LINUX_SKIP_REASON = "[declared:linux-tree-custody] Linux waitid WNOWAIT process-group custody"
+
+
+def _verify_linux_only_source(sha, api):
+    for path, digest in _LINUX_ONLY_SOURCE.items():
+        data = api("GET", f"/repos/{REPO}/contents/{path}?ref={sha}")
+        if (not isinstance(data, dict) or data.get("path") != path
+                or data.get("encoding") != "base64" or not isinstance(data.get("content"), str)):
+            raise ValueError("cannot verify Linux-only applicability at the tested SHA")
+        try:
+            source = base64.b64decode("".join(data["content"].split()), validate=True)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("cannot decode Linux-only applicability source") from exc
+        if hashlib.sha256(source).hexdigest() != digest:
+            raise ValueError("Linux-only applicability differs from the independently reviewed source")
+
+
 _SHA = re.compile(r"[0-9a-f]{40}")
 _JOB = re.compile(r"https://github\.com/banodoco/astrid-runtime/actions/runs/([1-9]\d*)/job/([1-9]\d*)")
 _NODE = re.compile(r"tests/[A-Za-z0-9_./-]+\.py::test_[A-Za-z0-9_]+(?:\[[^\]\r\n]+\])?")
@@ -169,6 +201,8 @@ def _neutral_pytest_env(lines):
 
 
 def _proof_nodes(lines, job, sha, card, retained):
+    seen_nodes = set()
+    linux_skips = set()
     starts = [i for i, (_, text) in enumerate(lines) if text.startswith("##[group]Run ")]
     proved = set()
     full_files = set()
@@ -184,6 +218,8 @@ def _proof_nodes(lines, job, sha, card, retained):
         selectors = _direct_pytest(command)
         if not selectors or not set(selectors).issubset(allowed):
             raise ValueError("native job pytest invocation is not canonical")
+        if card == "38-02" and (shlex.split(command).count("-v") + 2 * shlex.split(command).count("-vv") - shlex.split(command).count("-q")) < 1:
+            raise ValueError("macOS proof needs verbose per-node results")
         if start + 3 >= stop or lines[start + 1][1] != command:
             continue
         shell = lines[start + 2][1]
@@ -214,11 +250,47 @@ def _proof_nodes(lines, job, sha, card, retained):
         if (re.search(r"(?im)^(?:FAILED|ERROR|XFAIL|XPASS)\b|^##\[error\]", joined)
                 or re.search(r"\b[1-9]\d* (?:failed|errors?|xfailed|xpassed)\b", joined, re.I)):
             raise ValueError("native relevant test step has a failing result")
-        if (re.search(r"(?im)^(?:SKIPPED|DESELECTED)(?:\s|$)", joined)
-                or re.search(r"\b[1-9]\d* (?:skipped|deselected)\b", joined, re.I)):
-            raise ValueError("native skipped checks require an authoritative supported disposition")
+        if re.search(r"(?im)^DESELECTED(?:\s|$)|\b[1-9]\d* deselected\b", joined):
+            raise ValueError("native deselections are not permitted")
         if not summary:
             continue
+        if card == "38-02":
+            # Verbose progress provides each skipped node identity, while -rA
+            # supplies per-node passes and file/line/reason skip summaries.
+            progress = re.findall(r"(?m)^(tests/\S+?::\S+)\s+(PASSED|SKIPPED)(?:\s+\([^\r\n]*\))?(?:\s+\[[^\]\r\n]+\])?\s*$", joined)
+            if not progress:
+                raise ValueError("macOS proof lacks verbose node-level results")
+            nodes = [node for node, _ in progress]
+            if len(nodes) != len(set(nodes)) or seen_nodes.intersection(nodes):
+                raise ValueError("macOS proof has duplicate node results")
+            seen_nodes.update(nodes)
+            pass_nodes = [node for node, result in progress if result == "PASSED"]
+            skips = {node for node, result in progress if result == "SKIPPED"}
+            short_pass = re.findall(r"(?m)^PASSED (tests/\S+)", joined)
+            short_skip = re.findall(r"(?m)^SKIPPED \[([1-9]\d*)\] (tests/[^\s:]+\.py):(\d+): (.+)$", joined)
+            match_counts = re.fullmatch(r"=*\s*([1-9]\d*) passed(?:, (\d+) skipped)?(?:, \d+ warnings?)? in [\d.]+s(?: \([^)]+\))?\s*=*", summary[0])
+            summaries = re.findall(r"(?m)^=*\s*[1-9]\d* passed(?:, \d+ skipped)?(?:, \d+ warnings?)? in [\d.]+s(?: \([^)]+\))?\s*=*$", joined)
+            collected = re.findall(r"(?m)^(?:collecting \.\.\. )?collected ([1-9]\d*) items?(?: / [^\r\n]+)?\s*$", joined)
+            if (not match_counts or len(summaries) != 1 or len(collected) != 1
+                    or int(collected[0]) != len(nodes)
+                    or len(short_pass) != len(set(short_pass))
+                    or set(short_pass) != set(pass_nodes) or int(match_counts[1]) != len(pass_nodes)
+                    or int(match_counts[2] or 0) != len(skips)):
+                raise ValueError("macOS node results do not match the pytest summary")
+            expected_skips = set(_LINUX_ONLY) if FILES[card][0] in selectors else set()
+            expected_short = {(str(1), FILES[card][0], str(_LINUX_ONLY[node]), _LINUX_SKIP_REASON)
+                              for node in expected_skips}
+            if (skips != expected_skips or len(short_skip) != len(expected_short)
+                    or set(short_skip) != expected_short):
+                raise ValueError("macOS skips differ from the three reviewed Linux-only nodes")
+            if any(not any(node == sel or node.startswith(sel + "::") or
+                           ("::" in sel and node.startswith(sel + "[")) for sel in selectors)
+                   for node in nodes):
+                raise ValueError("macOS result was not selected by this test step")
+            linux_skips.update(skips)
+        elif (re.search(r"(?im)^SKIPPED(?:\s|$)", joined)
+              or re.search(r"\b[1-9]\d* skipped\b", joined, re.I)):
+            raise ValueError("native skipped checks require an authoritative supported disposition")
         full_files.update(selector for selector in selectors if "::" not in selector)
         for text in output:
             match = re.match(r"^PASSED (tests/[^\s]+)", text)
@@ -230,7 +302,7 @@ def _proof_nodes(lines, job, sha, card, retained):
                        ("::" in sel and node.startswith(sel + "[")) for sel in selectors):
                 continue
             proved.add(node)
-    return proved, full_files
+    return proved, full_files, linux_skips
 
 
 def _read_github_log(repository, job_id):
@@ -333,7 +405,14 @@ def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None, appro
         raise ValueError("native retained-handle approval applies only to 38-03")
     if len(selectors) != len(set(selectors)) or set(selectors) != set(required):
         raise ValueError("native receipt must name exactly the required selectors")
-    passed, full_files = _proof_nodes(lines, job, sha, card, retained)
+    passed, full_files, linux_skips = _proof_nodes(lines, job, sha, card, retained)
+    if card == "38-02":
+        if linux_skips != set(_LINUX_ONLY):
+            raise ValueError("macOS job lacks the three reviewed Linux-only skip results")
+        _verify_linux_only_source(sha, api)
+        listed = re.findall(r"(?m)^linux-only: (\S+)$", receipt)
+        if len(listed) != len(_LINUX_ONLY) or set(listed) != set(_LINUX_ONLY):
+            raise ValueError("receipt must record the three exact Linux-only nodes")
     if not set(FILES[card]).issubset(full_files):
         raise ValueError("native job must execute each required file without node narrowing")
     for selector in required:

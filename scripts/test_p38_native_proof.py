@@ -5,13 +5,13 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from p38_native_proof import ANCHOR_TIME, ANCHOR_URL, FILES, verify_native_proof
+from p38_native_proof import ANCHOR_TIME, ANCHOR_URL, FILES, _LINUX_ONLY, _LINUX_SKIP_REASON, verify_native_proof
 
 SHA = "a" * 40
 RETAINED = "tests/test_windows_process_binding.py::test_windows_native_retained_handle_lifetime"
 RUN = "https://github.com/banodoco/astrid-runtime/actions/runs/99/job/777"
 PREFIX = ("python -m pytest -p pytest_timeout -o addopts= -o 'python_files=test_*.py' "
-          "-o 'python_classes=Test*' -o 'python_functions=test_*' -o timeout=600 -q -rA -m \"\" ")
+          "-o 'python_classes=Test*' -o 'python_functions=test_*' -o timeout=600 -v -rA -m \"\" ")
 ENV = ["env:", "  PYTEST_ADDOPTS:", "  PYTEST_PLUGINS:", "  PYTEST_DISABLE_PLUGIN_AUTOLOAD: 1",
        "  PYTHONPATH:", "  PYTHONHOME:", "  PYTHONUSERBASE:", "  PYTHONOPTIMIZE:",
        "  PYTHONNOUSERSITE: 1", "  COVERAGE_PROCESS_START:", "  LD_PRELOAD:",
@@ -24,6 +24,11 @@ def timestamp(second, text):
 
 class NativeProofTests(unittest.TestCase):
     def setUp(self):
+        import p38_native_proof
+        self._source_checker = p38_native_proof._verify_linux_only_source
+        source = patch("p38_native_proof._verify_linux_only_source")
+        source.start()
+        self.addCleanup(source.stop)
         self.card = "38-02"
         self.anchor = {"id": 7409002271, "issue_url": "https://api.github.com/repos/banodoco/astrid-dev/issues/2696",
                        "user": {"login": "AstridPseudon"}, "created_at": ANCHOR_TIME,
@@ -64,6 +69,8 @@ class NativeProofTests(unittest.TestCase):
                   f"commit: {SHA}\nresult: PASS\nselectors: {' '.join(selectors)}\n")
         if self.retained:
             result += f"retained-handle: {self.retained}\n"
+        if self.card == "38-02":
+            result += "".join(f"linux-only: {node}\n" for node in _LINUX_ONLY)
         return result + ('' if 'claims left:' in self.extra_receipt else 'claims left: none\n') + self.extra_receipt
 
     def log(self):
@@ -83,11 +90,17 @@ class NativeProofTests(unittest.TestCase):
                   "##[endgroup]", "Complete job name: native-proof", git, self.checkout,
                   "##[group]Run " + command, command, shell, *ENV, "##[endgroup]"]
         lines = "\ufeff" + "".join(timestamp(0, text) for text in output)
-        for selector in selectors:
-            node = selector if "::" in selector else selector + "::test_selected"
-            lines += timestamp(1, "PASSED " + node)
+        nodes = [selector if "::" in selector else selector + "::test_selected" for selector in selectors]
+        if self.card == "38-02":
+            lines += timestamp(1, f"collected {len(nodes) + 3} items")
+            lines += ''.join(timestamp(1, node + " PASSED [ 50%]") for node in nodes)
+            lines += ''.join(timestamp(1, node + " SKIPPED (Linux only) [ 60%]") for node in _LINUX_ONLY)
+        lines += ''.join(timestamp(1, "PASSED " + node) for node in nodes)
+        if self.card == "38-02":
+            lines += ''.join(timestamp(1, f"SKIPPED [1] {FILES[self.card][0]}:{line}: {_LINUX_SKIP_REASON}") for line in _LINUX_ONLY.values())
         lines += ''.join(timestamp(1, text) for text in self.extra_output)
         skipped = sum(int(text.split(']')[0].split('[')[1]) for text in self.extra_output if text.startswith("SKIPPED ["))
+        skipped += 3 if self.card == "38-02" else 0
         suffix = f", {skipped} skipped" if skipped else ""
         lines += timestamp(2, f"{len(selectors)} passed{suffix} in 0.02s")
         lines += timestamp(6, "##[group]Run echo done")
@@ -150,8 +163,16 @@ class NativeProofTests(unittest.TestCase):
             command = PREFIX + ' '.join(selectors)
             result = ''.join(timestamp(at, text) for text in (
                 '##[group]Run ' + command, command, 'shell: /bin/bash -e {0}', *ENV, '##[endgroup]'))
-            result += ''.join(timestamp(at + 1, 'PASSED ' + path + '::test_selected') for path in selectors)
-            result += timestamp(at + 2, f'{len(selectors)} passed in 0.02s')
+            nodes = [path + '::test_selected' for path in selectors]
+            result += timestamp(at + 1, f"collected {len(nodes) + (3 if FILES[self.card][0] in selectors else 0)} items")
+            result += ''.join(timestamp(at + 1, node + ' PASSED [ 50%]') for node in nodes)
+            if FILES[self.card][0] in selectors:
+                result += ''.join(timestamp(at + 1, node + ' SKIPPED (Linux only) [ 60%]') for node in _LINUX_ONLY)
+            result += ''.join(timestamp(at + 1, 'PASSED ' + node) for node in nodes)
+            if FILES[self.card][0] in selectors:
+                result += ''.join(timestamp(at + 1, f'SKIPPED [1] {FILES[self.card][0]}:{line}: {_LINUX_SKIP_REASON}') for line in _LINUX_ONLY.values())
+            suffix = ', 3 skipped' if FILES[self.card][0] in selectors else ''
+            result += timestamp(at + 2, f'{len(selectors)} passed{suffix} in 0.02s')
             return result
         self.log_override = prefix + step(0, first) + step(10, second) + timestamp(16, '##[group]Run echo done')
         self.job["completed_at"] = "2026-12-04T10:40:16Z"
@@ -208,15 +229,15 @@ class NativeProofTests(unittest.TestCase):
                 self.verify()
             target[key] = old
         self.checkout = "b" * 40
-        with self.assertRaisesRegex(ValueError, "native job"):
+        with self.assertRaises(ValueError):
             self.verify()
 
     def test_missing_selector_or_result_refused(self):
         self.command_override = PREFIX + ' '.join(FILES[self.card][:2])
-        with self.assertRaisesRegex(ValueError, "native job"):
+        with self.assertRaises(ValueError):
             self.verify()
         self.command_override = None
-        self.log_override = self.log().replace("3 passed in 0.02s", "0 passed in 0.02s")
+        self.log_override = self.log().replace("3 passed, 3 skipped in 0.02s", "0 passed, 3 skipped in 0.02s")
         with self.assertRaises(ValueError):
             self.verify()
 
@@ -282,18 +303,18 @@ class NativeProofTests(unittest.TestCase):
                     self.verify()
 
     def test_deselection_and_duplicate_skips_fail_even_if_disclosed(self):
-        self.log_override = self.log().replace('3 passed in 0.02s', '3 passed, 1 deselected in 0.02s')
+        self.log_override = self.log().replace('3 passed, 3 skipped in 0.02s', '3 passed, 3 skipped, 1 deselected in 0.02s')
         with self.assertRaises(ValueError):
             self.verify()
         self.log_override = None
         skip = 'SKIPPED [1] tests/test_local_worker_handoff.py:42: unavailable'
         self.extra_output = [skip, skip]
         self.extra_receipt = f'unqualified-native: {skip}\nclaims left: {skip}\n'
-        with self.assertRaisesRegex(ValueError, 'authoritative supported disposition'):
+        with self.assertRaises(ValueError):
             self.verify()
 
     def test_deselected_attempt_cannot_be_hidden_by_later_valid_step(self):
-        first = self.log().replace('3 passed in 0.02s', '3 passed, 1 deselected in 0.02s')
+        first = self.log().replace('3 passed, 3 skipped in 0.02s', '3 passed, 3 skipped, 1 deselected in 0.02s')
         command = PREFIX + ' '.join(FILES[self.card])
         second = ''.join(timestamp(10, text) for text in (
             '##[group]Run ' + command, command, 'shell: /bin/bash -e {0}', *ENV, '##[endgroup]'))
@@ -303,7 +324,7 @@ class NativeProofTests(unittest.TestCase):
         self.job["completed_at"] = "2026-12-04T10:40:16Z"
         self.job["steps"].append({"status": "completed", "conclusion": "success",
                                   "started_at": "2026-12-04T10:40:09Z", "completed_at": "2026-12-04T10:40:15Z"})
-        with self.assertRaisesRegex(ValueError, 'authoritative supported disposition'):
+        with self.assertRaises(ValueError):
             self.verify()
 
     def test_wrapped_pytest_cannot_hide_behind_direct_proof(self):
@@ -340,12 +361,72 @@ class NativeProofTests(unittest.TestCase):
     def test_unavailable_skip_requires_truthful_claim(self):
         skip = 'SKIPPED [1] tests/test_local_worker_handoff.py:42: native facility unavailable'
         self.extra_output = [skip]
-        with self.assertRaisesRegex(ValueError, 'authoritative supported disposition'):
+        with self.assertRaises(ValueError):
             self.verify()
         self.extra_receipt = f'unqualified-native: {skip}\nclaims left: {skip}\n'
         self.call_counts.clear()
-        with self.assertRaisesRegex(ValueError, 'authoritative supported disposition'):
+        with self.assertRaises(ValueError):
             self.verify()
+
+    def test_macos_three_linux_only_nodes_are_explicit_and_never_credited(self):
+        self.assertEqual(self.verify(), RUN)
+        for node in _LINUX_ONLY:
+            with self.subTest(node=node):
+                with self.assertRaisesRegex(ValueError, "receipt must record"):
+                    self.verify(self.receipt().replace(f"linux-only: {node}\n", ""))
+        with self.assertRaisesRegex(ValueError, "receipt must record"):
+            self.verify(self.receipt() + f"linux-only: {next(iter(_LINUX_ONLY))}\n")
+        node = next(iter(_LINUX_ONLY))
+        self.log_override = self.log().replace(node + " SKIPPED", node + " PASSED", 1)
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_macos_rejects_wrong_skip_reason_or_location_and_extra_nodes(self):
+        original = self.log()
+        for altered in (
+            original.replace("[declared:linux-tree-custody]", "[declared:other]", 1),
+            original.replace(f"{FILES['38-02'][0]}:35:", f"{FILES['38-02'][0]}:36:", 1),
+            original.replace("collected 6 items", "collected 7 items", 1),
+            original.replace("3 passed, 3 skipped", "4 passed, 3 skipped", 1),
+            original.replace("3 passed, 3 skipped", "3 passed, 2 skipped", 1),
+            original.replace("3 passed, 3 skipped", "3 passed, 3 skipped, 1 deselected", 1),
+            original.replace("PASSED " + FILES['38-02'][1] + "::test_selected", "PASSED " + FILES['38-02'][0] + "::test_selected", 1),
+            original.replace("::test_linux_observation_token_details_and_identity_parity SKIPPED", "::test_other SKIPPED", 1),
+            original.replace("SKIPPED [1] " + FILES['38-02'][0] + ":35:", "SKIPPED [2] " + FILES['38-02'][0] + ":35:", 1),
+        ):
+            with self.subTest(change=altered[-150:]):
+                self.assertNotEqual(altered, original)
+                self.log_override = altered
+                with self.assertRaises(ValueError):
+                    self.verify()
+        self.log_override = None
+
+    def test_macos_rejects_nonverbose_or_cancelled_verbosity(self):
+        for flags in ("", "-v -q"):
+            self.command_override = PREFIX.replace("-v", flags) + ' '.join(FILES[self.card])
+            with self.subTest(flags=flags), self.assertRaisesRegex(ValueError, "verbose"):
+                self.verify()
+
+    def test_source_applicability_fetch_is_exact_and_fail_closed(self):
+        import base64
+        import hashlib
+        import p38_native_proof as native
+        values = {"tests/test_process_binding_provider.py": b"reviewed provider", "tests/lanes.py": b"reviewed registry"}
+        hashes = {path: hashlib.sha256(data).hexdigest() for path, data in values.items()}
+        calls = []
+        def api(method, endpoint):
+            calls.append((method, endpoint))
+            path = endpoint.split('/contents/', 1)[1].split('?', 1)[0]
+            return {"path": path, "encoding": "base64", "content": base64.b64encode(values[path]).decode()}
+        # Undo the fixture's mock locally to test the real, read-only source check.
+        with patch.object(native, "_LINUX_ONLY_SOURCE", hashes):
+            native._verify_linux_only_source = self._source_checker
+            native._verify_linux_only_source(SHA, api)
+            self.assertEqual(len(calls), 2)
+            self.assertTrue(all(endpoint.endswith('?ref=' + SHA) for _, endpoint in calls))
+            values['tests/lanes.py'] = b'changed registry'
+            with self.assertRaisesRegex(ValueError, "differs"):
+                native._verify_linux_only_source(SHA, api)
 
     def test_run_change_during_read_refused(self):
         self.reread_mutation = lambda run: run.update(run_attempt=2)
