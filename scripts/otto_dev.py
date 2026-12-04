@@ -1025,6 +1025,70 @@ def _dev_dependency_merge(ctx, row, board, run):
         raise ValueError("dependency proof is not the recorded canonical proof link")
 
 
+def _dev_legacy_38_01(ctx, row, board, run):
+    """Verify the Lead's one authorized Release 16 evidence bridge, fail closed."""
+    merge = "191964bda47172a838d2667d90ec9b53a0da727c"
+    fixture = "ba859cb55f81c5f08164b6cab92376c2fba40bc2"
+    round_d = "da775a2c5d934f4d3335a445d9f6400e1f2b9763"
+    marker = f"<!-- otto:plan:38:task:38-01:merge:{merge} -->"
+    if (ctx.repository.casefold() != "banodoco/astrid-dev" or ctx.number != 38
+            or ctx.release != 17 or row.task_id != "38-01" or not _dev_closed(row)
+            or board.get("number") != 2693 or run != "r17-core"):
+        raise ValueError("legacy 38-01 bridge does not apply to this dependency")
+    bridges = [item for item in _dev_comments(ctx, board)
+               if marker in (item.get("body") or "").splitlines()]
+    if (len(bridges) != 1 or bridges[0].get("id") != 7396169925
+            or (bridges[0].get("body") or "").count(marker) != 1):
+        raise ValueError("missing, wrong or ambiguous legacy 38-01 bridge marker")
+    item = bridges[0]
+    body = item.get("body") or ""
+    message = _dev_dependency_message(body, "MERGED")
+    if (item.get("user", {}).get("login") != "peteromallet"
+            or message.run != run or message.from_session != "01a2397d-e5d5-7033-837b-d56364fa266f"
+            or message.from_role != "core-orchestrator"
+            or "legacy evidence bridge (Lead, 3 Dec)" not in body
+            or f"MERGED 38-01 {merge}" not in body.splitlines()
+            or any(value not in body for value in (fixture, round_d, "7250408228",
+                                                   "7262750595", "7263351095"))):
+        raise ValueError("legacy 38-01 bridge differs from the authorized evidence")
+
+    lead = list(_dev_pages("/repos/banodoco/astrid-dev/issues/2696/comments"))
+    approvals = [item for item in lead if "Plan 38-01 gets a legacy evidence bridge" in
+                 (item.get("body") or "")]
+    if (len(approvals) != 1 or approvals[0].get("id") != 7396111856
+            or (approvals[0].get("body") or "").count(
+                "Plan 38-01 gets a legacy evidence bridge") != 1):
+        raise ValueError("missing, wrong or ambiguous legacy 38-01 authorization")
+    approval = approvals[0]
+    from otto.boards import parse_message
+    decision = parse_message(approval.get("body") or "")
+    if (approval.get("user", {}).get("login") != "AstridPseudon"
+            or decision.message_type != "DECISION"
+            or decision.from_role != "release-17-lead"
+            or decision.from_session != "session_011EzfVzwqZJRctZ5jAQnQc9"
+            or decision.run != "r17-lead"
+            or any(value not in decision.body for value in ("7393641116", "7250408228",
+                    "7262750595", "7263351095", "191964bd", "ba859cb5", "da775a2c"))):
+        raise ValueError("legacy 38-01 authorization differs from the Lead decision")
+
+    receipts = {
+        7250408228: ("MERGED 38-01", merge, "85 passed", "40 passed"),
+        7262750595: ("ACCEPT", fixture, "46309111694", "82 passed"),
+        7263351095: ("MERGED 38-01 mocked-broker fixture", fixture,
+                     "46309111694", "closed:", "claims left:"),
+    }
+    for identity, required in receipts.items():
+        item = _dev_api("GET", f"/repos/banodoco/astrid-dev/issues/comments/{identity}")
+        if (not isinstance(item, dict) or item.get("id") != identity
+                or item.get("issue_url") != "https://api.github.com/repos/banodoco/astrid-dev/issues/2086"
+                or item.get("user", {}).get("login") != "peteromallet"
+                or any(part not in (item.get("body") or "") for part in required)):
+            raise ValueError(f"missing or altered legacy 38-01 receipt {identity}")
+    if not all(_dev_dependency_ancestor("banodoco/astrid-runtime", sha, round_d)
+               for sha in (merge, fixture)):
+        raise ValueError("legacy 38-01 commits are not ancestors of pinned Round D")
+
+
 def _dev_dependency_review(ctx, row, board, run):
     # Review stops have verdicts, not task merge SHAs. At the round limit a
     # HOLD closes on its kept blocking findings, not on another ACCEPT.
@@ -1075,6 +1139,9 @@ def _dev_check_dependencies(ctx, row):
                 run = _dev_dependency_message(board.get("body") or "", "STATUS").run
             if _DEV_REVIEW.fullmatch(other.task_id):
                 _dev_dependency_review(ctx, other, board, run)
+            elif (ctx.number == 38 and ctx.release == 17 and other.task_id == "38-01"
+                  and not other.progress.startswith("[x] merged ")):
+                _dev_legacy_38_01(ctx, other, board, run)
             else:
                 _dev_dependency_merge(ctx, other, board, run)
         except ValueError as exc:
