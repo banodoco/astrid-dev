@@ -25,6 +25,10 @@ def timestamp(second, text):
 class NativeProofTests(unittest.TestCase):
     def setUp(self):
         import p38_native_proof
+        self._route_guard = p38_native_proof._require_verified_macos_evidence_route
+        route = patch("p38_native_proof._require_verified_macos_evidence_route")
+        route.start()
+        self.addCleanup(route.stop)
         self._source_checker = p38_native_proof._verify_linux_only_source
         self._inventory_source_checker = p38_native_proof._verify_inventory_sources
         inventory_source = patch("p38_native_proof._verify_inventory_sources")
@@ -434,6 +438,14 @@ class NativeProofTests(unittest.TestCase):
             values['tests/lanes.py'] = b'changed registry'
             with self.assertRaisesRegex(ValueError, "differs"):
                 native._verify_linux_only_source(SHA, api)
+
+    def test_live_macos_route_is_unconditionally_closed(self):
+        # All parser fixtures below are offline only; even valid-looking
+        # inventory and logs cannot enable the production transition today.
+        with patch("p38_native_proof._require_verified_macos_evidence_route", self._route_guard):
+            with self.assertRaisesRegex(ValueError, "reviewer assignment and execution-time source provenance"):
+                self.verify()
+            self.assertEqual(self.call_counts, {})
 
     def test_exact_inventory_rejects_consistently_omitted_or_extra_node(self):
         expected = list(self.approved_inventory["nodes"])

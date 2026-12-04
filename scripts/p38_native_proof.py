@@ -364,6 +364,18 @@ def _read_github_log(repository, job_id):
     return result.stdout
 
 
+def _require_verified_macos_evidence_route():
+    """No supported evidence route yet authenticates reviewer or executed bytes.
+
+    Shared-account board session labels are routing data, not authentication.
+    A checkout log and remote source hashes alone do not prove that the bytes
+    executed in a later step were unchanged. Keep 38-02 closed until an
+    authorized, independently verified evidence route establishes both facts.
+    """
+    raise ValueError("38-02 native proof requires a supported independently verified reviewer "
+                     "assignment and execution-time source provenance")
+
+
 def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None, approved_retained=None, approved_inventory=None):
     """Return the canonical job URL or raise ValueError; never launch a job.
 
@@ -376,6 +388,8 @@ def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None, appro
     """
     if card not in FILES or not isinstance(sha, str) or not _SHA.fullmatch(sha):
         raise ValueError("native proof is only defined for exact 38-02/03 SHAs")
+    if card == "38-02":
+        _require_verified_macos_evidence_route()
     if (not isinstance(claims, str) or not claims.strip() or "\n" in claims or "\r" in claims
             or _field(receipt, "claims left") != claims):
         raise ValueError("native receipt claims must match READY-PROOF and closure")
