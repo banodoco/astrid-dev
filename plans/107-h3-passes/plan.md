@@ -1,6 +1,6 @@
 # H3 passes
 
-> **2 Dec 2026 shipping cut:** Deferred beyond Release 17 to the provisional Release 18 patch backlog; no new launch. The single-pass contract and all existing refusal and proof requirements remain unchanged. Historical Release 17 references below describe the earlier target.
+> **4 Dec 2026 (owner):** back in Release 17, starting fresh in its H3 lane, and runs now ([Lead DECISION](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7411208396)); this supersedes the 2 Dec 2026 shipping cut's deferral to Release 18. The single-pass contract and all existing refusal and proof requirements remain unchanged.
 
 **Project:** H3 passes
 
