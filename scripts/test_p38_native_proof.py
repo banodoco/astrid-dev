@@ -10,6 +10,12 @@ from p38_native_proof import ANCHOR_TIME, ANCHOR_URL, FILES, verify_native_proof
 SHA = "a" * 40
 RETAINED = "tests/test_windows_process_binding.py::test_windows_native_retained_handle_lifetime"
 RUN = "https://github.com/banodoco/astrid-runtime/actions/runs/99/job/777"
+PREFIX = ("python -m pytest -p pytest_timeout -o addopts= -o 'python_files=test_*.py' "
+          "-o 'python_classes=Test*' -o 'python_functions=test_*' -o timeout=600 -q -rA -m \"\" ")
+ENV = ["env:", "  PYTEST_ADDOPTS:", "  PYTEST_PLUGINS:", "  PYTEST_DISABLE_PLUGIN_AUTOLOAD: 1",
+       "  PYTHONPATH:", "  PYTHONHOME:", "  PYTHONUSERBASE:", "  PYTHONOPTIMIZE:",
+       "  PYTHONNOUSERSITE: 1", "  COVERAGE_PROCESS_START:", "  LD_PRELOAD:",
+       "  DYLD_INSERT_LIBRARIES:", "  BASH_ENV:", "  ENV:"]
 
 
 def timestamp(second, text):
@@ -64,7 +70,7 @@ class NativeProofTests(unittest.TestCase):
         selectors = list(FILES[self.card]) + ([self.retained] if self.retained else [])
         image, version = self.image.split()
         os_name, os_version = self.os.rsplit(" ", 1)
-        command = self.command_override or ('python -m pytest -q -rA -m "" ' + ' '.join(selectors))
+        command = self.command_override or (PREFIX + ' '.join(selectors))
         git = ('[command]"C:\\Program Files\\Git\\bin\\git.exe" log -1 --format=%H'
                if self.card == "38-03" else '[command]/usr/local/bin/git log -1 --format=%H')
         shell = ('''shell: C:\\Program Files\\PowerShell\\7\\pwsh.EXE -command ". '{0}'"'''
@@ -73,7 +79,7 @@ class NativeProofTests(unittest.TestCase):
                   "##[group]Operating System", os_name, os_version, "##[endgroup]",
                   "##[group]Runner Image", "Image: " + image, "Version: " + version,
                   "##[endgroup]", "Complete job name: native-proof", git, self.checkout,
-                  "##[group]Run " + command, command, shell, "##[endgroup]"]
+                  "##[group]Run " + command, command, shell, *ENV, "##[endgroup]"]
         lines = "\ufeff" + "".join(timestamp(0, text) for text in output)
         for selector in selectors:
             node = selector if "::" in selector else selector + "::test_selected"
@@ -138,9 +144,9 @@ class NativeProofTests(unittest.TestCase):
         start = next(i for i, line in enumerate(existing) if "##[group]Run python -m pytest" in line)
         prefix = "".join(existing[:start])
         def step(at, selectors):
-            command = 'python -m pytest -q -rA -m "" ' + ' '.join(selectors)
+            command = PREFIX + ' '.join(selectors)
             result = ''.join(timestamp(at, text) for text in (
-                '##[group]Run ' + command, command, 'shell: /bin/bash -e {0}', '##[endgroup]'))
+                '##[group]Run ' + command, command, 'shell: /bin/bash -e {0}', *ENV, '##[endgroup]'))
             result += ''.join(timestamp(at + 1, 'PASSED ' + path + '::test_selected') for path in selectors)
             result += timestamp(at + 2, f'{len(selectors)} passed in 0.02s')
             return result
@@ -152,7 +158,7 @@ class NativeProofTests(unittest.TestCase):
 
     def test_passing_output_from_later_unrelated_step_cannot_fill_missing_selector(self):
         missing = FILES[self.card][-1]
-        self.command_override = 'python -m pytest -q -rA -m "" ' + ' '.join(FILES[self.card][:-1])
+        self.command_override = PREFIX + ' '.join(FILES[self.card][:-1])
         self.log_override = self.log() + timestamp(7, 'PASSED ' + missing + '::test_selected')
         with self.assertRaises(ValueError):
             self.verify()
@@ -203,7 +209,7 @@ class NativeProofTests(unittest.TestCase):
             self.verify()
 
     def test_missing_selector_or_result_refused(self):
-        self.command_override = 'python -m pytest -q -rA -m "" ' + ' '.join(FILES[self.card][:2])
+        self.command_override = PREFIX + ' '.join(FILES[self.card][:2])
         with self.assertRaisesRegex(ValueError, "native job"):
             self.verify()
         self.command_override = None
@@ -213,17 +219,93 @@ class NativeProofTests(unittest.TestCase):
 
     def test_file_node_narrowing_cannot_stand_in_for_the_required_file(self):
         selectors = [path + "::test_selected" for path in FILES[self.card]]
-        self.command_override = 'python -m pytest -q -rA -m "" ' + ' '.join(selectors)
-        with self.assertRaisesRegex(ValueError, 'without node narrowing'):
+        self.command_override = PREFIX + ' '.join(selectors)
+        with self.assertRaisesRegex(ValueError, 'native job'):
             self.verify()
 
     def test_shell_composition_and_extra_script_refused(self):
-        self.command_override = 'python -m pytest -q -rA -m "" ' + ' '.join(FILES[self.card]) + ' || true'
+        self.command_override = PREFIX + ' '.join(FILES[self.card]) + ' || true'
         with self.assertRaises(ValueError):
             self.verify()
         self.command_override = None
         self.log_override = self.log().replace('shell: /bin/bash -e {0}', 'echo ignored\nshell: /bin/bash -e {0}')
         with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_inherited_or_ambiguous_test_environment_fails_closed(self):
+        base = self.log()
+        for old, new in (
+            ("  PYTEST_ADDOPTS:", "  PYTEST_ADDOPTS: -k selected"),
+            ("  PYTEST_PLUGINS:", "  PYTEST_PLUGINS: injected_plugin"),
+            ("  PYTEST_DISABLE_PLUGIN_AUTOLOAD: 1", "  PYTEST_DISABLE_PLUGIN_AUTOLOAD: 0"),
+            ("  PYTHONPATH:", "  PYTHONPATH: /tmp/shadow"),
+            ("  PYTHONHOME:", "  PYTHONHOME: /tmp/custom"),
+            ("  PYTHONUSERBASE:", "  PYTHONUSERBASE: /tmp/site"),
+            ("  PYTHONOPTIMIZE:", "  PYTHONOPTIMIZE: 1"),
+            ("  PYTHONNOUSERSITE: 1", "  PYTHONNOUSERSITE: 0"),
+            ("  COVERAGE_PROCESS_START:", "  COVERAGE_PROCESS_START: /tmp/sitecustomize"),
+            ("  BASH_ENV:", "  BASH_ENV: /tmp/bootstrap"),
+            ("  LD_PRELOAD:", "  LD_PRELOAD: /tmp/inject.dylib"),
+            ("  PYTEST_ADDOPTS:", "  PYTEST_ADDOPTS: \n2026-12-04T10:40:00.0012345Z   PYTEST_ADDOPTS: -k injected"),
+            ("  PYTEST_PLUGINS:", "  PYTEST_PLUGINS: \n2026-12-04T10:40:00.0012345Z   COVERAGE_RCFILE: /tmp/coveragerc"),
+        ):
+            with self.subTest(env=old, replacement=new):
+                self.log_override = base.replace(old, new, 1)
+                with self.assertRaises(ValueError):
+                    self.verify()
+        self.log_override = ''.join(line for line in base.splitlines(keepends=True)
+                                    if '  PYTEST_ADDOPTS:' not in line)
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_missing_or_narrowed_pytest_configuration_fails(self):
+        for original in ("-o addopts= ", "-o 'python_files=test_*.py' ",
+                         "-o 'python_classes=Test*' ", "-o 'python_functions=test_*' ",
+                         "-o timeout=600 ", "-p pytest_timeout "):
+            with self.subTest(removed=original):
+                self.command_override = PREFIX.replace(original, '') + ' '.join(FILES[self.card])
+                with self.assertRaises(ValueError):
+                    self.verify()
+        self.command_override = (PREFIX.replace('-o addopts=', "-o 'addopts=-k selected'")
+                                 + ' '.join(FILES[self.card]))
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_extra_or_traversal_selector_fails(self):
+        for extra in ('tests/extra.py', 'tests/../test_windows_escape.py'):
+            with self.subTest(extra=extra):
+                self.command_override = PREFIX + ' '.join(FILES[self.card]) + ' ' + extra
+                with self.assertRaises(ValueError):
+                    self.verify()
+
+    def test_deselection_and_duplicate_skips_fail_even_if_disclosed(self):
+        self.log_override = self.log().replace('3 passed in 0.02s', '3 passed, 1 deselected in 0.02s')
+        with self.assertRaises(ValueError):
+            self.verify()
+        self.log_override = None
+        skip = 'SKIPPED [1] tests/test_local_worker_handoff.py:42: unavailable'
+        self.extra_output = [skip, skip]
+        self.extra_receipt = f'unqualified-native: {skip}\nclaims left: {skip}\n'
+        with self.assertRaisesRegex(ValueError, 'authoritative supported disposition'):
+            self.verify()
+
+    def test_deselected_attempt_cannot_be_hidden_by_later_valid_step(self):
+        first = self.log().replace('3 passed in 0.02s', '3 passed, 1 deselected in 0.02s')
+        command = PREFIX + ' '.join(FILES[self.card])
+        second = ''.join(timestamp(10, text) for text in (
+            '##[group]Run ' + command, command, 'shell: /bin/bash -e {0}', *ENV, '##[endgroup]'))
+        second += ''.join(timestamp(11, 'PASSED ' + path + '::test_selected') for path in FILES[self.card])
+        second += timestamp(12, '3 passed in 0.02s')
+        self.log_override = first + second + timestamp(16, '##[group]Run echo done')
+        self.job["completed_at"] = "2026-12-04T10:40:16Z"
+        self.job["steps"].append({"status": "completed", "conclusion": "success",
+                                  "started_at": "2026-12-04T10:40:09Z", "completed_at": "2026-12-04T10:40:15Z"})
+        with self.assertRaisesRegex(ValueError, 'authoritative supported disposition'):
+            self.verify()
+
+    def test_wrapped_pytest_cannot_hide_behind_direct_proof(self):
+        self.command_override = 'env PYTEST_ADDOPTS=bad ' + PREFIX + ' '.join(FILES[self.card])
+        with self.assertRaisesRegex(ValueError, 'not canonical'):
             self.verify()
 
     def test_windows_needs_explicit_executed_retained_handle(self):
@@ -238,11 +320,12 @@ class NativeProofTests(unittest.TestCase):
     def test_unavailable_skip_requires_truthful_claim(self):
         skip = 'SKIPPED [1] tests/test_local_worker_handoff.py:42: native facility unavailable'
         self.extra_output = [skip]
-        with self.assertRaisesRegex(ValueError, 'unqualified-native'):
+        with self.assertRaisesRegex(ValueError, 'authoritative supported disposition'):
             self.verify()
         self.extra_receipt = f'unqualified-native: {skip}\nclaims left: {skip}\n'
         self.call_counts.clear()
-        self.assertEqual(self.verify(), RUN)
+        with self.assertRaisesRegex(ValueError, 'authoritative supported disposition'):
+            self.verify()
 
     def test_run_change_during_read_refused(self):
         self.reread_mutation = lambda run: run.update(run_attempt=2)

@@ -105,13 +105,16 @@ def _direct_pytest(command):
     if len(argv) < 5 or not re.fullmatch(r"python(?:3(?:\.\d+)?)?", argv[0]) or argv[1:3] != ["-m", "pytest"]:
         return None
     args = argv[3:]
-    # One direct test invocation, with no deselecting filters, wrappers or shell
-    # composition. -rA makes per-node results visible in the captured log.
+    # Explicit neutral configuration prevents repository pytest settings from
+    # silently narrowing the named files. The timeout plugin is deliberately
+    # loaded: disabling plugin autoload must not remove the 600-second guard.
     if args.count("-m") != 1 or args.index("-m") + 1 >= len(args) or args[args.index("-m") + 1] != "":
         return None
     if args.count("-rA") != 1:
         return None
-    selectors = []
+    overrides = {"addopts=", "python_files=test_*.py", "python_classes=Test*",
+                 "python_functions=test_*", "timeout=600"}
+    seen_overrides, plugins, selectors = set(), [], []
     i = 0
     while i < len(args):
         arg = args[i]
@@ -119,24 +122,68 @@ def _direct_pytest(command):
             i += 2
         elif arg in {"-q", "-v", "-vv", "-rA"}:
             i += 1
+        elif arg == "-o" and i + 1 < len(args) and args[i + 1] in overrides:
+            if args[i + 1] in seen_overrides:
+                return None
+            seen_overrides.add(args[i + 1])
+            i += 2
+        elif arg == "-p" and i + 1 < len(args) and args[i + 1] == "pytest_timeout":
+            plugins.append(args[i + 1])
+            i += 2
         elif re.fullmatch(r"tests/[A-Za-z0-9_./-]+\.py(?:::[A-Za-z0-9_]+(?:\[[^\]\r\n]+\])?)*", arg):
+            path = arg.split("::", 1)[0]
+            if any(part in {"", ".", ".."} for part in path.split("/")):
+                return None
             selectors.append(arg)
             i += 1
         else:
             return None
-    return selectors if len(selectors) == len(set(selectors)) and selectors else None
+    return (selectors if len(selectors) == len(set(selectors)) and selectors
+            and seen_overrides == overrides and plugins == ["pytest_timeout"] else None)
 
 
-def _proof_nodes(lines, job, sha, card):
+def _neutral_pytest_env(lines):
+    # GitHub prints the exact exported environment under the step header. All
+    # three values must be present exactly once: omitted/inherited is unknown.
+    if not lines or lines[0] != "env:":
+        return False
+    entries = {}
+    for line in lines[1:]:
+        match = re.fullmatch(r"  ([A-Za-z_][A-Za-z0-9_]*):(.*)", line)
+        if not match or match[1] in entries:
+            return False
+        entries[match[1]] = match[2].strip()
+    expected = {"PYTEST_ADDOPTS": "", "PYTEST_PLUGINS": "",
+                "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "PYTHONPATH": "",
+                "PYTHONHOME": "", "PYTHONUSERBASE": "", "PYTHONOPTIMIZE": "",
+                "PYTHONNOUSERSITE": "1", "COVERAGE_PROCESS_START": "",
+                "LD_PRELOAD": "", "DYLD_INSERT_LIBRARIES": "", "BASH_ENV": "", "ENV": ""}
+    # setup-python emits these location hints; unlike Python's all-caps
+    # environment controls they do not select tests or add import roots.
+    benign_hints = {"pythonLocation", "Python_ROOT_DIR", "Python2_ROOT_DIR", "Python3_ROOT_DIR"}
+    def sensitive(key):
+        upper = key.upper()
+        return upper.startswith(("PYTEST_", "PYTHON", "COVERAGE_", "COV_CORE_"))
+    return (all(entries.get(key) == value for key, value in expected.items())
+            and not any(sensitive(key) and key not in expected and key not in benign_hints for key in entries))
+
+
+def _proof_nodes(lines, job, sha, card, retained):
     starts = [i for i, (_, text) in enumerate(lines) if text.startswith("##[group]Run ")]
     proved = set()
     full_files = set()
-    skipped = set()
     for start, stop in zip(starts, starts[1:] + [len(lines)]):
         command = lines[start][1].removeprefix("##[group]Run ")
-        selectors = _direct_pytest(command)
-        if not selectors:
+        allowed = set(FILES[card]) | ({retained} if retained else set())
+        # An attempted relevant pytest command with filtering, extra paths or
+        # shell composition cannot be hidden behind a later passing attempt.
+        relevant = any(path in command for path in allowed)
+        is_pytest = bool(re.search(r"(?<![A-Za-z0-9_])pytest\b", command))
+        if not relevant or not is_pytest:
             continue
+        selectors = _direct_pytest(command)
+        if not selectors or not set(selectors).issubset(allowed):
+            raise ValueError("native job pytest invocation is not canonical")
         if start + 3 >= stop or lines[start + 1][1] != command:
             continue
         shell = lines[start + 2][1]
@@ -147,11 +194,8 @@ def _proof_nodes(lines, job, sha, card):
             continue
         # No script lines can hide behind a displayed direct command. Only the
         # runner's environment block may follow its shell declaration.
-        if start + 3 < end:
-            if lines[start + 3][1] != "env:" or not all(
-                    re.fullmatch(r"  [A-Za-z_][A-Za-z0-9_]*:.*", lines[i][1])
-                    for i in range(start + 4, end)):
-                continue
+        if not _neutral_pytest_env([lines[i][1] for i in range(start + 3, end)]):
+            raise ValueError("native job pytest environment is not explicit and neutral")
         checkouts = [lines[i + 1][1] for i in range(start - 1) if _CHECKOUT.fullmatch(lines[i][1])]
         if not checkouts or checkouts[-1] != sha:
             continue
@@ -167,15 +211,14 @@ def _proof_nodes(lines, job, sha, card):
         output = [text for at, text in lines[end + 1:stop] if at <= step_end]
         joined = "\n".join(output)
         summary = re.search(r"(?m)^=+\s*[1-9]\d* passed(?:, \d+ (?:skipped|deselected|warnings?))* in [\d.]+s(?: \([^)]+\))?\s*=+$|^[1-9]\d* passed(?:, \d+ (?:skipped|deselected|warnings?))* in [\d.]+s$", joined)
-        if (re.search(r"(?im)^(?:FAILED|ERROR|XFAIL|XPASS|##\[error\])\b", joined)
-                or re.search(r"\b[1-9]\d* (?:failed|errors?|xfailed|xpassed|deselected)\b", joined, re.I)
-                or not summary):
+        if (re.search(r"(?im)^(?:FAILED|ERROR|XFAIL|XPASS)\b|^##\[error\]", joined)
+                or re.search(r"\b[1-9]\d* (?:failed|errors?|xfailed|xpassed)\b", joined, re.I)):
+            raise ValueError("native relevant test step has a failing result")
+        if (re.search(r"(?im)^(?:SKIPPED|DESELECTED)(?:\s|$)", joined)
+                or re.search(r"\b[1-9]\d* (?:skipped|deselected)\b", joined, re.I)):
+            raise ValueError("native skipped checks require an authoritative supported disposition")
+        if not summary:
             continue
-        skips = [text for text in output if re.fullmatch(r"SKIPPED \[([1-9]\d*)\] tests/[^\s:]+\.py:\d+: \S.*", text)]
-        expected_skips = re.search(r"\b(\d+) skipped\b", summary[0])
-        if sum(int(re.match(r"SKIPPED \[(\d+)\]", line)[1]) for line in skips) != (int(expected_skips[1]) if expected_skips else 0):
-            continue
-        skipped.update(skips)
         full_files.update(selector for selector in selectors if "::" not in selector)
         for text in output:
             match = re.match(r"^PASSED (tests/[^\s]+)", text)
@@ -187,7 +230,7 @@ def _proof_nodes(lines, job, sha, card):
                        ("::" in sel and node.startswith(sel + "[")) for sel in selectors):
                 continue
             proved.add(node)
-    return proved, full_files, skipped
+    return proved, full_files
 
 
 def _read_github_log(repository, job_id):
@@ -283,19 +326,13 @@ def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None):
         required.append(retained)
     if len(selectors) != len(set(selectors)) or set(selectors) != set(required):
         raise ValueError("native receipt must name exactly the required selectors")
-    passed, full_files, skipped = _proof_nodes(lines, job, sha, card)
+    passed, full_files = _proof_nodes(lines, job, sha, card, retained)
     if not set(FILES[card]).issubset(full_files):
         raise ValueError("native job must execute each required file without node narrowing")
     for selector in required:
         if not any(node == selector or node.startswith(selector + "::") or
                    ("::" in selector and node.startswith(selector + "[")) for node in passed):
             raise ValueError(f"native job lacks an executed passing selector: {selector}")
-    # The Lead permits genuinely unavailable checks as explicit unqualified
-    # claims, but a skip is never credited as a passing native test.
-    if skipped:
-        unqualified = re.findall(r"(?m)^unqualified-native: (SKIPPED \[[1-9]\d*\] tests/[^\s:]+\.py:\d+: \S.*)$", receipt)
-        if len(unqualified) != len(set(unqualified)) or set(unqualified) != skipped or any(node not in claims for node in skipped):
-            raise ValueError("native skipped nodes need explicit unqualified-native claims")
     current_run, current_job = api("GET", run_path), api("GET", job_path)
     if (not isinstance(current_run, dict) or not isinstance(current_job, dict)
             or any(current_run.get(k) != run.get(k) for k in ("id", "status", "conclusion", "head_sha", "run_attempt", "created_at", "run_started_at"))
