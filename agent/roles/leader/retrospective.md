@@ -16,7 +16,7 @@ One page, `releases/<N>/retrospective.md`. Every systemic finding has an issue, 
 
 - The Lead's session transcript. In Claude Code this is the session's `.jsonl` under `~/.claude/projects/`. Read other sessions' transcripts through the host's event listing where it allows that.
 - The release's boards (Lead, lanes, Qualifier) over the release window.
-- `releases/<N>.md` with its rulings and `decisions.md`.
+- `releases/<N>.md` with its rulings, and `releases/<N>/decisions.md` where it exists.
 - The pull requests, CI runs and holds.
 - The owner's messages.
 - The previous release's retrospective.
@@ -106,7 +106,7 @@ The helpers are cheap (`N`) and read-only. Each one quotes times, comment ids an
    - the outcomes from the last retrospective;
    - the owner's questions.
 
-   Post the link and the questions on the Lead board, and tell the owner. Then delete every scheduled check-in the release created, whether the Lead's, a lane's or the Qualifier's, and the Lead may retire.
+   Post the link and the questions on the Lead board, and tell the owner. Keep one check-in running until every step 4 item has a confirmed owner and the owner has answered. Then delete every scheduled check-in the release created, whether the Lead's, a lane's or the Qualifier's, and the Lead may retire.
 
 ## Limits
 
