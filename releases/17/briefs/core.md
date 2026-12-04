@@ -25,7 +25,7 @@ Launch managers one at a time in the order below, using the [manager launch mess
 | [121](../../../plans/121-timeline-commit-contract/plan.md) `r17-p121-manager` | 17 | R17-0 pins R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 in parallel | RS1 before CC-3 and CC-13/14, then parity corpus; `banodoco/astrid-dev: release/17/plan-121`; `banodoco/astrid-agent: release/17/plan-121`; `banodoco/astrid-runtime: release/17/plan-121` |
 | [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `banodoco/astrid-dev: release/17/plan-63`; `banodoco/astrid-app: release/17/plan-63` |
 | [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) `r17-p94-manager` | 17 | Handed over 4 Dec 2026 when Release 16 published; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | 94-J apply end needs the Plan 90 producer (Release 18); `release/17/plan-94` |
-| [38](../../../plans/38-one-process-identity/plan.md) `r17-p38-manager` | 17 | Carried rows 38-02/03/08U/10/10W/12/13/14 from the triage round D heads; 38-02/03 native and 38-08U first, each on its own gates | 38-12 waits for owner D1; RunPod production SAFE stays withheld (no paid or live checks in 17); `banodoco/astrid-dev: release/17/plan-38`; `banodoco/astrid-agent: release/17/plan-38`; `banodoco/astrid-runtime: release/17/plan-38` |
+| [38](../../../plans/38-one-process-identity/plan.md) `r17-p38-manager` | 17 | Carried rows 38-02/03/08U/10/10W/12/13/14 from the triage round D heads; 38-02/03 native and 38-08U first, each on its own gates | D1 is yes: 38-12 starts after 38-02/03 land, then 38-13/14; read-only design may start now; these rows do not gate freeze or Plan 124 and ship if qualified by freeze. RunPod production SAFE stays withheld (no paid or live checks in 17); `banodoco/astrid-dev: release/17/plan-38`; `banodoco/astrid-agent: release/17/plan-38`; `banodoco/astrid-runtime: release/17/plan-38` |
 
 **Joined at Release 16 handoff.** Plan 38 joined on 3 Dec 2026 and Plan 94 on 4 Dec 2026, when Release 16 published.
 
@@ -135,7 +135,7 @@ Coordinate bookings with Plan 124, reuse Release 16 receipts where inputs are un
 
 ## Owner only
 
-High-stakes scope or completion changes, access, applicable real machines, credentials and publication; release-level landing order and pins go to the Lead. Spending is none and live GPU is out. Plan 38 D1 for 38-12 stays with the owner (the plan recommends yes).
+High-stakes scope or completion changes, access, applicable real machines, credentials and publication; release-level landing order and pins go to the Lead. Spending is none and live GPU is out. Plan 38 D1 is yes as recorded in [Owner decisions](../../../plans/38-one-process-identity/inputs.md#owner-decisions); bring a substantially larger redesign to the Lead before implementing.
 
 ## Context
 
