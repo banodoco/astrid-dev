@@ -1,0 +1,513 @@
+"""Plan 87-02: fail-closed evidence checks for a real isolated render.
+
+The RGB bound is 3 code values (0..255), over all channels and pixels.
+One frame of rounding tolerance is allowed for the authored extent. No
+output length, guessed extent, or successful CLI exit is an oracle.
+"""
+from __future__ import annotations
+
+import argparse
+import array
+import hashlib
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import quote, urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener
+from fractions import Fraction
+from pathlib import Path
+
+RGB_BOUND = 3.0
+DISK_FLOOR = 15 * 1024**3
+
+
+class ParityError(RuntimeError):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise ParityError(message)
+
+
+def positive(value, name):
+    require(type(value) in (int, float) and math.isfinite(value) and value > 0,
+            f"missing or invalid {name}")
+    return value
+
+
+def manifest_extent(manifest):
+    # The film builder uses 'measurements'; the standard builder uses
+    # 'measurement'. Never derive this oracle from the render itself.
+    sections = [manifest[k] for k in ('measurement', 'measurements') if k in manifest]
+    require(len(sections) == 1 and isinstance(sections[0], dict), 'missing unique fixture measurements')
+    return positive(sections[0].get('content_extent_seconds'), 'manifest content_extent_seconds')
+
+
+def check_tuple(app_sha, checkout_manifest, runtime_lock, stack_manifest, installed_manifest):
+    pins = {'app': app_sha, 'agent': checkout_manifest.get('agent', {}).get('sha'),
+            'runtime': runtime_lock.get('source_commit')}
+    for key, sha in pins.items():
+        require(isinstance(sha, str) and re.fullmatch(r'[0-9a-f]{40}', sha), f'invalid {key} SHA')
+    for key in ('agent', 'runtime'):
+        for source in (checkout_manifest, stack_manifest, installed_manifest):
+            require(source.get(key, {}).get('sha') == pins[key], f'{key} tuple mismatch')
+    return pins
+
+
+def mean_rgb_difference(expected, actual):
+    require(len(expected) == len(actual) and len(expected) > 0 and len(expected) % 3 == 0,
+            'RGB byte lengths differ or are empty')
+    return sum(abs(x - y) for x, y in zip(expected, actual)) / len(expected)
+
+
+def check_frame(expected, actual):
+    difference = mean_rgb_difference(expected, actual)
+    require(difference <= RGB_BOUND, f'RGB mean absolute difference {difference:.6f} exceeds {RGB_BOUND}')
+    return difference
+
+
+def command(args, strict_stderr=False, **kwargs):
+    result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, **kwargs)
+    require(result.returncode == 0, f'{args[0]} failed ({result.returncode}): '
+            f'{result.stderr.decode(errors="replace")[-2000:]}')
+    require(not strict_stderr or not result.stderr.strip(), f'decoder reported errors: {result.stderr.decode(errors="replace")[-2000:]}')
+    return result.stdout
+
+
+def json_command(args, **kwargs):
+    return json.loads(command(args, **kwargs))
+
+
+def decoded_video(path):
+    # count_frames forces an actual decode rather than trusting container duration.
+    probe = json_command(['ffprobe', '-v', 'error', '-count_frames', '-select_streams', 'v:0',
+                          '-show_entries', 'stream=width,height,avg_frame_rate,nb_read_frames',
+                          '-of', 'json', str(path)], strict_stderr=True)
+    streams = probe.get('streams', [])
+    require(len(streams) == 1, 'missing decoded video stream')
+    stream = streams[0]
+    width, height, count = (int(stream[k]) for k in ('width', 'height', 'nb_read_frames'))
+    fps = Fraction(stream['avg_frame_rate'])
+    require(width > 0 and height > 0 and count > 0 and fps > 0, 'invalid decoded video geometry or clock')
+    require(width * height * 3 <= 256 * 1024**2, 'decoded frame exceeds byte ceiling')
+    return width, height, count, fps
+
+
+def check_duration(count, fps, extent):
+    positive(extent, 'manifest content_extent_seconds')
+    require(type(count) is int and count > 0 and fps > 0, 'missing decoded length')
+    length = float(count / fps)
+    require(abs(length - extent) <= float(1 / fps) + 0.001,
+            f'decoded length {length:.6f}s differs from manifest extent {extent}s')
+    return length
+
+
+def decode_frame(path, width, height, frame=None):
+    args = ['ffmpeg', '-v', 'error', '-xerror', '-i', str(path), '-map', '0:v:0', '-an']
+    if frame is not None:
+        args += ['-vf', f'select=eq(n\\,{frame})']
+    raw = command(args + ['-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'])
+    require(len(raw) == width * height * 3, 'missing or wrong-sized decoded RGB frame')
+    return raw
+
+
+def audio_db(path, seconds):
+    info = json_command(['ffprobe', '-v', 'error', '-select_streams', 'a:0',
+                         '-show_entries', 'stream=channels', '-of', 'json', str(path)], strict_stderr=True)
+    streams = info.get('streams', [])
+    require(len(streams) == 1, 'missing audio stream')
+    channels = streams[0].get('channels')
+    require(type(channels) is int and 0 < channels <= 32, 'invalid audio channel count')
+    raw = command(['ffmpeg', '-v', 'error', '-xerror', '-ss', str(seconds), '-i', str(path),
+                   '-t', '1', '-map', '0:a:0', '-vn', '-ar', '48000', '-f', 'f32le', 'pipe:1'])
+    require(len(raw) == 48000 * channels * 4, 'missing or truncated one-second audio window')
+    samples = array.array('f', raw)
+    if sys.byteorder != 'little':
+        samples.byteswap()
+    require(all(math.isfinite(x) for x in samples), 'nonfinite decoded audio')
+    power = math.fsum(x * x for x in samples) / len(samples)
+    per_channel = [math.fsum(x * x for x in samples[c::channels]) / 48000 for c in range(channels)]
+    # Silence is explicit JSON null rather than a nonstandard -Infinity number.
+    return {'rms_dbfs': 10 * math.log10(power) if power else None, 'silence': power == 0,
+            'samples': len(samples), 'channels': channels,
+            'channel_rms_dbfs': [10 * math.log10(p) if p else None for p in per_channel]}
+
+
+def check_completion(cli, task, events, outputs, project):
+    require(cli.get('ok') is True, 'render command failed')
+    data = cli.get('data', {})
+    require(data.get('state') == 'completed', 'render is not completed')
+    task_id, run_id, attempt_id = (data.get(k) for k in ('kernel_task_id', 'kernel_run_id', 'kernel_attempt_id'))
+    require(all(isinstance(x, str) and x for x in (task_id, run_id, attempt_id)), 'missing render identities')
+    require(task.get('state') == 'succeeded' or task.get('state') == 'completed', 'Runtime task not completed')
+    for key, value in {'task_id': task_id, 'run_id': run_id, 'attempt_id': attempt_id,
+                       'project_id': project, 'capability_id': 'rendering.render'}.items():
+        require(task.get(key) == value, f'Runtime task {key} mismatch')
+    terminal = [e for e in events if e.get('aggregate_type') == 'task' and e.get('aggregate_id') == task_id
+                and e.get('event_type') in ('task.completed', 'task.failed', 'task.cancelled')]
+    require(len(terminal) == 1 and terminal[0].get('event_type') == 'task.completed'
+            and terminal[0].get('event_id'), 'missing unique completion receipt (Runtime task.completed event)')
+    receipt = terminal[0]
+    videos = [o for o in outputs if o.get('output_port') == 'video']
+    require(len(videos) == 1, 'missing unique registered video output')
+    video = videos[0]
+    for key, value in {'task_id': task_id, 'run_id': run_id, 'attempt_id': attempt_id,
+                       'project_id': project}.items():
+        require(video.get(key) == value, f'registered output {key} mismatch')
+    digest = video.get('digest')
+    require(isinstance(digest, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', digest), 'missing output digest')
+    require(video.get('association_id') and video.get('object_id') and type(video.get('size')) is int
+            and video['size'] > 0, 'missing registered output identity or size')
+    payload = receipt.get('payload', {})
+    require(payload.get('result') == task.get('result') and isinstance(task.get('result'), dict),
+            'completion receipt result differs from Runtime task')
+    require(any(o.get('digest') == digest and o.get('size') == video['size']
+                for o in payload.get('objects', [])), 'completion receipt does not bind registered video')
+    return {'task_id': task_id, 'run_id': run_id, 'attempt_id': attempt_id,
+            'completion_event_id': receipt['event_id'], 'video': video}
+
+
+def check_output(path, video):
+    with Path(path).open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    require(Path(path).stat().st_size == video['size'] and 'sha256:' + digest == video['digest'],
+            'materialized video differs from registered output')
+    return digest
+
+
+def disk_free(path):
+    free = shutil.disk_usage(path).free
+    require(free >= DISK_FLOOR, f'free disk {free} below 15 GiB floor')
+    return free
+
+
+def check_timing(wall_seconds, deadline_seconds, peak_rss_bytes):
+    positive(wall_seconds, 'render wall time')
+    positive(deadline_seconds, 'attempt deadline')
+    positive(peak_rss_bytes, 'peak RSS')
+    require(wall_seconds <= deadline_seconds, 'render exceeded attempt deadline')
+    return {'wall_seconds': wall_seconds, 'attempt_deadline_seconds': deadline_seconds,
+            'peak_rss_bytes': peak_rss_bytes}
+
+
+# Use the actual mounted PlayerRef and its native composition viewport, as in
+# App tests/e2e/timeline/viewing-parity/frames.ts. No simulated editor pixels.
+PREVIEW = r"""
+const cfg = JSON.parse(process.env.RENDER_PARITY_CAPTURE);
+const {chromium} = await import(process.env.SAVE_LOOP_PLAYWRIGHT || 'playwright');
+const browser = await chromium.launch({executablePath: process.env.SAVE_LOOP_CHROME, headless: true});
+try {
+  const page = await browser.newPage({viewport: {width: cfg.width + 64, height: cfg.height + 64}, deviceScaleFactor: 1});
+  const url = new URL('/tools/video-editor', cfg.origin);
+  url.search = new URLSearchParams({connect:'1', project:cfg.project, timeline:cfg.timeline});
+  await page.goto(url.toString());
+  const label = page.getByTestId('preview-revision-label');
+  await label.waitFor({timeout:900000});
+  const player = page.locator('[data-testid="video-editor-preview-surface"] .__remotion-player');
+  for (const sample of cfg.samples) {
+    await page.waitForFunction(revision => document.querySelector(`[data-preview-revision="${CSS.escape(revision)}"]`) && !document.querySelector('[data-preview-target]'), cfg.revision, {timeout:900000});
+    await page.evaluate(({frame,width,height}) => {
+      const label = document.querySelector('[data-testid="preview-revision-label"]');
+      const key = Object.keys(label).find(k => k.startsWith('__reactFiber$'));
+      let fiber = key && label[key];
+      for (let d=0; fiber && d<100; d++,fiber=fiber.return) {
+        let hook=fiber.memoizedState;
+        for (let i=0; hook && i<100; i++,hook=hook.next) {
+          const ref=hook.memoizedState?.current;
+          if (typeof ref?.seekTo !== 'function' || typeof ref?.setVolume !== 'function') continue;
+          window.__frameParityPlayer=ref; ref.pause(); ref.seekTo(frame);
+          const host=ref.getContainerNode();
+          if (!host) throw Error('missing native Player host');
+          host.dataset.frameParityNativeHost='true';
+          if (!document.getElementById('frame-parity-native-size')) {
+            const style=document.createElement('style'); style.id='frame-parity-native-size';
+            style.textContent=`[data-frame-parity-native-host="true"]{position:fixed!important;left:32px!important;top:32px!important;z-index:2147483647!important;width:${width}px!important;height:${height}px!important;min-width:${width}px!important;min-height:${height}px!important;flex:0 0 ${width}px!important}`;
+            document.head.appendChild(style);
+          }
+          return;
+        }
+      }
+      throw Error('actual PlayerRef not found');
+    }, {...sample,width:cfg.width,height:cfg.height});
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(({frame,width,height,revision}) => {
+      const ref=window.__frameParityPlayer;
+      const node=document.querySelector('[data-testid="video-editor-preview-surface"] .__remotion-player');
+      const box=node?.getBoundingClientRect();
+      const cover=document.querySelector('[data-testid="preview-first-frame-cover"]');
+      return ref?.getCurrentFrame()===frame && !ref.isPlaying() && ref.getScale()===1 &&
+        box?.width===width && box?.height===height && devicePixelRatio===1 &&
+        document.querySelector(`[data-preview-revision="${CSS.escape(revision)}"]`) &&
+        !document.querySelector('[data-preview-target], [data-testid="preview-loading-placeholder"], [data-testid="preview-media-error"]') &&
+        (!cover || getComputedStyle(cover).opacity==='0') &&
+        [...node.querySelectorAll('img')].every(i=>i.complete && i.naturalWidth>0) &&
+        [...node.querySelectorAll('video')].every(v=>v.readyState>=2 && !v.seeking);
+    }, {...sample,width:cfg.width,height:cfg.height,revision:cfg.revision}, {timeout:60000});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    if (await page.evaluate(()=>window.__frameParityPlayer.getCurrentFrame())!==sample.frame) throw Error('preview frame moved');
+    await player.screenshot({path:sample.path, animations:'disabled'});
+  }
+} finally { await browser.close(); }
+"""
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise ParityError('unexpected redirect from isolated Runtime')
+
+
+def api(origin, path):
+    with build_opener(NoRedirect()).open(origin + '/api/runtime' + path, timeout=60) as response:
+        data = json.load(response)
+    return data.get('data', data)
+
+
+def pages(origin, path):
+    rows, seen = [], set()
+    while True:
+        page = api(origin, path + ('?cursor=' + quote(cursor, safe='') if seen else ''))
+        require(isinstance(page.get('items'), list), 'missing Runtime result page')
+        rows.extend(page['items'])
+        cursor = page.get('next_cursor')
+        if cursor is None:
+            return rows
+        require(isinstance(cursor, str) and cursor and cursor not in seen, 'invalid Runtime pagination')
+        seen.add(cursor)
+
+
+def load(path):
+    return json.loads(path.read_text())
+
+
+def owned_stack(args):
+    root_arg = Path(os.environ['SAVE_LOOP_ROOT'])
+    root = root_arg.resolve(strict=True)
+    require(root_arg == root and (root / '.sl1-stack-owned').read_text() == f'astrid-app-sl1-stack-v1 {root}',
+            'not the exact owned isolated stack')
+    origin = os.environ['SAVE_LOOP_BASE_URL'].rstrip('/')
+    url = urlsplit(origin)
+    require(url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1', '::1')
+            and not (url.username or url.password or url.path or url.query or url.fragment), 'not an isolated local origin')
+    editor, _, door = (int(p) for p in (root / 'ports').read_text().strip().split(','))
+    require(url.port == editor, 'editor origin does not match stack ports')
+    app = args.app.resolve(strict=True)
+    pid = int((root / 'editor.pid').read_text())
+    proc = Path('/proc') / str(pid)
+    require((proc / 'cwd').resolve(strict=True) == app and b'dev-local-workspace.mjs' in (proc / 'cmdline').read_bytes()
+            and os.fsencode(root / 'data') in (proc / 'cmdline').read_bytes(), 'wrong live editor checkout or stack')
+    require(not command(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=app).strip(), 'App checkout has tracked edits')
+    app_sha = command(['git', 'rev-parse', 'HEAD'], cwd=app).decode().strip()
+    program = root / 'program'
+    current = (program / 'current').read_text().strip()
+    require(re.fullmatch(r'[A-Za-z0-9._-]+', current) and current not in ('.', '..'), 'invalid installed version')
+    version = (program / 'versions' / current).resolve(strict=True)
+    require(version.is_relative_to(program / 'versions'), 'installed version escapes stack')
+    pins = check_tuple(app_sha, load(app / 'public/install-manifest.json'), load(app / 'runtime.lock.json'),
+                       load(root / 'install-manifest.json'), load(version / 'manifest.json'))
+    identity = load(version / 'version.json').get('identity')
+    require(isinstance(identity, dict) and identity and api(origin, '/v1/health').get('identity') == identity,
+            'live Runtime identity differs from installed version')
+    env = {k:v for k,v in os.environ.items() if not k.startswith('ASTRID_RUNTIME_')}
+    env.update(HOME=str(root / 'home'), TMPDIR=str(root / 'tmp'), ASTRID_RUNTIME_DATA_ROOT=str(root / 'data'),
+               ASTRID_RUNTIME_DOOR_PORT=str(door), ASTRID_RUNTIME_CLI=str(version / 'py/bin/astrid-runtime'),
+               ASTRID_RUNTIME_LAUNCHER=str(version / 'py/bin/astrid-runtime'))
+    for key, path in {'DATA':'share', 'STATE':'state', 'CACHE':'cache'}.items():
+        env['XDG_' + key + '_HOME'] = str(root / 'home/.local' / path) if key != 'CACHE' else str(root / 'home/.cache')
+    env['XDG_CONFIG_HOME'] = str(root / 'home/.config')
+    cli = version / 'py/bin/astrid'
+    require(cli.is_file() and os.access(cli, os.X_OK), 'missing installed astrid CLI')
+    require(os.path.isabs(env.get('SAVE_LOOP_CHROME', '')) and os.access(env['SAVE_LOOP_CHROME'], os.X_OK), 'missing save-loop Chrome')
+    return root, app, origin, env, cli, pins
+
+
+def manifest_revision(manifest):
+    if manifest.get('variant') == 'film-shaped':
+        head = manifest.get('accepted_head', {})
+    else:
+        head = manifest.get('measurement', {}).get('actual_head', {})
+    revision = head.get('revision_id')
+    require(isinstance(revision, str) and revision, 'missing accepted fixture revision')
+    return revision
+
+
+def peak_sample(root, child):
+    rows = {}
+    for line in command(['ps', '-eo', 'pid=,ppid=,rss=,args=']).decode().splitlines():
+        fields = line.strip().split(None, 3)
+        if len(fields) == 4:
+            pid, parent, rss = map(int, fields[:3]); rows[pid] = (parent, rss, fields[3])
+    owned = {child} | {pid for pid, row in rows.items() if str(root) + '/' in row[2]}
+    while True:
+        more = {pid for pid, row in rows.items() if row[0] in owned} - owned
+        if not more:
+            break
+        owned.update(more)
+    return sum(row[1] for pid, row in rows.items() if pid in owned) * 1024
+
+
+def run_render(args, root, env, scratch, report):
+    started = time.monotonic()
+    peak = 0
+    minimum = disk_free(root)
+    with (scratch / 'render.stdout').open('wb') as stdout, (scratch / 'render.stderr').open('wb') as stderr:
+        with subprocess.Popen(args, env=env, stdout=stdout, stderr=stderr) as child:
+            try:
+                while child.poll() is None:
+                    peak = max(peak, peak_sample(root, child.pid))
+                    minimum = min(minimum, shutil.disk_usage(root).free)
+                    require(time.monotonic() - started <= 3660, 'render CLI did not return within wait ceiling; check admitted task')
+                    time.sleep(1)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+            code = child.returncode
+    report['render_wall_seconds'] = time.monotonic() - started
+    report['peak_sampled_rss_bytes'] = peak
+    report['minimum_free_disk_bytes'] = min(minimum, shutil.disk_usage(root).free)
+    require(report['minimum_free_disk_bytes'] >= DISK_FLOOR, 'disk dropped below 15 GiB during render')
+    require(code == 0, f'product render command failed ({code}); see {scratch}')
+    diagnostics = (scratch / 'render.stderr').read_text(errors='replace')
+    require('owned process identity was reused' not in diagnostics and 'cleanup-uncertain' not in diagnostics,
+            'custody uncertainty in render CLI diagnostics')
+    return load(scratch / 'render.stdout')
+
+
+def log_positions(root):
+    # Only inspect logs in this private stack; never an owner log or a sibling.
+    paths = []
+    for directory, children, files in os.walk(root / 'data', followlinks=False):
+        depth = len(Path(directory).relative_to(root / 'data').parts)
+        children[:] = [c for c in children if depth < 6 and c not in ('objects','media','node_modules','attempts')]
+        for name in ('generic-host.log', 'service-pack-host.log'):
+            path = Path(directory) / name
+            if name in files and not path.is_symlink():
+                paths.append(path)
+    return {path: (path.stat().st_ino, path.stat().st_size) for path in paths}
+
+
+def attempt_deadline(root, offsets, proof):
+    deadlines = []
+    for path, (inode, size) in log_positions(root).items():
+        old_inode, old_size = offsets.get(path, (inode, 0))
+        require(old_inode == inode and size >= old_size, 'host log rotated during render')
+        with path.open('rb') as stream:
+            stream.seek(old_size)
+            for raw in stream:
+                line = raw.decode(errors='replace')
+                require('owned process identity was reused' not in line and 'cleanup-uncertain' not in line,
+                        'custody uncertainty in render host log')
+                marker = 'generic host: lease-pump '
+                if marker not in line:
+                    continue
+                row = json.loads(line.split(marker, 1)[1])
+                if row.get('task_id') == proof['task_id'] and row.get('attempt_id') == proof['attempt_id']:
+                    if row.get('deadline_at') and isinstance(row.get('deadline_remaining_seconds'), (int,float)):
+                        deadlines.append(row['elapsed_seconds'] + row['deadline_remaining_seconds'])
+    require(deadlines, 'missing exact-attempt effective deadline diagnostics')
+    return min(deadlines)
+
+
+def run(args, report):
+    root, app, origin, env, cli, pins = owned_stack(args)
+    report['tuple'] = pins
+    report['free_disk_before_bytes'] = disk_free(root)
+    times = [float(t) for t in args.times.split(',')]
+    require(times and len(set(times)) == len(times) and all(math.isfinite(t) and t >= 0 for t in times), 'invalid sample times')
+    scratch = Path(tempfile.mkdtemp(prefix='render-parity-', dir=root))
+    report['scratch'] = str(scratch)
+    env['SAVE_LOOP_SCRATCH'] = str(scratch)
+    report['stage'] = 'fixture'
+    builder = ['node', 'scripts/save-loop/build-fixture.mjs', '--variant', args.variant]
+    if args.clips is not None:
+        builder += ['--clips', str(args.clips)]
+    if args.content_extent:
+        builder += ['--content-extent']
+    command(builder, cwd=app, env=env, timeout=7200)
+    manifests = list(scratch.glob('manifest-*.json'))
+    require(len(manifests) == 1, 'missing unique generated fixture manifest')
+    manifest = load(manifests[0])
+    require(manifest.get('variant') == args.variant, 'fixture variant mismatch')
+    extent = manifest_extent(manifest)
+    project, timeline = manifest['project_id'], manifest['timeline_id']
+    revision = manifest_revision(manifest)
+    report.update(project_id=project, timeline_id=timeline, revision_id=revision, content_extent_seconds=extent)
+    require(all(t + 1 <= extent + 0.001 for t in times), 'sample audio window extends past authored content')
+    route = '/v1/projects/' + quote(project, safe='') + '/timelines'
+    def check_head():
+        heads = [x for x in pages(origin, route) if x.get('timeline_id') == timeline]
+        require(len(heads) == 1 and heads[0].get('head_revision_id') == revision, 'accepted fixture revision changed')
+    check_head()
+    report['stage'] = 'render'
+    offsets = log_positions(root)
+    result = run_render([str(cli), 'timelines', 'render', '--project', project, timeline, '--wait', '--json', '--timeout-seconds', '3600'], root, env, scratch, report)
+    data = result.get('data', {})
+    task_id, run_id = data.get('kernel_task_id'), data.get('kernel_run_id')
+    require(task_id and run_id, 'render did not return task/run identities')
+    report.update(task_id=task_id, run_id=run_id)
+    task_path = '/v1/tasks/' + quote(task_id, safe='')
+    proof = check_completion(result, api(origin, task_path), pages(origin, '/v1/runs/' + quote(run_id, safe='') + '/events'),
+                             pages(origin, task_path + '/managed-outputs'), project)
+    report.update(proof)
+    check_head()
+    report.update(check_timing(report['render_wall_seconds'], attempt_deadline(root, offsets, proof), report['peak_sampled_rss_bytes']))
+    report['stage'] = 'decode'
+    disk_free(root)
+    video_path = scratch / 'registered-video.mp4'
+    with build_opener(NoRedirect()).open(origin + '/api/runtime/v1/objects/' + quote(proof['video']['object_id'], safe=''), timeout=60) as response, video_path.open('xb') as output:
+        shutil.copyfileobj(response, output)
+    report['output_sha256'] = check_output(video_path, proof['video'])
+    width, height, count, fps = decoded_video(video_path)
+    report['decoded_length_seconds'] = check_duration(count, fps, extent)
+    report['decoded_frames'] = count
+    report['fps'] = str(fps)
+    report['stage'] = 'preview'
+    disk_free(root)
+    samples = [{'time_seconds':t, 'frame':round(t*fps), 'path':str(scratch / f'preview-{i}.png')} for i,t in enumerate(times)]
+    require(all(0 <= sample['frame'] < count for sample in samples), 'sample frame outside decoded output')
+    cfg = {'width':width, 'height':height, 'origin':origin, 'project':project, 'timeline':timeline, 'revision':revision, 'samples':samples}
+    command(['node', '--input-type=module', '-'], cwd=app, env={**env, 'RENDER_PARITY_CAPTURE':json.dumps(cfg)}, input=PREVIEW.encode(), timeout=1800)
+    check_head()
+    report['stage'] = 'compare'
+    disk_free(root)
+    report['rgb_mean_bound'] = RGB_BOUND
+    report['samples'] = []
+    for sample in samples:
+        expected = decode_frame(video_path, width, height, sample['frame'])
+        actual = decode_frame(sample['path'], width, height)
+        row = {'time_seconds': sample['time_seconds'], 'frame': sample['frame'],
+               'rgb_mean_absolute_difference':mean_rgb_difference(expected, actual),
+               'audio':audio_db(video_path, sample['time_seconds'])}
+        report['samples'].append(row)
+        check_frame(expected, actual)
+    require(check_output(video_path, proof['video']) == report['output_sha256'], 'output changed during comparison')
+    report['free_disk_after_bytes'] = disk_free(root)
+    report.update(stage='complete', status='pass')
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--app', type=Path, required=True)
+    parser.add_argument('--variant', choices=('standard', 'film-shaped', 'large-shots'), required=True)
+    parser.add_argument('--clips', type=int)
+    parser.add_argument('--content-extent', action='store_true')
+    parser.add_argument('--times', required=True)
+    args = parser.parse_args(argv)
+    report = {'unit': '87-02', 'variant': args.variant, 'status': 'fail', 'stage': 'preflight'}
+    try:
+        run(args, report)
+    except (Exception, KeyboardInterrupt) as exc:
+        report['error'] = str(exc) or type(exc).__name__
+    print(json.dumps(report, allow_nan=False, sort_keys=True))
+    return 0 if report['status'] == 'pass' else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

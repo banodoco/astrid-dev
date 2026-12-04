@@ -1,0 +1,142 @@
+"""CPU-only checks. No stack, installed renderer, browser or GPU is started."""
+import hashlib
+import json
+import shutil
+from fractions import Fraction
+
+import pytest
+
+import render_parity as parity
+
+
+def test_identical_frames_pass():
+    frame = bytes([5, 8, 20]) * 100
+    assert parity.check_frame(frame, frame) == 0
+
+
+def test_magenta_patch_fails():
+    expected = bytes([5, 8, 20]) * 100
+    actual = bytes([255, 0, 255]) * 10 + expected[30:]
+    with pytest.raises(parity.ParityError, match='RGB mean absolute difference'):
+        parity.check_frame(expected, actual)
+
+
+def test_constant_navy_black_offset_fails():
+    with pytest.raises(parity.ParityError, match='RGB mean absolute difference'):
+        parity.check_frame(bytes([5, 8, 20]) * 100, bytes(300))
+
+
+def test_truncated_output_fails(tmp_path):
+    assert shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg and ffprobe required for decoded-media witness'
+    output = tmp_path / 'short.mp4'
+    parity.command(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                    'color=black:s=32x32:r=10:d=1', '-c:v', 'mpeg4', str(output)])
+    w, h, count, fps = parity.decoded_video(output)
+    assert (w, h, count, fps) == (32, 32, 10, Fraction(10))
+    assert parity.check_duration(count, fps, 1) == 1
+    assert len(parity.decode_frame(output, w, h, 5)) == w*h*3
+    with pytest.raises(parity.ParityError, match='decoded length'):
+        parity.check_duration(count, fps, 2)
+
+
+def evidence():
+    digest = 'sha256:' + hashlib.sha256(b'film').hexdigest()
+    ids = {'task_id': 'task', 'run_id': 'run', 'attempt_id': 'attempt', 'project_id': 'project'}
+    cli = {'ok': True, 'data': {'state': 'completed', 'kernel_task_id': 'task',
+                               'kernel_run_id': 'run', 'kernel_attempt_id': 'attempt'}}
+    objects = [{'digest': digest, 'size': 4, 'kind': 'object', 'name': 'video'}]
+    task = {**ids, 'state': 'completed', 'capability_id': 'rendering.render', 'result': {'outputs': objects}}
+    events = [{'aggregate_type': 'task', 'aggregate_id': 'task', 'event_type': 'task.completed',
+               'event_id': 'receipt', 'payload': {'result': task['result'], 'objects': objects}}]
+    outputs = [{**ids, 'output_port': 'video', 'association_id': 'association', 'object_id': 'object',
+                'digest': digest, 'size': 4}]
+    return cli, task, events, outputs
+
+
+def test_completion_and_registered_output(tmp_path):
+    proof = parity.check_completion(*evidence(), 'project')
+    assert proof['completion_event_id'] == 'receipt'
+    path = tmp_path / 'output.mp4'
+    path.write_bytes(b'film')
+    assert parity.check_output(path, proof['video']) == hashlib.sha256(b'film').hexdigest()
+    path.write_bytes(b'fake')
+    with pytest.raises(parity.ParityError, match='registered output'):
+        parity.check_output(path, proof['video'])
+
+
+def test_missing_completion_receipt_fails():
+    cli, task, _, outputs = evidence()
+    with pytest.raises(parity.ParityError, match='missing unique completion receipt'):
+        parity.check_completion(cli, task, [], outputs, 'project')
+
+
+def test_swapped_attempt_fails():
+    cli, task, events, outputs = evidence()
+    outputs[0]['attempt_id'] = 'other'
+    with pytest.raises(parity.ParityError, match='attempt_id mismatch'):
+        parity.check_completion(cli, task, events, outputs, 'project')
+
+
+def test_manifest_must_supply_independent_content_extent():
+    assert parity.manifest_extent({'measurements': {'content_extent_seconds': 195.967}}) == 195.967
+    with pytest.raises(parity.ParityError, match='content_extent_seconds'):
+        parity.manifest_extent({'measurement': {'duration_seconds': 196}})
+
+
+def test_tuple_mismatch_fails():
+    agent, runtime, app = 'a'*40, 'b'*40, 'c'*40
+    manifest = {'agent': {'sha': agent}, 'runtime': {'sha': runtime}}
+    lock = {'source_commit': runtime}
+    assert parity.check_tuple(app, manifest, lock, manifest, manifest) == {
+        'app': app, 'agent': agent, 'runtime': runtime}
+    with pytest.raises(parity.ParityError, match='runtime tuple mismatch'):
+        parity.check_tuple(app, manifest, lock, manifest, {'agent': {'sha': agent}, 'runtime': {'sha': 'd'*40}})
+
+
+def test_attempt_deadline_and_rss_are_required():
+    assert parity.check_timing(10, 11, 42)['peak_rss_bytes'] == 42
+    with pytest.raises(parity.ParityError, match='attempt deadline'):
+        parity.check_timing(12, 11, 42)
+    with pytest.raises(parity.ParityError, match='peak RSS'):
+        parity.check_timing(10, 11, 0)
+
+
+def test_audio_window_is_decoded(tmp_path):
+    assert shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg and ffprobe required for decoded audio witness'
+    path = tmp_path / 'tone.wav'
+    parity.command(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                    'sine=frequency=440:sample_rate=48000:duration=1', str(path)])
+    result = parity.audio_db(path, 0)
+    assert result['samples'] == 48000 and -22 < result['rms_dbfs'] < -20 and not result['silence']
+    with pytest.raises(parity.ParityError, match='truncated'):
+        parity.audio_db(path, 0.5)
+
+
+def test_cli_fails_closed_without_live_stack(monkeypatch, capsys):
+    monkeypatch.delenv('SAVE_LOOP_ROOT', raising=False)
+    assert parity.main(['--app', '.', '--variant', 'film-shaped', '--times', '1']) == 1
+    assert '"status": "fail"' in capsys.readouterr().out
+
+
+def test_standard_missing_extent_refuses_before_render(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(parity, 'owned_stack', lambda args: (tmp_path, tmp_path, 'http://127.0.0.1:2400', {}, tmp_path / 'astrid', {}))
+    monkeypatch.setattr(parity, 'disk_free', lambda path: parity.DISK_FLOOR)
+
+    def build(args, *, cwd, env, **kwargs):
+        assert args[1] == 'scripts/save-loop/build-fixture.mjs'
+        scratch = parity.Path(env['SAVE_LOOP_SCRATCH'])
+        (scratch / 'manifest-one.json').write_text(json.dumps({'variant': 'standard', 'measurement': {'duration_seconds': 196}}))
+        return b''
+
+    monkeypatch.setattr(parity, 'command', build)
+    monkeypatch.setattr(parity, 'run_render', lambda *args: pytest.fail('render called without independent extent'))
+    assert parity.main(['--app', '.', '--variant', 'standard', '--times', '1']) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report['stage'] == 'fixture' and report['status'] == 'fail' and 'content_extent_seconds' in report['error']
+
+
+def test_missing_or_changed_completion_payload_refuses():
+    cli, task, events, outputs = evidence()
+    events[0]['payload'] = {'result': task['result'], 'objects': []}
+    with pytest.raises(parity.ParityError, match='does not bind registered video'):
+        parity.check_completion(cli, task, events, outputs, 'project')
