@@ -1,0 +1,29 @@
+name: LM-6 hosted capacity probe
+
+on:
+  push:
+    branches: ['proof/79/lm6-capacity']
+
+permissions: {}
+
+jobs:
+  capacity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Measure available space for LM-6 fixture and scratch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(uname -s)" = Linux
+          {
+            printf 'Runner: %s (%s)\n' "$RUNNER_OS" "$RUNNER_ARCH"
+            printf 'Image: %s %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            df -B1 --output=source,avail,target "$GITHUB_WORKSPACE" "$RUNNER_TEMP" "$HOME"
+            stat -c 'device=%d path=%n' "$GITHUB_WORKSPACE" "$RUNNER_TEMP" "$HOME"
+            floor=$((21 * 1024 * 1024 * 1024))
+            available=$(df -B1 --output=avail "$RUNNER_TEMP" | tail -n 1 | tr -d '[:space:]')
+            printf 'Fixture/scratch initial minimum (bytes): %s\n' "$floor"
+            printf 'Available bytes above initial minimum: %s\n' "$((available - floor))"
+          } | tee "$GITHUB_STEP_SUMMARY"
