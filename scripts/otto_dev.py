@@ -1482,8 +1482,11 @@ def _dev_claim_ready(workspace, args):
     owner = args.session if ctx.lane else manager
     status = ctx.fields["Status"]
     if status == "active":
-        if ctx.fields["Owner"] != owner:
-            return ["active plan belongs to a different recorded accountable session"]
+        # Plans activated by hand name their owner in prose ("h3-orchestrator,
+        # session [`session_…`](…)"); claim rewrites the line to the bare id.
+        if not re.search(rf"(?<![\w-]){re.escape(owner)}(?![\w-])", ctx.fields["Owner"]):
+            return [f"active plan belongs to a different recorded accountable session: its Owner line "
+                    f"does not name {owner!r}; if that session owns it now, record it there first"]
         return []
     if status != "queued":
         return ["plan claim requires a queued plan (start-session)"]
