@@ -1315,6 +1315,37 @@ def _dev_dependency_review(ctx, row, board, run):
                     _dev_dependency_merge(ctx, finding, board, run)
 
 
+# A row closed by hand before the close transition existed: "[x] <sha> …".
+_DEV_LEGACY_CLOSED = re.compile(r"\[x\] ([0-9a-f]{7,40})(?![0-9A-Za-z])")
+
+
+def _dev_legacy_merge(ctx, row):
+    """Accept a legacy closed row whose commit is on a recorded plan branch (Lead, 4 Dec).
+
+    The text is not trusted: the commit must resolve in a repository with a
+    recorded plan branch and be an ancestor of that branch's tip. Rows in the
+    current "[x] merged …; READY-PROOF …" form never take this path.
+    """
+    from urllib.parse import quote
+
+    sha = _DEV_LEGACY_CLOSED.match(row.progress)[1]
+    for repository, branch in _dev_branch_pairs(ctx).items():
+        try:
+            commit = _dev_api("GET", f"/repos/{repository}/commits/{sha}")
+            ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
+        except ValueError:
+            continue
+        full = commit.get("sha") if isinstance(commit, dict) else None
+        obj = ref.get("object") if isinstance(ref, dict) else None
+        tip = obj.get("sha") if isinstance(obj, dict) else None
+        if (isinstance(full, str) and _DEV_SHA.fullmatch(full) and full.startswith(sha)
+                and isinstance(tip, str) and _DEV_SHA.fullmatch(tip)
+                and _dev_dependency_ancestor(repository, full, tip)):
+            return full
+    raise ValueError(f"legacy closed row names {sha}, which is not on a recorded plan branch; "
+                     "close it with task close")
+
+
 def _dev_check_dependencies(ctx, row):
     dependencies = _dev_dependencies(ctx, row)
     missing = [other.task_id for other in dependencies if not _dev_closed(other, ctx)]
@@ -1336,6 +1367,8 @@ def _dev_check_dependencies(ctx, row):
             elif (ctx.number == 38 and ctx.release == 17 and other.task_id == "38-01"
                   and not other.progress.startswith("[x] merged ")):
                 _dev_legacy_38_01(ctx, other, board, run)
+            elif _DEV_LEGACY_CLOSED.match(other.progress):
+                _dev_legacy_merge(ctx, other)
             else:
                 _dev_dependency_merge(ctx, other, board, run)
         except ValueError as exc:
