@@ -971,6 +971,75 @@ def _dev_38_main_holder(ctx, row):
     return holder
 
 
+def _dev_38_first_merge(root, row, head):
+    """The fresh task branch starts at its old draft and first merges Round D."""
+    old = _DEV_38_CONTINUATIONS[row.task_id][2]
+    round_d = "da775a2c5d934f4d3335a445d9f6400e1f2b9763"
+    if not _DEV_SHA.fullmatch(head) or not _dev_ancestor(root, old, head):
+        raise ValueError(f"{row.task_id}: fresh task head does not contain its exact old draft")
+    commits = _dev_git(root, "rev-list", "--first-parent", "--reverse", f"{old}..{head}")
+    first = commits.stdout.splitlines()[0] if not commits.returncode and commits.stdout.splitlines() else ""
+    if not _DEV_SHA.fullmatch(first):
+        raise ValueError(f"{row.task_id}: fresh task has no Round D merge")
+    parents = _dev_git(root, "rev-list", "--parents", "-n", "1", first)
+    if parents.returncode or parents.stdout.split() != [first, old, round_d]:
+        raise ValueError(f"{row.task_id}: first fresh commit must merge pinned Round D into the old draft")
+
+
+def _dev_38_first_merge_remote(row, head):
+    old = _DEV_38_CONTINUATIONS[row.task_id][2]
+    round_d = "da775a2c5d934f4d3335a445d9f6400e1f2b9763"
+    seen = set()
+    current = head
+    for _ in range(1000):
+        if not _DEV_SHA.fullmatch(current) or current in seen:
+            break
+        seen.add(current)
+        commit = _dev_api("GET", f"/repos/banodoco/astrid-runtime/commits/{current}")
+        parents = commit.get("parents") if isinstance(commit, dict) else None
+        if (not isinstance(commit, dict) or commit.get("sha") != current
+                or not isinstance(parents, list) or not parents
+                or any(not isinstance(parent, dict) or not _DEV_SHA.fullmatch(parent.get("sha") or "")
+                       for parent in parents)):
+            break
+        shas = [parent["sha"] for parent in parents]
+        if shas[0] == old:
+            if shas == [old, round_d]:
+                return
+            break
+        current = shas[0]
+    raise ValueError(f"{row.task_id}: fresh task first commit does not merge pinned Round D into the old draft")
+
+
+def _dev_38_review_remote(ctx, board, run, review, merge, head, holder):
+    item = _dev_linked_comment(ctx, board, review)
+    message = _dev_dependency_message(item.get("body") or "", "ACCEPT")
+    reviewed = next((sha for sha in (merge, head)
+                     if re.search(rf"(?<![0-9a-fA-F]){sha}(?![0-9a-fA-F])", message.body)), None)
+    if message.run != run or not reviewed or message.from_session == holder:
+        raise ValueError("continuation needs an independent ACCEPT on the exact candidate or merged SHA")
+    trees = []
+    for sha in (reviewed, merge):
+        commit = _dev_api("GET", f"/repos/banodoco/astrid-runtime/git/commits/{sha}")
+        tree = commit.get("tree") if isinstance(commit, dict) else None
+        if (not isinstance(commit, dict) or commit.get("sha") != sha
+                or not isinstance(tree, dict) or not _DEV_SHA.fullmatch(tree.get("sha") or "")):
+            raise ValueError("continuation reviewed and merged trees cannot be resolved")
+        trees.append(tree["sha"])
+    if trees[0] != trees[1]:
+        raise ValueError("continuation reviewed tree differs from merged tree")
+    return message.body
+
+
+def _dev_38_retained_review(row, body):
+    if row.task_id != "38-03":
+        return None
+    lines = re.findall(r"(?m)^retained-handle-lifetime: (\S+) - ACCEPT new retained-handle lifetime authority$", body)
+    if len(lines) != 1 or len(re.findall(r"(?m)^retained-handle-lifetime:", body)) != 1:
+        raise ValueError("38-03 requires one independent ACCEPT of the exact new retained-handle lifetime authority test")
+    return lines[0]
+
+
 def _dev_closed(row, ctx=None):
     if ctx is not None and _dev_is_38_continuation(ctx, row):
         return _dev_38_continuation_state(row)[2] is not None
@@ -1072,8 +1141,10 @@ def _dev_dependency_ancestor(repository, ancestor, descendant):
 def _dev_dependency_merge(ctx, row, board, run):
     from urllib.parse import quote
 
+    progress = (_dev_38_continuation_state(row)[2] if _dev_is_38_continuation(ctx, row)
+                else row.progress)
     match = re.fullmatch(r"\[x\] merged ([0-9a-f]{40}); READY-PROOF (\S+); "
-                         r"proof (\S+); claims left: (\S.*)", row.progress)
+                         r"proof (\S+); claims left: (\S.*)", progress or "")
     if not match:
         raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
     merge, ready_link, proof, claims = match.groups()
@@ -1119,6 +1190,22 @@ def _dev_dependency_merge(ctx, row, board, run):
     # proof, and a passing run for another commit cannot unblock a card.
     if _dev_run_evidence(ctx, board, row, repository, merge, proof) != proof:
         raise ValueError("dependency proof is not the recorded canonical proof link")
+    if _dev_is_38_continuation(ctx, row):
+        if repository != "banodoco/astrid-runtime":
+            raise ValueError("continuation dependency must be in astrid-runtime")
+        holder = _dev_38_main_holder(ctx, row)
+        if _dev_38_main_progress(ctx, row) != row.progress:
+            raise ValueError("continuation close must first be recorded on main")
+        if message.from_session != holder:
+            raise ValueError("continuation READY-PROOF author differs from the canonical holder")
+        _dev_38_source_evidence(ctx, row, check_live_ref=True)
+        _dev_38_first_merge_remote(row, head)
+        review = closed[0][len(prefix):-len(suffix)]
+        review_body = _dev_38_review_remote(ctx, board, run, review, merge, head, holder)
+        approved_retained = _dev_38_retained_review(row, review_body)
+        from p38_native_proof import verify_native_proof
+        receipt = _dev_linked_comment(ctx, board, proof)
+        verify_native_proof(card=row.task_id, sha=merge, receipt=receipt.get("body") or "", api=_dev_api, claims=claims, approved_retained=approved_retained)
 
 
 def _dev_legacy_38_01(ctx, row, board, run):
@@ -1997,8 +2084,6 @@ def _dev_run_evidence(ctx, board, row, repository, sha, reference):
 def _dev_close_evidence(workspace, args):
     ctx = _dev_context(workspace, args)
     row = _dev_task_row(ctx, args.card)
-    if _dev_is_38_continuation(ctx, row):
-        raise ValueError(f"{row.task_id}: continuation close awaits the approved native proof and retained-ref route")
     if _DEV_REVIEW.fullmatch(row.task_id):
         raise ValueError("review rows close through review verdict")
     _dev_check_dependencies(ctx, row)
@@ -2016,6 +2101,11 @@ def _dev_close_evidence(workspace, args):
     if not _dev_ancestor(root, merge, tip) or not _dev_ancestor(root, head, merge):
         raise ValueError(f"{row.task_id}: merge is not on the recorded plan branch "
                          "or does not contain the READY-PROOF head (close-task step 4)")
+    if _dev_is_38_continuation(ctx, row):
+        if repository != "banodoco/astrid-runtime":
+            raise ValueError(f"{row.task_id}: continuation must close in astrid-runtime")
+        _dev_38_source_evidence(ctx, row, check_live_ref=True)
+        _dev_38_first_merge(root, row, head)
     proof = _dev_run_evidence(ctx, board, row, repository, merge, args.run)
     # Closure does not delete anything. Confirm the manager already performed
     # the cleanup named by close-task rather than emitting a false closed line.
@@ -2026,6 +2116,8 @@ def _dev_close_evidence(workspace, args):
     review = args.review
     if not isinstance(review, str) or not review.strip() or "\n" in review or "\r" in review or "|" in review:
         raise ValueError("--review needs one recorded review link or not-needed reason")
+    if _dev_is_38_continuation(ctx, row) and re.fullmatch(r"not needed: \S.*", review, re.I):
+        raise ValueError(f"{row.task_id}: an independent exact-tree review is required")
     if not re.fullmatch(r"not needed: \S.*", review, re.I):
         item = _dev_linked_comment(ctx, board, review)
         review_message = _dev_parse_message(workspace, item.get("body") or "")
@@ -2035,7 +2127,8 @@ def _dev_close_evidence(workspace, args):
                          if re.search(rf"(?<![0-9a-fA-F]){sha}(?![0-9a-fA-F])",
                                       review_message.body)), None)
         if (review_message.message_type != "ACCEPT" or review_message.run != message.run
-                or reviewed is None):
+                or reviewed is None or (_dev_is_38_continuation(ctx, row)
+                                         and review_message.from_session == message.from_session)):
             raise ValueError("review evidence must be ACCEPT on the exact candidate or merged SHA")
         reviewed_tree = _dev_git(root, "rev-parse", "--verify", f"{reviewed}^{{tree}}")
         merged_tree = _dev_git(root, "rev-parse", "--verify", f"{merge}^{{tree}}")
@@ -2044,6 +2137,12 @@ def _dev_close_evidence(workspace, args):
             raise ValueError("review evidence needs resolvable reviewed and merged trees")
         if reviewed_tree.stdout.strip() != merged_tree.stdout.strip():
             raise ValueError("reviewed tree differs from merged tree; ACCEPT on the exact merged SHA required")
+    if _dev_is_38_continuation(ctx, row):
+        approved_retained = _dev_38_retained_review(row, review_message.body)
+        from p38_native_proof import verify_native_proof
+        item = _dev_linked_comment(ctx, board, proof)
+        verify_native_proof(card=row.task_id, sha=merge, receipt=item.get("body") or "", api=_dev_api,
+                            claims=ready[5], approved_retained=approved_retained)
     # With an explicitly not-needed review, the exact merged-head proof above
     # supplies the tree match; there is no reviewed candidate to compare.
     claims = ready[5]
@@ -2051,6 +2150,13 @@ def _dev_close_evidence(workspace, args):
               f"claims left: {claims}, branch deleted, worktree removed")
     progress = (f"[x] merged {merge}; READY-PROOF {args.ready_proof}; "
                 f"proof {proof}; claims left: {claims}")
+    if _dev_is_38_continuation(ctx, row):
+        original, holder, _ = _dev_38_continuation_state(row)
+        if not holder:
+            raise ValueError(f"{row.task_id}: continuation has no holder")
+        progress = f"{original}; holder: {holder}; {progress}"
+        from types import SimpleNamespace
+        _dev_38_continuation_state(SimpleNamespace(task_id=row.task_id, progress=progress))
     if "|" in progress or len(progress) > 600:
         raise ValueError("Progress would exceed its documented single-cell limit")
     if _dev_closed(row, ctx) and row.progress != progress:
@@ -2074,13 +2180,18 @@ def _dev_task_close_guard(workspace, args):
 
 
 def _dev_task_close_effects(workspace, args):
-    from otto.effects import update_table_row
+    from otto.effects import record_from_template, update_table_row
 
     ctx, row, board, progress, closed = _dev_close_evidence(workspace, args)
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{args.merge} -->"
+    if _dev_is_38_continuation(ctx, row):
+        record = record_from_template(workspace.root, ctx.path / "tasks.md",
+                                      _dev_progress_record(ctx.tasks, row, progress), previous=ctx.tasks)
+    else:
+        record = update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER,
+                                  row.task_id, {"Progress": progress}, task_id=True)
     return (
-        update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER,
-                         row.task_id, {"Progress": progress}, task_id=True),
+        record,
         _dev_post(workspace, ctx, board, args, "MERGED",
                   f"MERGED {row.task_id} {args.merge}\nREADY-PROOF {args.ready_proof}\n"
                   f"{marker}\n{closed}", marker, role=_dev_close_role(ctx, args)),
@@ -2142,9 +2253,6 @@ def _dev_review_covered(ctx, row):
                 row.task_id == "R" and re.fullmatch(r"R\d+\.\d+", other.task_id)):
             if other not in covered:
                 covered.append(other)
-    for other in covered:
-        if _dev_is_38_continuation(ctx, other) and _dev_closed(other, ctx):
-            raise ValueError(f"{other.task_id}: continuation close is not yet supported for review")
     missing = [other.task_id for other in covered if not _dev_closed(other, ctx)]
     if missing:
         raise ValueError(f"{row.task_id}: unmerged covered cards {', '.join(missing)}")
@@ -2184,6 +2292,9 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
     covered = _dev_review_covered(ctx, row)
     authors = set()
     for other in covered:
+        if _dev_is_38_continuation(ctx, other):
+            run = _dev_board_run(workspace, board)
+            _dev_dependency_merge(ctx, other, board, run)
         links = re.findall(r"READY-PROOF\s+(https://github\.com/[^\s;,)<]+)",
                            other.progress)
         if len(links) != 1:
@@ -2673,9 +2784,6 @@ def _dev_complete_state(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
         raise ValueError("plan complete requires an active or already completed plan")
-    for row in ctx.rows:
-        if _dev_is_38_continuation(ctx, row) and _dev_closed(row, ctx):
-            raise ValueError(f"{row.task_id}: continuation close is not yet supported for completion")
     open_rows = [row.task_id for row in ctx.rows if not _dev_closed(row, ctx)]
     if not ctx.rows or open_rows:
         raise ValueError(f"plan has unclosed rows: {', '.join(open_rows) or 'no task rows'}")
@@ -2691,6 +2799,8 @@ def _dev_complete_state(workspace, args):
 
     for row in ctx.rows:
         if not _DEV_REVIEW.fullmatch(row.task_id):
+            if _dev_is_38_continuation(ctx, row):
+                _dev_dependency_merge(ctx, row, board, _dev_board_run(workspace, board))
             if row.progress.startswith("declined: "):
                 continue
             merged = re.search(r"\bmerged ([0-9a-f]{40})\b", row.progress)
