@@ -877,7 +877,103 @@ def _dev_task_row(ctx, card):
     return matches[0]
 
 
-def _dev_closed(row):
+# Only these two explicitly authorized Release 17 continuations use this
+# grammar. The entire historical state remains part of the Progress cell.
+_DEV_38_CONTINUATIONS = {
+    "38-02": (131, "p38/recovery-38-02-darwin-backend",
+              "17f9698c1f1ac1ffd608308b5950a93bc558502d",
+              "Release 17 (owner, 28 Nov 2026; continue astrid-runtime#131) — "
+              "[ ] in flight: Runtime draft #131 (`17f9698c`); a real macOS run reached "
+              "HTTP 200 with the fixture fix; hosted jobs red. Joined to the shared broker "
+              "by draft #137 (`e1fb47bf`)"),
+    "38-03": (132, "p38/recovery-38-03-windows-authority",
+              "3958840cf5711e798e88afddc9ee207d0f23f6d1",
+              "Release 17 (owner, 28 Nov 2026; continue astrid-runtime#132) — "
+              "[ ] in flight: Runtime draft #132; no real Windows run"),
+}
+
+
+def _dev_is_38_continuation(ctx, row):
+    return (ctx.repository.casefold() == "banodoco/astrid-dev" and ctx.number == 38
+            and ctx.release == 17 and row.task_id in _DEV_38_CONTINUATIONS)
+
+
+def _dev_38_continuation_state(row):
+    original = _DEV_38_CONTINUATIONS[row.task_id][3]
+    pattern = (re.escape(original) + r"(?:; holder: ([A-Za-z0-9][A-Za-z0-9_.:/-]*))?"
+               r"(?:; (\[x\] merged [0-9a-f]{40}; READY-PROOF \S+; proof \S+; claims left: \S.*))?")
+    match = re.fullmatch(pattern, row.progress)
+    holders = re.findall(r"(?:^|;\s*)holder:\s*", row.progress)
+    closes = re.findall(r"(?:^|;\s*)\[x\] merged\b", row.progress)
+    if (not match or (match[2] and not match[1]) or len(row.progress) > 600
+            or len(holders) > 1 or len(closes) > 1):
+        raise ValueError(f"{row.task_id}: invalid, ambiguous or oversized continuation record")
+    return original, match[1], match[2]
+
+
+def _dev_38_source_evidence(ctx, row, *, check_live_ref):
+    """The authorized handover and cessation are immutable, bounded inputs."""
+    number, branch, head, _ = _DEV_38_CONTINUATIONS[row.task_id]
+    required = {
+        7405266570: (2086, "peteromallet", (branch, head, "HANDOVER EVIDENCE", "claims left")),
+        7405507925: (2086, "AstridPseudon", ("attest cessation", "38-02", "38-03", branch, head[:8])),
+        7406545521: (2696, "AstridPseudon", ("Cessation: resolved", "main as the serializer", branch, head[:8])),
+        7406646893: (2693, "peteromallet", ("sole dispatcher", "checked merged PR", branch, head[:8])),
+    }
+    for identity, (issue, author, parts) in required.items():
+        item = _dev_api("GET", f"/repos/banodoco/astrid-dev/issues/comments/{identity}")
+        if (not isinstance(item, dict) or item.get("id") != identity
+                or item.get("issue_url") != f"https://api.github.com/repos/banodoco/astrid-dev/issues/{issue}"
+                or item.get("user", {}).get("login") != author
+                or any(part not in (item.get("body") or "") for part in parts)):
+            raise ValueError(f"{row.task_id}: missing or altered authorized continuation evidence {identity}")
+    if check_live_ref:
+        pull = _dev_api("GET", f"/repos/banodoco/astrid-runtime/pulls/{number}")
+        source = pull.get("head") if isinstance(pull, dict) else None
+        source_repo = source.get("repo") if isinstance(source, dict) else None
+        if (not isinstance(source, dict) or not isinstance(source_repo, dict)
+                or pull.get("number") != number or pull.get("state") != "open"
+                or source.get("ref") != branch or source.get("sha") != head
+                or str(source_repo.get("full_name", "")).casefold() != "banodoco/astrid-runtime"):
+            raise ValueError(f"{row.task_id}: recorded continuation ref is missing or moved")
+
+
+def _dev_38_main_progress(ctx, row):
+    import base64
+    import binascii
+    path = (ctx.path / "tasks.md").as_posix()
+    result = _dev_api("GET", f"/repos/{ctx.repository}/contents/{path}?ref=main")
+    if (not isinstance(result, dict) or result.get("path") != path
+            or result.get("encoding") != "base64" or not isinstance(result.get("content"), str)):
+        raise ValueError("cannot read canonical continuation Progress on main")
+    try:
+        encoded = "".join(result["content"].split())
+        text = base64.b64decode(encoded, validate=True).decode("utf-8")
+        rows = [item for item in _dev_rows(text) if item.task_id == row.task_id]
+    except (ValueError, UnicodeError, binascii.Error) as exc:
+        raise ValueError("cannot parse canonical continuation Progress on main") from exc
+    if len(rows) != 1:
+        raise ValueError("cannot identify canonical continuation row on main")
+    _dev_38_continuation_state(rows[0])
+    return rows[0].progress
+
+
+def _dev_38_main_holder(ctx, row):
+    original, holder, closed = _dev_38_continuation_state(row)
+    if not holder:
+        raise ValueError(f"{row.task_id}: no recorded continuation holder")
+    canonical = _dev_38_main_progress(ctx, row)
+    from types import SimpleNamespace
+    _, main_holder, main_closed = _dev_38_continuation_state(
+        SimpleNamespace(task_id=row.task_id, progress=canonical))
+    if main_holder != holder or (main_closed and main_closed != closed):
+        raise ValueError(f"{row.task_id}: continuation holder must first be recorded on main")
+    return holder
+
+
+def _dev_closed(row, ctx=None):
+    if ctx is not None and _dev_is_38_continuation(ctx, row):
+        return _dev_38_continuation_state(row)[2] is not None
     return row.progress.startswith("[x]") or (
         "." in row.task_id and row.progress.startswith("declined: ")
         and bool(row.progress.removeprefix("declined: ").strip()))
@@ -1032,7 +1128,7 @@ def _dev_legacy_38_01(ctx, row, board, run):
     round_d = "da775a2c5d934f4d3335a445d9f6400e1f2b9763"
     marker = f"<!-- otto:plan:38:task:38-01:merge:{merge} -->"
     if (ctx.repository.casefold() != "banodoco/astrid-dev" or ctx.number != 38
-            or ctx.release != 17 or row.task_id != "38-01" or not _dev_closed(row)
+            or ctx.release != 17 or row.task_id != "38-01" or not _dev_closed(row, ctx)
             or board.get("number") != 2693 or run != "r17-core"):
         raise ValueError("legacy 38-01 bridge does not apply to this dependency")
     bridges = [item for item in _dev_comments(ctx, board)
@@ -1115,7 +1211,7 @@ def _dev_dependency_review(ctx, row, board, run):
             if not re.fullmatch(pattern, identity):
                 raise ValueError("review dependency names a finding from another review")
             if not finding.outcome.endswith(" (nonblocking)"):
-                if not _dev_closed(finding):
+                if not _dev_closed(finding, ctx):
                     raise ValueError(f"review dependency has open blocking finding {identity}")
                 if not finding.progress.startswith("declined: "):
                     _dev_dependency_merge(ctx, finding, board, run)
@@ -1123,7 +1219,7 @@ def _dev_dependency_review(ctx, row, board, run):
 
 def _dev_check_dependencies(ctx, row):
     dependencies = _dev_dependencies(ctx, row)
-    missing = [other.task_id for other in dependencies if not _dev_closed(other)]
+    missing = [other.task_id for other in dependencies if not _dev_closed(other, ctx)]
     if missing:
         raise ValueError(f"{row.task_id}: unmerged dependencies {', '.join(missing)} "
                          "(start-session, Check the brief first)")
@@ -1520,9 +1616,20 @@ def _dev_task_claim_guard(workspace, args):
     if ctx.fields["Status"] != "active":
         return ["task claim requires an active authorized plan (start-session)"]
     _dev_token(args.holder, "holder")
-    if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row):
+    if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
     _dev_check_dependencies(ctx, row)
+    if _dev_is_38_continuation(ctx, row):
+        original, holder, closed = _dev_38_continuation_state(row)
+        if closed:
+            return [f"{row.task_id}: already closed"]
+        if holder and holder != args.holder:
+            return [f"{row.task_id}: already held by {holder}; resolve its reservation"]
+        main_progress = _dev_38_main_progress(ctx, row)
+        if main_progress not in {original, row.progress}:
+            return [f"{row.task_id}: canonical Progress on main differs; refresh before claim"]
+        _dev_38_source_evidence(ctx, row, check_live_ref=main_progress == original)
+        return []
     holder = _DEV_HOLDER.search(row.progress)
     if holder and holder[1] != args.holder:
         return [f"{row.task_id}: already held by {holder[1]}; resolve its reservation"]
@@ -1556,18 +1663,27 @@ def _dev_task_claim_effects(workspace, args):
     ctx = _dev_context(workspace, args)
     row = _dev_task_row(ctx, args.card)
     board = _dev_board(ctx)
-    progress = row.progress if _DEV_HOLDER.search(row.progress) else f"[ ] holder: {args.holder}"
+    if _dev_is_38_continuation(ctx, row):
+        original, holder, closed = _dev_38_continuation_state(row)
+        if closed or (holder and holder != args.holder):
+            raise ValueError(f"{row.task_id}: continuation state changed before claim effects")
+        progress = row.progress if holder else f"{original}; holder: {args.holder}"
+        main_progress = _dev_38_main_progress(ctx, row)
+        if main_progress not in {original, progress}:
+            raise ValueError(f"{row.task_id}: canonical Progress on main differs; refresh before claim")
+    else:
+        progress = row.progress if _DEV_HOLDER.search(row.progress) else f"[ ] holder: {args.holder}"
+        main_progress = progress
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:holder:{args.holder} -->"
-    # RESERVATION is the existing body format; STATUS is the registered
-    # envelope (the workspace has no RESERVATION header type).
-    return (
-        # Compare-and-publish the exact previous table bytes. The generic
-        # row effect alone would overwrite a concurrent holder after its guard.
-        record_from_template(workspace.root, ctx.path / "tasks.md",
-                             _dev_progress_record(ctx.tasks, row, progress), previous=ctx.tasks),
-        _dev_post(workspace, ctx, board, args, "STATUS",
-                  f"RESERVATION {row.task_id} holder: {args.holder}", marker),
-    )
+    # Main, not an unmerged checkout or board post, serializes the two carried
+    # cards. The first call prepares the record; retry after its checked PR has
+    # merged to main to publish the normal reservation marker.
+    record = record_from_template(workspace.root, ctx.path / "tasks.md",
+                                  _dev_progress_record(ctx.tasks, row, progress), previous=ctx.tasks)
+    if _dev_is_38_continuation(ctx, row) and main_progress != progress:
+        return (record,)
+    return (record, _dev_post(workspace, ctx, board, args, "STATUS",
+                             f"RESERVATION {row.task_id} holder: {args.holder}", marker))
 
 
 def _dev_branch_pairs(ctx):
@@ -1667,6 +1783,8 @@ def _dev_worker_ready(workspace, ctx, board, row, reference):
     if ready[2] not in {expected, padded}:
         raise ValueError(f"{row.task_id}: READY-PROOF names a different task branch")
     holder = _DEV_HOLDER.search(row.progress)
+    if _dev_is_38_continuation(ctx, row):
+        _dev_38_main_holder(ctx, row)
     if holder and holder[1] != message.from_session:
         raise ValueError(f"{row.task_id}: READY-PROOF author differs from the recorded holder")
     return comment, message, ready
@@ -1879,12 +1997,14 @@ def _dev_run_evidence(ctx, board, row, repository, sha, reference):
 def _dev_close_evidence(workspace, args):
     ctx = _dev_context(workspace, args)
     row = _dev_task_row(ctx, args.card)
+    if _dev_is_38_continuation(ctx, row):
+        raise ValueError(f"{row.task_id}: continuation close awaits the approved native proof and retained-ref route")
     if _DEV_REVIEW.fullmatch(row.task_id):
         raise ValueError("review rows close through review verdict")
     _dev_check_dependencies(ctx, row)
     board = _dev_board(ctx)
     _, message, ready = _dev_worker_ready(workspace, ctx, board, row, args.ready_proof)
-    if not _dev_closed(row) and not _DEV_HOLDER.search(row.progress):
+    if not _dev_closed(row, ctx) and not _DEV_HOLDER.search(row.progress):
         raise ValueError(f"{row.task_id}: record a holder using task claim first")
     repository, head = ready[1].casefold(), ready[3]
     merge = args.merge
@@ -1933,7 +2053,7 @@ def _dev_close_evidence(workspace, args):
                 f"proof {proof}; claims left: {claims}")
     if "|" in progress or len(progress) > 600:
         raise ValueError("Progress would exceed its documented single-cell limit")
-    if _dev_closed(row) and row.progress != progress:
+    if _dev_closed(row, ctx) and row.progress != progress:
         raise ValueError("card already closed with different evidence")
     return ctx, row, board, progress, closed
 
@@ -2022,7 +2142,10 @@ def _dev_review_covered(ctx, row):
                 row.task_id == "R" and re.fullmatch(r"R\d+\.\d+", other.task_id)):
             if other not in covered:
                 covered.append(other)
-    missing = [other.task_id for other in covered if not _dev_closed(other)]
+    for other in covered:
+        if _dev_is_38_continuation(ctx, other) and _dev_closed(other, ctx):
+            raise ValueError(f"{other.task_id}: continuation close is not yet supported for review")
+    missing = [other.task_id for other in covered if not _dev_closed(other, ctx)]
     if missing:
         raise ValueError(f"{row.task_id}: unmerged covered cards {', '.join(missing)}")
     return [other for other in covered if not _DEV_REVIEW.fullmatch(other.task_id)
@@ -2100,7 +2223,7 @@ def _dev_review_start_state(workspace, args):
     identity = "; ".join(f"repository: {repo}; reviewed: {base}...{head}"
                          for repo, (base, head, _) in ranges.items())
     declaration = f"reviewer: {reviewer}; {identity}"
-    if (_dev_closed(row) or "verdict:" in row.progress) and used >= maximum:
+    if (_dev_closed(row, ctx) or "verdict:" in row.progress) and used >= maximum:
         raise ValueError(f"{row.task_id}: review already closed or at maximum {maximum}; "
                          "never start a round past its maximum (review step 5)")
     if previous and "verdict:" not in row.progress:
@@ -2109,7 +2232,7 @@ def _dev_review_start_state(workspace, args):
         raise ValueError(f"{row.task_id}: round {used} already started with another reviewer or head")
     if used >= maximum:
         raise ValueError(f"{row.task_id}: review at maximum {maximum}; no further round")
-    if _dev_closed(row):
+    if _dev_closed(row, ctx):
         raise ValueError(f"{row.task_id}: review already accepted")
     board = _dev_board(ctx)
     authors = _dev_review_author_evidence(workspace, ctx, row, ranges, board)
@@ -2226,7 +2349,7 @@ def _dev_review_verdict_state(workspace, args):
     current = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+)", row.progress)
     if current and current[1] != verdict:
         raise ValueError("review already has a different verdict")
-    if _dev_closed(row) and not current:
+    if _dev_closed(row, ctx) and not current:
         raise ValueError("review already closed without this recorded verdict")
     prior = re.search(r"\bfindings: ([A-Za-z0-9.,-]+)", row.progress)
     if prior:
@@ -2285,7 +2408,7 @@ def _dev_verdict_record(workspace, state, link):
             new_rows.append("| " + " | ".join((
                 f"{identity} {outcome}", finding["route"], finding["depends on"],
                 finding["scope"], finding["focused proof"], "[ ]")) + " |\n")
-        if blocking and (not existing or not _dev_closed(existing)):
+        if blocking and (not existing or not _dev_closed(existing, ctx)):
             blocking_open.append(identity)
     close = verdict == "ACCEPT" or (used == maximum and not blocking_open)
     prefix = "[x] " if close else ""
@@ -2372,7 +2495,9 @@ def _dev_submit_state(workspace, args):
             raise ValueError("worker submission requires --card and its recorded holder")
         row = _dev_task_row(ctx, args.card)
         holder = _DEV_HOLDER.search(row.progress)
-        if not holder or holder[1] != args.session or _dev_closed(row):
+        if _dev_is_38_continuation(ctx, row):
+            _dev_38_main_holder(ctx, row)
+        if not holder or holder[1] != args.session or _dev_closed(row, ctx):
             raise ValueError("session is not the card's recorded open holder")
     elif role == "reviewer":
         if not args.row:
@@ -2539,7 +2664,7 @@ def _dev_verified_review_record(workspace, ctx, board, row):
                 outcome, finding["route"], finding["depends on"],
                 finding["scope"], finding["focused proof"]):
             raise ValueError(f"{identity}: finding card fields differ from the linked verdict")
-        if not _dev_closed(existing):
+        if not _dev_closed(existing, ctx):
             raise ValueError(f"{identity}: finding needs a merged or declined disposition")
     return [(repository, head) for repository, _, head in ranges]
 
@@ -2548,7 +2673,10 @@ def _dev_complete_state(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
         raise ValueError("plan complete requires an active or already completed plan")
-    open_rows = [row.task_id for row in ctx.rows if not _dev_closed(row)]
+    for row in ctx.rows:
+        if _dev_is_38_continuation(ctx, row) and _dev_closed(row, ctx):
+            raise ValueError(f"{row.task_id}: continuation close is not yet supported for completion")
+    open_rows = [row.task_id for row in ctx.rows if not _dev_closed(row, ctx)]
     if not ctx.rows or open_rows:
         raise ValueError(f"plan has unclosed rows: {', '.join(open_rows) or 'no task rows'}")
     board = _dev_board(ctx, allow_closed=True)
