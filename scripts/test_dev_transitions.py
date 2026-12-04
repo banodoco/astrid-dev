@@ -1197,6 +1197,14 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.tasks.write_text(original.replace("test_demo | [ ] |", "test_demo | [x] 0badc0de |", 1),
                               encoding="utf-8")
         self.refused("not on a recorded plan branch", "task-claim", *claim)
+        # A repository label narrows the lookup: Dev is this workspace, Agent is not recorded here.
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | [x] Dev {on_branch[:8]}; merged-tree proof |", 1), encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | [x] Agent {on_branch[:8]} |", 1), encoding="utf-8")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
         self.tasks.write_text(original, encoding="utf-8")
 
     def test_cross_plan_dependencies_require_closed_card_without_local_board_proof(self):
