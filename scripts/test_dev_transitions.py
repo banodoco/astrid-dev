@@ -1135,6 +1135,47 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(len(result.posted), 1)
         self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
 
+    def test_cross_plan_dependencies_require_closed_card_without_local_board_proof(self):
+        self.define(two_tasks=True)
+        plan_text = (self.folder / "plan.md").read_text(encoding="utf-8")
+        (self.folder / "plan.md").write_text(plan_text.replace("**Status:** queued", "**Status:** active"),
+                                               encoding="utf-8")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        other = self.projects / "99-other"
+        other.mkdir()
+        (other / "plan.md").write_text("# Plan 99\n", encoding="utf-8")
+        other_tasks = other / "tasks.md"
+        other_tasks.write_text(TASKS.replace("| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |",
+                                            "| CC-5 Build demo | N | — | demo.py | python3 -m unittest test_demo | [x] |"),
+                              encoding="utf-8")
+        original = self.tasks.read_text(encoding="utf-8")
+        cross = original.replace("| D-2 Finish demo | N | D-1 |", "| D-2 Finish demo | N | Plan 99 CC-5 |")
+        self.tasks.write_text(cross, encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertFalse(result.ok, result.render())
+        self.assertNotIn("Plan 99 CC-5", result.render())
+        # The closed cross-plan card passes; the claim stops later, on the fixture board.
+        self.assertNotIn("expected exactly one card", result.render())
+        self.assertNotIn("unmerged dependencies", result.render())
+
+        other_tasks.write_text(other_tasks.read_text(encoding="utf-8").replace("| [x] |", "| [ ] |", 1),
+                               encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertFalse(result.ok, result.render())
+        self.assertIn("Plan 99 CC-5", result.render())
+        other_tasks.write_text(TASKS.replace("| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |",
+                                             "| CC-6 Build demo | N | — | demo.py | python3 -m unittest test_demo | [x] |"),
+                               encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertFalse(result.ok, result.render())
+        self.assertIn("Plan 99 CC-5", result.render())
+
+        # Same-plan dependencies still require the existing recorded merge proof.
+        self.tasks.write_text(original, encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertFalse(result.ok, result.render())
+        self.assertIn("D-1", result.render())
+
     def test_external_otto_release_dependency_uses_recorded_source(self):
         self.define(two_tasks=True)
         self.claim()
