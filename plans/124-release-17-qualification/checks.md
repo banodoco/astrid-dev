@@ -100,6 +100,10 @@ No live GPU venue is authorized. Every cell is **NOT RUN / unqualified-live**; n
 | Windows | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 | Linux | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 
+## Named unproved limits
+
+- **Q5 / Plan 121 recovery:** Successful retry after an actual conflict-record fsync failure in one history is unproved. Per the [Lead decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7410690278), Release 17 closure does not require that combined claim. Two separate repository-owned test obligations remain: an untyped same-head fsync failure with no save, followed by a successful exact-body and exact-key retry with the suffix completing; and a real attributable moved conflict with fsync failure, exact restart custody and an exact-body and exact-key retry that remains in conflict, without the restore probe clearing the historical conflict. Both require their specified controls and evidence; neither is marked passed here. This limit is not a claim that the combined success is impossible, a support withdrawal, or a waiver of supported harm.
+
 ## Verdict
 
 No verdict yet. On the frozen candidate the independent Qualifier records Tier 1 evidence, any unadvertised-route limits and Tier 2 dispositions, with the Lead's recommendation and separate owner approval. Release 17 is the 0.1 milestone only when this bar is actually met.
