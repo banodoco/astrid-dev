@@ -1,0 +1,6 @@
+extension-cross-browser: cut=6 copy=6 cut-only=0 copy-only=0
+playwright-timeline-chrome-export: cut=3 copy=3 cut-only=0 copy-only=0
+extension-accessibility: cut=9 copy=9 cut-only=0 copy-only=0
+extension-visual: cut=1 copy=1 cut-only=0 copy-only=0
+playwright-timeline: cut=36 copy=36 cut-only=0 copy-only=0
+playwright-default: cut=48 copy=48 cut-only=0 copy-only=0
