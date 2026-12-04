@@ -1149,6 +1149,27 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                              "--holder", "worker-2", dry_run=True)
         self.assertNotIn("unmerged dependencies", result.render())
 
+    def test_prose_prerequisites_are_not_read_as_cards(self):
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        original = self.tasks.read_text(encoding="utf-8")
+        prose = original.replace("| D-2 Finish demo | N | D-1 |",
+                                 "| D-2 Finish demo | N | owner's go; a machine with `npm install` |")
+        self.assertNotEqual(prose, original)
+        self.tasks.write_text(prose, encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("expected exactly one card", result.render())
+        self.assertNotIn("unmerged dependencies", result.render())
+        # A real card beside prose is still checked, and a lone unknown ID is refused.
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | owner's go; D-1 |"), encoding="utf-8")
+        self.assertIn("D-1", self.invoke("task-claim", *claim, dry_run=True).render())
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | D-9 |"), encoding="utf-8")
+        self.refused("expected exactly one card 'D-9'", "task-claim", *claim)
+        self.tasks.write_text(original, encoding="utf-8")
+
     def test_dependencies_require_recorded_closure_on_plan_branch(self):
         self.define(two_tasks=True)
         self.claim()

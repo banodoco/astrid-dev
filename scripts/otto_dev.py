@@ -1085,7 +1085,14 @@ def _dev_dependencies(ctx, row):
             if len(matches) != 1 or not matches[0].progress.startswith("[x]"):
                 raise ValueError(f"{row.task_id}: cross-plan dependency {identity} is missing, ambiguous or not closed")
         else:
-            local.extend(_dev_task_row(ctx, item) for item in clause.split())
+            words = clause.split()
+            known = [word for word in words if sum(other.task_id == word for other in ctx.rows) == 1]
+            # A prose prerequisite ("owner's go", "a machine with npm install") names
+            # no card; the manager attests it. A lone unknown word is still read as
+            # a card, so a mistyped ID is refused rather than skipped.
+            if not known and (len(words) > 1 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", clause)):
+                continue
+            local.extend(_dev_task_row(ctx, item) for item in words)
     # Resolve external evidence, not a fictional row. Review coverage also uses
     # this reader and must receive only actual local cards.
     for clause in external:
