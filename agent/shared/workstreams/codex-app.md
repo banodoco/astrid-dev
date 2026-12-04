@@ -64,9 +64,9 @@ Open a new chat in Chrome and name it:
 
 ## Share Chrome
 
-Managers on one computer share one Chrome. They take it in short, exclusive bursts, leasing it on banodoco/astrid-dev#2086, the board the dependable lane's managers already use:
-1. Before any Chrome use, read #2086. If a `CHROME LEASE` there has no later release, set a 5-minute wake-up (`send_later` or the equivalent) and try again then. Keep working on everything that needs no browser meanwhile; never post a HOLD or stop a card because the browser is leased (owner, 1 Dec 2026). A card holds only for a real reason: an unmerged dependency, a file another writer holds on the same branch, or an owner decision.
-2. Otherwise post `CHROME LEASE <name>: <purpose>. Please leave shared Chrome untouched until release.`, do one short burst (open or resume the chat, send, release: minutes, not an hour; the chat keeps thinking after you release), then post `Chrome lease <comment id> released` on #2086 and name it in your next STATUS.
+Managers on one computer share one Chrome. They take it in short, exclusive bursts, leasing it on banodoco/astrid-dev#2795, the board the dependable lane's managers already use:
+1. Before any Chrome use, read #2795. If a `CHROME LEASE` there has no later release, set a 5-minute wake-up (`send_later` or the equivalent) and try again then. Keep working on everything that needs no browser meanwhile; never post a HOLD or stop a card because the browser is leased (owner, 1 Dec 2026). A card holds only for a real reason: an unmerged dependency, a file another writer holds on the same branch, or an owner decision.
+2. Otherwise post `CHROME LEASE <name>: <purpose>. Please leave shared Chrome untouched until release.`, do one short burst (open or resume the chat, send, release: minutes, not an hour; the chat keeps thinking after you release), then post `Chrome lease <comment id> released` on #2795 and name it in your next STATUS.
 3. A draft already in the new-chat composer while you hold the lease is left over from an earlier burst, because a lease is exclusive: clear it, or open a fresh tab, and send your message.
 4. A manager that is waiting for work needs no Chrome and takes no lease.
 
