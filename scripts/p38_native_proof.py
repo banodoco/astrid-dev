@@ -1,0 +1,304 @@
+"""Verify the one-job native proof for the two authorized Plan 38 continuations.
+
+This reader adds no authority to run a job or to claim/close a task.  The caller
+must also apply the ordinary close, scope, reservation and review checks.
+"""
+from datetime import datetime, timezone
+import re
+import shlex
+
+ANCHOR_URL = "https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7409002271"
+ANCHOR_TIME = "2026-12-04T10:38:41Z"
+REPO = "banodoco/astrid-runtime"
+FILES = {
+    "38-02": ("tests/test_process_binding_provider.py", "tests/test_role_custody_authority.py",
+              "tests/test_local_worker_handoff.py"),
+    "38-03": ("tests/test_process_binding_provider.py", "tests/test_platform_signaling.py",
+              "tests/test_windows_runtime_launch.py"),
+}
+_SHA = re.compile(r"[0-9a-f]{40}")
+_JOB = re.compile(r"https://github\.com/banodoco/astrid-runtime/actions/runs/([1-9]\d*)/job/([1-9]\d*)")
+_NODE = re.compile(r"tests/[A-Za-z0-9_./-]+\.py::test_[A-Za-z0-9_]+(?:\[[^\]\r\n]+\])?")
+_ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+_TIMESTAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z (.*)")
+_CHECKOUT = re.compile(r'\[command\](?:"[A-Za-z]:\\[^"\r\n]*\\git\.exe"|(?:\S*/)?git) log -1 --format=%H', re.I)
+_POSIX_SHELL = re.compile(r"shell: (?:\S*/)?(?:bash|sh) (?:--noprofile --norc )?-e(?: -o pipefail)? \{0\}")
+_WINDOWS_SHELL = re.compile(r'''shell: [A-Za-z]:\\Program Files\\PowerShell\\[0-9]+\\pwsh\.EXE -command "\. '\{0\}'"''', re.I)
+
+
+def _field(body, key):
+    values = re.findall(rf"(?m)^{re.escape(key)}: ([^\r\n]+)$", body)
+    if len(values) != 1:
+        raise ValueError(f"native receipt needs exactly one {key} field")
+    return values[0].strip()
+
+
+def _time(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value):
+        raise ValueError("native proof needs exact UTC timestamps")
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise ValueError("native proof has an invalid timestamp") from exc
+
+
+def _parse_lines(log):
+    if not isinstance(log, str) or not log:
+        raise ValueError("native job log unavailable")
+    lines = []
+    for raw in log.removeprefix("\ufeff").splitlines():
+        match = _TIMESTAMP.fullmatch(raw)
+        if not match:
+            raise ValueError("native job log has malformed timestamps")
+        lines.append((_time(match[1] + "Z"), _ANSI.sub("", match[2]).rstrip()))
+    return lines
+
+
+def _group(prefix, name):
+    indices = [i for i, (_, text) in enumerate(prefix) if text == f"##[group]{name}"]
+    if len(indices) != 1:
+        raise ValueError(f"native job needs one runner {name} group")
+    start = indices[0] + 1
+    end = next((i for i in range(start, len(prefix)) if prefix[i][1] == "##[endgroup]"), None)
+    if end is None or any(prefix[i][1].startswith("##[group]") for i in range(start, end)):
+        raise ValueError(f"native job has malformed runner {name} group")
+    return [text for _, text in prefix[start:end]]
+
+
+def _setup(lines, card, job):
+    first = next((i for i, (_, text) in enumerate(lines) if text.startswith("##[group]Run ")), None)
+    if first is None:
+        raise ValueError("native job has no runner setup or test step")
+    prefix = lines[:first]
+    provisioner = _group(prefix, "Runner Image Provisioner")
+    operating = _group(prefix, "Operating System")
+    image = _group(prefix, "Runner Image")
+    if provisioner.count("Hosted Compute Agent") != 1 or len(operating) < 2:
+        raise ValueError("native proof requires GitHub-hosted runner setup")
+    image_lines = [line.removeprefix("Image: ") for line in image if line.startswith("Image: ")]
+    image_versions = [line.removeprefix("Version: ") for line in image if line.startswith("Version: ")]
+    if (len(image_lines) != 1 or len(image_versions) != 1
+            or not re.fullmatch(r"[A-Za-z0-9._-]+", image_lines[0])
+            or not re.fullmatch(r"[A-Za-z0-9._-]+", image_versions[0])
+            or not re.fullmatch(r"\d+(?:\.\d+)+", operating[1])):
+        raise ValueError("native runner image or OS version is missing")
+    expected = "macos" if card == "38-02" else "windows"
+    if not image_lines[0].lower().startswith(expected + "-"):
+        raise ValueError("native runner image is the wrong platform")
+    if ((card == "38-02" and operating[0] != "macOS") or
+            (card == "38-03" and not operating[0].startswith("Microsoft Windows"))):
+        raise ValueError("native runner OS is the wrong platform")
+    names = [text.removeprefix("Complete job name: ") for _, text in prefix
+             if text.startswith("Complete job name: ")]
+    if len(names) != 1 or names[0] != job.get("name"):
+        raise ValueError("native job name does not match the runner log")
+    return image_lines[0], image_versions[0], operating[0], operating[1]
+
+
+def _direct_pytest(command):
+    if re.search(r"[;&|<>`$#\r\n]", command):
+        return None
+    try:
+        argv = shlex.split(command)
+    except ValueError:
+        return None
+    if len(argv) < 5 or not re.fullmatch(r"python(?:3(?:\.\d+)?)?", argv[0]) or argv[1:3] != ["-m", "pytest"]:
+        return None
+    args = argv[3:]
+    # One direct test invocation, with no deselecting filters, wrappers or shell
+    # composition. -rA makes per-node results visible in the captured log.
+    if args.count("-m") != 1 or args.index("-m") + 1 >= len(args) or args[args.index("-m") + 1] != "":
+        return None
+    if args.count("-rA") != 1:
+        return None
+    selectors = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "-m":
+            i += 2
+        elif arg in {"-q", "-v", "-vv", "-rA"}:
+            i += 1
+        elif re.fullmatch(r"tests/[A-Za-z0-9_./-]+\.py(?:::[A-Za-z0-9_]+(?:\[[^\]\r\n]+\])?)*", arg):
+            selectors.append(arg)
+            i += 1
+        else:
+            return None
+    return selectors if len(selectors) == len(set(selectors)) and selectors else None
+
+
+def _proof_nodes(lines, job, sha, card):
+    starts = [i for i, (_, text) in enumerate(lines) if text.startswith("##[group]Run ")]
+    proved = set()
+    full_files = set()
+    skipped = set()
+    for start, stop in zip(starts, starts[1:] + [len(lines)]):
+        command = lines[start][1].removeprefix("##[group]Run ")
+        selectors = _direct_pytest(command)
+        if not selectors:
+            continue
+        if start + 3 >= stop or lines[start + 1][1] != command:
+            continue
+        shell = lines[start + 2][1]
+        if (card == "38-02" and not _POSIX_SHELL.fullmatch(shell)) or (card == "38-03" and not _WINDOWS_SHELL.fullmatch(shell)):
+            continue
+        end = next((i for i in range(start + 3, stop) if lines[i][1] == "##[endgroup]"), None)
+        if end is None:
+            continue
+        # No script lines can hide behind a displayed direct command. Only the
+        # runner's environment block may follow its shell declaration.
+        if start + 3 < end:
+            if lines[start + 3][1] != "env:" or not all(
+                    re.fullmatch(r"  [A-Za-z_][A-Za-z0-9_]*:.*", lines[i][1])
+                    for i in range(start + 4, end)):
+                continue
+        checkouts = [lines[i + 1][1] for i in range(start - 1) if _CHECKOUT.fullmatch(lines[i][1])]
+        if not checkouts or checkouts[-1] != sha:
+            continue
+        when = lines[start][0]
+        steps = [step for step in job.get("steps", []) if isinstance(step, dict)
+                 and step.get("started_at") and step.get("completed_at")
+                 and _time(step["started_at"]) <= when <= _time(step["completed_at"])]
+        if len(steps) != 1 or steps[0].get("status") != "completed" or steps[0].get("conclusion") != "success":
+            continue
+        step_start, step_end = _time(steps[0]["started_at"]), _time(steps[0]["completed_at"])
+        if not (_time(job["started_at"]) <= step_start <= when <= step_end <= _time(job["completed_at"])):
+            continue
+        output = [text for at, text in lines[end + 1:stop] if at <= step_end]
+        joined = "\n".join(output)
+        summary = re.search(r"(?m)^=+\s*[1-9]\d* passed(?:, \d+ (?:skipped|deselected|warnings?))* in [\d.]+s(?: \([^)]+\))?\s*=+$|^[1-9]\d* passed(?:, \d+ (?:skipped|deselected|warnings?))* in [\d.]+s$", joined)
+        if (re.search(r"(?im)^(?:FAILED|ERROR|XFAIL|XPASS|##\[error\])\b", joined)
+                or re.search(r"\b[1-9]\d* (?:failed|errors?|xfailed|xpassed|deselected)\b", joined, re.I)
+                or not summary):
+            continue
+        skips = [text for text in output if re.fullmatch(r"SKIPPED \[([1-9]\d*)\] tests/[^\s:]+\.py:\d+: \S.*", text)]
+        expected_skips = re.search(r"\b(\d+) skipped\b", summary[0])
+        if sum(int(re.match(r"SKIPPED \[(\d+)\]", line)[1]) for line in skips) != (int(expected_skips[1]) if expected_skips else 0):
+            continue
+        skipped.update(skips)
+        full_files.update(selector for selector in selectors if "::" not in selector)
+        for text in output:
+            match = re.match(r"^PASSED (tests/[^\s]+)", text)
+            if not match:
+                continue
+            node = match[1]
+            # Do not credit a node that the displayed command did not select.
+            if not any(node == sel or node.startswith(sel + "::") or
+                       ("::" in sel and node.startswith(sel + "[")) for sel in selectors):
+                continue
+            proved.add(node)
+    return proved, full_files, skipped
+
+
+def _read_github_log(repository, job_id):
+    """Fetch GitHub's plaintext job log without accepting other destinations."""
+    import subprocess
+
+    if repository != REPO or type(job_id) is not int or job_id < 1:
+        raise ValueError("native log needs the exact Runtime repository and job")
+    endpoint = f"/repos/{REPO}/actions/jobs/{job_id}/logs"
+    try:
+        result = subprocess.run(["gh", "api", "--hostname", "github.com", "--method", "GET", endpoint],
+                                capture_output=True, encoding="utf-8", timeout=60, check=False)
+    except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
+        raise ValueError("native job log unavailable") from exc
+    if result.returncode or not isinstance(result.stdout, str) or not result.stdout:
+        raise ValueError("native job log unavailable")
+    return result.stdout
+
+
+def verify_native_proof(*, card, sha, receipt, claims, api, read_log=None):
+    """Return the canonical job URL or raise ValueError; never launch a job.
+
+    ``api(method, endpoint)`` returns decoded GitHub JSON. ``read_log(repo,
+    job_id)`` optionally supplies the decoded exact job log; by default it is
+    fetched via ``gh api``. The receipt is the board proof
+    document also checked by the caller's normal focused-proof machinery.
+    """
+    if card not in FILES or not isinstance(sha, str) or not _SHA.fullmatch(sha):
+        raise ValueError("native proof is only defined for exact 38-02/03 SHAs")
+    if (not isinstance(claims, str) or not claims.strip() or "\n" in claims or "\r" in claims
+            or _field(receipt, "claims left") != claims):
+        raise ValueError("native receipt claims must match READY-PROOF and closure")
+    if (_field(receipt, "job-order") != ANCHOR_URL or
+            _field(receipt, "job-order-created-at") != ANCHOR_TIME):
+        raise ValueError("native job-order receipt differs from the authorized attestation")
+    anchor = api("GET", "/repos/banodoco/astrid-dev/issues/comments/7409002271")
+    if (not isinstance(anchor, dict) or anchor.get("id") != 7409002271
+            or anchor.get("issue_url") != "https://api.github.com/repos/banodoco/astrid-dev/issues/2696"
+            or not isinstance(anchor.get("user"), dict)
+            or anchor["user"].get("login") != "AstridPseudon"
+            or anchor.get("created_at") != ANCHOR_TIME
+            or "with the owner's go" not in (anchor.get("body") or "")
+            or "Push and hosted-CI hold lifted" not in (anchor.get("body") or "")):
+        raise ValueError("native job-order attestation is missing or altered")
+    job_url = _field(receipt, "job")
+    match = _JOB.fullmatch(job_url)
+    if not match or _field(receipt, "commit") != sha or _field(receipt, "result") != "PASS":
+        raise ValueError("native receipt needs exact Runtime job URL, SHA and PASS")
+    run_id, job_id = map(int, match.groups())
+    run_path = f"/repos/{REPO}/actions/runs/{run_id}"
+    job_path = f"/repos/{REPO}/actions/jobs/{job_id}"
+    run, job = api("GET", run_path), api("GET", job_path)
+    if (not isinstance(run, dict) or run.get("id") != run_id or run.get("status") != "completed"
+            or run.get("conclusion") not in {"success", "failure"} or run.get("head_sha") != sha
+            or type(run.get("run_attempt")) is not int or run["run_attempt"] < 1
+            or _time(run.get("created_at")) <= _time(ANCHOR_TIME)
+            or _time(run.get("run_started_at")) <= _time(ANCHOR_TIME)):
+        raise ValueError("native run is not an exact post-order completed run")
+    labels = job.get("labels") if isinstance(job, dict) else None
+    platform = "macos" if card == "38-02" else "windows"
+    if (not isinstance(job, dict) or job.get("id") != job_id or job.get("run_id") != run_id
+            or job.get("run_attempt") != run["run_attempt"] or job.get("head_sha") != sha
+            or job.get("status") != "completed" or job.get("conclusion") != "success"
+            or _time(job.get("started_at")) <= _time(ANCHOR_TIME)
+            or _time(job["started_at"]) < _time(run["run_started_at"])
+            or _time(job.get("completed_at")) < _time(job["started_at"])
+            or job.get("runner_group_name") != "GitHub Actions"
+            or not isinstance(job.get("runner_name"), str)
+            or not re.fullmatch(r"GitHub Actions [0-9]+", job["runner_name"])
+            or not isinstance(labels, list) or not all(isinstance(x, str) for x in labels)
+            or any(x.casefold() == "self-hosted" for x in labels)
+            or not any(re.fullmatch(platform + r"-[a-zA-Z0-9._-]+", x, re.I) for x in labels)
+            or not isinstance(job.get("steps"), list)):
+        raise ValueError("native proof requires the exact successful GitHub-hosted platform job")
+    lines = _parse_lines((read_log or _read_github_log)(REPO, job_id))
+    image, version, os_name, os_version = _setup(lines, card, job)
+    if (_field(receipt, "runner-image") != f"{image} {version}" or
+            _field(receipt, "runner-os") != f"{os_name} {os_version}" or
+            _field(receipt, "job-name") != job.get("name")):
+        raise ValueError("native receipt image, OS or job does not match the same job")
+    try:
+        selectors = shlex.split(_field(receipt, "selectors"))
+    except ValueError as exc:
+        raise ValueError("native receipt selectors are malformed") from exc
+    required = list(FILES[card])
+    retained = None
+    if card == "38-03":
+        retained = _field(receipt, "retained-handle")
+        if (not _NODE.fullmatch(retained) or not retained.startswith("tests/test_windows_")
+                or not re.search(r"handle|authority", retained, re.I)
+                or not re.search(r"retain|outlive|lifetime|preserv|adopt", retained, re.I)):
+            raise ValueError("native Windows proof needs a named retained-handle lifetime test")
+        required.append(retained)
+    if len(selectors) != len(set(selectors)) or set(selectors) != set(required):
+        raise ValueError("native receipt must name exactly the required selectors")
+    passed, full_files, skipped = _proof_nodes(lines, job, sha, card)
+    if not set(FILES[card]).issubset(full_files):
+        raise ValueError("native job must execute each required file without node narrowing")
+    for selector in required:
+        if not any(node == selector or node.startswith(selector + "::") or
+                   ("::" in selector and node.startswith(selector + "[")) for node in passed):
+            raise ValueError(f"native job lacks an executed passing selector: {selector}")
+    # The Lead permits genuinely unavailable checks as explicit unqualified
+    # claims, but a skip is never credited as a passing native test.
+    if skipped:
+        unqualified = re.findall(r"(?m)^unqualified-native: (SKIPPED \[[1-9]\d*\] tests/[^\s:]+\.py:\d+: \S.*)$", receipt)
+        if len(unqualified) != len(set(unqualified)) or set(unqualified) != skipped or any(node not in claims for node in skipped):
+            raise ValueError("native skipped nodes need explicit unqualified-native claims")
+    current_run, current_job = api("GET", run_path), api("GET", job_path)
+    if (not isinstance(current_run, dict) or not isinstance(current_job, dict)
+            or any(current_run.get(k) != run.get(k) for k in ("id", "status", "conclusion", "head_sha", "run_attempt", "created_at", "run_started_at"))
+            or any(current_job.get(k) != job.get(k) for k in ("id", "run_id", "run_attempt", "head_sha", "status", "conclusion", "started_at", "completed_at", "name", "runner_name", "runner_group_name", "labels", "steps"))):
+        raise ValueError("native job or run changed while proof was read")
+    return job_url

@@ -173,16 +173,6 @@ class ContinuationClaimTests(unittest.TestCase):
                     self.assertEqual(effects[1], "one-post")
                     post.assert_called_once()
 
-    def test_continuation_close_cannot_fall_back_to_generic_proof(self):
-        for card in dev._DEV_38_CONTINUATIONS:
-            record = self.row(card, self.row(card).progress + "; holder: author-a")
-            with self.subTest(card=card), patch.object(dev, "_dev_context", return_value=self.ctx), \
-                 patch.object(dev, "_dev_task_row", return_value=record), \
-                 patch.object(dev, "_dev_run_evidence") as proof:
-                with self.assertRaisesRegex(ValueError, "awaits the approved native proof"):
-                    dev._dev_close_evidence(None, SimpleNamespace(card=card, run="linux-passing"))
-                proof.assert_not_called()
-
     def test_forged_local_close_does_not_authorize_review_or_completion(self):
         for card in dev._DEV_38_CONTINUATIONS:
             original = self.row(card).progress
@@ -190,12 +180,22 @@ class ContinuationClaimTests(unittest.TestCase):
                         + "; READY-PROOF u; proof v; claims left: none")
             target = self.row(card, progress)
             self.ctx.rows = [target]
-            with self.subTest(card=card), patch.object(dev, "_dev_dependencies", return_value=(target,)):
-                with self.assertRaisesRegex(ValueError, "not yet supported for review"):
-                    dev._dev_review_covered(self.ctx, self.row("R", "[ ]"))
-            with patch.object(dev, "_dev_context", return_value=self.ctx):
-                with self.assertRaisesRegex(ValueError, "not yet supported for completion"):
+            self.ctx.fields = {"Status": "active"}
+            with self.subTest(card=card), \
+                 patch.object(dev, "_dev_review_covered", return_value=[target]), \
+                 patch.object(dev, "_dev_board_run", return_value="run"), \
+                 patch.object(dev, "_dev_dependency_merge", side_effect=ValueError("unverified close")) as verify:
+                with self.assertRaisesRegex(ValueError, "unverified close"):
+                    dev._dev_review_author_evidence(None, self.ctx, self.row("R", "[ ]"), {}, {})
+                verify.assert_called_once()
+            with patch.object(dev, "_dev_context", return_value=self.ctx), \
+                 patch.object(dev, "_dev_board", return_value={}), \
+                 patch.object(dev, "_dev_branch_pairs", return_value={}), \
+                 patch.object(dev, "_dev_board_run", return_value="run"), \
+                 patch.object(dev, "_dev_dependency_merge", side_effect=ValueError("unverified close")) as verify:
+                with self.assertRaisesRegex(ValueError, "unverified close"):
                     dev._dev_complete_state(None, SimpleNamespace())
+                verify.assert_called_once()
 
     def test_effects_refuse_holder_changed_after_guard(self):
         for card in dev._DEV_38_CONTINUATIONS:
