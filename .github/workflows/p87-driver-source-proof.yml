@@ -1,0 +1,39 @@
+name: Plan 87 exact driver source proof
+
+on:
+  push:
+    branches: ['proof/87/driver-source']
+
+permissions:
+  contents: read
+
+jobs:
+  focused-driver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b3dd405bc6fda9bff41855f9d49ef1a74c5a3a7c
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install focused proof dependencies
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+          ffmpeg -version | sed -n '1p'
+          python -m pip install pytest==9.0.2
+      - name: Verify the exact candidate and run its CPU tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'b3dd405bc6fda9bff41855f9d49ef1a74c5a3a7c'
+          test -z "${SAVE_LOOP_ROOT:-}${SAVE_LOOP_BASE_URL:-}"
+          python -m pytest -q -p no:cacheprovider --junitxml="$RUNNER_TEMP/p87-result.xml" \
+            plans/87-render-works/evidence/r16/test_render_parity.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plan-87-driver-junit
+          path: ${{ runner.temp }}/p87-result.xml
+          if-no-files-found: warn
