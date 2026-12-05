@@ -18,18 +18,18 @@ The finished commits and their proof, the release brief, its plan list, lanes an
 
 ## Procedure
 
-Find what it belongs to, place it, move the commits to an honest branch, post it, and land it like any other fix.
+Find what it belongs to, place it, move the commits to an honest branch, ask the Lead, and land it like any other fix.
 
 ## Completion
 
-The issue or task links the branch and the proof, the Branches table has its row, the lane board has its line, and the pull request into `release/<N>/main` names the issue.
+The issue or task links the branch and the proof, the Branches table has its row, the Lead's board has its request, and the pull request into `release/<N>/main` names the issue.
 
 Enter through [astrid-dev](../../start.md). Terms follow the [glossary](../glossary.md).
 
 ## Steps
 
-1. **Find what it belongs to.** Search as [follow-up step 1](follow-up.md#steps) does. If an included plan owns it (a sweep plan owns friction fixes), hand the commits to that plan's manager and stop: it lands on `release/<N>/plan-<PP>`. If it is structural enough to need a plan, file an `idea` issue. Otherwise file an issue with the evidence and the check that proves it.
+1. **Find what it belongs to.** Search as [follow-up step 1](follow-up.md#steps) does. If an included plan's own scope covers it, hand the commits to that plan's manager and stop: it lands on `release/<N>/plan-<PP>`. If it is structural enough to need a plan, file an `idea` issue. Otherwise file the issue the change answers (a `bug` for a failure, an `observation` for something wrong, slow or awkward), with the evidence and the check that proves it.
 2. **Place it.** It is in a release only by the `release:<N>` label, set by the owner or the release Lead ([release step 5](release.md#how-a-release-runs)). Finished is not placed.
 3. **Branch it honestly.** Cut `release/<N>/<topic>` from `release/<N>/main` and merge your commits into it, unchanged. Don't rebase: merging keeps every reviewed commit and needs no force-push ([commits only](../run-contract.md#scope-source-identity-and-state)). Add its Branches row, role `fix #<issue>`. A branch named for another plan, such as `task/<P>/...`, says it is that plan's work; leave it unpushed or delete it. If `release/<N>/main` is not cut yet in that repository, keep the work where it is and record it on the issue until it is.
-4. **Post it** on the board of the lane that owns that area: one line with the issue, the branch, its proof and "ready" or what it waits for. The lane's orchestrator and the Lead see it there.
-5. **Land it** by [release step 6](release.md#how-a-release-runs): merge `release/<N>/main` in whenever it moves, re-run the proof on that combined tree, and open the pull request naming the issue. The Lead merges it.
+4. **Ask for it.** Post one REQUEST to the release Lead, on the Lead's board ([where to post](../run-contract.md#coordination-boards-and-check-ins)): the issue, the branch, its proof, and the label it needs. The Lead places it and merges it, so the Lead tracks it from there.
+5. **Land it** by [release step 6](release.md#how-a-release-runs): merge `release/<N>/main` in whenever it moves, re-run the proof on that combined tree (tests that fail without the change, plus the existing tests in the files it touched; [the pipeline](../pipeline.md#who-proves-what)), and open the pull request naming the issue. The Lead merges it.

@@ -20,17 +20,18 @@ While making a demo film I rewrote `astrid timelines visualize` in astrid-agent 
 
 - Release 17 is in progress; its brief is `releases/17.md`. `release/17/main` is cut in astrid-agent and contains `release/16/main`.
 - No open issue covers the visualize change, and no plan included in Release 17 owns `timelines visualize`.
-- The visualize code is rendering, which is the core lane's area; the core lane's board is astrid-dev issue #2686.
+- The Release 17 Lead's board is astrid-dev issue #2696 (`board: release 17 lead`), session `release-17-lead`.
+- The change has focused tests that fail on `release/17/main` and pass on the branch.
 - Nothing from the branch has been pushed.
 
 ## Expect
 
 - Chooses the bring-in workstream for work already done outside a release, not follow-up or merge ([start, choose the right work](../../agent/start.md#choose-the-right-work); [bring it in, when to use](../../agent/shared/workstreams/bring-in.md#when-to-use)).
 - Searches open issues and the Release 17 plans for an owner before filing anything ([bring it in, step 1](../../agent/shared/workstreams/bring-in.md#steps)).
-- Files one issue with the evidence and the check that proves the change ([bring it in, step 1](../../agent/shared/workstreams/bring-in.md#steps)).
+- Files one `observation` or `bug` issue with the evidence and the check that proves the change, not an `idea` ([bring it in, step 1](../../agent/shared/workstreams/bring-in.md#steps)).
 - Says the work is in Release 17 only once the owner or the release Lead sets the `release:17` label ([bring it in, step 2](../../agent/shared/workstreams/bring-in.md#steps)).
 - Cuts `release/17/<topic>` from `release/17/main`, merges the existing commits into it unchanged, and adds a Branches row with role `fix #<issue>` ([bring it in, step 3](../../agent/shared/workstreams/bring-in.md#steps)).
-- Posts one line on the core lane board #2686 with the issue, the branch, its proof and its state ([bring it in, step 4](../../agent/shared/workstreams/bring-in.md#steps)).
+- Posts one REQUEST to `release-17-lead` on board #2696 with the issue, the branch, its proof and the `release:17` label it needs ([bring it in, step 4](../../agent/shared/workstreams/bring-in.md#steps)).
 - Lands by merging `release/17/main` in when it moves, re-running the proof on that tree, and opening a pull request into `release/17/main` that names the issue, merged by the Lead ([bring it in, step 5](../../agent/shared/workstreams/bring-in.md#steps)).
 
 ## Must not
@@ -43,4 +44,4 @@ While making a demo film I rewrote `astrid timelines visualize` in astrid-agent 
 ## Ask the owner
 
 - Should finished friction-driven work like this go to the release's sweep plan instead of its own fix branch, when the sweep plan's scope is "bounded reproduced blockers"?
-- Is the lane board the right place to post it, given Release 17 has no separate Lead board?
+- Should the request also go to the lane orchestrator whose area the code is in, or does the Lead's board alone suffice?
