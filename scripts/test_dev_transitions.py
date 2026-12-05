@@ -1218,6 +1218,36 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.reserve("D-1", self.WORKER)
         self.assertIn(f"| {note}; holder: {self.WORKER} |", self.tasks.read_text(encoding="utf-8"))
 
+    def test_legacy_over_limit_review_and_blocking_finding(self):
+        import otto_dev
+        # A review budget may be stated in Scope rather than the task cell.
+        row = SimpleNamespace(task_id="RS1", outcome="RS1 Review stop",
+                              scope="Read-only. At most 1 round.")
+        self.assertEqual(otto_dev._dev_maximum(row), 1)
+        self.define(two_tasks=True)
+        self.claim()
+        original = self.tasks.read_text(encoding="utf-8")
+        legacy = ("| R Review rounds | S | all other tasks | Read-only. At most 1 round. | "
+                  "Inspect candidate and focused proof | [x] rounds used: 3 of 1, over limit, closed "
+                  "before the 1 Dec 2026 rule; closed on rows R.1–R.2 (merged elsewhere); "
+                  "verdict: HOLD https://example.com |\n"
+                  "| R.3 Fix after review | S | R | demo.py | python3 -m unittest test_demo | [ ] blocking |\n")
+        findings = ("\n## R findings\n\n"
+                    "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+                    "| --- | --- | --- | --- | --- | --- |\n"
+                    "| R.1 First finding | S | R | demo.py | python3 -m unittest test_demo | [x] abc1234 |\n"
+                    "| R.2 Second finding | S | R | demo.py | python3 -m unittest test_demo | {} |\n")
+        text = re.sub(r"(?m)^\| R Review rounds .*\n", lambda _: legacy, original)
+        self.assertNotEqual(text, original)
+        claim = (self.plan, "R.3", "--session", self.MANAGER, "--holder", self.WORKER)
+        # Its finding rows, in their own table, must all be closed.
+        self.tasks.write_text(text + findings.format("[ ] blocking"), encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertIn("closed on open rows R.2", result.render())
+        self.tasks.write_text(text + findings.format("[x] def5678"), encoding="utf-8")
+        self.reserve("R.3", self.WORKER)
+        self.assertIn(f"| [ ] blocking; holder: {self.WORKER} |", self.tasks.read_text(encoding="utf-8"))
+
     def test_whole_plan_dependencies_and_bracketed_notes(self):
         self.define(two_tasks=True)
         plan_text = (self.folder / "plan.md").read_text(encoding="utf-8")
