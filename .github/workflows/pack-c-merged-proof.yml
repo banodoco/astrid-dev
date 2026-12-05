@@ -2,7 +2,7 @@ name: PACK-C exact merged source proof
 
 on:
   push:
-    branches: ['proof/93/pack-c-merge']
+    branches: ['proof/93/pack-c-exact-merge-16e9f0c']
 
 permissions:
   contents: read
