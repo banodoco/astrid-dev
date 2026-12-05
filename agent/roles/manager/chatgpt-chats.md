@@ -111,7 +111,7 @@ You send it as the owner's message ([run contract](../../shared/run-contract.md#
 
 ## Every hour
 
-At each check-in (hourly, unless the brief sets another cadence), relay what came in, resume stalled chats and start Ready tasks using the reservation in Start step 7. Don't stop while your plan may still need chats. If your own run ends, say so in your last STATUS, with the text the owner pastes to resume you.
+At each check-in (hourly, unless the brief sets another cadence), relay what came in, resume stalled chats and start Ready tasks using the reservation in Start step 7: at most two new task chats per check-in, the rest at your next slot. Don't stop while your plan may still need chats. If your own run ends, say so in your last STATUS, with the text the owner pastes to resume you.
 
 1. **Read by cursor** ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)). First run `git pull --ff-only` in your astrid-dev checkout, then read your board. Read GitHub with `python3 scripts/gh_read.py <endpoint>`, never `gh api` in a loop: unchanged reads are free.
 2. **Inspect every open chat.** The branch, not the chat, shows health.
