@@ -1,0 +1,83 @@
+name: P38-02 exact verifier focused proof
+on:
+  push:
+    branches: [proof/38/02-verifier-b1]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verifier:
+    if: github.repository == 'banodoco/astrid-dev' && github.ref == 'refs/heads/proof/38/02-verifier-b1' && github.event.created == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEV_SHA: 26f3a36f2ac5b7516e6464b0b82bd5aa2e53eec2
+      DEV_TREE: f960af58db4106cea45a242d9c8f1c2fa7bd7e3f
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify proof-only event and exact Dev checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$DEV_SHA"
+          test "$(git rev-list --parents -n1 HEAD | wc -w | tr -d ' ')" = 2
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t.github/workflows/p38-02-verifier-proof.yml')"
+          git checkout --detach "$DEV_SHA"
+          test "$(git rev-parse HEAD)" = "$DEV_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$DEV_TREE"
+          git diff --exit-code HEAD --
+          python3 --version
+          echo "event-head=$GITHUB_SHA"
+          echo "Dev: $(git rev-parse HEAD)"
+          echo "Dev tree: $(git rev-parse HEAD^{tree})"
+      - name: Run existing and new verifier tests
+        shell: bash
+        run: python3 -m unittest discover -s scripts -p test_p38_native_proof.py -v
+      - name: Verify actual Runtime Mac receipt against exact Dev successor
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python3 - <<'PY'
+          import json, subprocess
+          from p38_native_proof import ANCHOR_URL, ANCHOR_TIME, FILES, verify_native_proof, _MACOS_OS_SKIPS
+          def api(method, endpoint):
+              assert method == "GET"
+              result = subprocess.run(["gh", "api", "--hostname", "github.com", "--method", "GET", endpoint],
+                                      capture_output=True, encoding="utf-8", timeout=60, check=False)
+              if result.returncode:
+                  raise RuntimeError(f"GitHub API read failed for {endpoint}: {result.stderr.strip()}")
+              return json.loads(result.stdout)
+          source = "bdb3aec819a66b23428823acc8a58d84c0017300"
+          event = "03eedb0d3fc6f961416f51ba6904e582ddb89cec"
+          job = "https://github.com/banodoco/astrid-runtime/actions/runs/47563537739/job/145810041227"
+          skips = " ".join(sorted(_MACOS_OS_SKIPS))
+          claims = "Linux-only OS applicability not credited: " + skips
+          fields = {
+              "job-order": ANCHOR_URL, "job-order-created-at": ANCHOR_TIME,
+              "job": job, "job-name": "macos-card", "runner-image": "macos-26-arm64 20261130.0538.1",
+              "runner-os": "macOS 26.7.2", "commit": source, "event-commit": event, "result": "PASS",
+              "selectors": " ".join(FILES["38-02"]), "os-skips": skips, "claims left": claims}
+          receipt = "\n".join(f"{key}: {value}" for key, value in fields.items()) + "\n"
+          accepted = verify_native_proof(card="38-02", sha=source, receipt=receipt, claims=claims, api=api)
+          assert accepted == job
+          print("LIVE MAC RECEIPT VERIFIED", accepted, "source", source, "event", event)
+          # A proof of the task checkout must never be accepted for another source.
+          wrong = "e040fb405e311aef07e0a6a7ec3c0b7a89aa69fe"
+          try:
+              verify_native_proof(card="38-02", sha=wrong, receipt=receipt.replace("commit: " + source, "commit: " + wrong),
+                                  claims=claims, api=api)
+          except ValueError:
+              print("LIVE NEGATIVE: different source refused")
+          else:
+              raise AssertionError("different source accepted")
+          PY
+      - name: Verify unchanged Dev checkout after proof
+        if: always()
+        shell: bash
+        run: git diff --exit-code HEAD --
