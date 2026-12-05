@@ -10,11 +10,11 @@
 
 **Status:** active
 
-**Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
+**Owner:** core-orchestrator
 
 **Estimate:** 1–2 engineering days for ER-0 and ER-1, then estimated from that baseline. Once ER-0 has chosen the route, the install branch, GPU rung, resumable downloads and skill wiring are likely 6–10 more, all on CPU. The live rounds are later work.
 
-**Waiting on:** the Release 16 handoff, which cuts `release/17/plan-94` (D6) and allows dispatch of 94-C/D/I/J/P; [Plan 93](../93-comfyui-desktop-and-existing-environments/plan.md)'s readiness ladder (its RS1) for ER-2 to ER-5. D2–D6 were decided on 3 Dec 2026 ([inputs.md](inputs.md#owner-decisions)). ER-0 and independent readiness may start now on task branches.
+**Waiting on:** [Plan 93](../93-comfyui-desktop-and-existing-environments/plan.md)'s readiness ladder (its RS1) for ER-2 to ER-5, and the producer and proof dependencies in the [Release 17 core handoff](../../releases/17/briefs/core.md#joined-at-release-16-handoff). Independent authorized no-spend work in 94-C/D/I/J/P proceeds subject to the task-table gates. D2–D6 are recorded in [inputs.md](inputs.md#owner-decisions).
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 
