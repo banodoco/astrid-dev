@@ -1,0 +1,60 @@
+# Inputs — Element runtime adapters
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Accepted — the owner directed "Let's put all of this in release 17" on 5 December 2026: the whole project, all four stages, is in Release 17, and stage 1 starts now (owner, 5 Dec 2026, source: owner's message relayed to the Lead; the Release 17 Included plans line is still to be recorded, see [Release 17 membership](#release-17-membership)). Stages 2 to 4 are in the same release by that ruling, so the design note's suggested split of stages 2 to 4 into Release 18 is superseded.
+
+**Prior art:** The source design note (`renderer-adapters-design.md`, six read-only explorations of astrid-agent, astrid-runtime, astrid-app, poms_packs, VibeComfy and the astrid-dev plan record, 5 Dec 2026) found the existing `runtime.adapter` field, the element-window cache, the `render_window` hook in `resolve_element_clips`, the `/v1/tasks` route and the `refreshable-from-generation` origin. Its evidence is summarized in [Plan's existing work](plan.md#existing-work-and-decision). Line references are as the note gives them; the branch `release/17/element-runtime-adapters` in astrid-agent carries the element pass (`elements.py`) and `command.py`.
+
+**Approach:** Add one adapter dispatch inside the existing FFmpeg element pass, keyed like the element window cache, rather than a whole-timeline renderer. Preview proxies reuse the adapter at lower quality. Alternatives weighed in the note: whole-timeline renderers (rejected: two hard-coded ids in `generic_host.py` and `task_adapter.py`); a separate preview renderer (rejected: breaks preview equals export).
+
+**Challenge:** Pending — a [sense check](../../agent/shared/workstreams/sense-check.md) is required because the plan touches a cross-repository contract and user-visible playback. Record its findings here when it runs.
+
+**Proof and limits:** Stage 1: the Minkhole opening as a Python element, rendered and compared with v40. Stage 3: alpha fixtures and Chrome and Safari playback. Not yet proven: Safari HEVC-alpha playback; mixed-window gap rules (`support.py:565-591`); the proxy hook point. Pack-contributed adapters (stage 4) and their isolation are not proven by this plan.
+
+**Review rounds:** Pending — recommended: one review stop (RS) after the adapter contract in stage 1 (at most 1 round), because stages 2 to 4 build on the declaration and cache key; and one final review (R) at most 1 round. Total at most 2 rounds. The owner or the Release 17 Lead must agree these numbers before the plan is ready.
+
+**Run start:** Pending — No run is authorized by this record. Stage 1 start is the owner's ruling D1 (5 Dec 2026). The Run start line is written when a manager is recorded, with the owner's go, authority and limits.
+
+**Readiness:** Not run. `plan ready` requires accepted scope, the review rounds above agreed, and the sense check recorded.
+
+## Owner decisions
+
+- **D1 — Release (5 Dec 2026):** The owner directed "Let's put all of this in release 17": the whole project, all stages, is in Release 17, and stage 1 starts now. Source: [owner's direction in the planning session](https://claude.ai/code/session_011EzfVz1fxxQPePJoDyr17s), 5 Dec 2026. Membership is recorded as described in [Release 17 membership](#release-17-membership).
+
+- **D2 — Preview equals export (5 Dec 2026):** Lower-quality preview proxies count as "preview equals export". They use the same adapter and the same frames at a different quality, so the preview and final render share one compiled artifact identity (Plans 69 and 87, RN-5b). Source: [owner's direction in the planning session](https://claude.ai/code/session_011EzfVz1fxxQPePJoDyr17s), 5 Dec 2026.
+
+- **D3 — Name (5 Dec 2026):** The owner left the name open and said it "probably fits into some stuff that we actually already have". Recorded name: **element runtime adapters**, following the existing `runtime.adapter` element field (astrid-agent `astrid/core/element/schema.py:557-577`). It adds `python` as a second adapter value beside `remotion`.
+  - **Relationship to Plan 11 (recommendation, not a decision):** this project answers Plan 11's step 0 (whether an installed pack can run a renderer) with element adapters, and three.js becomes a later adapter. The Lead and the owner confirm this relationship; until they do, Plan 11 keeps its step 0 open.
+
+## Release 17 membership
+
+Release membership is one way: a plan's line under the brief's `## Included plans`, in a pull request the owner approves, with `Owner decision needed` in its description ([release workstream](../../agent/shared/workstreams/release.md), [land](../../agent/shared/workstreams/land.md)). The [move workstream](../../agent/shared/workstreams/move-to-release.md) covers moves between releases and does not apply to a new plan.
+
+This session did not edit `releases/17.md`. The Release 17 Included plans line that is needed, and who makes it:
+
+- **Change:** add this line under `## Included plans` in `releases/17.md`, in the cut-line order the Lead chooses:
+
+  `- Plan 125 linked to ../plans/125-element-runtime-adapters/plan.md, then: — (owner, 5 Dec 2026) Element runtime adapters: elements drawn by renderers outside the browser (Python first, then pack-contributed adapters such as Blender) render through the FFmpeg element windows with transparency, and the editor previews them with automatically rendered proxies.`
+
+- **Who:** the Release 17 Lead (session `session_011EzfVzwqZJRctZ5jAQnQc9`, signing `release-17-lead`) prepares the pull request with `Owner decision needed: accept Release 17 Included plans for Plan 125`; the owner approves it.
+- **Then:** set `Status` in `plan.md` from `queued` to `active` (one line, six-line header), and run `plan claim` by the Lead, once the line has landed on `main`.
+
+Until then `active` is refused by the checks (`active_plan_errors`: a plan with status active must be listed by an unpublished release brief), so this plan is `queued`.
+
+## Source identities
+
+- Plan branch: astrid-agent `release/17/element-runtime-adapters` (stage 1). The local astrid-agent checkout carries this branch with the element pass commits (`d819e8d65`, `edc7235af`, `74057bee3`); no remote check was run for this record.
+- Base for stage 1: the Release 17 branch `release/17/main` is not yet cut; the base is pinned when it is.
+- Host contract: the Python element adapter contract v1 is written in the shared adapter-contract note (`adapter-contract.md`, 5 Dec 2026). Summary: `runtime: {adapter: python, entry: <pack-relative path>, function: <callable>, mode: sequence}`; `render(params, *, width, height, fps, frames, assets, media)` yields exactly `frames` RGBA frames; the host runs the entry in a subprocess and pipes RGBA to ffmpeg for ProRes 4444 (`yuva444p10le`, `.mov`); a non-zero exit, a wrong frame count or a wrong frame size fails the render.
+- Minkhole proof: the opening wrapped as a Python element in astrid-marketing `resources/video` (pack revision to be pinned at dispatch).
+
+## References
+
+- Source design note: `renderer-adapters-design.md` (scratchpad, 5 Dec 2026).
+- Host adapter contract: `adapter-contract.md` (scratchpad, 5 Dec 2026).
+- Plans: [11](../11-threejs-pack/plan.md), [69](../69-project-elements/plan.md), [78](../78-live-custom-element-editing/plan.md), [87](../87-render-works/plan.md) (decision RN-5b), [32](../32-generation-placement-targets/plan.md), [25](../25-cloud-assist-v1/plan.md), [06](../06-packs/plan.md).
+- astrid-agent: `docs/design/ephemeral-derived-artifact-lifecycle-plan.md`; `docs/contracts/render-backend-v1.md`.
+- Gap: [LS-004](../../vision/gaps/LS-004-cross-modal-foundations.md).
