@@ -116,7 +116,8 @@ At each check-in (hourly, unless the brief sets another cadence), relay what cam
 1. **Read by cursor** ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)). First run `git pull --ff-only` in your astrid-dev checkout, then read your board. Read GitHub with `python3 scripts/gh_read.py <endpoint>`, never `gh api` in a loop: unchanged reads are free.
 2. **Inspect every open chat.** The branch, not the chat, shows health.
    - **Resume** a chat with no commit or STATUS for 3 hours ([codex-app.md](../../shared/workstreams/codex-app.md#resume-a-chatgpt-chat)).
-   - **Replace** a broken chat: one that will not load after one reload, is silent 30 minutes after a resume, or is quiet for 6 hours. Wait until its branch has not moved for 30 minutes, and name the head in the replacement's first message.
+   - **Fresh by default.** One chat per task, and a fresh chat for each fix round after a review or a refused proof. Never give a chat a second task: long chats hit ChatGPT's limits.
+   - **Replace** a broken chat: one that shows a limit warning, will not load after one reload, is silent 30 minutes after a resume, or is quiet for 6 hours. Name the branch head, the card and the open findings in the replacement's first message. A chat that has stopped (limit warning, will not load) is replaced at once; otherwise wait until its branch has not moved for 30 minutes.
    - Never two writers on one branch.
 3. **READY-PROOF.** Answer each within 45 minutes. Check its head, its `Proof:` trailer and its run id. Findings go back to that chat. Merge and record with `task close` by [close a task](../../shared/workstreams/close-task.md), unless the brief names someone else; then post the READY-PROOF to them.
 4. **Relay in the chat, then confirm.** A chat only hears what is typed into it; a board post never reaches it. Send every message for a chat in that chat, in your own tab, the same check-in it arrives. It is delivered when it shows in the chat, or when the chat's next post answers it. Also post it on your board with `to: <chat name>` as the record. If it doesn't show, mark it "unconfirmed" in STATUS and send it again at the next check-in; a message unconfirmed for two check-ins means the chat is broken: replace it (step 2).
@@ -133,7 +134,7 @@ If scheduling or resume is unverified, name the manual nudges.
 ## When the manager stops
 
 - **Resume.** Only the owner can wake a Codex-app manager: they open its thread and tell it to check the board.
-- **Replace.** The orchestrator [hands over](../../shared/workstreams/hand-over.md#another-session) with the same launch again, and the HANDOVER names each open chat with its branch head. The owner stops the old thread and its automation and pastes the launch into a new thread. The new manager reads the board from the old cursor.
+- **Replace.** A manager thread that shows a limit warning, or is broken, is replaced. The orchestrator [hands over](../../shared/workstreams/hand-over.md#another-session) with the same launch again, and the HANDOVER names each open chat with its branch head. The orchestrator starts the new Codex thread itself with that launch where its host can create threads (Lead, 5 Dec 2026); otherwise the owner pastes it. The old thread's automation is stopped and it takes no new work. The new manager reads the board from the old cursor.
 - **Fallback.** A manager that stalls after one replacement has its next tasks moved as the [run contract](../../shared/run-contract.md#coordination-boards-and-check-ins), item 8, says.
 
 ## Research and review chats
