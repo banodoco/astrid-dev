@@ -1912,6 +1912,31 @@ def _dev_claim_effects(workspace, args):
     return tuple(effects)
 
 
+def _dev_claim_problems(ctx, row, holder):
+    """What blocks `holder` (None: a new holder) from claiming an open card."""
+    _dev_check_dependencies(ctx, row)
+    if _dev_is_38_continuation(ctx, row):
+        original, held, closed = _dev_38_continuation_state(row)
+        if closed:
+            return [f"{row.task_id}: already closed"]
+        if held and held != holder:
+            return [f"{row.task_id}: already held by {held}; resolve its reservation"]
+        main_progress = _dev_38_main_progress(ctx, row)
+        if main_progress not in {original, row.progress}:
+            return [f"{row.task_id}: canonical Progress on main differs; refresh before claim"]
+        _dev_38_source_evidence(ctx, row, check_live_ref=main_progress == original)
+        return []
+    held = _DEV_HOLDER.search(row.progress)
+    if held and held[1] != holder:
+        return [f"{row.task_id}: already held by {held[1]}; resolve its reservation"]
+    if (not held and row.progress not in {"[ ]", "", "[ ] blocking"}
+            and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
+            and not _DEV_CARRIED_NOTE.fullmatch(row.progress)
+            and not _DEV_OPEN_NOTE.fullmatch(row.progress)):
+        return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
+    return []
+
+
 def _dev_task_claim_guard(workspace, args):
     ctx = _dev_context(workspace, args)
     row = _dev_task_row(ctx, args.card)
@@ -1920,27 +1945,55 @@ def _dev_task_claim_guard(workspace, args):
     _dev_token(args.holder, "holder")
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
-    _dev_check_dependencies(ctx, row)
-    if _dev_is_38_continuation(ctx, row):
-        original, holder, closed = _dev_38_continuation_state(row)
-        if closed:
-            return [f"{row.task_id}: already closed"]
-        if holder and holder != args.holder:
-            return [f"{row.task_id}: already held by {holder}; resolve its reservation"]
-        main_progress = _dev_38_main_progress(ctx, row)
-        if main_progress not in {original, row.progress}:
-            return [f"{row.task_id}: canonical Progress on main differs; refresh before claim"]
-        _dev_38_source_evidence(ctx, row, check_live_ref=main_progress == original)
-        return []
-    holder = _DEV_HOLDER.search(row.progress)
-    if holder and holder[1] != args.holder:
-        return [f"{row.task_id}: already held by {holder[1]}; resolve its reservation"]
-    if (not holder and row.progress not in {"[ ]", "", "[ ] blocking"}
-            and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
-            and not _DEV_CARRIED_NOTE.fullmatch(row.progress)
-            and not _DEV_OPEN_NOTE.fullmatch(row.progress)):
-        return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
-    return []
+    return _dev_claim_problems(ctx, row, args.holder)
+
+
+def _dev_task_ready_lines(workspace, args):
+    """Read-only: one READY/HELD/WAITING/CHECK line per open non-review card."""
+    ctx = _dev_context(workspace, args)
+    if ctx.fields["Status"] != "active":
+        raise ValueError("task ready requires an active authorized plan (start-session)")
+    lines, counts = [], dict.fromkeys(("READY", "HELD", "WAITING", "CHECK"), 0)
+
+    def add(kind, text):
+        counts[kind] += 1
+        # Guard messages already lead with the card id.
+        lines.append(f"{kind} {text.replace(': ' + text.split(':')[0] + ': ', ': ', 1)}")
+
+    for row in ctx.rows:
+        if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
+            continue
+        try:
+            if _dev_is_38_continuation(ctx, row):
+                holder = _dev_38_continuation_state(row)[1]
+            else:
+                found = _DEV_HOLDER.search(row.progress)
+                holder = found[1] if found else None
+            if holder:
+                add("HELD", f"{row.task_id} by {holder}")
+                continue
+            try:
+                problems = _dev_claim_problems(ctx, row, None)
+            except ValueError as exc:
+                try:
+                    unclosed = [d.task_id for d in _dev_dependencies(ctx, row)
+                                if not _dev_closed(d, ctx)]
+                except ValueError:
+                    unclosed = []
+                if unclosed:
+                    add("WAITING", f"{row.task_id} on {', '.join(unclosed)}")
+                else:
+                    add("CHECK", f"{row.task_id}: {exc}")
+                continue
+            if problems:
+                add("CHECK", f"{row.task_id}: {'; '.join(problems)}")
+            else:
+                add("READY", row.task_id)
+        except (ValueError, OSError, RuntimeError) as exc:
+            add("CHECK", f"{row.task_id}: {exc}")
+    lines.append(f"{counts['READY']} ready, {counts['HELD']} held, "
+                 f"{counts['WAITING']} waiting, {counts['CHECK']} to check")
+    return lines
 
 
 def _dev_progress_record(text, row, progress):

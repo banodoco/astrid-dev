@@ -125,7 +125,7 @@ At each check-in (hourly, unless the brief sets another cadence), relay what cam
 7. **Post one hourly STATUS** on your own board, where your orchestrator reads it (use `submit status` for the supported plan-board context by [check-in](../../shared/workstreams/check-in.md)):
    - the `acted on:` and `cursor:` lines;
    - then one line per open chat: its state, chat, branch head and next action;
-   - then `ready not dispatched: <card> — <reason>`, or `none`. A ready card's dependencies are closed and it has no holder; start every one within your chat capacity at this check-in, in parallel where scopes don't overlap. "Waiting for the current card" is not a reason.
+   - then `ready not dispatched: <card> — <reason>`, or `none`. A ready card's dependencies are closed and it has no holder; start every one within your chat capacity at this check-in, in parallel where scopes don't overlap. "Waiting for the current card" is not a reason. Run `python3 scripts/astrid_dev.py task ready <PP>` to list them: `READY` cards are ready, `HELD` cards are claimed, `WAITING` cards name what they wait on, and each `CHECK` line goes to the Lead board as a tool or record fault.
    That STATUS is the live record of chats and handoffs. Task state also lives in each plan's `tasks.md` Progress.
 
 If scheduling or resume is unverified, name the manual nudges.
