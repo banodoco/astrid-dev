@@ -59,6 +59,7 @@ jobs:
           python -m unittest discover -s scripts -p test_release_record.py -v 2>&1 | tee "$RUNNER_TEMP/p31/focused.txt"
       - name: Current main control and both repository gates
         run: |
+          set +e
           set -uo pipefail
           (cd integrated && python scripts/astrid_dev.py check) 2>&1 | tee "$RUNNER_TEMP/p31/main.txt"
           base_rc=${PIPESTATUS[0]}
