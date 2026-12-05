@@ -1060,7 +1060,7 @@ print(json.dumps(receipt, sort_keys=True))
         def change(text):
             self.assertIn("## Explanation\n\n", text)
             return text.replace("## Explanation\n\n",
-                                "## Explanation\n\nCI-5 vision source probe.\n\n", 1)
+                                "## Explanation\n\nCI-5 vision source probe. ", 1)
 
         receipt = self.scratch_receipt(source, change)
         raw = receipt["otto"]
