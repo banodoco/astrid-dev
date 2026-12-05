@@ -1402,6 +1402,15 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                   encoding="utf-8")
             result = self.invoke("task-claim", *claim, dry_run=True)
             self.assertNotIn("unmerged dependencies", result.render(), progress)
+        # A board-authorized legacy close in the bare "[x] merged <sha>" form counts
+        # when that commit is on the plan branch, and is refused when it is not.
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | [x] merged {on_branch} |", 1), encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | [x] merged {stray} |", 1), encoding="utf-8")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
         # A tick naming no commit still needs the recorded merge.
         self.tasks.write_text(original.replace("test_demo | [ ] |", "test_demo | [x] done |", 1), encoding="utf-8")
         self.refused("record the exact merge", "task-claim", *claim)

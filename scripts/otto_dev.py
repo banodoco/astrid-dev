@@ -1452,7 +1452,8 @@ def _dev_legacy_merge(ctx, row):
 
     The text is not trusted: the commit must resolve in a repository with a
     recorded plan branch and be an ancestor of that branch's tip. Rows in the
-    current "[x] merged …; READY-PROOF …" form never take this path.
+    current "[x] merged …; READY-PROOF …" form never take this path; a bare
+    "[x] merged <sha>" does.
     """
     from urllib.parse import quote
 
@@ -1505,7 +1506,9 @@ def _dev_check_dependencies(ctx, row):
             elif (ctx.number == 38 and ctx.release == 17 and other.task_id == "38-01"
                   and not other.progress.startswith("[x] merged ")):
                 _dev_legacy_38_01(ctx, other, board, run)
-            elif (other.progress.startswith("[x]") and not other.progress.startswith("[x] merged ")
+            # A legacy close names its commit without the task-close receipt form,
+            # including a bare "[x] merged <sha>" from a board-authorized close.
+            elif (other.progress.startswith("[x]") and "READY-PROOF" not in other.progress
                   and not _DEV_CARRIED_CLOSED.fullmatch(other.progress)
                   and _DEV_LEGACY_COMMIT.search(other.progress)):
                 _dev_legacy_merge(ctx, other)
