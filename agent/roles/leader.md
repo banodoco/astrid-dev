@@ -82,7 +82,7 @@ A [workstream](../README.md) adds situation-specific steps **under this role**, 
 - [adherence: is each session doing its role](leader/adherence.md) — Check how well every running session is following its own role's guidance, find stalled work and false claims, and turn what is found into doc fixes, corrections or rulings.
 - [Lanes, divided with the owner](leader/lane-orchestrators.md) — Divide a release into lanes with the owner, record the agreed split, then write briefs and run each lane hosted or through ChatGPT chats, with the Lead as strategist and gatekeeper.
 - [retrospective: after a release is published](leader/retrospective.md) — After a release is published, find where its process lost time or safety, file each systemic friction where it gets fixed, and hand every unshipped item to a live owner in the next release.
-- [zoom-out: the release seen from above](leader/zoom-out.md) — Every six hours on a release above the complexity threshold, have a fresh session read the whole release's facts and name the patterns the Lead misses from inside it, then route one change per pattern and check that the last ones worked.
+- [zoom-out: the release seen from above](leader/zoom-out.md) — Every six hours on a complex release, count the cards that finished, trace the rest through the logs to what blocked them, have a fresh session name the structural causes, and route one change per cause.
 <!-- workstreams:end -->
 
 
