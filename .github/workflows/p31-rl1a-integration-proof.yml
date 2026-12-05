@@ -2,7 +2,7 @@ name: Plan 31 RL-1a integration evidence
 
 on:
   push:
-    branches: ['proof/31/rl1a-integration']
+    branches: ['proof/31/rl1a-81273888']
 
 permissions:
   contents: read
@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      TASK: 0dd03f93af12ba8474eacdf62533d8f4730c7648
-      CANDIDATE_TREE: 6e07078a9fdb2fc7f44e383b82cf567bba7f89f9
-      MAIN: fc5ff479869f35ffc2228fb8ac03fb4766a8aaa7
-      MERGE_TREE: 01f8273b291e260818738b870536e754376afacb
+      TASK: 812738885688f4842b2b03da43a0e1e60f037702
+      CANDIDATE_TREE: 48a4e9b427deb863dc0f9917039b7c88cda1d949
+      MAIN: a9aa7c22b90f2892a01a9ba18f0a2b1d62765515
+      MERGE_TREE: f66af2c5205ac17f4229196c7c0d5276b0b43c19
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v4
