@@ -25,6 +25,7 @@ from pathlib import Path
 
 RGB_BOUND = 3.0
 DISK_FLOOR = 15 * 1024**3
+WITNESS_SCHEMA = 'p87-object32-frame16-v1'
 
 
 class ParityError(RuntimeError):
@@ -48,6 +49,74 @@ def manifest_extent(manifest):
     sections = [manifest[k] for k in ('measurement', 'measurements') if k in manifest]
     require(len(sections) == 1 and isinstance(sections[0], dict), 'missing unique fixture measurements')
     return positive(sections[0].get('content_extent_seconds'), 'manifest content_extent_seconds')
+
+
+def manifest_witness(manifest):
+    """Bind the producer's independently verified inventory to this accepted build.
+
+    The App builder verifies generated source bytes/PTS and the canonical Runtime
+    document before publishing this witness. Do not construct one from the render
+    or from whatever media happens to be mounted in the preview.
+    """
+    measurement = manifest.get('measurement', manifest.get('measurements', {}))
+    if 'source_frame_witness' not in measurement:
+        # Preserve the missing-witness capture refusal, including the unchanged
+        # film-shaped producer. An absent inventory never means expected-empty.
+        return None
+    witness = measurement['source_frame_witness']
+    require(isinstance(witness, dict) and witness.get('schema') == WITNESS_SCHEMA,
+            'missing or unsupported fixture source-frame witness')
+    head = manifest.get('accepted_head', {}) if manifest['variant'] == 'film-shaped' else measurement.get('actual_head', {})
+    accepted = witness.get('accepted', {})
+    for key in ('project_id', 'timeline_id', 'revision_id', 'publication_id', 'content_digest'):
+        expected = manifest.get(key) if key in ('project_id', 'timeline_id') else head.get(key)
+        require(isinstance(expected, str) and expected and accepted.get(key) == expected,
+                f'witness accepted {key} differs from fixture manifest')
+    require(type(witness.get('fps')) in (int, float) and witness['fps'] == 30,
+            'missing or unsupported fixture witness frame clock')
+    require(positive(witness.get('content_extent_seconds'), 'witness content extent') == manifest_extent(manifest),
+            'witness content extent differs from manifest oracle')
+    sources, clips = witness.get('sources'), witness.get('clips')
+    require(isinstance(sources, list) and sources and isinstance(clips, list) and clips,
+            'missing fixture witness source or clip inventory')
+    by_object, markers = {}, set()
+    for source in sources:
+        object_id, kind = source.get('object_id'), source.get('kind')
+        require(isinstance(object_id, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', object_id)
+                and object_id not in by_object and kind in ('image', 'video', 'audio'),
+                'missing, duplicate or unsupported witness source object')
+        by_object[object_id] = source
+        if kind == 'audio':
+            continue
+        count, marker, pts = source.get('frame_count'), source.get('marker_id'), source.get('pts_seconds')
+        require(source.get('marker_schema') == WITNESS_SCHEMA and type(count) is int and 0 < count <= 65536
+                and source.get('verified_frames') == count and type(marker) is int and 0 < marker < 2**32
+                and marker not in markers and isinstance(pts, list) and len(pts) == count,
+                'missing or duplicate independently verified source marker')
+        markers.add(marker)
+        require(type(source.get('width')) is int and source['width'] >= 600
+                and type(source.get('height')) is int and source['height'] >= 24,
+                'missing verified source dimensions')
+        source_fps = positive(source.get('fps'), 'verified source FPS') if kind == 'video' else 1
+        require((kind != 'image' or count == 1) and all(type(p) in (int, float) and math.isfinite(p)
+                and abs(p - i / source_fps) <= 0.000001 for i, p in enumerate(pts)),
+                'missing or inconsistent independently verified source PTS')
+    object_ids = measurement.get('runtime_object_ids')
+    require(isinstance(object_ids, list) and len(object_ids) == len(by_object)
+            and set(object_ids) == set(by_object), 'missing or unexpected canonical witness source objects')
+    identities = set()
+    for clip in clips:
+        identity = (clip.get('occurrence_id'), clip.get('clip_id'))
+        source = by_object.get(clip.get('object_id'))
+        require(isinstance(identity[1], str) and identity[1] and identity not in identities
+                and source and clip.get('kind') == source['kind']
+                and type(clip.get('start_frame')) is int and clip['start_frame'] >= 0
+                and type(clip.get('end_frame')) is int and clip['end_frame'] > clip['start_frame']
+                and type(clip.get('source_from_seconds')) in (int, float)
+                and math.isfinite(clip['source_from_seconds']) and clip['source_from_seconds'] >= 0,
+                'missing or inconsistent object-bound witness clip')
+        identities.add(identity)
+    return witness
 
 
 def check_tuple(app_sha, checkout_manifest, runtime_lock, stack_manifest, installed_manifest):
@@ -200,17 +269,30 @@ def check_timing(wall_seconds, deadline_seconds, peak_rss_bytes):
 # Use the actual mounted PlayerRef and its native composition viewport, as in
 # App tests/e2e/timeline/viewing-parity/frames.ts. No simulated editor pixels.
 PREVIEW = r"""
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 const cfg = JSON.parse(process.env.RENDER_PARITY_CAPTURE);
-// Unlike viewing-parity/media.ts, save-loop's generated sources have no
-// verified per-frame marker or equivalent decoded-source readback contract.
-// A ready PlayerRef, native readyState, or matching RGB is not that witness.
-// Absence of DOM media is also not proof of an authored empty frame.
+let witness, contract;
+if (cfg.witness_path) {
+  const raw = readFileSync(cfg.witness_path);
+  if (createHash('sha256').update(raw).digest('hex') !== cfg.witness_sha256)
+    throw Error('fixture witness changed before preview capture');
+  witness = JSON.parse(raw);
+  contract = await import('./scripts/save-loop/build-fixture.mjs');
+  for (const name of ['sampleFixtureWitness', 'readFixturePreview', 'assertFixturePreview'])
+    if (typeof contract[name] !== 'function') throw Error('missing App witness export: ' + name);
+}
+const proofs = [];
+// PlayerRef, native readyState and matching RGB remain insufficient without
+// the producer's accepted inventory and actual object/frame pixel readback.
 function requireIndependentMediaWitness(sample, observed) {
+  if (witness) return;
   throw Error(`missing independent source-frame witness at timeline frame ${sample.frame} ` +
     `(observed canvases=${observed.canvases}, native videos=${observed.videos}): ` +
     'need the accepted-revision active-media inventory at this sample (including expected empty) ' +
     'and source object identity plus mapped frame/PTS independently verified on every actual ' +
-    'managed decoder canvas or native video after seek; save-loop fixtures do not supply this witness');
+    'managed decoder canvas or native video after seek; fixture variant ' + cfg.variant +
+    ' has no measurement(s).source_frame_witness (the film-shaped producer remains unchanged)');
 }
 const {chromium} = await import(process.env.SAVE_LOOP_PLAYWRIGHT || 'playwright');
 const browser = await chromium.launch({executablePath: process.env.SAVE_LOOP_CHROME, headless: true});
@@ -268,12 +350,20 @@ try {
       if (!node) throw Error('missing native composition viewport');
       return {canvases:node.querySelectorAll('canvas').length, videos:node.querySelectorAll('video').length};
     });
-    // Intentionally refuses until a separately verified source witness exists.
-    // Keep the full composition comparison behind this gate, not a substitute for it.
     requireIndependentMediaWitness(sample, observed);
+    const expected = contract.sampleFixtureWitness(witness, sample.frame);
+    const before = await page.evaluate(contract.readFixturePreview);
+    contract.assertFixturePreview(expected, before);
     await player.screenshot({path:sample.path, animations:'disabled'});
+    // Refuse a source/revision/frame change during screenshot capture as well.
+    const after = await page.evaluate(contract.readFixturePreview);
+    const proof = contract.assertFixturePreview(expected, after);
+    proofs.push({...proof, expected_empty:expected.expected_empty,
+      active_media:expected.active_media, before, after});
   }
 } finally { await browser.close(); }
+process.stdout.write(JSON.stringify({status:'pass', schema:witness.schema, accepted:witness.accepted,
+  witness_sha256:cfg.witness_sha256, samples:proofs}));
 """
 
 
@@ -458,11 +548,27 @@ def run(args, report):
     project, timeline = manifest['project_id'], manifest['timeline_id']
     revision = manifest_revision(manifest)
     report.update(project_id=project, timeline_id=timeline, revision_id=revision, content_extent_seconds=extent)
+    witness = manifest_witness(manifest)
+    witness_path, witness_sha256 = None, None
+    if witness is not None:
+        # Large inventories belong in a file, not an environment-variable value.
+        witness_path = scratch / 'source-frame-witness.json'
+        raw_witness = json.dumps(witness, allow_nan=False, sort_keys=True).encode()
+        witness_path.write_bytes(raw_witness)
+        witness_sha256 = hashlib.sha256(raw_witness).hexdigest()
     require(all(t + 1 <= extent + 0.001 for t in times), 'sample audio window extends past authored content')
     route = '/v1/projects/' + quote(project, safe='') + '/timelines'
     def check_head():
         heads = [x for x in pages(origin, route) if x.get('timeline_id') == timeline]
         require(len(heads) == 1 and heads[0].get('head_revision_id') == revision, 'accepted fixture revision changed')
+        if witness is not None:
+            require(heads[0].get('head_publication_id') == witness['accepted']['publication_id'],
+                    'accepted witness publication differs from Runtime head')
+            current = api(origin, route + '/' + quote(timeline, safe='')
+                          + '/composition-revisions/' + quote(revision, safe=''))
+            require(current.get('revision_id') == revision
+                    and current.get('content_digest') == witness['accepted']['content_digest'],
+                    'accepted witness revision/digest differs from Runtime')
     check_head()
     report['stage'] = 'render'
     offsets = log_positions(root)
@@ -487,13 +593,23 @@ def run(args, report):
     report['decoded_length_seconds'] = check_duration(count, fps, extent)
     report['decoded_frames'] = count
     report['fps'] = str(fps)
+    require(witness is None or fps == witness['fps'], 'decoded frame clock differs from fixture witness')
     report['stage'] = 'preview'
     disk_free(root)
     samples = [{'time_seconds':t, 'frame':round(t*fps), 'path':str(scratch / f'preview-{i}.png')} for i,t in enumerate(times)]
     require(all(0 <= sample['frame'] < count for sample in samples), 'sample frame outside decoded output')
-    cfg = {'width':width, 'height':height, 'origin':origin, 'project':project, 'timeline':timeline, 'revision':revision, 'samples':samples}
-    command(['node', '--input-type=module', '-'], cwd=app, env={**env, 'RENDER_PARITY_CAPTURE':json.dumps(cfg)}, input=PREVIEW.encode(), timeout=1800)
+    cfg = {'width':width, 'height':height, 'origin':origin, 'project':project, 'timeline':timeline,
+           'revision':revision, 'variant':args.variant, 'samples':samples,
+           'witness_path':str(witness_path) if witness_path else None, 'witness_sha256':witness_sha256}
+    capture = json_command(['node', '--input-type=module', '-'], cwd=app,
+                           env={**env, 'RENDER_PARITY_CAPTURE':json.dumps(cfg)}, input=PREVIEW.encode(), timeout=1800)
+    require(witness is not None and capture.get('status') == 'pass' and capture.get('schema') == WITNESS_SCHEMA
+            and capture.get('accepted') == witness['accepted'] and capture.get('witness_sha256') == witness_sha256
+            and len(capture.get('samples', [])) == len(samples)
+            and all(row.get('status') == 'pass' and row.get('frame') == sample['frame']
+                    for row, sample in zip(capture['samples'], samples)), 'missing independent preview witness receipt')
     check_head()
+    report['preview_media_readiness'] = capture
     report['stage'] = 'compare'
     disk_free(root)
     report['rgb_mean_bound'] = RGB_BOUND
