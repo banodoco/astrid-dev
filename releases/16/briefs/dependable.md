@@ -56,7 +56,6 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 | Plan 31 manager | Every 30 minutes at :15 and :45 | Plan complete or owner stops it |
 | Plan 90 manager | Every 30 minutes at :20 and :50 | Carried work complete or owner stops it |
 | Plan 79 manager | Every 30 minutes at :20 and :50 | Preserve LM-6 on its exact task branch until the installed proof and final review |
-| Plan 110 manager | Existing host check-in at :25 and :55 | APD-2 and APD-6 closed or owner stops it |
 | Plan 38 manager | Closed by the [owner](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7360780415) | Release 16 triage reports on change |
 | Dependable orchestrator | Hourly at :20 | Lane complete or owner stops it |
 
@@ -74,7 +73,6 @@ The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the W
 - **Manager:** Plan 87 `r17-p87-manager`, local Codex Terra at `xhigh`, thread `01a241c6-a478-7da0-b467-37f5cbcf3099`. Waits for the claim record on main before worker dispatch. Earlier [#1776](https://github.com/banodoco/astrid-dev/issues/1776) is history.
 - **Manager:** Plan 90 `r16-p90-manager` (board [#2449](https://github.com/banodoco/astrid-dev/issues/2449)), local Codex Terra at `xhigh`, thread `01a22f32-5d99-7fc0-b208-c913ef47c3a5`.
 - **Manager:** Plan 93 `r16-p93-manager`, local Codex Terra thread `01a21581-e1ef-7012-9383-ce40dfbad178`, reports on the Plan 93 board and uses [#2795](https://github.com/banodoco/astrid-dev/issues/2795) for lane coordination. Earlier [#2032](https://github.com/banodoco/astrid-dev/issues/2032) is closed. The original R and recovery RF each used 1 of 1 rounds.
-- **Manager:** Plan 110 `plan-110-manager`, existing Codex manager hosted in Claude session `session_011EzfVz36HWvaAAYCWA8ow8`, reports on [#2141](https://github.com/banodoco/astrid-dev/issues/2141). The host retains its existing keep-alive and accountability.
 - **Owner:** see [Owner only](#owner-only).
 
 - **Manager board, Plan 31:** https://github.com/banodoco/astrid-dev/issues/2857
