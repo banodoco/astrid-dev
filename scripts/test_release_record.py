@@ -1,5 +1,6 @@
 """Focused proof of the R16+ Final release record contract."""
 import contextlib
+import hashlib
 import io
 import json
 import subprocess
@@ -35,6 +36,144 @@ def step_record(kind, version):
 
 
 class FinalRecordTests(unittest.TestCase):
+    def test_adopted_release_12_matches_original_manifest(self):
+        # The digest is from the original publication/gate receipt, not from
+        # the adopted record. Reconstruct the historical manifest, not an R16
+        # render with newly added metadata.
+        body = (rr.ROOT / "releases/12.md").read_text(encoding="utf-8")
+        brief = release_brief(body)
+        self.assertEqual(brief["state"], "Final")
+        self.assertEqual(brief["number"], "12")
+        p = rr._payload(brief)
+        self.assertEqual(p["release"], 12)
+        self.assertEqual(p["version"], 12)
+        self.assertEqual(p["app"], "237b28be935af49c23464fa6ca1cf30db67ebaa0")
+        self.assertIsNone(p["required"])
+        expected_hash = "1f3cd5b0b06579a035adf42e62e953edca07042554fd7e8af6f357a3e0bc69f1"
+        self.assertEqual(p["evidence"]["manifest_sha256"], expected_hash)
+        self.assertEqual(p["evidence"]["manifest_blob"], "1148bd608f355465a9d4beb343fad4ba563825f0")
+        self.assertEqual(p["evidence"]["canary"],
+                         "https://github.com/banodoco/astrid-app/actions/runs/43155773142")
+        original = {
+            "schema_version": p["schema_version"],
+            "release": p["release"],
+            "agent": {"sha": p["agent"]},
+            "runtime": {"sha": p["runtime"], "schema_digest": p["runtime_schema_digest"]},
+            "tools": p["tools"],
+            "vibecomfy": p["vibecomfy"],
+            "lifecycle": p["lifecycle"],
+        }
+        raw = (json.dumps(original, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), expected_hash)
+
+    def test_adopted_release_13_matches_original_manifest(self):
+        body = (rr.ROOT / "releases/13.md").read_text(encoding="utf-8")
+        brief = release_brief(body)
+        self.assertEqual((brief["number"], brief["state"]), ("13", "Final"))
+        p = rr._payload(brief)
+        self.assertEqual((p["release"], p["version"], p["kind"]), (13, "0.0.13", "full"))
+        self.assertEqual(p["app"], "d7d48cfe3891d490b740e017081ae558970cd56e")
+        self.assertEqual(p["required"]["release"], 13)
+        expected_hash = "29dc13cf7c8d9e7553b4fb8a3f357199bfc80885e55775c6aea6a91e0a163483"
+        self.assertEqual(p["evidence"]["manifest_sha256"], expected_hash)
+        self.assertEqual(p["evidence"]["manifest_blob"], "d1f7640c060ab60b7c8d5011b30f6278f1d3ae21")
+        self.assertEqual(p["evidence"]["canary"],
+                         "https://github.com/banodoco/astrid-app/actions/runs/43760624263")
+        self.assertEqual(p["evidence"]["publication_receipt"],
+                         "https://github.com/banodoco/astrid-dev/blob/8fe45c12044356916f430b1cca1ccbdbabb000a3/releases/13/decisions.md")
+        original = {
+            "schema_version": p["schema_version"],
+            "release": p["release"],
+            "agent": {"sha": p["agent"]},
+            "runtime": {"sha": p["runtime"], "schema_digest": p["runtime_schema_digest"]},
+            "tools": p["tools"],
+            "vibecomfy": p["vibecomfy"],
+            "lifecycle": p["lifecycle"],
+            "required": p["required"],
+        }
+        raw = (json.dumps(original, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), expected_hash)
+        self.assertEqual(rr.final_errors(13, body), [])
+        self.assertEqual(rr.final_version(body), "0.0.13")
+
+    def test_r15_historical_draft_disposition_is_exact_and_interior_only(self):
+        def brief(n, state):
+            return f"# Release {n} — Fixture\n\n**Release:** {n}\n**State:** {state}\n"
+
+        actual = (rr.ROOT / "releases/15.md").read_text(encoding="utf-8")
+        marker = ("**Historical Draft disposition:** No publication-time freeze receipt exists "
+                  "([owner decision, 5 Dec 2026](https://github.com/banodoco/astrid-dev/pull/2941)).")
+        self.assertEqual(rr.R15_HISTORICAL_DRAFT_DISPOSITION, marker)
+        self.assertEqual(release_brief(actual)["state"], "Draft")
+        self.assertEqual(release_brief(actual)["sections"]["Publication"].splitlines().count(marker), 1)
+        self.assertFalse(release_brief(actual)["issues_frozen"])
+        finals = {14: brief(14, "Final"), 16: brief(16, "Final")}
+        self.assertEqual(rr.finalized_number_errors(finals | {15: actual}), [])
+        gap = ["finalized release number gap: 15 must be Final between 14 and 16"]
+        for invalid in (
+            None,
+            actual.replace(marker, ""),
+            actual.replace(marker, marker + "\n" + marker),
+            actual.replace("**Release:** 15", "**Release:** 14", 1),
+            actual.replace("# Release 15", "# Release 14", 1),
+            actual.replace("**State:** Draft", "**State:** Draft\n**State:** Final", 1),
+            actual.replace(marker, "") + "\n## Notes\n\n" + marker + "\n",
+            actual.replace("Not pinned. A Draft is a strategy document", "Pinned. A Draft is a strategy document", 1),
+        ):
+            with self.subTest(case=invalid is None):
+                candidate = finals if invalid is None else finals | {15: invalid}
+                self.assertEqual(rr.finalized_number_errors(candidate), gap)
+        self.assertTrue(rr.finalized_number_errors({
+            12: brief(12, "Final"), 13: brief(13, "Draft"), **finals, 15: actual,
+        }))
+        self.assertTrue(rr.finalized_number_errors({
+            14: finals[14], 15: actual, 17: brief(17, "Final"),
+        }))
+        self.assertTrue(rr.finalized_number_errors({
+            14: finals[14], 15: actual, 16: brief(16, "Draft"), 17: brief(17, "Final"),
+        }))
+        misplaced = brief(13, "Draft") + "\n## Publication\n\nNot pinned.\n\n" + marker + "\n"
+        self.assertEqual(rr.finalized_number_errors({
+            12: brief(12, "Final"), 13: misplaced, 14: finals[14], 15: actual,
+            16: finals[16],
+        }), ["finalized release number gap: 13 must be Final between 12 and 14"])
+        self.assertEqual(rr.finalized_number_errors({12: brief(12, "Final"), 15: actual}), [])
+        self.assertEqual(rr.finalized_number_errors({15: actual, 18: brief(18, "Final")}), [])
+
+    def test_r15_disposition_does_not_bypass_draft_final_freshness(self):
+        from check_docs import release_errors
+        from release_status import validate_change
+
+        actual = (rr.ROOT / "releases/15.md").read_text(encoding="utf-8")
+        self.assertEqual(validate_change(rr.ROOT, 15, actual, actual), [])
+        final = actual.replace("**State:** Draft", "**State:** Final", 1)
+        self.assertIn("plan status snapshot is stale or edited; regenerate with release status --refresh while Draft",
+                      validate_change(rr.ROOT, 15, actual, final))
+        self.assertIn("releases/15.md: Final Issues block must be frozen",
+                      release_errors("15.md", final, root=rr.ROOT))
+        self.assertEqual(rr.final_version(actual), None)
+        with self.assertRaisesRegex(ValueError, "Final record"):
+            rr.render(15, actual, SOURCE)
+
+    def test_finalized_number_continuity(self):
+        def brief(n, state):
+            return f"# Release {n} — Fixture\n\n**Release:** {n}\n**State:** {state}\n"
+        self.assertEqual(rr.finalized_number_errors({}), [])
+        self.assertEqual(rr.finalized_number_errors({12: brief(12, "Draft")}), [])
+        self.assertEqual(rr.finalized_number_errors({12: brief(12, "Draft"),
+                                                     13: brief(13, "Final"),
+                                                     14: brief(14, "Final"),
+                                                     15: brief(15, "Draft")}), [])
+        self.assertEqual(rr.finalized_number_errors({14: brief(14, "Final"),
+                                                     12: brief(12, "Final"),
+                                                     13: brief(13, "Draft")}),
+                         ["finalized release number gap: 13 must be Final between 12 and 14"])
+        self.assertEqual(rr.finalized_number_errors({12: brief(12, "Final"),
+                                                     15: brief(15, "Final"),
+                                                     17: brief(17, "Final")}),
+                         ["finalized release number gap: 13-14 must be Final between 12 and 15",
+                          "finalized release number gap: 16 must be Final between 15 and 17"])
+
     def test_fixture_and_exact_render_bytes(self):
         self.assertEqual(rr.final_errors(16, RECORD, "0.0.15"), [])
         self.assertEqual(rr.render(16, RECORD, SOURCE, "0.0.15").encode("utf-8"), EXPECTED)
@@ -204,6 +343,54 @@ class CheckoutTests(unittest.TestCase):
         self.assertNotEqual(self.cli(["check", "16"])[0], 0)
         self.path.write_text(RECORD, encoding="utf-8")
         self.assertEqual(self.cli(["check", "16"])[0], 0)
+
+    def test_cli_rejects_missing_or_draft_interior_and_accepts_unpinned_tail(self):
+        def legacy(n):
+            return (record_with(version=n, kind="PENDING")
+                    .replace("# Release 16", f"# Release {n}")
+                    .replace("**Release:** 16", f"**Release:** {n}"))
+
+        def draft(n):
+            return (f"# Release {n} — Fixture\n\n**Release:** {n}\n**State:** Draft\n"
+                    "\n## Publication\n\nNot pinned.\n")
+
+        self.path.write_text(RECORD, encoding="utf-8")
+        (self.root / "releases/14.md").write_text(legacy(14), encoding="utf-8")
+        middle = self.root / "releases/15.md"
+        for state in ("absent", "Draft"):
+            with self.subTest(state=state):
+                if state == "Draft":
+                    middle.write_text(draft(15), encoding="utf-8")
+                status, _, error = self.cli(["check", "16"])
+                self.assertEqual(status, 1)
+                self.assertIn("finalized release number gap: 15", error)
+        middle.write_text(legacy(15), encoding="utf-8")
+        (self.root / "releases/17.md").write_text(draft(17), encoding="utf-8")
+        self.assertEqual(self.cli(["check", "16"])[0], 0)
+        self.assertEqual(self.cli(["check", "17"])[0], 0)
+
+    def test_cli_and_registered_check_accept_only_disposed_r15(self):
+        legacy14 = (rr.ROOT / "releases/14.md").read_text(encoding="utf-8")
+        disposed15 = (rr.ROOT / "releases/15.md").read_text(encoding="utf-8")
+        self.path.write_text(RECORD, encoding="utf-8")
+        (self.root / "releases/14.md").write_text(legacy14, encoding="utf-8")
+        middle = self.root / "releases/15.md"
+        gap = "finalized release number gap: 15 must be Final between 14 and 16"
+        with patch.object(checks, "_catalog_ready", return_value=True):
+            for body, expected in (
+                (disposed15, False),
+                (disposed15.replace(rr.R15_HISTORICAL_DRAFT_DISPOSITION, ""), True),
+                (None, True),
+            ):
+                if body is None:
+                    middle.unlink()
+                else:
+                    middle.write_text(body, encoding="utf-8")
+                status, _, error = self.cli(["check", "16"])
+                self.assertEqual(status, int(expected))
+                self.assertEqual(gap in error, expected)
+                errors = checks._release_documents(SimpleNamespace(root=self.root, base=None))
+                self.assertEqual(gap in errors, expected)
 
     def test_registered_check_catches_changed_and_deleted_base_final(self):
         base = self.commit_record(RECORD)

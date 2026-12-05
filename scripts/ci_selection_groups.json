@@ -125,6 +125,7 @@
         "releases/**",
         "scripts/test_board_health.py",
         "scripts/test_boards.py",
+        "scripts/test_gh_cache.py",
         "scripts/test_lane_briefs.py",
         "scripts/test_model_usage.py",
         "scripts/test_otto_delivery_pipelines.py",

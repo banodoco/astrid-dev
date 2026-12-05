@@ -13,6 +13,7 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
+import gh_cache
 from contribution_api import request
 from records import is_lane_brief, lane_brief, source_repository
 from workspace import ROOT, get_workspace
@@ -35,6 +36,8 @@ def api(path: str):
     """GET a REST path, with GH_TOKEN if set, else the gh CLI."""
     if os.environ.get("GH_TOKEN") or not shutil.which("gh"):
         return request("GET", path)
+    if gh_cache.enabled():
+        return gh_cache.get(path)
     return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
 
 

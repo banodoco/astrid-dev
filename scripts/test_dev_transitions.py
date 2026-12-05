@@ -508,6 +508,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         env = patch.dict(os.environ, {
             "PATH": str(home) + os.pathsep + os.environ.get("PATH", ""),
             "WF3_FAKE_GH_STATE": str(self.state_file),
+            # The fake gh answers plain reads; keep reads off the ETag cache.
+            "ASTRID_GH_CACHE": "0",
             "ASTRID_DEV_REPOSITORY": self.REPOSITORY,
             "PYTHONDONTWRITEBYTECODE": "1",
             "GIT_CONFIG_NOSYSTEM": "1",
@@ -1007,6 +1009,25 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             with self.subTest(receipt=failing):
                 self.assertFalse(_dev_passing_receipt(failing, sha, proof))
 
+    def test_receipt_accepts_zero_failed_and_inherited_failures_compared_by_id(self):
+        from otto_dev import _dev_passing_receipt
+
+        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
+        proof = "\x60python3 -m pytest tests/test_demo.py\x60"
+        cmd = "python3 -m pytest tests/test_demo.py"
+        for passing in (f"PROOF {sha}: {cmd}: 45 passed, 0 failed, exit 0 (run 1)",
+                        f"PROOF {sha}: {cmd}: 164 passed, 1 failed, exit 1; the 1 failure is inherited "
+                        "(fails on base run 2); 0 new failures by id",
+                        f"PROOF {sha}: {cmd}: 12 passed; FAILED tests/test_demo.py::test_old also fails "
+                        "on base; no new failing ids"):
+            with self.subTest(receipt=passing):
+                self.assertTrue(_dev_passing_receipt(passing, sha, proof))
+        for failing in (f"PROOF {sha}: {cmd}: 44 passed, 1 failed, exit 1",
+                        f"PROOF {sha}: {cmd}: 44 passed; 1 new failure",
+                        f"PROOF {sha}: {cmd}: not run; 0 new failures"):
+            with self.subTest(receipt=failing):
+                self.assertFalse(_dev_passing_receipt(failing, sha, proof))
+
     def test_receipt_parses_prose_proof_with_apostrophe(self):
         from otto_dev import _dev_passing_receipt, _dev_proof_tokens
 
@@ -1061,6 +1082,165 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         document = self.message("ACCEPT", self.REVIEWER, "reviewer",
                                 f"ACCEPT — exact reviewed head {head}.", identity)
         return self.append_receipt(document)
+
+    def test_close_keeps_a_retained_task_branch(self):
+        # No session deletes branches, so a task branch may be kept at close.
+        self.define(two_tasks=True)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        args = list(self.close_args("D-1", ready, merge, proof))
+        retained_args = ["--branch-retained" if a == "--branch-deleted" else a for a in args]
+        task_ref = f"refs/remotes/origin/task/{self.plan}/D-1"
+        self.refused("confirm --branch-deleted or --branch-retained", "task-close",
+                     *(args + ["--branch-retained"]))
+        self.refused("retained task branch is not in fetched refs", "task-close", *retained_args)
+        unmerged = self.git("commit-tree", self.git("rev-parse", f"{head}^{{tree}}"), "-p", head,
+                            "-m", "work the merge lacks")
+        self.git("update-ref", task_ref, unmerged)
+        self.refused("retained task branch has commits the merge lacks", "task-close", *retained_args)
+        self.git("update-ref", task_ref, head)
+        self.accepted("task-close", *retained_args)
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"branch retained at {head}, worktree removed", closed)
+        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
+        # The retained closure satisfies a dependent card's claim.
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                             "--holder", "worker-2", dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+
+    def set_progress(self, card_cell, progress):
+        text = self.tasks.read_text(encoding="utf-8")
+        old = "| python3 -m unittest test_demo | [ ] |"
+        self.assertIn(old, text)
+        self.tasks.write_text(text.replace(old, f"| python3 -m unittest test_demo | {progress} |", 1),
+                              encoding="utf-8")
+
+    def test_claim_accepts_an_open_card_with_a_note(self):
+        self.define(two_tasks=True)
+        self.claim()
+        note = "[ ] unblocked by #2941; validate original publication evidence"
+        self.set_progress("D-1", note)
+        self.reserve("D-1", self.WORKER)
+        self.assertIn(f"{note}; holder: {self.WORKER}", self.tasks.read_text(encoding="utf-8"))
+
+    def test_claim_still_refuses_an_open_cell_that_records_a_merge(self):
+        self.define(two_tasks=True)
+        self.claim()
+        self.set_progress("D-1", "[ ] merged " + "a" * 40 + " by hand")
+        self.refused("not an unclaimed cell", "task-claim", self.plan, "D-1",
+                     "--session", self.MANAGER, "--holder", self.WORKER)
+
+    def test_close_accepts_a_merged_card_that_was_never_claimed(self):
+        self.define(two_tasks=True)
+        self.claim()
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertIn(f"[x] merged {merge}; READY-PROOF {ready}",
+                      self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"READY-PROOF {ready}", closed)
+
+    def test_close_accepts_the_author_branch_the_card_names(self):
+        # A card told to continue an existing author branch closes on that branch.
+        self.define()
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace(
+            "| D-1 Build demo | N | — | demo.py |",
+            f"| D-1 Build demo | N | — | demo.py; continue the `task/{self.plan}/demo-author` branch |"),
+            encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+
+        def ready_on(branch, key):
+            self.message("READY-PROOF", self.WORKER, "worker",
+                f"READY-PROOF {self.REPOSITORY} {branch} {head} "
+                "python3 -m unittest test_demo: 1 passed; run 9 claims left: none", key)
+            return self.document
+
+        self.refused("names a different card", "submit", "ready-proof",
+                     ready_on(f"task/{self.plan}/unnamed", "ready-unnamed"), "--plan", self.plan,
+                     "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        self.accepted("submit", "ready-proof",
+                      ready_on(f"task/{self.plan}/demo-author", "ready-named"), "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        ready = self.state()["comments"][str(self.board)][-1]["html_url"]
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
+
+    def test_task_ready_lists_ready_held_and_waiting_cards(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        before = self.snapshot()
+        args = SimpleNamespace(plan=self.plan)
+        self.assertEqual(_dev_task_ready_lines(self.workspace, args),
+                         ["READY D-1", "WAITING D-2 on D-1", "1 ready, 0 held, 1 waiting, 0 to check"])
+        self.reserve("D-1", self.WORKER)
+        before = self.snapshot()
+        self.assertEqual(_dev_task_ready_lines(self.workspace, args),
+                         [f"HELD D-1 by {self.WORKER}", "WAITING D-2 on D-1",
+                          "0 ready, 1 held, 1 waiting, 0 to check"])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_task_ready_reads_card_ids_out_of_prose_depends_cells(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        args = SimpleNamespace(plan=self.plan)
+        original = self.tasks.read_text(encoding="utf-8")
+
+        def depends(d1, d2="D-1"):
+            text = original.replace("| D-1 Build demo | N | — |", f"| D-1 Build demo | N | {d1} |")
+            self.tasks.write_text(text.replace("| D-2 Finish demo | N | D-1 |",
+                                               f"| D-2 Finish demo | N | {d2} |"), encoding="utf-8")
+            return _dev_task_ready_lines(self.workspace, args)
+
+        # Prose alone: READY with a note to check by hand, and claimable.
+        lines = depends("the owner's go")
+        self.assertEqual(lines[0], "READY D-1 (check by hand: the owner's go)")
+        claim = (self.plan, "D-1", "--session", self.MANAGER, "--holder", "worker-1")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("expected exactly one card", result.render())
+        self.assertNotIn("unmerged dependencies", result.render())
+        # A real card id inside prose (possessive, joined by "/") still blocks.
+        lines = depends("None", "D-1's multi-step check, the owner's go")
+        self.assertEqual(lines[:2], ["READY D-1", "WAITING D-2 on D-1"])
+        self.assertEqual(depends("None", "D-1/D-9 joined; consume it")[1], "WAITING D-2 on D-1")
+        # "None; ..." is no dependency at all, with no note.
+        self.assertEqual(depends("None; independent follow-up, not a prerequisite")[0], "READY D-1")
+        self.assertEqual(depends("none.")[0], "READY D-1")
+        self.assertEqual(depends("None")[0], "READY D-1")
+        self.tasks.write_text(original, encoding="utf-8")
+
+    def test_task_ready_shows_unclosed_cross_plan_card_as_waiting(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        other = self.projects / "99-other"
+        other.mkdir()
+        (other / "plan.md").write_text("# Plan 99\n", encoding="utf-8")
+        other_tasks = other / "tasks.md"
+        other_tasks.write_text(TASKS.replace("| D-1 Build demo | N | — |", "| CC-5 Build demo | N | — |"),
+                               encoding="utf-8")
+        original = self.tasks.read_text(encoding="utf-8")
+        args = SimpleNamespace(plan=self.plan)
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | Plan 99 CC-5 |"), encoding="utf-8")
+        self.assertEqual(_dev_task_ready_lines(self.workspace, args)[1], "WAITING D-2 on Plan 99 CC-5")
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | Plan 99 CC-6 |"), encoding="utf-8")
+        self.assertTrue(_dev_task_ready_lines(self.workspace, args)[1].startswith("CHECK D-2:"))
+        self.tasks.write_text(original, encoding="utf-8")
 
     def test_candidate_review_requires_matching_merged_tree(self):
         self.define(two_tasks=True)
@@ -1160,6 +1340,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         result = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
                              "--holder", "worker-2", dry_run=True)
         self.assertNotIn("unmerged dependencies", result.render())
+
+    def test_carried_row_with_a_partial_work_note_can_be_claimed(self):
+        self.define(two_tasks=True)
+        self.claim()
+        marker = "Release 17 (owner, 2 Dec 2026; continue fresh)"
+        note = f"{marker} — partial trace; [run #1](https://example.invalid/1): 5 pass/2 inherited"
+        original = self.tasks.read_text(encoding="utf-8")
+        claim = (self.plan, "D-1", "--session", self.MANAGER, "--holder", self.WORKER)
+        # A note that records a tick or a holder is still not an unclaimed cell.
+        for bad in (f"{note}; [x] done", f"{note}; holder: someone"):
+            self.tasks.write_text(original.replace("test_demo | [ ] |", f"test_demo | {bad} |", 1), encoding="utf-8")
+            self.refused("not an unclaimed cell" if "[x]" in bad else "already held", "task-claim", *claim)
+        self.tasks.write_text(original.replace("test_demo | [ ] |", f"test_demo | {note} |", 1), encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        self.assertIn(f"| {note}; holder: {self.WORKER} |", self.tasks.read_text(encoding="utf-8"))
 
     def test_plan_prefix_carries_over_a_listed_card(self):
         self.define(two_tasks=True)
@@ -1411,6 +1606,44 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.tasks.write_text(original.replace(
             "test_demo | [ ] |", f"test_demo | [x] merged {stray} |", 1), encoding="utf-8")
         self.refused("not on a recorded plan branch", "task-claim", *claim)
+        # A row carried from an earlier release counts when its commit is on this
+        # plan's branch in that release, but not on another plan's.
+        other_plan = f"release/16/plan-{int(self.plan) + 1}"
+        self.git("update-ref", f"refs/remotes/origin/{other_plan}", stray)
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | [x] #700 `{stray[:9]}` (plan-93 only) |", 1), encoding="utf-8")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        self.git("update-ref", f"refs/remotes/origin/release/16/plan-{int(self.plan)}", stray)
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+        self.git("update-ref", "-d", f"refs/remotes/origin/release/16/plan-{int(self.plan)}")
+        self.git("update-ref", "-d", f"refs/remotes/origin/{other_plan}")
+        # An earlier release's main counts, up to three releases back; no further.
+        # A comment id or digits inside a URL are never read as a commit.
+        url = "([board proof](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7247124701))"
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | [x] 28 Nov: #699 landed at `{stray[:9]}` {url} |", 1),
+            encoding="utf-8")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        self.git("update-ref", "refs/remotes/origin/release/13/main", stray)
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        self.git("update-ref", "-d", "refs/remotes/origin/release/13/main")
+        self.git("update-ref", "refs/remotes/origin/release/16/main", stray)
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+        self.git("update-ref", "-d", "refs/remotes/origin/release/16/main")
+        from otto_dev import _dev_legacy_candidates
+        self.assertEqual(_dev_legacy_candidates(f"landed at `{stray[:9]}` {url}; comment 7247124701")
+                         , [("", stray[:9])])
+        # A commit on the repository's own main counts as merged (astrid-dev plan work
+        # merges straight into main); one that is on no branch stays refused.
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | [x] {stray[:8]} |", 1), encoding="utf-8")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        self.git("update-ref", "refs/remotes/origin/main", stray)
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
         # A tick naming no commit still needs the recorded merge.
         self.tasks.write_text(original.replace("test_demo | [ ] |", "test_demo | [x] done |", 1), encoding="utf-8")
         self.refused("record the exact merge", "task-claim", *claim)

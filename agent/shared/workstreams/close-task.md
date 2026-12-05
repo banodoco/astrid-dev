@@ -22,7 +22,7 @@ Run the six steps below in order. A step that fails stops the close: the task go
 
 ## Completion
 
-The MERGED post ends with the `closed:` line, the plan branch holds the merge, the task branch and the worker's folders are gone, and the next unit is dispatched or its wait is named.
+The MERGED post ends with the `closed:` line, the plan branch holds the merge, the task branch is gone or recorded as retained, the worker's folders are gone, and the next unit is dispatched or its wait is named.
 
 This page is the one home for closing a task. The [pipeline](../pipeline.md#branches-and-pull-requests) says how branches merge; [who proves what](../pipeline.md#who-proves-what) says which proof each level runs; the [review workstream](../../roles/manager/review.md) says when an ACCEPT is needed. This page puts them in order.
 
@@ -41,7 +41,7 @@ This page is the one home for closing a task. The [pipeline](../pipeline.md#bran
    - Merge with `--no-ff` in a scratch worktree, run the task's focused proof on the merged tree and push. Record the merge SHA, tree, proof's run id, review link and `claims left:` in durable evidence; do not post a second MERGED by hand.
    - At step 6, after cleanup, use `task close <plan> <card>` with the linked READY-PROOF, exact merge SHA, passing merged-head proof, review evidence and cleanup attestations (see [workflow commands](../../../docs/workflow-transitions.md)). It writes the tick and `claims left:` into the Progress cell and posts MERGED with the `closed:` line. Put that row and any kept review findings in the next progress PR.
 5. **Clean up.**
-   - Delete the remote task branch, and any scratch branch made for this task.
+   - Delete the remote task branch, and any scratch branch made for this task, unless a standing rule says no session deletes branches. Then keep it, and close with `--branch-retained`: the command checks its fetched tip is already in the merge and records it.
    - Remove the worker's worktree, its environment folder (`<worktree>.env`), and the scratch merge and proof folders.
    - Once step 3 has copied what they back, delete the local logs.
    - Check the disk before the next dispatch. If less than a fifth of the session's allowance is free, clean further first; a full disk loses evidence and stalls every unit.
@@ -55,10 +55,12 @@ The MERGED post's last line shows the steps ran:
 closed: proof <run id> (READY-PROOF <link>), review <post id or "not needed: no review stop declared for this card">, tree matches, claims left: <none or list>, branch deleted, worktree removed
 ```
 
+When the task branch is kept, `branch deleted` reads `branch retained at <sha>`.
+
 The transition includes the linked READY-PROOF beside the proof reference in this line. A MERGED post without it is a task that was not closed. The Lead's health check counts them.
 
 ## Limits
 
-- The command does not merge, run tests, delete branches or remove worktrees; attest cleanup only after doing it. Fetch the actual plan and task refs before invoking it. A board proof receipt must name the exact merged SHA, focused selectors and passing result; a worker's candidate proof alone is not sufficient. On the explicitly authorized release-less manual path, link the manager's focused run on the returned SHA and separate focused run on the scratch merge in the receipt, then retain the manual tick and MERGED/closed line procedure after proof and cleanup. For a supported plan with missing or legacy holder/evidence, escalate reconciliation; do not bypass a guard by fabricating evidence.
+- The command does not merge, run tests, delete branches or remove worktrees; attest cleanup only after doing it. Fetch the actual plan and task refs before invoking it. A board proof receipt must name the exact merged SHA, focused selectors and passing result; a worker's candidate proof alone is not sufficient. When the selectors carry inherited failures, the receipt names them as inherited and says `0 new failures` (compared by id): `PROOF <merged sha>: <selectors>: 164 passed, 1 failed, exit 1; the failure is inherited (base run <id>); 0 new failures`. An attested cleanup of an author environment that has already ended is "environment ended, nothing to remove". On the explicitly authorized release-less manual path, link the manager's focused run on the returned SHA and separate focused run on the scratch merge in the receipt, then retain the manual tick and MERGED/closed line procedure after proof and cleanup. For a supported plan with missing or legacy holder/evidence, escalate reconciliation; do not bypass a guard by fabricating evidence.
 - It closes one task. A plan closes by its review rows and its plan PR ([pipeline](../pipeline.md#branches-and-pull-requests)).
 - It deletes only what this task made, never a shared clone, another task's worktree, or a branch someone else may still push.

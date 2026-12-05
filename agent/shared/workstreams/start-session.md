@@ -57,10 +57,38 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 
 4. **Give it its own board** before the launch line names it ([boards](../run-contract.md#coordination-boards-and-check-ins), item 1): `board: lane <lane>` for a lane orchestrator, `board: lane <lane> plan <P>` for a manager in a lane, `board: release <N> plan <P>` for a manager outside one. For a supported plan manager at authorized activation, use `plan claim` (alias `manager launch`) as the recorded lane orchestrator or standalone Lead; the transition finds or creates the plan board, records its link and sets the plan active with its accountable owner. Use its receipt to prepare the existing launch line; it does not launch a session. For an orchestrator's own board, a prepared placeholder before activation, or a run outside the transition's supported release-linked plan context, find it, or create it with the header block ([mailbox format](../../roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox)), and record its link where the brief keeps it: the lane brief's `**Board:**` line or Roles, or `Run start`. A worker, chat or reviewer gets no board; it posts on its creator's.
 
-5. **Make the launch line.** It has exactly three parts, and nothing else:
+5. **Make the launch line.** It has exactly four parts, and nothing else:
    1. the skill to follow, and how to install the skills;
    2. the path of its brief, in its role's fixed place;
-   3. the creator: the session that created this one, by its session id, and its sign-off name. For a session the owner launches from a prepared line, it is the session that prepared the line.
+   3. the creator: the session that created this one, by its session id, and its sign-off name. For a session the owner launches from a prepared line, it is the session that prepared the line;
+   4. the **Remember** block for its role, below, copied word for word.
+
+   ### Remember
+
+   [ChatGPT launches](../../roles/manager/chatgpt-chats.md#manager-launch-message) carry them too. These bullets restate rules that live in the role pages and the [pipeline](../pipeline.md). They ride on every launch, and on every re-launch or replacement, because a session that skims its skill still reads its first message. Change them only here, and only to match the pages they point to; never add a bullet in one launch.
+
+   **Lead, orchestrator, manager or Qualifier:**
+
+   ```text
+   Remember:
+   - Prove the card, not the world: a card closes on its own focused tests, then the same tests on the merged tree. Anything broader (full suite, another OS, real hardware, cross-repo run, unplanned review) goes in `claims left:`. The bar is no new failures by test id; inherited red never blocks.
+   - Landing is the Lead's: when your plan's cards are merged, open the plan PR into release/<N>/main and post it on the Lead board.
+   - A refused claim, close or check is a tool fault: post the exact message to the Lead board and carry on with other cards. Never hand-write a record around it.
+   - No backward compatibility: new behaviour replaces old; no shims, migrations or legacy readers.
+   - The newest Lead ruling on the boards beats older text, including your brief, until the docs catch up.
+   - Read GitHub with `python3 scripts/gh_read.py <endpoint>`, never `gh api` in a loop: unchanged reads are free.
+   - Fresh by default: one chat or thread per task, never a second task in an old one. One that shows a limit warning is replaced now, with a hand-off naming the branch head, the card and the open findings.
+   ```
+
+   **Worker, chat or reviewer:**
+
+   ```text
+   Remember:
+   - Do only your card. Run its focused tests (in a ChatGPT chat, name them in the `Proof:` trailer and your push runs them), then post READY-PROOF with `claims left:` for anything those tests cannot show.
+   - Don't wait for broader proof. A full suite, another OS or a cross-repo run is not your card's job.
+   - No backward compatibility: new behaviour replaces old; no shims, migrations or legacy readers.
+   - Blocked? Post BLOCKED with the exact error and stop. Never work around a refusal.
+   ```
 
    ### Launches by host
 
@@ -68,24 +96,25 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 
    | Creator → created | Host | Launch |
    | --- | --- | --- |
-   | Lead (or owner) → orchestrator | Claude session, or a Codex-app thread | The three parts below, with `astrid-dev-orchestrator` and the lane brief |
-   | Lead → Qualifier (the manager of the release's qualification plan) | The host named in the plan's `inputs.md` Run start | The three parts, with `astrid-dev-manager` and `plans/<PP>-<slug>/inputs.md`; the [release qualification](release-qualification.md) workstream is its procedure. Its board is the plan's board |
-   | Orchestrator → manager | Claude session, or a Codex manager hosted in the orchestrator's container | The three parts, with `astrid-dev-manager` and the lane brief or `plans/<PP>-<slug>/inputs.md`; a hosted Codex manager also gets [its runner prompt and keep-alive](codex-in-claude-cloud.md#start-a-run) |
-   | Orchestrator → manager that runs ChatGPT chats | A Codex-app thread on the owner's computer | [Its launch message](../../roles/manager/chatgpt-chats.md#manager-launch-message): the three parts plus its name, its board and its first steps |
-   | Manager → worker | Claude session or subagent, or `codex exec` | The three parts, with `astrid-dev-worker` and `plans/<PP>-<slug>/tasks.md` on the plan branch, naming card `<id>`; the card carries the rules in step 8 |
+   | Lead (or owner) → orchestrator | Claude session, or a Codex-app thread | The four parts below, with `astrid-dev-orchestrator` and the lane brief |
+   | Lead → Qualifier (the manager of the release's qualification plan) | The host named in the plan's `inputs.md` Run start | The four parts, with `astrid-dev-manager` and `plans/<PP>-<slug>/inputs.md`; the [release qualification](release-qualification.md) workstream is its procedure. Its board is the plan's board |
+   | Orchestrator → manager | Claude session, or a Codex manager hosted in the orchestrator's container | The four parts, with `astrid-dev-manager` and the lane brief or `plans/<PP>-<slug>/inputs.md`; a hosted Codex manager also gets [its runner prompt and keep-alive](codex-in-claude-cloud.md#start-a-run) |
+   | Orchestrator → manager that runs ChatGPT chats | A Codex-app thread on the owner's computer | [Its launch message](../../roles/manager/chatgpt-chats.md#manager-launch-message): the four parts plus its name, its board and its first steps |
+   | Manager → worker | Claude session or subagent, or `codex exec` | The four parts, with `astrid-dev-worker` and `plans/<PP>-<slug>/tasks.md` on the plan branch, naming card `<id>`; the card carries the rules in step 8 |
    | Manager → worker in a ChatGPT chat | A fresh ChatGPT web chat, in the task's route mode | [The task start message](../../roles/manager/chatgpt-chats.md#task-start-message); the chat follows [do one task](../../roles/worker/chatgpt-task.md) |
    | Manager → reviewer | A fresh session that wrote none of the code | [The reviewer brief](../../roles/manager/review.md#the-reviewer-brief), sent as its first message; that brief is its brief |
    | Manager → AI Studio session | A fresh AI Studio session on `main` | [The start prompt](../../roles/manager/ai-studio-packet.md#start-prompt), with the packet ID and commit filled in |
 
-   The three parts, for an orchestrator (the other rows change only the skill and the brief):
+   The four parts, for an orchestrator (the other rows change only the skill, the brief and which Remember block):
 
    ```text
    Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p <skills dir> && python3 scripts/astrid_dev.py skills install --destination <skills dir>). Your brief is releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
+   <the Remember block for its role>
    ```
 
    `<skills dir>` is `~/.claude/skills` in a Claude session and `~/.agents/skills` in the Codex app.
 
-   Anything that should survive a replacement goes in the brief, never in the launch line. A session's sign-off name, its board and "post one STATUS first" are brief content. The ChatGPT manager's launch is the one stated exception to the three parts: a Codex-app manager is given its name and boards in the line so it can open them before its first STATUS. A reviewer's or chat's first message is its brief, as a worker's card is (step 3). A replacement session started with the same three parts loses nothing.
+   Anything that should survive a replacement goes in the brief, never in the launch line; the Remember block is a reminder of rules already in the brief and role pages, not a home for new ones. A session's sign-off name, its board and "post one STATUS first" are brief content. The ChatGPT manager's launch is the one stated exception to the four parts: a Codex-app manager is given its name and boards in the line so it can open them before its first STATUS. A reviewer's or chat's first message is its brief, as a worker's card is (step 3). A replacement session started with the same four parts loses nothing.
 
 6. **Set the check-in.** Follow [check-in](check-in.md). A Lead, orchestrator or manager sets its own hourly check-in; a worker, chat or reviewer sets none ([run contract](../run-contract.md#coordination-boards-and-check-ins)). The new long-running session sets it before its first STATUS, with its host's scheduler, following that scheduler's own guidance on which minute to use, checks that it fires (the task is listed enabled with a next run; the first firing is confirmed at the next check-in), and names it in its first STATUS:
    - Claude: `/loop` or a scheduled task.
@@ -126,7 +155,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 
 ## Completion
 
-Every session started from this workstream has a brief that passed its check and carries the owner's authority, a setup that matches its role, a launch line with exactly three parts, and a first STATUS. Any refusal is reported with the line that failed, and nothing was sent on the owner's behalf.
+Every session started from this workstream has a brief that passed its check and carries the owner's authority, a setup that matches its role, a launch line with exactly four parts, and a first STATUS. Any refusal is reported with the line that failed, and nothing was sent on the owner's behalf.
 
 **Refuse to start, and report, when:**
 - the brief is missing from `origin/main` or is not merged;

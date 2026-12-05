@@ -741,13 +741,20 @@ _DEV_HOLDER = re.compile(r"(?:^|\[ \]\s+|;\s*)holder:\s*([^\s;]+)")
 #   [x] Release 17 (owner, 2 Dec 2026; continue fresh) — merged <sha>; READY-PROOF …
 _DEV_CARRIED_OPEN = re.compile(r"(Release \d+ \([^()|]+\)) — \[ \][^;|\[\]]*")
 _DEV_CARRIED_CLOSED = re.compile(r"\[x\] (Release \d+ \([^()|]+\)) — (merged .*)")
+# A carried row may hold notes on earlier partial work instead of "[ ]" (Lead, 5 Dec):
+#   Release 17 (owner, 2 Dec 2026; continue fresh) — partial trace; [run](url): 5 pass
+_DEV_CARRIED_NOTE = re.compile(r"(Release \d+ \([^()|]+\)) — (?!\[[ x~]\])(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 # An open row may carry a note on earlier partial work, kept through the claim:
 #   [ ] — staged-admission repair closed: Agent 6a4ff66c; full card open
-_DEV_OPEN_NOTE = re.compile(r"\[ \] — (?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
+#   [ ] unblocked by #2941; validate original publication evidence
+# A note without the dash may not record a merge or a READY-PROOF.
+_DEV_OPEN_NOTE = re.compile(
+    r"\[ \] (?:— |(?!.*\bmerged\b)(?!.*READY-PROOF))(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 
 
 def _dev_carried_marker(progress):
-    match = _DEV_CARRIED_OPEN.match(progress) or _DEV_CARRIED_CLOSED.fullmatch(progress)
+    match = (_DEV_CARRIED_OPEN.match(progress) or _DEV_CARRIED_CLOSED.fullmatch(progress)
+             or _DEV_CARRIED_NOTE.fullmatch(progress))
     return match[1] if match else None
 _DEV_READY_PROOF = re.compile(
     r"(?m)^READY-PROOF\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
@@ -919,6 +926,15 @@ def _dev_accountable_role(ctx, args):
 
 def _dev_claim_role(ctx, args):
     return "orchestrator" if ctx.lane else "lead"
+
+
+def _dev_task_branch_names(ctx, row):
+    """The card's own branch, plus any `task/<PP>/...` branch its row names
+    (a card told to continue an existing author branch)."""
+    names = {f"task/{ctx.number}/{row.task_id}", f"task/{ctx.number:02d}/{row.task_id}"}
+    for cell in (getattr(row, "outcome", ""), getattr(row, "scope", "")):
+        names.update(re.findall(rf"`(task/0*{ctx.number}/[A-Za-z0-9._-]+)`", cell or ""))
+    return names
 
 
 def _dev_task_row(ctx, card):
@@ -1099,9 +1115,23 @@ def _dev_closed(row, ctx=None):
         and bool(row.progress.removeprefix("declined: ").strip()))
 
 
-def _dev_dependencies(ctx, row):
+# A card id after "Plan N" has a capital or a digit; "Plan 38 owner" is prose.
+_DEV_PLAN_CARD = r"(?=[A-Za-z0-9.-]*[A-Z0-9])[A-Za-z0-9][A-Za-z0-9.-]*"
+
+
+class _DevWaiting(ValueError):
+    """A cross-plan card that exists exactly once and is simply not closed."""
+
+    def __init__(self, message, waiting):
+        super().__init__(message)
+        self.waiting = waiting
+
+
+def _dev_dependencies(ctx, row, ignored=None):
+    """Cards this row depends on. Words that are not card ids are prose: they are
+    left to the manager and, when `ignored` is a list, appended to it."""
     depends = row.depends_on.strip()
-    if depends in {"—", "-", "none", ""}:
+    if depends in {"—", "-", ""} or depends.casefold() == "none" or re.match(r"none\s*[;.,]", depends, re.I):
         return ()
     if depends.casefold() == "all other tasks":
         # The final review cannot depend on its own newly opened findings.
@@ -1119,8 +1149,11 @@ def _dev_dependencies(ctx, row):
 
     def check_cross_plan(number, card, matches):
         if len(matches) != 1 or not matches[0].progress.startswith("[x]"):
-            raise ValueError(f"{row.task_id}: cross-plan dependency Plan {number} {card} "
-                             "is missing, ambiguous or not closed")
+            message = (f"{row.task_id}: cross-plan dependency Plan {number} {card} "
+                       "is missing, ambiguous or not closed")
+            if len(matches) == 1:
+                raise _DevWaiting(message, f"Plan {number} {card}")
+            raise ValueError(message)
 
     def check_plan_done(number):
         try:
@@ -1148,7 +1181,7 @@ def _dev_dependencies(ctx, row):
                 for number in re.findall(r"[0-9]+", clause):
                     check_plan_done(number)
                 continue
-            match = re.fullmatch(r"Plan ([0-9]+) ([A-Za-z0-9][A-Za-z0-9.-]*)", clause)
+            match = re.fullmatch(rf"Plan ([0-9]+) ({_DEV_PLAN_CARD})", clause)
             if match:
                 plan = match[1]
             clauses.append((clause, plan if not match else None))
@@ -1166,20 +1199,27 @@ def _dev_dependencies(ctx, row):
                 continue
         if clause.casefold() in {"an otto release", "the otto release"}:
             external.append(clause)
-        elif re.fullmatch(r"Plan [0-9]+ [A-Za-z0-9][A-Za-z0-9.-]*", clause):
-            match = re.fullmatch(r"Plan ([0-9]+) ([A-Za-z0-9][A-Za-z0-9.-]*)", clause)
+        elif re.fullmatch(rf"Plan [0-9]+ {_DEV_PLAN_CARD}", clause):
+            match = re.fullmatch(rf"Plan ([0-9]+) ({_DEV_PLAN_CARD})", clause)
             check_cross_plan(match[1], match[2], cross_plan_rows(match[1], match[2]))
         else:
-            words = clause.split()
-            known = [word for word in words if sum(other.task_id == word for other in ctx.rows) == 1]
-            # A prose prerequisite ("owner's go", "a machine with npm install") names
-            # no card; the manager attests it. A lone unknown word is still read as
-            # a card, so a mistyped ID is refused rather than skipped.
-            if not known and (len(words) > 1 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", clause)):
-                continue
-            if not known:
+            # Card ids are read out of the clause; every other word is prose that
+            # the manager confirms by hand (an owner's go, a note on the card).
+            prose = clause
+            for found in re.finditer(rf"\bPlan ([0-9]+) ({_DEV_PLAN_CARD})", clause):
+                check_cross_plan(found[1], found[2], cross_plan_rows(found[1], found[2]))
+                prose = prose.replace(found[0], " ", 1)
+            words, left = prose.split(), []
+            for word in words:
+                pieces = [re.sub(r"(?:['\u2019]s)?[.,:]*$", "", piece) for piece in word.strip("\"'").split("/")]
+                cards = [piece for piece in pieces if piece != row.task_id
+                         and sum(o.task_id == piece for o in ctx.rows) == 1]
+                local.extend(_dev_task_row(ctx, piece) for piece in cards)
+                if len(cards) != len(pieces):
+                    left.append(word)
+            if len(words) == 1 and left and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", clause):
                 # A bare ID this plan lacks names the one other plan that has it
-                # ("CS-0" in Plan 116 is Plan 67's). None or several stay refused.
+                # ("CS-0" in Plan 116 is Plan 67's). Otherwise it is read as prose.
                 owners = []
                 for folder in _dev_project_folders(ctx.workspace):
                     if folder == ctx.path.name:
@@ -1193,7 +1233,11 @@ def _dev_dependencies(ctx, row):
                 if len(owners) == 1:
                     check_cross_plan(owners[0][0], clause, owners[0][1])
                     continue
-            local.extend(_dev_task_row(ctx, item) for item in words)
+                if re.fullmatch(r"(?=.*[0-9])(?=.*-)[A-Za-z0-9][A-Za-z0-9.-]*", clause):
+                    # A lone card-shaped id that no plan has is a typo, not prose.
+                    _dev_task_row(ctx, clause)
+            if left and ignored is not None:
+                ignored.append(" ".join(left))
     # Resolve external evidence, not a fictional row. Review coverage also uses
     # this reader and must receive only actual local cards.
     for clause in external:
@@ -1285,8 +1329,7 @@ def _dev_dependency_merge(ctx, row, board, run):
     ready_item = _dev_linked_comment(ctx, board, ready_link)
     message = _dev_dependency_message(ready_item.get("body") or "", "READY-PROOF")
     ready = _DEV_READY_PROOF.search(message.body)
-    if (message.run != run or not ready or ready[2] not in {
-            f"task/{ctx.number}/{row.task_id}", f"task/{ctx.number:02d}/{row.task_id}"}
+    if (message.run != run or not ready or ready[2] not in _dev_task_branch_names(ctx, row)
             or ready[5] != claims):
         raise ValueError("linked READY-PROOF must identify this dependency and its claims")
     repository, head = ready[1].casefold(), ready[3]
@@ -1302,6 +1345,9 @@ def _dev_dependency_merge(ctx, row, board, run):
     closed = [line for line in lines if line.startswith("closed:")]
     prefix = f"closed: proof {proof} (READY-PROOF {ready_link}), review "
     suffix = f", tree matches, claims left: {claims}, branch deleted, worktree removed"
+    retained = re.search(r", branch retained at [0-9a-f]{40}, worktree removed$", closed[0] if len(closed) == 1 else "")
+    if retained:
+        suffix = f", tree matches, claims left: {claims}" + retained.group(0)
     if (merged.run != run or merged.from_role not in {"manager", "orchestrator"}
             or f"MERGED {row.task_id} {merge}" not in lines
             or f"READY-PROOF {ready_link}" not in lines
@@ -1481,8 +1527,16 @@ _DEV_LEGACY_REPOSITORIES = {"Agent": "banodoco/astrid-agent", "Runtime": "banodo
                             "VibeComfy": "banodoco/vibecomfy"}
 
 
+def _dev_legacy_candidates(text):
+    """Standalone 7-40 hex tokens; digits inside a URL or a long decimal id are not commits."""
+    text = re.sub(r"https?://\S+", " ", text)
+    return [(label, sha) for label, sha in _DEV_LEGACY_COMMIT.findall(text)
+            if not (sha.isdecimal() and len(sha) >= 10)][:_DEV_LEGACY_CANDIDATES]
+
+
 def _dev_legacy_merge(ctx, row):
-    """Accept a legacy closed row whose commit is on a recorded plan branch (Lead, 4 Dec).
+    """Accept a legacy closed row whose commit is on a recorded plan branch (Lead, 4 Dec),
+    or on this plan's branch in one of the three earlier releases (carried rows, Lead, 5 Dec).
 
     The text is not trusted: the commit must resolve in a repository with a
     recorded plan branch and be an ancestor of that branch's tip. Rows in the
@@ -1491,10 +1545,19 @@ def _dev_legacy_merge(ctx, row):
     """
     from urllib.parse import quote
 
-    candidates = _DEV_LEGACY_COMMIT.findall(row.progress)[:_DEV_LEGACY_CANDIDATES]
+    candidates = _dev_legacy_candidates(row.progress)
     if not candidates:
         raise ValueError("closed row names no commit; close it with task close")
     pairs = _dev_branch_pairs(ctx)
+    # A row carried from an earlier release was merged on that release's branch
+    # for the same plan (Lead, 5 Dec): those branches count too.
+    earlier = ([name for n in range(ctx.release - 1, max(ctx.release - 4, 0), -1)
+                for name in (f"release/{n}/plan-{ctx.number}", f"release/{n}/main")]
+               if isinstance(ctx.release, int) and isinstance(ctx.number, int) else [])
+    # astrid-dev plan work usually merges straight into main, and a repository's
+    # own main or this release's main also counts as merged.
+    own = ["main"] + ([f"release/{ctx.release}/main"] if isinstance(ctx.release, int) else [])
+    earlier = [name for name in own + earlier]
     tips = {}
     for label, sha in candidates:
         for repository, branch in pairs.items():
@@ -1502,18 +1565,23 @@ def _dev_legacy_merge(ctx, row):
                 continue
             try:
                 commit = _dev_api("GET", f"/repos/{repository}/commits/{sha}")
-                if repository not in tips:
-                    ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
-                    obj = ref.get("object") if isinstance(ref, dict) else None
-                    tips[repository] = obj.get("sha") if isinstance(obj, dict) else None
             except ValueError:
                 continue
             full = commit.get("sha") if isinstance(commit, dict) else None
-            tip = tips[repository]
-            if (isinstance(full, str) and _DEV_SHA.fullmatch(full) and full.startswith(sha)
-                    and isinstance(tip, str) and _DEV_SHA.fullmatch(tip)
-                    and _dev_dependency_ancestor(repository, full, tip)):
-                return full
+            if not (isinstance(full, str) and _DEV_SHA.fullmatch(full) and full.startswith(sha)):
+                continue
+            for name in [branch] + [b for b in earlier if b != branch]:
+                if (repository, name) not in tips:
+                    try:
+                        ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(name, safe='/')}")
+                    except ValueError:
+                        ref = None
+                    obj = ref.get("object") if isinstance(ref, dict) else None
+                    tips[repository, name] = obj.get("sha") if isinstance(obj, dict) else None
+                tip = tips[repository, name]
+                if (isinstance(tip, str) and _DEV_SHA.fullmatch(tip)
+                        and _dev_dependency_ancestor(repository, full, tip)):
+                    return full
     named = ", ".join(sha for _, sha in candidates)
     raise ValueError(f"closed row names {named}, not on a recorded plan branch; "
                      "close it with task close")
@@ -1544,7 +1612,7 @@ def _dev_check_dependencies(ctx, row):
             # including a bare "[x] merged <sha>" from a board-authorized close.
             elif (other.progress.startswith("[x]") and "READY-PROOF" not in other.progress
                   and not _DEV_CARRIED_CLOSED.fullmatch(other.progress)
-                  and _DEV_LEGACY_COMMIT.search(other.progress)):
+                  and _dev_legacy_candidates(other.progress)):
                 _dev_legacy_merge(ctx, other)
             else:
                 _dev_dependency_merge(ctx, other, board, run)
@@ -1555,8 +1623,14 @@ def _dev_check_dependencies(ctx, row):
 
 def _dev_api(method, endpoint, payload=None):
     # The same REST-only transport as Otto's generic issue/comment effects.
+    # Reads go through the conditional-request cache, where an unchanged read
+    # is free; a test that replaces Otto's transport keeps its fake.
     from otto.effects import _api
+    import gh_cache
 
+    if (method == "GET" and payload is None and gh_cache.enabled()
+            and getattr(_api, "__module__", None) == "otto.effects"):
+        return gh_cache.get(endpoint)
     return _api(method, endpoint, payload)
 
 
@@ -1921,6 +1995,31 @@ def _dev_claim_effects(workspace, args):
     return tuple(effects)
 
 
+def _dev_claim_problems(ctx, row, holder):
+    """What blocks `holder` (None: a new holder) from claiming an open card."""
+    _dev_check_dependencies(ctx, row)
+    if _dev_is_38_continuation(ctx, row):
+        original, held, closed = _dev_38_continuation_state(row)
+        if closed:
+            return [f"{row.task_id}: already closed"]
+        if held and held != holder:
+            return [f"{row.task_id}: already held by {held}; resolve its reservation"]
+        main_progress = _dev_38_main_progress(ctx, row)
+        if main_progress not in {original, row.progress}:
+            return [f"{row.task_id}: canonical Progress on main differs; refresh before claim"]
+        _dev_38_source_evidence(ctx, row, check_live_ref=main_progress == original)
+        return []
+    held = _DEV_HOLDER.search(row.progress)
+    if held and held[1] != holder:
+        return [f"{row.task_id}: already held by {held[1]}; resolve its reservation"]
+    if (not held and row.progress not in {"[ ]", "", "[ ] blocking"}
+            and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
+            and not _DEV_CARRIED_NOTE.fullmatch(row.progress)
+            and not _DEV_OPEN_NOTE.fullmatch(row.progress)):
+        return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
+    return []
+
+
 def _dev_task_claim_guard(workspace, args):
     ctx = _dev_context(workspace, args)
     row = _dev_task_row(ctx, args.card)
@@ -1929,26 +2028,63 @@ def _dev_task_claim_guard(workspace, args):
     _dev_token(args.holder, "holder")
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
-    _dev_check_dependencies(ctx, row)
-    if _dev_is_38_continuation(ctx, row):
-        original, holder, closed = _dev_38_continuation_state(row)
-        if closed:
-            return [f"{row.task_id}: already closed"]
-        if holder and holder != args.holder:
-            return [f"{row.task_id}: already held by {holder}; resolve its reservation"]
-        main_progress = _dev_38_main_progress(ctx, row)
-        if main_progress not in {original, row.progress}:
-            return [f"{row.task_id}: canonical Progress on main differs; refresh before claim"]
-        _dev_38_source_evidence(ctx, row, check_live_ref=main_progress == original)
-        return []
-    holder = _DEV_HOLDER.search(row.progress)
-    if holder and holder[1] != args.holder:
-        return [f"{row.task_id}: already held by {holder[1]}; resolve its reservation"]
-    if (not holder and row.progress not in {"[ ]", "", "[ ] blocking"}
-            and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
-            and not _DEV_OPEN_NOTE.fullmatch(row.progress)):
-        return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
-    return []
+    return _dev_claim_problems(ctx, row, args.holder)
+
+
+def _dev_task_ready_lines(workspace, args):
+    """Read-only: one READY/HELD/WAITING/CHECK line per open non-review card."""
+    ctx = _dev_context(workspace, args)
+    if ctx.fields["Status"] != "active":
+        raise ValueError("task ready requires an active authorized plan (start-session)")
+    lines, counts = [], dict.fromkeys(("READY", "HELD", "WAITING", "CHECK"), 0)
+
+    def add(kind, text):
+        counts[kind] += 1
+        # Guard messages already lead with the card id.
+        lines.append(f"{kind} {text.replace(': ' + text.split(':')[0] + ': ', ': ', 1)}")
+
+    for row in ctx.rows:
+        if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
+            continue
+        try:
+            if _dev_is_38_continuation(ctx, row):
+                holder = _dev_38_continuation_state(row)[1]
+            else:
+                found = _DEV_HOLDER.search(row.progress)
+                holder = found[1] if found else None
+            if holder:
+                add("HELD", f"{row.task_id} by {holder}")
+                continue
+            try:
+                problems = _dev_claim_problems(ctx, row, None)
+            except _DevWaiting as exc:
+                add("WAITING", f"{row.task_id} on {exc.waiting}")
+                continue
+            except ValueError as exc:
+                try:
+                    unclosed = [d.task_id for d in _dev_dependencies(ctx, row)
+                                if not _dev_closed(d, ctx)]
+                except ValueError:
+                    unclosed = []
+                if unclosed:
+                    add("WAITING", f"{row.task_id} on {', '.join(unclosed)}")
+                else:
+                    add("CHECK", f"{row.task_id}: {exc}")
+                continue
+            if problems:
+                add("CHECK", f"{row.task_id}: {'; '.join(problems)}")
+            else:
+                prose = []
+                _dev_dependencies(ctx, row, prose)
+                note = ", ".join(prose)
+                if len(note) > 80:
+                    note = note[:79].rstrip() + "…"
+                add("READY", f"{row.task_id} (check by hand: {note})" if prose else row.task_id)
+        except (ValueError, OSError, RuntimeError) as exc:
+            add("CHECK", f"{row.task_id}: {exc}")
+    lines.append(f"{counts['READY']} ready, {counts['HELD']} held, "
+                 f"{counts['WAITING']} waiting, {counts['CHECK']} to check")
+    return lines
 
 
 def _dev_progress_record(text, row, progress):
@@ -1988,7 +2124,7 @@ def _dev_task_claim_effects(workspace, args):
         if _DEV_HOLDER.search(row.progress):
             progress = row.progress
         elif (row.progress == "[ ] blocking" or _DEV_CARRIED_OPEN.fullmatch(row.progress)
-              or _DEV_OPEN_NOTE.fullmatch(row.progress)):
+              or _DEV_CARRIED_NOTE.fullmatch(row.progress) or _DEV_OPEN_NOTE.fullmatch(row.progress)):
             progress = f"{row.progress}; holder: {args.holder}"
         else:
             progress = f"[ ] holder: {args.holder}"
@@ -2096,10 +2232,7 @@ def _dev_worker_ready(workspace, ctx, board, row, reference):
     message, ready = _dev_ready_document(workspace, comment.get("body") or "")
     if message.run != _dev_board_run(workspace, board):
         raise ValueError("READY-PROOF belongs to a different run")
-    expected = f"task/{ctx.number}/{row.task_id}"
-    # Plan numbers are often zero-padded in branch names.
-    padded = f"task/{ctx.number:02d}/{row.task_id}"
-    if ready[2] not in {expected, padded}:
+    if ready[2] not in _dev_task_branch_names(ctx, row):
         raise ValueError(f"{row.task_id}: READY-PROOF names a different task branch")
     holder = _DEV_HOLDER.search(row.progress)
     if _dev_is_38_continuation(ctx, row):
@@ -2137,8 +2270,15 @@ def _dev_passing_receipt(body, sha, proof):
     quoted = {proof.strip(), *re.findall(r"\x60([^\x60]+)\x60", proof)}
     for text in sorted((q for q in quoted if q.strip()), key=len, reverse=True):
         result = result.replace(text, " ")
-    if re.search(r"\bnot run\b|\bexit(?: code)?[: ]+[1-9]\d*\b|"
-                 r"\b[1-9]\d* (?:failed|failures|errors)\b|\bFAIL(?:ED|URE)?\b", result, re.I):
+    if re.search(r"\bnot run\b", result, re.I):
+        return False
+    # The bar is no new failures, never all green: a receipt that states it
+    # compared by id ("0 new failures", "no new failing ids") may report the
+    # inherited failures and the non-zero exit they cause. "0 failed" is a pass.
+    no_new = re.search(r"\b(?:no|0|zero) new (?:failures?|failing ids?|failed ids?)\b", result, re.I)
+    if not no_new and re.search(r"\bexit(?: code)?[: ]+[1-9]\d*\b|"
+                                r"\b[1-9]\d* (?:failed|failures|errors)\b|"
+                                r"\bFAIL(?:ED|URE)?\b(?<!\b0 failed)", result, re.I):
         return False
     if not re.search(r"\b(?:[1-9]\d* passed|exit(?: code)?[: ]+0|success|OK)\b", result, re.I):
         return False
@@ -2328,8 +2468,8 @@ def _dev_close_evidence(workspace, args):
     _dev_check_dependencies(ctx, row)
     board = _dev_board(ctx)
     _, message, ready = _dev_worker_ready(workspace, ctx, board, row, args.ready_proof)
-    if not _dev_closed(row, ctx) and not _DEV_HOLDER.search(row.progress):
-        raise ValueError(f"{row.task_id}: record a holder using task claim first")
+    # A recorded holder must match the READY-PROOF author (_dev_worker_ready);
+    # an unclaimed card has no holder to compare, so it may close.
     repository, head = ready[1].casefold(), ready[3]
     merge = args.merge
     if not _DEV_SHA.fullmatch(merge):
@@ -2348,10 +2488,26 @@ def _dev_close_evidence(workspace, args):
     proof = _dev_run_evidence(ctx, board, row, repository, merge, args.run)
     # Closure does not delete anything. Confirm the manager already performed
     # the cleanup named by close-task rather than emitting a false closed line.
-    if not args.branch_deleted or not args.worktree_removed:
-        raise ValueError("close-task steps 5–6: confirm --branch-deleted and --worktree-removed")
-    if _dev_git(root, "show-ref", "--verify", f"refs/remotes/origin/{ready[2]}").returncode == 0:
-        raise ValueError(f"{row.task_id}: task branch still exists in fetched refs")
+    # No session deletes branches (Release 17 owner ruling), so a task branch
+    # may stay: --branch-retained records its tip, which must hold nothing the
+    # merge lacks. --branch-deleted still requires the ref to be gone.
+    if args.branch_deleted == getattr(args, "branch_retained", False) or not args.worktree_removed:
+        raise ValueError("close-task steps 5–6: confirm --branch-deleted or --branch-retained (exactly one), "
+                         "and --worktree-removed")
+    task_ref = f"refs/remotes/origin/{ready[2]}"
+    present = _dev_git(root, "show-ref", "--verify", task_ref).returncode == 0
+    if args.branch_deleted:
+        if present:
+            raise ValueError(f"{row.task_id}: task branch still exists in fetched refs")
+        branch_state = "branch deleted"
+    else:
+        if not present:
+            raise ValueError(f"{row.task_id}: retained task branch is not in fetched refs; "
+                             "fetch it, or confirm --branch-deleted")
+        retained = _dev_git(root, "rev-parse", "--verify", task_ref).stdout.strip()
+        if not _DEV_SHA.fullmatch(retained) or not _dev_ancestor(root, retained, merge):
+            raise ValueError(f"{row.task_id}: retained task branch has commits the merge lacks")
+        branch_state = f"branch retained at {retained}"
     review = args.review
     if not isinstance(review, str) or not review.strip() or "\n" in review or "\r" in review or "|" in review:
         raise ValueError("--review needs one recorded review link or not-needed reason")
@@ -2386,7 +2542,7 @@ def _dev_close_evidence(workspace, args):
     # supplies the tree match; there is no reviewed candidate to compare.
     claims = ready[5]
     closed = (f"closed: proof {proof} (READY-PROOF {args.ready_proof}), review {args.review}, tree matches, "
-              f"claims left: {claims}, branch deleted, worktree removed")
+              f"claims left: {claims}, {branch_state}, worktree removed")
     progress = (f"[x] merged {merge}; READY-PROOF {args.ready_proof}; "
                 f"proof {proof}; claims left: {claims}")
     if _dev_is_38_continuation(ctx, row):
@@ -2471,6 +2627,8 @@ def _dev_task_close_args(parser):
     parser.add_argument("--checkout", help="checkout of the card repository if different")
     parser.add_argument("--review", required=True, help="review evidence or documented not-needed reason")
     parser.add_argument("--branch-deleted", action="store_true")
+    parser.add_argument("--branch-retained", action="store_true",
+                        help="the task branch is kept (no session deletes branches); its tip must be in the merge")
     parser.add_argument("--worktree-removed", action="store_true")
 
 
@@ -2849,7 +3007,9 @@ def _dev_submit_state(workspace, args):
         holder = _DEV_HOLDER.search(row.progress)
         if _dev_is_38_continuation(ctx, row):
             _dev_38_main_holder(ctx, row)
-        if not holder or holder[1] != args.session or _dev_closed(row, ctx):
+        # An unclaimed card has no holder to match (close accepts it too).
+        if ((holder[1] != args.session if holder else _dev_is_38_continuation(ctx, row))
+                or _dev_closed(row, ctx)):
             raise ValueError("session is not the card's recorded open holder")
     elif role == "reviewer":
         if not args.row:
@@ -2865,7 +3025,7 @@ def _dev_submit_state(workspace, args):
         if role != "worker":
             raise ValueError("READY-PROOF is the task holder's format")
         _, proof = _dev_ready_document(workspace, document)
-        if proof[2] not in {f"task/{ctx.number}/{args.card}", f"task/{ctx.number:02d}/{args.card}"}:
+        if proof[2] not in _dev_task_branch_names(ctx, _dev_task_row(ctx, args.card)):
             raise ValueError("READY-PROOF names a different card")
         _dev_branch(ctx, proof[1])
     else:
