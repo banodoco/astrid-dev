@@ -2078,8 +2078,13 @@ def _dev_proof_tokens(proof):
     # Preserve the exact selectors rather than treating a passing count as
     # sufficient proof. The task proof cell may wrap the command in code ticks.
     snippets = re.findall(r"\x60([^\x60]+)\x60", proof)
-    command = " ".join(snippets) if snippets else proof
-    tokens = shlex.split(command)
+    if not snippets:
+        # A plain-text proof cell is descriptive prose, not a shell command.
+        # Keep its literal evidence words for board receipts; only explicit
+        # code-formatted snippets are parsed as shell syntax.
+        tokens = proof.split()
+    else:
+        tokens = shlex.split(" ".join(snippets))
     if not tokens:
         raise ValueError("card has no focused-proof selectors")
     return tokens
