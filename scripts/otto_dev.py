@@ -707,13 +707,17 @@ _DEV_HOLDER = re.compile(r"(?:^|\[ \]\s+|;\s*)holder:\s*([^\s;]+)")
 #   [x] Release 17 (owner, 2 Dec 2026; continue fresh) — merged <sha>; READY-PROOF …
 _DEV_CARRIED_OPEN = re.compile(r"(Release \d+ \([^()|]+\)) — \[ \][^;|\[\]]*")
 _DEV_CARRIED_CLOSED = re.compile(r"\[x\] (Release \d+ \([^()|]+\)) — (merged .*)")
+# A carried row may hold notes on earlier partial work instead of "[ ]" (Lead, 5 Dec):
+#   Release 17 (owner, 2 Dec 2026; continue fresh) — partial trace; [run](url): 5 pass
+_DEV_CARRIED_NOTE = re.compile(r"(Release \d+ \([^()|]+\)) — (?!\[[ x~]\])(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 # An open row may carry a note on earlier partial work, kept through the claim:
 #   [ ] — staged-admission repair closed: Agent 6a4ff66c; full card open
 _DEV_OPEN_NOTE = re.compile(r"\[ \] — (?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 
 
 def _dev_carried_marker(progress):
-    match = _DEV_CARRIED_OPEN.match(progress) or _DEV_CARRIED_CLOSED.fullmatch(progress)
+    match = (_DEV_CARRIED_OPEN.match(progress) or _DEV_CARRIED_CLOSED.fullmatch(progress)
+             or _DEV_CARRIED_NOTE.fullmatch(progress))
     return match[1] if match else None
 _DEV_READY_PROOF = re.compile(
     r"(?m)^READY-PROOF\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
@@ -1925,6 +1929,7 @@ def _dev_task_claim_guard(workspace, args):
         return [f"{row.task_id}: already held by {holder[1]}; resolve its reservation"]
     if (not holder and row.progress not in {"[ ]", "", "[ ] blocking"}
             and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
+            and not _DEV_CARRIED_NOTE.fullmatch(row.progress)
             and not _DEV_OPEN_NOTE.fullmatch(row.progress)):
         return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
     return []
@@ -1967,7 +1972,7 @@ def _dev_task_claim_effects(workspace, args):
         if _DEV_HOLDER.search(row.progress):
             progress = row.progress
         elif (row.progress == "[ ] blocking" or _DEV_CARRIED_OPEN.fullmatch(row.progress)
-              or _DEV_OPEN_NOTE.fullmatch(row.progress)):
+              or _DEV_CARRIED_NOTE.fullmatch(row.progress) or _DEV_OPEN_NOTE.fullmatch(row.progress)):
             progress = f"{row.progress}; holder: {args.holder}"
         else:
             progress = f"[ ] holder: {args.holder}"
