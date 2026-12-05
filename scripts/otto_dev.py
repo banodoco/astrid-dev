@@ -1456,8 +1456,6 @@ def _dev_dependency_review(ctx, row, board, run):
 # so the text is only a source of candidate commits; each is checked on the branch.
 _DEV_LEGACY_COMMIT = re.compile(r"(?:\b(Agent|Runtime|App|Dev|VibeComfy)\s+`?)?(?<![0-9A-Za-z])([0-9a-f]{7,40})(?![0-9A-Za-z])")
 _DEV_LEGACY_CANDIDATES = 8
-# The plan's own text may say where its branch lives: "`release/17/plan-94` ... in astrid-agent".
-_DEV_LEGACY_IN_REPOSITORY = r"`release/\d+/plan-{number}`[^\n`]{{0,100}}?\bin (astrid-(?:agent|runtime|app)|VibeComfy)\b"
 # "[x] Agent 6adc9b79" names the repository; that commit is then looked for only there.
 _DEV_LEGACY_REPOSITORIES = {"Agent": "banodoco/astrid-agent", "Runtime": "banodoco/astrid-runtime",
                             "App": "banodoco/astrid-app", "Dev": "banodoco/astrid-dev",
@@ -1485,14 +1483,7 @@ def _dev_legacy_merge(ctx, row):
     candidates = _dev_legacy_candidates(row.progress)
     if not candidates:
         raise ValueError("closed row names no commit; close it with task close")
-    pairs = dict(_dev_branch_pairs(ctx))
-    # The brief may record only the branch name (read as this workspace's repository)
-    # while the plan's own text says the branch is in a product repository (Lead, 5 Dec).
-    if isinstance(ctx.number, int) and isinstance(ctx.release, int):
-        pattern = _DEV_LEGACY_IN_REPOSITORY.format(number=ctx.number)
-        for found in re.findall(pattern, ctx.inputs + "\n" + ctx.tasks):
-            pairs.setdefault(ctx.repository.split("/")[0].casefold() + "/" + found.casefold(),
-                             f"release/{ctx.release}/plan-{ctx.number}")
+    pairs = _dev_branch_pairs(ctx)
     # A row carried from an earlier release was merged on that release's branch
     # for the same plan (Lead, 5 Dec): those branches count too.
     earlier = ([name for n in range(ctx.release - 1, max(ctx.release - 4, 0), -1)
