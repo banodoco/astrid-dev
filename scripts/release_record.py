@@ -266,16 +266,36 @@ def _records(root: Path, source: str | None = None):
     return result
 
 
+R15_HISTORICAL_DRAFT_DISPOSITION = (
+    "**Historical Draft disposition:** No publication-time freeze receipt exists "
+    "([owner decision, 5 Dec 2026](https://github.com/banodoco/astrid-dev/pull/2941))."
+)
+
+
 def finalized_number_errors(records: dict[int, str]) -> list[str]:
     """Final numbers form an uninterrupted interval; leading/trailing Drafts are allowed.
 
     The first recorded Final anchors the ledger, not the earliest release ever
-    shipped. A Draft in the interior is a gap just like an absent record.
+    shipped. An interior Draft is a gap like an absent record, except for the
+    explicitly disposed historical Release 15. It remains Draft for all other checks.
     """
     finalized = sorted(n for n, body in records.items()
                        if release_brief(body, strict=False)["state"] == "Final")
+    covered = finalized
+    if (15 in records and finalized and finalized[0] < 15 < finalized[-1]
+            and 15 not in finalized):
+        brief = release_brief(records[15], strict=False)
+        publication = brief["sections"]["Publication"]
+        header = re.split(r"^## ", records[15], maxsplit=1, flags=re.M)[0]
+        states = [value for key, sep, value in key_value_lines(header, style="bold")
+                  if sep and key == "State"]
+        if (brief["number"] == brief["title_number"] == "15"
+                and states == ["Draft"] and not brief["errors"]
+                and "Not pinned." in publication
+                and publication.splitlines().count(R15_HISTORICAL_DRAFT_DISPOSITION) == 1):
+            covered = sorted([*finalized, 15])
     errors = []
-    for left, right in zip(finalized, finalized[1:]):
+    for left, right in zip(covered, covered[1:]):
         if right > left + 1:
             missing = str(left + 1) if right == left + 2 else f"{left + 1}-{right - 1}"
             errors.append(f"finalized release number gap: {missing} must be Final between {left} and {right}")
