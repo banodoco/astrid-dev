@@ -891,6 +891,15 @@ def _dev_claim_role(ctx, args):
     return "orchestrator" if ctx.lane else "lead"
 
 
+def _dev_task_branch_names(ctx, row):
+    """The card's own branch, plus any `task/<PP>/...` branch its row names
+    (a card told to continue an existing author branch)."""
+    names = {f"task/{ctx.number}/{row.task_id}", f"task/{ctx.number:02d}/{row.task_id}"}
+    for cell in (getattr(row, "outcome", ""), getattr(row, "scope", "")):
+        names.update(re.findall(rf"`(task/0*{ctx.number}/[A-Za-z0-9._-]+)`", cell or ""))
+    return names
+
+
 def _dev_task_row(ctx, card):
     matches = [row for row in ctx.rows if row.task_id == card]
     if len(matches) != 1:
@@ -1255,8 +1264,7 @@ def _dev_dependency_merge(ctx, row, board, run):
     ready_item = _dev_linked_comment(ctx, board, ready_link)
     message = _dev_dependency_message(ready_item.get("body") or "", "READY-PROOF")
     ready = _DEV_READY_PROOF.search(message.body)
-    if (message.run != run or not ready or ready[2] not in {
-            f"task/{ctx.number}/{row.task_id}", f"task/{ctx.number:02d}/{row.task_id}"}
+    if (message.run != run or not ready or ready[2] not in _dev_task_branch_names(ctx, row)
             or ready[5] != claims):
         raise ValueError("linked READY-PROOF must identify this dependency and its claims")
     repository, head = ready[1].casefold(), ready[3]
@@ -2080,10 +2088,7 @@ def _dev_worker_ready(workspace, ctx, board, row, reference):
     message, ready = _dev_ready_document(workspace, comment.get("body") or "")
     if message.run != _dev_board_run(workspace, board):
         raise ValueError("READY-PROOF belongs to a different run")
-    expected = f"task/{ctx.number}/{row.task_id}"
-    # Plan numbers are often zero-padded in branch names.
-    padded = f"task/{ctx.number:02d}/{row.task_id}"
-    if ready[2] not in {expected, padded}:
+    if ready[2] not in _dev_task_branch_names(ctx, row):
         raise ValueError(f"{row.task_id}: READY-PROOF names a different task branch")
     holder = _DEV_HOLDER.search(row.progress)
     if _dev_is_38_continuation(ctx, row):
@@ -2867,7 +2872,7 @@ def _dev_submit_state(workspace, args):
         if role != "worker":
             raise ValueError("READY-PROOF is the task holder's format")
         _, proof = _dev_ready_document(workspace, document)
-        if proof[2] not in {f"task/{ctx.number}/{args.card}", f"task/{ctx.number:02d}/{args.card}"}:
+        if proof[2] not in _dev_task_branch_names(ctx, _dev_task_row(ctx, args.card)):
             raise ValueError("READY-PROOF names a different card")
         _dev_branch(ctx, proof[1])
     else:
