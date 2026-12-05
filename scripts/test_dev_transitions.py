@@ -1183,6 +1183,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("D-1", result.render())
         self.tasks.write_text(original, encoding="utf-8")
 
+    def test_whole_plan_dependencies_and_bracketed_notes(self):
+        self.define(two_tasks=True)
+        plan_text = (self.folder / "plan.md").read_text(encoding="utf-8")
+        (self.folder / "plan.md").write_text(plan_text.replace("**Status:** queued", "**Status:** active"),
+                                               encoding="utf-8")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        for number, status in (("997", "done"), ("998", "done"), ("996", "active")):
+            folder = self.projects / f"{number}-other"
+            folder.mkdir()
+            (folder / "plan.md").write_text(f"# Plan {number}\n\n**Status:** {status}\n", encoding="utf-8")
+            (folder / "tasks.md").write_text(TASKS, encoding="utf-8")
+        original = self.tasks.read_text(encoding="utf-8")
+        for depends in ("Plans 997, 998", "Plans 997 and 998"):
+            self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                                   f"| D-2 Finish demo | N | {depends} |"), encoding="utf-8")
+            result = self.invoke("task-claim", *claim, dry_run=True)
+            self.assertNotIn("expected exactly one card", result.render(), depends)
+            self.assertNotIn("plan dependency", result.render(), depends)
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | Plans 997, 996 |"), encoding="utf-8")
+        self.refused("plan dependency Plan 996 is not done", "task-claim", *claim)
+        # A bracketed note is not a card; the card before it is still checked.
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | D-1 (same unit) |"), encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("'(same'", result.render())
+        self.assertIn("D-1", result.render())
+        self.tasks.write_text(original, encoding="utf-8")
+
     def test_prose_prerequisites_are_not_read_as_cards(self):
         self.define(two_tasks=True)
         self.claim()
