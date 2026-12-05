@@ -1083,18 +1083,39 @@ def _dev_dependencies(ctx, row):
             raise ValueError(f"{row.task_id}: cross-plan dependency Plan {number} {card} "
                              "is missing, ambiguous or not closed")
 
+    def check_plan_done(number):
+        try:
+            text = _dev_read(ctx.workspace, _dev_project(ctx.workspace, number) / "plan.md")
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"{row.task_id}: plan dependency Plan {number}: {exc}") from exc
+        status = re.search(r"^\*\*Status:\*\*\s*(\S+)", text, re.M)
+        if not status or status[1].casefold() != "done":
+            raise ValueError(f"{row.task_id}: plan dependency Plan {number} is not done")
+
     clauses = []
-    for group in depends.replace("\x60", "").replace("**", "").split(";"):
+    # A note in brackets ("CC-1.1 (same unit)") annotates a dependency; it names nothing.
+    text = re.sub(r"\s*\([^()]*\)", "", depends.replace("\x60", "").replace("**", ""))
+    text = re.sub(r"\bPlan ([0-9]+)'s ", r"Plan \1 ", text)
+    for group in text.split(";"):
         # "Plan 66 CC-13b, CC-14" lists two Plan 66 cards: a bare ID after a
         # Plan clause, in the same ;-separated group, may belong to that plan.
-        plan = None
+        # "Plans 59, 64, 65" and "Plans 89 and 94" name whole plans, which must be done.
+        plan, plans = None, False
         for clause in group.split(","):
             clause = " ".join(clause.split())
+            whole = re.fullmatch(r"Plans? ([0-9]+(?:(?:,| and) [0-9]+)*)", clause)
+            if whole or (plans and re.fullmatch(r"(?:and )?[0-9]+", clause)):
+                plans = True
+                for number in re.findall(r"[0-9]+", clause):
+                    check_plan_done(number)
+                continue
             match = re.fullmatch(r"Plan ([0-9]+) ([A-Za-z0-9][A-Za-z0-9.-]*)", clause)
             if match:
                 plan = match[1]
             clauses.append((clause, plan if not match else None))
     for clause, plan in clauses:
+        if not clause:
+            continue
         if plan and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", clause):
             here = [other for other in ctx.rows if other.task_id == clause]
             there = cross_plan_rows(plan, clause)
