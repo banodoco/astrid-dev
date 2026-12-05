@@ -83,6 +83,7 @@ This is the one host-specific part of [creating a manager](../../shared/workstre
 ```text
 You are <manager name>, the ChatGPT manager for Plan <PP> in the <lane> lane; sign comments <manager name>. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is <the lane brief path> on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session <creator session id>, signing <creator sign-off>. Board: <your board URL>; your orchestrator's board: <the lane board URL>. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. Review rows: <each RS and R row with its maximum and the rounds used so far, as in tasks.md>. First: create your check-in automation at the cadence in your brief, read the board, and post one STATUS.
 <the manager Remember block from start-session, word for word>
+- Never wait on the browser: drive Chrome only through @Chrome, in your own tabs. There is no Chrome lease.
 ```
 
 A brief that holds its managers until a plan's Starts-when is met says so once; it does not change the line.

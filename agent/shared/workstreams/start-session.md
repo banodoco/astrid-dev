@@ -73,7 +73,6 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    Remember:
    - Prove the card, not the world: a card closes on its own focused tests, then the same tests on the merged tree. Anything broader (full suite, another OS, real hardware, cross-repo run, unplanned review) goes in `claims left:`. The bar is no new failures by test id; inherited red never blocks.
    - Landing is the Lead's: when your plan's cards are merged, open the plan PR into release/<N>/main and post it on the Lead board.
-   - Never wait on the browser: drive Chrome only through @Chrome, in your own tabs. There is no Chrome lease.
    - A refused claim, close or check is a tool fault: post the exact message to the Lead board and carry on with other cards. Never hand-write a record around it.
    - No backward compatibility: new behaviour replaces old; no shims, migrations or legacy readers.
    - The newest Lead ruling on the boards beats older text, including your brief, until the docs catch up.
