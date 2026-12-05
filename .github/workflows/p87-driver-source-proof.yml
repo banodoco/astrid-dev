@@ -10,11 +10,18 @@ permissions:
 jobs:
   focused-driver:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c5a6a96dde525bbb120286e315900408fc68f6c0
+          ref: da194e5432608aa01459ec92c921c02d986d7fee
+          persist-credentials: false
+      - name: Check out the clean App witness pair
+        uses: actions/checkout@v4
+        with:
+          repository: banodoco/astrid-app
+          ref: 162df0c624cceb45172801f1ec91d9e7cdf9d093
+          path: app-witness
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -23,12 +30,16 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
           ffmpeg -version | sed -n '1p'
+          ffmpeg -hide_banner -encoders | grep -q libx264
           node --version
           python -m pip install pytest==9.0.2
-      - name: Verify the exact candidate and run its CPU tests
+      - name: Verify the exact pair and run its CPU tests
+        env:
+          RENDER_PARITY_TEST_APP: ${{ github.workspace }}/app-witness
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'c5a6a96dde525bbb120286e315900408fc68f6c0'
+          test "$(git rev-parse HEAD)" = 'da194e5432608aa01459ec92c921c02d986d7fee'
+          test "$(git -C app-witness rev-parse HEAD)" = '162df0c624cceb45172801f1ec91d9e7cdf9d093'
           test -z "${SAVE_LOOP_ROOT:-}${SAVE_LOOP_BASE_URL:-}"
           python -m pytest -q -p no:cacheprovider --junitxml="$RUNNER_TEMP/p87-result.xml" \
             plans/87-render-works/evidence/r16/test_render_parity.py
