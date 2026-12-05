@@ -1090,6 +1090,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                              "--holder", "worker-2", dry_run=True)
         self.assertNotIn("unmerged dependencies", result.render())
 
+    def test_close_accepts_the_author_branch_the_card_names(self):
+        # A card told to continue an existing author branch closes on that branch.
+        self.define()
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace(
+            "| D-1 Build demo | N | — | demo.py |",
+            f"| D-1 Build demo | N | — | demo.py; continue the `task/{self.plan}/demo-author` branch |"),
+            encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+
+        def ready_on(branch, key):
+            self.message("READY-PROOF", self.WORKER, "worker",
+                f"READY-PROOF {self.REPOSITORY} {branch} {head} "
+                "python3 -m unittest test_demo: 1 passed; run 9 claims left: none", key)
+            return self.document
+
+        self.refused("names a different card", "submit", "ready-proof",
+                     ready_on(f"task/{self.plan}/unnamed", "ready-unnamed"), "--plan", self.plan,
+                     "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        self.accepted("submit", "ready-proof",
+                      ready_on(f"task/{self.plan}/demo-author", "ready-named"), "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        ready = self.state()["comments"][str(self.board)][-1]["html_url"]
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
+
     def test_candidate_review_requires_matching_merged_tree(self):
         self.define(two_tasks=True)
         self.claim()
