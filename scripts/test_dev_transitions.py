@@ -1062,6 +1062,34 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                 f"ACCEPT — exact reviewed head {head}.", identity)
         return self.append_receipt(document)
 
+    def test_close_keeps_a_retained_task_branch(self):
+        # No session deletes branches, so a task branch may be kept at close.
+        self.define(two_tasks=True)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        args = list(self.close_args("D-1", ready, merge, proof))
+        retained_args = ["--branch-retained" if a == "--branch-deleted" else a for a in args]
+        task_ref = f"refs/remotes/origin/task/{self.plan}/D-1"
+        self.refused("confirm --branch-deleted or --branch-retained", "task-close",
+                     *(args + ["--branch-retained"]))
+        self.refused("retained task branch is not in fetched refs", "task-close", *retained_args)
+        unmerged = self.git("commit-tree", self.git("rev-parse", f"{head}^{{tree}}"), "-p", head,
+                            "-m", "work the merge lacks")
+        self.git("update-ref", task_ref, unmerged)
+        self.refused("retained task branch has commits the merge lacks", "task-close", *retained_args)
+        self.git("update-ref", task_ref, head)
+        self.accepted("task-close", *retained_args)
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"branch retained at {head}, worktree removed", closed)
+        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
+        # The retained closure satisfies a dependent card's claim.
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                             "--holder", "worker-2", dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+
     def test_candidate_review_requires_matching_merged_tree(self):
         self.define(two_tasks=True)
         self.claim()

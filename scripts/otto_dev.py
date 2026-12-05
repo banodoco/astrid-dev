@@ -1268,6 +1268,9 @@ def _dev_dependency_merge(ctx, row, board, run):
     closed = [line for line in lines if line.startswith("closed:")]
     prefix = f"closed: proof {proof} (READY-PROOF {ready_link}), review "
     suffix = f", tree matches, claims left: {claims}, branch deleted, worktree removed"
+    retained = re.search(r", branch retained at [0-9a-f]{40}, worktree removed$", closed[0] if len(closed) == 1 else "")
+    if retained:
+        suffix = f", tree matches, claims left: {claims}" + retained.group(0)
     if (merged.run != run or merged.from_role not in {"manager", "orchestrator"}
             or f"MERGED {row.task_id} {merge}" not in lines
             or f"READY-PROOF {ready_link}" not in lines
@@ -2314,10 +2317,26 @@ def _dev_close_evidence(workspace, args):
     proof = _dev_run_evidence(ctx, board, row, repository, merge, args.run)
     # Closure does not delete anything. Confirm the manager already performed
     # the cleanup named by close-task rather than emitting a false closed line.
-    if not args.branch_deleted or not args.worktree_removed:
-        raise ValueError("close-task steps 5–6: confirm --branch-deleted and --worktree-removed")
-    if _dev_git(root, "show-ref", "--verify", f"refs/remotes/origin/{ready[2]}").returncode == 0:
-        raise ValueError(f"{row.task_id}: task branch still exists in fetched refs")
+    # No session deletes branches (Release 17 owner ruling), so a task branch
+    # may stay: --branch-retained records its tip, which must hold nothing the
+    # merge lacks. --branch-deleted still requires the ref to be gone.
+    if args.branch_deleted == getattr(args, "branch_retained", False) or not args.worktree_removed:
+        raise ValueError("close-task steps 5–6: confirm --branch-deleted or --branch-retained (exactly one), "
+                         "and --worktree-removed")
+    task_ref = f"refs/remotes/origin/{ready[2]}"
+    present = _dev_git(root, "show-ref", "--verify", task_ref).returncode == 0
+    if args.branch_deleted:
+        if present:
+            raise ValueError(f"{row.task_id}: task branch still exists in fetched refs")
+        branch_state = "branch deleted"
+    else:
+        if not present:
+            raise ValueError(f"{row.task_id}: retained task branch is not in fetched refs; "
+                             "fetch it, or confirm --branch-deleted")
+        retained = _dev_git(root, "rev-parse", "--verify", task_ref).stdout.strip()
+        if not _DEV_SHA.fullmatch(retained) or not _dev_ancestor(root, retained, merge):
+            raise ValueError(f"{row.task_id}: retained task branch has commits the merge lacks")
+        branch_state = f"branch retained at {retained}"
     review = args.review
     if not isinstance(review, str) or not review.strip() or "\n" in review or "\r" in review or "|" in review:
         raise ValueError("--review needs one recorded review link or not-needed reason")
@@ -2352,7 +2371,7 @@ def _dev_close_evidence(workspace, args):
     # supplies the tree match; there is no reviewed candidate to compare.
     claims = ready[5]
     closed = (f"closed: proof {proof} (READY-PROOF {args.ready_proof}), review {args.review}, tree matches, "
-              f"claims left: {claims}, branch deleted, worktree removed")
+              f"claims left: {claims}, {branch_state}, worktree removed")
     progress = (f"[x] merged {merge}; READY-PROOF {args.ready_proof}; "
                 f"proof {proof}; claims left: {claims}")
     if _dev_is_38_continuation(ctx, row):
@@ -2437,6 +2456,8 @@ def _dev_task_close_args(parser):
     parser.add_argument("--checkout", help="checkout of the card repository if different")
     parser.add_argument("--review", required=True, help="review evidence or documented not-needed reason")
     parser.add_argument("--branch-deleted", action="store_true")
+    parser.add_argument("--branch-retained", action="store_true",
+                        help="the task branch is kept (no session deletes branches); its tip must be in the merge")
     parser.add_argument("--worktree-removed", action="store_true")
 
 
