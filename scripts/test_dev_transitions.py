@@ -508,6 +508,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         env = patch.dict(os.environ, {
             "PATH": str(home) + os.pathsep + os.environ.get("PATH", ""),
             "WF3_FAKE_GH_STATE": str(self.state_file),
+            # The fake gh answers plain reads; keep reads off the ETag cache.
+            "ASTRID_GH_CACHE": "0",
             "ASTRID_DEV_REPOSITORY": self.REPOSITORY,
             "PYTHONDONTWRITEBYTECODE": "1",
             "GIT_CONFIG_NOSYSTEM": "1",

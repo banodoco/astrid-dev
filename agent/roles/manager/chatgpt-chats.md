@@ -113,7 +113,7 @@ You send it as the owner's message ([run contract](../../shared/run-contract.md#
 
 At each check-in (hourly, unless the brief sets another cadence), relay what came in, resume stalled chats and start Ready tasks using the reservation in Start step 7. Don't stop while your plan may still need chats. If your own run ends, say so in your last STATUS, with the text the owner pastes to resume you.
 
-1. **Read by cursor** ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)). First run `git pull --ff-only` in your astrid-dev checkout, then read your board.
+1. **Read by cursor** ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)). First run `git pull --ff-only` in your astrid-dev checkout, then read your board. Read GitHub with `python3 scripts/gh_read.py <endpoint>`, never `gh api` in a loop: unchanged reads are free.
 2. **Inspect every open chat.** The branch, not the chat, shows health.
    - **Resume** a chat with no commit or STATUS for 3 hours ([codex-app.md](../../shared/workstreams/codex-app.md#resume-a-chatgpt-chat)).
    - **Replace** a broken chat: one that will not load after one reload, is silent 30 minutes after a resume, or is quiet for 6 hours. Wait until its branch has not moved for 30 minutes, and name the head in the replacement's first message.

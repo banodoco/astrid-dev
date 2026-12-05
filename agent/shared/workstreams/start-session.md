@@ -76,6 +76,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    - A refused claim, close or check is a tool fault: post the exact message to the Lead board and carry on with other cards. Never hand-write a record around it.
    - No backward compatibility: new behaviour replaces old; no shims, migrations or legacy readers.
    - The newest Lead ruling on the boards beats older text, including your brief, until the docs catch up.
+   - Read GitHub with `python3 scripts/gh_read.py <endpoint>`, never `gh api` in a loop: unchanged reads are free.
    ```
 
    **Worker, chat or reviewer:**
