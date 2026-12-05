@@ -921,3 +921,174 @@ class DeclaredInputCoverageTests(unittest.TestCase):
         self.assertTrue(receipt["full_check_required"])
         self.assertEqual(receipt["required_jobs_skipped"], [])
         self.assertEqual(receipt["proof"], "not-run")
+
+
+class LiveViewSourceImpactTests(unittest.TestCase):
+    def test_strict_registry_view_sources_are_safe_patterns(self):
+        from otto import views as otto_views
+        from otto.config import load_workspace
+
+        root = Path(__file__).resolve().parents[1]
+        workspace = load_workspace(root, validate_registrations=False)
+        registered, errors = otto_views.load_views(workspace)
+        self.assertEqual(errors, [])
+        self.assertTrue(registered)
+        for view in registered:
+            self.assertTrue(view.sources, view.name)
+            for pattern in view.sources:
+                with self.subTest(view=view.name, pattern=pattern):
+                    self.assertEqual(selection.impact._path(pattern, pattern=True), pattern)
+
+    def scratch_receipt(self, source, mutate):
+        """Real committed Dev tree/policy/registry; isolated exporter comparison.
+
+        No live App checkout or parser execution is claimed by this test.
+        A private local clone avoids changing the source checkout or its refs.
+        """
+        import os
+
+        root = Path(__file__).resolve().parents[1]
+        base = selection._git(root, "rev-parse", "HEAD")
+        env = dict(os.environ, ASTRID_DEV_REPOSITORY="banodoco/astrid-dev")
+        with tempfile.TemporaryDirectory(prefix="ci5-view-source-") as directory:
+            scratch = Path(directory).resolve()
+            checkout = scratch / "repo"
+            subprocess.run(["git", "clone", "--shared", "--no-checkout", "--quiet",
+                            str(root), str(checkout)], check=True, capture_output=True)
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-C", str(checkout), *args],
+                    stderr=subprocess.PIPE, text=True).strip()
+
+            def python(*args):
+                result = subprocess.run([sys.executable, "-B", *args], cwd=checkout,
+                                        env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return result.stdout
+
+            git("config", "user.name", "CI-5 fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            git("config", "core.hooksPath", os.devnull)
+            git("config", "commit.gpgsign", "false")
+            git("checkout", "--detach", base)
+            base_feed = scratch / "base.json"
+            python("scripts/export_public_vision.py", "--revision", base,
+                   "--output", str(base_feed))
+            self.assertEqual(git("status", "--porcelain=v1", "--untracked-files=all", "--ignored"), "")
+
+            path = checkout / source
+            existing = path.is_file()
+            before = path.read_text(encoding="utf-8") if existing else ""
+            after = mutate(before)
+            self.assertNotEqual(before, after)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(after, encoding="utf-8")
+            git("add", "--", source)
+            git("commit", "-qm", "CI-5 isolated source probe")
+            head = git("rev-parse", "HEAD")
+            git("checkout", "--detach", base)
+            git("merge", "--no-ff", "--no-edit", head)
+            candidate = git("rev-parse", "HEAD")
+            tree = git("rev-parse", "HEAD^{tree}")
+            event = scratch / "event.json"
+            event.write_text(json.dumps({"pull_request": {"base": {"sha": base},
+                                                          "head": {"sha": head}}}))
+
+            # Run fresh imports from the isolated exact merge checkout. Only
+            # replace live App/pin/Node input verification with an explicitly
+            # non-authoritative comparison of the two actual Dev exports.
+            output = python("-c", """
+import json
+from pathlib import Path
+import sys
+from unittest.mock import patch
+
+sys.path.insert(0, "scripts")
+import ci_selection as selection
+
+root = Path.cwd()
+base_sha, candidate, event, base_feed, candidate_feed = sys.argv[1:]
+
+def compare(root, base, head, app_root, consumer_feed):
+    if base.commit != base_sha or head.commit != candidate:
+        raise ValueError("fixture export identity mismatch")
+    left = selection._json(Path(base_feed).read_bytes())
+    right = selection._export(root, head, Path(candidate_feed))
+    result = selection.compare_payloads(left, right, base, head, "banodoco/astrid-dev")
+    return dict(result, proof="not-run", venue="fixture-dev-exports-only")
+
+with patch.object(selection, "_consumer", side_effect=compare):
+    receipt = selection.report(root, candidate=candidate, event=event)
+print(json.dumps(receipt, sort_keys=True))
+""", base, candidate, str(event), str(base_feed), str(scratch / "candidate.json"))
+            receipt = json.loads(output)
+            raw = receipt["otto"]
+            self.assertEqual(raw["base"], base)
+            self.assertEqual(raw["candidate"], candidate)
+            self.assertEqual(raw["candidate_tree"], tree)
+            self.assertEqual(raw["changes"],
+                             [{"path": source, "status": "modified" if existing else "added"}])
+            self.assertEqual(raw["mode"], "affected", receipt["fallback_reasons"])
+            self.assertTrue(raw["inventory_complete"])
+            self.assertEqual(raw["fallback_reasons"], [])
+            self.assertEqual(receipt["required_jobs"], [
+                "workspace-validation", "documentation-tests", "vision-consumer-contract"])
+            self.assertEqual(receipt["required_jobs_skipped"], [])
+            self.assertTrue(receipt["full_check_required"])
+            self.assertTrue(receipt["consumer_proof_required"])
+            self.assertFalse(receipt["authoritative"])
+            self.assertEqual(receipt["proof"], "not-run")
+            self.assertEqual(receipt["consumer"]["proof"], "not-run")
+            self.assertEqual(receipt["consumer"]["venue"], "fixture-dev-exports-only")
+            self.assertEqual(git("status", "--porcelain=v1", "--untracked-files=all", "--ignored"), "")
+            print("CI5 VIEW SOURCE PROBE " + json.dumps({
+                "source": source, "base": base, "candidate": candidate, "tree": tree,
+                "otto_mode": raw["mode"], "mode": receipt["mode"],
+                "inventory_complete": raw["inventory_complete"], "views": raw["views"],
+                "groups": raw["groups"], "consumer": receipt["consumer"],
+                "required_jobs": receipt["required_jobs"],
+                "required_jobs_skipped": receipt["required_jobs_skipped"],
+                "full_check_required": receipt["full_check_required"],
+                "authoritative": receipt["authoritative"], "proof": receipt["proof"],
+                "fallback_reasons": receipt["fallback_reasons"]}, sort_keys=True))
+            return receipt
+
+    def test_recursive_vision_source_marks_both_views_and_selects_consumers(self):
+        source = "vision/pillars/artistic-ambition.md"
+
+        def change(text):
+            self.assertIn("## Explanation\n\n", text)
+            return text.replace("## Explanation\n\n",
+                                "## Explanation\n\nCI-5 vision source probe.\n\n", 1)
+
+        receipt = self.scratch_receipt(source, change)
+        raw = receipt["otto"]
+        views = {row["id"]: row["reasons"] for row in raw["views"]}
+        for name in ("public-vision", "root-vision-summary"):
+            # Both generated views must be considered stale/affected from
+            # the recursive source; their rendered bytes need not both differ.
+            self.assertIn(f"source or target {source}", views[name])
+        groups = {row["id"]: row["reasons"] for row in raw["groups"]}
+        for name in ("consumer", "views"):
+            self.assertIn(f"changed or affected input {source}", groups[name])
+        for module, group in (("scripts/test_export_public_vision.py", "consumer"),
+                              ("scripts/test_views.py", "views")):
+            family = receipt["module_group_family_union"][module]
+            self.assertIn(group, family)
+            self.assertTrue(set(family).intersection(groups))
+            self.assertIn(module, receipt["selected_modules"])
+        # The semantic export change must not be certified equivalent.
+        self.assertEqual(receipt["consumer"]["status"], "different")
+        self.assertEqual(receipt["mode"], "full")
+
+    def test_mapped_docs_only_pr_is_affected_without_skipping_required_jobs(self):
+        receipt = self.scratch_receipt(
+            "docs/ci5-scratch-affected.md",
+            lambda text: text + "\n# CI-5 isolated mapped-docs probe\n")
+        self.assertEqual(receipt["consumer"]["status"], "equivalent",
+                         receipt["fallback_reasons"])
+        self.assertEqual(receipt["mode"], "affected", receipt["fallback_reasons"])
+        self.assertEqual(receipt["fallback_reasons"], [])
+        self.assertEqual(receipt["applicable_otto"], receipt["otto"])
+        self.assertTrue(receipt["selected_modules"])
