@@ -1081,9 +1081,23 @@ def _dev_closed(row, ctx=None):
         and bool(row.progress.removeprefix("declined: ").strip()))
 
 
-def _dev_dependencies(ctx, row):
+# A card id after "Plan N" has a capital or a digit; "Plan 38 owner" is prose.
+_DEV_PLAN_CARD = r"(?=[A-Za-z0-9.-]*[A-Z0-9])[A-Za-z0-9][A-Za-z0-9.-]*"
+
+
+class _DevWaiting(ValueError):
+    """A cross-plan card that exists exactly once and is simply not closed."""
+
+    def __init__(self, message, waiting):
+        super().__init__(message)
+        self.waiting = waiting
+
+
+def _dev_dependencies(ctx, row, ignored=None):
+    """Cards this row depends on. Words that are not card ids are prose: they are
+    left to the manager and, when `ignored` is a list, appended to it."""
     depends = row.depends_on.strip()
-    if depends in {"—", "-", "none", ""}:
+    if depends in {"—", "-", ""} or depends.casefold() == "none" or re.match(r"none\s*[;.,]", depends, re.I):
         return ()
     if depends.casefold() == "all other tasks":
         # The final review cannot depend on its own newly opened findings.
@@ -1101,8 +1115,11 @@ def _dev_dependencies(ctx, row):
 
     def check_cross_plan(number, card, matches):
         if len(matches) != 1 or not matches[0].progress.startswith("[x]"):
-            raise ValueError(f"{row.task_id}: cross-plan dependency Plan {number} {card} "
-                             "is missing, ambiguous or not closed")
+            message = (f"{row.task_id}: cross-plan dependency Plan {number} {card} "
+                       "is missing, ambiguous or not closed")
+            if len(matches) == 1:
+                raise _DevWaiting(message, f"Plan {number} {card}")
+            raise ValueError(message)
 
     def check_plan_done(number):
         try:
@@ -1130,7 +1147,7 @@ def _dev_dependencies(ctx, row):
                 for number in re.findall(r"[0-9]+", clause):
                     check_plan_done(number)
                 continue
-            match = re.fullmatch(r"Plan ([0-9]+) ([A-Za-z0-9][A-Za-z0-9.-]*)", clause)
+            match = re.fullmatch(rf"Plan ([0-9]+) ({_DEV_PLAN_CARD})", clause)
             if match:
                 plan = match[1]
             clauses.append((clause, plan if not match else None))
@@ -1148,20 +1165,27 @@ def _dev_dependencies(ctx, row):
                 continue
         if clause.casefold() in {"an otto release", "the otto release"}:
             external.append(clause)
-        elif re.fullmatch(r"Plan [0-9]+ [A-Za-z0-9][A-Za-z0-9.-]*", clause):
-            match = re.fullmatch(r"Plan ([0-9]+) ([A-Za-z0-9][A-Za-z0-9.-]*)", clause)
+        elif re.fullmatch(rf"Plan [0-9]+ {_DEV_PLAN_CARD}", clause):
+            match = re.fullmatch(rf"Plan ([0-9]+) ({_DEV_PLAN_CARD})", clause)
             check_cross_plan(match[1], match[2], cross_plan_rows(match[1], match[2]))
         else:
-            words = clause.split()
-            known = [word for word in words if sum(other.task_id == word for other in ctx.rows) == 1]
-            # A prose prerequisite ("owner's go", "a machine with npm install") names
-            # no card; the manager attests it. A lone unknown word is still read as
-            # a card, so a mistyped ID is refused rather than skipped.
-            if not known and (len(words) > 1 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", clause)):
-                continue
-            if not known:
+            # Card ids are read out of the clause; every other word is prose that
+            # the manager confirms by hand (an owner's go, a note on the card).
+            prose = clause
+            for found in re.finditer(rf"\bPlan ([0-9]+) ({_DEV_PLAN_CARD})", clause):
+                check_cross_plan(found[1], found[2], cross_plan_rows(found[1], found[2]))
+                prose = prose.replace(found[0], " ", 1)
+            words, left = prose.split(), []
+            for word in words:
+                pieces = [re.sub(r"(?:['\u2019]s)?[.,:]*$", "", piece) for piece in word.strip("\"'").split("/")]
+                cards = [piece for piece in pieces if piece != row.task_id
+                         and sum(o.task_id == piece for o in ctx.rows) == 1]
+                local.extend(_dev_task_row(ctx, piece) for piece in cards)
+                if len(cards) != len(pieces):
+                    left.append(word)
+            if len(words) == 1 and left and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", clause):
                 # A bare ID this plan lacks names the one other plan that has it
-                # ("CS-0" in Plan 116 is Plan 67's). None or several stay refused.
+                # ("CS-0" in Plan 116 is Plan 67's). Otherwise it is read as prose.
                 owners = []
                 for folder in _dev_project_folders(ctx.workspace):
                     if folder == ctx.path.name:
@@ -1175,7 +1199,11 @@ def _dev_dependencies(ctx, row):
                 if len(owners) == 1:
                     check_cross_plan(owners[0][0], clause, owners[0][1])
                     continue
-            local.extend(_dev_task_row(ctx, item) for item in words)
+                if re.fullmatch(r"(?=.*[0-9])(?=.*-)[A-Za-z0-9][A-Za-z0-9.-]*", clause):
+                    # A lone card-shaped id that no plan has is a typo, not prose.
+                    _dev_task_row(ctx, clause)
+            if left and ignored is not None:
+                ignored.append(" ".join(left))
     # Resolve external evidence, not a fictional row. Review coverage also uses
     # this reader and must receive only actual local cards.
     for clause in external:
@@ -1492,6 +1520,10 @@ def _dev_legacy_merge(ctx, row):
     earlier = ([name for n in range(ctx.release - 1, max(ctx.release - 4, 0), -1)
                 for name in (f"release/{n}/plan-{ctx.number}", f"release/{n}/main")]
                if isinstance(ctx.release, int) and isinstance(ctx.number, int) else [])
+    # astrid-dev plan work usually merges straight into main, and a repository's
+    # own main or this release's main also counts as merged.
+    own = ["main"] + ([f"release/{ctx.release}/main"] if isinstance(ctx.release, int) else [])
+    earlier = [name for name in own + earlier]
     tips = {}
     for label, sha in candidates:
         for repository, branch in pairs.items():
@@ -1985,6 +2017,9 @@ def _dev_task_ready_lines(workspace, args):
                 continue
             try:
                 problems = _dev_claim_problems(ctx, row, None)
+            except _DevWaiting as exc:
+                add("WAITING", f"{row.task_id} on {exc.waiting}")
+                continue
             except ValueError as exc:
                 try:
                     unclosed = [d.task_id for d in _dev_dependencies(ctx, row)
@@ -1999,7 +2034,12 @@ def _dev_task_ready_lines(workspace, args):
             if problems:
                 add("CHECK", f"{row.task_id}: {'; '.join(problems)}")
             else:
-                add("READY", row.task_id)
+                prose = []
+                _dev_dependencies(ctx, row, prose)
+                note = ", ".join(prose)
+                if len(note) > 80:
+                    note = note[:79].rstrip() + "…"
+                add("READY", f"{row.task_id} (check by hand: {note})" if prose else row.task_id)
         except (ValueError, OSError, RuntimeError) as exc:
             add("CHECK", f"{row.task_id}: {exc}")
     lines.append(f"{counts['READY']} ready, {counts['HELD']} held, "
