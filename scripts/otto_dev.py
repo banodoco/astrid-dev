@@ -436,7 +436,9 @@ def _dev_rows(text):
 
 
 def _dev_maximum(row):
-    hit = _DEV_MAXIMUM.search(row.outcome)
+    # The budget is usually in the task cell; some rows record it in Scope
+    # ("Read-only. At most 1 round."). Either cell states it.
+    hit = _DEV_MAXIMUM.search(row.outcome) or _DEV_MAXIMUM.search(row.scope)
     if hit is None:
         raise ValueError(f"{row.task_id}: state 'at most N rounds' in the review row")
     word = hit[1].casefold()
@@ -1370,9 +1372,41 @@ def _dev_legacy_38_01(ctx, row, board, run):
         raise ValueError("legacy 38-01 commits are not ancestors of pinned Round D")
 
 
+# A review closed past its limit before the 1 Dec 2026 rule (review.md step 5):
+#   [x] rounds used: 6 of 1, over limit, closed before the 1 Dec 2026 rule; closed on rows RS1.1–RS1.11 …
+_DEV_REVIEW_LEGACY = re.compile(
+    r"\[x\] rounds used: \d+ of \d+, over limit, closed before the 1 Dec 2026 rule; "
+    r"closed on rows (RS\d+[a-z]?|R)\.(\d+)[–-](?:(RS\d+[a-z]?|R)\.)?(\d+)\b")
+
+
 def _dev_dependency_review(ctx, row, board, run):
     # Review stops have verdicts, not task merge SHAs. At the round limit a
     # HOLD closes on its kept blocking findings, not on another ACCEPT.
+    legacy = _DEV_REVIEW_LEGACY.match(row.progress)
+    if legacy:
+        # It has no transition record to verify; it holds once every finding
+        # row in its range is closed. Early findings fixed before rows were
+        # kept have no row, so only the rows present are checked.
+        prefix, first, again, last = legacy[1], int(legacy[2]), legacy[3], int(legacy[4])
+        if prefix != row.task_id or (again and again != prefix) or first > last:
+            raise ValueError("legacy review row names another review's findings")
+        # Finding rows may sit in their own findings tables, outside the
+        # canonical task table, so read every table row of the file.
+        named = {f"{prefix}.{k}" for k in range(first, last + 1)}
+        rows = {}
+        for line in ctx.tasks.splitlines():
+            cells = [cell.strip() for cell in line.strip().split("|")]
+            if len(cells) > 3 and cells[0] == "" and cells[-1] == "":
+                identity = cells[1].split(" ", 1)[0]
+                if identity in named:
+                    rows.setdefault(identity, []).append(cells[-2])
+        if not rows or any(len(found) != 1 for found in rows.values()):
+            raise ValueError("legacy over-limit review needs one row for each finding it names")
+        still = sorted(identity for identity, (progress,) in rows.items()
+                       if not progress.startswith("[x]") and not progress.startswith("declined: "))
+        if still:
+            raise ValueError(f"legacy over-limit review closed on open rows {', '.join(still)}")
+        return
     _, used, maximum = _dev_review_row(ctx, row.task_id)
     verdict = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+?)(?:;|$)", row.progress)
     started = _DEV_REVIEW_STARTED.search(row.progress)
@@ -1873,7 +1907,8 @@ def _dev_task_claim_guard(workspace, args):
     holder = _DEV_HOLDER.search(row.progress)
     if holder and holder[1] != args.holder:
         return [f"{row.task_id}: already held by {holder[1]}; resolve its reservation"]
-    if (not holder and row.progress not in {"[ ]", ""} and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
+    if (not holder and row.progress not in {"[ ]", "", "[ ] blocking"}
+            and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
             and not _DEV_OPEN_NOTE.fullmatch(row.progress)):
         return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
     return []
@@ -1915,7 +1950,8 @@ def _dev_task_claim_effects(workspace, args):
     else:
         if _DEV_HOLDER.search(row.progress):
             progress = row.progress
-        elif _DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_OPEN_NOTE.fullmatch(row.progress):
+        elif (row.progress == "[ ] blocking" or _DEV_CARRIED_OPEN.fullmatch(row.progress)
+              or _DEV_OPEN_NOTE.fullmatch(row.progress)):
             progress = f"{row.progress}; holder: {args.holder}"
         else:
             progress = f"[ ] holder: {args.holder}"
