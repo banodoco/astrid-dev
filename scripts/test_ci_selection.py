@@ -38,6 +38,47 @@ projects = "chapters"
 vision = "goals"
 gaps = "goals/gaps"
 releases = "delivery"
+
+[ids.project]
+policy = "slug"
+source = "stem"
+
+[[record_kinds]]
+name = "project"
+root = "projects"
+files = ["*.md"]
+reader = "headers"
+
+[ids.goal]
+policy = "slug"
+source = "stem"
+
+[[record_kinds]]
+name = "goal"
+root = "vision"
+files = ["*.md"]
+reader = "headers"
+
+[ids.gap]
+policy = "slug"
+source = "stem"
+
+[[record_kinds]]
+name = "gap"
+root = "gaps"
+files = ["*.md"]
+reader = "headers"
+
+[ids.release]
+policy = "slug"
+source = "stem"
+
+[[record_kinds]]
+name = "release"
+root = "releases"
+files = ["*.md"]
+reader = "headers"
+
 [adapters]
 module = "adapter.py"
 [checks]
@@ -59,7 +100,7 @@ def register_views(workspace):
 """)
         self.write("notes/a.md", "# Notes\n\n## Step\n\nBefore.\n")
         for path in ("handbook/a.md", "channels/a.md", "layouts/project/a.md",
-                     "chapters/a.md", "goals/gaps/a.md", "delivery/a.md",
+                     "chapters/a.md", "goals/a.md", "goals/gaps/a.md", "delivery/a.md",
                      "rendered/index.md", "scripts/runner.txt", "scripts/test_fixture.py"):
             self.write(path, "# Fixture\n")
         self.case("first", "notes/a.md#step")
