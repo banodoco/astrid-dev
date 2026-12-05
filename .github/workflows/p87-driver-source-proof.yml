@@ -14,13 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: da194e5432608aa01459ec92c921c02d986d7fee
+          ref: 5c6251fd56f2ddc157e9bdf79fdf1ffc338d9b43
           persist-credentials: false
       - name: Check out the clean App witness pair
         uses: actions/checkout@v4
         with:
           repository: banodoco/astrid-app
-          ref: 162df0c624cceb45172801f1ec91d9e7cdf9d093
+          ref: 6a17ab1de42656db86e721df935763a4f132bfc3
           path: app-witness
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -38,8 +38,8 @@ jobs:
           RENDER_PARITY_TEST_APP: ${{ github.workspace }}/app-witness
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'da194e5432608aa01459ec92c921c02d986d7fee'
-          test "$(git -C app-witness rev-parse HEAD)" = '162df0c624cceb45172801f1ec91d9e7cdf9d093'
+          test "$(git rev-parse HEAD)" = '5c6251fd56f2ddc157e9bdf79fdf1ffc338d9b43'
+          test "$(git -C app-witness rev-parse HEAD)" = '6a17ab1de42656db86e721df935763a4f132bfc3'
           test -z "${SAVE_LOOP_ROOT:-}${SAVE_LOOP_BASE_URL:-}"
           python -m pytest -q -p no:cacheprovider --junitxml="$RUNNER_TEMP/p87-result.xml" \
             plans/87-render-works/evidence/r16/test_render_parity.py
