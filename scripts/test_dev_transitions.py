@@ -1189,6 +1189,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                              "--holder", "worker-2", dry_run=True)
         self.assertNotIn("unmerged dependencies", result.render())
 
+    def test_carried_row_with_a_partial_work_note_can_be_claimed(self):
+        self.define(two_tasks=True)
+        self.claim()
+        marker = "Release 17 (owner, 2 Dec 2026; continue fresh)"
+        note = f"{marker} — partial trace; [run #1](https://example.invalid/1): 5 pass/2 inherited"
+        original = self.tasks.read_text(encoding="utf-8")
+        claim = (self.plan, "D-1", "--session", self.MANAGER, "--holder", self.WORKER)
+        # A note that records a tick or a holder is still not an unclaimed cell.
+        for bad in (f"{note}; [x] done", f"{note}; holder: someone"):
+            self.tasks.write_text(original.replace("test_demo | [ ] |", f"test_demo | {bad} |", 1), encoding="utf-8")
+            self.refused("not an unclaimed cell" if "[x]" in bad else "already held", "task-claim", *claim)
+        self.tasks.write_text(original.replace("test_demo | [ ] |", f"test_demo | {note} |", 1), encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        self.assertIn(f"| {note}; holder: {self.WORKER} |", self.tasks.read_text(encoding="utf-8"))
+
     def test_plan_prefix_carries_over_a_listed_card(self):
         self.define(two_tasks=True)
         plan_text = (self.folder / "plan.md").read_text(encoding="utf-8")
