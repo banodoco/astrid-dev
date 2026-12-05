@@ -725,6 +725,16 @@ def _dev_carried_marker(progress):
 _DEV_READY_PROOF = re.compile(
     r"(?m)^READY-PROOF\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
     r"(\S+)\s+([0-9a-f]{40})\s+(.+?)\s+claims left:\s*(\S.*)$")
+# A hand-posted READY-PROOF may name its task before the repository, or put
+# its tests and `claims left:` on later lines (worker/chatgpt-task.md step 3):
+#   READY-PROOF 94-C banodoco/astrid-agent task/94/94-C <sha>
+#
+#   Proof: <selectors> ... run 47576979182 ... 114 passed
+#   Claims left: real Windows 11 desktop qualification remains
+_DEV_READY_HEAD = re.compile(
+    r"(?m)^READY-PROOF[ \t]+(?:([A-Za-z0-9][A-Za-z0-9_.-]*)[ \t]+)?"
+    r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)[ \t]+(\S+)[ \t]+([0-9a-f]{40})(?![0-9A-Za-z])")
+_DEV_CLAIMS_LEFT = re.compile(r"(?i)\bclaims left:[ \t]*([^\r\n]*)")
 _DEV_COMMENT_LINK = re.compile(
     r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/"
     r"([1-9]\d*)#issuecomment-([1-9]\d*)")
@@ -1293,10 +1303,11 @@ def _dev_dependency_merge(ctx, row, board, run):
         raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
     merge, ready_link, proof, claims = match.groups()
     ready_item = _dev_linked_comment(ctx, board, ready_link)
-    message = _dev_dependency_message(ready_item.get("body") or "", "READY-PROOF")
-    ready = _DEV_READY_PROOF.search(message.body)
+    message = _dev_dependency_message(_dev_evidence_text(ready_item.get("body") or "", run),
+                                      "READY-PROOF")
+    ready = _dev_ready_fields(message.body)
     if (message.run != run or not ready or ready[2] not in _dev_task_branch_names(ctx, row)
-            or ready[5] != claims):
+            or ready[6] not in {None, row.task_id} or ready[5] != claims):
         raise ValueError("linked READY-PROOF must identify this dependency and its claims")
     repository, head = ready[1].casefold(), ready[3]
     branch = _dev_branch(ctx, repository)
@@ -1676,6 +1687,40 @@ def _dev_message(workspace, *, run, actor, role, kind, body, marker, to="all",
         extra_types=workspace.config.board_type_extensions)
 
 
+def _dev_evidence_text(text, run):
+    """A hand-posted board message's header, read leniently but correctly.
+
+    Workers post READY-PROOF by hand "with the task ID" (worker/chatgpt-task.md
+    step 3), so a header may carry a line the canonical format lacks, such as
+    `task: CC-8.1`; it is ignored. A message linked from the recorded plan board
+    that omits `run`, `message_id` or `reply_to` belongs to that board's run,
+    and one naming `from_session` without `to_session` goes to its `to:`.
+    `type`, `from`, `to` and the session fields stay required, and a different
+    `run` is still a different run.
+    """
+    if not isinstance(text, str):
+        return text
+    separator = re.search(r"\r?\n\r?\n", text)
+    if separator is None:
+        return text
+    lines = re.split(r"\r?\n", text[:separator.start()])
+    if not all(re.fullmatch(r"[a-z][a-z0-9_-]*:.*", line) for line in lines):
+        return text
+    kept = [line for line in lines if line.partition(":")[0] in _DEV_BOARD_FIELDS]
+    keys = {line.partition(":")[0] for line in kept}
+    if not {"type", "from", "to"} <= keys:
+        return text
+    to = next(line.partition(":")[2].strip() for line in kept if line.startswith("to:"))
+    # A post that names its sender's session but not the recipient's is
+    # addressed to its `to:`; the sender's session stays required evidence.
+    session = to if "from_session" in keys else None
+    missing = [f"{key}: {value}" for key, value in
+               (("run", run), ("message_id", "unrecorded"), ("reply_to", "none"),
+                ("to_session", session))
+               if key not in keys and isinstance(value, str) and value]
+    return "\n".join(missing + kept) + text[separator.start():]
+
+
 def _dev_board_run(workspace, board):
     return _dev_parse_message(workspace, board.get("body") or "").run
 
@@ -1712,7 +1757,9 @@ def _dev_message_link(ctx, board, item):
 def _dev_linked_comment(ctx, board, link):
     hit = _DEV_COMMENT_LINK.fullmatch(link)
     if not hit or hit[1].casefold() != ctx.repository.casefold() or int(hit[2]) != board["number"]:
-        raise ValueError("evidence must link a comment on the recorded plan board")
+        raise ValueError("evidence must link a comment on the recorded plan board: pass "
+                         f"https://github.com/{ctx.repository}/issues/{board['number']}"
+                         f"#issuecomment-<id>, not {link!r}")
     matches = [item for item in _dev_comments(ctx, board) if item.get("id") == int(hit[3])]
     if len(matches) != 1:
         raise ValueError("linked board comment is missing or ambiguous")
@@ -2184,9 +2231,33 @@ def _dev_branch_tip(root, branch):
     return result.stdout.strip()
 
 
+def _dev_ready_fields(body):
+    """READY-PROOF's (line, repository, branch, SHA, tests run, claims left, task).
+
+    The canonical one-line form keeps its exact reading. Otherwise the head line
+    names an optional task ID, the repository, branch and exact SHA; tests run is
+    the text up to the first `claims left:` (any case, any later line), and the
+    claims are the rest of that line. Both must be nonempty.
+    """
+    match = _DEV_READY_PROOF.search(body or "")
+    if match:
+        return (match[0], match[1], match[2], match[3], match[4], match[5], None)
+    head = _DEV_READY_HEAD.search(body or "")
+    if not head:
+        return None
+    claims = _DEV_CLAIMS_LEFT.search(body, head.end())
+    if not claims:
+        return None
+    tests = " ".join(body[head.end():claims.start()].split()).strip(" -\u2013\u2014:;,.")
+    left = claims[1].strip()
+    if not re.search(r"\w", tests) or not left:
+        return None
+    return (body[head.start():claims.end()], head[2], head[3], head[4], tests, left, head[1])
+
+
 def _dev_ready_document(workspace, text):
     message = _dev_parse_message(workspace, text)
-    match = _DEV_READY_PROOF.search(message.body)
+    match = _dev_ready_fields(message.body)
     if not match or message.message_type != "READY-PROOF":
         raise ValueError("READY-PROOF needs repository, branch, exact SHA, tests run and "
                          "claims left: (close-task step 2)")
@@ -2195,10 +2266,11 @@ def _dev_ready_document(workspace, text):
 
 def _dev_worker_ready(workspace, ctx, board, row, reference):
     comment = _dev_linked_comment(ctx, board, reference)
-    message, ready = _dev_ready_document(workspace, comment.get("body") or "")
-    if message.run != _dev_board_run(workspace, board):
+    run = _dev_board_run(workspace, board)
+    message, ready = _dev_ready_document(workspace, _dev_evidence_text(comment.get("body") or "", run))
+    if message.run != run:
         raise ValueError("READY-PROOF belongs to a different run")
-    if ready[2] not in _dev_task_branch_names(ctx, row):
+    if ready[2] not in _dev_task_branch_names(ctx, row) or ready[6] not in {None, row.task_id}:
         raise ValueError(f"{row.task_id}: READY-PROOF names a different task branch")
     holder = _DEV_HOLDER.search(row.progress)
     if _dev_is_38_continuation(ctx, row):
@@ -2226,6 +2298,31 @@ def _dev_proof_tokens(proof):
     return tokens
 
 
+_DEV_TEST_FILE = re.compile(r"[^\s=]+\.(?:py|[cm]?[jt]sx?)")
+
+
+def _dev_proof_selectors(proof):
+    """What a board receipt must repeat from a code-formatted Proof cell.
+
+    Every test selector must appear: a test path (`.py`, or a Vitest file), a
+    node id containing `::`, or a `-k` expression. A wrapper's words and flags
+    (`T`, `bash scripts/worker-env/agent-pytest.sh`, `python3 -m pytest -q`)
+    need not. A command with no selector, and a prose cell, keep every word.
+    """
+    tokens = _dev_proof_tokens(proof)
+    if not re.search(r"\x60[^\x60]+\x60", proof):
+        return tokens
+    selectors = []
+    for index, token in enumerate(tokens):
+        if index and tokens[index - 1] == "-k":
+            selectors.append(token)
+        elif re.fullmatch(r"-k=?\S+", token):
+            selectors.append(re.sub(r"^-k=?", "", token))
+        elif not token.startswith("-") and ("::" in token or _DEV_TEST_FILE.fullmatch(token)):
+            selectors.append(token)
+    return selectors or tokens
+
+
 def _dev_passing_receipt(body, sha, proof):
     if not re.search(rf"(?<![0-9a-f]){sha}(?![0-9a-f])", body):
         return False
@@ -2233,7 +2330,9 @@ def _dev_passing_receipt(body, sha, proof):
     # cell (for example "failure linked to Plan 124") describe the proof, not
     # its result, so only the rest of the receipt is scanned for failures.
     result = body
-    quoted = {proof.strip(), *re.findall(r"\x60([^\x60]+)\x60", proof)}
+    selectors = _dev_proof_selectors(proof)
+    quoted = {proof.strip(), *re.findall(r"\x60([^\x60]+)\x60", proof),
+              *(token for token in selectors if "::" in token or _DEV_TEST_FILE.fullmatch(token))}
     for text in sorted((q for q in quoted if q.strip()), key=len, reverse=True):
         result = result.replace(text, " ")
     if re.search(r"\bnot run\b", result, re.I):
@@ -2246,13 +2345,21 @@ def _dev_passing_receipt(body, sha, proof):
                                 r"\b[1-9]\d* (?:failed|failures|errors)\b|"
                                 r"\bFAIL(?:ED|URE)?\b(?<!\b0 failed)", result, re.I):
         return False
-    if not re.search(r"\b(?:[1-9]\d* passed|exit(?: code)?[: ]+0|success|OK)\b", result, re.I):
+    if not re.search(r"\b(?:[1-9]\d* pass(?:ed|ing)|exit(?: code)?[: ]+0|success|OK)\b", result, re.I):
         return False
     # A token may end a sentence ("… US-P."), but not continue as a longer
-    # path or name ("US-P.py", "US-Px").
-    return all(re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(token)
+    # path or name ("US-P.py", "US-Px"). A bare test filename the card names
+    # (`test_spec.py`, under the plan's documented test folder) may be the end
+    # of the path the receipt prints (`tests/packs/h3_av/test_spec.py`), and
+    # so may a node id in it (`test_spec.py::test_x`).
+    def named(token):
+        path = token.split("::")[0]
+        before = (r"(?<![A-Za-z0-9_.-])" if "/" not in path and _DEV_TEST_FILE.fullmatch(path)
+                  else r"(?<![A-Za-z0-9_./-])")
+        return re.search(before + re.escape(token)
                          + r"(?![A-Za-z0-9_/-]|\.[A-Za-z0-9_/-]|::)", body)
-               for token in _dev_proof_tokens(proof))
+
+    return all(named(token) for token in selectors)
 
 
 def _dev_run_evidence(ctx, board, row, repository, sha, reference):
@@ -2481,7 +2588,8 @@ def _dev_close_evidence(workspace, args):
         raise ValueError(f"{row.task_id}: an independent exact-tree review is required")
     if not re.fullmatch(r"not needed: \S.*", review, re.I):
         item = _dev_linked_comment(ctx, board, review)
-        review_message = _dev_parse_message(workspace, item.get("body") or "")
+        review_message = _dev_parse_message(
+            workspace, _dev_evidence_text(item.get("body") or "", message.run))
         # Prefer an ACCEPT for the actual merge over one for its worker parent.
         # An ancestor relationship alone says nothing about the merged tree.
         reviewed = next((sha for sha in (merge, head)

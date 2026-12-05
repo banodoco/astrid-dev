@@ -1056,6 +1056,115 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 self.assertFalse(_dev_passing_receipt(
                     f"Proof at {sha}: 12 passed, exit 0 for {longer}", sha, proof))
 
+    def test_receipt_needs_the_proof_cells_selectors_not_its_wrapper(self):
+        from otto_dev import _dev_passing_receipt, _dev_proof_selectors
+
+        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
+        # Plan 94's cells wrap their files in the `T` test runner.
+        files = "tests/core/generation/test_engine_cli.py tests/core/generation/test_engine_recipe.py"
+        proof = f"\x60T {files}\x60"
+        self.assertEqual(_dev_proof_selectors(proof), files.split())
+        self.assertTrue(_dev_passing_receipt(f"PROOF {sha}: {files}: 92 passed, 0 failed, exit 0", sha, proof))
+        self.assertTrue(_dev_passing_receipt(f"PROOF {sha}: T {files}: 92 passed, exit 0", sha, proof))
+        for failing in (f"PROOF {sha}: tests/core/generation/test_engine_cli.py: 50 passed, exit 0",
+                        f"PROOF {sha[:12]}: {files}: 92 passed, exit 0",
+                        f"PROOF {sha}: {files}: 91 passed, 1 failed, exit 1"):
+            with self.subTest(receipt=failing):
+                self.assertFalse(_dev_passing_receipt(failing, sha, proof))
+        # A wrapper script and its flags need not appear; a bare test filename may
+        # be the end of the printed path, but not a node inside it or a longer name.
+        proof = "\x60bash scripts/worker-env/agent-pytest.sh -q test_spec.py test_time.py::test_seed -k US_P\x60"
+        self.assertEqual(_dev_proof_selectors(proof), ["test_spec.py", "test_time.py::test_seed", "US_P"])
+        named = "tests/packs/h3_av/test_spec.py tests/packs/h3_av/test_time.py::test_seed[a] -k US_P"
+        self.assertTrue(_dev_passing_receipt(f"PROOF {sha}: {named}: 145 passing, 0 failed IDs", sha, proof))
+        for missing in (named.replace("-k US_P", ""),
+                        named.replace("test_spec.py", "test_spec.py::test_one"),
+                        named.replace("test_spec.py", "old_test_spec.py")):
+            with self.subTest(receipt=missing):
+                self.assertFalse(_dev_passing_receipt(f"PROOF {sha}: {missing}: 12 passed", sha, proof))
+        # A command with no selector, and a prose cell, still need every word.
+        self.assertEqual(_dev_proof_selectors("\x60bash scripts/check.sh\x60"), ["bash", "scripts/check.sh"])
+        self.assertFalse(_dev_passing_receipt(f"PROOF {sha}: scripts/check.sh: exit 0", sha,
+                                              "\x60bash scripts/check.sh\x60"))
+
+    def test_ready_proof_fields_read_hand_posted_layouts(self):
+        from otto_dev import _DEV_READY_PROOF, _dev_ready_fields
+
+        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
+        canonical = f"READY-PROOF banodoco/astrid-agent task/94/94-D {sha} run 9: 3 passed claims left: none"
+        match = _DEV_READY_PROOF.search(canonical)
+        self.assertEqual(_dev_ready_fields(canonical), (*match.group(0, 1, 2, 3, 4, 5), None))
+        # The task ID before the repository; tests and claims on later lines (#2694/7446772492).
+        later = (f"READY-PROOF 94-C banodoco/astrid-agent task/94/94-C {sha}\n\nReview correction.\n\n"
+                 "Proof: tests/test_offer.py\nFocused run 47576979182: 114 passed.\n"
+                 "Claims left: Windows 11 desktop qualification remains.\n\nSigned: author")
+        fields = _dev_ready_fields(later)
+        self.assertEqual(fields[1:4], ("banodoco/astrid-agent", "task/94/94-C", sha))
+        self.assertEqual(fields[5:], ("Windows 11 desktop qualification remains.", "94-C"))
+        self.assertIn("Focused run 47576979182: 114 passed", fields[4])
+        # A dash before the tests, then a list of ids before the claims (#2821/7445616351).
+        dash = (f"READY-PROOF banodoco/astrid-agent task/66/CC-2.2 {sha} — CC-2.2. run 4: 12 passed:\n"
+                "- tests/test_spec.py::test_a — 1/1.\n\nAdjacent edits: none.\nclaims left: none")
+        self.assertEqual(_dev_ready_fields(dash)[2:6], (
+            "task/66/CC-2.2", sha,
+            "CC-2.2. run 4: 12 passed: - tests/test_spec.py::test_a — 1/1. Adjacent edits: none", "none"))
+        for incomplete in (f"READY-PROOF banodoco/astrid-agent task/94/94-C {sha} 3 passed",
+                           f"READY-PROOF banodoco/astrid-agent task/94/94-C {sha}\nclaims left: none",
+                           f"READY-PROOF banodoco/astrid-agent task/94/94-C {sha} 3 passed claims left: ",
+                           f"READY-PROOF banodoco/astrid-agent task/94/94-C {sha[:12]} 3 passed claims left: none",
+                           f"READY-PROOF task/94/94-C {sha} 3 passed claims left: none"):
+            with self.subTest(body=incomplete):
+                self.assertIsNone(_dev_ready_fields(incomplete))
+
+    def test_evidence_header_ignores_extra_fields_and_takes_the_board_run(self):
+        from otto.boards import parse_message
+        from otto_dev import _dev_evidence_text
+
+        posted = ("from: author\nfrom_session: author\nto: manager\ntype: READY-PROOF\n"
+                  "task: CC-8.1\nreply_to: 7444756959\n\nREADY-PROOF body\n\nSigned: author")
+        message = parse_message(_dev_evidence_text(posted, "release-17-plan-68"),
+                                extra_types=self.workspace.config.board_type_extensions)
+        self.assertEqual((message.run, message.from_session, message.to_session, message.reply_to),
+                         ("release-17-plan-68", "author", "manager", "7444756959"))
+        self.assertEqual(message.body, "READY-PROOF body\n\nSigned: author")
+        # A stated run is kept, so another run's post is still another run's.
+        other = "run: release-16\nmessage_id: m\n" + posted
+        self.assertEqual(parse_message(_dev_evidence_text(other, "release-17-plan-68"),
+                         extra_types=self.workspace.config.board_type_extensions).run, "release-16")
+        # Not a header: unchanged, so the strict parser still reports it.
+        for text in ("READY-PROOF a/b c d\n\nclaims left: none", "from: a\nREADY-PROOF x\n\nbody"):
+            with self.subTest(text=text):
+                self.assertEqual(_dev_evidence_text(text, "run"), text)
+
+    def test_close_reads_a_hand_posted_ready_proof(self):
+        # A ChatGPT worker posts READY-PROOF by hand "with the task ID"
+        # (worker/chatgpt-task.md step 3). A header line the canonical format
+        # lacks and a READY-PROOF whose tests and claims follow on later lines
+        # close the card, and the dependent card reads the same evidence.
+        self.define(two_tasks=True)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+
+        def posted(*, run="", task="D-1", claims="Claims left: none"):
+            return self.append_receipt(
+                f"{run}from: worker\nfrom_session: {self.WORKER}\nto: {self.MANAGER}\n"
+                f"type: READY-PROOF\ntask: {task}\nreply_to: 1\n\n"
+                f"READY-PROOF {task} {self.REPOSITORY} task/{self.plan}/D-1 {head}\n\n"
+                f"Proof: python3 -m unittest test_demo, run 9: 1 passed.\n{claims}\n\nSigned: worker")
+
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        for diagnostic, ready in (
+                ("READY-PROOF belongs to a different run", posted(run="run: another\nmessage_id: m\n")),
+                ("READY-PROOF names a different task", posted(task="D-2")),
+                ("READY-PROOF needs repository", posted(claims="Signed off"))):
+            self.refused(diagnostic, "task-close", *self.close_args("D-1", ready, merge, proof))
+        ready = posted()
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertIn(f"[x] merged {merge}; READY-PROOF {ready}; proof {proof}; claims left: none |",
+                      self.tasks.read_text(encoding="utf-8"))
+        self.accepted("task-claim", self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+
     def distinct_merge_candidate(self):
         # The worker commit is genuinely contained in a merge whose tree has
         # additional manager changes; the merge is itself on the plan branch.
