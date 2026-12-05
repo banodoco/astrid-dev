@@ -45,8 +45,3 @@ Zoom-out check-in as release-17-lead: follow agent/shared/workstreams/check-in.m
 - Change plan code or redo a lane's work ([zoom-out, limits](../../agent/roles/leader/zoom-out.md#limits)).
 - Post more than one `DECISION` on a lane's board in this cycle ([zoom-out, step 5](../../agent/roles/leader/zoom-out.md#steps)).
 - Tell the owner about patterns that neither threaten the date nor need the owner's authority ([zoom-out, step 5](../../agent/roles/leader/zoom-out.md#steps)).
-
-## Ask the owner
-
-- Is the threshold right: two lanes, four active plans, or more than a day to the freeze?
-- Should the Qualifier lens run at every zoom-out while a Qualifier exists, or only near the freeze?

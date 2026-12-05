@@ -11,6 +11,8 @@ Every 6 hours while the release is above the **threshold**:
 - four or more active plans;
 - or more than a day to the freeze.
 
+The owner confirmed this threshold on 5 Dec 2026.
+
 Below the threshold, the [hourly check-in](../../shared/workstreams/check-in.md#hourly) is enough.
 
 Run it at once, whatever the cadence, in these cases:
@@ -58,7 +60,7 @@ About 20 minutes.
    - **Coupling:** pins, branches, machines or reviewers that more than one plan depends on.
    - **Noise:** posts per merged unit, and flags that could have been decided a level lower.
    - **Drift:** where the release page no longer matches reality. For example, a ruling recorded only on a board, a missing Check-ins table, or a scheduled prompt that holds content instead of a [pointer](../../shared/workstreams/check-in.md#schedule-and-resume).
-   - **Qualifier**, only while one is running: rabbit holes, and whether its cost is still worth the value against the date.
+   - **Qualifier**, at every zoom-out while one is running (owner, 5 Dec 2026): rabbit holes, and whether its cost is still worth the value against the date.
 3. **Check the last zoom-out.** For each change the previous `ZOOM` routed, did the signal it targeted move? A change that did not work is this cycle's first pattern. Look for a different cause; do not repeat the change.
 4. **Judge and rank.** Keep the reviewer's patterns that the facts support, and rank them by harm to the release times likelihood. Keep at most three.
 5. **Route one change per pattern, this cycle:**
