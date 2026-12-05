@@ -1439,6 +1439,18 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.tasks.write_text(original.replace(
             "test_demo | [ ] |", f"test_demo | [x] merged {stray} |", 1), encoding="utf-8")
         self.refused("not on a recorded plan branch", "task-claim", *claim)
+        # A row carried from an earlier release counts when its commit is on this
+        # plan's branch in that release, but not on another plan's.
+        other_plan = f"release/16/plan-{int(self.plan) + 1}"
+        self.git("update-ref", f"refs/remotes/origin/{other_plan}", stray)
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | [x] #700 `{stray[:9]}` (plan-93 only) |", 1), encoding="utf-8")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        self.git("update-ref", f"refs/remotes/origin/release/16/plan-{int(self.plan)}", stray)
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+        self.git("update-ref", "-d", f"refs/remotes/origin/release/16/plan-{int(self.plan)}")
+        self.git("update-ref", "-d", f"refs/remotes/origin/{other_plan}")
         # A tick naming no commit still needs the recorded merge.
         self.tasks.write_text(original.replace("test_demo | [ ] |", "test_demo | [x] done |", 1), encoding="utf-8")
         self.refused("record the exact merge", "task-claim", *claim)

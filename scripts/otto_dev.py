@@ -1451,7 +1451,8 @@ _DEV_LEGACY_REPOSITORIES = {"Agent": "banodoco/astrid-agent", "Runtime": "banodo
 
 
 def _dev_legacy_merge(ctx, row):
-    """Accept a legacy closed row whose commit is on a recorded plan branch (Lead, 4 Dec).
+    """Accept a legacy closed row whose commit is on a recorded plan branch (Lead, 4 Dec),
+    or on this plan's branch in one of the three earlier releases (carried rows, Lead, 5 Dec).
 
     The text is not trusted: the commit must resolve in a repository with a
     recorded plan branch and be an ancestor of that branch's tip. Rows in the
@@ -1464,6 +1465,10 @@ def _dev_legacy_merge(ctx, row):
     if not candidates:
         raise ValueError("closed row names no commit; close it with task close")
     pairs = _dev_branch_pairs(ctx)
+    # A row carried from an earlier release was merged on that release's branch
+    # for the same plan (Lead, 5 Dec): those branches count too.
+    earlier = ([f"release/{n}/plan-{ctx.number}" for n in range(ctx.release - 1, max(ctx.release - 4, 0), -1)]
+               if isinstance(ctx.release, int) and isinstance(ctx.number, int) else [])
     tips = {}
     for label, sha in candidates:
         for repository, branch in pairs.items():
@@ -1471,18 +1476,23 @@ def _dev_legacy_merge(ctx, row):
                 continue
             try:
                 commit = _dev_api("GET", f"/repos/{repository}/commits/{sha}")
-                if repository not in tips:
-                    ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
-                    obj = ref.get("object") if isinstance(ref, dict) else None
-                    tips[repository] = obj.get("sha") if isinstance(obj, dict) else None
             except ValueError:
                 continue
             full = commit.get("sha") if isinstance(commit, dict) else None
-            tip = tips[repository]
-            if (isinstance(full, str) and _DEV_SHA.fullmatch(full) and full.startswith(sha)
-                    and isinstance(tip, str) and _DEV_SHA.fullmatch(tip)
-                    and _dev_dependency_ancestor(repository, full, tip)):
-                return full
+            if not (isinstance(full, str) and _DEV_SHA.fullmatch(full) and full.startswith(sha)):
+                continue
+            for name in [branch] + [b for b in earlier if b != branch]:
+                if (repository, name) not in tips:
+                    try:
+                        ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(name, safe='/')}")
+                    except ValueError:
+                        ref = None
+                    obj = ref.get("object") if isinstance(ref, dict) else None
+                    tips[repository, name] = obj.get("sha") if isinstance(obj, dict) else None
+                tip = tips[repository, name]
+                if (isinstance(tip, str) and _DEV_SHA.fullmatch(tip)
+                        and _dev_dependency_ancestor(repository, full, tip)):
+                    return full
     named = ", ".join(sha for _, sha in candidates)
     raise ValueError(f"closed row names {named}, not on a recorded plan branch; "
                      "close it with task close")
