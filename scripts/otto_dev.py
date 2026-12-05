@@ -1589,8 +1589,14 @@ def _dev_check_dependencies(ctx, row):
 
 def _dev_api(method, endpoint, payload=None):
     # The same REST-only transport as Otto's generic issue/comment effects.
+    # Reads go through the conditional-request cache, where an unchanged read
+    # is free; a test that replaces Otto's transport keeps its fake.
     from otto.effects import _api
+    import gh_cache
 
+    if (method == "GET" and payload is None and gh_cache.enabled()
+            and getattr(_api, "__module__", None) == "otto.effects"):
+        return gh_cache.get(endpoint)
     return _api(method, endpoint, payload)
 
 
