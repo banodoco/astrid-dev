@@ -1,5 +1,5 @@
 ---
-description: Every six hours on a release above the complexity threshold, have a fresh session read the whole release's facts and name the patterns the Lead misses from inside it, then route one change per pattern and check that the last ones worked.
+description: Every six hours on a complex release, count the cards that finished, table what blocked the rest and what would unblock them, have a fresh session name the structural causes, and route one change per cause.
 ---
 
 # zoom-out: the release seen from above
@@ -27,11 +27,11 @@ The cadence and its end condition sit in the release page's Check-ins table. Sch
 
 ## Outcome
 
-One `ZOOM` post on the Lead board, and at most one change per pattern, routed the same cycle. Each earlier change is marked as having worked or not.
+One `ZOOM` post on the Lead board that opens with the count of cards done, names the structural causes behind the cards that were not, and routes at most one change per cause the same cycle. Each earlier change is marked as having worked or not, by whether its cards moved.
 
 ## Inputs
 
-- `python3 scripts/boards.py health <N> --hours 6`, on a freshly pulled `main`. Its `no-output` and `silence` signals give each active plan's output over 24 hours and every silence gap in the window.
+- `python3 scripts/boards.py health <N> --hours 6`, on a freshly pulled `main`. Its `output` signal lists the cards ticked done in the window per active plan and the total; `no-output` and `silence` give each plan's 24-hour stall and every silence gap.
 - `python3 scripts/astrid_dev.py release status <N> --check`.
 - The release page.
 - Each lane board since the last zoom-out.
@@ -41,43 +41,47 @@ One `ZOOM` post on the Lead board, and at most one change per pattern, routed th
 
 ## Procedure
 
-Gather the facts, hand them to a fresh reviewer with the questions below, judge what comes back, route one change per pattern, and post.
+Count the cards that finished, table the ones that did not with what blocked them and what would unblock them, have a fresh reviewer name the structural causes behind those blocks, route one change per cause, and post.
 
 ## Completion
 
-The `ZOOM` post is on the Lead board, each pattern's change has gone out, and the previous zoom-out's changes have each been marked worked or not.
+The `ZOOM` post is on the Lead board, each card's unblock action and each cause's change has gone out, and the previous zoom-out's changes have each been marked worked or not.
 
-The governing idea: **the Lead cannot see the patterns it is part of.** It answers requests one at a time, so a shared cause behind five stalls looks like five separate problems, and the Lead's own delays never show up as stalls. The zoom-out separates the looker from the doer. A session that ran none of the release reads computed facts, not the Lead's account of them.
+The governing idea: **the Lead cannot see the causes it is part of.** It answers requests one at a time, so a shared cause behind five stalls looks like five separate problems, and the Lead's own delays never show up as stalls. The zoom-out separates the looker from the doer. A session that ran none of the release reads computed facts, not the Lead's account of them. Grounding every cause in named cards keeps the zoom-out from turning into commentary.
 
 ## Steps
 
-About 20 minutes.
+About 20 minutes. Keep it grounded: every claim names a card, and every card names its evidence.
 
-1. **Gather facts, not a narrative.** Start with output: for every active plan, the rows ticked done and the tasks merged since the last zoom-out, and anything landed on each repository's `release/<N>/main`. Run the two commands under Inputs, and list for every active plan its last movement and what it waits on. Add the Lead's decisions and deferrals from the window. Quote ids and times; leave out reasons and opinions.
-2. **Hand the facts to a fresh reviewer.** Use one high-judgment subagent of this session that wrote none of the release ([routes](../../shared/run-contract.md#routing-and-bindings)). It reads only, posts nothing and messages no one. It may re-derive any fact from git and the boards: the Lead's list is where it starts, not where it stops. Ask it each lens below, in at most 400 words, with ids for every claim:
-   - **Output:** what finished (rows ticked, tasks merged, landings on `release/<N>/main`) against what was busy. A plan with activity and no output for 24 hours is a stall, whatever its board says. On 5 Dec 2026 the core lane posted about 320 times and ticked no row.
-   - **Flow:** what has not moved in 6 hours, grouped by what it waits on. A shared venue, dependency, rule or host is the cause above the stalls ([one cause above it](adherence.md#steps)).
-   - **Convergence:** each repeating loop, such as the same failure, review rounds, reruns or chat retries, and whether its gap is shrinking or circling.
-   - **Date:** with the remaining work and real CI durations, does the freeze still hold? Which cut-line decision falls due next, and by when must it be made?
-   - **The Lead as bottleneck:** requests waiting on the Lead, decisions it deferred, owner decisions pending without a default ([flags](../../shared/workstreams/flags.md)), and the Lead's own rulings that added a gate.
-   - **Gates:** requirements added above a task's card: reviews outside the plan's review rows, broad proof (another OS, a full suite, a joined or cross-repository run) on a single task, proof-only wrappers or one-off proof workflows. Also guidance documents that disagree, where sessions pick the stricter reading. Name who added each, the Lead included. Breadth belongs to the Qualifier ([who proves what](../../shared/pipeline.md#who-proves-what)).
-   - **Coupling:** pins, branches, machines or reviewers that more than one plan depends on, and hosts: sessions silent at the same moment share a host or scheduler. Name it and its fallback.
-   - **Noise:** posts per merged unit, and flags that could have been decided a level lower.
-   - **Drift:** where the release page no longer matches reality. For example, a ruling recorded only on a board, a missing Check-ins table, or a scheduled prompt that holds content instead of a [pointer](../../shared/workstreams/check-in.md#schedule-and-resume).
-   - **Qualifier**, at every zoom-out while one is running (owner, 5 Dec 2026): rabbit holes, and whether its cost is still worth the value against the date.
-3. **Check the last zoom-out.** For each change the previous `ZOOM` routed, did the signal it targeted move? A change that did not work is this cycle's first pattern. Look for a different cause; do not repeat the change.
-4. **Judge and rank.** Keep the reviewer's patterns that the facts support, and rank them by harm to the release times likelihood. Keep at most three.
-5. **Route one change per pattern, this cycle:**
+1. **Count what finished.** Run `python3 scripts/boards.py health <N> --hours 6 --only output` on freshly pulled main: the cards ticked done in the window, per active plan, and the total. Add tasks merged and anything landed on each repository's `release/<N>/main`. This number leads the `ZOOM` post; activity (posts, proofs, reruns) is not output. On 5 Dec 2026 the core lane posted about 320 times in a day and ticked no card.
+2. **List the cards that did not finish.** For every active plan, the cards that were claimed, in review or next in line during the window and did not finish. One row each:
+
+   | Card | Blocked by (post, run or PR id) | What would unblock it | Who can do that |
+   | --- | --- | --- | --- |
+
+   "Blocked by" is what the evidence shows, not what the board's last line claims: a stale note is itself a finding. Do the unblock actions that are yours now, and route the others in step 6.
+3. **Find the structural causes.** Hand the count and the table to a fresh reviewer: one high-judgment subagent of this session that wrote none of the release ([routes](../../shared/run-contract.md#routing-and-bindings)). It reads only, posts nothing, messages no one, and may re-derive any fact from git and the boards. In at most 400 words, with ids, it groups the blocks by the one cause above them ([one cause above it](adherence.md#steps)) and names, for each cause, the cards it explains and one change that removes it. Causes to look for:
+   - **Venue or host:** one machine, runner, scheduler or lease that several cards wait on; sessions silent at the same moment share one.
+   - **Dependency:** a pin, branch or plan that several cards wait on, and its fallback.
+   - **Gates:** a requirement added above a card's own row: a review outside the plan's review rows, broad proof (another OS, a full suite, a joined or cross-repository run) on a single task, or a proof-only wrapper. Also guidance documents that disagree, where sessions pick the stricter reading. Name who added it, the Lead included. Breadth belongs to the Qualifier ([who proves what](../../shared/pipeline.md#who-proves-what)).
+   - **Decisions:** requests waiting on the Lead or the owner, and owner decisions pending without a default ([flags](../../shared/workstreams/flags.md)).
+   - **Loops:** the same failure, review round, rerun or retry repeating with a gap that is not shrinking.
+   - **Tools:** a claim, close or check refused for a tool reason; fix the tool, not the records.
+
+   Then, briefly: does the freeze date still hold given the count, and which cut-line decision falls due next? Where the release page no longer matches reality, and, while a Qualifier runs, whether its cost is still worth it (owner, 5 Dec 2026)?
+4. **Check the last zoom-out.** For each change the previous `ZOOM` routed, did its cards move? A change whose cards did not move is this cycle's first cause. Look for a different cause; do not repeat the change.
+5. **Rank.** Keep the causes the evidence supports, ranked by cards blocked times how long. Keep at most three.
+6. **Route, this cycle:** each card's unblock action to the one who can do it, and one change per cause:
    - a ruling on the lane's board (at most one `DECISION` per lane board);
    - a correction to one session;
-   - a rule fix through [improve](../../shared/workstreams/improve.md);
+   - a rule or tool fix through [improve](../../shared/workstreams/improve.md);
    - or a `meta` issue.
 
-   Tell the owner only about a pattern that threatens the date or needs the owner's authority.
-6. **Post `ZOOM`** on the Lead board in at most 10 lines:
-   - the governing thought;
-   - the top patterns, each with its evidence ids and its change;
-   - the previous changes, each marked worked or not;
+   Tell the owner only about a cause that threatens the date or needs the owner's authority.
+7. **Post `ZOOM`** on the Lead board in at most 10 lines:
+   - the count: cards done in the window, out of how many active plans moved;
+   - the top causes, each with the cards it blocked and its change;
+   - the previous changes, each marked worked or not by whether their cards moved;
    - the next decision that falls due, and when.
 
 ## Limits

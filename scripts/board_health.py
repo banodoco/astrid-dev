@@ -346,15 +346,15 @@ def _done(progress: str) -> bool:
     return bool(DONE.match(progress))
 
 
-def no_output(ctx: Context) -> list[Finding]:
-    """An active included plan with open rows that ticked none done in the last 24 hours, read from git on
-    the local checkout (pull main first). Posts, proofs and holds on its board are activity, not output."""
+def _ticked(ctx: Context, hours: float) -> list[tuple[str, str, list[str], list[str]]] | None:
+    """For every active included plan: (folder, tasks.md path, IDs ticked done in the last `hours`, IDs still
+    open for this release), read from git on the local checkout (pull main first). None when history is too short."""
     import subprocess
-    since = (ctx.now - timedelta(hours=OUTPUT_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    since = (ctx.now - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
     git = ["git", "-C", str(ctx.root)]
     old_rev = subprocess.run(git + ["rev-list", "-1", f"--before={since}", "HEAD"], capture_output=True, text=True).stdout.strip()
     if not old_rev:
-        return []
+        return None
     out = []
     for path in included_plans(ctx.root, ctx.release):
         plan = path.parent / "plan.md"
@@ -365,13 +365,32 @@ def no_output(ctx: Context) -> list[Finding]:
         rel = path.relative_to(ctx.root).as_posix()
         shown = subprocess.run(git + ["show", f"{old_rev}:{rel}"], capture_output=True, text=True)
         before = plan_rows_text(shown.stdout) if shown.returncode == 0 else {}
-        done_now = {i for i, (_, prog) in rows.items() if _done(prog)}
         done_before = {i for i, (_, prog) in before.items() if _done(prog)}
+        ticked = [i for i, (_, prog) in rows.items() if _done(prog) and i not in done_before]
         later = {i for i, (_, prog) in rows.items() if (m := MOVED.match(prog)) and int(m.group(1)) > int(ctx.release)}
         open_rows = [i for i, (_, prog) in rows.items() if not _done(prog) and i not in later]
-        if open_rows and not done_now - done_before:
-            out.append(Finding("no-output", path.parent.name, f"no row ticked done in {OUTPUT_HOURS:.0f} h; {len(open_rows)} open", [rel]))
+        out.append((path.parent.name, rel, ticked, open_rows))
     return out
+
+
+def output(ctx: Context) -> list[Finding]:
+    """Cards ticked done in the window (--hours), per active plan, and the total: the zoom-out's first number."""
+    plans = _ticked(ctx, ctx.hours)
+    if plans is None:
+        return []
+    out = [Finding("output", name, (f"done {', '.join(ticked)}" if ticked else "none done") + f"; {len(open_rows)} open", [rel])
+           for name, rel, ticked, open_rows in plans]
+    done = sum(len(t) for _, _, t, _ in plans)
+    out.append(Finding("output", "total", f"{done} cards done in {ctx.hours:g} h across {len(plans)} active plans; "
+                       f"{sum(1 for _, _, t, _ in plans if t)} plans moved", []))
+    return out
+
+
+def no_output(ctx: Context) -> list[Finding]:
+    """An active included plan with open rows that ticked none done in the last 24 hours, read from git on
+    the local checkout (pull main first). Posts, proofs and holds on its board are activity, not output."""
+    return [Finding("no-output", name, f"no row ticked done in {OUTPUT_HOURS:.0f} h; {len(open_rows)} open", [rel])
+            for name, rel, ticked, open_rows in _ticked(ctx, OUTPUT_HOURS) or [] if open_rows and not ticked]
 
 
 SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
@@ -383,6 +402,7 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "closed-line": closed_line,
     "moved-dependency": moved_dependency,
     "silence": silence,
+    "output": output,
     "no-output": no_output,
 }
 BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "silence"}

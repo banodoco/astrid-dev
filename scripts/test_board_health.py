@@ -272,6 +272,15 @@ class NoOutputTest(unittest.TestCase):
         self.git("commit", "-qam", "new", when=NOW - timedelta(hours=1))
         self.assertEqual([f.subject for f in bh.no_output(ctx([], self.root))], ["66-y"])
 
+    def test_output_lists_ticked_cards_in_the_window(self):
+        self.write("66-y", "| CC-1 A | S | none | a | b | [x] merged abc |\n| CC-2 B | S | none | a | b | [x] merged |\n| CC-3 C | S | none | a | b | [ ] |\n")
+        self.git("commit", "-qam", "new", when=NOW - timedelta(hours=1))
+        c = ctx([], self.root)
+        c.hours = 6
+        self.assertEqual([(f.subject, f.detail) for f in bh.output(c)], [
+            ("38-x", "none done; 1 open"), ("66-y", "done CC-1; 1 open"),
+            ("total", "1 cards done in 6 h across 2 active plans; 1 plans moved")])
+
 
 if __name__ == "__main__":
     unittest.main()
