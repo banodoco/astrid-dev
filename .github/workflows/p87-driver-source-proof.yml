@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b3dd405bc6fda9bff41855f9d49ef1a74c5a3a7c
+          ref: c5a6a96dde525bbb120286e315900408fc68f6c0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -23,11 +23,12 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
           ffmpeg -version | sed -n '1p'
+          node --version
           python -m pip install pytest==9.0.2
       - name: Verify the exact candidate and run its CPU tests
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'b3dd405bc6fda9bff41855f9d49ef1a74c5a3a7c'
+          test "$(git rev-parse HEAD)" = 'c5a6a96dde525bbb120286e315900408fc68f6c0'
           test -z "${SAVE_LOOP_ROOT:-}${SAVE_LOOP_BASE_URL:-}"
           python -m pytest -q -p no:cacheprovider --junitxml="$RUNNER_TEMP/p87-result.xml" \
             plans/87-render-works/evidence/r16/test_render_parity.py
