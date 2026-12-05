@@ -841,3 +841,83 @@ class DevViewAdapterTests(unittest.TestCase):
                 self.assertEqual(len(errors), 2)
                 self.assertIn(builtin.name, errors[1])
                 self.assertIn("duplicate Dev", errors[1])
+
+
+class DeclaredInputCoverageTests(unittest.TestCase):
+    # Reuse the real Git PR fixture setup, without inheriting its test cases.
+    setUp = ShadowReceiptTests.setUp
+    git = ShadowReceiptTests.git
+    write = ShadowReceiptTests.write
+    case = ShadowReceiptTests.case
+    commit = ShadowReceiptTests.commit
+    pair = ScratchParityTests.pair
+
+    def live_snapshot(self):
+        root = Path(__file__).resolve().parents[1]
+        return Snapshot.read(root, selection._git(root, "rev-parse", "HEAD"))
+
+    def test_all_declared_input_patterns_match_tracked_content(self):
+        snapshot = self.live_snapshot()
+        groups, controls, shared = selection.impact._policy(
+            snapshot.blob(selection.DECLARATION, ""))
+        patterns = set(controls)
+        for group in groups.values():
+            patterns.update(group["inputs"])
+        for inputs in shared.values():
+            patterns.update(inputs)
+        # Match the committed tree and Otto's own root-anchored matcher,
+        # not filesystem existence (which could include untracked files).
+        missing = [pattern for pattern in sorted(patterns)
+                   if not any(selection.impact._matches(path, (pattern,))
+                              for path in snapshot.entries)]
+        self.assertEqual(missing, [], f"unverified dependency patterns: {missing}")
+
+    def test_baseline_diff_change_retains_sweep_runtime_selection(self):
+        snapshot = self.live_snapshot()
+        declaration = json.loads(snapshot.blob(selection.DECLARATION, ""))
+        group = declaration["groups"]["sweep-runtime"]
+        helper = "env/baseline-diff.py"
+        module = "scripts/test_baseline_diff.py"
+        self.assertIn(helper, snapshot.entries)
+        self.assertIn(module, snapshot.entries)
+        # Full fallback alone would conceal a missing dependency. First
+        # require actual group mapping for both the changed source and test.
+        self.assertTrue(selection.impact._mapped(helper, group["inputs"]))
+        self.assertIn(module, group["inputs"])
+
+        # Transplant the actual group and a committed input for each of its
+        # patterns into the isolated, real Git merge fixture. In particular,
+        # use the actual helper and test bytes, not invented group rules.
+        paths = {helper, module}
+        for pattern in group["inputs"]:
+            if not any(selection.impact._matches(path, (pattern,)) for path in paths):
+                match = next((path for path in sorted(snapshot.entries)
+                              if selection.impact._matches(path, (pattern,))), None)
+                self.assertIsNotNone(match, pattern)
+                paths.add(match)
+        for path in sorted(paths):
+            self.write(path, snapshot.blob(path, "").decode("utf-8"))
+        self.policy["groups"]["sweep-runtime"] = group
+        self.write(selection.DECLARATION, json.dumps(self.policy))
+        self.base = self.commit()
+
+        source = snapshot.blob(helper, "").decode("utf-8")
+        candidate, event = self.pair("baseline-diff", {helper: source + "\n# CI-5 fixture change\n"})
+        receipt = selection.report(self.root, candidate=candidate, event=event)
+        raw = receipt["otto"]
+        self.assertEqual(raw["candidate"], candidate)
+        self.assertEqual(raw["base"], self.base)
+        self.assertEqual(raw["changes"], [{"path": helper, "status": "modified"}])
+        # Python changes are deliberately full controls in pinned Otto.
+        # Do not weaken that boundary to manufacture an affected result.
+        self.assertEqual(raw["mode"], "full")
+        self.assertEqual(receipt["mode"], "full")
+        self.assertIn("implementation, configuration, pin or workflow control changed",
+                      raw["fallback_reasons"])
+        self.assertIn("sweep-runtime", {row["id"] for row in raw["groups"]})
+        self.assertIn("sweep-runtime", receipt["module_group_family_union"][module])
+        self.assertIn(module, receipt["selected_modules"])
+        self.assertFalse(receipt["authoritative"])
+        self.assertTrue(receipt["full_check_required"])
+        self.assertEqual(receipt["required_jobs_skipped"], [])
+        self.assertEqual(receipt["proof"], "not-run")
