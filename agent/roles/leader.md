@@ -20,8 +20,8 @@ Follow the owner's active release and run permissions.
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
-| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
-| The Lead | Landing order; a dependency or pin between plans; the release's proof venue; a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
+| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
+| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
 | The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
@@ -41,7 +41,7 @@ Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<
 
 **`releases/<N>.md` is your master document.** Read it first when you start or resume, and again at every check-in: scope, cut line, lanes, timeline, rulings in force, and the generated Moved in and out, Issues and Plan status sections. Keep it to current state, with at most 1,500 words of hand-written prose. Every owner or Lead ruling reaches it, or the lane brief it belongs to, in the same PR that records the ruling, in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on a board is not in force for the next session. Until the owner names a Lead, the Lead of the newest open release keeps its page.
 
-Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section.
+Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section. Above the complexity threshold, every 6 hours, look at the whole release from above with the [zoom-out](leader/zoom-out.md).
 
 Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
 
@@ -82,6 +82,7 @@ A [workstream](../README.md) adds situation-specific steps **under this role**, 
 - [adherence: is each session doing its role](leader/adherence.md) — Check how well every running session is following its own role's guidance, find stalled work and false claims, and turn what is found into doc fixes, corrections or rulings.
 - [Lanes, divided with the owner](leader/lane-orchestrators.md) — Divide a release into lanes with the owner, record the agreed split, then write briefs and run each lane hosted or through ChatGPT chats, with the Lead as strategist and gatekeeper.
 - [retrospective: after a release is published](leader/retrospective.md) — After a release is published, find where its process lost time or safety, file each systemic friction where it gets fixed, and hand every unshipped item to a live owner in the next release.
+- [zoom-out: the release seen from above](leader/zoom-out.md) — Every six hours on a complex release, count the cards that finished, trace the rest through the logs to what blocked them, have a fresh session name the structural causes, and route one change per cause.
 <!-- workstreams:end -->
 
 

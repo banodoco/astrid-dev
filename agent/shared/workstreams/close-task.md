@@ -35,7 +35,7 @@ This page is the one home for closing a task. The [pipeline](../pipeline.md#bran
 2. **Validate the evidence.**
    - READY-PROOF names the repository, branch, SHA, tests run (with the CI run id, or "not run" and why) and `claims left:`.
    - If the plan has a review stop on this card, the reviewer's own ACCEPT post is on the board, for this head.
-   - The reviewed tree equals the tree you will merge (`git rev-parse <sha>^{tree}`). If it differs, run the next review round, not a merge.
+   - If the card has a review stop, the reviewed tree equals the tree you will merge (`git rev-parse <sha>^{tree}`); if it differs, run the next review round, not a merge. Without a review stop, a changed tree needs only the task's focused proof on the tree you will merge.
 3. **Make the evidence durable.** Every claim cites something another session can read: a CI run id, or the counts and failing ids pasted into the post. A path inside your container is never the only evidence: logs that back a reported count go into a CI run or into the post before the folder is deleted.
 4. **Merge and record.**
    - Merge with `--no-ff` in a scratch worktree, run the task's focused proof on the merged tree and push. Record the merge SHA, tree, proof's run id, review link and `claims left:` in durable evidence; do not post a second MERGED by hand.

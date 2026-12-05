@@ -85,6 +85,13 @@ def main(argv=None, *, root=ROOT, registry=None):
     mode = status.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Refresh the draft release's recorded plan status")
     mode.add_argument("--check", action="store_true", help="Check the draft snapshot is current")
+    impact = commands.add_parser("impact", help="Describe affected proof in shadow mode (never skip checks)")
+    impact.add_argument("--base")
+    impact.add_argument("--candidate")
+    impact.add_argument("--event", type=Path)
+    impact.add_argument("--app-root", type=Path)
+    impact.add_argument("--consumer-feed", type=Path)
+    impact.add_argument("--full", action="store_true")
     check = commands.add_parser("check", help="Run applicable checks")
     check.add_argument("--base")
     body = check.add_mutually_exclusive_group()
@@ -102,6 +109,9 @@ def main(argv=None, *, root=ROOT, registry=None):
         return _run_workflow_transition(root, "submit", argv[1:])
     args = parser.parse_args(argv)
     entries = checks.REGISTRY if registry is None else registry
+    if args.command == "impact":
+        from ci_selection import run
+        return run(root, args)
     if args.command == "sweep-check":
         from sweep_check import run
         return run(args)

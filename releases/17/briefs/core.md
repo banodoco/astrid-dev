@@ -8,7 +8,7 @@
 **Reviewer:** independent reviewer at each declared review row, within its limit.
 **Board:** [#2686, `board: lane core`](https://github.com/banodoco/astrid-dev/issues/2686), opened by the Lead and taken over by the orchestrator. [#2428](https://github.com/banodoco/astrid-dev/issues/2428) is superseded history.
 
-This is the lane's master document. It wins over the orchestrator skill where they differ; the [run contract](../../../agent/shared/run-contract.md)'s safety, proof and permission rules win over this brief. Branches and merges follow the [pipeline](../../../agent/shared/pipeline.md).
+The [run contract](../../../agent/shared/run-contract.md) governs safety, proof and permissions. This brief takes precedence over the orchestrator skill for lane decisions. Use the [pipeline](../../../agent/shared/pipeline.md) for branches and merges.
 
 ## Outcome
 
@@ -16,7 +16,7 @@ Safe install, update, recovery and saving preserve lived-in state and refuse har
 
 ## Plans and order
 
-Launch managers one at a time in the order below, using the [manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message). Launch 38 and 94 last; they dispatch nothing until the Lead records Release 16's handoff of their carried rows. Until then Release 16 owns them: no second active lane-plan row or overlapping writer. Record exact continuations and transfer each manager/inputs pointer once at handoff. Each manager works every unit whose gates and reservations are met; card missing units before dispatch, never weaken a check. Review limits below are as recorded in each inputs file; preserve rounds used and candidate.
+Launch managers one at a time in the schedule below. Release 16 owned 38 and 94 until the Lead's handoffs. Record exact continuations and preserve the original review counts and candidates. Dispatch every ready card within its gates and reservations. Write missing cards before dispatch.
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Launch managers one at a time in the order below, using the [manager launch mess
 **Joined at Release 16 handoff.** Plan 38 joined on 3 Dec 2026 and Plan 94 on 4 Dec 2026, when Release 16 published.
 
 
-Each early `release/17/plan-<PP>` branch is cut in the affected product repositories (banodoco/astrid-agent, astrid-runtime, astrid-app) from the current `release/16/main` head when its manager first needs it; record the base SHA on its board. Managers merge `release/16/main` forward when it moves. At Release 16 Final the Lead cuts `release/17/main` from the released head; rebase or merge plan branches onto it and rerun focused proof.
+Record each product plan branch's base SHA on its board. Early branches started at `release/16/main` and merged its updates forward. The Lead cuts `release/17/main` from the released head. Rebase or merge onto it and rerun focused proof.
 
 ## Queue
 
@@ -51,43 +51,45 @@ Review budgets, as recorded in each plan’s inputs:
 
 ## How it runs
 
-**Option:** chatgpt. The orchestrator takes over the existing manager boards, posts `LAUNCH r17-p<PP>-manager` with review limits, creates each Codex-app manager session from its [manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message), and records actual sessions and bindings. Managers use [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md) for authors, reviewers and diagnosis. Use Pro first and Extra High when Pro is unavailable. Managers and orchestrators run on Codex. Keep function ownership disjoint. [Release 17 route ruling](../../17.md#rulings)
+**Option:** chatgpt. Managers and orchestrators run on Codex. Authors, reviewers and diagnosis use ChatGPT Pro first, then Extra High when Pro is unavailable. Keep one writer per function. [Release 17 route ruling](../../17.md#rulings)
 
-Managers prove and merge tasks to plan branches; the orchestrator proves and accepts plans and opens plan PRs; the Lead merges them into `release/17/main`. Follow the push, hosted CI and ChatGPT availability rulings below. Use the [shared Chrome lease](../../../agent/shared/workstreams/codex-app.md#share-chrome), release promptly; if busy wait five minutes and retry.
+Managers prove and merge tasks to plan branches. The orchestrator accepts plans and opens plan PRs. The Lead merges into `release/17/main`.
 
-Plan 122 follows the [sweep workstream](../../../agent/roles/manager/sweep.md): its manager owns items.md and SW-1, up to four rolling worker slots within lane capacity, red first, escalating failed attempts with evidence and routing larger causes to [triage](../../../agent/shared/workstreams/triage.md). The worker runs the existing sweep-check on a matching supported checkout; manager reviews verdict and diff. For chats without that checkout arrange the exact check on a permitted host; Runtime-only and other unsupported runners need SW-0c's explicit native proof disposition. Never claim an unexecuted verdict. Plan 124 issues enter through triage, not bypassing an existing owner.
+When a ChatGPT author lacks a checkout, the manager uses a free GitHub Actions run on the exact pushed SHA, checks the selectors and imported source, and relays the result. The author submits READY-PROOF after the exact run passes. [Lead proof-venue ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7428790698)
 
-- **Start.** Take over the open boards, create managers as in Launch, and post STATUS.
-- **Dispatch.** Follow each plan’s gates and reservations.
-- **Proof.** Follow the pipeline and the runner priority below.
-- **Reviews.** Use declared rows and limits plus the spare round.
-- **Merges.** Managers merge tasks; the orchestrator accepts plans; the Lead merges plan PRs.
-- **Check-ins.** Post STATUS on the cadence below.
+Plan 122's manager owns `items.md` and SW-1 with up to four rolling slots within lane capacity. Work red first. Run the existing sweep-check on a matching supported checkout and review its verdict and diff. Unsupported runners need SW-0c's native proof disposition. Route larger causes and Plan 124 findings through [triage](../../../agent/shared/workstreams/triage.md). [Sweep workstream](../../../agent/roles/manager/sweep.md)
+
+- **Start.** Post `LAUNCH r17-p<PP>-manager` with review limits.
+- **Dispatch.** Follow card gates and reservations.
+- **Proof.** Follow the pipeline.
+- **Reviews.** Use declared limits.
+- **Merges.** Follow branch ownership.
+- **Check-ins.** Follow the schedule below.
 
 ## Check-ins
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Orchestrator STATUS | hourly | Release 16 capacity and machine bookings | lane closes |
-| Manager STATUS | every 30 min, at its minutes below | Release 16 capacity and machine bookings | lane closes |
+| Orchestrator STATUS | hourly at :25 | Hosted capacity and machine bookings | lane closes |
+| Manager check-in | every 30 min, at its minutes below | STATUS on material changes or actionable flags | lane closes |
 | Zoom-out | off | none | — |
 
-The orchestrator posts its hourly STATUS on the lane board (#2686) and puts anything for the Lead on the Lead board (#2696), addressed to `release-17-lead`. The Lead checks in hourly for the first two hours after launch, then every 3 hours (owner, 3 Dec 2026), reads both boards and answers there; the orchestrator does not wait on the Lead for anything it may decide. Defaults: [check-in](../../../agent/shared/workstreams/check-in.md).
+Post STATUS on #2686 and escalations to `release-17-lead` on #2696. Lead checks at :37 and answers questions at :07. Proceed within lane authority. [Check-in procedure](../../../agent/shared/workstreams/check-in.md)
 
-**Manager schedule** (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)): managers are staggered so they never dispatch at the same time. Each sets its 30-minute automation at its two minutes past the hour and, once the orchestrator has posted GO on its board, dispatches its first task only at its automation's next tick, so no two managers dispatch at once. High-judgment plans run their Codex-app manager thread on Terra; the others on Luna.
+Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Use the [Chrome lease](../../../agent/shared/workstreams/codex-app.md#share-chrome) in your slot. Send and release promptly. Read replies at the next slot. If busy, post one line and retry next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
 
 | Manager | Minutes past the hour | Manager thread model | Board |
 | --- | --- | --- | --- |
-| `r17-p09-manager` | :03 and :33 | Luna | [#2687](https://github.com/banodoco/astrid-dev/issues/2687) |
-| `r17-p122-manager` | :08 and :38 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
-| `r17-p121-manager` | :13 and :43 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
-| `r17-p63-manager` | :18 and :48 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
-| `r17-p38-manager` | :23 and :53 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
-| `r17-p94-manager` | :28 and :58 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
+| `r17-p09-manager` | :00 and :30 | Luna | [#2687](https://github.com/banodoco/astrid-dev/issues/2687) |
+| `r17-p122-manager` | :05 and :35 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
+| `r17-p121-manager` | :10 and :40 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
+| `r17-p63-manager` | :15 and :45 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
+| `r17-p38-manager` | :20 and :50 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
+| `r17-p94-manager` | :25 and :55 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
 
 ## Roles
 
-The Codex orchestrator unblocks six managers, who dispatch, merge and review on their boards. The Lead is its escalation point for high-stakes decisions only, records the 38/94 handoff on the lane board and merges plan PRs. Reviewers are independent. The independent [Plan 124 Qualifier](../../../plans/124-release-17-qualification/checks.md) reports to the Lead, not this lane, and proves the integrated candidate. The owner retains the decisions below.
+Reviewers are independent. The [Plan 124 Qualifier](../../../plans/124-release-17-qualification/checks.md) reports to the Lead and proves the integrated candidate.
 
 - **Manager:** Plan 09 `r17-p09-manager` (board [#2687](https://github.com/banodoco/astrid-dev/issues/2687)).
 - **Manager:** Plan 122 `r17-p122-manager` (board [#2690](https://github.com/banodoco/astrid-dev/issues/2690)).
@@ -96,7 +98,7 @@ The Codex orchestrator unblocks six managers, who dispatch, merge and review on 
 - **Manager:** Plan 38 `r17-p38-manager` (board [#2693](https://github.com/banodoco/astrid-dev/issues/2693)).
 - **Manager:** Plan 94 `r17-p94-manager` (board [#2694](https://github.com/banodoco/astrid-dev/issues/2694)).
 
-For workflow CLI commands, pass your manager name from Roles as `--session`. Use the Codex thread ID for chat routing.
+Pass the manager name from this list as `--session` for workflow CLI commands. Use the Codex thread ID for chat routing.
 
 For a task reservation, put the exact `--holder` value in the worker's `from_session` field, including in its `READY-PROOF` envelope. If the ChatGPT conversation has a separate ID, record it in the launch receipt.
 
@@ -106,14 +108,14 @@ For an astrid-dev task, use the plan's named `release/17/plan-<PP>` branch in as
 
 - **Keep going:** Managers decide and proceed within their plan outcome and the run contract. Escalate high-stakes calls: scope or completion changes beyond a bounded fix, a seventh project, dropping or weakening a supported route or check, credentials, or publication. The orchestrator makes every decision it can (owner: it “should be equipped to make as many decisions as possible”), including approving bounded fixes within one of the six plans that add no capability, weaken no check and take about a day or less, extra review rounds within the pre-approved spare, splitting, restarting or re-routing tasks, and sequencing. Only the high-stakes calls above go to the Lead. The orchestrator unblocks managers; the Lead unblocks the orchestrator. Answer on the manager board by its next check-in. If stuck or repeating a failure for two check-ins, split the task, restart in a fresh thread, or decide; tell the owner afterwards. Owner: “figure out how to get it unblocked.”
 - **No live GPU, no spend:** Budget $0; no live GPU tasks, real-GPU runs or paid venues in Release 17. Prove GPU and paid dependencies with no-spend negatives, CPU, fixtures, recorded evidence and code paths. Mark live-only proof not live-tested (unqualified-live); it does not block completion. Run every plan to completion on this basis. Owner: “we shouldn't spend anything”.
-- **ChatGPT Pro availability:** A usage limit, refusal or withheld response moves the same work to ChatGPT Extra High immediately. Record the selected mode and reason in the dispatch or STATUS under the [run contract](../../../agent/shared/run-contract.md#routing-and-bindings). Keep the card, reviewer independence and review counts. Use Pro for new chats once available again. [Owner decision recorded by the Lead, 4 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7424486846)
+- **ChatGPT Pro availability:** A usage limit, or a refusal or withheld response that is not a safety block, moves the same work to ChatGPT Extra High immediately. A safety block moves the card to a Codex worker on Sol ([run contract](../../../agent/shared/run-contract.md#chatgpt-session-modes); owner, 5 Dec 2026). Record the selected mode and reason in the dispatch or STATUS under the [run contract](../../../agent/shared/run-contract.md#routing-and-bindings). Keep the card, reviewer independence and review counts. Use Pro for new chats once available again. [Owner decision recorded by the Lead, 4 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7424486846)
 - **Reviews:** Owner confirmed each declared limit and pre-approved one extra round per plan, including 94-K and 38 R2; the Lead may approve further rounds if needed. Owner: “I'm happy to add another review”. [Source for these rulings](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9), 3 Dec 2026.
 
 - **Six-project cut:** Only 38, 09, 94, 122, 121 and 63 have implementation managers. No 10/30/29/31/90, 04, 80, 18 or OpenShell manager in 17. Preserve safe existing update/rollback/Pinokio and paid paths, two-writer verdict and media correctness; qualify direct routes and seek owner disposition of unqualified legacy/Pinokio breadth before advertised support changes. 09 uses the R16 publisher and downgrade witness; Lead/Qualifier owns publication proof. Verify #621/#825 and historical reports in 09/38/122, credit fixes, no broad 10/30. 94 uses landed 90 core; missing producer is a Lead/owner decision. Route reproduced #1412 to 63/122, without launching 80. Prior deferred scope descriptions are historical.
 - **Shipping cut:** Retest the [audit](../evidence/scoping/2026-12-02-shipping-issue-audit.md) on installed builds, reuse landed fixes and resolve supported-path blockers. 09 owns #2647/#2582 manifest compatibility (coordinate 93 delivery and 31 guards); 38 reviews #1514/#2324 custody/restart overlap, bounding any larger cause before implementation. 94 proves recovery and hardware code paths with 90's exact setup interface under the no-live-GPU ruling. No relaxed checks or false ready state.
 - **Recovery:** Audit #1246/#1402 SDK writes, #732/#1347 rejection and ACK-reload, #2284 track persistence and #1793/#1521 large signed-realm reopen go to 63/121, with 38 for startup/custody. Reproduce on exact installed candidate, credit landed work, retain assertions and integrity checks; never clear unknown custody or widen timeouts as a correctness substitute. Larger causes need bounded scope review.
-- **Capacity and handoff:** Release 16 has first claim on shared machines and CI for publication, binding and served readbacks. 38/94 carried rows wait for Lead handoff. 09 native proof follows 38-02/03; 94 needs actual 90/93 producer. Preserve custody reservations, one writer per function, and do not dispatch deferred work. Plan 30's extra old-systemd qualification is deferred; existing supported updates remain safe or have owner-approved limits.
-- **Pushes and hosted CI:** The owner's go lifts the Release 17 hold as of 4 Dec 2026, 10:38:41 UTC. Managers may push task and plan branches and run free hosted CI in the public repositories. If Release 16 needs runners, Release 17 jobs wait or are cancelled. Keep one writer per function, record reservations and exact candidate receipts, and follow normal review and close. Merge to main through a PR whose checks pass. Budget stays $0 and live GPU is excluded. [Lead ruling with owner go](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7409002271)
+- **Capacity and handoff:** Release 17 has shared capacity after Release 16 Final and the 38/94 handoffs. 09 native proof follows 38-02/03. 94 needs the actual 90/93 producer. Preserve custody reservations, one writer per function, and the deferrals. Plan 30's extra old-systemd qualification is deferred. Existing supported updates stay safe or have owner-approved limits. [Lead capacity ruling](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7437765034)
+- **Pushes and hosted CI:** Managers may push task and plan branches and run free hosted CI in public repositories. Record reservations and exact candidate receipts. Use normal review and close. Merge to main through a PR whose checks pass. Budget stays $0 and live GPU is excluded. [Lead ruling with owner go](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7409002271)
 - **Saving:** Prioritize shared outcome contract and save recovery. Plan 63 owns Plan 04's independent verdict; credit later closure, do not rerun without cause. Preserve 18/80 evidence and dependencies, no new writers for them. Retain existing import, commit, undo and save correctness, without new command surface.
 
 ## Cut line and coordination
@@ -143,7 +145,7 @@ High-stakes scope or completion changes, access, applicable real machines, crede
 
 ## Launch
 
-On start, create all six manager sessions one at a time in schedule order, with the listed model and 30-minute automation. Instruct each to post its first STATUS, then wait on its board and dispatch nothing until GO. Post GO for 09, 122, 121 and 63 after each posts STATUS, staggered. Post GO for 38 and 94 only after their STATUS and the Lead's Release 16 handoff on the lane board. The owner does not paste manager messages.
+Create each Codex session in schedule order. Record session IDs and bindings. Each manager posts STATUS and waits for GO. Stagger GO and require the Lead's handoff before GO for 38 and 94. [Manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message)
 
 Standard three-part orchestrator launch line:
 

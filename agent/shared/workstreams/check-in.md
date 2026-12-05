@@ -20,7 +20,7 @@ The launch line, master document and its Check-ins, applicable rulings on the [b
 
 ### Schedule and resume
 
-The scheduler holds a pointer, never content. Each scheduled prompt is exactly one line, with the depth, sign-off, applicable section and file path filled in:
+The scheduler holds a pointer, never content. Each depth a role runs has its own scheduled pointer at its own cadence; a deeper depth is never a clause in a shallower prompt. Each scheduled prompt is exactly one line, with the depth, sign-off, applicable section and file path filled in:
 
 ```text
 <Hourly|Zoom-out|Deep> check-in as <sign-off>: follow agent/shared/workstreams/check-in.md and the <Check-ins section or Run start> of <file path> on banodoco/astrid-dev main.
@@ -42,17 +42,8 @@ Pull main, re-read your master document, read boards by cursor, answer every REQ
 | Depth | Default | Procedure |
 | --- | --- | --- |
 | Hourly | All roles, 60 min | Shared loop and role links above |
-| Zoom-out | Lead, 6 h | Steps below; an orchestrator runs it when its Zoom-out row has a cadence, not `off` |
+| Zoom-out | Lead, 6 h above the threshold | [Zoom-out](../../roles/leader/zoom-out.md); an orchestrator runs it over its own lane when its Zoom-out row has a cadence, not `off` |
 | Deep | Lead, 24 h | [Adherence deep audit](../../roles/leader/adherence.md#steps), also on the occasions named there |
-
-### Zoom-out
-
-Allow about 15 minutes, without helpers:
-
-1. Run `python3 scripts/boards.py health <N> --hours 6`; for a lane, name the lane when interpreting its results.
-2. Post `ZOOM` on your own board in at most 10 lines: what has not moved in 6 hours and what it waits on; whether there is [one cause above it](../../roles/leader/adherence.md#steps); and the one change that would unblock most.
-3. Give the summary to one fresh high-judgment subagent of this session (no launch needed), which wrote none of the run; ask for its direction and fold in what it sees.
-4. Route its findings the same day as a ruling, correction or doc fix.
 
 ## Completion
 
