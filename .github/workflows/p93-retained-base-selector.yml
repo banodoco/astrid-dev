@@ -1,0 +1,42 @@
+name: P93 retained-base selector proof
+
+on:
+  push:
+    branches:
+      - proof/p93-retained-base-selector-154
+
+permissions:
+  contents: read
+
+jobs:
+  retained-base-selector:
+    name: Retained Agent selector
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out retained Agent source
+        uses: actions/checkout@v4
+        with:
+          repository: banodoco/astrid-agent
+          ref: 93515dba8276200ba3557d17c3b1ce8a9ce272d6
+          path: astrid-agent
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned pytest
+        run: python -m pip install pytest==9.0.2
+
+      - name: Verify source and run only the retained-base selector
+        working-directory: astrid-agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=93515dba8276200ba3557d17c3b1ce8a9ce272d6
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$expected"
+          printf 'AGENT_CHECKOUT_SHA=%s\n' "$actual" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m pytest -q -rA --confcutdir=tests/packs tests/test_onboarding_one_home.py::test_shipped_skills_run_astrid_through_the_launcher_not_python_m
