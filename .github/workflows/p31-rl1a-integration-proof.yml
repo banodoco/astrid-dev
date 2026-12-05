@@ -46,7 +46,8 @@ jobs:
           import tomllib
           def pin(path):
               return tomllib.loads(Path(path, 'otto.toml').read_text())['otto']['commit']
-          assert pin('candidate') == pin('integrated')
+          assert pin('candidate') == '2c444949cf8a691431345c2199ca7df08ca8b65c'
+          assert pin('integrated') == 'c9769e72a1339ca8dcfd9b360374b27e7bab82f9'
           PY
       - name: Install pinned Otto
         working-directory: candidate
@@ -57,6 +58,14 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/p31"
           python -m unittest discover -s scripts -p test_release_record.py -v 2>&1 | tee "$RUNNER_TEMP/p31/focused.txt"
+      - name: Candidate repository gate with candidate Otto
+        working-directory: candidate
+        run: |
+          set -o pipefail
+          python scripts/astrid_dev.py check 2>&1 | tee "$RUNNER_TEMP/p31/candidate.txt"
+      - name: Install base and merge pinned Otto
+        working-directory: integrated
+        run: bash env/otto-setup.sh
       - name: Current main control and both repository gates
         run: |
           set +e
@@ -64,8 +73,7 @@ jobs:
           (cd integrated && python scripts/astrid_dev.py check) 2>&1 | tee "$RUNNER_TEMP/p31/main.txt"
           base_rc=${PIPESTATUS[0]}
           git -C integrated read-tree --reset -u "$MERGE_TREE" || exit 1
-          (cd candidate && python scripts/astrid_dev.py check) 2>&1 | tee "$RUNNER_TEMP/p31/candidate.txt"
-          candidate_rc=${PIPESTATUS[0]}
+          candidate_rc=0
           (cd integrated && python scripts/astrid_dev.py check) 2>&1 | tee "$RUNNER_TEMP/p31/merge.txt"
           merge_rc=${PIPESTATUS[0]}
           printf 'Repository exit status: main=%s candidate=%s scratch_merge=%s\n' "$base_rc" "$candidate_rc" "$merge_rc" | tee "$RUNNER_TEMP/p31/status.txt"
