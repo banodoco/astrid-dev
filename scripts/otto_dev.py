@@ -895,7 +895,7 @@ def _dev_task_branch_names(ctx, row):
     """The card's own branch, plus any `task/<PP>/...` branch its row names
     (a card told to continue an existing author branch)."""
     names = {f"task/{ctx.number}/{row.task_id}", f"task/{ctx.number:02d}/{row.task_id}"}
-    for cell in (row.outcome, row.scope):
+    for cell in (getattr(row, "outcome", ""), getattr(row, "scope", "")):
         names.update(re.findall(rf"`(task/0*{ctx.number}/[A-Za-z0-9._-]+)`", cell or ""))
     return names
 
