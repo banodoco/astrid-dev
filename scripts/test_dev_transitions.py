@@ -1007,6 +1007,25 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             with self.subTest(receipt=failing):
                 self.assertFalse(_dev_passing_receipt(failing, sha, proof))
 
+    def test_receipt_accepts_zero_failed_and_inherited_failures_compared_by_id(self):
+        from otto_dev import _dev_passing_receipt
+
+        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
+        proof = "\x60python3 -m pytest tests/test_demo.py\x60"
+        cmd = "python3 -m pytest tests/test_demo.py"
+        for passing in (f"PROOF {sha}: {cmd}: 45 passed, 0 failed, exit 0 (run 1)",
+                        f"PROOF {sha}: {cmd}: 164 passed, 1 failed, exit 1; the 1 failure is inherited "
+                        "(fails on base run 2); 0 new failures by id",
+                        f"PROOF {sha}: {cmd}: 12 passed; FAILED tests/test_demo.py::test_old also fails "
+                        "on base; no new failing ids"):
+            with self.subTest(receipt=passing):
+                self.assertTrue(_dev_passing_receipt(passing, sha, proof))
+        for failing in (f"PROOF {sha}: {cmd}: 44 passed, 1 failed, exit 1",
+                        f"PROOF {sha}: {cmd}: 44 passed; 1 new failure",
+                        f"PROOF {sha}: {cmd}: not run; 0 new failures"):
+            with self.subTest(receipt=failing):
+                self.assertFalse(_dev_passing_receipt(failing, sha, proof))
+
     def test_receipt_parses_prose_proof_with_apostrophe(self):
         from otto_dev import _dev_passing_receipt, _dev_proof_tokens
 
