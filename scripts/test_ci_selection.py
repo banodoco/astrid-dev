@@ -1,9 +1,11 @@
 """CI-4 shadow receipt, exact Git inputs, and conservative App comparison."""
 from contextlib import redirect_stdout
+import hashlib
 import io
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -348,3 +350,403 @@ class WorkflowShadowContractTests(unittest.TestCase):
                         consumer.index("Emit non-authoritative Otto impact receipt"))
         self.assertIn("worktree add --detach", consumer)
         self.assertIn("--consumer-feed", consumer)
+
+
+# CI-5's isolated parity experiment. This is not a CI runner or a gate.
+# The scratch tests are executed in fresh processes from the same committed
+# merge tree, using the stock unittest discovery/flattening contract.
+_SCRATCH_CAPTURE = r'''
+import inspect, json, subprocess, sys, unittest
+from pathlib import Path
+kind, run, module_json, runner_dir = sys.argv[1:]
+sys.path.insert(0, runner_dir)
+from run_tests_parallel import _ids
+root = Path.cwd().resolve()
+
+def git(*args):
+    return subprocess.check_output(["git", "--no-replace-objects", *args], text=True).strip()
+
+def identity():
+    if git("status", "--porcelain=v1", "--untracked-files=all", "--ignored"):
+        raise ValueError("dirty scratch checkout")
+    return {"commit": git("rev-parse", "HEAD"), "tree": git("rev-parse", "HEAD^{tree}")}
+
+before = identity()
+loader = unittest.TestLoader()
+suite = loader.discover("scripts", pattern="test_*.py")
+tests = list(_ids(suite))
+ids = [test.id() for test in tests]
+if loader.errors or not ids or len(ids) != len(set(ids)):
+    raise ValueError(f"invalid discovery: {loader.errors}")
+inventory = [[test.id(), Path(inspect.getfile(type(test))).resolve().relative_to(root).as_posix()]
+             for test in tests]
+receipt = dict(before, kind=kind, run=run, inventory=inventory)
+if kind == "census":
+    if identity() != before:
+        raise ValueError("census tree changed")
+    print(json.dumps(receipt, sort_keys=True))
+    sys.exit(0)
+modules = json.loads(module_json)
+selected = [test for test, (_, module) in zip(tests, inventory)
+            if kind == "full" or module in modules]
+expected = [test.id() for test in selected]
+
+class ReceiptResult(unittest.TextTestResult):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.started, self.passed = [], []
+
+    def startTest(self, test):
+        self.started.append(test.id())
+        super().startTest(test)
+
+    def addSuccess(self, test):
+        self.passed.append(test.id())
+        super().addSuccess(test)
+
+result = unittest.TextTestRunner(verbosity=0, resultclass=ReceiptResult).run(
+    suite if kind == "full" else unittest.TestSuite(selected))
+verdicts = {test_id: [] for test_id in result.started}
+
+def record(test, status, detail=""):
+    parent = getattr(test, "test_case", test).id()
+    verdicts.setdefault(parent, []).append([status, test.id(), detail])
+
+for test_id in result.passed:
+    verdicts[test_id].append(["pass", test_id, ""])
+for test, reason in result.skipped:
+    record(test, "skip", reason)
+for test, _ in result.expectedFailures:
+    record(test, "expected-failure")
+for test, _ in result.failures:
+    record(test, "fail")
+for test, _ in result.errors:
+    record(test, "error")
+for test in result.unexpectedSuccesses:
+    record(test, "unexpected-success")
+ok = (bool(expected) and result.wasSuccessful() and result.testsRun == len(expected)
+      and result.started == expected and set(verdicts) == set(expected)
+      and all(verdicts.values()) and identity() == before)
+receipt.update(ok=ok, started=result.started,
+               verdicts={key: sorted(value) for key, value in verdicts.items()})
+print(json.dumps(receipt, sort_keys=True))
+sys.exit(0 if ok else 1)
+'''
+
+
+def _capture_scratch(root, kind, run, modules=()):
+    process = subprocess.run([sys.executable, "-B", "-c", _SCRATCH_CAPTURE,
+                              kind, run, json.dumps(list(modules)),
+                              str(Path(__file__).resolve().parent)], cwd=root,
+                             capture_output=True, text=True)
+    if not process.stdout:
+        raise AssertionError(f"scratch {kind}: exit {process.returncode}: {process.stderr}")
+    return dict(json.loads(process.stdout), exit=process.returncode)
+
+
+def _require_scratch_parity(census, full, affected, *, commit, tree, run, modules):
+    """Evidence-only comparison against an independently collected census."""
+    for kind, receipt in (("census", census), ("full", full), ("affected", affected)):
+        if (not isinstance(receipt, dict) or receipt.get("kind") != kind
+                or receipt.get("run") != run or receipt.get("commit") != commit
+                or receipt.get("tree") != tree or receipt.get("exit") != 0):
+            raise ValueError(f"missing, failed or mismatched {kind} receipt")
+    inventory = census["inventory"]
+    ids = [row[0] for row in inventory]
+    if not ids or len(ids) != len(set(ids)):
+        raise ValueError("empty or duplicate census")
+    selected = [test_id for test_id, module in inventory if module in modules]
+    for kind, receipt, expected in (("full", full, ids), ("affected", affected, selected)):
+        if (not expected or receipt.get("ok") is not True or receipt.get("inventory") != inventory
+                or receipt.get("started") != expected or set(receipt.get("verdicts", {})) != set(expected)):
+            raise ValueError(f"incomplete, duplicate or unexecuted {kind} IDs")
+        for test_id, events in receipt["verdicts"].items():
+            if not events or any(len(event) != 3 or event[0] not in
+                                 ("pass", "skip", "expected-failure") for event in events):
+                raise ValueError(f"missing or nonpassing {kind} verdict: {test_id}")
+    if affected["verdicts"] != {key: full["verdicts"][key] for key in selected}:
+        raise ValueError("full/affected verdict mismatch (including skips)")
+
+
+# Methods below belong to a separate fixture class, which reuses only setup
+# helpers from ShadowReceiptTests, not its test methods.
+class ScratchParityTests(unittest.TestCase):
+    setUp = ShadowReceiptTests.setUp
+    git = ShadowReceiptTests.git
+    write = ShadowReceiptTests.write
+    case = ShadowReceiptTests.case
+    commit = ShadowReceiptTests.commit
+    payload = ShadowReceiptTests.payload
+    compare = ShadowReceiptTests.compare
+
+    def prepare(self):
+        self.write("scripts/test_fixture.py", '''import unittest
+class Control(unittest.TestCase):
+    def test_always(self):
+        self.assertTrue(True)
+    @unittest.skip("fixture expected skip")
+    def test_skip(self):
+        self.fail("must remain skipped")
+    @unittest.expectedFailure
+    def test_expected_failure(self):
+        self.fail("fixture expected failure")
+''')
+        self.write("scripts/test_ci5_notes.py", '''import unittest
+from pathlib import Path
+class Notes(unittest.TestCase):
+    def test_note(self):
+        for path in Path("notes").glob("*.md"):
+            self.assertNotIn("BROKEN", path.read_text())
+''')
+        self.write("scripts/test_ci5_records.py", '''import unittest
+from pathlib import Path
+class Records(unittest.TestCase):
+    def test_records(self):
+        for path in Path("chapters").glob("*.md"):
+            self.assertTrue(path.read_text().startswith("# "))
+''')
+        self.write("scripts/test_ci5_spare.py", '''import unittest
+from pathlib import Path
+class Spare(unittest.TestCase):
+    def test_spare(self):
+        self.assertNotIn("BROKEN", Path("spare/a.md").read_text())
+''')
+        self.write("spare/a.md", "# Spare\n")
+        groups = self.policy["groups"]
+        groups["notes"]["inputs"].append("scripts/test_ci5_notes.py")
+        groups["records"]["inputs"].append("scripts/test_ci5_records.py")
+        groups["spare"] = {"inputs": ["spare/**", "scripts/test_ci5_spare.py"]}
+        self.write(selection.DECLARATION, json.dumps(self.policy))
+        self.base = self.commit()
+
+    def pair(self, label, changes):
+        self.git("checkout", "--detach", self.base)
+        self.git("checkout", "-qb", f"pair-{label}")
+        for path, content in changes.items():
+            if content is None:
+                self.git("rm", path)
+            else:
+                self.write(path, content)
+        head = self.commit()
+        self.git("checkout", "--detach", self.base)
+        self.git("merge", "--no-ff", "--no-edit", head)
+        candidate = self.git("rev-parse", "HEAD")
+        event = self.scratch / f"{label}.json"
+        event.write_text(json.dumps({"pull_request": {"base": {"sha": self.base},
+                                                       "head": {"sha": head}}}))
+        return candidate, event
+
+    def report(self, candidate, event, **options):
+        # The real comparator evaluates exact committed fixture payloads. No
+        # live App, installed-pin or parser claim is made by this substitution.
+        with patch.object(selection, "_consumer", side_effect=lambda *args: {
+                **self.compare(candidate), "proof": "not-run"}):
+            receipt = selection.report(self.root, candidate=candidate, event=event, **options)
+        self.assertFalse(receipt["authoritative"])
+        self.assertTrue(receipt["full_check_required"])
+        self.assertEqual(receipt["required_jobs_skipped"], [])
+        self.assertTrue(receipt["consumer_proof_required"])
+        self.assertEqual(receipt["proof"], "not-run")
+        return receipt
+
+    def execute_pair(self, label, candidate, receipt):
+        tree = self.git("rev-parse", "HEAD^{tree}")
+        self.assertEqual(receipt["otto"]["candidate"], candidate)
+        self.assertEqual(receipt["otto"]["candidate_tree"], tree)
+        modules = receipt["selected_modules"]
+        census = _capture_scratch(self.root, "census", label)
+        full = _capture_scratch(self.root, "full", label)
+        affected = _capture_scratch(self.root, "affected", label, modules)
+        # Keep the actual IDs and verdict events, including failing controls.
+        print("CI5 SCRATCH " + json.dumps({"scenario": label, "selection": receipt,
+              "census": census, "full": full, "affected": affected}, sort_keys=True))
+        return census, full, affected, dict(commit=candidate, tree=tree, run=label, modules=modules)
+
+    def test_scratch_pr_pair_matrix(self):
+        self.prepare()
+        case_path = "agent-tests/cases/first.md"
+        original_case = (self.root / case_path).read_text()
+        original_note = (self.root / "notes/a.md").read_text()
+        cases = (
+            ("notes", {"notes/a.md": "# Notes\n\n## Step\n\nAfter.\n"}, "affected", "scripts/test_ci5_notes.py"),
+            ("pack", {"chapters/new.md": "# New pack\n"}, "affected", "scripts/test_ci5_records.py"),
+            ("progress", {"chapters/a.md": "# Progress\n"}, "full", "scripts/test_ci5_records.py"),
+            ("guidance", {"handbook/a.md": "# Revised guidance\n"}, "full", "scripts/test_fixture.py"),
+            ("case", {case_path: original_case.replace("A case.", "A revised case.")}, "affected", "scripts/test_fixture.py"),
+            ("rename", {"notes/a.md": None, "notes/b.md": original_note,
+                        case_path: original_case.replace("notes/a.md", "notes/b.md")}, "affected", "scripts/test_ci5_notes.py"),
+            ("removed-cover", {"notes/a.md": None}, "full", "scripts/test_ci5_notes.py"),
+            ("template", {"layouts/project/a.md": "# Revised template\n"}, "affected", "scripts/test_ci5_records.py"),
+            ("pipeline", {"channels/a.md": "# Revised pipeline\n"}, "affected", "scripts/test_ci5_records.py"),
+            ("mixed", {"notes/a.md": "# Notes\n\n## Step\n\nAfter.\n", "spare/a.md": "# Mixed\n"}, "affected", "scripts/test_ci5_notes.py"),
+            ("unknown", {"unknown.bin": "unmapped"}, "full", "scripts/test_ci5_spare.py"),
+            ("policy", {selection.DECLARATION: json.dumps(self.policy, indent=2)}, "full", "scripts/test_ci5_spare.py"),
+            ("python", {"scripts/test_ci5_notes.py": (self.root / "scripts/test_ci5_notes.py").read_text() + "\n# edit\n"}, "full", "scripts/test_ci5_notes.py"),
+        )
+        for label, changes, mode, required_module in cases:
+            with self.subTest(scenario=label):
+                candidate, event = self.pair(label, changes)
+                receipt = self.report(candidate, event)
+                self.assertEqual(receipt["mode"], mode, receipt["fallback_reasons"])
+                self.assertIn(required_module, receipt["selected_modules"])
+                if mode == "affected" and label != "mixed":
+                    self.assertNotIn("scripts/test_ci5_spare.py", receipt["selected_modules"])
+                if label == "mixed":
+                    self.assertIn("scripts/test_ci5_spare.py", receipt["selected_modules"])
+                if label in {"notes", "case", "rename"}:
+                    self.assertEqual({row["id"] for row in receipt["otto"]["cases"]}, {"first", "second"})
+                    self.assertTrue(all(row["proof"] == "not-run" for row in receipt["otto"]["cases"]))
+                if label == "rename":
+                    self.assertIn({"path": "notes/a.md", "status": "deleted"}, receipt["otto"]["changes"])
+                    self.assertIn({"path": "notes/b.md", "status": "added"}, receipt["otto"]["changes"])
+                census, full, affected, identity = self.execute_pair(label, candidate, receipt)
+                _require_scratch_parity(census, full, affected, **identity)
+
+    def test_scratch_faults_and_exact_identity(self):
+        self.prepare()
+        candidate, event = self.pair("faults", {"notes/a.md": "# Notes\n\n## Step\n\nAfter.\n"})
+        receipt = self.report(candidate, event)
+        self.assertEqual(receipt["mode"], "affected")
+        self.assertEqual(receipt["otto"]["base"], self.base)
+        self.assertEqual(receipt["event_sha256"], hashlib.sha256(event.read_bytes()).hexdigest())
+        census, full, affected, identity = self.execute_pair("faults", candidate, receipt)
+        _require_scratch_parity(census, full, affected, **identity)
+        key = affected["started"][0]
+        faults = {"missing receipt": None}
+        for field, value in (("ok", False), ("exit", 1), ("tree", "0" * 40),
+                             ("commit", "1" * 40), ("run", "other"), ("kind", "full"),
+                             ("started", [])):
+            faults[field] = {**affected, field: value}
+        faults["duplicate ID"] = {**affected, "started": affected["started"] + [key]}
+        faults["missing ID"] = {**affected, "started": affected["started"][1:]}
+        for label, rows in (("missing verdict", []), ("failed verdict", [["fail", key, ""]]),
+                            ("unexpected skip", [["skip", key, "injected"]])):
+            faults[label] = {**affected, "verdicts": {**affected["verdicts"], key: rows}}
+        for label, broken in faults.items():
+            with self.subTest(fault=label), self.assertRaises(ValueError):
+                _require_scratch_parity(census, full, broken, **identity)
+        self.assertEqual(self.report(candidate, event, full=True)["mode"], "full")
+        # Bad event identity and full controls never authorize an exemption.
+        for label, obj in (("stale-base", {"pull_request": {"base": {"sha": "0" * 40},
+                                                          "head": {"sha": candidate}}}),
+                           ("non-pr", {"before": self.base})):
+            event.write_text(json.dumps(obj))
+            with self.subTest(fault=label):
+                self.assertEqual(self.report(candidate, event)["mode"], "full")
+        self.assertEqual(self.report(candidate, None)["mode"], "full")
+
+    def test_selected_fixture_detects_real_defect(self):
+        self.prepare()
+        candidate, event = self.pair("bad-note", {"notes/a.md": "# Notes\n\n## Step\n\nBROKEN\n"})
+        receipt = self.report(candidate, event)
+        self.assertEqual(receipt["mode"], "affected")
+        self.assertIn("scripts/test_ci5_notes.py", receipt["selected_modules"])
+        census, full, affected, identity = self.execute_pair("bad-note", candidate, receipt)
+        key = "test_ci5_notes.Notes.test_note"
+        for result in (full, affected):
+            self.assertEqual(result["exit"], 1)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["verdicts"][key], [["fail", key, ""]])
+        with self.assertRaises(ValueError):
+            _require_scratch_parity(census, full, affected, **identity)
+
+    def test_unmapped_module_and_duplicate_registry_remain_full(self):
+        self.prepare()
+        self.write("scripts/test_unmapped_ci5.py", "# intentionally unmapped\n")
+        self.base = self.commit()
+        candidate, event = self.pair("unmapped-module", {"notes/a.md": "# Notes\n\n## Step\n\nAfter.\n"})
+        receipt = self.report(candidate, event)
+        self.assertEqual(receipt["mode"], "full")
+        self.assertIn("scripts/test_unmapped_ci5.py", receipt["selected_modules"])
+        self.assertTrue(any("unmapped unittest modules" in reason for reason in receipt["fallback_reasons"]))
+        self.git("checkout", "--detach", self.base)
+        self.git("rm", "scripts/test_unmapped_ci5.py")
+        adapter = self.root / "adapter.py"
+        self.write("adapter.py", adapter.read_text() + "\n_original = register_views\ndef register_views(workspace):\n    rows, errors = _original(workspace)\n    return rows + rows, errors\n")
+        self.base = self.commit()
+        candidate, event = self.pair("duplicate-registry", {"notes/a.md": "# Notes\n\n## Step\n\nAfter.\n"})
+        receipt = self.report(candidate, event)
+        self.assertEqual(receipt["mode"], "full")
+        self.assertEqual(receipt["consumer"]["proof"], "not-run")
+        self.assertTrue(any("registry metadata unavailable" in reason for reason in receipt["fallback_reasons"]))
+
+    def test_actual_fixture_export_and_consumer_input_binding(self):
+        # Exercise the real _consumer export/worktree/identity/comparator path
+        # with small fixture repositories. Only the installed dependency and
+        # Node-version probes are substituted; this is NOT live App proof.
+        self.git("remote", "add", "origin", "https://github.com/banodoco/astrid-dev")
+        self.write("scripts/export_public_vision.py", '''import argparse, json
+from pathlib import Path
+parser = argparse.ArgumentParser()
+parser.add_argument("--revision", required=True)
+parser.add_argument("--output", required=True)
+args = parser.parse_args()
+repo = "banodoco/astrid-dev"
+url = f"https://github.com/{repo}/blob/{args.revision}/chapters/a.md"
+Path(args.output).write_text(json.dumps({
+    "schemaVersion": 1, "source": {"repository": repo, "revision": args.revision},
+    "vision": {"introMarkdown": f"[Fixture]({url})"},
+    "pillars": [], "principles": [], "gaps": [],
+    "projects": [{"githubUrl": url, "id": "one"}],
+    "extension": Path("chapters/a.md").read_text(),
+}))
+''')
+        self.base = self.commit()
+        app = self.scratch / "app"
+        app.mkdir()
+
+        def app_git(*args):
+            return subprocess.check_output(["git", "-C", str(app), *args],
+                                           text=True, stderr=subprocess.PIPE).strip()
+
+        app_git("init", "-q")
+        app_git("config", "user.name", "Fixture")
+        app_git("config", "user.email", "fixture@example.invalid")
+        app_git("remote", "add", "origin", "https://github.com/banodoco/astrid-app")
+        for name in ("package.json", "package-lock.json"):
+            (app / name).write_text("{}\n")
+        app_git("add", "-A")
+        app_git("commit", "-qm", "fixture App")
+        real_output = subprocess.check_output
+
+        def node_probe(command, *args, **kwargs):
+            if command == ["node", "--version"]:
+                return "v20.19.0\n"
+            return real_output(command, *args, **kwargs)
+
+        for label, changes, status in (
+                ("equivalent", {"notes/a.md": "# Notes\n\n## Step\n\nAfter.\n"}, "equivalent"),
+                ("semantic-delta", {"chapters/a.md": "# Changed source\n"}, "different")):
+            with self.subTest(scenario=label):
+                candidate, event = self.pair(label, changes)
+                head = Snapshot.read(self.root, candidate)
+                feed = self.scratch / "consumer-input.json"
+                payload = selection._export(self.root, head, feed)
+                with patch.object(selection, "_installed_pin", return_value={"fixture": True}), \
+                        patch.object(selection.subprocess, "check_output", side_effect=node_probe):
+                    def observe():
+                        return selection.report(self.root, candidate=candidate, event=event,
+                                                app_root=app, consumer_feed=feed)
+
+                    report = observe()
+                    comparison = report["consumer"]
+                    self.assertEqual(comparison["status"], status, report["fallback_reasons"])
+                    self.assertEqual(comparison["proof"], "not-run")
+                    self.assertEqual(comparison["app_commit"], app_git("rev-parse", "HEAD"))
+                    self.assertEqual(comparison["app_tree"], app_git("rev-parse", "HEAD^{tree}"))
+                    self.assertEqual(comparison["actual_consumer_payload_sha256"], selection._digest(payload))
+                    self.assertEqual(report["mode"], "affected" if status == "equivalent" else "full")
+                    self.assertEqual(report["required_jobs_skipped"], [])
+                    feed.write_text(json.dumps({**payload, "extension": "tampered feed"}))
+                    report = observe()
+                    self.assertEqual(report["mode"], "full")
+                    self.assertEqual(report["consumer"]["status"], "invalid")
+                    self.assertIn("candidate re-export differs", report["consumer"]["reason"])
+                    feed.write_text(json.dumps(payload))
+                    app_git("remote", "set-url", "origin", "https://github.com/fixture/wrong")
+                    try:
+                        report = observe()
+                        self.assertEqual(report["mode"], "full")
+                        self.assertIn("unverified banodoco/astrid-app", report["consumer"]["reason"])
+                    finally:
+                        app_git("remote", "set-url", "origin", "https://github.com/banodoco/astrid-app")
