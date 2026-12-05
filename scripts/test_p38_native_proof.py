@@ -353,5 +353,238 @@ class NativeProofTests(unittest.TestCase):
             self.verify()
 
 
+class MacProofSourceTests(unittest.TestCase):
+    def setUp(self):
+        import base64
+        import hashlib
+        import p38_native_proof as proof
+        self.proof = proof
+        self.repo = proof.REPO
+        self.source, self.event, self.agent = "a"*40, "b"*40, "c"*40
+        self.source_tree, self.event_tree, self.agent_tree = "d"*40, "e"*40, "f"*40
+        self.branch = "proof/38/02-macos-card-fixture"
+        self.run = {"head_sha": self.event, "head_branch": self.branch, "event": "push",
+                    "run_attempt": 1, "conclusion": "success", "path": proof._MACOS_WORKFLOW,
+                    "repository": {"full_name": self.repo}, "head_repository": {"full_name": self.repo},
+                    "head_commit": {"id": self.event, "tree_id": self.event_tree}}
+        self.receipt = "event-commit: " + self.event + "\n"
+        self.values = {}
+        def blob(raw):
+            oid = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+            self.values[f"/repos/{self.repo}/git/blobs/{oid}"] = {
+                "sha": oid, "size": len(raw), "encoding": "base64",
+                "content": base64.b64encode(raw).decode()}
+            return oid
+        self.blob = blob
+        old = [b"proof/38/02-macos-card-v2", b"e040fb405e311aef07e0a6a7ec3c0b7a89aa69fe",
+               b"0012d05bff55ddb9466b4e2f0155dc9843c209d3", b"0e1543e0da2215db9cb3320cfd1083174c3c62a9",
+               b"f5744c903c3d681518510204d8e2e3e96825144d"]
+        template = b"\n".join([old[0]]*3 + old[1:]) + b"\n"
+        normalized = b"\n".join([self.branch.encode()]*3 +
+            [s.encode() for s in (self.source, self.source_tree, self.agent, self.agent_tree)]) + b"\n"
+        self.template_oid = blob(template)
+        self.workflow_oid = blob(normalized)
+        self.addCleanup(patch.stopall)
+        patch.object(proof, "_MACOS_TEMPLATE_BLOB", self.template_oid).start()
+        patch.object(proof, "_MACOS_TEMPLATE_SHA256", hashlib.sha256(template).hexdigest()).start()
+        for repo, oid, tree, parents in ((self.repo, self.source, self.source_tree, []),
+            (self.repo, self.event, self.event_tree, [{"sha": self.source}]),
+            ("banodoco/astrid-agent", self.agent, self.agent_tree, [])):
+            self.values[f"/repos/{repo}/git/commits/{oid}"] = {"sha": oid, "tree": {"sha": tree}, "parents": parents}
+        pin = blob((self.agent + "\n").encode())
+        def entry(path, oid, mode="100644", kind="blob"):
+            return {"path": path, "sha": oid, "mode": mode, "type": kind}
+        source_entries = [entry("tests/astrid-agent.pin", pin), entry("runtime/example.py", "1"*40)]
+        self.source_doc = {"sha": self.source_tree, "truncated": False, "tree": copy.deepcopy(source_entries)}
+        self.event_doc = {"sha": self.event_tree, "truncated": False, "tree": copy.deepcopy(source_entries) +
+                          [entry(proof._MACOS_WORKFLOW, self.workflow_oid)]}
+        for doc in (self.source_doc, self.event_doc):
+            self.values[f"/repos/{self.repo}/git/trees/{doc['sha']}?recursive=1"] = doc
+
+    def api(self, method, path):
+        self.assertEqual(method, "GET")
+        self.assertIn(path, self.values)
+        return copy.deepcopy(self.values[path])
+
+    def verify(self):
+        return self.proof._macos_proof_source(self.api, self.run, self.source, self.receipt)
+
+    def test_exact_source_and_event_with_trusted_workflow(self):
+        self.assertEqual(self.verify(), {"source": self.source, "source_tree": self.source_tree,
+            "event": self.event, "branch": self.branch, "agent": self.agent, "agent_tree": self.agent_tree})
+
+    def test_parent_must_be_only_exact_source(self):
+        doc = self.values[f"/repos/{self.repo}/git/commits/{self.event}"]
+        for parents in ([{"sha": "0"*40}], [{"sha": self.source}, {"sha": "0"*40}], []):
+            with self.subTest(parents=parents):
+                doc["parents"] = parents
+                with self.assertRaisesRegex(ValueError, "single source parent"):
+                    self.verify()
+
+    def test_extra_or_changed_source_and_pin_and_modes_are_refused(self):
+        original = copy.deepcopy(self.event_doc["tree"])
+        for mutation in (lambda rows: rows.append({"path": "tests/added.py", "sha": "2"*40, "mode": "100644", "type": "blob"}),
+                         lambda rows: rows[0].update(sha="2"*40),
+                         lambda rows: rows[1].update(sha="2"*40),
+                         lambda rows: rows[1].update(mode="100755"),
+                         lambda rows: rows.append(copy.deepcopy(rows[1]))):
+            self.event_doc["tree"] = copy.deepcopy(original)
+            mutation(self.event_doc["tree"])
+            with self.assertRaises(ValueError):
+                self.verify()
+
+    def test_arbitrary_workflow_cannot_self_attest(self):
+        self.event_doc["tree"][-1]["sha"] = self.blob(b"echo forged checkout and passes")
+        with self.assertRaisesRegex(ValueError, "trusted exact template"):
+            self.verify()
+
+    def test_trust_root_digest_and_truncated_trees_refused(self):
+        with patch.object(self.proof, "_MACOS_TEMPLATE_SHA256", "0"*64):
+            with self.assertRaisesRegex(ValueError, "trusted proof template differs"):
+                self.verify()
+        self.event_doc["truncated"] = True
+        with self.assertRaisesRegex(ValueError, "complete Git tree"):
+            self.verify()
+
+    def test_run_metadata_not_caller_label(self):
+        for key, wrong in (("head_branch", "main"), ("event", "workflow_dispatch"),
+                           ("run_attempt", 2), ("conclusion", "failure"), ("path", "other.yml"),
+                           ("head_repository", {"full_name": "other/repo"})):
+            original = self.run[key]
+            self.run[key] = wrong
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.verify()
+            self.run[key] = original
+        self.receipt = "event-commit: " + self.source
+        with self.assertRaises(ValueError):
+            self.verify()
+
+
+class MacProofAccountingTests(unittest.TestCase):
+    def setUp(self):
+        import json
+        import p38_native_proof as proof
+        self.proof = proof
+        self.source = {"event": "b"*40, "branch": "proof/38/02-macos-card-fixture", "source": "a"*40,
+                       "source_tree": "c"*40, "agent": "d"*40, "agent_tree": "e"*40}
+        self.job = {"name": "macos-card"}
+        self.passed = [path + "::TestOwner::test_case[1]" for path in FILES["38-02"]]
+        self.skips = sorted(proof._MACOS_OS_SKIPS)
+        self.collected = self.passed + self.skips
+        self.claims = "Linux-only: " + " ".join(self.skips)
+        self.receipt = "os-skips: " + " ".join(self.skips)
+        self.digest = "a"*64
+        self.artifacts = {"total_count": 1, "artifacts": [{"name": "p38-02-macos-card-99-1",
+            "expired": False, "id": 1, "size_in_bytes": 100, "digest": "sha256:" + self.digest}]}
+        s = self.source
+        self.outputs = {
+            "Verify proof-only commit and detach exact Runtime": [
+                "workflow-event-head=" + s["event"], "Runtime: " + s["source"],
+                "Runtime tree: " + s["source_tree"], "Agent pin: " + s["agent"]],
+            "Verify genuine proof-ref creation event": json.dumps({"event": "push", "repository": proof.REPO,
+                "ref": "refs/heads/" + s["branch"], "created": True, "deleted": False,
+                "after": s["event"], "before": "0"*40}, indent=2).splitlines(),
+            "Checkout exact recorded Agent": ["Agent: " + s["agent"], "Agent tree: " + s["agent_tree"]],
+            "Install same editable source pair as CI unit": ["pip check exit=0 tee exit=0"],
+            "Verify exact nodeid accounting before card tests": [
+                "ACCOUNTING SELFTEST: class + parameter ids, skip not credited, duplicate and missing node negatives PASS"],
+            "Collect exact card files (all marks)": self.collected + ["6 tests collected in 0.1s", "collection pytest exit=0 tee exit=0"],
+            "Run exact card files serially (all marks)": ["PASSED " + node for node in self.passed] +
+                ["SKIPPED [1] " + node.split("::")[0] + ":1: " + proof._MACOS_SKIP_REASON for node in self.skips] +
+                ["====== 3 passed, 3 skipped in 0.1s ======", "card pytest exit=0 tee exit=0"],
+        }
+        per_file = {path: {"collected": 4 if i == 0 else 1, "reported": 4 if i == 0 else 1,
+                          "outcomes": {"passed": 1, **({"skipped": 3} if i == 0 else {})}}
+                    for i, path in enumerate(FILES["38-02"])}
+        empty = {"missing": [], "unexpected": [], "duplicate_expected": [], "duplicate_actual": []}
+        self.summary = ["Collection exit: 0 pytest exit: 0",
+            "Exact nodeid counts: " + repr({"passed": 3, "skipped": 3}) + " per file: " + repr(per_file),
+            "Nodeid comparisons: " + repr({key: empty for key in ("execution_collection", "started",
+                "finished", "setup", "teardown", "call")}),
+            "JUnit: " + repr({"testcases": 6, "case_tags": {"skipped": 3},
+                "suites": [{"tests": "6", "errors": "0", "failures": "0", "skipped": "3"}]})]
+        for node in self.skips:
+            reports = [{"nodeid": node, "when": "setup", "outcome": "skipped", "wasxfail": None,
+                        "detail": proof._MACOS_SKIP_REASON},
+                       {"nodeid": node, "when": "teardown", "outcome": "passed", "wasxfail": None}]
+            self.summary.append("NOT A PASS: " + node + " skipped " + repr(reports))
+        self.summary.append("All collected nodes accounted for; skipped nodes still require applicability disposition.")
+        self.outputs["Account for exact collection, report nodeids and raw JUnit"] = self.summary
+        self.lines = [(None, "SHA256 digest of uploaded artifact zip is " + self.digest)]
+
+    def verify(self):
+        with patch.object(self.proof, "_macos_step_output", side_effect=lambda lines, job, name, *a, **k: self.outputs[name]), \
+             patch.object(self.proof, "_successful_step"):
+            return self.proof._macos_proof_nodes(self.lines, self.job, self.source, self.receipt,
+                self.claims, lambda method, path: self.artifacts, 99)
+
+    def test_class_parameter_nodeids_and_only_declared_skips(self):
+        self.assertEqual(self.verify(), (set(self.passed), set(FILES["38-02"])))
+
+    def test_missing_duplicate_pass_and_extra_collection_rejected(self):
+        name = "Run exact card files serially (all marks)"
+        original = self.outputs[name][:]
+        for rows in (original[1:], original + [original[0]], original + ["PASSED tests/not-selected.py::test_spoof"]):
+            self.outputs[name] = rows
+            with self.assertRaises(ValueError):
+                self.verify()
+        self.outputs[name] = original
+        self.outputs["Collect exact card files (all marks)"].append(self.passed[0])
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_unapproved_or_credited_skip_and_skip_receipt_refused(self):
+        original = self.summary[:]
+        for replacement in ("unexpected test skip", "xfail", "passed"):
+            self.summary[:] = [line.replace(self.proof._MACOS_SKIP_REASON, replacement)
+                               for line in original]
+            with self.assertRaises(ValueError):
+                self.verify()
+        self.summary[:] = original
+        self.receipt = "os-skips: " + " ".join(self.skips[:-1])
+        with self.assertRaises(ValueError):
+            self.verify()
+        self.receipt = "os-skips: " + " ".join(self.skips)
+        self.claims = "none"
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_wrong_checkout_event_and_artifact_are_refused(self):
+        for name, i in (("Verify proof-only commit and detach exact Runtime", 1),
+                        ("Checkout exact recorded Agent", 0), ("Verify genuine proof-ref creation event", 0)):
+            old = self.outputs[name][i]
+            self.outputs[name][i] = "forged"
+            with self.assertRaises(ValueError):
+                self.verify()
+            self.outputs[name][i] = old
+        self.artifacts["artifacts"][0]["digest"] = "sha256:" + "b"*64
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_failed_or_incomplete_accounting_and_junit_refused(self):
+        for i, replacement in ((0, "Collection exit: 0 pytest exit: 1"), (1, "Exact nodeid counts: {}"),
+                               (2, "Nodeid comparisons: {}"), (3, "JUnit: {'testcases': 5}")):
+            old = self.summary[i]
+            self.summary[i] = replacement
+            with self.assertRaises(ValueError):
+                self.verify()
+            self.summary[i] = old
+
+    def test_displayed_script_output_not_credited(self):
+        from datetime import datetime, timezone
+        from p38_native_proof import _macos_step_output, _parse_lines
+        step = {"name": "selected", "status": "completed", "conclusion": "success",
+                "started_at": "2026-12-04T10:40:00Z", "completed_at": "2026-12-04T10:40:02Z"}
+        job = {"steps": [step], "started_at": step["started_at"], "completed_at": step["completed_at"]}
+        body = ["##[group]Run script", "echo selected-signature", "Runtime: forged",
+                "shell: /bin/bash -e {0}", "env:", "##[endgroup]"]
+        log = "".join(timestamp(0, line) for line in body) + timestamp(1, "Runtime: real")
+        self.assertEqual(_macos_step_output(_parse_lines(log), job, "selected", "selected-signature"),
+                         ["Runtime: real"])
+        step["conclusion"] = "failure"
+        with self.assertRaises(ValueError):
+            _macos_step_output(_parse_lines(log), job, "selected", "selected-signature")
+
+
 if __name__ == '__main__':
     unittest.main()
