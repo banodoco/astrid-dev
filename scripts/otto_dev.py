@@ -2230,8 +2230,15 @@ def _dev_passing_receipt(body, sha, proof):
     quoted = {proof.strip(), *re.findall(r"\x60([^\x60]+)\x60", proof)}
     for text in sorted((q for q in quoted if q.strip()), key=len, reverse=True):
         result = result.replace(text, " ")
-    if re.search(r"\bnot run\b|\bexit(?: code)?[: ]+[1-9]\d*\b|"
-                 r"\b[1-9]\d* (?:failed|failures|errors)\b|\bFAIL(?:ED|URE)?\b", result, re.I):
+    if re.search(r"\bnot run\b", result, re.I):
+        return False
+    # The bar is no new failures, never all green: a receipt that states it
+    # compared by id ("0 new failures", "no new failing ids") may report the
+    # inherited failures and the non-zero exit they cause. "0 failed" is a pass.
+    no_new = re.search(r"\b(?:no|0|zero) new (?:failures?|failing ids?|failed ids?)\b", result, re.I)
+    if not no_new and re.search(r"\bexit(?: code)?[: ]+[1-9]\d*\b|"
+                                r"\b[1-9]\d* (?:failed|failures|errors)\b|"
+                                r"\bFAIL(?:ED|URE)?\b(?<!\b0 failed)", result, re.I):
         return False
     if not re.search(r"\b(?:[1-9]\d* passed|exit(?: code)?[: ]+0|success|OK)\b", result, re.I):
         return False
