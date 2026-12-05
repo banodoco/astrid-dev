@@ -49,7 +49,8 @@ Proof follows [who proves what](../../shared/pipeline.md#who-proves-what):
 
 ## The rules for every chat
 
-- **Only a new normal chat in ChatGPT on the web:** chatgpt.com in Chrome, signed in to the owner's own account. Never ChatGPT for Work, never Codex. The clicks are in [codex-app.md](../../shared/workstreams/codex-app.md#open-and-name-a-chatgpt-chat), and Chrome is shared by [its lease](../../shared/workstreams/codex-app.md#share-chrome).
+- **Only a new normal chat in ChatGPT on the web:** chatgpt.com in Chrome, signed in to the owner's own account. Never ChatGPT for Work, never Codex. The clicks are in [codex-app.md](../../shared/workstreams/codex-app.md#open-and-name-a-chatgpt-chat).
+- **Drive Chrome through `@Chrome`, in your own tabs, with no lease** ([Share Chrome](../../shared/workstreams/codex-app.md#share-chrome); Lead, 5 Dec 2026). Use the Codex Chrome extension, never Computer Use (screen and mouse control). Several managers' threads use Chrome at once: each works in its own tab group. Open or resume every chat in a new tab your thread opened, and never type into another thread's tab. If a message box already holds text you did not type, open a fresh tab and send there. Never wait for, post or release a Chrome lease: send as soon as a task is Ready. If two messages ever land in one chat, or another thread takes over your tab, post both chat URLs on #2795.
 - **The task's route sets the chat's mode, every time:** N High, X Extra High, S Pro ([run contract](../../shared/run-contract.md#chatgpt-session-modes)). If a mode isn't offered, say so in STATUS and ask the owner.
 - **One task, one fresh chat.** Fixes go back to the same chat, or to a fresh chat at its branch head; never to a second writer, and never to you ([fixes go to the task's chat](../leader/lane-orchestrators.md#at-each-lead-check-in)).
 - **At most the brief's cap** of chats run at once, and never more than the account can run.
