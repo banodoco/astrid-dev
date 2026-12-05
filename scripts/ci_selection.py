@@ -25,8 +25,6 @@ from workspace import get_workspace
 
 DECLARATION = "scripts/ci_selection_groups.json"
 REQUIRED_JOBS = ("workspace-validation", "documentation-tests", "vision-consumer-contract")
-ROOT_KEYS = ("agent", "pipelines", "templates", "pack_templates", "projects",
-             "vision", "gaps", "releases")
 _SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -86,7 +84,18 @@ def _inventory(root, snapshot):
     policy = impact._policy(snapshot.blob(DECLARATION, ""))
     groups = policy[0]
     settings = get_workspace(root)
-    roots = {key: settings.relative_path(key).as_posix() for key in ROOT_KEYS}
+    # These are declaration keys, not filesystem path spellings. Keep the
+    # required inventory even if a particular workspace omits a root.
+    roots = {
+        "agent": settings.relative_path("agent").as_posix(),
+        "pipelines": settings.relative_path("pipelines").as_posix(),
+        "templates": settings.relative_path("templates").as_posix(),
+        "pack_templates": settings.relative_path("pack_templates").as_posix(),
+        "projects": settings.relative_path("projects").as_posix(),
+        "vision": settings.relative_path("vision").as_posix(),
+        "gaps": settings.relative_path("gaps").as_posix(),
+        "releases": settings.relative_path("releases").as_posix(),
+    }
     # The committed patterns bind to the actual configured source roots. A
     # relocated root without an updated mapping is not an implicit exemption.
     patterns = [pattern for group in groups.values() if not group.get("always", False)
@@ -135,21 +144,49 @@ def _installed_pin(snapshot):
 # Normalize ONLY the fields in the current exporter that deliberately contain
 # revision-bound URLs. Unknown fields, ordinary prose and array order remain
 # exact. The consumer job must still exercise the actual exported payload.
-_URL_FIELDS = {
-    ("gaps", "*", "githubUrl"), ("projects", "*", "githubUrl"),
-    ("roadmap", "*", "githubUrl"), ("roadmap", "*", "releases", "*", "githubUrl"),
+# These are public-feed wire keys, independent of the workspace's directory
+# names. Represent the recognized field paths as a keyed schema rather than
+# treating those names as filesystem literals.
+_SUBJECT_FIELDS = {
+    "explanationMarkdown": "markdown",
+    "bodyMarkdown": "markdown",
+    "characteristics": {"*": {"detailsMarkdown": "markdown"}},
 }
-_MARKDOWN_FIELDS = {
-    ("vision", "introMarkdown"), ("vision", "contributeMarkdown"),
-    ("roadmap", "*", "aimMarkdown"), ("roadmap", "*", "proofMarkdown"),
-    ("roadmap", "*", "releases", "*", "highlightMarkdown"),
-    *(("gaps", "*", field) for field in
-      ("desiredMarkdown", "currentMarkdown", "missingMarkdown", "closureEvidenceMarkdown")),
-    *((kind, "*", field) for kind in ("pillars", "principles")
-      for field in ("explanationMarkdown", "bodyMarkdown")),
-    *((kind, "*", "characteristics", "*", "detailsMarkdown")
-      for kind in ("pillars", "principles")),
+_FEED_FIELDS = {
+    "vision": {"introMarkdown": "markdown", "contributeMarkdown": "markdown"},
+    "pillars": {"*": _SUBJECT_FIELDS},
+    "principles": {"*": _SUBJECT_FIELDS},
+    "gaps": {"*": {
+        "githubUrl": "url",
+        "desiredMarkdown": "markdown",
+        "currentMarkdown": "markdown",
+        "missingMarkdown": "markdown",
+        "closureEvidenceMarkdown": "markdown",
+    }},
+    "projects": {"*": {"githubUrl": "url"}},
+    "roadmap": {"*": {
+        "githubUrl": "url",
+        "aimMarkdown": "markdown",
+        "proofMarkdown": "markdown",
+        "releases": {"*": {"githubUrl": "url", "highlightMarkdown": "markdown"}},
+    }},
 }
+_REQUIRED_FEED_CONTAINERS = {
+    "vision": dict,
+    "pillars": list,
+    "principles": list,
+    "gaps": list,
+    "projects": list,
+}
+
+
+def _field_kind(path):
+    entry = _FEED_FIELDS
+    for component in path:
+        if not isinstance(entry, dict):
+            return None
+        entry = entry.get(component)
+    return entry if isinstance(entry, str) else None
 
 
 def _target(snapshot, kind, encoded_path):
@@ -176,9 +213,8 @@ def _normalized(payload, snapshot, repository):
             or not isinstance(payload.get("source"), dict)
             or payload["source"].get("repository") != repository
             or payload["source"].get("revision") != snapshot.commit
-            or not isinstance(payload.get("vision"), dict)
-            or any(not isinstance(payload.get(key), list)
-                   for key in ("pillars", "principles", "gaps", "projects"))
+            or any(not isinstance(payload.get(key), expected)
+                   for key, expected in _REQUIRED_FEED_CONTAINERS.items())
             or ("roadmap" in payload and not isinstance(payload["roadmap"], list))):
         raise ValueError("invalid or wrong-revision public vision payload")
 
@@ -199,11 +235,12 @@ def _normalized(payload, snapshot, repository):
     def visit(value, path):
         if path == ("source", "revision"):
             return {"verified-source-revision": True}
-        if path in _URL_FIELDS:
+        field_kind = _field_kind(path)
+        if field_kind == "url":
             if not isinstance(value, str):
                 raise ValueError("source URL is not text")
             return normalized_url(value)
-        if path in _MARKDOWN_FIELDS:
+        if field_kind == "markdown":
             if not isinstance(value, str):
                 raise ValueError("source Markdown is not text")
             # A structured token list avoids accidental placeholder collisions.

@@ -269,6 +269,34 @@ A case.
         self.assertEqual(selection.compare_payloads(before, after, old, head,
                                                     "banodoco/astrid-dev")["status"], "different")
 
+    def test_feed_wire_keys_are_independent_of_relocated_roots(self):
+        candidate, _ = self.merge_change()
+        old, head = (Snapshot.read(self.root, sha) for sha in (self.base, candidate))
+        before, after = self.payload(self.base), self.payload(candidate)
+        # The fixture uses chapters, goals and delivery as directory names,
+        # but the public feed still has its fixed vision/roadmap schema.
+        for feed in (before, after):
+            url = feed["projects"][0]["githubUrl"]
+            link = f"[Fixture]({url})"
+            feed["vision"]["contributeMarkdown"] = link
+            for kind in ("pillars", "principles"):
+                feed[kind] = [{"explanationMarkdown": link, "bodyMarkdown": link,
+                               "characteristics": [{"detailsMarkdown": link}]}]
+            feed["gaps"] = [{"githubUrl": url, "desiredMarkdown": link,
+                             "currentMarkdown": link, "missingMarkdown": link,
+                             "closureEvidenceMarkdown": link}]
+            feed["roadmap"] = [{"githubUrl": url, "aimMarkdown": link,
+                                "proofMarkdown": link, "releases": [
+                                    {"githubUrl": url, "highlightMarkdown": link}]}]
+        self.assertEqual(selection.compare_payloads(before, after, old, head,
+                                                    "banodoco/astrid-dev")["status"], "equivalent")
+        # A revision-looking value at an unknown wire field must stay exact.
+        for feed in (before, after):
+            release = feed["roadmap"][0]["releases"][0]
+            release["unknownUrl"] = release["githubUrl"]
+        self.assertEqual(selection.compare_payloads(before, after, old, head,
+                                                    "banodoco/astrid-dev")["status"], "different")
+
     def test_wrong_revision_or_unresolved_link_is_invalid_and_forces_full(self):
         candidate, event = self.merge_change()
         old, head = (Snapshot.read(self.root, sha) for sha in (self.base, candidate))
