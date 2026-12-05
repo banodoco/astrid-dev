@@ -60,8 +60,8 @@ def manifest_witness(manifest):
     """
     measurement = manifest.get('measurement', manifest.get('measurements', {}))
     if 'source_frame_witness' not in measurement:
-        # Preserve the missing-witness capture refusal, including the unchanged
-        # film-shaped producer. An absent inventory never means expected-empty.
+        # Preserve the missing-witness capture refusal. An absent inventory
+        # never means expected-empty, including for a legacy film manifest.
         return None
     witness = measurement['source_frame_witness']
     require(isinstance(witness, dict) and witness.get('schema') == WITNESS_SCHEMA,
@@ -116,6 +116,29 @@ def manifest_witness(manifest):
                 and math.isfinite(clip['source_from_seconds']) and clip['source_from_seconds'] >= 0,
                 'missing or inconsistent object-bound witness clip')
         identities.add(identity)
+    if manifest['variant'] == 'film-shaped':
+        # App permits absent non-media inventory for legacy standard/large-shot
+        # witnesses. Film must supply it: media absence cannot prove an authored
+        # empty frame while a built-in or pack element is active.
+        non_media = witness.get('non_media_clips')
+        require(isinstance(non_media, list), 'missing film witness non-media inventory')
+        for clip in non_media:
+            require(isinstance(clip, dict), 'invalid film witness non-media clip')
+            identity = (clip.get('occurrence_id'), clip.get('clip_id'))
+            require('occurrence_id' in clip and identity[0] is None
+                    and isinstance(identity[1], str) and identity[1] and identity not in identities
+                    and isinstance(clip.get('clip_type'), str) and clip['clip_type']
+                    and clip['clip_type'] not in ('media', 'audio')
+                    and isinstance(clip.get('track_id'), str) and clip['track_id']
+                    and type(clip.get('start_frame')) is int and clip['start_frame'] >= 0
+                    and type(clip.get('end_frame')) is int and clip['end_frame'] > clip['start_frame'],
+                    'missing, duplicate or invalid film witness non-media clip')
+            identities.add(identity)
+        parent_count, child_count = measurement.get('parent_clips'), measurement.get('child_clips')
+        root_media = sum(clip.get('occurrence_id') is None for clip in clips)
+        require(type(parent_count) is int and type(child_count) is int
+                and parent_count == root_media + len(non_media) and child_count == len(clips) - root_media,
+                'incomplete film witness clip inventory compared with accepted readback')
     return witness
 
 
@@ -292,7 +315,7 @@ function requireIndependentMediaWitness(sample, observed) {
     'need the accepted-revision active-media inventory at this sample (including expected empty) ' +
     'and source object identity plus mapped frame/PTS independently verified on every actual ' +
     'managed decoder canvas or native video after seek; fixture variant ' + cfg.variant +
-    ' has no measurement(s).source_frame_witness (the film-shaped producer remains unchanged)');
+    ' has no measurement(s).source_frame_witness');
 }
 const {chromium} = await import(process.env.SAVE_LOOP_PLAYWRIGHT || 'playwright');
 const browser = await chromium.launch({executablePath: process.env.SAVE_LOOP_CHROME, headless: true});
@@ -638,6 +661,8 @@ def main(argv=None):
     report = {'unit': '87-02', 'variant': args.variant, 'status': 'fail', 'stage': 'preflight',
               'preview_media_readiness': {'status': 'unproven', 'reason':
                   'missing independent accepted-revision active-media and source-frame readback'},
+              'non_media_visual_parity': {'status': 'unproven', 'reason':
+                  'authored non-media inventory is not independent visual/effect fidelity proof'},
               'audio_level_parity': {'status': 'unproven', 'reason':
                   'decoded dBFS measures output only; missing independent authored expected-level oracle'}}
     try:

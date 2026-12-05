@@ -240,9 +240,9 @@ def app_witness(tmp_path_factory):
     app = parity.Path(os.environ.get('RENDER_PARITY_TEST_APP', '')).resolve()
     assert os.environ.get('RENDER_PARITY_TEST_APP'), (
         'RENDER_PARITY_TEST_APP must name the clean App witness checkout at '
-        '162df0c624cceb45172801f1ec91d9e7cdf9d093')
+        '6a17ab1de42656db86e721df935763a4f132bfc3')
     assert parity.command(['git', 'rev-parse', 'HEAD'], cwd=app).decode().strip() == (
-        '162df0c624cceb45172801f1ec91d9e7cdf9d093')
+        '6a17ab1de42656db86e721df935763a4f132bfc3')
     assert not parity.command(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=app).strip()
     assert shutil.which('node') and shutil.which('ffmpeg') and shutil.which('ffprobe')
     directory = tmp_path_factory.mktemp('verified-app-witness')
@@ -370,7 +370,7 @@ export const chromium = {launch:async()=>({newPage:async()=>page, close:async()=
     env = {**os.environ, 'SAVE_LOOP_PLAYWRIGHT': browser.as_uri(), 'P87_OBSERVATION': str(observations)}
     monkeypatch.setattr(parity, 'owned_stack', lambda args: (
         tmp_path, app, 'http://127.0.0.1:2400', {**env, 'P87_BROWSER_STATE': json.dumps(state)},
-        tmp_path / 'astrid', {'app': '162df0c624cceb45172801f1ec91d9e7cdf9d093'}))
+        tmp_path / 'astrid', {'app': '6a17ab1de42656db86e721df935763a4f132bfc3'}))
     monkeypatch.setattr(parity, 'disk_free', lambda path: parity.DISK_FLOOR)
 
     def command(args, *, cwd, env, **kwargs):
@@ -398,9 +398,11 @@ export const chromium = {launch:async()=>({newPage:async()=>page, close:async()=
     monkeypatch.setattr(parity, 'decode_frame', lambda *args: bytes([5, 8, 20]) * (640 * 96))
     monkeypatch.setattr(parity, 'audio_db', lambda *args: {'rms_dbfs': -21})
 
-    def run(frame=13, pixels='current', kind='canvas', variant='standard', extra=False, after=False):
+    def run(frame=13, pixels='current', kind='canvas', variant='standard', extra=False, after=False, media=None):
         manifest['variant'] = variant
         state['media'] = [] if pixels is None else [{'kind': kind, 'marker': source['pixels'][pixels]}]
+        if media is not None:
+            state['media'] = copy.deepcopy(media)
         if extra:
             state['media'].append({'kind': 'canvas', 'marker': source['pixels']['current']})
         if after:
@@ -527,3 +529,275 @@ def test_join_refuses_stale_preview_revision(joined_driver):
     assert code == 1 and report['stage'] == 'preview'
     assert 'accepted sample revision/frame' in report['error']
     assert observed['waits'] == 2 and observed['screenshots'] == 0
+
+
+@pytest.fixture(scope='module')
+def film_witness(tmp_path_factory, app_witness):
+    """Use the real film producer with controlled canonical Runtime responses.
+
+    FFmpeg generates and independently decodes the source markers. Neither the
+    canonical response nor the browser adapter claims an installed/live render.
+    """
+    app, _ = app_witness
+    directory = tmp_path_factory.mktemp('verified-film-witness')
+    setup = r'''
+import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+import {attachFilmFixtureWitness, filmWitnessMedia, verifyFixtureSource, sampleFixtureWitness}
+  from './scripts/save-loop/build-fixture.mjs';
+import {filmFixtureShape, checkFilmMediaSizes} from './scripts/save-loop/film-shape.mjs';
+import {prepareFilmImport, planFilmImport, revisionDigest} from './scripts/save-loop/film-import.mjs';
+const dir = process.env.P87_SOURCE_DIR;
+function run(args) {
+  const result = spawnSync('ffmpeg', ['-v', 'error', ...args], {maxBuffer: 8 * 1024 ** 2});
+  if (result.status !== 0 || result.error || result.stderr.length) throw Error(String(result.stderr || result.error));
+  return result.stdout;
+}
+const shape = filmFixtureShape(23);
+const media = {image:[0,1].map(n=>path.join(dir, 'image-' + n + '.png')),
+  video:[0,1].map(n=>path.join(dir, 'video-' + n + '.mp4')), audio:[path.join(dir, 'audio.wav')]};
+const recipe = filmWitnessMedia({media, shape, mediaSize:{width:640,height:96}, markerBase:400230});
+for (const command of recipe.commands) run(command);
+checkFilmMediaSizes(Object.values(media).flat());
+const pool = recipe.recipes.map(({file,...descriptor})=>({...verifyFixtureSource(file, descriptor),file}));
+pool.push({kind:'audio', object_id:'sha256:' + createHash('sha256').update(readFileSync(media.audio[0])).digest('hex'),
+  file:media.audio[0], duration_seconds:recipe.audioDuration});
+const pins = pool.map((s,i)=>({asset:'film-asset-' + i, generation_id:'film-generation-' + i,
+  variant_id:'film-variant-' + i, object_id:s.object_id,
+  metadata:s.kind==='audio' ? {duration_seconds:s.duration_seconds} : {width:s.width,height:s.height,
+    ...(s.kind==='video' ? {duration_seconds:s.frame_count/s.fps} : {})}}));
+const collection = {id:'am-type',source:'collection',collection:'fixture-collection',version:'1'};
+const projectElement = {id:'fixture-project-element',source:'project',document_id:'fixture-pack',version:1};
+const prepared = prepareFilmImport({projectId:'project',timelineId:'timeline',shape,
+  selections:pins.slice(2,4),mediaSize:{width:640,height:96},collectionElement:collection,
+  legacyWord:{documentId:'film-transcript',text:'w0001',at:0.1,
+    content:{schema:'media.transcript/v1',media_id:pins[4].object_id,source_id:'film-line'}},
+  narration:{selection:pins[4],image:pins[0],overlayImage:pins[1],
+    words:[{text:'w0001',at:0.1},{text:'w0002',at:1.1},{text:'repeat',at:0.01},{text:'repeat',at:0.05}],
+    splitAt:{gapStart:0.2,gapEnd:0.7},end:1.2}});
+const pub = prepared.publication, parent = pub.parent_composition;
+// Match the accepted anchor/pack changes, not their pre-import positions.
+parent.clips.find(row=>row.id==='element-built-in').at = 4.3;
+Object.assign(parent.clips.find(row=>row.id==='element-project-pack'),
+  {clipType:projectElement.id,elementRef:projectElement});
+const document = {project_id:'project',timeline_id:'timeline',
+  parent_revision:{revision_id:'film-accepted-r1',content_digest:revisionDigest(parent),payload:parent},
+  shot_revisions:pub.shot_revisions,internal_timeline_revisions:pub.internal_timeline_revisions,
+  dependency_manifest:pub.dependency_manifest};
+const head = {revision_id:document.parent_revision.revision_id,publication_id:'film-accepted-publication',
+  content_digest:document.parent_revision.content_digest};
+const measurement = {project_id:'project',timeline_id:'timeline',accepted_head:head,
+  _canonical_document:document,render_verified:false,
+  measurements:{...planFilmImport(prepared),duration_seconds:planFilmImport(prepared).occurrence_extent_seconds},
+  media:pool.map((s,i)=>({kind:s.kind,selection:pins[i],receipt_id:'film-import-' + i})),
+  packs:{collection:{element:collection},project:{element:projectElement}}};
+const verified = structuredClone({project_id:'project',timeline_id:'timeline',head,canonical_document:document});
+const descriptors = pool.map(({file,duration_seconds,...s})=>s);
+const manifest = {variant:'film-shaped',...attachFilmFixtureWitness(measurement,verified,descriptors)};
+function pixels(index, frame) {
+  const bytes = run(['-i',pool[index].file,'-vf',
+    'select=eq(n\\,' + frame + '),crop=600:24:0:0,scale=50:1:flags=neighbor',
+    '-frames:v','1','-pix_fmt','rgba','-f','rawvideo','pipe:1']);
+  if (bytes.length !== 200) throw Error('missing independent film source pixels');
+  return Array.from(bytes);
+}
+const frames = [18,128,129,130,148,180,188,189,389,390,420,449,450,479,480,510,539,540];
+process.stdout.write(JSON.stringify({manifest,pixels:{video0:pixels(2,9),video1:pixels(3,9),
+  stale:pixels(2,0),wrong_frame:pixels(2,10),image0:pixels(0,0),image1:pixels(1,0)},
+  samples:frames.map(frame=>sampleFixtureWitness(manifest.measurements.source_frame_witness,frame))}));
+'''
+    value = parity.json_command(['node', '--input-type=module', '-'], cwd=app,
+                                env={**os.environ, 'P87_SOURCE_DIR': str(directory)},
+                                input=setup.encode(), timeout=120)
+    manifest = value['manifest']
+    witness = manifest['measurements']['source_frame_witness']
+    assert 'measurement' not in manifest and manifest['render_verified'] is False
+    assert manifest['measurements']['content_extent_seconds'] == 18
+    assert manifest['measurements']['occurrence_extent_seconds'] == 195.967
+    assert len(witness['clips']) == 20 and len(witness['non_media_clips']) == 3
+    assert [s.get('verified_frames') for s in witness['sources']] == [1, 1, 2880, 2880, None]
+    return value
+
+
+@pytest.fixture
+def joined_film_driver(joined_driver, film_witness, monkeypatch):
+    base_run, manifest, head, revision, state, calls = joined_driver
+    manifest.clear()
+    manifest.update(copy.deepcopy(film_witness['manifest']))
+    accepted = manifest['accepted_head']
+    head.update(head_revision_id=accepted['revision_id'], head_publication_id=accepted['publication_id'])
+    revision.update(revision_id=accepted['revision_id'], content_digest=accepted['content_digest'])
+    monkeypatch.setattr(parity, 'decoded_video', lambda path: (640, 96, 540, Fraction(30)))
+
+    def run(frame=18, pixels=('video0', 'video1'), kind='canvas'):
+        media = [{'kind': kind, 'marker': film_witness['pixels'][key]} for key in pixels]
+        return base_run(frame, pixels=None, variant='film-shaped', media=media)
+
+    return run, manifest, head, revision, state, calls
+
+
+@pytest.mark.parametrize('frame,pixels,kind,non_media,empty,empty_visual', [
+    (18, ('video0', 'video1'), 'canvas', [], False, False),
+    (18, ('video0', 'video1'), 'video', [], False, False),
+    (130, ('image0', 'image1'), 'img', ['element-built-in'], False, False),
+    (128, (), 'canvas', [], False, True),
+    (180, (), 'canvas', ['element-built-in'], False, False),
+    (420, (), 'canvas', ['element-collection-pack'], False, False),
+    (510, (), 'canvas', ['element-project-pack'], False, False),
+    (189, (), 'canvas', [], True, True),
+    (450, (), 'canvas', [], True, True),
+])
+def test_film_witness_joins_authored_media_and_non_media(
+        joined_film_driver, frame, pixels, kind, non_media, empty, empty_visual):
+    run, manifest, _, _, _, _ = joined_film_driver
+    code, report, observed = run(frame, pixels, kind)
+    assert code == 0 and report['status'] == 'pass', report
+    assert report['content_extent_seconds'] == 18 and report['decoded_length_seconds'] == 18
+    proof = report['preview_media_readiness']
+    assert proof['status'] == 'pass'
+    assert proof['accepted'] == {'project_id': 'project', 'timeline_id': 'timeline', **manifest['accepted_head']}
+    sample = proof['samples'][0]
+    assert sample['expected_empty'] is empty and sample['expected_empty_visual'] is empty_visual
+    assert [row['clip_id'] for row in sample['active_non_media']] == non_media
+    assert sample['verified_visual_media'] == len(pixels)
+    assert observed == {'requested': frame, 'waits': 2, 'screenshots': 1, 'readbacks': 2 * len(pixels)}
+    assert sample['before']['media'] == sample['after']['media']
+    if frame == 18:
+        assert [row['source_frame'] for row in sample['active_media']] == [9, 9]
+        assert [row['source_pts_seconds'] for row in sample['active_media']] == [0.6, 0.6]
+        assert {row['occurrence_id'] for row in sample['active_media']} == {'timeline-occ-0'}
+        assert len({row['object_id'] for row in sample['active_media']}) == 2
+    if frame == 128:
+        assert [row['kind'] for row in sample['active_media']] == ['audio']
+    if frame in (180, 420, 510) or empty:
+        assert sample['active_media'] == []
+    assert report['samples'][0]['rgb_mean_absolute_difference'] == 0
+    assert sample['non_media_visual_parity'].startswith('unproven:')
+    assert report['non_media_visual_parity']['status'] == 'unproven'
+    assert 'visual/effect fidelity' in report['non_media_visual_parity']['reason']
+    assert report['audio_level_parity']['status'] == 'unproven'
+    assert 'independent authored' in report['audio_level_parity']['reason']
+
+
+def test_film_contract_uses_authored_half_open_boundaries(film_witness):
+    samples = {row['frame']: row for row in film_witness['samples']}
+    controls = [
+        (128, [], False, True),
+        (129, ['element-built-in'], False, False),
+        (188, ['element-built-in'], False, False),
+        (189, [], True, True),
+        (389, [], True, True),
+        (390, ['element-collection-pack'], False, False),
+        (449, ['element-collection-pack'], False, False),
+        (450, [], True, True),
+        (479, [], True, True),
+        (480, ['element-project-pack'], False, False),
+        (539, ['element-project-pack'], False, False),
+        (540, [], True, True),
+    ]
+    witness = film_witness['manifest']['measurements']['source_frame_witness']
+    assert [row['frame'] for row in witness['expected_empty_samples']] == [189, 450, 540]
+    for frame, non_media, empty, empty_visual in controls:
+        sample = samples[frame]
+        assert sample['accepted'] == witness['accepted']
+        assert [row['clip_id'] for row in sample['active_non_media']] == non_media, frame
+        assert sample['expected_empty'] is empty and sample['expected_empty_visual'] is empty_visual, frame
+        if empty:
+            assert sample['active_media'] == []
+    narration = [row for row in samples[148]['active_media'] if row['kind'] == 'audio']
+    assert len(narration) == 1 and narration[0]['clip_id'] == 'narration-later'
+    assert narration[0]['start_frame'] == 147 and narration[0]['source_from_seconds'] == 0.7
+
+
+def test_film_terminal_empty_does_not_bypass_audio_window(joined_film_driver):
+    run, _, _, _, _, calls = joined_film_driver
+    code, report, observed = run(540, ())
+    assert code == 1 and report['stage'] == 'fixture'
+    assert 'sample audio window extends past authored content' in report['error']
+    assert calls['render'] == 0 and observed is None
+
+
+@pytest.mark.parametrize('missing', ['absent', 'empty', 'omitted_element', 'duplicate',
+                                  'malformed', 'invalid_interval', 'missing_id', 'missing_type',
+                                  'child_placement', 'missing_count', 'wrong_count'])
+def test_film_requires_complete_non_media_inventory(joined_film_driver, missing):
+    run, manifest, _, _, _, calls = joined_film_driver
+    measurement = manifest['measurements']
+    witness = measurement['source_frame_witness']
+    non_media = witness['non_media_clips']
+    if missing == 'absent':
+        del witness['non_media_clips']
+    elif missing == 'empty':
+        witness['non_media_clips'] = []
+    elif missing == 'omitted_element':
+        non_media.pop(1)
+    elif missing == 'duplicate':
+        non_media[1] = copy.deepcopy(non_media[0])
+    elif missing == 'malformed':
+        non_media[1] = None
+    elif missing == 'invalid_interval':
+        non_media[1]['end_frame'] = non_media[1]['start_frame']
+    elif missing == 'missing_id':
+        non_media[1]['clip_id'] = ''
+    elif missing == 'missing_type':
+        non_media[1]['clip_type'] = ''
+    elif missing == 'child_placement':
+        non_media[1]['occurrence_id'] = 'unwitnessed-child'
+    elif missing == 'missing_count':
+        del measurement['parent_clips']
+    else:
+        measurement['child_clips'] += 1
+    code, report, observed = run(420, ())
+    assert code == 1 and report['status'] == 'fail' and report['stage'] == 'fixture'
+    assert 'film witness' in report['error']
+    assert calls['render'] == 0 and observed is None
+    assert 'samples' not in report
+    assert report['preview_media_readiness']['status'] == 'unproven'
+
+
+@pytest.mark.parametrize('frame,pixels,kind,error', [
+    (18, ('stale', 'video1'), 'canvas', 'object-bound source frame'),
+    (18, ('stale', 'video1'), 'video', 'object-bound source frame'),
+    (18, ('wrong_frame', 'video1'), 'canvas', 'object-bound source frame'),
+    (18, ('video1', 'video1'), 'canvas', 'object-bound source frame'),
+    (18, ('video0',), 'canvas', 'missing or unexpected preview media'),
+    (420, ('image0',), 'img', 'missing or unexpected preview media'),
+    (450, ('image0',), 'img', 'missing or unexpected preview media'),
+])
+def test_film_join_refuses_invalid_media_readback(joined_film_driver, frame, pixels, kind, error):
+    run, _, _, _, _, _ = joined_film_driver
+    code, report, observed = run(frame, pixels, kind)
+    assert code == 1 and report['stage'] == 'preview'
+    assert error in report['error']
+    assert observed['waits'] == 2 and observed['screenshots'] == 0
+    assert 'samples' not in report
+    assert report['preview_media_readiness']['status'] == 'unproven'
+    assert report['audio_level_parity']['status'] == 'unproven'
+
+
+def test_film_join_refuses_absent_source_witness(joined_film_driver):
+    run, manifest, _, _, _, _ = joined_film_driver
+    del manifest['measurements']['source_frame_witness']
+    code, report, observed = run(420, ())
+    assert code == 1 and report['stage'] == 'preview'
+    assert 'missing independent source-frame witness' in report['error']
+    assert observed['waits'] == 2 and observed['screenshots'] == 0
+    assert 'samples' not in report
+    assert report['preview_media_readiness']['status'] == 'unproven'
+
+
+@pytest.mark.parametrize('changed', ['manifest_digest', 'runtime_publication', 'runtime_digest'])
+def test_film_join_binds_accepted_head_and_runtime(joined_film_driver, changed):
+    run, manifest, head, revision, _, calls = joined_film_driver
+    if changed == 'manifest_digest':
+        manifest['accepted_head']['content_digest'] = 'sha256:' + 'e'*64
+    elif changed == 'runtime_publication':
+        head['head_publication_id'] = 'different-publication'
+    else:
+        revision['content_digest'] = 'sha256:' + 'e'*64
+    code, report, observed = run(420, ())
+    assert code == 1 and report['stage'] == 'fixture'
+    assert 'accepted' in report['error']
+    assert calls['render'] == 0 and observed is None
