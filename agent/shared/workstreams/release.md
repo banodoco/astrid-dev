@@ -114,9 +114,9 @@ After the branches are cut, and at each check-in, run `python3 scripts/release_b
 
 ## Get the release branch green
 
-A named stage of the release's pre-release work, owned by the release lead. Run [Get to green](green.md) on the head of `release/<NN>/main`: measure with one full CI run on the exact head, classify each failure as brought in by a plan or already failing on the **served release** (not on another branch), hand each back to the plan that brought it, and fix by cause. No tester build, no candidate freeze and no request for the owner's go until `release/<NN>/main` is green on the exact commit proposed.
+A named stage of the release's pre-release work, owned by the release lead. Run [Get to green](green.md) on the head of `release/<NN>/main`: measure with one full CI run on the exact head, classify each failure as brought in by a plan or already failing on the **served release** (not on another branch), hand each back to the plan that brought it, and fix by cause. No tester build, no candidate freeze and no request for the owner's go until `release/<NN>/main`, on the exact commit proposed, has no failure the served release lacks ([no new failures](green.md#3a-no-new-failures)). Red the served release already has does not hold the release; it is listed on the candidate and retired by its repository's green-mains plan.
 
-**If a merge turns the release branch red,** the manager whose merge did it fixes forward on a fix branch or reverts that merge, promptly. Other plans may still land only when their own proof on the combined tree is unaffected by the failure. A plan that cannot be green by the cut line ships without; it is never merged red.
+**If a merge adds a failure to the release branch,** the manager whose merge did it fixes forward on a fix branch or reverts that merge, promptly. Other plans may still land only when their own proof on the combined tree is unaffected by the failure. A plan that still adds failures at the cut line ships without; a merge never adds red.
 
 ## Tester builds
 
