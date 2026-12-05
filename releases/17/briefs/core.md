@@ -78,14 +78,14 @@ Post STATUS on #2686 and escalations to `release-17-lead` on #2696. Lead checks 
 
 Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Send through Chrome at your slot as [Share Chrome](../../../agent/shared/workstreams/codex-app.md#share-chrome) says: no lease, the Chrome extension only, in tabs your thread opened. Read replies at the next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
 
-| Manager | Minutes past the hour | Manager thread model | Board |
+| Manager | Minutes past the hour ([Manager slots](../../17.md#manager-slots)) | Manager thread model | Board |
 | --- | --- | --- | --- |
 | `r17-p09-manager` | :00 and :30 | Luna | [#2687](https://github.com/banodoco/astrid-dev/issues/2687) |
-| `r17-p122-manager` | :05 and :35 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
-| `r17-p121-manager` | :10 and :40 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
-| `r17-p63-manager` | :15 and :45 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
-| `r17-p38-manager` | :20 and :50 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
-| `r17-p94-manager` | :25 and :55 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
+| `r17-p122-manager` | :02 and :32 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
+| `r17-p121-manager` | :04 and :34 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
+| `r17-p63-manager` | :06 and :36 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
+| `r17-p38-manager` | :09 and :39 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
+| `r17-p94-manager` | :11 and :41 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
 
 ## Roles
 

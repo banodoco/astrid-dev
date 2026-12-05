@@ -77,6 +77,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    - No backward compatibility: new behaviour replaces old; no shims, migrations or legacy readers.
    - The newest Lead ruling on the boards beats older text, including your brief, until the docs catch up.
    - Read GitHub with `python3 scripts/gh_read.py <endpoint>`, never `gh api` in a loop: unchanged reads are free.
+   - At most two new task chats per check-in, at your own slot; the rest wait for your next slot.
    - Fresh by default: one chat or thread per task, never a second task in an old one. One that shows a limit warning is replaced now, with a hand-off naming the branch head, the card and the open findings.
    ```
 

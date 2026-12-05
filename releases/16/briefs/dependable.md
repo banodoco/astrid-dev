@@ -50,16 +50,16 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 
 | Role | Cadence, Europe/Berlin | End condition |
 | --- | --- | --- |
-| Plan 35 manager | Every 30 minutes at :00 and :30 | Carried work complete or owner stops it |
-| Plan 87 manager | Every 30 minutes at :05 and :35 | Carried work complete or owner stops it |
-| Plan 93 manager | Every 30 minutes at :10 and :40 | Carried work complete or owner stops it |
-| Plan 31 manager | Every 30 minutes at :15 and :45 | Plan complete or owner stops it |
-| Plan 90 manager | Every 30 minutes at :20 and :50 | Carried work complete or owner stops it |
-| Plan 79 manager | Every 30 minutes at :20 and :50 | Preserve LM-6 on its exact task branch until the installed proof and final review |
+| Plan 35 manager | Every 30 minutes at :13 and :43 | Carried work complete or owner stops it |
+| Plan 87 manager | Every 30 minutes at :15 and :45 | Carried work complete or owner stops it |
+| Plan 93 manager | Every 30 minutes at :17 and :47 | Carried work complete or owner stops it |
+| Plan 31 manager | Every 30 minutes at :19 and :49 | Plan complete or owner stops it |
+| Plan 90 manager | Every 30 minutes at :22 and :52 | Carried work complete or owner stops it |
+| Plan 79 manager | Every 30 minutes at :24 and :54 | Preserve LM-6 on its exact task branch until the installed proof and final review |
 | Plan 38 manager | Closed by the [owner](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7360780415) | Release 16 triage reports on change |
 | Dependable orchestrator | Hourly at :20 | Lane complete or owner stops it |
 
-Use the [owner-approved staggered schedule](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299). Managers retime their existing check-in and confirm the slot on their board. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. [Plan 90 posts on change](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7337267084). Plan 38 triage posts on change in Release 17. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Reconcile manager reports since the last hourly check. Use the Chrome extension through `@Chrome`, opening or resuming each chat in a fresh tab in your own tab group. Send when Ready; do not take or wait for a lease ([Lead ruling](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7442052057)). Read replies at the next slot.
+Use the [Manager slots](../../17.md#manager-slots) (Lead, 5 Dec 2026). Managers retime their existing check-in and confirm the slot on their board. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. [Plan 90 posts on change](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7337267084). Plan 38 triage posts on change in Release 17. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Reconcile manager reports since the last hourly check. Use the Chrome extension through `@Chrome`, opening or resuming each chat in a fresh tab in your own tab group. Send when Ready; do not take or wait for a lease ([Lead ruling](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7442052057)). Read replies at the next slot.
 
 The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the Windows witness issue after the served Release 16 is verified. Urgent issues for the orchestrator go to the owner.
 
