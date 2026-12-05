@@ -76,7 +76,7 @@ Plan 122's manager owns `items.md` and SW-1 with up to four rolling slots within
 
 Post STATUS on #2686 and escalations to `release-17-lead` on #2696. Lead checks at :37 and answers questions at :07. Proceed within lane authority. [Check-in procedure](../../../agent/shared/workstreams/check-in.md)
 
-Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Use the [Chrome lease](../../../agent/shared/workstreams/codex-app.md#share-chrome) in your slot. Send and release promptly. Read replies at the next slot. If busy, post one line and retry next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
+Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Send through Chrome at your slot as [Share Chrome](../../../agent/shared/workstreams/codex-app.md#share-chrome) says: no lease, the Chrome extension only, in tabs your thread opened. Read replies at the next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
 
 | Manager | Minutes past the hour | Manager thread model | Board |
 | --- | --- | --- | --- |

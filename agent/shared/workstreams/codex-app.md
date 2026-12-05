@@ -44,11 +44,11 @@ Schedule the hourly check:
 1. Call `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, a `name`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, and `status=ACTIVE`.
 2. Set the prompt. A Lead uses the Lead loop prompt, pointing to its board and the release page `releases/<N>.md`. A ChatGPT plan manager ([run a plan's ChatGPT chats](../../roles/manager/chatgpt-chats.md#start)) uses: "Check-in for `<name>`: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan `<PP>` under `<brief path>`, reading board #`<n>` from your cursor."
 
-`destination=thread` is required. The recorded example runs at :17 each hour. A brief that sets a 30-minute check-in uses `rrule=FREQ=HOURLY;BYMINUTE=17,47;BYSECOND=0`. Managers on one computer pick different minutes (15 apart is enough), so their wakes do not collide on shared Chrome.
+`destination=thread` is required. The recorded example runs at :17 each hour. A brief that sets a 30-minute check-in uses `rrule=FREQ=HOURLY;BYMINUTE=17,47;BYSECOND=0`. Managers on one computer pick different minutes (15 apart is enough) to spread their load.
 
 ## Open and name a ChatGPT chat
 
-Open a new chat in Chrome and name it:
+Open a new chat in Chrome and name it, through the Codex Chrome extension (`@Chrome`), in your own thread's tabs ([Share Chrome](#share-chrome)):
 
 1. Open a new Chrome tab at `https://chatgpt.com/` and select **Chat**.
 2. Open **Select ChatGPT model** and choose the task's route mode: N **High**, X **Extra High**, S **Pro** (only High is recorded: the power slider's arrow keys).
@@ -58,7 +58,7 @@ Open a new chat in Chrome and name it:
 
 ## Resume a ChatGPT chat
 
-1. Open the recorded `chatgpt.com` conversation URL in Chrome.
+1. Open the recorded `chatgpt.com` conversation URL in a new tab of your own, through `@Chrome`.
 2. Paste the owner-authorized resume message into **Ask ChatGPT** and select **Send**.
 3. Check that the conversation shows the message and **Thinking**.
 
