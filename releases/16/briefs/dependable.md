@@ -50,17 +50,17 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 
 | Role | Cadence, Europe/Berlin | End condition |
 | --- | --- | --- |
-| Plan 93 manager | Every 30 minutes at :00 and :30 | Carried work complete or owner stops it |
-| Plan 90 manager | Every 30 minutes at :05 and :35 | Carried work complete or owner stops it |
-| Plan 35 manager | Every 30 minutes at :10 and :40 once launched | Carried work complete or owner stops it |
+| Plan 35 manager | Every 30 minutes at :00 and :30 | Carried work complete or owner stops it |
+| Plan 87 manager | Every 30 minutes at :05 and :35 | Carried work complete or owner stops it |
+| Plan 93 manager | Every 30 minutes at :10 and :40 | Carried work complete or owner stops it |
+| Plan 31 manager | Every 30 minutes at :15 and :45 | Plan complete or owner stops it |
+| Plan 90 manager | Every 30 minutes at :20 and :50 | Carried work complete or owner stops it |
+| Plan 79 manager | Every 30 minutes at :20 and :50 | Preserve LM-6 on its exact task branch until the installed proof and final review |
+| Plan 110 manager | Existing host check-in at :25 and :55 | APD-2 and APD-6 closed or owner stops it |
 | Plan 38 manager | Closed by the [owner](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7360780415) | Release 16 triage reports on change |
-| Plan 79 manager | Every 30 minutes at :15 and :45 | Preserve LM-6 on its exact task branch until the installed proof and final review |
-| Plan 31 manager | Every 30 minutes at :20 and :50 | Plan complete or owner stops it |
-| Plan 87 manager | Every 30 minutes at :25 and :55 once launched | Carried work complete or owner stops it |
-| Plan 110 manager | Existing host hourly check-in | APD-2 and APD-6 closed or owner stops it |
-| Dependable orchestrator | Hourly at :59, after the second manager round | Lane complete or owner stops it |
+| Dependable orchestrator | Hourly at :20 | Lane complete or owner stops it |
 
-Checks retain their times. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. [Plan 90 posts on change](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7337267084). Plan 38 triage posts on change in Release 17. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Wait only for live reports through hour end. Edit the [Chrome lease](https://github.com/banodoco/astrid-dev/issues/2795) in place. Retry a busy slot in five minutes.
+Use the [owner-approved staggered schedule](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299). Managers retime their existing check-in and confirm the slot on their board. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. [Plan 90 posts on change](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7337267084). Plan 38 triage posts on change in Release 17. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Reconcile manager reports since the last hourly check. Take the [Chrome lease](https://github.com/banodoco/astrid-dev/issues/2795) at your slot, send the brief and release it. Read replies at the next slot. If the lease is held, post one line and retry at your next slot.
 
 The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the Windows witness issue after the served Release 16 is verified. Urgent issues for the orchestrator go to the owner.
 
