@@ -53,7 +53,7 @@ Review budgets, as recorded in each plan’s inputs:
 
 **Option:** chatgpt. Managers and orchestrators run on Codex. Authors, reviewers and diagnosis use ChatGPT Pro first, then Extra High when Pro is unavailable. Keep one writer per function. [Release 17 route ruling](../../17.md#rulings)
 
-Managers prove and merge tasks to plan branches. The orchestrator accepts plans and opens plan PRs. The Lead merges them into `release/17/main`. Release the [shared Chrome lease](../../../agent/shared/workstreams/codex-app.md#share-chrome) promptly. If busy, retry in five minutes.
+Managers prove and merge tasks to plan branches. The orchestrator accepts plans and opens plan PRs. The Lead merges into `release/17/main`.
 
 When a ChatGPT author lacks a checkout, the manager uses a free GitHub Actions run on the exact pushed SHA, checks the selectors and imported source, and relays the result. The author submits READY-PROOF after the exact run passes. [Lead proof-venue ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7428790698)
 
@@ -70,22 +70,22 @@ Plan 122's manager owns `items.md` and SW-1 with up to four rolling slots within
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Orchestrator STATUS | hourly | Release 16 capacity and machine bookings | lane closes |
+| Orchestrator STATUS | hourly at :25 | Release 16 capacity and machine bookings | lane closes |
 | Manager STATUS | every 30 min, at its minutes below | Release 16 capacity and machine bookings | lane closes |
 | Zoom-out | off | none | — |
 
-Post hourly STATUS on #2686 and escalations to `release-17-lead` on #2696. Lead checks both hourly for the first two hours after launch, then every three hours (owner, 3 Dec 2026). Proceed on decisions within the lane's authority. [Check-in procedure](../../../agent/shared/workstreams/check-in.md)
+Post STATUS on #2686 and escalations to `release-17-lead` on #2696. Lead checks at :37 and answers questions at :07. Proceed within lane authority. [Check-in procedure](../../../agent/shared/workstreams/check-in.md)
 
-Managers set the two minutes below in their 30-minute automation. First dispatch follows GO and occurs at the next tick. [Owner decision, 2 Dec 2026](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)
+Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Use the [Chrome lease](../../../agent/shared/workstreams/codex-app.md#share-chrome) in your slot. Send and release promptly. Read replies at the next slot. If busy, post one line and retry next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
 
 | Manager | Minutes past the hour | Manager thread model | Board |
 | --- | --- | --- | --- |
-| `r17-p09-manager` | :03 and :33 | Luna | [#2687](https://github.com/banodoco/astrid-dev/issues/2687) |
-| `r17-p122-manager` | :08 and :38 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
-| `r17-p121-manager` | :13 and :43 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
-| `r17-p63-manager` | :18 and :48 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
-| `r17-p38-manager` | :23 and :53 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
-| `r17-p94-manager` | :28 and :58 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
+| `r17-p09-manager` | :00 and :30 | Luna | [#2687](https://github.com/banodoco/astrid-dev/issues/2687) |
+| `r17-p122-manager` | :05 and :35 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
+| `r17-p121-manager` | :10 and :40 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
+| `r17-p63-manager` | :15 and :45 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
+| `r17-p38-manager` | :20 and :50 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
+| `r17-p94-manager` | :25 and :55 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
 
 ## Roles
 
