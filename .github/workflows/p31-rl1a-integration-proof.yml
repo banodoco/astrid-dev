@@ -9,9 +9,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      BASE: a9aa7c22b90f2892a01a9ba18f0a2b1d62765515
+      BASE: 14bfa1d79c6891d071524075d813a9f352915ed1
       TASK: 812738885688f4842b2b03da43a0e1e60f037702
-      TREE: f66af2c5205ac17f4229196c7c0d5276b0b43c19
+      TREE: b12bebdfe23e2f2d674c668643dee9693c709667
+      JOIN: dc621528d4e2beabd5da70a0e9676db17f253edc
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v4
@@ -37,11 +38,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/p31"
           python scripts/astrid_dev.py check 2>&1 | tee "$RUNNER_TEMP/p31/main.txt"
           base_rc=${PIPESTATUS[0]}
-          git config user.name 'Plan 31 proof'
-          git config user.email 'proof@example.invalid'
-          git merge --no-ff --no-commit "$TASK" || exit 1
-          test "$(git write-tree)" = "$TREE" || exit 1
-          git commit -qm 'Scratch Plan 31 integration proof'
+          git fetch --no-tags origin "$JOIN" || exit 1
+          git checkout --detach "$JOIN" || exit 1
+          test "$(git rev-parse HEAD^{tree})" = "$TREE" || exit 1
           test "$(git rev-parse HEAD^1)" = "$BASE" || exit 1
           test "$(git rev-parse HEAD^2)" = "$TASK" || exit 1
           git show -s --format=%B "$TASK" > "$RUNNER_TEMP/p31/body.txt"
