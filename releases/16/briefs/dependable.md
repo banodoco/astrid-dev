@@ -4,7 +4,7 @@
 **Releases:** 16, continuing in 17, 18
 **State:** running in Release 17. Release 16 work continues on its recorded refs under the new lane allocation.
 **Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026. The owner added Plan 90 on [1 December](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069).
-**Orchestrator:** Claude cloud session [`session_011EzfW1NZMJkspMHwe3Pzij`](https://claude.ai/code/session_011EzfW1NZMJkspMHwe3Pzij), route S, mailbox `dependable-orchestrator` (owner, 5 Dec 2026: off the owner's computer so a host outage stops workers, not decisions). The earlier Codex app chat `Set up dependable orchestrator` hands over and keeps one duty: it creates, restarts or stops Codex manager threads and holds the shared Chrome lease rule when `dependable-orchestrator` asks on #2795, because a cloud session cannot. Managers stay Codex-app threads; workers stay ChatGPT.
+**Orchestrator:** Codex app chat `Set up dependable orchestrator` on the owner's computer, route S (Sol), mailbox `dependable-orchestrator` (owner, 28 Nov 2026)
 **Reviewer:** started by each plan's manager, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
 **Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2795). Earlier messages are on [#2086](https://github.com/banodoco/astrid-dev/issues/2086).
 
