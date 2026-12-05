@@ -1456,10 +1456,19 @@ def _dev_dependency_review(ctx, row, board, run):
 # so the text is only a source of candidate commits; each is checked on the branch.
 _DEV_LEGACY_COMMIT = re.compile(r"(?:\b(Agent|Runtime|App|Dev|VibeComfy)\s+`?)?(?<![0-9A-Za-z])([0-9a-f]{7,40})(?![0-9A-Za-z])")
 _DEV_LEGACY_CANDIDATES = 8
+# The plan's own text may say where its branch lives: "`release/17/plan-94` ... in astrid-agent".
+_DEV_LEGACY_IN_REPOSITORY = r"`release/\d+/plan-{number}`[^\n`]{{0,100}}?\bin (astrid-(?:agent|runtime|app)|VibeComfy)\b"
 # "[x] Agent 6adc9b79" names the repository; that commit is then looked for only there.
 _DEV_LEGACY_REPOSITORIES = {"Agent": "banodoco/astrid-agent", "Runtime": "banodoco/astrid-runtime",
                             "App": "banodoco/astrid-app", "Dev": "banodoco/astrid-dev",
                             "VibeComfy": "banodoco/vibecomfy"}
+
+
+def _dev_legacy_candidates(text):
+    """Standalone 7-40 hex tokens; digits inside a URL or a long decimal id are not commits."""
+    text = re.sub(r"https?://\S+", " ", text)
+    return [(label, sha) for label, sha in _DEV_LEGACY_COMMIT.findall(text)
+            if not (sha.isdecimal() and len(sha) >= 10)][:_DEV_LEGACY_CANDIDATES]
 
 
 def _dev_legacy_merge(ctx, row):
@@ -1473,13 +1482,21 @@ def _dev_legacy_merge(ctx, row):
     """
     from urllib.parse import quote
 
-    candidates = _DEV_LEGACY_COMMIT.findall(row.progress)[:_DEV_LEGACY_CANDIDATES]
+    candidates = _dev_legacy_candidates(row.progress)
     if not candidates:
         raise ValueError("closed row names no commit; close it with task close")
-    pairs = _dev_branch_pairs(ctx)
+    pairs = dict(_dev_branch_pairs(ctx))
+    # The brief may record only the branch name (read as this workspace's repository)
+    # while the plan's own text says the branch is in a product repository (Lead, 5 Dec).
+    if isinstance(ctx.number, int) and isinstance(ctx.release, int):
+        pattern = _DEV_LEGACY_IN_REPOSITORY.format(number=ctx.number)
+        for found in re.findall(pattern, ctx.inputs + "\n" + ctx.tasks):
+            pairs.setdefault(ctx.repository.split("/")[0].casefold() + "/" + found.casefold(),
+                             f"release/{ctx.release}/plan-{ctx.number}")
     # A row carried from an earlier release was merged on that release's branch
     # for the same plan (Lead, 5 Dec): those branches count too.
-    earlier = ([f"release/{n}/plan-{ctx.number}" for n in range(ctx.release - 1, max(ctx.release - 4, 0), -1)]
+    earlier = ([name for n in range(ctx.release - 1, max(ctx.release - 4, 0), -1)
+                for name in (f"release/{n}/plan-{ctx.number}", f"release/{n}/main")]
                if isinstance(ctx.release, int) and isinstance(ctx.number, int) else [])
     tips = {}
     for label, sha in candidates:
@@ -1535,7 +1552,7 @@ def _dev_check_dependencies(ctx, row):
             # including a bare "[x] merged <sha>" from a board-authorized close.
             elif (other.progress.startswith("[x]") and "READY-PROOF" not in other.progress
                   and not _DEV_CARRIED_CLOSED.fullmatch(other.progress)
-                  and _DEV_LEGACY_COMMIT.search(other.progress)):
+                  and _dev_legacy_candidates(other.progress)):
                 _dev_legacy_merge(ctx, other)
             else:
                 _dev_dependency_merge(ctx, other, board, run)

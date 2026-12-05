@@ -1495,6 +1495,23 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertNotIn("unmerged dependencies", result.render())
         self.git("update-ref", "-d", f"refs/remotes/origin/release/16/plan-{int(self.plan)}")
         self.git("update-ref", "-d", f"refs/remotes/origin/{other_plan}")
+        # An earlier release's main counts, up to three releases back; no further.
+        # A comment id or digits inside a URL are never read as a commit.
+        url = "([board proof](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7247124701))"
+        self.tasks.write_text(original.replace(
+            "test_demo | [ ] |", f"test_demo | [x] 28 Nov: #699 landed at `{stray[:9]}` {url} |", 1),
+            encoding="utf-8")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        self.git("update-ref", "refs/remotes/origin/release/13/main", stray)
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        self.git("update-ref", "-d", "refs/remotes/origin/release/13/main")
+        self.git("update-ref", "refs/remotes/origin/release/16/main", stray)
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("unmerged dependencies", result.render())
+        self.git("update-ref", "-d", "refs/remotes/origin/release/16/main")
+        from otto_dev import _dev_legacy_candidates
+        self.assertEqual(_dev_legacy_candidates(f"landed at `{stray[:9]}` {url}; comment 7247124701")
+                         , [("", stray[:9])])
         # A tick naming no commit still needs the recorded merge.
         self.tasks.write_text(original.replace("test_demo | [ ] |", "test_demo | [x] done |", 1), encoding="utf-8")
         self.refused("record the exact merge", "task-claim", *claim)
