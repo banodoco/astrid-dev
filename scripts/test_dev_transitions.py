@@ -1119,6 +1119,22 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
         self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
 
+    def test_task_ready_lists_ready_held_and_waiting_cards(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        before = self.snapshot()
+        args = SimpleNamespace(plan=self.plan)
+        self.assertEqual(_dev_task_ready_lines(self.workspace, args),
+                         ["READY D-1", "WAITING D-2 on D-1", "1 ready, 0 held, 1 waiting, 0 to check"])
+        self.reserve("D-1", self.WORKER)
+        before = self.snapshot()
+        self.assertEqual(_dev_task_ready_lines(self.workspace, args),
+                         [f"HELD D-1 by {self.WORKER}", "WAITING D-2 on D-1",
+                          "0 ready, 1 held, 1 waiting, 0 to check"])
+        self.assertEqual(self.snapshot(), before)
+
     def test_candidate_review_requires_matching_merged_tree(self):
         self.define(two_tasks=True)
         self.claim()
