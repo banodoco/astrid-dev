@@ -1090,6 +1090,40 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                              "--holder", "worker-2", dry_run=True)
         self.assertNotIn("unmerged dependencies", result.render())
 
+    def set_progress(self, card_cell, progress):
+        text = self.tasks.read_text(encoding="utf-8")
+        old = "| python3 -m unittest test_demo | [ ] |"
+        self.assertIn(old, text)
+        self.tasks.write_text(text.replace(old, f"| python3 -m unittest test_demo | {progress} |", 1),
+                              encoding="utf-8")
+
+    def test_claim_accepts_an_open_card_with_a_note(self):
+        self.define(two_tasks=True)
+        self.claim()
+        note = "[ ] unblocked by #2941; validate original publication evidence"
+        self.set_progress("D-1", note)
+        self.reserve("D-1", self.WORKER)
+        self.assertIn(f"{note}; holder: {self.WORKER}", self.tasks.read_text(encoding="utf-8"))
+
+    def test_claim_still_refuses_an_open_cell_that_records_a_merge(self):
+        self.define(two_tasks=True)
+        self.claim()
+        self.set_progress("D-1", "[ ] merged " + "a" * 40 + " by hand")
+        self.refused("not an unclaimed cell", "task-claim", self.plan, "D-1",
+                     "--session", self.MANAGER, "--holder", self.WORKER)
+
+    def test_close_accepts_a_merged_card_that_was_never_claimed(self):
+        self.define(two_tasks=True)
+        self.claim()
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertIn(f"[x] merged {merge}; READY-PROOF {ready}",
+                      self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"READY-PROOF {ready}", closed)
+
     def test_close_accepts_the_author_branch_the_card_names(self):
         # A card told to continue an existing author branch closes on that branch.
         self.define()

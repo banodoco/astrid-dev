@@ -712,7 +712,10 @@ _DEV_CARRIED_CLOSED = re.compile(r"\[x\] (Release \d+ \([^()|]+\)) — (merged .
 _DEV_CARRIED_NOTE = re.compile(r"(Release \d+ \([^()|]+\)) — (?!\[[ x~]\])(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 # An open row may carry a note on earlier partial work, kept through the claim:
 #   [ ] — staged-admission repair closed: Agent 6a4ff66c; full card open
-_DEV_OPEN_NOTE = re.compile(r"\[ \] — (?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
+#   [ ] unblocked by #2941; validate original publication evidence
+# A note without the dash may not record a merge or a READY-PROOF.
+_DEV_OPEN_NOTE = re.compile(
+    r"\[ \] (?:— |(?!.*\bmerged\b)(?!.*READY-PROOF))(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 
 
 def _dev_carried_marker(progress):
@@ -2378,8 +2381,8 @@ def _dev_close_evidence(workspace, args):
     _dev_check_dependencies(ctx, row)
     board = _dev_board(ctx)
     _, message, ready = _dev_worker_ready(workspace, ctx, board, row, args.ready_proof)
-    if not _dev_closed(row, ctx) and not _DEV_HOLDER.search(row.progress):
-        raise ValueError(f"{row.task_id}: record a holder using task claim first")
+    # A recorded holder must match the READY-PROOF author (_dev_worker_ready);
+    # an unclaimed card has no holder to compare, so it may close.
     repository, head = ready[1].casefold(), ready[3]
     merge = args.merge
     if not _DEV_SHA.fullmatch(merge):
@@ -2917,7 +2920,9 @@ def _dev_submit_state(workspace, args):
         holder = _DEV_HOLDER.search(row.progress)
         if _dev_is_38_continuation(ctx, row):
             _dev_38_main_holder(ctx, row)
-        if not holder or holder[1] != args.session or _dev_closed(row, ctx):
+        # An unclaimed card has no holder to match (close accepts it too).
+        if ((holder[1] != args.session if holder else _dev_is_38_continuation(ctx, row))
+                or _dev_closed(row, ctx)):
             raise ValueError("session is not the card's recorded open holder")
     elif role == "reviewer":
         if not args.row:
