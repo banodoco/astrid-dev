@@ -1462,6 +1462,13 @@ _DEV_LEGACY_REPOSITORIES = {"Agent": "banodoco/astrid-agent", "Runtime": "banodo
                             "VibeComfy": "banodoco/vibecomfy"}
 
 
+def _dev_legacy_candidates(text):
+    """Standalone 7-40 hex tokens; digits inside a URL or a long decimal id are not commits."""
+    text = re.sub(r"https?://\S+", " ", text)
+    return [(label, sha) for label, sha in _DEV_LEGACY_COMMIT.findall(text)
+            if not (sha.isdecimal() and len(sha) >= 10)][:_DEV_LEGACY_CANDIDATES]
+
+
 def _dev_legacy_merge(ctx, row):
     """Accept a legacy closed row whose commit is on a recorded plan branch (Lead, 4 Dec),
     or on this plan's branch in one of the three earlier releases (carried rows, Lead, 5 Dec).
@@ -1473,13 +1480,14 @@ def _dev_legacy_merge(ctx, row):
     """
     from urllib.parse import quote
 
-    candidates = _DEV_LEGACY_COMMIT.findall(row.progress)[:_DEV_LEGACY_CANDIDATES]
+    candidates = _dev_legacy_candidates(row.progress)
     if not candidates:
         raise ValueError("closed row names no commit; close it with task close")
     pairs = _dev_branch_pairs(ctx)
     # A row carried from an earlier release was merged on that release's branch
     # for the same plan (Lead, 5 Dec): those branches count too.
-    earlier = ([f"release/{n}/plan-{ctx.number}" for n in range(ctx.release - 1, max(ctx.release - 4, 0), -1)]
+    earlier = ([name for n in range(ctx.release - 1, max(ctx.release - 4, 0), -1)
+                for name in (f"release/{n}/plan-{ctx.number}", f"release/{n}/main")]
                if isinstance(ctx.release, int) and isinstance(ctx.number, int) else [])
     tips = {}
     for label, sha in candidates:
@@ -1535,7 +1543,7 @@ def _dev_check_dependencies(ctx, row):
             # including a bare "[x] merged <sha>" from a board-authorized close.
             elif (other.progress.startswith("[x]") and "READY-PROOF" not in other.progress
                   and not _DEV_CARRIED_CLOSED.fullmatch(other.progress)
-                  and _DEV_LEGACY_COMMIT.search(other.progress)):
+                  and _dev_legacy_candidates(other.progress)):
                 _dev_legacy_merge(ctx, other)
             else:
                 _dev_dependency_merge(ctx, other, board, run)
