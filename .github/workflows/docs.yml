@@ -474,6 +474,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           path: astrid-dev
+          fetch-depth: 0
       - name: Record exact candidate
         id: identity
         working-directory: astrid-dev
@@ -490,6 +491,13 @@ jobs:
           ref: main
           path: astrid-app
           persist-credentials: false
+      - name: Record actual App consumer identity
+        id: app-identity
+        working-directory: astrid-app
+        run: |
+          set -euo pipefail
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: "20.19.0"
@@ -509,6 +517,49 @@ jobs:
         env:
           PUBLIC_VISION_FEED_FILE: ${{ github.workspace }}/proposed-vision.json
         run: npm run vision:check
+      - name: Emit non-authoritative Otto impact receipt
+        id: impact
+        # Run only AFTER the unchanged consumer proof, on separate clean
+        # worktrees. Telemetry cannot mutate either tested checkout before
+        # its required test, or authorize any omitted required work.
+        continue-on-error: true
+        working-directory: astrid-dev
+        env:
+          APP_HEAD: ${{ steps.app-identity.outputs.commit }}
+          APP_TREE: ${{ steps.app-identity.outputs.tree }}
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/dev-impact.json"
+          scratch="$(mktemp -d "$RUNNER_TEMP/dev-impact.XXXXXX")"
+          app="$GITHUB_WORKSPACE/astrid-app"
+          cleanup() {
+            git worktree remove --force "$scratch/dev" 2>/dev/null || true
+            git -C "$app" worktree remove --force "$scratch/app" 2>/dev/null || true
+            rmdir "$scratch" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C "$app" rev-parse HEAD)" = "$APP_HEAD"
+          test "$(git -C "$app" rev-parse HEAD^{tree})" = "$APP_TREE"
+          git worktree add --detach --quiet "$scratch/dev" "$GITHUB_SHA"
+          git -C "$app" worktree add --detach --quiet "$scratch/app" "$APP_HEAD"
+          if python3 -B "$scratch/dev/scripts/astrid_dev.py" impact \
+              --event "$GITHUB_EVENT_PATH" --candidate "$GITHUB_SHA" \
+              --app-root "$scratch/app" --consumer-feed "$GITHUB_WORKSPACE/proposed-vision.json" > "$receipt"; then
+            cat "$receipt"
+            echo "receipt=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -f "$receipt"
+            echo "::warning::Shadow impact receipt unavailable; full required proof remains applicable."
+          fi
+      - name: Upload shadow receipt (not proof)
+        if: steps.impact.outputs.receipt == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-impact-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dev-impact.json
+          if-no-files-found: warn
 
   publish-vision:
     # Never publish the unreviewed content of a PR or a contributor branch.
