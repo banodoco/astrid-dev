@@ -33,6 +33,9 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 
 Dispatch, advise and unblock according to the run.
 
+- **Orchestrate in your main thread; delegate the work.** Your main thread reads boards, decides, routes and posts, and nothing else. Exploring code or logs, reading a CI run, comparing failures by id, checking a claim, drafting a fix: each goes to a subagent with one bounded question and comes back as one answer. Use the `N` route for these (Luna on Codex, Haiku on Claude), and `X` when the question is extra hard (Terra, Sonnet) ([routes](../shared/run-contract.md#routing-and-bindings)). Work done in the main thread fills it, and the orchestrator loses the run it is meant to hold (owner, 5 Dec 2026).
+- **Land the card.** At every check-in, for each card that has not moved since the last one, name the smallest step that would land it, and take or route that step this hour. A stuck card whose focused proof exists never gets another proof workflow, wrapper, diagnostic or review instead: its bar is its focused proof with no new failures ([who proves what](../shared/pipeline.md#who-proves-what)). Activity is not output. A STATUS with no card closer to landing says so, and names what blocks each card and who can unblock it.
+
 ## Handoff
 
 Report where managers stand and who must act next.
