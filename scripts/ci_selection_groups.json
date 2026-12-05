@@ -33,6 +33,7 @@
   "groups": {
     "workspace-wide": {
       "inputs": [
+        "scripts/qualification/test_runpod_check.py",
         "scripts/test_38_continuation_claim.py",
         "scripts/test_38_continuation_close.py",
         "scripts/test_agent_documents.py",
