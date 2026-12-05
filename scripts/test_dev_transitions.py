@@ -1007,6 +1007,18 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             with self.subTest(receipt=failing):
                 self.assertFalse(_dev_passing_receipt(failing, sha, proof))
 
+    def test_receipt_parses_prose_proof_with_apostrophe(self):
+        from otto_dev import _dev_passing_receipt, _dev_proof_tokens
+
+        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
+        proof = "the pack-neutral guard passes and RS1's 12 selectors pass on the merged tree"
+        tokens = _dev_proof_tokens(proof)
+        self.assertIn("RS1's", tokens)
+        self.assertTrue(_dev_passing_receipt(
+            f"Proof at {sha}: {proof}; Focused proof succeeded: 210 passed.", sha, proof))
+        self.assertFalse(_dev_passing_receipt(
+            f"Proof at {sha}: focused proof succeeded: 210 passed.", sha, proof))
+
     def test_receipt_token_may_end_a_sentence(self):
         from otto_dev import _dev_passing_receipt, _dev_proof_tokens
 
