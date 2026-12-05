@@ -750,3 +750,94 @@ Path(args.output).write_text(json.dumps({
                         self.assertIn("unverified banodoco/astrid-app", report["consumer"]["reason"])
                     finally:
                         app_git("remote", "set-url", "origin", "https://github.com/banodoco/astrid-app")
+
+
+class DevViewAdapterTests(unittest.TestCase):
+    def test_live_strict_registry_has_one_owner_for_each_agent_index(self):
+        from otto import views as otto_views
+        from otto.config import load_workspace
+        import views as dev_views
+
+        root = Path(__file__).resolve().parents[1]
+        workspace = load_workspace(root, validate_registrations=False)
+        dev, dev_errors = dev_views.views_for(root)
+        indexes, index_errors = otto_views.workstream_index_views(
+            root, workspace.skill_config, marker_prefix=workspace.config.views.marker_prefix)
+        self.assertEqual(dev_errors, [])
+        self.assertEqual(index_errors, [])
+        names = {view.name for view in indexes}
+        self.assertEqual(len(names), 2 * len(dev_views.ROLE_INDEX_TARGETS) + 1)
+        self.assertEqual(len(names), len(indexes))
+        self.assertTrue(names.issubset({view.name for view in dev}))
+
+        # Use the actual pinned strict loader and the actual adapter, without
+        # substituting either registry or either set of renderers.
+        loaded, errors = otto_views.load_views(workspace)
+        self.assertEqual(errors, [])
+        loaded_names = [view.name for view in loaded]
+        self.assertEqual(len(loaded_names), len(set(loaded_names)))
+        self.assertTrue({view.name for view in dev}.issubset(loaded_names))
+        by_name = {view.name: view for view in loaded}
+        for view in dev:
+            with self.subTest(view=view.name):
+                registered = by_name[view.name]
+                self.assertEqual((registered.target, registered.sources, registered.region,
+                                  registered.marker),
+                                 (view.target, view.sources, view.region, view.marker))
+                if view.name in names:
+                    self.assertEqual(otto_views.expected(registered, root),
+                                     otto_views.expected(view, root))
+
+    def test_adapter_refuses_divergence_and_preserves_preflight_and_unowned_views(self):
+        from dataclasses import replace
+        from types import SimpleNamespace
+        from otto import views as otto_views
+        from otto_dev import register_dev_views
+        import views as dev_views
+
+        root = Path(__file__).resolve().parents[1]
+        workspace = SimpleNamespace(
+            root=root, skill_config=object(),
+            config=SimpleNamespace(views=SimpleNamespace(marker_prefix="<!-- Fixture: ")))
+        builtin = otto_views.View(
+            "fixture-index", ("input.md",), "target.md", lambda root: "same",
+            region="fixture", marker_prefix=workspace.config.views.marker_prefix)
+        def fail_render(root):
+            raise ValueError("fixture render failure")
+
+        unowned = replace(builtin, name="workstream-index-not-declared", render=fail_render)
+        preflight = ["original Dev preflight error"]
+        variants = (
+            ("equivalent", builtin, None),
+            ("target", replace(builtin, target="other.md"), "target"),
+            ("sources", replace(builtin, sources=("other.md",)), "sources"),
+            ("region", replace(builtin, region="other"), "region"),
+            ("marker", replace(builtin, marker_prefix="<!-- Other: "), "marker"),
+            ("rendered output", replace(builtin, render=lambda root: "different"), "rendered output"),
+            ("render failure", replace(builtin, render=fail_render), "fixture render failure"),
+        )
+        with patch.object(otto_views, "workstream_index_views",
+                          return_value=((builtin,), [])) as registry:
+            for label, local, diagnostic in variants:
+                with self.subTest(case=label), patch.object(
+                        dev_views, "views_for", return_value=((local, unowned), preflight)):
+                    retained, errors = register_dev_views(workspace)
+                    self.assertEqual(retained, (unowned,))
+                    self.assertEqual(errors[:1], preflight)
+                    self.assertEqual(preflight, ["original Dev preflight error"])
+                    if diagnostic is None:
+                        self.assertEqual(errors, preflight)
+                    else:
+                        self.assertEqual(len(errors), 2)
+                        self.assertIn(builtin.name, errors[1])
+                        self.assertIn(diagnostic, errors[1])
+            registry.assert_called_with(root, workspace.skill_config,
+                                        marker_prefix=workspace.config.views.marker_prefix)
+            with patch.object(dev_views, "views_for",
+                              return_value=((builtin, builtin, unowned), preflight)):
+                retained, errors = register_dev_views(workspace)
+                self.assertEqual(retained, (unowned,))
+                self.assertEqual(errors[:1], preflight)
+                self.assertEqual(len(errors), 2)
+                self.assertIn(builtin.name, errors[1])
+                self.assertIn("duplicate Dev", errors[1])
