@@ -2321,7 +2321,7 @@ def _dev_close_evidence(workspace, args):
     # may stay: --branch-retained records its tip, which must hold nothing the
     # merge lacks. --branch-deleted still requires the ref to be gone.
     if args.branch_deleted == getattr(args, "branch_retained", False) or not args.worktree_removed:
-        raise ValueError("close-task steps 5–6: confirm one of --branch-deleted or --branch-retained, "
+        raise ValueError("close-task steps 5–6: confirm --branch-deleted or --branch-retained (exactly one), "
                          "and --worktree-removed")
     task_ref = f"refs/remotes/origin/{ready[2]}"
     present = _dev_git(root, "show-ref", "--verify", task_ref).returncode == 0

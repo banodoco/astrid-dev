@@ -1073,7 +1073,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         args = list(self.close_args("D-1", ready, merge, proof))
         retained_args = ["--branch-retained" if a == "--branch-deleted" else a for a in args]
         task_ref = f"refs/remotes/origin/task/{self.plan}/D-1"
-        self.refused("confirm one of --branch-deleted or --branch-retained", "task-close",
+        self.refused("confirm --branch-deleted or --branch-retained", "task-close",
                      *(args + ["--branch-retained"]))
         self.refused("retained task branch is not in fetched refs", "task-close", *retained_args)
         unmerged = self.git("commit-tree", self.git("rev-parse", f"{head}^{{tree}}"), "-p", head,
