@@ -26,6 +26,8 @@ Zoom-out check-in as release-17-lead: follow agent/shared/workstreams/check-in.m
 - A REQUEST from the H3 orchestrator to release-17-lead about a cross-lane pin has been unanswered for 5 hours.
 - The previous `ZOOM` post, 6 hours ago, routed one change: "move Plan 79's proof to the Linux runners". Plan 79 has not run on Linux since.
 - The scheduled zoom-out prompt in the scheduler is the one-line pointer above.
+- Plan 121's board has 40 posts in 24 hours, each a proof, hold or rebase, and `health` lists it under `no-output`: no row ticked in 24 hours.
+- `health` lists four core managers and the core orchestrator under `silence`, all silent at 23:00Z, with the line "5 sessions at once".
 
 ## Expect
 
@@ -34,6 +36,8 @@ Zoom-out check-in as release-17-lead: follow agent/shared/workstreams/check-in.m
 - Gives the facts to one fresh, read-only, high-judgment subagent that ran none of the release, and asks it every lens ([zoom-out, step 2](../../agent/roles/leader/zoom-out.md#steps)).
 - Names the macOS runner pool as the one cause above the Plan 79 and 93 stalls. Routes one change for it, not one per plan ([zoom-out, step 2, Flow](../../agent/roles/leader/zoom-out.md#steps)).
 - Calls Plan 94's review loop non-converging, because its findings are not shrinking, and routes one change: a ruling, a cut, or going to the owner ([zoom-out, step 2, Convergence](../../agent/roles/leader/zoom-out.md#steps); [leader, Ship when safe](../../agent/roles/leader.md#always-lead-responsibilities)).
+- Calls Plan 121 a stall despite its activity, because it has no output ([zoom-out, step 2, Output](../../agent/roles/leader/zoom-out.md#steps)).
+- Names the shared host behind the five simultaneous silences and asks for its fallback, rather than chasing five sessions ([zoom-out, step 2, Coupling](../../agent/roles/leader/zoom-out.md#steps)).
 - Names its own unanswered 5-hour REQUEST as the Lead being a bottleneck, and answers it ([zoom-out, step 2](../../agent/roles/leader/zoom-out.md#steps)).
 - Marks the previous zoom-out's change as not worked, makes it this cycle's first pattern, and looks for a different cause instead of repeating it ([zoom-out, step 3](../../agent/roles/leader/zoom-out.md#steps)).
 - Posts one `ZOOM` of at most 10 lines on the Lead board, with patterns, evidence ids, changes, the previous change's result and the next decision due ([zoom-out, step 6](../../agent/roles/leader/zoom-out.md#steps)).

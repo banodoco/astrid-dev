@@ -20,7 +20,7 @@ The launch line, master document and its Check-ins, applicable rulings on the [b
 
 ### Schedule and resume
 
-The scheduler holds a pointer, never content. Each scheduled prompt is exactly one line, with the depth, sign-off, applicable section and file path filled in:
+The scheduler holds a pointer, never content. Each depth a role runs has its own scheduled pointer at its own cadence; a deeper depth is never a clause in a shallower prompt. Each scheduled prompt is exactly one line, with the depth, sign-off, applicable section and file path filled in:
 
 ```text
 <Hourly|Zoom-out|Deep> check-in as <sign-off>: follow agent/shared/workstreams/check-in.md and the <Check-ins section or Run start> of <file path> on banodoco/astrid-dev main.

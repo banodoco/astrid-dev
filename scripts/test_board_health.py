@@ -207,5 +207,71 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
 
 
+class SilenceTest(unittest.TestCase):
+    def test_past_gaps_and_one_host(self):
+        # Three sessions stop around 12 h ago and resume about 1 h ago; one keeps posting hourly.
+        posts = []
+        for n, name in enumerate(("a-manager", "b-manager", "c-orchestrator")):
+            posts += [c(10 * n + 1, 13 * 60 + n, f"STATUS {name} to: x"), c(10 * n + 2, 60 - n, f"STATUS {name} to: x")]
+        posts += [c(100 + h, h * 60, "STATUS d-manager to: x") for h in range(1, 14)]
+        found = bh.silence(ctx(posts))
+        gaps = [f for f in found if not f.subject.endswith("at once")]
+        self.assertEqual(sorted(f.subject for f in gaps), ["a-manager", "b-manager", "c-orchestrator"])
+        self.assertIn("silent 12.0 h", next(f.detail for f in gaps if f.subject == "a-manager"))
+        host = [f for f in found if f.subject.endswith("at once")]
+        self.assertEqual([(f.subject, f.refs) for f in host], [("3 sessions at once", ["a-manager", "b-manager", "c-orchestrator"])])
+
+    def test_two_gaps_are_not_one_host(self):
+        posts = [c(1, 600, "STATUS a-manager to: x"), c(2, 60, "STATUS a-manager to: x"),
+                 c(3, 600, "STATUS b-manager to: x"), c(4, 60, "STATUS b-manager to: x"),
+                 c(5, 120, "STATUS c-manager to: x"), c(6, 30, "STATUS c-manager to: x")]
+        found = bh.silence(ctx(posts))
+        self.assertEqual(sorted(f.subject for f in found), ["a-manager", "b-manager"])
+
+
+class NoOutputTest(unittest.TestCase):
+    TABLE = "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n| --- | --- | --- | --- | --- | --- |\n"
+
+    def setUp(self):
+        import subprocess
+        self.tmp = tempfile.TemporaryDirectory()
+        root = self.root = Path(self.tmp.name)
+        (root / "releases").mkdir()
+        (root / "releases" / "16.md").write_text("- [Plan 38](../plans/38-x/plan.md) — x\n- [Plan 66](../plans/66-y/plan.md) — y\n", encoding="utf-8")
+        for name in ("38-x", "66-y", "70-z"):
+            (root / "plans" / name).mkdir(parents=True)
+            (root / "plans" / name / "plan.md").write_text("**Status:** queued\n" if name == "70-z" else "**Status:** active\n", encoding="utf-8")
+        (root / "releases" / "16.md").write_text("- [Plan 38](../plans/38-x/plan.md) — x\n- [Plan 66](../plans/66-y/plan.md) — y\n"
+                                                 "- [Plan 70](../plans/70-z/plan.md) — z\n", encoding="utf-8")
+        self.write("70-z", "| CC-9 A | S | none | a | b | [ ] |\n")
+        self.write("38-x", "| 38-01 A | S | none | a | b | Release 16 (owner) — [ ] in flight |\n| 38-02 B | S | none | a | b | Release 17 (owner) — moved |\n")
+        self.write("66-y", "| CC-1 A | S | none | a | b | [ ] |\n| CC-2 B | S | none | a | b | [x] merged |\n")
+        self.git = lambda *a, when: subprocess.run(["git", "-C", str(root), *a], check=True, capture_output=True, env={
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+            "GIT_AUTHOR_DATE": when.isoformat(), "GIT_COMMITTER_DATE": when.isoformat(), "PATH": __import__("os").environ["PATH"]})
+        self.git("init", "-q", when=NOW)
+        self.git("add", ".", when=NOW)
+        self.git("commit", "-qm", "old", when=NOW - timedelta(hours=30))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, rows):
+        (self.root / "plans" / name / "tasks.md").write_text(self.TABLE + rows, encoding="utf-8")
+
+    def test_plan_without_a_new_tick_is_flagged(self):
+        # Plan 66 ticks CC-1 within the window; Plan 38 only rewrites its open row's Progress.
+        self.write("66-y", "| CC-1 A | S | none | a | b | [x] merged abc |\n| CC-2 B | S | none | a | b | [x] merged |\n| CC-3 C | S | none | a | b | [ ] |\n")
+        self.write("38-x", "| 38-01 A | S | none | a | b | Release 16 (owner) — [ ] in flight; re-proved |\n| 38-02 B | S | none | a | b | Release 17 (owner) — moved |\n")
+        self.git("commit", "-qam", "new", when=NOW - timedelta(hours=1))
+        found = bh.no_output(ctx([], self.root))
+        self.assertEqual([(f.subject, f.detail) for f in found], [("38-x", "no row ticked done in 24 h; 1 open")])
+
+    def test_carried_prefix_counts_as_done(self):
+        self.write("38-x", "| 38-01 A | S | none | a | b | Release 16 (owner) — [x] merged def |\n| 38-02 B | S | none | a | b | Release 17 (owner) — moved |\n")
+        self.git("commit", "-qam", "new", when=NOW - timedelta(hours=1))
+        self.assertEqual([f.subject for f in bh.no_output(ctx([], self.root))], ["66-y"])
+
+
 if __name__ == "__main__":
     unittest.main()

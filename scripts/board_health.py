@@ -235,7 +235,11 @@ def plan_rows(path: Path) -> dict[str, tuple[str, str]]:
     Otto owns row identity and Markdown table parsing. The table metadata
     preserves the older Depends column spelling and Progress-only selection.
     """
-    text = path.read_text(encoding="utf-8")
+    return plan_rows_text(path.read_text(encoding="utf-8"))
+
+
+def plan_rows_text(text: str) -> dict[str, tuple[str, str]]:
+    """`plan_rows` over a tasks.md text, such as an earlier revision's."""
     rows = {row.line: row for row in read_task_rows(text)}
     out: dict[str, tuple[str, str]] = {}
     for header, _, cells_by_line in _tables(text):
@@ -302,6 +306,74 @@ def moved_dependency(ctx: Context) -> list[Finding]:
     return out
 
 
+SILENCE_HOURS = 3.0
+OUTPUT_HOURS = 24.0
+
+
+def silence(ctx: Context) -> list[Finding]:
+    """Every gap of three hours or more between one hourly-duty session's posts in the collected window,
+    including ones that have since ended (`quiet` sees only the current gap). When three or more sessions
+    were silent at the same moment, one host or scheduler is the likelier cause: look there first."""
+    by: dict[str, list[Post]] = defaultdict(list)
+    for p in ctx.posts:
+        if HOURLY.search(p.sender):
+            by[p.sender].append(p)
+    gaps = []
+    for name, posts in sorted(by.items()):
+        for a, b in zip(posts, posts[1:]):
+            hours = (b.at - a.at).total_seconds() / 3600
+            if hours >= SILENCE_HOURS:
+                gaps.append((name, a, b))
+    out = [Finding("silence", name, f"silent {(b.at - a.at).total_seconds() / 3600:.1f} h, {a.at:%d %H:%M}Z to {b.at:%d %H:%M}Z",
+                   [str(a.id), str(b.id)]) for name, a, b in gaps]
+    best: set[str] = set()
+    for _, a, _ in gaps:
+        moment = a.at + timedelta(minutes=1)
+        together = {n for n, x, y in gaps if x.at < moment < y.at}
+        if len(together) > len(best):
+            best, at = together, moment
+    if len(best) >= 3:
+        out.append(Finding("silence", f"{len(best)} sessions at once", f"all silent at {at:%d %H:%M}Z: one host or scheduler?",
+                           sorted(best)))
+    return out
+
+
+DONE = re.compile(r"^\s*(?:Release \d+ \([^)]*\)\s*[—-]\s*)?\[x\]")
+
+
+def _done(progress: str) -> bool:
+    """Ticked done: `[x] ...`, also after a carried row's `Release <N> (...) — ` prefix."""
+    return bool(DONE.match(progress))
+
+
+def no_output(ctx: Context) -> list[Finding]:
+    """An active included plan with open rows that ticked none done in the last 24 hours, read from git on
+    the local checkout (pull main first). Posts, proofs and holds on its board are activity, not output."""
+    import subprocess
+    since = (ctx.now - timedelta(hours=OUTPUT_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    git = ["git", "-C", str(ctx.root)]
+    old_rev = subprocess.run(git + ["rev-list", "-1", f"--before={since}", "HEAD"], capture_output=True, text=True).stdout.strip()
+    if not old_rev:
+        return []
+    out = []
+    for path in included_plans(ctx.root, ctx.release):
+        plan = path.parent / "plan.md"
+        status = re.search(r"(?m)^\*\*Status:\*\*\s*(\w+)", plan.read_text(encoding="utf-8")) if plan.exists() else None
+        if status and status.group(1).lower() != "active":
+            continue  # queued, cancelled or done plans owe no output
+        rows = plan_rows(path)
+        rel = path.relative_to(ctx.root).as_posix()
+        shown = subprocess.run(git + ["show", f"{old_rev}:{rel}"], capture_output=True, text=True)
+        before = plan_rows_text(shown.stdout) if shown.returncode == 0 else {}
+        done_now = {i for i, (_, prog) in rows.items() if _done(prog)}
+        done_before = {i for i, (_, prog) in before.items() if _done(prog)}
+        later = {i for i, (_, prog) in rows.items() if (m := MOVED.match(prog)) and int(m.group(1)) > int(ctx.release)}
+        open_rows = [i for i, (_, prog) in rows.items() if not _done(prog) and i not in later]
+        if open_rows and not done_now - done_before:
+            out.append(Finding("no-output", path.parent.name, f"no row ticked done in {OUTPUT_HOURS:.0f} h; {len(open_rows)} open", [rel]))
+    return out
+
+
 SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "quiet": quiet,
     "unanswered": unanswered,
@@ -310,8 +382,10 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "merged-without-accept": merged_without_accept,
     "closed-line": closed_line,
     "moved-dependency": moved_dependency,
+    "silence": silence,
+    "no-output": no_output,
 }
-BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line"}
+BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "silence"}
 
 
 def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
