@@ -705,6 +705,9 @@ _DEV_HOLDER = re.compile(r"(?:^|\[ \]\s+|;\s*)holder:\s*([^\s;]+)")
 #   [x] Release 17 (owner, 2 Dec 2026; continue fresh) — merged <sha>; READY-PROOF …
 _DEV_CARRIED_OPEN = re.compile(r"(Release \d+ \([^()|]+\)) — \[ \][^;|\[\]]*")
 _DEV_CARRIED_CLOSED = re.compile(r"\[x\] (Release \d+ \([^()|]+\)) — (merged .*)")
+# An open row may carry a note on earlier partial work, kept through the claim:
+#   [ ] — staged-admission repair closed: Agent 6a4ff66c; full card open
+_DEV_OPEN_NOTE = re.compile(r"\[ \] — (?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 
 
 def _dev_carried_marker(progress):
@@ -1138,6 +1141,22 @@ def _dev_dependencies(ctx, row):
             # a card, so a mistyped ID is refused rather than skipped.
             if not known and (len(words) > 1 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", clause)):
                 continue
+            if not known:
+                # A bare ID this plan lacks names the one other plan that has it
+                # ("CS-0" in Plan 116 is Plan 67's). None or several stay refused.
+                owners = []
+                for folder in _dev_project_folders(ctx.workspace):
+                    if folder == ctx.path.name:
+                        continue
+                    try:
+                        there = cross_plan_rows(folder, clause)
+                    except ValueError:
+                        continue
+                    if there:
+                        owners.append((folder.split("-", 1)[0], there))
+                if len(owners) == 1:
+                    check_cross_plan(owners[0][0], clause, owners[0][1])
+                    continue
             local.extend(_dev_task_row(ctx, item) for item in words)
     # Resolve external evidence, not a fictional row. Review coverage also uses
     # this reader and must receive only actual local cards.
@@ -1854,7 +1873,8 @@ def _dev_task_claim_guard(workspace, args):
     holder = _DEV_HOLDER.search(row.progress)
     if holder and holder[1] != args.holder:
         return [f"{row.task_id}: already held by {holder[1]}; resolve its reservation"]
-    if not holder and row.progress not in {"[ ]", ""} and not _DEV_CARRIED_OPEN.fullmatch(row.progress):
+    if (not holder and row.progress not in {"[ ]", ""} and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
+            and not _DEV_OPEN_NOTE.fullmatch(row.progress)):
         return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
     return []
 
@@ -1895,7 +1915,7 @@ def _dev_task_claim_effects(workspace, args):
     else:
         if _DEV_HOLDER.search(row.progress):
             progress = row.progress
-        elif _DEV_CARRIED_OPEN.fullmatch(row.progress):
+        elif _DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_OPEN_NOTE.fullmatch(row.progress):
             progress = f"{row.progress}; holder: {args.holder}"
         else:
             progress = f"[ ] holder: {args.holder}"

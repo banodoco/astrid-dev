@@ -1183,6 +1183,41 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("D-1", result.render())
         self.tasks.write_text(original, encoding="utf-8")
 
+    def test_open_note_and_card_of_one_other_plan(self):
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        other = self.projects / "995-other"
+        other.mkdir()
+        (other / "plan.md").write_text("# Plan 995\n", encoding="utf-8")
+        closed = TASKS.replace("| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |",
+                               "| ZQ-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [x] |")
+        (other / "tasks.md").write_text(closed, encoding="utf-8")
+        original = self.tasks.read_text(encoding="utf-8")
+        # A bare ID only Plan 995 has resolves there, and must be closed there.
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | ZQ-1 |"), encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertNotIn("ZQ-1", result.render())
+        (other / "tasks.md").write_text(closed.replace("test_demo | [x] |", "test_demo | [ ] |", 1),
+                                        encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertIn("Plan 995 ZQ-1", result.render())
+        # A second plan with the same ID makes it ambiguous again.
+        (other / "tasks.md").write_text(closed, encoding="utf-8")
+        twin = self.projects / "994-twin"
+        twin.mkdir()
+        (twin / "plan.md").write_text("# Plan 994\n", encoding="utf-8")
+        (twin / "tasks.md").write_text(closed, encoding="utf-8")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertIn("expected exactly one card 'ZQ-1'", result.render())
+        # An open row with a note on earlier partial work is claimable and keeps the note.
+        note = "[ ] — repair closed: [Agent 6a4ff66c](https://example.com); full card open"
+        self.tasks.write_text(original.replace("test_demo | [ ] |", f"test_demo | {note} |", 1),
+                              encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        self.assertIn(f"| {note}; holder: {self.WORKER} |", self.tasks.read_text(encoding="utf-8"))
+
     def test_whole_plan_dependencies_and_bracketed_notes(self):
         self.define(two_tasks=True)
         plan_text = (self.folder / "plan.md").read_text(encoding="utf-8")
