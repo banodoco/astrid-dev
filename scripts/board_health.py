@@ -239,19 +239,57 @@ def closed_line(ctx: Context) -> list[Finding]:
             for p in ctx.posts if p.type == "MERGED" and p.at >= ctx.closed_since and not re.search(r"(?mi)^\s*closed:", p.body)]
 
 
-SIGNER = (re.compile(r"(?m)^Signed:[ \t]*(\S+)"), FROM_SESSION, re.compile(r"(?m)^from:[ \t]*(\S+)"))
+# A full `from:` name beats `from_session`, which may be a copied or opaque id.
+SIGNER = (re.compile(r"(?m)^Signed:[ \t]*(\S+)"), re.compile(r"(?m)^from:[ \t]*(\S+)"), FROM_SESSION)
+BARE_ROLES = {"lead", "orchestrator", "manager", "qualifier"}
+
+
+def _malformed_reason(p: Post) -> str:
+    """A short, fixable name for why a header-shaped post did not parse."""
+    if "\\n" in p.body.split("\n", 1)[0]:
+        return r"literal \n"
+    field = re.search(r"field '([^']+)'", p.malformed)
+    kind = re.search(r"type '([^']*)'", p.malformed)
+    if p.malformed.startswith("unknown board message type") and kind:
+        return f"undeclared type {kind[1]}"
+    if p.malformed.startswith("missing board header field") and field:
+        return f"missing {field[1]}"
+    if p.malformed.startswith("unknown board header field") and field:
+        return f"extra field {field[1]}:"
+    if p.malformed.startswith("invalid board header field") and field:
+        return f"empty or multi-line {field[1]}"
+    if p.malformed.startswith("duplicate board header field") and field:
+        return f"duplicate {field[1]}"
+    if p.malformed.startswith("missing blank line"):
+        return "no blank line after header"
+    if p.malformed.startswith("malformed board header line"):
+        return "non-header line in header"
+    return p.malformed
+
+
+def _malformed_sender(p: Post) -> str:
+    """The session to tell: `_duty_name` where it can; else Signed:, a non-role from:, from_session (through literal \n)."""
+    name = _duty_name(p)
+    if name != "?" and name not in BARE_ROLES:
+        return name
+    text = p.body.replace("\\n", "\n")
+    return next((m[1] for rx in SIGNER if (m := rx.search(text)) and m[1] not in BARE_ROLES), name)
 
 
 def malformed_header(ctx: Context) -> list[Finding]:
-    """A post in the window whose first line starts like a mailbox header but does not parse (a literal `\\n`,
-    a missing field or blank line, an unknown type). `boards.py post` builds a header that parses."""
+    """Senders of posts in the window whose first line starts like a mailbox header but does not parse, with
+    the count and reasons. `boards.py post` builds a header that parses."""
     since = ctx.now - timedelta(hours=ctx.hours)
-    out = []
+    by: dict[str, list[Post]] = defaultdict(list)
     for p in ctx.posts:
         if p.malformed and p.at >= since:
-            text = p.body.replace("\\n", "\n")  # a header written with literal \n still names its signer
-            signer = next((m[1] for rx in SIGNER if (m := rx.search(text))), "?")
-            out.append(Finding("malformed-header", signer, f"post on #{p.board} does not parse: {p.malformed}", [str(p.id)]))
+            by[_malformed_sender(p)].append(p)
+    out = []
+    for name, posts in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        reasons = Counter(_malformed_reason(p) for p in posts)
+        boards = ", ".join(f"#{b}" for b in sorted({p.board for p in posts}))
+        why = "; ".join(f"{r} x{n}" for r, n in sorted(reasons.items(), key=lambda rn: (-rn[1], rn[0])))
+        out.append(Finding("malformed-header", name, f"{len(posts)} on {boards}: {why}", [str(p.id) for p in posts[:2]]))
     return out
 
 

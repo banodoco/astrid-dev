@@ -108,26 +108,38 @@ class SignalTest(unittest.TestCase):
 
 
 class MalformedHeaderTest(unittest.TestCase):
-    def test_header_shaped_posts_that_do_not_parse_name_their_signer(self):
+    def test_one_finding_per_sender_with_count_and_reasons(self):
         good = mailbox("h3-p66-manager", "h3-orchestrator", "STATUS", "fine", "m-1")
         literal = "run: h3-lane\\nmessage_id: m-2\\nfrom: manager\\nfrom_session: r17-p87-manager-1\\nto: all\\n\\nhi"
-        bare = mailbox("manager", "all", "STATUS", "text\n\nSigned: r17-p90-manager-2", "m-3").replace("reply_to: none\n", "")
-        unknown = mailbox("manager", "all", "NOPE", "x", "m-4")
-        old = c(5, 60 * 5, mailbox("h3-a-manager", "all", "NOPE", "x", "m-5"))
-        legacy = c(6, 5, "STATUS h3-p66-manager to: all — fine")
-        posts = [c(1, 5, good), c(2, 5, literal), c(3, 5, bare), c(4, 5, unknown), old, legacy]
+        no_reply = mailbox("manager", "all", "STATUS", "text\n\nSigned: r17-p87-manager-1", "m-3").replace("reply_to: none\n", "")
+        slot = mailbox("r17-p87-manager-1", "all", "STATUS", "x", "m-4").replace("type:", "slot: 11\ntype:")
+        unknown = mailbox("r17-audit", "all", "NOPE", "x", "m-5")
+        session = mailbox("r17-p90-manager-2", "all", "STATUS", "x", "m-6").replace("from: r17-p90-manager-2\n",
+                                                                                       "from: r17-p90-manager-2\nfrom_session: s-1\n")
+        multi = mailbox("r17-p90-manager-2", "all", "STATUS", "x", "m-7", reply_to="").replace("reply_to: \n", "reply_to:\nmore\n")
+        old = c(8, 60 * 5, mailbox("h3-a-manager", "all", "NOPE", "x", "m-8"))
+        legacy = c(9, 5, "STATUS h3-p66-manager to: all — fine")
+        posts = [c(1, 5, good), c(2, 6, literal), c(3, 5, no_reply), c(4, 4, slot), c(5, 5, unknown),
+                 c(6, 5, session), c(7, 4, multi), old, legacy]
         found = bh.malformed_header(ctx(posts))
-        self.assertEqual([(f.subject, f.refs) for f in found],
-                         [("r17-p87-manager-1", ["2"]), ("r17-p90-manager-2", ["3"]), ("manager", ["4"])])
-        self.assertIn("missing board header field 'reply_to'", found[1].detail)
+        self.assertEqual([(f.subject, f.detail, f.refs) for f in found], [
+            ("r17-p87-manager-1", "3 on #1: extra field slot: x1; literal \\n x1; missing reply_to x1", ["2", "3"]),
+            ("r17-p90-manager-2", "2 on #1: missing to_session x1; non-header line in header x1", ["6", "7"]),
+            ("r17-audit", "1 on #1: undeclared type NOPE x1", ["5"]),
+        ])
         self.assertEqual(bh.parse(c(1, 5, good), 1).malformed, "")
         self.assertEqual(bh.parse(legacy, 1).malformed, "")
 
-    def test_other_signals_ignore_the_new_field(self):
+    def test_listed_as_a_board_signal(self):
         self.assertIn("malformed-header", bh.SIGNALS)
         self.assertIn("malformed-header", bh.BOARD_SIGNALS)
         text = bh.render(bh.malformed_header(ctx([c(1, 5, "from: manager\nhi")])))
-        self.assertTrue(text.startswith("malformed-header (1): A post in the window"))
+        self.assertTrue(text.startswith("malformed-header (1): Senders of posts in the window"))
+
+    def test_declared_dev_types_parse(self):
+        for kind in ("ANSWER", "CORRECTION", "FINDING", "FLAG", "RESPONSE", "MESSAGE", "PROGRESS", "ESCALATION", "RULING", "NOTE"):
+            with self.subTest(kind=kind):
+                self.assertEqual(bh.parse(c(1, 5, mailbox("r17-lead", "all", kind, "x", "m-1")), 1).type, kind)
 
 
 class ClosedLineTest(unittest.TestCase):
