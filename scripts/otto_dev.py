@@ -2134,13 +2134,13 @@ def _dev_board_posts(comments):
     return posts
 
 
-def _dev_holder_states(posts, plan, orchestrators, now):
+def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
     """The held cards of one plan board: card, holder, chat, base, state and the post to act on.
 
     A RESERVATION holds its card from its own post, before `main` shows it, until a later
     RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
     from an orchestrator counts. States: unstarted (no ACK with a chat), active, blocked, stale
-    (no holder post for 120 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
+    (no holder post and no push to its task branch for 120 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
     resume admitted (admitted and not yet delivered)."""
     marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):holder:(\S+) -->$")
@@ -2192,7 +2192,8 @@ def _dev_holder_states(posts, plan, orchestrators, now):
             state, ref = "unstarted", entry["reservation"]
         elif entry["nudged"]:
             state, ref = "nudged", entry["ref"]
-        elif entry["last"] and now and (now - entry["last"]).total_seconds() > _DEV_STALE_MINUTES * 60:
+        elif now and (last := max(filter(None, [entry["last"], (pushes or {}).get(entry["card"])]),
+                                  default=None)) and (now - last).total_seconds() > _DEV_STALE_MINUTES * 60:
             state, ref = "stale", entry["ref"]
         else:
             state, ref = "active", entry["ref"]
@@ -2227,7 +2228,21 @@ def _dev_plan_holders(workspace, number, now):
     orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
     if not ctx.lane:
         orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
-    return ctx, _dev_holder_states(_dev_board_posts(_dev_comments(ctx, board)), ctx.number, orchestrators, now)
+    posts = _dev_board_posts(_dev_comments(ctx, board))
+    held = {m[1] for post in posts if post["kind"] == "STATUS"
+            for m in [re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:(\S+?):holder:\S+ -->$", post["body"])] if m}
+    pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card))}
+    return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes)
+
+
+def _dev_branch_push(ctx, card):
+    """When the card's task branch last took a commit, or None when the branch does not exist."""
+    try:
+        branch = _dev_api("GET", f"/repos/{ctx.repository}/branches/task/{ctx.number}/{card}")
+        date = branch["commit"]["commit"]["committer"]["date"]
+        return datetime.fromisoformat(date.replace("Z", "+00:00"))
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError):
+        return None
 
 
 def _dev_task_holder_lines(workspace, args):

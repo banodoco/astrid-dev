@@ -416,6 +416,10 @@ elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "
     if resolved.returncode:
         raise SystemExit("commit unavailable")
     result = {"sha": resolved.stdout.strip()}
+elif (match := re.fullmatch(r"/branches/(task/.+)", path)) and method == "GET":
+    if match[1] not in state.get("branches", {}):
+        raise SystemExit("404")
+    result = {"commit": {"commit": {"committer": {"date": state["branches"][match[1]]}}}}
 elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
     result = state["runs"][match[1]]
 elif (match := re.fullmatch(r"/pulls/(\d+)", path)) and method == "GET":
@@ -1661,6 +1665,64 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
 
+    def two_plan_lane(self, deployer_extra=""):
+        """A lane whose Deployer line covers this plan and a copy of it, in that order."""
+        import shutil
+        self.define(two_tasks=True)
+        other = f"{int(self.plan) + 1}-wf3-scratch-two"
+        shutil.copytree(self.folder, self.projects / other)
+        self.other = str(int(self.plan) + 1)
+        self.lane(plans=f"{self.other}, {self.plan}. At most 3 open writers and 1 new starts per tick{deployer_extra}")
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        text = brief_path.read_text(encoding="utf-8")
+        row = next(line for line in text.splitlines() if line.startswith(f"| [Plan {self.plan[:2]}]"))
+        text = text.replace(row, row + "\n" + row.replace(f"Plan {self.plan[:2]}", f"Plan {self.other[:2]}")
+                            .replace(self.folder.name, other))
+        brief_path.write_text(text, encoding="utf-8")
+        # The copy takes the original's lane Run start; its board is its own.
+        (self.projects / other / "inputs.md").write_text(self.inputs.read_text(encoding="utf-8"), encoding="utf-8")
+        self.invoke("plan-ready", self.other)
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.accepted("plan-claim", self.other, "--session", self.ORCHESTRATOR)
+
+    def test_task_ready_lane_and_free_read_the_deployer_line_end_to_end(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane()
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        # Lane order is the Deployer line's (the copy first); one start, the line's per-tick limit.
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.other}] D-1",
+                                      "0 held, 0 open; cap 3, free 5, 1 admitted"], lines)
+        # The same through a plan of the lane, and by path.
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))[-2],
+                         f"ADMIT START [{self.other}] D-1")
+        import contextlib
+        import io
+        from astrid_dev import _run_task_ready
+
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.assertEqual(_run_task_ready(self.root, ["--lane", "dp", "--free", "5"]), 0)
+        self.assertEqual(printed.getvalue().splitlines(), lines)
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(
+            lane="releases/17/briefs/dp.md", free=0))[-1], "0 held, 0 open; cap 3, free 0, 0 admitted")
+
+    def test_task_ready_lane_free_skips_a_two_repository_card_unless_the_line_lists_it(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane()
+        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
+            tasks = folder / "tasks.md"
+            tasks.write_text(tasks.read_text(encoding="utf-8").replace(
+                "| D-1 Build demo | N | — | demo.py |",
+                "| D-1 Build demo | N | — | demo.py in astrid-dev and astrid-agent |"), encoding="utf-8")
+        args = SimpleNamespace(lane="dp", free=5)
+        self.assertNotIn("D-1", " ".join(_dev_task_ready_lines(self.workspace, args)))
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        brief_path.write_text(brief_path.read_text(encoding="utf-8").replace(
+            "per tick", "per tick. Two-repository cards listed: D-1"), encoding="utf-8")
+        self.assertIn(f"ADMIT START [{self.other}] D-1", _dev_task_ready_lines(self.workspace, args))
+
     def test_orchestrator_activates_a_deployer_lane_plan_with_no_manager(self):
         self.define()
         self.lane()
@@ -2831,6 +2893,18 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         found = self.states()
         self.assertEqual([item["deliver"] is not None for item in found.values()], [True] * 6)
         self.assertEqual({item["state"] for item in found.values()}, {"blocked"})
+
+    def test_task_ready_held_a_recent_push_keeps_a_quiet_chat_active(self):
+        from datetime import timedelta
+        from otto_dev import _dev_board_posts, _dev_holder_states
+
+        self.reserve("A-1", "h-a1", minutes_ago=200)
+        self.reserve("A-2", "h-a2", minutes_ago=200)
+        posts = _dev_board_posts(self.comments)
+        pushes = {"A-1": self.now - timedelta(minutes=30)}
+        found = {item["card"]: item["state"]
+                 for item in _dev_holder_states(posts, self.PLAN, {self.ORCH}, self.now, pushes)}
+        self.assertEqual(found, {"A-1": "active", "A-2": "stale"})
 
     def admissions(self, cap, free, per_tick=2, candidates=("B-1", "B-2", "B-3")):
         from otto_dev import _dev_admissions
