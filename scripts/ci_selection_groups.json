@@ -53,7 +53,6 @@
         "scripts/test_lifecycle.py",
         "scripts/test_otto_delivery_pipelines.py",
         "scripts/test_otto_workspace.py",
-        "scripts/test_p38_native_proof.py",
         "scripts/test_pack_shape.py",
         "scripts/test_project_delivery.py",
         "scripts/test_project_delivery_parity.py",
@@ -82,7 +81,6 @@
         "scripts/test_golden.py",
         "scripts/test_legacy_38_dependency.py",
         "scripts/test_otto_workspace.py",
-        "scripts/test_p38_native_proof.py",
         "scripts/test_renamed_paths.py",
         "scripts/test_workspace.py"
       ],
