@@ -339,5 +339,66 @@ class NoOutputTest(unittest.TestCase):
             ("total", "1 cards done in 6 h across 2 active plans; 1 plans moved")])
 
 
+class AnswerSignalTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        brief = self.root / "releases" / "16" / "briefs"
+        brief.mkdir(parents=True)
+        (brief / "h3.md").write_text(
+            "**Lane:** h3\n\n- **Deployer:** `h3-deployer-manager` (pilot)\n"
+            "- **Stopped plan managers:** h3-p66-chat-manager, h3-p67-manager and h3-p116-manager hand over by "
+            "[switch a lane](../../../agent/shared/workstreams/switch-to-deployer.md) and stop on 6 Dec 2026.\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def ctx(self, comments):
+        posts = sorted((bh.parse(x, 1) for x in comments), key=lambda p: (p.at, p.id))
+        return bh.Context("16", NOW, posts, self.root, lead_names=("release-16-lead",))
+
+    def proof(self, id, minutes_ago, sender="h3-p70-manager"):
+        return c(id, minutes_ago, mailbox(sender, "h3-orchestrator", "READY-PROOF", "card DP-5, head abc", f"m-{id}"))
+
+    def test_ready_proof_is_an_ask_and_only_a_resume_answers_it(self):
+        flag = c(21, 30, mailbox("h3-orchestrator", "h3-p70-manager", "FLAG", "noted", "m-21", reply_to="m-10"))
+        found = bh.unanswered(self.ctx([self.proof(10, 90), flag]))
+        self.assertEqual([f.refs for f in found], [["10"]])
+        resume = c(22, 30, mailbox("h3-orchestrator", "h3-p70-manager", "RESUME", "ok", "m-22", reply_to="m-10"))
+        self.assertEqual(bh.unanswered(self.ctx([self.proof(10, 90), resume])), [])
+
+    def test_ready_proof_status_citing_it_does_not_answer(self):
+        status = c(21, 30, mailbox("h3-orchestrator", "h3-p70-manager", "STATUS", "seen", "m-21", reply_to="m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([self.proof(10, 90), status]))], [["10"]])
+
+    def test_ready_proof_answer_must_come_from_orchestrator_manager_or_lead(self):
+        from_qualifier = c(21, 30, mailbox("r16-qualifier", "h3-p70-manager", "RESUME", "ok", "m-21", reply_to="m-10"))
+        from_lead = c(22, 30, "RULING release-16-lead to: h3-p70-manager, answering 10.")
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([self.proof(10, 90), from_qualifier]))], [["10"]])
+        self.assertEqual(bh.unanswered(self.ctx([self.proof(10, 90), from_lead])), [])
+
+    def test_deployer_answers_a_ready_proof_only_with_merged(self):
+        resume = c(21, 30, mailbox("h3-deployer-manager", "h3-p70-manager", "RESUME", "ok", "m-21", reply_to="m-10"))
+        merged = c(22, 30, mailbox("h3-deployer-manager", "all", "MERGED", "accepted", "m-22", reply_to="m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([self.proof(10, 90), resume]))], [["10"]])
+        self.assertEqual(bh.unanswered(self.ctx([self.proof(10, 90), merged])), [])
+
+    def test_request_and_blocked_keep_their_answer_rule(self):
+        decision = c(21, 30, "DECISION release-16-lead to: x-orchestrator, answering 10.")
+        found = bh.unanswered(self.ctx([c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"), decision]))
+        self.assertEqual(found, [])
+
+    def test_stopped_manager_is_not_quiet_and_a_running_one_is(self):
+        stopped = self.ctx([c(1, 180, "STATUS h3-p67-manager to: h3-orchestrator")])
+        self.assertEqual(bh.quiet(stopped), [])
+        running = self.ctx([c(2, 180, "STATUS h3-p68-manager to: h3-orchestrator")])
+        self.assertEqual([f.subject for f in bh.quiet(running)], ["h3-p68-manager"])
+
+    def test_brief_lines_name_stopped_managers_and_the_deployer(self):
+        self.assertEqual(bh.stopped_managers(self.root, "16"), {"h3-p66-chat-manager", "h3-p67-manager", "h3-p116-manager"})
+        self.assertEqual(bh.deployers(self.root, "16"), {"h3-deployer-manager"})
+        self.assertEqual(bh.stopped_managers(self.root, "17"), set())
+
+
 if __name__ == "__main__":
     unittest.main()
