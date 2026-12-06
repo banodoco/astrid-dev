@@ -44,7 +44,7 @@ One review stop after the contract tasks (RS1) protects all three repositories f
 
 **Review rounds:** RS1 is one round after TS-1, TS-6 and TS-7, because a wrong contract there would redo every later task. A final R of at most 1 round follows TS-19. Both confirmed by the Release 17 Lead (6 Dec 2026).
 
-**Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits (moved from the Retake session by the owner, 6 Dec 2026). **Check-ins:** Every 30 min while cards are in flight, with the critical path TS-1 → TS-6 → TS-7 first and #738 kept to its by-id result first; until R closes or the Lead replaces the run.
+**Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min while cards are in flight, with the critical path TS-1 → TS-6 → TS-7 first and #738 kept to its by-id result first; until R closes or the Lead replaces the run.
 
 **Rulings (Lead, 6 Dec 2026, [comment](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7459686697)):**
 
