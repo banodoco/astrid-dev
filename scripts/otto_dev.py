@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 # Otto loads this exact file by path, without adding its directory to sys.path.
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
@@ -2048,6 +2050,8 @@ def _dev_reservation_problems(ctx, row, holder):
 
 def _dev_task_ready_lines(workspace, args):
     """Read-only: one READY/HELD/WAITING/CHECK line per open non-review card."""
+    if getattr(args, "held", False) or getattr(args, "lane", None) or getattr(args, "free", None) is not None:
+        return _dev_task_holder_lines(workspace, args)
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] != "active":
         raise ValueError("task ready requires an active authorized plan (start-session)")
@@ -2110,6 +2114,216 @@ def _dev_task_ready_lines(workspace, args):
     lines.append(f"{counts['READY']} ready, {counts['HELD']} held, "
                  f"{counts['WAITING']} waiting, {counts['CHECK']} to check")
     return lines
+
+
+_DEV_STALE_MINUTES = 120
+_DEV_OPEN_STATES = {"unstarted", "active", "blocked", "stale", "nudged", "resume admitted"}
+_DEV_HEADER_FIELD = re.compile(r"(?m)^([A-Za-z_]+):[ \t]*(.*?)[ \t]*$")
+_DEV_REPOSITORIES = re.compile(r"\b(astrid-dev|astrid-agent|astrid-app|astrid-runtime|otto|VibeComfy|astrid-pinokio)\b")
+
+
+def _dev_board_posts(comments):
+    """Mailbox posts on a plan board, oldest first: id, time, header fields, body."""
+    posts = []
+    for item in sorted(comments, key=lambda found: found.get("id") or 0):
+        body = item.get("body") or ""
+        header = body.split("\n\n", 1)[0]
+        fields = dict(_DEV_HEADER_FIELD.findall(header))
+        if "type" not in fields:
+            continue
+        created = item.get("created_at")
+        posts.append({"id": str(item.get("id") or 0), "at": datetime.fromisoformat(created.replace("Z", "+00:00"))
+                      if created else None, "kind": fields["type"], "sender": fields.get("from_session", ""),
+                      "to": {fields.get("to_session", ""), fields.get("to", "")} - {""},
+                      "reply_to": fields.get("reply_to", ""), "message_id": fields.get("message_id", ""),
+                      "body": body})
+    return posts
+
+
+def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
+    """The held cards of one plan board: card, holder, chat, base, state and the post to act on.
+
+    A RESERVATION holds its card from its own post, before `main` shows it, until a later
+    RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
+    from an orchestrator counts. States: unstarted (no ACK with a chat), active, blocked, stale
+    (no holder post and no push to its task branch for 120 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
+    nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
+    resume admitted (admitted and not yet delivered)."""
+    marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):holder:(\S+) -->$")
+    held = {}
+    for post in posts:
+        body, kind = post["body"], post["kind"]
+        found = marker.search(body)
+        if found and kind == "STATUS":
+            held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"], "chat": None,
+                              "base": None, "stop": None, "ref": post["id"], "resume": None,
+                              "last": post["at"], "nudged": False}
+            continue
+        if kind in ("RELEASE", "MERGED"):
+            for card in [c for c in held if re.search(rf"(?m)^{kind} {re.escape(c)}\b", body)]:
+                del held[card]
+            continue
+        for entry in held.values():
+            holder = entry["holder"]
+            if post["sender"] == holder:
+                entry["last"], entry["nudged"], entry["ref"] = post["at"], False, post["id"]
+                if kind == "READY-PROOF":
+                    entry["stop"] = ("proof", post["id"])
+                elif kind == "BLOCKED":
+                    entry["stop"] = ("blocked", post["id"])
+            elif kind == "RESUME" and holder in post["to"] and post["sender"] in orchestrators:
+                entry["resume"] = {"id": post["id"], "admitted": False}
+            elif kind == "ACK" and post["reply_to"] == entry["reservation"] and re.search(r"(?m)^chat:", body):
+                entry["chat"] = (re.search(r"(?m)^chat:[ \t]*(\S+)", body) or [None, None])[1]
+                entry["base"] = (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
+                entry["last"] = post["at"] or entry["last"]
+            elif kind == "ACK" and entry["resume"] and post["reply_to"] == entry["resume"]["id"]:
+                if re.search(r"(?m)^delivered:", body):
+                    entry["resume"], entry["stop"] = None, None
+                    entry["last"], entry["nudged"] = post["at"] or entry["last"], False
+                elif re.search(r"(?m)^admitted:", body):
+                    entry["resume"]["admitted"] = True
+            elif kind == "MESSAGE" and holder in post["to"]:
+                entry["nudged"] = True
+    result = []
+    for entry in held.values():
+        stop, resume = entry["stop"], entry["resume"]
+        if resume and stop and stop[0] == "proof":
+            state, ref = ("resume admitted" if resume["admitted"] else "resume waiting"), resume["id"]
+        elif stop and stop[0] == "proof":
+            state, ref = "proof", stop[1]
+        elif stop:
+            state, ref = "blocked", stop[1]
+        elif entry["chat"] is None:
+            state, ref = "unstarted", entry["reservation"]
+        elif entry["nudged"]:
+            state, ref = "nudged", entry["ref"]
+        elif now and (last := max(filter(None, [entry["last"], (pushes or {}).get(entry["card"])]),
+                                  default=None)) and (now - last).total_seconds() > _DEV_STALE_MINUTES * 60:
+            state, ref = "stale", entry["ref"]
+        else:
+            state, ref = "active", entry["ref"]
+        result.append({"card": entry["card"], "holder": entry["holder"], "chat": entry["chat"],
+                       "base": entry["base"], "state": state, "ref": ref,
+                       # A reply to a holder that is still open needs no slot.
+                       "deliver": resume["id"] if resume and state in _DEV_OPEN_STATES - {"resume admitted"} else None,
+                       "resume": resume["id"] if resume else None, "at": entry["last"]})
+    return result
+
+
+def _dev_lane_limits(text):
+    """(plans in order, max open writers, new starts per tick) from a lane brief's Deployer line."""
+    from records import lane_deployer
+
+    deployer = lane_deployer(text)
+    if deployer is None:
+        raise ValueError("lane brief has no Deployer line that names a session and its plans")
+    line = next(found for found in re.findall(r"(?m)^[-*]\s+\*\*Deployer:\*\*\s*(.*)$", text))
+    plans = re.search(r"\bPlans:\s*(\d+(?:\s*(?:,\s*and|,|and)\s*\d+)*)", line)
+    order = [int(number) for number in re.findall(r"\d+", plans[1])]
+    cap = re.search(r"\bat most (\d+) open writers\b", line, re.I)
+    per_tick = re.search(r"\b(\d+) new starts\b", line, re.I)
+    if not cap or not per_tick:
+        raise ValueError("the lane brief's Deployer line must state 'At most N open writers and M new starts'")
+    return order, int(cap[1]), int(per_tick[1]), line
+
+
+def _dev_plan_holders(workspace, number, now):
+    ctx = _dev_context(workspace, SimpleNamespace(plan=str(number)))
+    board = _dev_board(ctx)
+    orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
+    if not ctx.lane:
+        orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
+    posts = _dev_board_posts(_dev_comments(ctx, board))
+    held = {m[1] for post in posts if post["kind"] == "STATUS"
+            for m in [re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:(\S+?):holder:\S+ -->$", post["body"])] if m}
+    pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card))}
+    return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes)
+
+
+def _dev_branch_push(ctx, card):
+    """When the card's task branch last took a commit, or None when the branch does not exist."""
+    try:
+        branch = _dev_api("GET", f"/repos/{ctx.repository}/branches/task/{ctx.number}/{card}")
+        date = branch["commit"]["commit"]["committer"]["date"]
+        return datetime.fromisoformat(date.replace("Z", "+00:00"))
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError):
+        return None
+
+
+def _dev_task_holder_lines(workspace, args):
+    """Read-only: `task ready --held`, `--lane <brief>` and `--free <n>`."""
+    now = getattr(args, "now", None) or datetime.now(timezone.utc)
+    free = getattr(args, "free", None)
+    if free is not None and free < 0:
+        raise ValueError("--free takes a number of free chats, 0 or more")
+    lane = getattr(args, "lane", None)
+    if lane:
+        path = Path(lane)
+        if not (workspace.root / path).is_file():
+            found = sorted(workspace.root.glob(f"releases/*/briefs/{lane}.md"))
+            if len(found) != 1:
+                raise ValueError(f"lane brief {lane!r} not found")
+            path = found[0].relative_to(workspace.root)
+        text = _dev_read(workspace, path)
+        plans, cap, per_tick, line = _dev_lane_limits(text)
+        prefixed = True
+    else:
+        ctx = _dev_context(workspace, args)
+        plans, prefixed = [ctx.number], False
+        if free is not None:
+            if not ctx.lane:
+                raise ValueError("--free needs a lane with a Deployer line; this plan is not in a lane")
+            lane_plans, cap, per_tick, line = _dev_lane_limits(ctx.lane_text)
+            plans, prefixed = lane_plans, True
+    lines, states, opens = [], [], 0
+    for number in plans:
+        ctx, found = _dev_plan_holders(workspace, number, now)
+        for state in found:
+            state["plan"], state["ctx"] = number, ctx
+            states.append(state)
+    for state in states:
+        mark = f"[{state['plan']}] " if prefixed else ""
+        lines.append(f"HELD {mark}{state['card']} by {state['holder']} chat: {state['chat'] or 'none'} "
+                     f"base: {state['base'] or 'none'} state: {state['state']} act-on: {state['ref']}")
+        if state["deliver"]:
+            lines.append(f"DELIVER {mark}{state['card']} to {state['holder']} reply: {state['deliver']}")
+        opens += state["state"] in _DEV_OPEN_STATES
+    held_cards = {(state["plan"], state["card"]) for state in states}
+    summary = f"{len(states)} held, {opens} open"
+    if free is None:
+        return lines + [summary]
+    candidates = []
+    for number in plans:
+        ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
+            workspace, SimpleNamespace(plan=str(number)))
+        for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number))):
+            card = re.fullmatch(r"READY (\S+)", ready)
+            if not card or (number, card[1]) in held_cards:
+                continue
+            row = next(r for r in ctx.rows if r.task_id == card[1])
+            repositories = set(_DEV_REPOSITORIES.findall(f"{row.outcome} {row.scope}"))
+            if len(repositories) > 1 and not re.search(rf"\b{re.escape(card[1])}\b", line):
+                continue
+            # A RESERVATION on the board that main does not show yet still holds the card.
+            if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
+                candidates.append((number, card[1]))
+    admits = _dev_admissions(states, cap, per_tick, free, candidates)
+    return lines + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted"]
+
+
+def _dev_admissions(states, cap, per_tick, free, candidates):
+    """What `--free` lets the deployer do: resumes of proof-stopped holders, oldest first, then
+    READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
+    per-tick limit. Reads only; the deployer records an admitted resume with its ACK."""
+    opens = sum(state["state"] in _DEV_OPEN_STATES for state in states)
+    openings = max(0, min(cap - opens, free))
+    waiting = sorted((s for s in states if s["state"] == "resume waiting"), key=lambda s: int(s["resume"]))
+    admits = [f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}"
+              for s in waiting[:openings]]
+    starts = min(openings - len(admits), per_tick)
+    admits += [f"ADMIT START [{plan}] {card}" for plan, card in candidates[:max(starts, 0)]]
+    return admits
 
 
 def _dev_progress_record(text, row, progress):

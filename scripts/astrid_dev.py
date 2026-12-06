@@ -52,17 +52,34 @@ def _run_workflow_transition(root, name, arguments):
 
 
 def _run_task_ready(root, arguments):
-    """Read-only: list a plan's ready, held, waiting and to-check task cards."""
+    """Read-only: list a plan's ready, held, waiting and to-check task cards, or its holders."""
     from types import SimpleNamespace
     from otto.config import load_workspace
     from otto_dev import _dev_task_ready_lines
 
-    if len(arguments) != 1 or arguments[0].startswith("-"):
-        print("usage: astrid_dev.py task ready <plan>", file=sys.stderr)
+    usage = "usage: astrid_dev.py task ready <plan> [--held] [--lane <brief>] [--free <n>]"
+    options = SimpleNamespace(plan=None, held=False, lane=None, free=None)
+    rest = list(arguments)
+    try:
+        while rest:
+            word = rest.pop(0)
+            if word == "--held":
+                options.held = True
+            elif word in ("--lane", "--free") and rest and options.__dict__[word[2:]] is None:
+                value = rest.pop(0)
+                options.__dict__[word[2:]] = int(value) if word == "--free" else value
+            elif not word.startswith("-") and options.plan is None:
+                options.plan = word
+            else:
+                raise ValueError(usage)
+        if options.plan is None and options.lane is None:
+            raise ValueError(usage)
+    except ValueError:
+        print(usage, file=sys.stderr)
         return 2
     try:
         workspace = load_workspace(Path(root), validate_registrations=False)
-        lines = _dev_task_ready_lines(workspace, SimpleNamespace(plan=arguments[0]))
+        lines = _dev_task_ready_lines(workspace, options)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
