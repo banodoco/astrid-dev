@@ -41,6 +41,7 @@ class Post:
     reply_to: str
     message_id: str
     body: str
+    malformed: str = ""  # why a header-shaped post did not parse; empty otherwise
 
 
 @dataclass
@@ -72,7 +73,7 @@ def parse(comment: dict, board: int) -> Post:
     body = comment.get("body") or ""
     first = next((line for line in body.splitlines() if line.strip()), "")
     config = get_workspace().config
-    sender, to, kind, reply_to, message_id = "?", "", "", "", ""
+    sender, to, kind, reply_to, message_id, malformed = "?", "", "", "", "", ""
     if first.partition(":")[0] in (*REQUIRED_HEADER_FIELDS, "from_session", "to_session"):
         text = body.lstrip("\r\n")
         # Old mailbox posts could leave message_id blank. Keep that legacy
@@ -91,8 +92,8 @@ def parse(comment: dict, board: int) -> Post:
                     text = header + text[separator.start():]
         try:
             message = parse_message(text, extra_types=config.board_type_extensions)
-        except BoardFormatError:
-            pass  # Keep the raw comment, but do not infer a type or sender.
+        except BoardFormatError as exc:
+            malformed = str(exc)  # Keep the raw comment, but do not infer a type or sender.
         else:
             sender, to, kind = message.from_role, message.to_role, message.message_type
             reply_to = message.reply_to or "none"
@@ -109,7 +110,7 @@ def parse(comment: dict, board: int) -> Post:
         names = [n for n in re.findall(NAME, first.split("to:")[0]) if n != to]
         sender = signed.group(1) if signed else (names[0] if names else "?")
     return Post(int(comment.get("id") or 0), board, datetime.fromisoformat(comment["created_at"].replace("Z", "+00:00")),
-                sender, to, kind, reply_to, message_id, body)
+                sender, to, kind, reply_to, message_id, body, malformed)
 
 
 def _answered(ask: Post, later: list[Post]) -> Post | None:
@@ -236,6 +237,60 @@ def closed_line(ctx: Context) -> list[Finding]:
         return []
     return [Finding("closed-line", p.sender, f"MERGED on #{p.board} without a closed: line", [str(p.id)])
             for p in ctx.posts if p.type == "MERGED" and p.at >= ctx.closed_since and not re.search(r"(?mi)^\s*closed:", p.body)]
+
+
+# A full `from:` name beats `from_session`, which may be a copied or opaque id.
+SIGNER = (re.compile(r"(?m)^Signed:[ \t]*(\S+)"), re.compile(r"(?m)^from:[ \t]*(\S+)"), FROM_SESSION)
+BARE_ROLES = {"lead", "orchestrator", "manager", "qualifier"}
+
+
+def _malformed_reason(p: Post) -> str:
+    """A short, fixable name for why a header-shaped post did not parse."""
+    if "\\n" in p.body.split("\n", 1)[0]:
+        return r"literal \n"
+    field = re.search(r"field '([^']+)'", p.malformed)
+    kind = re.search(r"type '([^']*)'", p.malformed)
+    if p.malformed.startswith("unknown board message type") and kind:
+        return f"undeclared type {kind[1]}"
+    if p.malformed.startswith("missing board header field") and field:
+        return f"missing {field[1]}"
+    if p.malformed.startswith("unknown board header field") and field:
+        return f"extra field {field[1]}:"
+    if p.malformed.startswith("invalid board header field") and field:
+        return f"empty or multi-line {field[1]}"
+    if p.malformed.startswith("duplicate board header field") and field:
+        return f"duplicate {field[1]}"
+    if p.malformed.startswith("missing blank line"):
+        return "no blank line after header"
+    if p.malformed.startswith("malformed board header line"):
+        return "non-header line in header"
+    return p.malformed
+
+
+def _malformed_sender(p: Post) -> str:
+    """The session to tell: `_duty_name` where it can; else Signed:, a non-role from:, from_session (through literal \n)."""
+    name = _duty_name(p)
+    if name != "?" and name not in BARE_ROLES:
+        return name
+    text = p.body.replace("\\n", "\n")
+    return next((m[1] for rx in SIGNER if (m := rx.search(text)) and m[1] not in BARE_ROLES), name)
+
+
+def malformed_header(ctx: Context) -> list[Finding]:
+    """Senders of posts in the window whose first line starts like a mailbox header but does not parse, with
+    the count and reasons. `boards.py post` builds a header that parses."""
+    since = ctx.now - timedelta(hours=ctx.hours)
+    by: dict[str, list[Post]] = defaultdict(list)
+    for p in ctx.posts:
+        if p.malformed and p.at >= since:
+            by[_malformed_sender(p)].append(p)
+    out = []
+    for name, posts in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        reasons = Counter(_malformed_reason(p) for p in posts)
+        boards = ", ".join(f"#{b}" for b in sorted({p.board for p in posts}))
+        why = "; ".join(f"{r} x{n}" for r, n in sorted(reasons.items(), key=lambda rn: (-rn[1], rn[0])))
+        out.append(Finding("malformed-header", name, f"{len(posts)} on {boards}: {why}", [str(p.id) for p in posts[:2]]))
+    return out
 
 
 # Otto 0.2.0's TaskRow does not expose its source header. Reuse its
@@ -416,12 +471,14 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "flags-line": flags_line,
     "merged-without-accept": merged_without_accept,
     "closed-line": closed_line,
+    "malformed-header": malformed_header,
     "moved-dependency": moved_dependency,
     "silence": silence,
     "output": output,
     "no-output": no_output,
 }
-BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "silence"}
+BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "malformed-header",
+                 "silence"}
 
 
 def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
