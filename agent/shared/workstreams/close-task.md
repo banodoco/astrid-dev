@@ -64,7 +64,7 @@ This page is the one home for closing a task. The [pipeline](../pipeline.md#bran
 The MERGED post's last line shows the steps ran:
 
 ```text
-closed: proof <run or receipt link> (READY-PROOF <link or none>), review <--review text or "not recorded">, tree matches, claims left: <--claims-left or "none stated">, branch deleted, worktree removed
+closed: proof <run or receipt link> (READY-PROOF <link or none>), review <--review text or "not recorded">, claims left: <--claims-left or "none stated">, branch deleted
 ```
 
 When the task branch still exists, `branch deleted` reads `branch retained at <sha>`.

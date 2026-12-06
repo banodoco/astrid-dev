@@ -1266,17 +1266,14 @@ def _dev_dependency_merge(ctx, row, board, run):
     merged = _dev_dependency_message(closure[0].get("body") or "", "MERGED")
     lines = merged.body.splitlines()
     closed = [line for line in lines if line.startswith("closed:")]
-    prefix = f"closed: proof {proof} (READY-PROOF {ready_link}), review "
-    suffix = f", tree matches, claims left: {claims}, branch deleted, worktree removed"
-    retained = re.search(r", branch retained at [0-9a-f]{40}, worktree removed$", closed[0] if len(closed) == 1 else "")
-    if retained:
-        suffix = f", tree matches, claims left: {claims}" + retained.group(0)
+    # Older closed lines also carry "tree matches" and "worktree removed".
+    shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
+             rf"review \S.*?(?:, tree matches)?, claims left: {re.escape(claims)}, "
+             r"(?:branch deleted|branch retained at [0-9a-f]{40})(?:, worktree removed)?")
     if (merged.run != run or merged.from_role not in {"manager", "orchestrator"}
             or f"MERGED {row.task_id} {merge}" not in lines
             or f"READY-PROOF {ready_link}" not in lines
-            or len(closed) != 1 or not closed[0].startswith(prefix)
-            or not closed[0].endswith(suffix)
-            or len(closed[0]) <= len(prefix) + len(suffix)):
+            or len(closed) != 1 or not re.fullmatch(shape, closed[0])):
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
 
     repository, branch = _dev_merge_repository(ctx, merge, proof)
@@ -1936,7 +1933,9 @@ def _dev_claim_problems(ctx, row, holder):
     held = _DEV_HOLDER.search(row.progress)
     if held and held[1] != holder:
         return [f"{row.task_id}: already held by {held[1]}; resolve its reservation"]
+    # A bare "Release N" Progress only places the row in a release: it is open.
     if (not held and row.progress not in {"[ ]", "", "[ ] blocking"}
+            and not re.fullmatch(r"Release \d+", row.progress)
             and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
             and not _DEV_CARRIED_NOTE.fullmatch(row.progress)
             and not _DEV_OPEN_NOTE.fullmatch(row.progress)):
@@ -1970,7 +1969,8 @@ def _dev_task_ready_lines(workspace, args):
     for row in ctx.rows:
         # A routed ([~]) or declined row is resolved elsewhere: not a card to claim.
         if (_DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx)
-                or row.progress.startswith(("[~]", "declined: "))):
+                or row.progress.startswith(("[~]", "declined: "))
+                or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)):
             continue
         try:
             if _dev_is_38_continuation(ctx, row):
@@ -2382,10 +2382,9 @@ def _dev_close_evidence(workspace, args, warnings=None):
     review = _dev_one_line(getattr(args, "review", None), "not recorded")
     ready = ready or "none"
     branch_state = f"branch retained at {task}" if task_branch else "branch deleted"
-    # The record and the closed line keep their earlier shape: task ready,
-    # dependency checks and plan completion read them.
-    closed = (f"closed: proof {proof} (READY-PROOF {ready}), review {review}, tree matches, "
-              f"claims left: {claims}, {branch_state}, worktree removed")
+    # The closed line states only what close checked; cleanup is not checked.
+    closed = (f"closed: proof {proof} (READY-PROOF {ready}), review {review}, "
+              f"claims left: {claims}, {branch_state}")
     progress = f"[x] merged {merge}; READY-PROOF {ready}; proof {proof}; claims left: {claims}"
     if _dev_is_38_continuation(ctx, row):
         # Claim and _dev_closed read a continuation's history before its close.

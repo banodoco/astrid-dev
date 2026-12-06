@@ -45,7 +45,7 @@ class ContinuationCloseTests(unittest.TestCase):
         _, _, _, progress, closed = self.run_close(row())
         self.assertTrue(progress.startswith(row().progress + "; [x] merged " + MERGE))
         self.assertIn("claims left: Windows native run not proved", progress)
-        self.assertIn("branch deleted, worktree removed", closed)
+        self.assertTrue(closed.endswith("branch deleted"), closed)
         self.assertEqual(self.run_close(SimpleNamespace(task_id="38-02", progress=progress))[3], progress)
 
     def test_unheld_continuation_cannot_record_a_close(self):
@@ -57,20 +57,23 @@ class ContinuationCloseTests(unittest.TestCase):
         task.progress += f"; [x] merged {MERGE}; READY-PROOF {READY}; proof {PROOF}; claims left: none"
         ctx = context()
         marker = f"<!-- otto:plan:38:task:38-02:merge:{MERGE} -->"
-        closed = (f"closed: proof {PROOF} (READY-PROOF {READY}), review not recorded, tree matches, "
-                  "claims left: none, branch deleted, worktree removed")
-        merged = SimpleNamespace(run="run", from_role="manager", body=f"MERGED 38-02 {MERGE}\nREADY-PROOF {READY}\n{closed}")
-        with patch.object(dev, "_dev_comments", return_value=[{"body": marker}]), \
-             patch.object(dev, "_dev_dependency_message", return_value=merged), \
-             patch.object(dev, "_dev_merge_repository",
-                          return_value=("banodoco/astrid-runtime", "release/17/plan-38")), \
-             patch.object(dev, "_dev_remote_tip", return_value=MERGE), \
-             patch.object(dev, "_dev_dependency_ancestor", return_value=True), \
-             patch.object(dev, "_dev_close_run", return_value=PROOF):
-            dev._dev_dependency_merge(ctx, task, {}, "run")
-            with patch.object(dev, "_dev_dependency_ancestor", return_value=False), \
-                 self.assertRaisesRegex(ValueError, "not on the recorded plan branch"):
+        for closed in (f"closed: proof {PROOF} (READY-PROOF {READY}), review not recorded, tree matches, "
+                       "claims left: none, branch deleted, worktree removed",
+                       f"closed: proof {PROOF} (READY-PROOF {READY}), review not recorded, "
+                       "claims left: none, branch deleted"):
+            merged = SimpleNamespace(run="run", from_role="manager",
+                                     body=f"MERGED 38-02 {MERGE}\nREADY-PROOF {READY}\n{closed}")
+            with patch.object(dev, "_dev_comments", return_value=[{"body": marker}]), \
+                 patch.object(dev, "_dev_dependency_message", return_value=merged), \
+                 patch.object(dev, "_dev_merge_repository",
+                              return_value=("banodoco/astrid-runtime", "release/17/plan-38")), \
+                 patch.object(dev, "_dev_remote_tip", return_value=MERGE), \
+                 patch.object(dev, "_dev_dependency_ancestor", return_value=True), \
+                 patch.object(dev, "_dev_close_run", return_value=PROOF):
                 dev._dev_dependency_merge(ctx, task, {}, "run")
+                with patch.object(dev, "_dev_dependency_ancestor", return_value=False), \
+                     self.assertRaisesRegex(ValueError, "not on the recorded plan branch"):
+                    dev._dev_dependency_merge(ctx, task, {}, "run")
 
     def test_close_record_uses_compare_and_publish(self):
         with tempfile.TemporaryDirectory() as tmp:
