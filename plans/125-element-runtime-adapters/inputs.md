@@ -33,7 +33,9 @@
 
 Release membership is one way: a plan's line under the brief's `## Included plans`, in a pull request the owner approves, with `Owner decision needed` in its description ([release workstream](../../agent/shared/workstreams/release.md), [land](../../agent/shared/workstreams/land.md)). The [move workstream](../../agent/shared/workstreams/move-to-release.md) covers moves between releases and does not apply to a new plan.
 
-This session did not edit `releases/17.md`. The Release 17 Included plans line that is needed, and who makes it:
+**Placed, 6 Dec 2026.** After the bring-in REQUEST ([Lead board](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7449916569)), the Release 17 Lead (`release-17-lead`, session `session_011EzfVzwqZJRctZ5jAQnQc9`) placed Plan 125 stage 1 in Release 17 and asked for its Included line in this pull request; the stage 1 pull request into `release/17/main` follows banodoco/astrid-agent#741. The line below is now in `releases/17.md`; the owner approves it by approving this pull request.
+
+Before placement this session did not edit `releases/17.md`. The Release 17 Included plans line that is needed, and who makes it:
 
 - **Change:** add this line under `## Included plans` in `releases/17.md`, in the cut-line order the Lead chooses:
 
