@@ -2151,7 +2151,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
 
     A RESERVATION holds its card from its own post, before `main` shows it, until a later
     RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
-    from an orchestrator counts. States: unstarted (no ACK with a chat), active, blocked, stale
+    from an orchestrator counts, and a holder's own STATUS after its BLOCKED ends the block. States: unstarted (no ACK with a chat), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
     resume admitted (admitted and not yet delivered)."""
@@ -2177,6 +2177,9 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                     entry["stop"] = ("proof", post["id"])
                 elif kind == "BLOCKED":
                     entry["stop"] = ("blocked", post["id"])
+                elif kind == "STATUS" and entry["stop"] and entry["stop"][0] == "blocked":
+                    # The holder working again shows the answer reached it.
+                    entry["stop"], entry["resume"] = None, None
             elif kind == "RESUME" and holder in post["to"] and post["sender"] in orchestrators:
                 entry["resume"] = {"id": post["id"], "admitted": False}
             elif kind == "ACK" and post["reply_to"] == entry["reservation"] and re.search(r"(?m)^chat:", body):

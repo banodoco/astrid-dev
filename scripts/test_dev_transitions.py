@@ -3192,6 +3192,18 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual([item["deliver"] is not None for item in found.values()], [True] * 6)
         self.assertEqual({item["state"] for item in found.values()}, {"blocked"})
 
+    def test_task_ready_held_a_holder_status_after_blocked_is_active_again(self):
+        self.reserve("A-1", "h-a1")
+        self.post("BLOCKED", "h-a1", body="BLOCKED need a venue", minutes_ago=8)
+        self.post("ANSWER", self.ORCH, to="h-a1", body="use the hosted venue", minutes_ago=6)
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        self.post("STATUS", "h-a1", body="proof run started", minutes_ago=4)
+        found = self.states()["A-1"]
+        self.assertEqual((found["state"], found["deliver"]), ("active", None))
+        self.post("STATUS", self.ORCH, to="h-a1", body="noted", minutes_ago=3)
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=2)
+        self.assertEqual(self.states()["A-1"]["state"], "proof")
+
     def test_task_ready_held_goes_stale_after_sixty_minutes(self):
         from otto_dev import _DEV_STALE_MINUTES
 
