@@ -107,6 +107,29 @@ class SignalTest(unittest.TestCase):
         self.assertEqual(bh.flags_line(ctx(posts)), [])
 
 
+class MalformedHeaderTest(unittest.TestCase):
+    def test_header_shaped_posts_that_do_not_parse_name_their_signer(self):
+        good = mailbox("h3-p66-manager", "h3-orchestrator", "STATUS", "fine", "m-1")
+        literal = "run: h3-lane\\nmessage_id: m-2\\nfrom: manager\\nfrom_session: r17-p87-manager-1\\nto: all\\n\\nhi"
+        bare = mailbox("manager", "all", "STATUS", "text\n\nSigned: r17-p90-manager-2", "m-3").replace("reply_to: none\n", "")
+        unknown = mailbox("manager", "all", "NOPE", "x", "m-4")
+        old = c(5, 60 * 5, mailbox("h3-a-manager", "all", "NOPE", "x", "m-5"))
+        legacy = c(6, 5, "STATUS h3-p66-manager to: all — fine")
+        posts = [c(1, 5, good), c(2, 5, literal), c(3, 5, bare), c(4, 5, unknown), old, legacy]
+        found = bh.malformed_header(ctx(posts))
+        self.assertEqual([(f.subject, f.refs) for f in found],
+                         [("r17-p87-manager-1", ["2"]), ("r17-p90-manager-2", ["3"]), ("manager", ["4"])])
+        self.assertIn("missing board header field 'reply_to'", found[1].detail)
+        self.assertEqual(bh.parse(c(1, 5, good), 1).malformed, "")
+        self.assertEqual(bh.parse(legacy, 1).malformed, "")
+
+    def test_other_signals_ignore_the_new_field(self):
+        self.assertIn("malformed-header", bh.SIGNALS)
+        self.assertIn("malformed-header", bh.BOARD_SIGNALS)
+        text = bh.render(bh.malformed_header(ctx([c(1, 5, "from: manager\nhi")])))
+        self.assertTrue(text.startswith("malformed-header (1): A post in the window"))
+
+
 class ClosedLineTest(unittest.TestCase):
     def test_merged_without_closed_line_after_the_rule(self):
         posts = [c(1, 90, "MERGED 66-U2 old"), c(2, 20, "MERGED 66-U3 sha\nclosed: proof 1, review 2, tree matches, claims left: none, branch deleted, worktree removed"),
