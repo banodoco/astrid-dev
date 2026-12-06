@@ -4,9 +4,9 @@
 
 ## Planning evidence
 
-**Scope decision:** Accepted — The owner chose one extendable status, settable on a shot or on an individual clip, that replaces today's track `role` (`output`/`source`). Each status has a colour and a hover label in the editor, and the Retake workflow is integrated so a shot's material lives in the timeline marked by status (owner, 6 Dec 2026, in the Retake session `session_011EzfW4BJ221kXBNRB4xQcG`). The owner also ruled that everything is captured in this one project, and confirmed to the Lead its placement in Release 17, the freeze moving if needed (owner, 6 Dec 2026, Lead session `session_011EzfVzwqZJRctZ5jAQnQc9`).
+**Scope decision:** Accepted — The owner chose one extendable status, settable on a shot or on an individual clip, that replaces today's track `role` (`output`/`source`). Each status has a colour and a hover label in the editor, and the Retake workflow is integrated so a shot's material lives in the timeline marked by status (owner, 6 Dec 2026, in the Retake session `session_011EzfW4BJ221kXBNRB4xQcG`). The owner also ruled that everything is captured in this one project, and confirmed to the Lead its placement in Release 17, the freeze moving if needed (owner, 6 Dec 2026, Lead session `session_011EzfVzwqZJRctZ5jAQnQc9`; [Lead ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7459686697)).
 
-**Prior art:** Read-only source survey on 6 Dec 2026 at astrid-agent `work/r17-film` (that is, `release/17/main` plus `release/17/retake-session`) and astrid-app `release/17/main` `8187f39d`:
+**Prior art:** Read-only source survey on 6 Dec 2026 at astrid-agent `work/r17-film` (that is, `release/17/main` plus `release/17/retake-session`) and astrid-app `release/17/main` `8187f39d838edf2ab2785c23002d33f74c0b9123`:
 
 - **Track role.** It is `output` or `source` in the shared schema (`timeline-config.schema.json:35`). astrid-agent drops `source` in `_exclude_source_tracks` (`banodoco_composer.py:127-150`), which `rendering_backend/__init__.py:73-85`, visualize (`composed_frame.py:1015`), three.js (`run.py:353`) and Remotion (`root_preparation.py:187`) all use. The audio mix (`astrid/core/rendering/storage.py:508`) skips muted tracks but never reads role.
 - **Shots override the role.** `shot_composition_projection.py:348` rewrites a shot's `source` track to `output`, deliberately (commit `665ec5674`, pinned by `tests/fixtures/timeline/shot-layering-v1.json` and its digest).
@@ -32,7 +32,7 @@ Rejected alternatives:
 - **Clip-level `hidden`/`disabled`.** No render path reads them.
 - **Keeping two fixed values and adding labels.** That does not stop shots from overriding the role, and does not let a project define what renders.
 
-**Challenge:** The risky parts are:
+**Challenge:** Not needed — no separate challenge before RS1, which reviews the contract tasks first and protects all three repositories. The risky parts it covers are:
 
 - the shot projection's deliberate `source` to `output` rewrite, which has a pinned shared fixture (TS-7);
 - the preview/export parity promise when the editor plays non-rendering material (TS-14);
