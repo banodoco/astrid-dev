@@ -175,6 +175,9 @@ class FinalRecordTests(unittest.TestCase):
                           "finalized release number gap: 16 must be Final between 15 and 17"])
 
     def test_fixture_and_exact_render_bytes(self):
+        from check_docs import release_errors
+
+        self.assertEqual(release_errors("16.md", RECORD), [])
         self.assertEqual(rr.final_errors(16, RECORD, "0.0.15"), [])
         self.assertEqual(rr.render(16, RECORD, SOURCE, "0.0.15").encode("utf-8"), EXPECTED)
 
