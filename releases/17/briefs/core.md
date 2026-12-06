@@ -4,7 +4,7 @@
 **Releases:** 17
 **State:** running
 **Go:** Owner, 2 Dec 2026; setup changed 3 Dec, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): “a different orchestrator” in Codex that can create sessions; the Lead remains Lead. Start from current `release/16/main` and merge it forward.
-**Orchestrator:** Codex-app thread on the owner's computer, route X (Terra), signing `core-orchestrator`. At the owner's explicit request it creates each manager session itself with `create_thread` ([Codex app](../../../agent/shared/workstreams/codex-app.md#create-a-thread)): “set it up so that I can just send a message to the orchestrator, who will in turn create each of these sessions with the appropriate thing” (owner, 3 Dec 2026). It escalates to the Lead (session `session_011EzfVzwqZJRctZ5jAQnQc9`, signing `release-17-lead`) on [#2696, `board: release 17 lead`](https://github.com/banodoco/astrid-dev/issues/2696), and posts ready plan PRs there.
+**Orchestrator:** Claude Code cloud session, signing `core-orchestrator`; it moved from the Codex app on the owner's instruction (6 Dec 2026), and its session ID is in its first STATUS on [#2686](https://github.com/banodoco/astrid-dev/issues/2686). It cannot create Codex threads: for a new or replacement manager it posts the [manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message) on the board, and the owner pastes it into a new Codex thread. It escalates to the Lead (session `session_011EzfVzwqZJRctZ5jAQnQc9`, signing `release-17-lead`) on [#2696, `board: release 17 lead`](https://github.com/banodoco/astrid-dev/issues/2696), and posts ready plan PRs there.
 **Reviewer:** independent reviewer at each declared review row, within its limit.
 **Board:** [#2686, `board: lane core`](https://github.com/banodoco/astrid-dev/issues/2686), opened by the Lead and taken over by the orchestrator. [#2428](https://github.com/banodoco/astrid-dev/issues/2428) is superseded history.
 
@@ -51,7 +51,7 @@ Review budgets, as recorded in each plan’s inputs:
 
 ## How it runs
 
-**Option:** chatgpt. Managers and orchestrators run on Codex. Authors, reviewers and diagnosis use ChatGPT Pro first, then Extra High when Pro is unavailable. Keep one writer per function. [Release 17 route ruling](../../17.md#rulings)
+**Option:** chatgpt. Managers run on Codex; the orchestrator is a Claude Code cloud session (owner, 6 Dec 2026). Authors, reviewers and diagnosis use ChatGPT Pro first, then Extra High when Pro is unavailable. Keep one writer per function. [Release 17 route ruling](../../17.md#rulings)
 
 Managers prove and merge tasks to plan branches. The orchestrator accepts plans and opens plan PRs. The Lead merges into `release/17/main`.
 
@@ -145,12 +145,12 @@ High-stakes scope or completion changes, access, applicable real machines, crede
 
 ## Launch
 
-Create each Codex session in schedule order. Record session IDs and bindings. Each manager posts STATUS and waits for GO. Stagger GO and require the Lead's handoff before GO for 38 and 94. [Manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message)
+The orchestrator posts each new manager's launch message on the board in schedule order, and the owner pastes it into a new Codex thread. Record session IDs and bindings. Each manager posts STATUS and waits for GO. Stagger GO and require the Lead's handoff before GO for 38 and 94. [Manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message)
 
 Standard three-part orchestrator launch line:
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/17/briefs/core.md on banodoco/astrid-dev main. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/17/briefs/core.md on banodoco/astrid-dev main; you are core-orchestrator, a Claude Code cloud session. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead. First adopt the lane from the Codex orchestrator's handover on #2686 (agent/shared/workstreams/hand-over.md), set your check-ins as scheduled tasks, then post one STATUS with your session ID.
 ```
 
 ## Status

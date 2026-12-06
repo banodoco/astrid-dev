@@ -4,7 +4,7 @@
 **Releases:** 16, continuing in 17, 18
 **State:** running in Release 17. Release 16 work continues on its recorded refs under the new lane allocation.
 **Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026. The owner added Plan 90 on [1 December](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069).
-**Orchestrator:** Codex app chat `Set up dependable orchestrator` on the owner's computer, route S (Sol), mailbox `dependable-orchestrator` (owner, 28 Nov 2026)
+**Orchestrator:** Claude Code cloud session, mailbox `dependable-orchestrator`; it moved from the Codex app chat `Set up dependable orchestrator` on the owner's instruction (6 Dec 2026), and its session ID is in its first STATUS on [#2795](https://github.com/banodoco/astrid-dev/issues/2795). It cannot create Codex threads or use Chrome: it posts a manager launch on the board for the owner to paste.
 **Reviewer:** started by each plan's manager, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
 **Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2795). Earlier messages are on [#2086](https://github.com/banodoco/astrid-dev/issues/2086).
 
@@ -40,7 +40,7 @@ Plan 93 continues from Agent `release/16/plan-93` at `93515dba8276200ba3557d17c3
 **Option:** packets. Each plan's Codex-app manager runs its [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md). The orchestrator proves and merges.
 
 - **Start.** Follow [start-session](../../../agent/shared/workstreams/start-session.md#procedure), read the board and resume from its last STATUS. Pull Dev main at each check-in and reinstall skills if `agent/` changed.
-- **Dispatch.** A new unit gets a fresh chat using its [launch](#start-messages). Authors, reviewers and diagnosis workers use ChatGPT Pro first and Extra High when Pro is unavailable. Managers and the orchestrator use Codex. Continue active chats. Replace a silent writer after 90 minutes. Keep function ownership disjoint.
+- **Dispatch.** A new unit gets a fresh chat using its [launch](#start-messages). Authors, reviewers and diagnosis workers use ChatGPT Pro first and Extra High when Pro is unavailable. Managers use Codex; the orchestrator is a Claude Code cloud session. Continue active chats. Replace a silent writer after 90 minutes. Keep function ownership disjoint.
 - **Proof.** Prove the scratch merge on hosted Linux CI. Post command, SHA, run ID and counts.
 - **Reviews.** Managers run the declared stops and final reviews. Plan 79 LM-R and Plan 31 R16-31-R are next. Plan 90 RS1 closed its blocking rows. [Plan 38 spent its review rounds](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7308831758) and still needs the by-ID gate. Bounded fixes use focused proof. Record retained findings. [Release review rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7310194621)
 - **Merges.** Dependable runs the hosted Linux train. Post `GATE: <PR> <run id> new=0` before merge. [Agent A landed](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7370664822). B timed out on two shards. B and Runtime #151 carry to Release 17.
@@ -143,10 +143,10 @@ Board: <board URL>. Post STATUS once your branch is pushed; end by posting READY
 
 ## Launch
 
-The owner pastes this into a new thread in the Codex app, with Chrome signed in to the owner's ChatGPT account:
+The Lead or the owner starts a Claude Code cloud session with this message:
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/dependable.md on banodoco/astrid-dev main; you are dependable-orchestrator. Created by the owner. First: create your hourly automation, read the lane board, and post one STATUS.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/16/briefs/dependable.md on banodoco/astrid-dev main; you are dependable-orchestrator, a Claude Code cloud session. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead, on the owner's instruction. First adopt the lane from the Codex orchestrator's handover on #2795 (agent/shared/workstreams/hand-over.md), set your hourly check-in as a scheduled task, read the lane board, and post one STATUS with your session ID.
 ```
 
 ## Status
