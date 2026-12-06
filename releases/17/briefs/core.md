@@ -16,16 +16,16 @@ Safe install, update, recovery and saving preserve lived-in state and refuse har
 
 ## Plans and order
 
-Launch managers one at a time in the schedule below. Release 16 owned 38 and 94 until the Lead's handoffs. Record exact continuations and preserve the original review counts and candidates. Dispatch every ready card within its gates and reservations. Write missing cards before dispatch.
+Release 16 owned 38 and 94 until the Lead's handoffs. Record exact continuations and preserve the original review counts and candidates. Dispatch every ready card within its gates and reservations. Write missing cards before dispatch.
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [09](../../../plans/09-install-and-update-confidence/plan.md) `r17-p09-manager` | 17 | R17-0, 09-B disk/pack check, 09-C writing and proof preparation | 09-A journey-file handoff from Qualifier at freeze (3 Dec 08:00Z); 09-C after 38-03; final native proof after 38-02/03; retained UR-15d/i on 38 Agent change; `banodoco/astrid-dev: release/17/plan-09`; `banodoco/astrid-agent: release/17/plan-09` |
-| [122](../../../plans/122-release-17-friction-sweep/plan.md) `r17-p122-manager` | 17 | SW-0a/b/c intake, causes and rebuildable checks | then SW-1 formal sweep, SW-2 routing and R; `banodoco/astrid-dev: release/17/plan-122`; `banodoco/astrid-agent: release/17/plan-122` |
-| [121](../../../plans/121-timeline-commit-contract/plan.md) `r17-p121-manager` | 17 | R17-0 pins R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 in parallel | RS1 before CC-3 and CC-13/14, then parity corpus; `banodoco/astrid-dev: release/17/plan-121`; `banodoco/astrid-agent: release/17/plan-121`; `banodoco/astrid-runtime: release/17/plan-121` |
-| [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `banodoco/astrid-dev: release/17/plan-63`; `banodoco/astrid-app: release/17/plan-63`; `banodoco/astrid-agent: release/17/plan-63`; CC-13 tests/fixtures only `banodoco/astrid-runtime: release/17/plan-63` from `def73d7c7042cda2d533c5a0756cdd20d897c5cc` |
-| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) `r17-p94-manager` | 17 | Handed over 4 Dec 2026 when Release 16 published; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | Plan 90's read-only preview is available; grant-dependent apply remains fail-closed in Release 17. If a retained 94 row needs apply, report the exact dependency to the Lead; do not duplicate issuer/receiver or WS-3 work. `banodoco/astrid-agent: release/17/plan-94`; `banodoco/astrid-dev: release/17/plan-94` |
-| [38](../../../plans/38-one-process-identity/plan.md) `r17-p38-manager` | 17 | Carried rows 38-02/03/08U/10/10W/12/13/14 from the triage round D heads; 38-02/03 native and 38-08U first, each on its own gates | D1 is yes: 38-12 starts after 38-02/03 land, then 38-13/14; read-only design may start now; these rows do not gate freeze or Plan 124 and ship if qualified by freeze. RunPod production SAFE stays withheld (no paid or live checks in 17); `banodoco/astrid-dev: release/17/plan-38`; `banodoco/astrid-agent: release/17/plan-38`; `banodoco/astrid-runtime: release/17/plan-38` |
+| [09](../../../plans/09-install-and-update-confidence/plan.md) | 17 | R17-0, 09-B disk/pack check, 09-C writing and proof preparation | 09-A journey-file handoff from Qualifier at freeze (3 Dec 08:00Z); 09-C after 38-03; final native proof after 38-02/03; retained UR-15d/i on 38 Agent change; `banodoco/astrid-dev: release/17/plan-09`; `banodoco/astrid-agent: release/17/plan-09` |
+| [122](../../../plans/122-release-17-friction-sweep/plan.md) | 17 | SW-0a/b/c intake, causes and rebuildable checks | then SW-1 formal sweep, SW-2 routing and R; `banodoco/astrid-dev: release/17/plan-122`; `banodoco/astrid-agent: release/17/plan-122` |
+| [121](../../../plans/121-timeline-commit-contract/plan.md) | 17 | R17-0 pins R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 in parallel | RS1 before CC-3 and CC-13/14, then parity corpus; `banodoco/astrid-dev: release/17/plan-121`; `banodoco/astrid-agent: release/17/plan-121`; `banodoco/astrid-runtime: release/17/plan-121` |
+| [63](../../../plans/63-dependable-saving/plan.md) | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `banodoco/astrid-dev: release/17/plan-63`; `banodoco/astrid-app: release/17/plan-63`; `banodoco/astrid-agent: release/17/plan-63`; CC-13 tests/fixtures only `banodoco/astrid-runtime: release/17/plan-63` from `def73d7c7042cda2d533c5a0756cdd20d897c5cc` |
+| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 17 | Handed over 4 Dec 2026 when Release 16 published; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | Plan 90's read-only preview is available; grant-dependent apply remains fail-closed in Release 17. If a retained 94 row needs apply, report the exact dependency to the Lead; do not duplicate issuer/receiver or WS-3 work. `banodoco/astrid-agent: release/17/plan-94`; `banodoco/astrid-dev: release/17/plan-94` |
+| [38](../../../plans/38-one-process-identity/plan.md) | 17 | Carried rows 38-02/03/08U/10/10W/12/13/14 from the triage round D heads; 38-02/03 native and 38-08U first, each on its own gates | D1 is yes: 38-12 starts after 38-02/03 land, then 38-13/14; read-only design may start now; these rows do not gate freeze or Plan 124 and ship if qualified by freeze. RunPod production SAFE stays withheld (no paid or live checks in 17); `banodoco/astrid-dev: release/17/plan-38`; `banodoco/astrid-agent: release/17/plan-38`; `banodoco/astrid-runtime: release/17/plan-38` |
 
 **Joined at Release 16 handoff.** Plan 38 joined on 3 Dec 2026 and Plan 94 on 4 Dec 2026, when Release 16 published.
 
@@ -40,26 +40,26 @@ Execution units are in [09](../../../plans/09-install-and-update-confidence/task
 
 Review budgets, as recorded in each plan’s inputs:
 
-| Plan and manager | Review rows and limits |
+| Plan | Review rows and limits |
 | --- | --- |
-| [09](../../../plans/09-install-and-update-confidence/plan.md) `r17-p09-manager` | R ≤1 + 1 spare |
-| [122](../../../plans/122-release-17-friction-sweep/plan.md) `r17-p122-manager` | R ≤1 + 1 spare; no intermediate stop |
-| [121](../../../plans/121-timeline-commit-contract/plan.md) `r17-p121-manager` | RS1 ≤1 after DS-4 and CC-4; R ≤1; + 1 spare total |
-| [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | R0 ≤1 + 1 spare; DS-R shares it; retain R0's broader scope unless owner cuts it |
-| 38 `r17-p38-manager` | RS1 ≤2, R ≤3, R2 ≤2; + 1 spare total, including R2 |
-| 94 `r17-p94-manager` | RS1 and R are one review, 94-K ≤1 + 1 spare |
+| [09](../../../plans/09-install-and-update-confidence/plan.md) | R ≤1 + 1 spare |
+| [122](../../../plans/122-release-17-friction-sweep/plan.md) | R ≤1 + 1 spare; no intermediate stop |
+| [121](../../../plans/121-timeline-commit-contract/plan.md) | RS1 ≤1 after DS-4 and CC-4; R ≤1; + 1 spare total |
+| [63](../../../plans/63-dependable-saving/plan.md) | R0 ≤1 + 1 spare; DS-R shares it; retain R0's broader scope unless owner cuts it |
+| 38 | RS1 ≤2, R ≤3, R2 ≤2; + 1 spare total, including R2 |
+| 94 | RS1 and R are one review, 94-K ≤1 + 1 spare |
 
 ## How it runs
 
 **Option:** chatgpt. Managers run on Codex; the orchestrator is a Claude Code cloud session (owner, 6 Dec 2026). Authors, reviewers and diagnosis use ChatGPT Pro first, then Extra High when Pro is unavailable. Keep one writer per function. [Release 17 route ruling](../../17.md#rulings)
 
-Managers prove and merge tasks to plan branches. The orchestrator accepts plans and opens plan PRs. The Lead merges into `release/17/main`.
+The deployer accepts each READY-PROOF that passes `task accept`. The orchestrator judges everything else: it merges and closes cards, starts reviews, accepts plans and opens plan PRs. The Lead merges into `release/17/main`.
 
-When a ChatGPT author lacks a checkout, the manager uses a free GitHub Actions run on the exact pushed SHA, checks the selectors and imported source, and relays the result. The author submits READY-PROOF after the exact run passes. [Lead proof-venue ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7428790698)
+When a ChatGPT author lacks a checkout, the orchestrator uses a free GitHub Actions run on the exact pushed SHA, checks the selectors and imported source, and relays the result. The author submits READY-PROOF after the exact run passes. [Lead proof-venue ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7428790698)
 
-Plan 122's manager owns `items.md` and SW-1 with up to four rolling slots within lane capacity. Work red first. Run the existing sweep-check on a matching supported checkout and review its verdict and diff. Unsupported runners need SW-0c's native proof disposition. Route larger causes and Plan 124 findings through [triage](../../../agent/shared/workstreams/triage.md). [Sweep workstream](../../../agent/roles/manager/sweep.md)
+The orchestrator owns Plan 122's `items.md` and SW-1 with up to four rolling slots within lane capacity. Work red first. Run the existing sweep-check on a matching supported checkout and review its verdict and diff. Unsupported runners need SW-0c's native proof disposition. Route larger causes and Plan 124 findings through [triage](../../../agent/shared/workstreams/triage.md). [Sweep workstream](../../../agent/roles/manager/sweep.md)
 
-- **Start.** Post `LAUNCH r17-p<PP>-manager` with review limits.
+- **Start.** The deployer starts each READY card's chat within its limits; the orchestrator keeps every plan's queue full.
 - **Dispatch.** Follow card gates and reservations.
 - **Proof.** Follow the pipeline.
 - **Reviews.** Use declared limits.
@@ -70,35 +70,27 @@ Plan 122's manager owns `items.md` and SW-1 with up to four rolling slots within
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Orchestrator STATUS | hourly at :25 | Hosted capacity and machine bookings | lane closes |
-| Manager check-in | every 30 min, at its minutes below | STATUS on material changes or actionable flags | lane closes |
+| Orchestrator | hourly at :25; every 10 min while active ([adaptive cadence](../../../agent/shared/workstreams/check-in.md#adaptive-cadence)) | Hosted capacity and machine bookings | lane closes |
+| Deployer | every 10 min while there is work, hourly after 3 quiet ticks ([adaptive cadence](../../../agent/shared/workstreams/check-in.md#adaptive-cadence)) | STATUS on #3191 when something changed, at least hourly | lane closes |
 | Zoom-out | off | none | — |
 
-Post STATUS on #2686 and escalations to `release-17-lead` on #2696. Lead checks at :37 and answers questions at :07. Proceed within lane authority. [Check-in procedure](../../../agent/shared/workstreams/check-in.md)
-
-Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Send through Chrome at your slot as [Share Chrome](../../../agent/shared/workstreams/codex-app.md#share-chrome) says: no lease, the Chrome extension only, in tabs your thread opened. Read replies at the next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
-
-| Manager | Minutes past the hour ([Manager slots](../../17.md#manager-slots)) | Manager thread model | Board |
-| --- | --- | --- | --- |
-| `r17-p09-manager` | :00 and :30 | Luna | [#2687](https://github.com/banodoco/astrid-dev/issues/2687) |
-| `r17-p122-manager` | :02 and :32 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
-| `r17-p121-manager` | :04 and :34 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
-| `r17-p63-manager` | :06 and :36 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
-| `r17-p38-manager` | :09 and :39 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
-| `r17-p94-manager` | :11 and :41 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
-
+Post STATUS on #2686 and escalations to `release-17-lead` on #2696. The Lead checks at :37 and answers questions at :07. Proceed within lane authority. [Check-in procedure](../../../agent/shared/workstreams/check-in.md)
 ## Roles
 
 Reviewers are independent. The [Plan 124 Qualifier](../../../plans/124-release-17-qualification/checks.md) reports to the Lead and proves the integrated candidate.
 
-- **Manager:** Plan 09 `r17-p09-manager` (board [#2687](https://github.com/banodoco/astrid-dev/issues/2687)).
-- **Manager:** Plan 122 `r17-p122-manager` (board [#2690](https://github.com/banodoco/astrid-dev/issues/2690)).
-- **Manager:** Plan 121 `r17-p121-manager` (board [#2691](https://github.com/banodoco/astrid-dev/issues/2691)).
-- **Manager:** Plan 63 `r17-p63-manager` (board [#2692](https://github.com/banodoco/astrid-dev/issues/2692)).
-- **Manager:** Plan 38 `r17-p38-manager` (board [#2693](https://github.com/banodoco/astrid-dev/issues/2693)).
-- **Manager:** Plan 94 `r17-p94-manager` (board [#2694](https://github.com/banodoco/astrid-dev/issues/2694)).
+- **Orchestrator:** `core-orchestrator` answers to the owner for this lane. It may cut and merge plan branches, merge tasks into their plan branch by [close a task](../../../agent/shared/workstreams/close-task.md) (`task close --as orchestrator`), start and host reviews, open plan PRs and post on boards. Since the switch to a deployer it also does the plan managers' judgement, as [orchestrator: lanes with a deployer](../../../agent/roles/orchestrator.md#lanes-with-a-deployer) says.
+- **Deployer:** `core-deployer-manager`. Plans: 09, 122, 121, 63, 38, 94. It follows [deployer](../../../agent/roles/deployer.md) and [deploy ChatGPT chats](../../../agent/roles/deployer/chatgpt.md). It deploys every open card on these plans. It excludes cards marked check by hand and two-repository cards; those go to `core-orchestrator`. At most 4 open writers and 2 new starts per 10-minute tick. It accepts each READY-PROOF that passes `task accept`; the rest go to `core-orchestrator`. Worker chats post on their plan board to `core-orchestrator`. Deployer board: [`board: lane core deployer` (#3191)](https://github.com/banodoco/astrid-dev/issues/3191), for the deployer's STATUS and its own problems, to `core-orchestrator`; the Lead reads it at each check-in.
+- **Stopped plan managers:** r17-p09-manager, r17-p122-manager, r17-p121-manager, r17-p63-manager, r17-p38-manager and r17-p94-manager hand over by [switch a lane to a deployer](../../../agent/shared/workstreams/switch-to-deployer.md), switch off their own check-ins and stop on the switch day; their threads are kept, paused.
 
-Pass the manager name from this list as `--session` for workflow CLI commands. Use the Codex thread ID for chat routing.
+- **Plan board, Plan 09:** https://github.com/banodoco/astrid-dev/issues/2687
+- **Plan board, Plan 122:** https://github.com/banodoco/astrid-dev/issues/2690
+- **Plan board, Plan 121:** https://github.com/banodoco/astrid-dev/issues/2691
+- **Plan board, Plan 63:** https://github.com/banodoco/astrid-dev/issues/2692
+- **Plan board, Plan 38:** https://github.com/banodoco/astrid-dev/issues/2693
+- **Plan board, Plan 94:** https://github.com/banodoco/astrid-dev/issues/2694
+
+Pass `core-deployer-manager` or `core-orchestrator` as `--session` for workflow CLI commands.
 
 For a task reservation, put the exact `--holder` value in the worker's `from_session` field, including in its `READY-PROOF` envelope. If the ChatGPT conversation has a separate ID, record it in the launch receipt.
 
@@ -145,12 +137,20 @@ High-stakes scope or completion changes, access, applicable real machines, crede
 
 ## Launch
 
-The orchestrator posts each new manager's launch message on the board in schedule order, and the owner pastes it into a new Codex thread. Record session IDs and bindings. Each manager posts STATUS and waits for GO. Stagger GO and require the Lead's handoff before GO for 38 and 94. [Manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message)
+The plan managers have stopped (see Roles). The deployer starts every chat; the orchestrator writes no manager launch messages.
 
 Standard three-part orchestrator launch line:
 
 ```text
 Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/17/briefs/core.md on banodoco/astrid-dev main; you are core-orchestrator, a Claude Code cloud session. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead. First adopt the lane from the Codex orchestrator's handover on #2686 (agent/shared/workstreams/hand-over.md), set your check-ins as scheduled tasks, then post one STATUS with your session ID.
+```
+
+## Deployer launch
+
+The owner pastes this into a new Codex-app thread that can use the browser, before the switch; it waits on standby until the Lead's ACTIVATE on #3191.
+
+```text
+You are core-deployer-manager, the deployer of the Release 17 core lane, starting on standby. Pull banodoco/astrid-dev main and install the skills into ~/.agents/skills. Save your board identity once: python3 scripts/boards.py whoami --as core-deployer-manager --set name=core-deployer-manager session=core-deployer-manager run=release-17-core-deployer board=3191. Set a heartbeat automation in this thread every hour (rrule FREQ=HOURLY;BYMINUTE=48;BYSECOND=0). Then post one first STATUS on your deployer board #3191 with python3 scripts/boards.py post --as core-deployer-manager, to release-17-lead. It names the automation, how many ChatGPT chats this account can run at once, and "standby". STANDBY: at each heartbeat, pull main and read #3191. Until it has an ACTIVATE RULING from release-17-lead, do nothing else and post nothing. ON ACTIVATE: change the automation to every 10 minutes (rrule FREQ=HOURLY;BYMINUTE=1,11,21,31,41,51;BYSECOND=0) and follow the adaptive cadence in agent/shared/workstreams/check-in.md. Your role is agent/roles/deployer.md and your tick is agent/roles/deployer/chatgpt.md. Your brief is releases/17/briefs/core.md (Roles: your Deployer line, the plan boards, core-orchestrator). First adopt every open chat on the plan boards: the managers' HANDOVER posts, plus any held card or start record with no handover (switch-to-deployer, adopt step); start nothing on a card that already has a chat. Then tick. Post tick STATUS and your own problems (TOOL-FAULT, BLOCKED) on #3191 to core-orchestrator; card posts go on the plan boards. You judge nothing: anything needing a decision goes to core-orchestrator.
 ```
 
 ## Status
