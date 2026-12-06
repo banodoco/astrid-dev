@@ -10,7 +10,7 @@
 
 **Estimate:** 4–5 task-days (3 X, 3 N), about 2 calendar days with parallel chats, plus one review round.
 
-**Waiting on:** Sense-check of the reshaped rows, then the Lead's claim.
+**Waiting on:** The run start: who is accountable and which workers run the cards.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
