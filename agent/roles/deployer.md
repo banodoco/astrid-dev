@@ -18,8 +18,8 @@ Keep the lane's worker chats busy, up to the cap, with no judgement.
 - release a card whose chat never started, with the reason.
 
 **Never:**
-- judge a READY-PROOF;
-- merge, close or edit a row;
+- judge a READY-PROOF that fails a mechanical check: it goes to the orchestrator;
+- merge in any way but a fast-forward, or edit a row by hand;
 - answer a BLOCKED;
 - start a review;
 - change a card's scope.

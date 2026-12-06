@@ -38,7 +38,10 @@ This page is the one home for closing a task. The [pipeline](../pipeline.md#bran
    - If the card has a review stop, the reviewed tree equals the tree you will merge (`git rev-parse <sha>^{tree}`); if it differs, run the next review round, not a merge. Without a review stop, a changed tree needs only the task's focused proof on the tree you will merge.
 3. **Make the evidence durable.** Every claim cites something another session can read: a CI run id, or the counts and failing ids pasted into the post. A path inside your container is never the only evidence: logs that back a reported count go into a CI run or into the post before the folder is deleted.
 4. **Merge and record.**
-   - Merge with `--no-ff` in a scratch worktree, run the task's focused proof on the merged tree and push. The plan PR's full CI stays the quality gate: compare its failures with the base by test id; the bar is no new failures, never all green. Do not post a second MERGED by hand.
+   - **Fast-forward.** If the task head contains the plan branch head (the worker merged it in and proved that commit), fast-forward the plan branch to the task head: `git push origin <task head>:refs/heads/<plan branch>`, never `--force`. Close with `--merge <task head> --run <the worker's focused-proof run>`. That run is on the exact merged commit, so there is no second proof. If the task head is already inside the plan branch, close the same way with no push.
+   - **Behind.** If the plan branch has moved past the task head's base, don't merge. Send the card back: merge the current plan head in, push, re-prove.
+   - **`--no-ff`** only when the worker cannot bring its branch up to date. Merge in a scratch worktree, run the task's focused proof on the merged tree, and push.
+   - The plan PR's full CI stays the quality gate: compare its failures with the base by test id; the bar is no new failures, never all green. Do not post a second MERGED by hand.
    - At step 6, after cleanup, record the close:
 
      ```text

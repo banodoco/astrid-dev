@@ -40,7 +40,7 @@ Dispatch, advise and unblock according to the run.
 
 Where the lane brief names a [deployer](deployer.md), there are no plan managers, and the orchestrator takes over their judgement. Each check-in:
 
-1. **Proofs in.** Check each READY-PROOF on the plan boards against its card's scope and focused proof. Merge it into the plan branch, prove the merged tree, and run `task close <plan> <card> --as orchestrator`. Or post a RESUME to the holder that says what to fix.
+1. **Proofs in.** The deployer accepts every READY-PROOF that passes its mechanical check: it fast-forwards the plan branch and runs `task close`. You get only the proofs it routes to you: `claims left`, a review stop, or a failed check. Judge those, closing with `--as orchestrator` as [close a task](../shared/workstreams/close-task.md) says, or post a RESUME to the holder that says what to fix. Read the diffs of accepted cards at the plan's review rows.
 2. **Blocks.** Answer each BLOCKED with a RESUME to the holder. Release a dead chat once you confirm it stopped; its next chat continues the branch head.
 3. **Keep each plan's queue full.** For each unfinished plan with no READY card, find why (an open dependency, a vague card, a card that spans two repositories, a hold) and fix its rows.
 4. **Routed cards.** Handle the cards the deployer's STATUS hands you: check by hand, CHECK, or two repositories.
