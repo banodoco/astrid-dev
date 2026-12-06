@@ -921,8 +921,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"[x] merged {merge}; READY-PROOF {ready}; proof {proof}; claims left: none stated",
                       self.tasks.read_text(encoding="utf-8"))
         closed = self.state()["comments"][str(self.board)][-1]["body"]
-        self.assertIn(f"closed: proof {proof} (READY-PROOF {ready}), review not recorded, tree matches, "
-                      "claims left: none stated, branch deleted, worktree removed", closed)
+        self.assertIn(f"closed: proof {proof} (READY-PROOF {ready}), review not recorded, "
+                      "claims left: none stated, branch deleted", closed)
         self.assertIn(f"from_session: {self.MANAGER}", closed)
 
     def test_close_refuses_a_run_that_did_not_run_on_the_merge(self):
@@ -1031,8 +1031,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       "--worktree-removed", "--review", "not needed: route N",
                       "--checkout", "/nonexistent", "--claims-left", "none")
         closed = self.state()["comments"][str(self.board)][-1]["body"]
-        self.assertIn(f"review not needed: route N, tree matches, claims left: none, "
-                      f"branch retained at {head}, worktree removed", closed)
+        self.assertIn(f"review not needed: route N, claims left: none, "
+                      f"branch retained at {head}", closed)
+        self.assertNotIn("worktree removed", closed)
         # The closure satisfies a dependent card's claim.
         result = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
                              "--holder", "worker-2", dry_run=True)
@@ -1204,11 +1205,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         lines = self.tasks.read_text(encoding="utf-8").splitlines(keepends=True)
         row = next(i for i, line in enumerate(lines) if line.startswith("| D-1"))
         cells = lines[row].rstrip("\n").split("|")
-        cells[-2] = " [~] routed: inherited and nonblocking (https://github.com/o/r/issues/1) "
+        for progress in ("[~] routed: inherited and nonblocking (https://github.com/o/r/issues/1)",
+                         "moved to Plan 121 (owner, 2 Dec 2026)",
+                         "Deferred to Release 18; gate moved to Plan 75"):
+            with self.subTest(progress=progress):
+                cells[-2] = f" {progress} "
+                lines[row] = "|".join(cells) + "\n"
+                self.tasks.write_text("".join(lines), encoding="utf-8")
+                result = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+                self.assertFalse([line for line in result
+                                  if line.startswith(("CHECK", "READY D-1"))], result)
+        cells[-2] = " Release 17 "
         lines[row] = "|".join(cells) + "\n"
         self.tasks.write_text("".join(lines), encoding="utf-8")
         result = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
-        self.assertFalse([line for line in result if line.startswith(("CHECK", "READY D-1"))], result)
+        self.assertIn("READY D-1", result)
 
     def test_task_ready_reads_card_ids_out_of_prose_depends_cells(self):
         from otto_dev import _dev_task_ready_lines
@@ -1277,7 +1288,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         result = self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
         self.assertEqual(len(result.posted), 1)
         closed = self.state()["comments"][str(self.board)][-1]["body"]
-        self.assertIn("review not recorded, tree matches,", closed)
+        self.assertIn("review not recorded, claims left:", closed)
         self.assertIn(f"closed: proof {proof}", closed)
         self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
     def test_carried_row_keeps_its_move_marker_through_claim_and_close(self):
