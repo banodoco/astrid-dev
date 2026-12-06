@@ -16,9 +16,9 @@
 
 **Review rounds:** RS1 at most 1 round, on the integrated stage 1 contract (astrid-agent#745) inside `release/17/main` before the Release 17 candidate, starting from sense-check findings 5, 6, 7 and 13; R at most 1 round, after the Release 18 stages. Total budget 2 rounds; 0 used. Proposed by the [sense check](./evidence/sense-check.md) (finding 2) and agreed by the Release 17 Lead on 6 Dec 2026 ([ruling, item 3](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7456614711)).
 
-**Run start:** Pending — No run is authorized by this record. Stage 1 start is the owner's ruling D1 (5 Dec 2026). The Run start line is written when a manager is recorded, with the owner's go, authority and limits.
+**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. D1 (5 Dec 2026) authorizes stage 1, and the [Lead placement](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7459186579) assigns RS1 only to `r17-p87-manager`.
 
-**Readiness:** Not run. `plan ready` requires accepted scope, the review rounds above agreed, and the sense check recorded.
+**Readiness:** 2026-12-06 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:c4d25e6df534a5fe4c7578e6706b11be8a9e075f41a8117934744f36aecc08db
 
 ## Owner decisions
 
@@ -42,9 +42,7 @@ The Included plans line now in `releases/17.md`, added by [astrid-dev#3028](http
 - **Line:** `- Plan 125 linked to ../plans/125-element-runtime-adapters/plan.md, then: — (stage 1 only; owner, 5 Dec 2026; placed by the Lead 6 Dec 2026, later stages to Release 18; stage 1 commits on release/17/element-runtime-adapters ce50e5cc8 land through release/17/plan-125) Element runtime adapters, stage 1: elements drawn by a Python renderer render through the FFmpeg element windows in the final render. Editor preview proxies, transparency work and pack-contributed adapters (stages 2 to 4) are in Release 18.`
 
 - **Who:** the requester's session (`session_011EzfVz1fxxQPePJoDyr17s`) prepared [astrid-dev#3028](https://github.com/banodoco/astrid-dev/pull/3028) with `Owner decision needed: accept Release 17 Included plans for Plan 125 (stage 1 only, decision D4)`, as the Release 17 Lead asked; the owner approves it.
-- **Then:** set `Status` in `plan.md` from `queued` to `active` (one line, six-line header), and run `plan claim` by the Lead, once the line has landed on `main`.
-
-Until then `active` is refused by the checks (`active_plan_errors`: a plan with status active must be listed by an unpublished release brief), so this plan is `queued`.
+- **Activation:** the Lead assigned RS1 to the dependable lane. The lane orchestrator records the owner and claim for this assignment after the Run start record is on main.
 
 ## Source identities
 

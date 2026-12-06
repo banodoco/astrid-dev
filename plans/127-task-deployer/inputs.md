@@ -14,13 +14,13 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 - `scripts/boards.py`: `post --as`, `inbox`. `scripts/board_health.py`: quiet and unanswered signals by sender.
 - Legacy dispatch packets (`releases/<N>/packets/<id>.md`, glossary) were a separate brief file per task. This plan does not bring them back: the row is the brief.
 
-**Approach:** Reuse the row as the queue and the brief, the holder field as "active", and board posts as the done and blocked signals. Add two commands (`deploy status`, `deploy next`), one transition (`task release`), and one role page. Rejected: a separate queue file or per-card brief files, which would be state to keep in sync; and a deployer with judgement, which would duplicate the orchestrator.
+**Approach:** Since this plan was drafted, the H3 lane started running a deployer from documents alone ([pilot](../../releases/16/briefs/h3.md), 6 Dec 2026), and acceptance by fast-forward landed with no new code (Dev #3167). The plan now replaces that pilot's hand-made props with general capabilities in the existing commands: role guards, `task accept`, holder and capacity reads in `task ready`, `task release`, health signals, checkable dependencies and readable recovery posts. Rejected: a deployer-only `deploy` script (the owner asked for general tooling, Lead session 6 Dec 2026); a separate queue file or per-card brief files, which would be state to keep in sync; and a deployer with judgement, which would duplicate the orchestrator.
 
-**Challenge:** Pending — the owner asked for an independent sense-check for loose ends and over-engineering. Next: Astra sense-check of this draft, recorded here with its report.
+**Challenge:** Pending — Astra's third pass on the earlier draft (`1ded71ef`) returned HOLD with six blocking findings: actor authority, eligibility, the cap, recoverability, reply delivery and scope. DP-1 to DP-4 and DP-6 answer them in this reshape, and an internal walkthrough against the running H3 process (6 Dec 2026) dropped a row for dependencies `task ready` already resolves and added lane mode, progress-PR publishing and approved acceptance. Next: an Astra sense-check of these rows, recorded here.
 
-**Proof and limits:** A test fixture per command (cap refusal, release returning a card to READY, state from posts). Then the one-day pilot measures in [plan.md](plan.md#completion). Not shown: lanes other than the pilot, and chat creation without a browser.
+**Proof and limits:** A focused test per row through the public CLI, then one day on the H3 lane against the measures in [plan.md](plan.md#completion). Not shown: lanes other than H3, and chat creation without a browser.
 
-**Review rounds:** R at most 1 round, after the pilot, on the commands, role pages and pilot report together. No RS1: nothing user-facing builds on an intermediate result.
+**Review rounds:** R at most 1 round, after DP-6, on all rows together. No RS1: nothing user-facing builds on an intermediate result.
 
 **Run start:** Pending — No run is authorized. Next: the owner places the run (recommended: Release 17, H3 lane pilot, after the sense-check). Then record these fields once in this line:
 
@@ -43,14 +43,8 @@ Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release
 
 Record plan rulings in the [ruling format](../../agent/shared/run-contract.md#coordination-boards-and-check-ins). Number each decision the owner must make (`D1`, `D2`, …) with the options, your recommendation, and the [default and the date it applies](../../agent/shared/workstreams/flags.md#raising-a-flag); when decided, rewrite it as a ruling-format bullet. If there are none, write `None` and keep the heading.
 
-- **D1 Where the pilot runs.**
-  - Options: (a) Release 17's H3 lane now, where Plan 68 has no open card and Plan 66 has none ready, so retiring its managers is low-risk; (b) start of Release 18.
-  - Recommendation: (a).
-  - Default: (a), from Tue 8 Dec 2026 unless the owner says otherwise.
-- **D2 Caps.**
-  - Options: `max_active` 6 and `new_per_tick` 2 on a 10-minute tick (the owner's numbers); or add a per-lane cap once more than one lane uses the deployer.
-  - Recommendation: 6 and 2 for the one-lane pilot; decide a per-lane cap only when a second lane joins.
-  - Default: 6 and 2, from the first deployer run.
+- **D1 Where it runs.** Ruled: the H3 lane, already running a deployer from documents (owner, 6 Dec 2026, Lead session).
+- **D2 Caps.** Ruled: `max_active` 6 and `new_per_tick` 2 for one lane; a per-lane cap only when a second lane joins (owner's numbers, 6 Dec 2026).
 
 ## Source identities
 

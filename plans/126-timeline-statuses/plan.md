@@ -4,13 +4,13 @@
 
 **Goal:** A creator keeps everything a shot is made from (previs, guides, drafts, approved takes) in the timeline, sees each piece's status as a coloured tag, watches it all in the editor, and exports only what is meant to ship.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned; requested by the owner on 6 December 2026 for Release 17
+**Owner:** retake-session
 
 **Estimate:** About 6 to 8 engineering days across Runtime, Agent, App and the Retake docs; TS-14 (editor preview) and TS-18 (placement) carry most of the uncertainty.
 
-**Waiting on:** The Release 17 Lead's placement in [Release 17](../../releases/17.md) and an owner for the run.
+**Waiting on:** The Run start PR to merge, then the Lead's plan claim; Release 17 placement is ruled ([Lead ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7459686697)).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -27,7 +27,7 @@ This project replaces the two-value track role with one extendable **status**:
 - **Rendering.** One shared predicate decides what renders, in the export payload builder and the audio mix; shot placement carries the status through.
 - **The editor.** It shows every status: a coloured chip on clips, track headers and shot bands, with the full name and description on hover, and a faint hatch on material that will not render. A toggle switches preview between **Everything** (the editor's default) and **Output only** (what export renders). The status picker lists every status and can add a new one with a colour and a renders choice.
 - **Retake.** A shot holds a previs lane, its guide material and a takes lane. Takes arrive as `draft`; approving one in the shot plan makes it `output`. The plan's `takes` point at clips; its generation `inputs` stay media ids.
-- **Compatibility.** Existing documents keep working: `role: "source"` reads as `reference` and `role: "output"` as `output`.
+- **Compatibility.** None, by the owner's rule: `role` is replaced by `status`, not aliased. A document with the old `role` is refused, including `role: "source"` and `role: "output"`.
 
 In scope: the Runtime timeline schema, astrid-agent (data, SDK, CLI, rendering, Retake docs and shot plans), astrid-app (editor display, picker, preview toggle) and the Minkhole cut as the proving project.
 
@@ -43,7 +43,7 @@ TS-1, the Runtime schema, goes first, because astrid-agent and astrid-app both p
 
 ## Interfaces and handoff
 
-- **Consumes:** the Runtime timeline schema at `release/17/main` `def73d7c`, vendored into astrid-agent through `runtime.lock.json` and into astrid-app; astrid-agent `release/17/main` `d4904ca6`; astrid-app `release/17/main` `8187f39d`.
+- **Consumes:** the Runtime timeline schema at `release/17/main` `def73d7c`, vendored into astrid-agent through `runtime.lock.json` and into astrid-app; astrid-agent `release/17/main` `93674807`; astrid-app `release/17/main` `8187f39d`.
 - **Produces:**
   - a timeline schema with an open `status` on tracks and clips and a status registry in `meta`;
   - an SDK and CLI to set and select statuses (`tag(status=)`, `--status`, `status=guide`);
@@ -56,7 +56,7 @@ TS-1, the Runtime schema, goes first, because astrid-agent and astrid-app both p
 
 - **Minkhole.** The Minkhole cut holds each shot's previs, guides and takes as statuses. In the editor, Everything plays all of it with the chips visible, and Output only matches the exported render frame for frame.
 - **Custom status.** An added status with `renders: false` disappears from export and stays in the editor.
-- **Old documents.** A document with `role: "source"` renders as it did before.
+- **Old documents.** A document with the old `role` is refused, not read.
 - **Negative cases:**
   - a `draft` clip placed above the `output` take is absent from export;
   - an unknown status without the `x-` prefix is refused when set;

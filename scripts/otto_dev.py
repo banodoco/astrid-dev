@@ -1733,7 +1733,10 @@ def _dev_review_limits_at_claim(workspace, args):
 
 def _dev_board_reference(ctx):
     """The documented board link, if the start record already has one."""
-    pattern = r"https://github\.com/" + re.escape(ctx.repository) + r"/issues/([1-9]\d*)"
+    # A comment link (a ruling, a decision) points into an issue but is not a
+    # board link; only bare issue links name a board.
+    pattern = (r"https://github\.com/" + re.escape(ctx.repository)
+               + r"/issues/([1-9]\d*)(?![\d#])")
     if ctx.lane:
         roles = _dev_section(ctx.lane_text, "Roles")
         dedicated = re.findall(rf"(?m)^[-*] \*\*Manager board, Plan 0*{ctx.number}:\*\* (.+)$", roles)
@@ -3080,6 +3083,31 @@ def _dev_verified_review_record(workspace, ctx, board, row):
     return [(repository, head) for repository, _, head in ranges]
 
 
+def _dev_cut_contains(workspace, ctx, repository, merge):
+    """A plan PR merged into main before its release branch was cut has landed.
+
+    The release record's Cut at for release/<N>/main must contain the merge
+    commit; an uncut or unrecorded release branch never qualifies.
+    """
+    import release_carry
+
+    if not isinstance(merge, str) or not _DEV_SHA.fullmatch(merge):
+        return False
+    text = release_carry.open_pages(workspace.root).get(ctx.release)
+    if text is None:
+        return False
+    _, rows, _ = _dev_release_branch_rows(text)
+    owner = ctx.repository.split("/")[0]
+    cuts = [cells[3] for _, cells in rows
+            if cells[2] == "release" and cells[1].strip(chr(96)) == f"release/{ctx.release}/main"
+            and (ctx.repository if cells[0] == "astrid-dev"
+                 else f"{owner}/{cells[0]}").casefold() == repository]
+    if len(cuts) != 1 or not _DEV_SHA.fullmatch(cuts[0]):
+        return False
+    comparison = _dev_api("GET", f"/repos/{repository}/compare/{merge}...{cuts[0]}?per_page=1")
+    return isinstance(comparison, dict) and comparison.get("status") in {"ahead", "identical"}
+
+
 def _dev_complete_state(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
@@ -3127,6 +3155,9 @@ def _dev_complete_state(workspace, args):
         result = _dev_api("GET", f"/repos/{repository}/pulls/{hit[2]}")
         base = result.get("base") or {}
         head = result.get("head") or {}
+        if base.get("ref") == "main" and landing != "main" and _dev_cut_contains(
+                workspace, ctx, repository, result.get("merge_commit_sha")):
+            landing = "main"
         if (result.get("merged") is not True or base.get("ref") != landing
                 or head.get("ref") != branch or not _DEV_SHA.fullmatch(result.get("merge_commit_sha") or "")
                 or (head.get("repo") or {}).get("full_name", "").casefold() != repository
