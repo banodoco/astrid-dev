@@ -32,8 +32,8 @@ The deployer's own last STATUS is a courtesy to the reader, not its state: holde
 
 ## Procedure
 
-1. **Read.** Run `git pull --ff-only`. Then run `python3 scripts/astrid_dev.py task ready --lane <the lane brief> --held`. It lists each held card with its holder, chat link, base SHA, state and the board id to act on. The state is one of unstarted, active, blocked, stale, nudged, proof, or resume waiting (stale means 120 minutes without a post or a push). A card whose claim or acceptance is not yet on `main` still counts, so a claim you made a minute ago is never started twice.
-   - If no holder is in a state that needs you (a reply to deliver, a proof to accept, a stale chat), no card is free, and your last STATUS is under an hour old, stop and post nothing.
+1. **Read.** Run `git pull --ff-only`. Then run `python3 scripts/astrid_dev.py task ready --lane <the lane brief> --held`. It lists each held card with its holder, chat link, base SHA, state and the board id to act on. The state is one of unstarted, active, blocked, stale, nudged, proof, or resume waiting (stale means 60 minutes without a post or a push). A card whose claim or acceptance is not yet on `main` still counts, so a claim you made a minute ago is never started twice.
+   - If no holder is in a state that needs you (a reply to deliver, a proof to accept, a stale chat, or an open chat that has stopped generating), no card is free, and your last STATUS is under an hour old, stop and post nothing.
 2. **Deliver replies first.** For each holder whose state is `resume waiting`, or `blocked` or `stale` with an orchestrator reply, the board id names the RESUME or reply. These need no opening: the chat is already open.
    - Read the post's full body on GitHub.
    - Open the chat from its recorded link and check that the reply isn't already there.
@@ -43,8 +43,11 @@ The deployer's own last STATUS is a courtesy to the reader, not its state: holde
    - If it refuses as **behind**, the plan branch moved. Send the chat "Merge `origin/<plan branch>` at `<head>` into your branch, push, re-prove, then post READY-PROOF again". That uses an opening, so ask `--free` first.
    - If it refuses for any other reason (claims left, a review stop, a red or missing run, a wrong tip or holder), post the command's reason to the orchestrator and take no other step. The orchestrator judges and may accept with `--approved`.
    - If the command itself faults (a push or a post fails), post `TOOL-FAULT` with the exact command and output.
-4. **Silence.** The `--held` state says whose move it is.
-   - **`stale`:** the chat's move. It has had no post and no push to its task branch for 120 minutes. Post one `MESSAGE` to the holder (the nudge) and send the chat "Post STATUS, READY-PROOF or BLOCKED now". The card shows as `nudged` from then on.
+4. **Silence.** First glance at every open chat in the browser, not only the stale ones; `--held` says whose move it is, and the glance says whether the chat is still working.
+   - **Still generating:** leave it alone, whatever its state.
+   - **Stopped generating** (it finished, or stopped with an error) with no READY-PROOF or BLOCKED posted since its last instruction: send the chat "Post READY-PROOF, BLOCKED or STATUS on the board now", and post one `MESSAGE` to the holder on the plan board. Do not wait for it to go stale.
+   - **Still nothing at the next tick:** post `FLAG` to the orchestrator, as for `nudged` below. Do not release it yourself.
+   - **`stale`:** the chat's move. It has had no post and no push to its task branch for 60 minutes. If the glance did not already nudge it this tick, post one `MESSAGE` to the holder and send the chat "Post READY-PROOF, BLOCKED or STATUS on the board now". The card shows as `nudged` from then on.
    - **`nudged` and still silent at the next tick:** post `FLAG` to the orchestrator, who decides whether to release it. Do not release it yourself.
    - **`blocked`, or `proof` with no RESUME:** the orchestrator's move. Send the chat nothing; it is waiting correctly. After 60 minutes, post `FLAG` to the orchestrator naming the card and the post it has not answered, and list it under overdue in your STATUS.
    - **A chat that died** (it will not load after one reload, or shows a limit warning): see [dead chats](#dead-chats).
