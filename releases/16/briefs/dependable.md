@@ -86,6 +86,8 @@ The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the W
 
 - **Manager board, Plan 93:** https://github.com/banodoco/astrid-dev/issues/2849
 
+- **Manager board, Plan 125:** https://github.com/banodoco/astrid-dev/issues/3168
+
 ## Standing rulings
 
 - **Scope:** Release 16 is CPU/Linux. Desktop and Windows remain unqualified. Only the owner restores rows marked Release 17. No automatic paid rental. (Owner and Lead, 28 Nov)
