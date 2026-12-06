@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** The owner chose one extendable status, settable on a shot or on an individual clip, that replaces today's track `role` (`output`/`source`). Each status has a colour and a hover label in the editor, and the Retake workflow is integrated so a shot's material lives in the timeline marked by status (owner, 6 Dec 2026, in the Retake session `session_011EzfW4BJ221kXBNRB4xQcG`). The owner also ruled that everything is captured in this one project.
+**Scope decision:** Accepted — The owner chose one extendable status, settable on a shot or on an individual clip, that replaces today's track `role` (`output`/`source`). Each status has a colour and a hover label in the editor, and the Retake workflow is integrated so a shot's material lives in the timeline marked by status (owner, 6 Dec 2026, in the Retake session `session_011EzfW4BJ221kXBNRB4xQcG`). The owner also ruled that everything is captured in this one project, and confirmed to the Lead its placement in Release 17, the freeze moving if needed (owner, 6 Dec 2026, Lead session `session_011EzfVzwqZJRctZ5jAQnQc9`).
 
 **Prior art:** Read-only source survey on 6 Dec 2026 at astrid-agent `work/r17-film` (that is, `release/17/main` plus `release/17/retake-session`) and astrid-app `release/17/main` `8187f39d`:
 
