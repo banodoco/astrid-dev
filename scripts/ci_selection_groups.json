@@ -33,6 +33,7 @@
   "groups": {
     "workspace-wide": {
       "inputs": [
+        "scripts/qualification/test_runpod_check.py",
         "scripts/test_38_continuation_claim.py",
         "scripts/test_38_continuation_close.py",
         "scripts/test_agent_documents.py",
@@ -300,7 +301,6 @@
     "sweep-runtime": {
       "inputs": [
         "env/**",
-        "scripts/baseline_diff.py",
         "scripts/sweep_check.py",
         "scripts/test_baseline_diff.py",
         "scripts/test_runtime_fixture_preflight.py",
