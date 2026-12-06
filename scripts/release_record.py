@@ -201,9 +201,22 @@ def _manifest_json(raw):
 
 def _require_manifest(raw, expected, label):
     actual = _manifest_json(raw)
-    # Ignore formatting and object key order, but do not conflate JSON booleans
-    # with numbers (Python's ordinary equality considers True equal to 1).
-    if json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
+    # Compare parsed JSON values, treating integers and floats as numbers
+    # but keeping booleans distinct from numbers at every nesting level.
+    def equal(left, right):
+        if type(left) in (int, float) and type(right) in (int, float):
+            return left == right
+        if type(left) is not type(right):
+            return False
+        if isinstance(left, dict):
+            return left.keys() == right.keys() and all(
+                equal(left[key], right[key]) for key in left)
+        if isinstance(left, list):
+            return len(left) == len(right) and all(
+                equal(a, b) for a, b in zip(left, right))
+        return left == right
+
+    if not equal(actual, expected):
         raise ValueError(f"{label} manifest differs from render")
 
 
