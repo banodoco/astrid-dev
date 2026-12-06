@@ -27,7 +27,7 @@ HOURLY = re.compile(r"(lead|orchestrator|manager|qualifier)$")
 FROM_SESSION = re.compile(r"(?m)^from_session:[ \t]*(\S+)")
 ID = re.compile(r"\b\d{10}\b")
 REVIEW_STOP = re.compile(r"(?:\d{2}-)?(?:RS\d*|R\d*)")  # a plan's review rows: RS1, 38-RS, R
-UNIT = re.compile(r"\b(?:\d{2}-[A-Z]{1,3}\d*[a-z]?|LM-\d+[a-z]?|\d{2}-\d{2}[A-Z]?|U\d+[a-z]?|R\d+\.\d+|CC-\d+(?:\.\d+)?[a-z]?)\b")
+UNIT = re.compile(r"\b(?:(?<!-)\d{2}-[A-Z]{1,3}\d*[a-z]?(?!\.\d)|LM-\d+[a-z]?|\d{2}-\d{2}[A-Z]?|U\d+[a-z]?|R\d+\.\d+|CC-\d+(?:\.\d+)?[a-z]?)\b")
 
 
 @dataclass
@@ -122,15 +122,25 @@ def _answered(ask: Post, later: list[Post]) -> Post | None:
 
 # --- signals: each takes the Context and returns Findings ---------------------------------------
 
+def _duty_name(p: Post) -> str:
+    """The session with the duty behind a post. A post signed with a bare role ("from: manager") names its
+    session in from_session; a post whose header did not parse names it on its `Signed:` line."""
+    session = FROM_SESSION.search(p.body)
+    if session and HOURLY.search(session[1]):
+        return session[1]
+    if p.sender == "?" or p.sender in {"lead", "orchestrator", "manager", "qualifier"}:
+        signed = re.search(r"(?m)^Signed:\s*(" + NAME + r")", p.body)
+        if signed and HOURLY.search(signed[1]):
+            return signed[1]
+    return p.sender
+
+
 def quiet(ctx: Context) -> list[Finding]:
     """A session with an hourly duty that has not posted for more than two hours (one silent for over
     12 hours is taken as stood down; `boards.py roster` shows it)."""
     last: dict[str, Post] = {}
     for p in ctx.posts:
-        # A post signed with a bare role ("from: manager") names its session in
-        # from_session; that name, not the role, is the one with the duty.
-        session = FROM_SESSION.search(p.body)
-        name = session[1] if session and HOURLY.search(session[1]) else p.sender
+        name = _duty_name(p)
         if HOURLY.search(name):
             last[name] = p
     out = []
@@ -321,8 +331,9 @@ def silence(ctx: Context) -> list[Finding]:
     were silent at the same moment, one host or scheduler is the likelier cause: look there first."""
     by: dict[str, list[Post]] = defaultdict(list)
     for p in ctx.posts:
-        if HOURLY.search(p.sender):
-            by[p.sender].append(p)
+        name = _duty_name(p)
+        if HOURLY.search(name):
+            by[name].append(p)
     gaps = []
     for name, posts in sorted(by.items()):
         for a, b in zip(posts, posts[1:]):
