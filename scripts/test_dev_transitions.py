@@ -1315,6 +1315,31 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         result = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
         self.assertIn("READY D-1", result)
 
+    def test_task_ready_free_lane_held_wait_on_a_row_carried_to_a_later_release(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        lines = self.tasks.read_text(encoding="utf-8").splitlines(keepends=True)
+        row = next(i for i, line in enumerate(lines) if line.startswith("| D-1"))
+        cells = lines[row].rstrip("\n").split("|")
+        args = SimpleNamespace(plan=self.plan)
+        for progress, expected in (
+                ("Release 18 (owner, 5 Dec 2026) — [ ] after the cut", "WAITING D-1 on Release 18"),
+                ("Release 18 (owner, 5 Dec 2026) — partial trace; 5 pass", "WAITING D-1 on Release 18"),
+                ("Release 17 (owner, 5 Dec 2026) — [ ] carried in", "READY D-1")):
+            with self.subTest(progress=progress):
+                cells[-2] = f" {progress} "
+                lines[row] = "|".join(cells) + "\n"
+                self.tasks.write_text("".join(lines), encoding="utf-8")
+                result = _dev_task_ready_lines(self.workspace, args)
+                self.assertEqual(result[0], expected, result)
+                if expected.startswith("WAITING"):
+                    self.assertEqual(result[-1], "0 ready, 0 held, 2 waiting, 0 to check")
+                # task claim is unchanged: the card is still claimable.
+                self.assertTrue(self.invoke("task-claim", self.plan, "D-1", "--session", self.MANAGER,
+                                            "--holder", "worker-1", dry_run=True).ok)
+
     def test_task_ready_reads_card_ids_out_of_prose_depends_cells(self):
         from otto_dev import _dev_task_ready_lines
 
@@ -1706,6 +1731,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(printed.getvalue().splitlines(), lines)
         self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(
             lane="releases/17/briefs/dp.md", free=0))[-1], "0 held, 0 open; cap 3, free 0, 0 admitted")
+
+    def test_task_ready_lane_free_never_admits_a_row_carried_to_a_later_release(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane()
+        tasks = self.projects / f"{self.other}-wf3-scratch-two" / "tasks.md"
+        text = tasks.read_text(encoding="utf-8")
+        lines = text.splitlines(keepends=True)
+        row = next(i for i, line in enumerate(lines) if line.startswith("| D-1"))
+        cells = lines[row].rstrip("\n").split("|")
+        cells[-2] = " Release 18 (owner, 5 Dec 2026) — [ ] after the cut "
+        lines[row] = "|".join(cells) + "\n"
+        tasks.write_text("".join(lines), encoding="utf-8")
+        result = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertEqual(result[-2], f"ADMIT START [{self.plan}] D-1", result)
 
     def test_task_ready_lane_free_skips_a_two_repository_card_unless_the_line_lists_it(self):
         from otto_dev import _dev_task_ready_lines

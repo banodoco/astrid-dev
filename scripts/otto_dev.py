@@ -2073,6 +2073,12 @@ def _dev_task_ready_lines(workspace, args):
             if holder:
                 add("HELD", f"{row.task_id} by {holder}")
                 continue
+            # A row carried to a later release is not a card to offer in this one.
+            carried = re.match(r"Release (\d+) \(", row.progress)
+            if (carried and int(carried[1]) > int(ctx.release)
+                    and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress))):
+                add("WAITING", f"{row.task_id} on Release {carried[1]}")
+                continue
             # A recorded wait ("[ ] waiting on X") is not a card to dispatch yet.
             waiting = re.match(r"\[ \] waiting on ([^;]+)", row.progress)
             if waiting:
