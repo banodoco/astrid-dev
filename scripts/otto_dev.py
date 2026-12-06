@@ -972,8 +972,7 @@ def _dev_38_continuation_state(row):
     match = re.fullmatch(pattern, row.progress)
     holders = re.findall(r"(?:^|;\s*)holder:\s*", row.progress)
     closes = re.findall(r"(?:^|;\s*)\[x\] merged\b", row.progress)
-    if (not match or (match[2] and not match[1]) or len(row.progress) > 600
-            or len(holders) > 1 or len(closes) > 1):
+    if not match or (match[2] and not match[1]) or len(holders) > 1 or len(closes) > 1:
         raise ValueError(f"{row.task_id}: invalid, ambiguous or oversized continuation record")
     return original, match[1], match[2]
 
@@ -1969,7 +1968,9 @@ def _dev_task_ready_lines(workspace, args):
         lines.append(f"{kind} {text.replace(': ' + text.split(':')[0] + ': ', ': ', 1)}")
 
     for row in ctx.rows:
-        if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
+        # A routed ([~]) or declined row is resolved elsewhere: not a card to claim.
+        if (_DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx)
+                or row.progress.startswith(("[~]", "declined: "))):
             continue
         try:
             if _dev_is_38_continuation(ctx, row):
