@@ -4,7 +4,7 @@
 **Releases:** 16, continuing in 17, 18
 **State:** running in Release 17. Release 16 work continues on its recorded refs under the new lane allocation.
 **Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026. The owner added Plan 90 on [1 December](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069).
-**Orchestrator:** Claude Code cloud session, mailbox `dependable-orchestrator`; it moved from the Codex app chat `Set up dependable orchestrator` on the owner's instruction (6 Dec 2026), and its session ID is in its first STATUS on [#2795](https://github.com/banodoco/astrid-dev/issues/2795). It cannot create Codex threads or use Chrome: it posts a manager launch on the board for the owner to paste.
+**Orchestrator:** Claude Code cloud session, mailbox `dependable-orchestrator`; it moved from the Codex app chat `Set up dependable orchestrator` on the owner's instruction (6 Dec 2026), and its session ID is `session_011EzfW2jPWJ1svQWtYPVEnJ` (first STATUS on [#2795](https://github.com/banodoco/astrid-dev/issues/2795), comment 7461074676). It cannot create Codex threads or use Chrome: it posts a manager launch on the board for the owner to paste.
 **Reviewer:** started by each plan's manager, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
 **Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2795). Earlier messages are on [#2086](https://github.com/banodoco/astrid-dev/issues/2086).
 
@@ -67,7 +67,7 @@ The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the W
 
 ## Roles
 
-- **Orchestrator:** accountable for every plan in this lane and answers to the owner. It may cut plan branches, merge a task into its plan branch, dispatch, resume and replace chats and reviewers, and post on boards. Signs `dependable-orchestrator`.
+- **Orchestrator:** accountable for every plan in this lane and answers to the owner. It may cut plan branches, merge a task into its plan branch, dispatch, resume and replace chats and reviewers, and post on boards. Signs `dependable-orchestrator`; session `session_011EzfW2jPWJ1svQWtYPVEnJ`.
 - **Managers:** open, resume and replace their plan's chats, write each unit's start message, relay to the orchestrator, run their plan's reviews. They never merge or run proof.
 - **Manager:** Plan 31 `r16-p31-manager`, local Codex app thread `01a224c9-8f24-7393-bbb1-37e1e149960f`, reports on the Plan 31 board and uses [#2795](https://github.com/banodoco/astrid-dev/issues/2795) for lane coordination.
 - **Manager:** Plan 35 `r17-p35-manager`, local Codex Terra at `xhigh`, thread `01a241c6-905f-74a0-bac7-e64a9d455185`. Waits for the claim record on main before worker dispatch. Earlier [#2033](https://github.com/banodoco/astrid-dev/issues/2033) and any live author reservations stay with their existing custodians.
