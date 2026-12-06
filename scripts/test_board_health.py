@@ -77,6 +77,14 @@ class SignalTest(unittest.TestCase):
                               c(3, 20 * 60, "STATUS r16-lead to: all")]))
         self.assertEqual([f.subject for f in found], ["r16-qualifier"])
 
+    def test_quiet_names_a_bare_role_by_its_from_session(self):
+        body = mailbox("manager", "orchestrator", "STATUS", "ok", "m-1").replace(
+            "\nto:", "\nfrom_session: r16-p31-manager\nto:", 1)
+        found = bh.quiet(ctx([c(1, 180, "STATUS r16-p31-manager to: orchestrator"), c(2, 20, body)]))
+        self.assertEqual(found, [])
+        found = bh.quiet(ctx([c(2, 180, body)]))
+        self.assertEqual([f.subject for f in found], ["r16-p31-manager"])
+
     def test_unanswered_until_a_later_post_cites_or_replies(self):
         asks = [c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"),
                 c(11, 90, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "two", "m-2")),
