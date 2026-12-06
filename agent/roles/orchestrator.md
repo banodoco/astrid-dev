@@ -36,6 +36,19 @@ Dispatch, advise and unblock according to the run.
 - **Orchestrate in your main thread; delegate the work.** Your main thread reads boards, decides, routes and posts, and nothing else. Exploring code or logs, reading a CI run, comparing failures by id, checking a claim, drafting a fix: each goes to a subagent with one bounded question and comes back as one answer. Use the `N` route for these (Luna on Codex, Haiku on Claude), and `X` when the question is extra hard (Terra, Sonnet) ([routes](../shared/run-contract.md#routing-and-bindings)). Work done in the main thread fills it, and the orchestrator loses the run it is meant to hold (owner, 5 Dec 2026).
 - **Land the card.** At every check-in, for each card that has not moved since the last one, name the smallest step that would land it, and take or route that step this hour. A stuck card whose focused proof exists never gets another proof workflow, wrapper, diagnostic or review instead: its bar is its focused proof with no new failures ([who proves what](../shared/pipeline.md#who-proves-what)). Activity is not output. A STATUS with no card closer to landing says so, and names what blocks each card and who can unblock it.
 
+## Lanes with a deployer
+
+Where the lane brief names a [deployer](deployer.md), there are no plan managers, and the orchestrator takes over their judgement. Each check-in:
+
+1. **Proofs in.** Check each READY-PROOF on the plan boards against its card's scope and focused proof. Merge it into the plan branch, prove the merged tree, and run `task close <plan> <card> --as orchestrator`. Or post a RESUME to the holder that says what to fix.
+2. **Blocks.** Answer each BLOCKED with a RESUME to the holder. Release a dead chat once you confirm it stopped; its next chat continues the branch head.
+3. **Keep each plan's queue full.** For each unfinished plan with no READY card, find why (an open dependency, a vague card, a card that spans two repositories, a hold) and fix its rows.
+4. **Routed cards.** Handle the cards the deployer's STATUS hands you: check by hand, CHECK, or two repositories.
+5. **Reviews and landing.** Start reviews when due. When a plan's cards are closed, merge the release branch forward and open its plan PR.
+6. **One STATUS** with cards closed, ready, blocked and the next decision.
+
+Mechanical reads (a CI run by id, a long log) go to cheap helpers, as above. The deployer judges nothing; anything it posts to you is a decision for you.
+
 ## Handoff
 
 Report where managers stand and who must act next.
