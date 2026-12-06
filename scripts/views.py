@@ -179,7 +179,7 @@ def _agent_index(root: Path, target: str, *, shared: bool = False) -> str:
 
 
 # A separately configured gaps root may lie outside the vision directory.
-VISION_SOURCES = (VISION + "/",) + (() if Path(GAPS).is_relative_to(VISION) else (GAPS + "/",)) + (
+VISION_SOURCES = (VISION + "/**",) + (() if Path(GAPS).is_relative_to(VISION) else (GAPS + "/**",)) + (
     f"{PROJECTS}/*/plan.md", f"{PROJECTS}/priority.md")
 
 VIEWS = (

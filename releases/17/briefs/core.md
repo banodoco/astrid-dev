@@ -24,7 +24,7 @@ Launch managers one at a time in the schedule below. Release 16 owned 38 and 94 
 | [122](../../../plans/122-release-17-friction-sweep/plan.md) `r17-p122-manager` | 17 | SW-0a/b/c intake, causes and rebuildable checks | then SW-1 formal sweep, SW-2 routing and R; `banodoco/astrid-dev: release/17/plan-122`; `banodoco/astrid-agent: release/17/plan-122` |
 | [121](../../../plans/121-timeline-commit-contract/plan.md) `r17-p121-manager` | 17 | R17-0 pins R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 in parallel | RS1 before CC-3 and CC-13/14, then parity corpus; `banodoco/astrid-dev: release/17/plan-121`; `banodoco/astrid-agent: release/17/plan-121`; `banodoco/astrid-runtime: release/17/plan-121` |
 | [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `banodoco/astrid-dev: release/17/plan-63`; `banodoco/astrid-app: release/17/plan-63` |
-| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) `r17-p94-manager` | 17 | Handed over 4 Dec 2026 when Release 16 published; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | 94-J apply end needs the Plan 90 producer (Release 18); `release/17/plan-94` |
+| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) `r17-p94-manager` | 17 | Handed over 4 Dec 2026 when Release 16 published; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | Plan 90's read-only preview is available; grant-dependent apply remains fail-closed in Release 17. If a retained 94 row needs apply, report the exact dependency to the Lead; do not duplicate issuer/receiver or WS-3 work. `banodoco/astrid-agent: release/17/plan-94`; `banodoco/astrid-dev: release/17/plan-94` |
 | [38](../../../plans/38-one-process-identity/plan.md) `r17-p38-manager` | 17 | Carried rows 38-02/03/08U/10/10W/12/13/14 from the triage round D heads; 38-02/03 native and 38-08U first, each on its own gates | D1 is yes: 38-12 starts after 38-02/03 land, then 38-13/14; read-only design may start now; these rows do not gate freeze or Plan 124 and ship if qualified by freeze. RunPod production SAFE stays withheld (no paid or live checks in 17); `banodoco/astrid-dev: release/17/plan-38`; `banodoco/astrid-agent: release/17/plan-38`; `banodoco/astrid-runtime: release/17/plan-38` |
 
 **Joined at Release 16 handoff.** Plan 38 joined on 3 Dec 2026 and Plan 94 on 4 Dec 2026, when Release 16 published.
@@ -78,14 +78,14 @@ Post STATUS on #2686 and escalations to `release-17-lead` on #2696. Lead checks 
 
 Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Send through Chrome at your slot as [Share Chrome](../../../agent/shared/workstreams/codex-app.md#share-chrome) says: no lease, the Chrome extension only, in tabs your thread opened. Read replies at the next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
 
-| Manager | Minutes past the hour | Manager thread model | Board |
+| Manager | Minutes past the hour ([Manager slots](../../17.md#manager-slots)) | Manager thread model | Board |
 | --- | --- | --- | --- |
 | `r17-p09-manager` | :00 and :30 | Luna | [#2687](https://github.com/banodoco/astrid-dev/issues/2687) |
-| `r17-p122-manager` | :05 and :35 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
-| `r17-p121-manager` | :10 and :40 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
-| `r17-p63-manager` | :15 and :45 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
-| `r17-p38-manager` | :20 and :50 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
-| `r17-p94-manager` | :25 and :55 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
+| `r17-p122-manager` | :02 and :32 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
+| `r17-p121-manager` | :04 and :34 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
+| `r17-p63-manager` | :06 and :36 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
+| `r17-p38-manager` | :09 and :39 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
+| `r17-p94-manager` | :11 and :41 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
 
 ## Roles
 

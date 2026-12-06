@@ -82,6 +82,8 @@ This is the one host-specific part of [creating a manager](../../shared/workstre
 
 ```text
 You are <manager name>, the ChatGPT manager for Plan <PP> in the <lane> lane; sign comments <manager name>. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is <the lane brief path> on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session <creator session id>, signing <creator sign-off>. Board: <your board URL>; your orchestrator's board: <the lane board URL>. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. Review rows: <each RS and R row with its maximum and the rounds used so far, as in tasks.md>. First: create your check-in automation at the cadence in your brief, read the board, and post one STATUS.
+<the manager Remember block from start-session, word for word>
+- Never wait on the browser: drive Chrome only through @Chrome, in your own tabs. There is no Chrome lease.
 ```
 
 A brief that holds its managers until a plan's Starts-when is met says so once; it does not change the line.
@@ -97,10 +99,11 @@ Adjacent edits: <the brief's rule, where it is stricter than chatgpt-task.md's S
 Repository: banodoco/<repo>. Base: <plan branch> at <sha>. Commit on task/<PP>/<task>, cut from that SHA, and push it. Open no pull request.
 First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/<repo>; if not, post BLOCKED.
 Focused tests: <the card's proof command>. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: <selectors>` (space-separated pytest node ids or Vitest files), so hosted CI records them on your push, and cite that run id. Your close-a-task step runs them on the merged tree.
-Board: <your manager's board URL> (post there, to: <manager name>). Follow-up messages from manager <manager name> on that board are part of this brief; follow them within this task's scope.
+Board: <your manager's board URL> (post there, to: <manager name>). Follow-up messages from manager <manager name> arrive here, in this chat, and are part of this brief; follow them within this task's scope. You can't watch the board between turns, so don't wait for anything there: if you need an answer, post BLOCKED and say so in this chat.
 Post STATUS once your branch is pushed. Work from these documents and post plain text through the connector, not the workflow CLI. Use the board's canonical message header (agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox, including the board's run, unique message_id, from_session and to_session); keep the READY-PROOF body on one line with the exact repository, branch, full SHA, tests and claims left. End by posting either:
 - READY-PROOF <repo> task/<PP>/<task> <sha> <tests run, with the run id> claims left: <none, or what these tests cannot show>; or
 - BLOCKED <the flag fields in [the flag format](../../shared/workstreams/flags.md#format), including decision, recommendation and continuing work>.
+<the worker Remember block from start-session, word for word>
 Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another task.
 ```
 
@@ -108,20 +111,22 @@ You send it as the owner's message ([run contract](../../shared/run-contract.md#
 
 ## Every hour
 
-At each check-in (hourly, unless the brief sets another cadence), relay what came in, resume stalled chats and start Ready tasks using the reservation in Start step 7. Don't stop while your plan may still need chats. If your own run ends, say so in your last STATUS, with the text the owner pastes to resume you.
+At each check-in (hourly, unless the brief sets another cadence), relay what came in, resume stalled chats and start Ready tasks using the reservation in Start step 7: at most two new task chats per check-in, the rest at your next slot. Don't stop while your plan may still need chats. If your own run ends, say so in your last STATUS, with the text the owner pastes to resume you.
 
-1. **Read by cursor** ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)). First run `git pull --ff-only` in your astrid-dev checkout, then read your board.
+1. **Read by cursor** ([rules](../../shared/run-contract.md#coordination-boards-and-check-ins)). First run `git pull --ff-only` in your astrid-dev checkout, then read your board. Read GitHub with `python3 scripts/gh_read.py <endpoint>`, never `gh api` in a loop: unchanged reads are free.
 2. **Inspect every open chat.** The branch, not the chat, shows health.
    - **Resume** a chat with no commit or STATUS for 3 hours ([codex-app.md](../../shared/workstreams/codex-app.md#resume-a-chatgpt-chat)).
-   - **Replace** a broken chat: one that will not load after one reload, is silent 30 minutes after a resume, or is quiet for 6 hours. Wait until its branch has not moved for 30 minutes, and name the head in the replacement's first message.
+   - **Fresh by default.** One chat per task, and a fresh chat for each fix round after a review or a refused proof. Never give a chat a second task: long chats hit ChatGPT's limits.
+   - **Replace** a broken chat: one that shows a limit warning, will not load after one reload, is silent 30 minutes after a resume, or is quiet for 6 hours. Name the branch head, the card and the open findings in the replacement's first message. A chat that has stopped (limit warning, will not load) is replaced at once; otherwise wait until its branch has not moved for 30 minutes.
    - Never two writers on one branch.
 3. **READY-PROOF.** Answer each within 45 minutes. Check its head, its `Proof:` trailer and its run id. Findings go back to that chat. Merge and record with `task close` by [close a task](../../shared/workstreams/close-task.md), unless the brief names someone else; then post the READY-PROOF to them.
-4. **Relay, then confirm.** A message is delivered when it shows in the chat, or when the chat's next post answers it. Otherwise post it on your board with `to: <chat name>`, resume the chat, and mark it "unconfirmed" in STATUS.
-5. **Reviews, at the end.** When the plan's review rows are due, run them by the [review workstream](review.md), using `review start` and `review verdict` (the manager may file the reviewer's exact document verbatim). Each round is a fresh ChatGPT chat in Pro mode that wrote none of the plan's code. Kept findings become tasks for fresh chats. When every task is merged and the reviews are accepted, post `PLAN READY` on your own board: the plan branch head and the review verdicts. Your orchestrator then runs the plan's full proof and, after authorized landing, owns `plan complete`; you do not complete the lane plan yourself.
+4. **Relay in the chat, then confirm.** A chat only hears what is typed into it; a board post never reaches it. Send every message for a chat in that chat, in your own tab, the same check-in it arrives. It is delivered when it shows in the chat, or when the chat's next post answers it. Also post it on your board with `to: <chat name>` as the record. If it doesn't show, mark it "unconfirmed" in STATUS and send it again at the next check-in; a message unconfirmed for two check-ins means the chat is broken: replace it (step 2).
+5. **Reviews, at the end.** When the plan's review rows are due, run them by the [review workstream](review.md), using `review start` and `review verdict` (the manager may file the reviewer's exact document verbatim). Each round is a fresh ChatGPT chat in Pro mode that wrote none of the plan's code. Kept findings become tasks for fresh chats. When every task is merged and the reviews are accepted, merge the current `release/<NN>/main` into your plan branch, open the plan PR into `release/<NN>/main` and post `PLAN READY` with its link on your own board and the Lead board. The Lead compares its full CI by test id and merges ([manager rule 11](../manager.md#the-answer)); your orchestrator, after landing, owns `plan complete`; you do not complete the lane plan yourself.
 6. **Escalate** genuine technical, permission or dependency blockers. An environment block (no way to start, resume or push) is one BLOCKED naming the missing capability.
 7. **Post one hourly STATUS** on your own board, where your orchestrator reads it (use `submit status` for the supported plan-board context by [check-in](../../shared/workstreams/check-in.md)):
    - the `acted on:` and `cursor:` lines;
-   - then one line per open chat: its state, chat, branch head and next action.
+   - then one line per open chat: its state, chat, branch head and next action;
+   - then `ready not dispatched: <card> — <reason>`, or `none`. A ready card's dependencies are closed and it has no holder; start every one within your chat capacity at this check-in, in parallel where scopes don't overlap. "Waiting for the current card" is not a reason. Run `python3 scripts/astrid_dev.py task ready <PP>` to list them: `READY` cards are ready, `HELD` cards are claimed, `WAITING` cards name what they wait on, and each `CHECK` line goes to the Lead board as a tool or record fault.
    That STATUS is the live record of chats and handoffs. Task state also lives in each plan's `tasks.md` Progress.
 
 If scheduling or resume is unverified, name the manual nudges.
@@ -129,7 +134,7 @@ If scheduling or resume is unverified, name the manual nudges.
 ## When the manager stops
 
 - **Resume.** Only the owner can wake a Codex-app manager: they open its thread and tell it to check the board.
-- **Replace.** The orchestrator [hands over](../../shared/workstreams/hand-over.md#another-session) with the same launch again, and the HANDOVER names each open chat with its branch head. The owner stops the old thread and its automation and pastes the launch into a new thread. The new manager reads the board from the old cursor.
+- **Replace.** A manager thread that shows a limit warning, or is broken, is replaced. The orchestrator [hands over](../../shared/workstreams/hand-over.md#another-session) with the same launch again, and the HANDOVER names each open chat with its branch head. The orchestrator starts the new Codex thread itself with that launch where its host can create threads (Lead, 5 Dec 2026); otherwise the owner pastes it. The old thread's automation is stopped and it takes no new work. The new manager reads the board from the old cursor.
 - **Fallback.** A manager that stalls after one replacement has its next tasks moved as the [run contract](../../shared/run-contract.md#coordination-boards-and-check-ins), item 8, says.
 
 ## Research and review chats
