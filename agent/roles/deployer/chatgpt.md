@@ -36,7 +36,7 @@ Every Ready card in the lane's deployer rows is either started or waiting for an
 4. **Silence.** A holder with no post and no push to its task branch for 2 hours:
    - post one `MESSAGE` to the holder (the nudge), and send the chat "Post STATUS, READY-PROOF or BLOCKED now";
    - at the next tick, if it is still silent, post `FLAG` to the orchestrator. The orchestrator decides whether to release it.
-5. **Start up to 2 cards.** Only plain READY cards from the brief's deployer rows, and only while openings remain. Anything marked "check by hand", CHECK, or naming two repositories goes to the orchestrator in your STATUS instead. For each card:
+5. **Start up to 2 cards.** Only plain READY cards from the brief's deployer rows, and only while openings remain. Never start a card that already has a chat: one in your open-writer list, adopted from a handover, or with a start record on its plan board, even if `task ready` says READY (a claim may not have reached `main` yet). Name it for the orchestrator instead. Anything marked "check by hand", CHECK, or naming two repositories goes to the orchestrator in your STATUS instead. For each card:
    - Claim it: `python3 scripts/astrid_dev.py task claim <plan> <card> --session <your name> --holder <lane>-<card>-<n>`. Publish the progress change the usual way.
    - Open a new chat in the card's route mode. Paste the [task start message](../../roles/manager/chatgpt-chats.md#task-start-message), filled from the row, with:
      - `created by` your name;
