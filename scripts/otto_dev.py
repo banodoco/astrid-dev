@@ -2867,9 +2867,221 @@ def _dev_task_close_effects(workspace, args):
     # A rerun for the same merge updates its MERGED post rather than adding one.
     return (
         record,
-        _dev_post(workspace, ctx, board, args, "MERGED", f"{head}\nREADY-PROOF {ready}\n{marker}\n{closed}",
-                  marker, role=_dev_close_sender(ctx, args), replace=head),
+        _dev_merged_post(workspace, ctx, board, args, f"{head}\nREADY-PROOF {ready}\n{marker}\n{closed}",
+                         marker, _dev_close_sender(ctx, args), head),
     )
+
+
+def _dev_reservation_comment(workspace, ctx, board, card):
+    """The card's latest RESERVATION post on the plan board as (holder, message id), or None.
+    A MERGED or RELEASE post replies to this message id, answered or not."""
+    marker = re.compile(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(card)}:holder:(\S+) -->$")
+    found = None
+    for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
+        body = item.get("body") or ""
+        hit = marker.search(body)
+        if not hit or not re.search(r"(?m)^type: STATUS$", body.split("\n\n", 1)[0]):
+            continue
+        try:
+            found = (hit[1], _dev_parse_message(workspace, body).message_id)
+        except ValueError:
+            continue
+    return found
+
+
+def _dev_merged_post(workspace, ctx, board, args, body, marker, sender, replace):
+    """The MERGED post of `task close` and `task accept`: it replies to the card's RESERVATION,
+    the only post `_dev_open_reservation` takes as its answer."""
+    from dataclasses import replace as with_fields
+    from otto.boards import format_message, parse_message
+
+    card = re.match(r"MERGED (\S+)", body)[1]
+    document = _dev_message(workspace, run=_dev_board_run(workspace, board), actor=args.session,
+                            role=sender, kind="MERGED", body=body, marker=marker)
+    reservation = _dev_reservation_comment(workspace, ctx, board, card)
+    if reservation:
+        extra = workspace.config.board_type_extensions
+        document = format_message(with_fields(parse_message(document, extra_types=extra),
+                                              reply_to=reservation[1]), extra_types=extra)
+    return _dev_comment(ctx, board, document, marker, replace=replace)
+
+
+def _dev_accept_roles(ctx):
+    """The sessions that may accept a card: the lane's deployer, its orchestrator, the plan's manager."""
+    return {role: _dev_role_ids(ctx.workspace, ctx, role) for role in ("deployer", "orchestrator", "manager")}
+
+
+def _dev_accept_role(ctx, args):
+    for role, names in _dev_accept_roles(ctx).items():
+        if args.session in names:
+            return role
+    return "deployer" if _dev_deployer_plan(ctx) else "manager"
+
+
+def _dev_accepted_claims(ctx):
+    """The claims-left phrases the lane brief lists as acceptable beyond `none`: backticked
+    phrases on its `**Accepted claims left:**` line."""
+    found = re.findall(r"(?m)^[-*]\s+\*\*Accepted claims left:\*\*(.*)$", ctx.lane_text) if ctx.lane else []
+    return {" ".join(phrase.split()).casefold() for line in found for phrase in re.findall(r"`([^`]+)`", line)}
+
+
+def _dev_accept_run(repository, text):
+    """The Actions run a READY-PROOF names (a run URL, else `run <id>`), as (repository, id)."""
+    url = _DEV_ACTIONS_RUN.search(text)
+    if url:
+        return url[1], url[2]
+    bare = re.search(r"\brun\s+#?([1-9]\d*)\b", text)
+    return (repository, bare[1]) if bare else (repository, None)
+
+
+def _dev_accept_state(workspace, args):
+    """Every check `task accept` rests on. Returns the facts the effects need; raises with the first
+    failed check, which goes to the orchestrator. Nothing here writes."""
+    ctx = _dev_context(workspace, args)
+    if ctx.fields["Status"] != "active":
+        raise ValueError(f"task accept requires an active plan; Plan {ctx.number} is {ctx.fields['Status']}")
+    row = _dev_task_row(ctx, args.card)
+    if _DEV_REVIEW.fullmatch(row.task_id) or _dev_is_38_continuation(ctx, row):
+        raise ValueError(f"{row.task_id}: accept an open non-review task card (continuations close with task close)")
+    board = _dev_board(ctx)
+    comment, message, ready = _dev_worker_ready(workspace, ctx, board, row, args.ready_proof)
+    author, sha = message.from_session, ready[3]
+    repository, task_branch = ready[1].casefold(), ready[2]
+    pairs = _dev_branch_pairs(ctx)
+    if repository not in pairs:
+        raise ValueError(f"{row.task_id}: READY-PROOF repository {repository} has no recorded plan branch "
+                         f"({', '.join(pairs)})")
+    branch = pairs[repository]
+    proof_link = _dev_message_link(ctx, board, comment)
+    merged = re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(row.task_id)}:merge:{sha} -->$",
+                       "\n".join(item.get("body") or "" for item in _dev_comments(ctx, board)))
+    if _dev_closed(row, ctx):
+        if f"merged {sha}; READY-PROOF {proof_link};" in row.progress:
+            return dict(ctx=ctx, row=row, board=board, done=True)
+        raise ValueError(f"{row.task_id}: already closed ({row.progress[:120]})")
+    # Holder: the board's open RESERVATION, else the Progress cell (a claim whose progress PR has
+    # not merged is on the board alone); a close that posted its MERGED but not its record keeps
+    # its holder from the answered RESERVATION.
+    cell = _DEV_HOLDER.search(row.progress)
+    reserved = _dev_open_reservation(ctx, board, row.task_id)
+    answered = _dev_reservation_comment(workspace, ctx, board, row.task_id) if merged else None
+    holders = {name for name in (reserved, cell and cell[1], answered and answered[0]) if name}
+    if len(holders) != 1:
+        raise ValueError(f"{row.task_id}: " + (f"holders disagree ({', '.join(sorted(holders))})" if holders
+                         else "no holder holds the card (no open RESERVATION and no holder in Progress)"))
+    holder, = holders
+    if holder != author:
+        raise ValueError(f"{row.task_id}: READY-PROOF is from {author}, but {holder} holds the card")
+    tip = _dev_remote_tip(repository, task_branch)
+    if tip != sha:
+        raise ValueError(f"{row.task_id}: READY-PROOF SHA {sha[:12]} is not the tip of {task_branch} "
+                         f"({(tip or 'branch missing')[:12]}); the worker posts a new READY-PROOF")
+    run_repository, run_id = _dev_accept_run(repository, ready[4])
+    if not run_id:
+        raise ValueError(f"{row.task_id}: READY-PROOF names no Actions run (`run <id>` or a run URL)")
+    if run_repository.casefold() != repository:
+        raise ValueError(f"{row.task_id}: the run belongs to {run_repository}, not {repository}")
+    try:
+        run = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}")
+    except ValueError:
+        run = None
+    if not isinstance(run, dict):
+        raise ValueError(f"{row.task_id}: Actions run {run_id} is missing in {repository}")
+    if run.get("head_sha") != sha:
+        raise ValueError(f"{row.task_id}: Actions run {run_id} ran on {run.get('head_sha')}, not {sha}")
+    if run.get("status") != "completed" or run.get("conclusion") != "success":
+        raise ValueError(f"{row.task_id}: Actions run {run_id} is {run.get('status')}/{run.get('conclusion')}, "
+                         "not a green completed run")
+    for other in ctx.rows:
+        if (_DEV_REVIEW.fullmatch(other.task_id) and _DEV_REVIEW_STARTED.search(other.progress)
+                and "verdict:" not in other.progress and not _dev_closed(other, ctx)):
+            raise ValueError(f"{row.task_id}: review stop {other.task_id} is open on Plan {ctx.number}; "
+                             "wait for its verdict")
+    claims = " ".join(ready[5].split())
+    if (claims.rstrip(".").casefold() != "none" and claims.casefold() not in _dev_accepted_claims(ctx)
+            and not _dev_accept_ruling(workspace, ctx, board, args, message)):
+        raise ValueError(f"{row.task_id}: claims left {claims!r} is not none or a phrase the lane brief lists "
+                         "under Accepted claims left; the orchestrator rules, then --approved <ruling post>")
+    plan_tip = _dev_remote_tip(repository, branch)
+    if not plan_tip:
+        raise ValueError(f"cannot resolve the recorded plan branch {repository}:{branch}")
+    contained = _dev_dependency_ancestor(repository, sha, plan_tip)
+    if not contained and not _dev_dependency_ancestor(repository, plan_tip, sha):
+        raise ValueError(f"{row.task_id}: behind: {repository}:{branch} is at {plan_tip[:12]} and "
+                         f"{sha[:12]} does not contain it; the worker merges origin/{branch} and "
+                         "posts a new READY-PROOF")
+    return dict(ctx=ctx, row=row, board=board, done=False, repository=repository, branch=branch, sha=sha,
+                proof=proof_link, run=f"https://github.com/{repository}/actions/runs/{run_id}",
+                claims=claims, contained=contained, approved=getattr(args, "approved", None))
+
+
+def _dev_accept_ruling(workspace, ctx, board, args, proof_message):
+    """Whether --approved is the orchestrator's RULING post replying to this READY-PROOF."""
+    link = getattr(args, "approved", None)
+    if not link:
+        return False
+    ruling = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, link).get("body") or "")
+    if ruling.message_type != "RULING" or ruling.reply_to != proof_message.message_id:
+        raise ValueError("--approved must be a RULING post that replies to the READY-PROOF")
+    if ruling.from_session not in _dev_role_ids(workspace, ctx, "orchestrator"):
+        raise ValueError(f"--approved ruling is from {ruling.from_session}, not a recorded orchestrator")
+    return True
+
+
+def _dev_task_accept_guard(workspace, args):
+    _dev_accept_state(workspace, args)
+    return []
+
+
+def _dev_task_accept_effects(workspace, args):
+    from otto.effects import update_table_row
+    from otto.transitions import Effect
+
+    state = _dev_accept_state(workspace, args)
+    if state["done"]:
+        return ()
+    ctx, row, board = state["ctx"], state["row"], state["board"]
+    repository, branch, sha = state["repository"], state["branch"], state["sha"]
+    endpoint = f"/repos/{repository}/git/refs/heads/{branch}"
+
+    def needed():
+        tip = _dev_remote_tip(repository, branch)
+        return not (tip and _dev_dependency_ancestor(repository, sha, tip))
+
+    def apply():
+        if not needed():
+            return None
+        _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
+        return f"{repository}:{branch} -> {sha}"
+
+    claims = state["claims"] + (f" (approved by {state['approved']})" if state["approved"] else "")
+    kept = f"branch retained at {sha}"
+    closed = (f"closed: accepted by fast-forward, proof {state['run']} (READY-PROOF {state['proof']}), "
+              f"claims left: {claims}, {kept}")
+    progress = (f"[x] merged {sha}; READY-PROOF {state['proof']}; proof {state['run']}; "
+                f"claims left: {claims}")
+    if _dev_carried_marker(row.progress):
+        progress = f"[x] {_dev_carried_marker(row.progress)} — {progress.removeprefix('[x] ')}"
+    if len(progress) > 600:
+        raise ValueError("Progress would exceed its 600-character cell limit")
+    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{sha} -->"
+    head = f"MERGED {row.task_id} {sha}"
+    session = args.session
+    sender = session if _dev_closer_mailbox(session) else _dev_accept_role(ctx, args)
+    return (
+        Effect(f"fast-forward {repository}:{branch} to {sha}", "change", needed, apply),
+        update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER, row.task_id,
+                         {"Progress": progress}, task_id=True),
+        _dev_merged_post(workspace, ctx, board, args,
+                         f"{head}\nREADY-PROOF {state['proof']}\n{marker}\n{closed}", marker, sender, head),
+    )
+
+
+def _dev_task_accept_args(parser):
+    _dev_card_args(parser)
+    parser.add_argument("--ready-proof", required=True, help="the worker's READY-PROOF comment URL")
+    parser.add_argument("--approved", help="the orchestrator's RULING post replying to the READY-PROOF; "
+                                           "replaces only the claims-left check")
 
 
 def _dev_actor_args(parser):
@@ -3950,6 +4162,12 @@ def _dev_transitions(settings):
                               ("holder-and-reservation", _dev_link_guard(
          _dev_task_release_guard, _dev_agent_rule(settings, "roles/deployer.md#responsibilities"))),),
      _dev_task_release_effects),
+    ("task-accept", "Fast-forward the plan branch to a card's READY-PROOF SHA and close the card",
+     _dev_task_accept_args, (("recorded-role", _dev_link_guard(
+         _dev_role_guard(_dev_accept_role), _dev_agent_rule(settings, "shared/workstreams/close-task.md#steps"))),
+                             ("accept-checks", _dev_link_guard(
+         _dev_task_accept_guard, _dev_agent_rule(settings, "shared/workstreams/close-task.md#steps"),
+         _dev_agent_rule(settings, "shared/workstreams/close-task.md#limits"))),), _dev_task_accept_effects),
     ("review-start", "Start one independent review round within its maximum",
      _dev_review_start_args, (("recorded-role", _dev_link_guard(
          _dev_role_guard("manager"), _dev_agent_rule(settings, "roles/manager/review.md#who"))),

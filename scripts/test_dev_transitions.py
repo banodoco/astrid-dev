@@ -420,6 +420,20 @@ elif (match := re.fullmatch(r"/branches/(task/.+)", path)) and method == "GET":
     if match[1] not in state.get("branches", {}):
         raise SystemExit("404")
     result = {"commit": {"commit": {"committer": {"date": state["branches"][match[1]]}}}}
+elif (match := re.fullmatch(r"/git/refs/heads/(.+)", path)) and method == "PATCH":
+    import subprocess
+    from urllib.parse import unquote
+
+    branch = unquote(match[1])
+    ref = f"refs/remotes/origin/{branch}"
+    current = subprocess.check_output(["git", "rev-parse", "--verify", ref + "^{commit}"],
+                                      cwd=file.parent / "repo", text=True).strip()
+    if payload.get("force") is not False or subprocess.run(
+            ["git", "merge-base", "--is-ancestor", current, payload["sha"]],
+            cwd=file.parent / "repo").returncode:
+        raise SystemExit("Update is not a fast forward")
+    subprocess.check_call(["git", "update-ref", ref, payload["sha"]], cwd=file.parent / "repo")
+    result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": payload["sha"]}}
 elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
     result = state["runs"][match[1]]
 elif (match := re.fullmatch(r"/pulls/(\d+)", path)) and method == "GET":
@@ -653,6 +667,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                    "agent/shared/run-contract.md#review-and-promotion-boundaries"),
                     "task-claim": "agent/shared/workstreams/start-session.md#procedure",
                     "task-close": "agent/shared/workstreams/close-task.md#steps",
+                    "task-accept": "agent/shared/workstreams/close-task.md#steps",
                     "review-start": ("agent/roles/manager/review.md#who"
                                      if "wrote covered code" in diagnostic else
                                      "agent/roles/manager/review.md#steps"),
@@ -1766,6 +1781,187 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                      "--session", self.DEPLOYER, "--holder", self.WORKER)
         self.accepted("task-claim", self.plan, "D-1", "--session", self.ORCHESTRATOR,
                       "--holder", self.WORKER)
+
+    ACCEPT_REPLY = "python3 -m unittest test_demo: 1 passed; run 9"
+
+    def accept_setup(self, claims="none", *, extra_commit=False):
+        """A deployer lane with D-1 held by the worker, its task branch one commit ahead of the plan
+        branch, a green run on that commit and the worker's READY-PROOF on the board."""
+        self.lane_plan()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        file = self.root / "wf3-demo.py"
+        file.write_text("# accept\n", encoding="utf-8")
+        self.git("add", "wf3-demo.py")
+        tree = self.git("write-tree")
+        self.git("reset", "-q", "HEAD", "--", "wf3-demo.py")
+        self.head = self.git("commit-tree", tree, "-p", self.base, "-m", "worker change",
+                             "-m", f"Claude-Session: {self.WORKER}")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", self.base)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", self.head)
+        state = self.state()
+        self.actions_job(state, "9", self.head)
+        self.set_state(state)
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {self.REPOSITORY} task/{self.plan}/D-1 {self.head} "
+                     f"{self.ACCEPT_REPLY} claims left: {claims}", "ready-accept-D-1")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        self.ready = self.state()["comments"][str(self.board)][-1]["html_url"]
+
+    def accept_args(self, *extra, session=None):
+        return (self.plan, "D-1", "--session", session or self.DEPLOYER, "--ready-proof", self.ready, *extra)
+
+    def plan_ref(self):
+        return self.git("rev-parse", f"refs/remotes/origin/{self.plan_branch}")
+
+    def refused_accept(self, diagnostic, *extra, session=None):
+        ref = self.plan_ref()
+        self.refused(diagnostic, "task-accept", *self.accept_args(*extra, session=session))
+        self.assertEqual(self.plan_ref(), ref)
+
+    def other_plan_commit(self):
+        tree = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", self.base,
+                        "-m", "another card")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", tree)
+        return tree
+
+    def board_message(self, comment_id):
+        from otto.boards import parse_message
+        item = next(c for c in self.state()["comments"][str(self.board)] if c["id"] == comment_id)
+        return parse_message(item["body"], extra_types=self.workspace.config.board_type_extensions)
+
+    def test_accept_fast_forwards_closes_and_replies_to_the_reservation(self):
+        from otto.boards import parse_message
+
+        self.accept_setup()
+        reservation = next(parse_message(c["body"], extra_types=self.workspace.config.board_type_extensions)
+                           for c in self.state()["comments"][str(self.board)]
+                           if "RESERVATION D-1" in c["body"])
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn(f"[x] merged {self.head}; READY-PROOF {self.ready};",
+                      self.tasks.read_text(encoding="utf-8"))
+        merged = parse_message(self.state()["comments"][str(self.board)][-1]["body"],
+                               extra_types=self.workspace.config.board_type_extensions)
+        self.assertEqual(merged.message_type, "MERGED")
+        self.assertEqual(merged.reply_to, reservation.message_id)
+        self.assertIn(f"MERGED D-1 {self.head}\nREADY-PROOF {self.ready}", merged.body)
+        self.assertIsNone(__import__("otto_dev")._dev_open_reservation(
+            __import__("otto_dev")._dev_context(self.workspace, __import__("types").SimpleNamespace(
+                plan=self.plan, session=self.DEPLOYER)), __import__("otto_dev")._dev_board(
+            __import__("otto_dev")._dev_context(self.workspace, __import__("types").SimpleNamespace(
+                plan=self.plan, session=self.DEPLOYER))), "D-1"))
+
+    def test_accept_is_allowed_to_the_orchestrator_and_refuses_other_sessions(self):
+        self.accept_setup()
+        for other in (self.WORKER, self.MANAGER):
+            self.refused_accept("not recorded for role", session=other)
+        self.accepted("task-accept", *self.accept_args(session=self.ORCHESTRATOR))
+
+    def test_accept_refuses_when_behind_and_when_another_card_moved_the_branch_first(self):
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        self.refused_accept("behind")
+        self.assertEqual(self.plan_ref(), moved)
+
+    def test_accept_refuses_a_red_or_missing_run_and_a_wrong_tip(self):
+        self.accept_setup()
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused_accept("not a green completed run")
+        state["runs"]["9"]["conclusion"] = "success"
+        state["runs"]["9"]["head_sha"] = self.base
+        self.set_state(state)
+        self.refused_accept("ran on")
+        del state["runs"]["9"]
+        self.set_state(state)
+        self.refused_accept("is missing")
+        state["runs"]["9"] = {"id": 9, "status": "completed", "conclusion": "success",
+                              "head_sha": self.head, "run_attempt": 1}
+        self.set_state(state)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", self.base)
+        self.refused_accept("is not the tip")
+
+    def test_accept_refuses_a_former_holders_proof_even_with_a_ruling(self):
+        self.accept_setup()
+        self.append_receipt(f"run: x\nfrom: dp-orchestrator\nto: all\ntype: RELEASE\n\nRELEASE D-1 dead chat")
+        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(
+            f"holder: {self.WORKER}", "holder: worker-b"), encoding="utf-8")
+        self.append_receipt("run: x\nfrom: dp-deployer\nto: all\ntype: STATUS\n\n"
+                            "RESERVATION D-1 holder: worker-b\n"
+                            f"<!-- otto:plan:{int(self.plan)}:task:D-1:holder:worker-b -->")
+        self.refused_accept("recorded holder")
+        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(
+            "holder: worker-b", "[ ]"), encoding="utf-8")
+        self.refused_accept("worker-b holds the card")
+        ruling = self.ruling()
+        self.refused_accept("worker-b holds the card", "--approved", ruling)
+
+    def ruling(self, sender=None):
+        from otto.boards import BoardMessage, format_message
+
+        proof = self.board_message(int(self.ready.rsplit("-", 1)[1]))
+        text = format_message(BoardMessage(
+            run=proof.run, message_id=f"ruling-{len(self.state()['comments'][str(self.board)])}",
+            from_role="orchestrator", to_role="deployer", message_type="RULING", reply_to=proof.message_id,
+            body="RULING D-1 accept", from_session=sender or self.ORCHESTRATOR, to_session=self.DEPLOYER),
+            extra_types=self.workspace.config.board_type_extensions)
+        return self.append_receipt(text)
+
+    def test_accept_claims_left_needs_none_a_listed_phrase_or_a_ruling(self):
+        self.accept_setup("Windows not run")
+        self.refused_accept("Accepted claims left")
+        self.refused_accept("must be a RULING post", "--approved", self.ready)
+        self.refused_accept("not a recorded orchestrator", "--approved", self.ruling(sender=self.MANAGER))
+        # A ruling replaces only the claims-left check: a red run still refuses.
+        approved = self.ruling()
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused_accept("not a green completed run", "--approved", approved)
+        state["runs"]["9"]["conclusion"] = "success"
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args("--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_takes_a_claims_left_phrase_the_lane_brief_lists(self):
+        self.accept_setup("Windows not run")
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+
+    def test_accept_refuses_while_a_review_stop_is_open(self):
+        self.accept_setup()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("rounds used: 0 of 1", text)
+        self.tasks.write_text(text.replace(
+            "rounds used: 0 of 1", f"rounds used: 1 of 1; reviewer: {self.REVIEWER}; "
+            f"repository: {self.REPOSITORY}; reviewed: {self.base}...{self.head}"), encoding="utf-8")
+        self.refused_accept("review stop R is open")
+
+    def test_accept_completes_a_pushed_but_not_closed_card_on_rerun(self):
+        self.accept_setup()
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", self.head)
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn(f"[x] merged {self.head};", self.tasks.read_text(encoding="utf-8"))
+
+    def test_close_posts_its_merged_reply_to_the_reservation(self):
+        from otto.boards import parse_message
+
+        head, merge, ready = self.closable()
+        receipt = self.append_receipt(f"PROOF {merge}: 1 passed")
+        self.accepted("task-close", self.plan, "D-1", "--merge", merge, "--run", receipt,
+                      "--ready-proof", ready)
+        comments = self.state()["comments"][str(self.board)]
+        extra = self.workspace.config.board_type_extensions
+        reservation = next(parse_message(c["body"], extra_types=extra) for c in comments
+                           if "RESERVATION D-1" in c["body"])
+        self.assertEqual(parse_message(comments[-1]["body"], extra_types=extra).reply_to,
+                         reservation.message_id)
 
     def test_lane_without_a_deployer_line_keeps_the_manager_guards(self):
         self.define(two_tasks=True)
