@@ -6,7 +6,7 @@
 
 A compact record for a **new project's** decision. Bugs and small fixes use their issue/PR evidence instead. The [planning workstream](../../agent/shared/workstreams/plan.md) describes when a deeper independent review is worthwhile. For a draft, use **Pending — why. Next: action**; do not invent a source or approval.
 
-**Scope decision:** Accepted — one deployer session farms out already-prepared cards across lanes, up to a set number of active chats (6 suggested), checking in about every 30 minutes; orchestrators across four or five plans each say what is ready and what is done; kept simple, with no loose ends (owner, 6 Dec 2026, in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). The reason is the account limits hit by one Codex manager per plan.
+**Scope decision:** Accepted — one deployer session farms out already-prepared cards across lanes, up to a set number of active chats (6), checking in every 10 minutes and starting at most 2 new chats per check-in to stagger them; orchestrators across four or five plans each say what is ready and what is done; kept simple, with no loose ends (owner, 6 Dec 2026, in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). The reason is the account limits hit by one Codex manager per plan.
 
 **Prior art:** Read on astrid-dev `main` at `9f47c86e4ddb114647733771856f276660e6a216`:
 - `scripts/otto_dev.py`: `_dev_task_ready_lines` gives READY/HELD/WAITING/CHECK per card. `_dev_task_claim_guard` and `_dev_claim_effects` record the holder. `_dev_close_role` already lets an orchestrator close where its lane brief grants task merge authority. There is no release or handoff transition for a held card (Plan 94's manager hit this, #2696 7458013110).
@@ -20,7 +20,7 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Proof and limits:** A test fixture per command (cap refusal, release returning a card to READY, state from posts). Then the one-day pilot measures in [plan.md](plan.md#completion). Not shown: lanes other than the pilot, and chat creation without a browser.
 
-**Review rounds:** R at most 1 round, on the commands and role pages together before the pilot. No RS1: nothing user-facing builds on an intermediate result.
+**Review rounds:** R at most 1 round, after the pilot, on the commands, role pages and pilot report together. No RS1: nothing user-facing builds on an intermediate result.
 
 **Run start:** Pending — No run is authorized. Next: the owner places the run (recommended: Release 17, H3 lane pilot, after the sense-check). Then record these fields once in this line:
 
@@ -48,9 +48,9 @@ Record plan rulings in the [ruling format](../../agent/shared/run-contract.md#co
   - Recommendation: (a).
   - Default: (a), from Tue 8 Dec 2026 unless the owner says otherwise.
 - **D2 Caps.**
-  - Options: `max_active` 6 with `per_lane` 3; or a single cap with no per-lane cap.
-  - Recommendation: 6 and 3, so one lane cannot take every slot.
-  - Default: 6 and 3, from the first deployer run.
+  - Options: `max_active` 6, `per_lane` 3, `new_per_tick` 2, on a 10-minute tick (the owner's numbers); or no per-lane cap.
+  - Recommendation: 6, 3 and 2, so one lane cannot take every slot and starts are staggered.
+  - Default: 6, 3 and 2, from the first deployer run.
 
 ## Source identities
 

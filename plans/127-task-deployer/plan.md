@@ -22,17 +22,27 @@ Today every active plan has its own manager session. It opens ChatGPT chats for 
 
 After this plan:
 
-- **Orchestrators** (one per lane, four or five plans each) do all the judgement. They keep task rows dispatchable, accept or return READY-PROOFs, merge and close cards, answer BLOCKED, and run reviews.
-- **One deployer** does only the mechanical part. Every 30 minutes it frees finished slots, relays the orchestrators' replies into the right chats, nudges silent chats, and opens new chats for Ready cards up to a cap.
+- **Orchestrators** (one per lane, four or five plans each) do all the judgement. They keep task rows dispatchable, take READY-PROOF and BLOCKED from the plan boards, merge and close cards, reply to holders, start reviews and open plan PRs.
+- **One deployer** does only the mechanical part, on a tick every 10 minutes. It confirms starts, relays orchestrator replies into the right chats, nudges silent chats, and opens at most 2 new chats per tick, never above 6 open writers.
 - **Worker chats** are unchanged: one card, READY-PROOF or BLOCKED, then stop.
 
-The queue is not a new list. It is the cards `task ready` already reports as READY in opted-in plans, in priority order. The orchestrator steers it with the row states that already exist (dependencies, holds, waits). A card's start message is generated from its row, so nothing has to be kept in sync.
+**The queue** is not a new list. It is the cards `task ready` reports as plain READY in the lane brief's deployer plans, in lane order, then `plans/priority.md` order, then row order. A card goes to the orchestrator instead when it says "check by hand", is CHECK, is a review row, or does not name exactly one repository, branch and proof. The orchestrator steers the queue with the row states that already exist. A card's start message is generated from its row, so nothing has to be kept in sync.
 
-Out of scope:
-- reviews (RS and R rows stay with the orchestrator);
-- landing plan PRs (the Lead);
-- automatic chat creation without the browser;
-- any change to the worker's own procedure.
+**The slots.** Every held, unclosed card uses a slot until its chat stops: active, blocked (a blocked chat may keep working), stale, resume pending, and started-but-unconfirmed all count. Only a READY-PROOF frees a slot, because the worker contract says the chat stops there. A release with a reason also frees it. Replies to waiting chats go out before new starts. The cap is the lower of `max_active` and the free chats the account reports at that tick.
+
+**What every post means.** All posts go on the plan board with the existing types.
+- `RESERVATION`: claim (posted by `task claim`).
+- `ACK` replying to the RESERVATION: chat opened, with its link and base SHA.
+- `READY-PROOF` or `BLOCKED`: from the chat.
+- `RESUME` to the holder, replying to that post: the orchestrator's answer or send-back.
+- `ACK` replying to the RESUME: delivered.
+- `MERGED`: closed.
+
+Any card's state can be read from these posts and its row, so a restarted deployer carries on.
+
+**Quiet ticks.** A tick with nothing to do runs one command and posts nothing. The deployer posts a STATUS only when something changed, and at least hourly.
+
+Out of scope: reviews themselves (still the RS and R rows), landing plan PRs into a release (the Lead), automatic chat creation without the browser, and any change to the worker's procedure.
 
 ## Existing work and decision
 
@@ -40,16 +50,17 @@ The pieces exist. `task ready` gives READY/HELD/WAITING; `task claim --holder` r
 
 ## Sequence and readiness
 
-DP-1 (`deploy status`), then DP-2 (`deploy next` with the cap) and DP-3 (`deploy release`), then DP-4 (the deployer role page and the orchestrator changes), then the DP-5 pilot. Critical path: DP-1 → DP-2 → DP-4 → DP-5 → R. See [tasks.md](tasks.md).
+DP-1 (who may act, and `task release`), DP-2 (`deploy status` and `deploy reply`), DP-3 (`deploy next`), DP-4 (role pages, launch message and lane-brief lines), then the DP-5 pilot on the owner's go, then R. Critical path: DP-1 → DP-2 → DP-3 → DP-4 → DP-5 → R. See [tasks.md](tasks.md).
 
 ## Interfaces and handoff
 
 **Consumes:** `tasks.md` rows on `main` (task ids, Scope, Focused proof, Progress holders), lane briefs (plan branches, roles, priority), and the plan boards' posts.
 
 **Produces:**
-- `python3 scripts/astrid_dev.py deploy status|next|release`;
-- a `[deploy]` section in `otto.toml` (`max_active`, `per_lane`, `lanes`);
-- `agent/roles/deployer.md`.
+- `python3 scripts/astrid_dev.py deploy status|reply|next` and `task release`;
+- a `[deploy]` section in `otto.toml`: `max_active` 6, `per_lane` 3, `new_per_tick` 2;
+- a lane-brief line naming the deployer, its plans, and the orchestrator's merge and review authority;
+- `agent/roles/deployer.md` with its launch message.
 
 The deployer keeps no state of its own. A fresh deployer session reads the same rows and boards and carries on, so no handoff is needed when one stops.
 
@@ -57,11 +68,18 @@ The deployer keeps no state of its own. A fresh deployer session reads the same 
 
 In the pilot lane for one day:
 - no per-plan manager runs;
-- at most `max_active` worker chats are active at any time;
-- every card that reaches READY is started within one tick of a free slot;
-- every READY-PROOF and BLOCKED is picked up by the orchestrator within its next check-in;
-- every card ends closed, returned to its chat, or released with a reason.
+- never more than `max_active` open writers, and never more than `new_per_tick` starts in one tick;
+- a READY card starts within one tick of a free slot;
+- every RESUME is delivered within one tick;
+- every READY-PROOF and BLOCKED is answered by the orchestrator within its next check-in;
+- every card ends closed, resumed or released with a reason.
 
-Negative cases: `deploy next` refuses beyond the cap; a released card returns to READY; a chat silent for two hours is nudged once and then flagged to its orchestrator.
+Measures: cards closed, peak open writers, time from READY to started, stale and release counts, missed replies, holders left unresolved, and Codex runs used against the retired managers' runs.
 
-Limits: chats still open in the browser through one Codex-app session; account concurrency must be at least `max_active`.
+Negative cases:
+- `deploy next` refuses beyond the cap;
+- a claim with no start ACK is found on the next tick and either confirmed or released;
+- a second release of the same card refuses;
+- a chat with no post and no branch push for 2 hours is nudged once, then flagged.
+
+Limits: chats still open in the browser through one Codex-app session; the account's free chats, not the setting, bound the cap.
