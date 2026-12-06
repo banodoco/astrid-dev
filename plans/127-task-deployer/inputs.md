@@ -16,26 +16,13 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Approach:** Since this plan was drafted, the H3 lane started running a deployer from documents alone ([pilot](../../releases/16/briefs/h3.md), 6 Dec 2026), and acceptance by fast-forward landed with no new code (Dev #3167). The plan now replaces that pilot's hand-made props with general capabilities in the existing commands: role guards, `task accept`, holder and capacity reads in `task ready`, `task release`, health signals, checkable dependencies and readable recovery posts. Rejected: a deployer-only `deploy` script (the owner asked for general tooling, Lead session 6 Dec 2026); a separate queue file or per-card brief files, which would be state to keep in sync; and a deployer with judgement, which would duplicate the orchestrator.
 
-**Challenge:** Pending — Astra's third pass on the earlier draft (`1ded71ef`) returned HOLD with six blocking findings: actor authority, eligibility, the cap, recoverability, reply delivery and scope. DP-1 to DP-4 and DP-6 answer them in this reshape, and an internal walkthrough against the running H3 process (6 Dec 2026) dropped a row for dependencies `task ready` already resolves and added lane mode, progress-PR publishing and approved acceptance. Astra's fourth pass on `641978e2` found actor authority and scope answered and four blocking cases left: two claimants on one card, a full lane stranding replies, release not cancelling an unpublished reservation, and approval freeing a live writer's slot. DP-1 to DP-5 now settle each. A fifth pass on `625dbe5b` found three of those settled and two left: an interrupted resume paste could be miscounted after a restart, and MERGED did not reply to the RESERVATION. DP-2 and DP-3 now settle both (an unACKed RESUME counts as open and is reconciled before `--free`; MERGED replies to the RESERVATION). A sixth pass on `fece957d` settled both and found reconciliation could paste an unadmitted resume past the cap; DP-3 now records admission with an `admitted:` ACK before any paste. Report: [sense check](evidence/sense-check.md). Reviewed — Astra, ACCEPT WITH CHANGES on ba2c1386d4a0afa4288207d6718b691df0a08c31; its one non-blocking test extension is applied.
+**Challenge:** Reviewed — Astra sense check, ACCEPT WITH CHANGES on `ba2c1386d4a0afa4288207d6718b691df0a08c31` after re-checks of the HOLD on `641978e2`; every finding adopted ([report](evidence/sense-check.md)).
 
 **Proof and limits:** A focused test per row through the public CLI, then one day on the H3 lane against the measures in [plan.md](plan.md#completion). Not shown: lanes other than H3, and chat creation without a browser.
 
 **Review rounds:** R at most 1 round, after DP-6, on all rows together. No RS1: nothing user-facing builds on an intermediate result.
 
-**Run start:** Pending — No run is authorized. Next: the owner places the run (recommended: Release 17, H3 lane pilot, after the sense-check). Then record these fields once in this line:
-
-- **Go:** the owner's words, date and link to where they were given.
-- **Covers:** phase or task IDs.
-- **Plan SHA:** the astrid-dev commit the run starts from.
-- **Accountable:** session ID, manager route, permission mode and a one-line reason ([who answers](../../agent/shared/run-contract.md#who-answers-for-a-run)).
-- **Workers:** Codex or Claude, and the account check from [start-session step 11](../../agent/shared/workstreams/start-session.md#procedure).
-- **Release and landing:** per repository, the release branch and plan branch, or the [landing rule for repositories without release branches](../../agent/shared/pipeline.md#branches-and-pull-requests); or `astrid-dev-only`.
-- **May do alone:** what the run may do without asking.
-- **Needs the owner:** what still needs the owner's go.
-- **Advisor:** session ID or none.
-- **Check-ins:** Hourly, 60 min; additions: none; until <end condition> ([check-in](../../agent/shared/workstreams/check-in.md)).
-
-In a [lane](../../agent/shared/glossary.md), write only the pointer form instead: `**Run start:** Lane <lane>: the brief records the owner's go, authority and limits.`, with `<lane>` a relative link to the lane brief; the same **Check-ins:** field follows the pointer.
+**Run start:** **Go:** Owner, 6 Dec 2026, in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "I think we should just deploy haikus and sonnets to build out this task. The kind of the plan 127 stuff." **Covers:** DP-1 to DP-6 and R. **Plan SHA:** `33bf11ac3c96f6d16c6ee6812b19f19a01bcad10`. **Accountable:** Claude session `release-17-lead` (`session_011EzfVzwqZJRctZ5jAQnQc9`), manager and run owner; route X, since DP-1 to DP-3 change shared guards. **Workers:** Claude cloud sessions, Sonnet for DP-1, DP-2, DP-3 and DP-6, Haiku for DP-4 and DP-5, one card each. **Release and landing:** astrid-dev: `release/17/plan-127` into main; task branches `task/127/<id>`. **May do alone:** claim, judge, merge task branches into the plan branch, close cards, and open the plan PR. **Needs the owner:** nothing beyond this go. **Advisor:** none. **Check-ins:** Hourly, 60 min, within the Lead's own check-ins; additions: none; until plan complete.
 
 ## Owner decisions
 
