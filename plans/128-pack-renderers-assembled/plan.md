@@ -10,7 +10,7 @@
 
 **Estimate:** About 15–18 engineering days.
 
-**Waiting on:** Activation in the dependable lane by `dependable-orchestrator`, with manager `r17-p128-manager` (placed in Release 17 by the Lead with the owner's go, 7 Dec 2026).
+**Waiting on:** Nothing. Active since 7 Dec 2026; the dependable lane's deployer takes its cards, with no plan manager.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

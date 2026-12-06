@@ -52,7 +52,7 @@
 
 **Review rounds:** 2 rounds in total, agreed by the owner on 7 Dec 2026. RS1 (at most 1) follows CR-1 to CR-3: every renderer pack and both editor paths build on the renderer contract and the clip render, so a late finding would redo CR-4 to CR-6 and Plan 125 EA-2. R (at most 1) is at the end.
 
-**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. The owner raised this plan, asked the Lead to place it and gave the go to move it forward (7 Dec 2026); the Lead placed it in Release 17's dependable lane, non-gating, with manager `r17-p128-manager`.
+**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. The owner raised this plan, asked the Lead to place it and gave the go to move it forward (7 Dec 2026); the Lead placed it in Release 17's dependable lane, non-gating; it has no plan manager, and the lane's deployer takes its cards.
 
 **Readiness:** 2026-12-07 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:f1cb7fc4699ad4777837ba5ab70b0ad14f2de60160970e9c6af5f33656d089e6
 ## Owner decisions
