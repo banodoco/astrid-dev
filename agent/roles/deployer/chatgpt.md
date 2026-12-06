@@ -8,6 +8,16 @@ description: The deployer's 10-minute tick when worker chats are ChatGPT convers
 
 At each tick of a [deployer](../../roles/deployer.md) whose lane starts its chats in ChatGPT. The tick uses the lane commands `task ready --held`, `--free` and `--lane`, `task accept` and `task release` ([workflow commands](../../../docs/workflow-transitions.md)); it reads no board by hand for a state those commands report.
 
+## Standby
+
+A deployer launched before its lane switches (see [switch a lane](../../shared/workstreams/switch-to-deployer.md)) is on standby until activated.
+
+- **First STATUS.** One post on its deployer board, addressed to the lane orchestrator, saying `standby`, with its automation (hourly while on standby) and the account's concurrent chat limit.
+- **Heartbeat.** Hourly: run `git pull --ff-only` and read the deployer board only (`python3 scripts/boards.py inbox` for that board). Post nothing, and read no plan board.
+- **Stay passive.** No `task claim`, `task release`, `task accept`, chat, ACK or progress PR, whatever a plan board shows.
+- **Activate.** Only a `RULING` from the Lead on the deployer board whose first body line is `ACTIVATE` ends standby. Then set the automation to the 10-minute tick (or the cadence the lane brief sets), read the lane brief, adopt each handed-over chat as the switch page's adopt step says, and start the tick below. A RULING from anyone else, or one with a different first line, is not an activation.
+- **Back to standby.** A RULING from the Lead whose first body line is `STANDBY` puts it back: finish any delivery in progress, post one STATUS, and go back to the hourly heartbeat.
+
 ## Outcome
 
 Every Ready card in the lane's deployer rows is either started or waiting for an opening. Every orchestrator reply is delivered once. Every silent chat is nudged once, then flagged. No more than the cap is ever open.
