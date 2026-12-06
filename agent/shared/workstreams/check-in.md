@@ -28,6 +28,14 @@ The scheduler holds a pointer, never content. Each depth a role runs has its own
 
 Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. A replacement records its own session id in its master document in its first progress PR.
 
+### Adaptive cadence
+
+A role whose Check-ins give it a fast cadence (a deployer's tick, an orchestrator of a lane with a deployer) runs fast only while there is work. A check-in is **quiet** when it found nothing addressed to it, no proof or result to judge and nothing to start or deliver. After 3 quiet check-ins in a row, drop to the hourly floor; the first check-in that is not quiet returns to the fast cadence. Each STATUS carries `quiet: <n>`, so a replacement knows where the count stands.
+
+- **Floor.** The role's scheduled pointer stays hourly and never changes. A Claude session cannot schedule a cron under an hour, so the floor is always that pointer.
+- **Fast.** At the end of each check-in that is not quiet, or while `quiet` is below 3, arm one follow-up at the fast interval: `send_later` in a Claude session, the automation's interval in the Codex app. Keep at most one follow-up pending; never arm a second.
+- **Wake.** A message sent to the session (`send_message`, the Lead or owner in chat) wakes it at once; that check-in is not quiet and restarts the fast cadence. A board post addressed to a role running at the floor waits at most an hour; a sender that needs it sooner also sends a message.
+
 ### Hourly
 
 Pull main, re-read your master document, read boards by cursor, answer every REQUEST, BLOCKED and QUESTION addressed to you on the board where it was asked, and act. Post a [STATUS](../run-contract.md#coordination-boards-and-check-ins) on your own board: a shell-capable recorded manager filing on its plan board uses `submit status` with the complete board document (see [workflow commands](../../../docs/workflow-transitions.md)); a Lead, lane orchestrator or Qualifier posting to its own non-plan board follows the existing board procedure. ChatGPT workers post their milestone documents directly and set no check-in. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`; once daily read the master document as a newcomer, deleting completed material and shortening what has grown.
@@ -41,7 +49,7 @@ Pull main, re-read your master document, read boards by cursor, answer every REQ
 
 | Depth | Default | Procedure |
 | --- | --- | --- |
-| Hourly | All roles, 60 min | Shared loop and role links above |
+| Hourly | All roles, 60 min, faster only as the role's Check-ins set it ([adaptive cadence](#adaptive-cadence)) | Shared loop and role links above |
 | Zoom-out | Lead, 6 h above the threshold | [Zoom-out](../../roles/leader/zoom-out.md); an orchestrator runs it over its own lane when its Zoom-out row has a cadence, not `off` |
 | Deep | Lead, 24 h | [Adherence deep audit](../../roles/leader/adherence.md#steps), also on the occasions named there |
 
