@@ -1970,7 +1970,9 @@ def _dev_task_ready_lines(workspace, args):
         # A routed ([~]) or declined row is resolved elsewhere: not a card to claim.
         if (_DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx)
                 or row.progress.startswith(("[~]", "declined: "))
-                or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)):
+                or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)
+                # An observation row ("Open") is carried to a review, not a card.
+                or row.progress == "Open"):
             continue
         try:
             if _dev_is_38_continuation(ctx, row):
