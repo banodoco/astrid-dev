@@ -1243,6 +1243,21 @@ def _dev_dependency_ancestor(repository, ancestor, descendant):
             and comparison["merge_base_commit"].get("sha") == ancestor)
 
 
+# Task close's closed line for a merge of the plan branch into its release branch.
+_DEV_RELEASE_LANDING = re.compile(r"plan tip ([0-9a-f]{40}) merged into release/\d+/main")
+
+
+def _dev_merged_closure(ctx, board, row, merge):
+    """The one MERGED post task close wrote for `row` at `merge`, and its closed lines."""
+    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{merge} -->"
+    closure = [item for item in _dev_comments(ctx, board)
+               if marker in (item.get("body") or "").splitlines()]
+    if len(closure) != 1:
+        raise ValueError("missing or ambiguous MERGED closure on the recorded board")
+    merged = _dev_dependency_message(closure[0].get("body") or "", "MERGED")
+    return merged, [line for line in merged.body.splitlines() if line.startswith("closed:")]
+
+
 def _dev_dependency_merge(ctx, row, board, run):
     """A closed card counts as merged on the same facts task close checked:
     its record and MERGED post agree, its merge is on the recorded plan
@@ -1258,14 +1273,8 @@ def _dev_dependency_merge(ctx, row, board, run):
         raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
     merge, ready_link, proof, claims = match.groups()
 
-    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{merge} -->"
-    closure = [item for item in _dev_comments(ctx, board)
-               if marker in (item.get("body") or "").splitlines()]
-    if len(closure) != 1:
-        raise ValueError("missing or ambiguous MERGED closure on the recorded board")
-    merged = _dev_dependency_message(closure[0].get("body") or "", "MERGED")
+    merged, closed = _dev_merged_closure(ctx, board, row, merge)
     lines = merged.body.splitlines()
-    closed = [line for line in lines if line.startswith("closed:")]
     # Older closed lines also carry "tree matches" and "worktree removed".
     shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?(?:, tree matches)?, claims left: {re.escape(claims)}, "
@@ -1283,7 +1292,7 @@ def _dev_dependency_merge(ctx, row, board, run):
     if not tip:
         raise ValueError(f"cannot resolve recorded plan branch {repository}:{branch}")
     if not _dev_dependency_ancestor(repository, merge, tip):
-        landed = re.search(r"plan tip ([0-9a-f]{40}) merged into release/\d+/main", closed[0])
+        landed = _DEV_RELEASE_LANDING.search(closed[0])
         if not (landed and landed[1] == tip
                 and _dev_plan_merged_into_release(ctx, repository, merge, tip)):
             raise ValueError("dependency merge is not on the recorded plan branch")
@@ -2582,6 +2591,33 @@ def _dev_review_ranges(workspace, ctx, args):
     return ranges
 
 
+def _dev_review_ranges_holding(ranges, commit):
+    """The reviewed ranges with `commit` in base..head."""
+    return [(repository, ranges[repository]) for repository in ranges
+            if _dev_ancestor(ranges[repository][2], commit, ranges[repository][1])
+            and not _dev_ancestor(ranges[repository][2], commit, ranges[repository][0])]
+
+
+def _dev_review_release_landing(workspace, ctx, board, row, merge, ranges):
+    """The plan tip `row` was closed through, and the reviewed ranges holding it.
+
+    Only when task close recorded `merge` as that plan tip merged into
+    release/<N>/main, and that still holds: the release branch is cut, `merge`
+    is on it and has the plan tip as a parent. Otherwise no range.
+    """
+    try:
+        _, closed = _dev_merged_closure(ctx, board, row, merge)
+    except ValueError:
+        return merge, []
+    landed = _DEV_RELEASE_LANDING.search(closed[0]) if len(closed) == 1 else None
+    if not landed:
+        return merge, []
+    tip = landed[1]
+    return tip, [(repository, bounds) for repository, bounds in _dev_review_ranges_holding(ranges, tip)
+                 if _dev_release_cut(workspace, ctx, repository)
+                 and _dev_plan_merged_into_release(ctx, repository, merge, tip)]
+
+
 def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
     covered = _dev_review_covered(ctx, row)
     authors = set()
@@ -2612,15 +2648,19 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
                    for stop in ctx.rows):
                 continue
             raise ValueError(f"{other.task_id}: covered card has no recorded merge")
-        found = [(repository, ranges[repository]) for repository in ranges
-                 if _dev_ancestor(ranges[repository][2], merged[1], ranges[repository][1])
-                 and not _dev_ancestor(ranges[repository][2], merged[1], ranges[repository][0])]
+        landed = merged[1]
+        found = _dev_review_ranges_holding(ranges, landed)
+        if not found:
+            # Closed as its plan branch merged into release/<N>/main: the
+            # reviewed range holds the plan tip named in the closed line.
+            landed, found = _dev_review_release_landing(
+                workspace, ctx, board, other, merged[1], ranges)
         if proof is not None:
             found = [item for item in found if item[0] == proof[1].casefold()]
         if not found:
             raise ValueError(f"{other.task_id}: covered merge is not in the reviewed range")
         repository, (base, head, root) = found[0]
-        if proof is not None and not _dev_ancestor(root, proof[3], merged[1]):
+        if proof is not None and not _dev_ancestor(root, proof[3], landed):
             raise ValueError(f"{other.task_id}: covered READY-PROOF head is not in the merge")
     for repository, (base, head, root) in ranges.items():
         result = _dev_git(root, "log", "--format=%B", f"{base}..{head}")
