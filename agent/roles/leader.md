@@ -102,6 +102,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [close a task](../shared/workstreams/close-task.md)
 - [run codex from the codex app](../shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [Deploy ChatGPT chats](../shared/workstreams/deploy-chatgpt.md)
 - [flags: raising and answering them](../shared/workstreams/flags.md)
 - [Route a follow-up](../shared/workstreams/follow-up.md)
 - [Work on an Astrid vision gap](../shared/workstreams/gap.md)
@@ -120,5 +121,6 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Prepare a release](../shared/workstreams/scope-release.md)
 - [Sense check a proposal](../shared/workstreams/sense-check.md)
 - [Start a session](../shared/workstreams/start-session.md)
+- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
 - [Triage a set of issues](../shared/workstreams/triage.md)
 <!-- shared-workstreams:end -->
