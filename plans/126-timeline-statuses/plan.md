@@ -4,9 +4,9 @@
 
 **Goal:** A creator keeps everything a shot is made from (previs, guides, drafts, approved takes) in the timeline, sees each piece's status as a coloured tag, watches it all in the editor, and exports only what is meant to ship.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** `retake-session` (`session_011EzfW4BJ221kXBNRB4xQcG`), manager and run owner; requested by the owner on 6 December 2026 for Release 17
+**Owner:** retake-session
 
 **Estimate:** About 6 to 8 engineering days across Runtime, Agent, App and the Retake docs; TS-14 (editor preview) and TS-18 (placement) carry most of the uncertainty.
 
