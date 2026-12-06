@@ -4,9 +4,9 @@
 
 **Goal:** The commands know about deployers and orchestrators, so a lane runs on one deployer and its orchestrator with mechanical checks done by tools, not by reading boards by hand.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Hannah
+**Owner:** release-17-lead
 
 **Estimate:** 4–5 task-days (3 X, 3 N), about 2 calendar days with parallel chats, plus one review round.
 
