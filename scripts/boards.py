@@ -159,10 +159,24 @@ IDENTITY_KEYS = ("name", "session", "run", "board")
 HEADER_LINE = re.compile(r"(?m)^(run|message_id|from|from_session|to|to_session|type|reply_to):[ \t]*(.*?)[ \t]*$")
 
 
-def identity_path() -> Path:
-    """`$ASTRID_BOARD_IDENTITY`, else `~/.config/astrid/board-identity.json`."""
+_AS: str | None = None  # `--as <name>`: whose identity file this command uses
+
+
+def identity_path(name: str | None = None) -> Path:
+    """`$ASTRID_BOARD_IDENTITY`, else `~/.config/astrid/identities/<name>.json` for `--as <name>`.
+
+    Several sessions can share one machine and home directory, so there is no shared default:
+    a session names itself on every command, and never posts under another session's identity."""
     env = os.environ.get("ASTRID_BOARD_IDENTITY")
-    return Path(env) if env else Path.home() / ".config" / "astrid" / "board-identity.json"
+    if env:
+        return Path(env)
+    name = name or _AS
+    if not name:
+        raise ValueError("pass --as <your mailbox name> (sessions on one machine share a home directory), "
+                         "or set ASTRID_BOARD_IDENTITY to your own identity file")
+    if not NAME.fullmatch(name):
+        raise ValueError(f"--as needs a full mailbox name such as r17-p87-manager, not {name!r}")
+    return Path.home() / ".config" / "astrid" / "identities" / f"{name}.json"
 
 
 def load_identity(path: Path | None = None) -> dict:
@@ -300,9 +314,17 @@ def render_inbox(rows: list[dict]) -> str:
 
 
 def run_whoami(args) -> int:
+    global _AS
+    named = [p.partition("=")[2].strip() for p in (args.set or []) if p.startswith("name=")]
+    if named and not os.environ.get("ASTRID_BOARD_IDENTITY"):
+        if _AS and _AS != named[-1]:
+            raise ValueError(f"--as {_AS} and name={named[-1]} differ; one session, one name")
+        _AS = named[-1]
     identity = load_identity()
     if args.set:
         identity = set_identity(args.set, identity)
+        if _AS and identity.get("name") != _AS and not os.environ.get("ASTRID_BOARD_IDENTITY"):
+            raise ValueError(f"the identity file for {_AS} holds name={identity.get('name')}")
         save_identity(identity)
     if not identity:
         print(f"no identity at {identity_path()}; run `boards.py whoami --set name=<name> session=<id> run=<run> board=<n>`",
@@ -391,8 +413,13 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--all", action="store_true", help="every post, not only those addressed to this session")
     i.add_argument("--peek", action="store_true", help="do not advance the saved read position")
     i.add_argument("--json", action="store_true")
+    for command in (w, po, i):
+        command.add_argument("--as", dest="as_name", metavar="NAME",
+                             help="your mailbox name: selects ~/.config/astrid/identities/NAME.json")
     args = p.parse_args(argv)
     if args.command in ("whoami", "post", "inbox"):
+        global _AS
+        _AS = args.as_name
         try:
             return {"whoami": run_whoami, "post": run_post, "inbox": run_inbox}[args.command](args)
         except (ValueError, OSError) as exc:

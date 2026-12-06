@@ -123,10 +123,31 @@ class MailboxTest(unittest.TestCase):
             code = boards.main(list(argv))
         return code, out.getvalue(), err.getvalue()
 
-    def test_identity_path_default_and_override(self):
+    def test_identity_path_override_or_named_never_shared(self):
         self.assertEqual(boards.identity_path(), self.path)
         with mock.patch.dict("os.environ", {"ASTRID_BOARD_IDENTITY": ""}):
-            self.assertEqual(boards.identity_path(), Path.home() / ".config" / "astrid" / "board-identity.json")
+            self.assertEqual(boards.identity_path("r17-p87-manager"),
+                             Path.home() / ".config" / "astrid" / "identities" / "r17-p87-manager.json")
+            with self.assertRaisesRegex(ValueError, "--as"):
+                boards.identity_path()
+            with self.assertRaisesRegex(ValueError, "full mailbox name"):
+                boards.identity_path("manager")
+
+    def test_two_sessions_on_one_home_keep_their_own_identity(self):
+        home = Path(self.dir.name) / "home"
+        with mock.patch.dict("os.environ", {"ASTRID_BOARD_IDENTITY": "", "HOME": str(home)}):
+            for name in ("h3-p116-manager", "r16-p31-manager"):
+                code, _, err = self.run_main("whoami", "--set", f"name={name}", f"session={name}", "run=r17", "board=2696")
+                self.assertEqual(code, 0, err)
+            # No --as: refused, rather than posting under whichever session wrote last.
+            code, _, err = self.run_main("post", "--to", "all", "--type", "STATUS", "--text", "x", "--dry-run")
+            self.assertEqual(code, 1)
+            self.assertIn("--as", err)
+            code, out, _ = self.run_main("post", "--as", "r16-p31-manager", "--to", "all", "--type", "STATUS",
+                                         "--text", "x", "--dry-run")
+            self.assertEqual(code, 0)
+            self.assertIn("from: r16-p31-manager\n", out)
+            self.assertIn("Signed: r16-p31-manager", out)
 
     def test_whoami_sets_merges_and_prints(self):
         self.assertEqual(self.run_main("whoami")[0], 1)
