@@ -7,7 +7,9 @@
     ".github/workflows/**",
     "env/**",
     "scripts/ci_selection_groups.json",
-    "scripts/ci_selection.py"
+    "scripts/ci_selection.py",
+    "scripts/ci_shard_weights.json",
+    "scripts/ci_shards.py"
   ],
   "case_inputs": {
     "runner": [
@@ -33,6 +35,7 @@
   "groups": {
     "workspace-wide": {
       "inputs": [
+        "scripts/qualification/test_runpod_check.py",
         "scripts/test_38_continuation_claim.py",
         "scripts/test_38_continuation_close.py",
         "scripts/test_agent_documents.py",
@@ -43,6 +46,7 @@
         "scripts/test_check_docs.py",
         "scripts/test_checks.py",
         "scripts/test_ci_selection.py",
+        "scripts/test_ci_shards.py",
         "scripts/test_dev_transitions.py",
         "scripts/test_gap_relationships.py",
         "scripts/test_golden.py",
@@ -52,7 +56,6 @@
         "scripts/test_lifecycle.py",
         "scripts/test_otto_delivery_pipelines.py",
         "scripts/test_otto_workspace.py",
-        "scripts/test_p38_native_proof.py",
         "scripts/test_pack_shape.py",
         "scripts/test_project_delivery.py",
         "scripts/test_project_delivery_parity.py",
@@ -78,10 +81,10 @@
         "scripts/test_38_continuation_close.py",
         "scripts/test_checks.py",
         "scripts/test_ci_selection.py",
+        "scripts/test_ci_shards.py",
         "scripts/test_golden.py",
         "scripts/test_legacy_38_dependency.py",
         "scripts/test_otto_workspace.py",
-        "scripts/test_p38_native_proof.py",
         "scripts/test_renamed_paths.py",
         "scripts/test_workspace.py"
       ],
@@ -300,7 +303,6 @@
     "sweep-runtime": {
       "inputs": [
         "env/**",
-        "scripts/baseline_diff.py",
         "scripts/sweep_check.py",
         "scripts/test_baseline_diff.py",
         "scripts/test_runtime_fixture_preflight.py",

@@ -378,6 +378,19 @@ elif (match := re.fullmatch(r"/issues/(\d+)/comments", path)):
         comments.append(result)
     else:
         raise SystemExit("unexpected comment method")
+elif (match := re.fullmatch(r"/issues/comments/(\d+)", path)):
+    found = [(number, item) for number, items in state["comments"].items()
+             for item in items if item["id"] == int(match[1])]
+    if not found:
+        raise SystemExit("comment unavailable")
+    number, result = found[0]
+    if method == "PATCH":
+        if set(payload) != {"body"}:
+            raise SystemExit("unexpected comment mutation")
+        result.update(payload)
+    elif method != "GET":
+        raise SystemExit("unexpected comment method")
+    result = dict(result, issue_url=f"https://api.github.com/repos/banodoco/astrid-dev/issues/{number}")
 elif (match := re.fullmatch(r"/issues/(\d+)", path)):
     result = next(issue for issue in state["issues"] if issue["number"] == int(match[1]))
     if method == "PATCH":
@@ -405,12 +418,6 @@ elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "
     result = {"sha": resolved.stdout.strip()}
 elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
     result = state["runs"][match[1]]
-elif (match := re.fullmatch(r"/actions/runs/(\d+)/jobs", path)) and method == "GET":
-    jobs = state["jobs"][match[1]]
-    result = {"total_count": len(jobs), "jobs": jobs[(page-1)*size:page*size]}
-elif (match := re.fullmatch(r"/actions/jobs/(\d+)/logs", path)) and method == "GET":
-    sys.stdout.write(state["job_logs"][match[1]])
-    raise SystemExit(0)
 elif (match := re.fullmatch(r"/pulls/(\d+)", path)) and method == "GET":
     result = state["pulls"][match[1]]
 elif (match := re.fullmatch(r"/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})", path)) and method == "GET":
@@ -871,190 +878,223 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         return self.state()["comments"][str(self.board)][-1]["html_url"]
 
     def close_args(self, card, ready, merge, proof):
-        return (self.plan, card, "--session", self.MANAGER,
-                "--ready-proof", ready, "--merge", merge, "--run", proof,
-                "--review", "not needed: route N", "--branch-deleted", "--worktree-removed")
+        return (self.plan, card, "--merge", merge, "--run", proof,
+                "--ready-proof", ready, "--claims-left", "none")
 
     def review_args(self, reviewer, head):
         return (self.plan, "R", "--session", self.MANAGER, "--reviewer", reviewer,
                 "--base", self.base, "--head", head)
 
-    def actions_job(self, state, run_id, merge, *, command="python3 -m unittest test_demo",
-                    job_conclusion="success", step_conclusion="success", extra_script=(),
-                    result=("Ran 1 test in 0.001s", "", "OK"), checkout=None, job_attempt=1,
-                    run_attempt=1):
-        """Native run/jobs JSON and timestamped raw job log, not a guard stub."""
-        run_id = str(run_id)
-        state["runs"][run_id] = {"id": int(run_id), "status": "completed",
-                                 "conclusion": "success", "head_sha": merge, "run_attempt": run_attempt}
-        jobs = state.setdefault("jobs", {}).setdefault(run_id, [])
-        job_id = int(run_id) * 100 + len(jobs) + 1
-        job = {"id": job_id, "run_id": int(run_id), "run_attempt": job_attempt,
-               "head_sha": merge, "name": "focused tests", "status": "completed",
-               "conclusion": job_conclusion, "steps": [
-                   {"number": 1, "name": "Run actions/checkout@v4", "status": "completed",
-                    "conclusion": "success", "started_at": "2026-12-01T10:00:00Z",
-                    "completed_at": "2026-12-01T10:00:02Z"},
-                   {"number": 2, "name": "Focused proof", "status": "completed",
-                    "conclusion": step_conclusion, "started_at": "2026-12-01T10:00:03Z",
-                    "completed_at": "2026-12-01T10:00:05Z"},
-                   {"number": 3, "name": "After proof", "status": "completed",
-                    "conclusion": "success", "started_at": "2026-12-01T10:00:05Z",
-                    "completed_at": "2026-12-01T10:00:06Z"}]}
-        if job_conclusion == "skipped":
-            job["steps"] = []
-        jobs.append(job)
-        # The following step starts in the same API second as the focused
-        # step completes, as real Actions logs frequently do.
-        log = [(0, "##[group]Run actions/checkout@v4"), (0, "##[endgroup]"),
-               (2, "[command]/usr/bin/git log -1 --format=%H"), (2, checkout or merge),
-               (3, "##[group]Run " + command), (3, "\x1b[36;1m" + command + "\x1b[0m")]
-        log.extend((3, "\x1b[36;1m" + line + "\x1b[0m") for line in extra_script)
-        log.extend([(3, "shell: /usr/bin/bash -e {0}"), (3, "##[endgroup]")])
-        log.extend((4, line) for line in result)
-        log.extend([(5, "##[group]Run echo 'done'"), (5, "echo 'done'"),
-                    (5, "shell: /usr/bin/bash -e {0}"), (5, "##[endgroup]"), (6, "done")])
-        state.setdefault("job_logs", {})[str(job_id)] = "".join(
-            f"2026-12-01T10:00:{second:02d}.0012345Z {line}\n" for second, line in log)
+    def actions_job(self, state, run_id, merge, *, status="completed", conclusion="success"):
+        """The Actions run record task close reads: its head_sha and outcome."""
+        state["runs"][str(run_id)] = {"id": int(run_id), "status": status,
+                                      "conclusion": conclusion, "head_sha": merge, "run_attempt": 1}
 
-    def test_actions_closure_requires_focused_command_result(self):
-        self.define()
+    def close_output(self, *argv, dry_run=False):
+        import contextlib
+        import io
+
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            result = self.invoke("task-close", *argv, dry_run=dry_run)
+        return result, printed.getvalue()
+
+    def closable(self, two_tasks=False):
+        self.define(two_tasks=two_tasks)
         self.claim()
         self.reserve("D-1", self.WORKER)
-        head, merge = self.candidate(self.base, self.WORKER, "focused-proof-author")
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
         ready = self.ready_proof("D-1", self.WORKER, head)
+        return head, merge, ready
+
+    def test_close_short_form_with_an_actions_run_on_the_merge(self):
+        # The contract: --merge and --run, nothing else. The task branch is
+        # gone, so the task commit comes from the READY-PROOF's first full SHA.
+        head, merge, ready = self.closable()
         state = self.state()
-        # All runs report success and the exact merge. Only 90013 actually
-        # proves the card's focused selectors in a successful native step.
-        self.actions_job(state, "90002", merge, command="python3 -m unittest other_demo")
-        self.actions_job(state, "90003", merge, command="python3 -m unittest other_demo")
-        self.actions_job(state, "90003", merge, job_conclusion="skipped")
-        self.actions_job(state, "90004", merge, command="python3 -m unittest test_demo || true",
-                         result=("Ran 1 test in 0.001s", "FAILED (failures=1)"))
-        self.actions_job(state, "90005", merge, step_conclusion="skipped")
-        self.actions_job(state, "90006", merge, result=("Ran 0 tests in 0.001s", "", "OK"))
-        self.actions_job(state, "90007", merge, checkout=head)
-        self.actions_job(state, "90008", merge, job_attempt=1, run_attempt=2)
-        self.actions_job(state, "90009", merge,
-                         result=("Ran 1 test in 0.001s", "FAILED (failures=1)",
-                                 "##[error]Process completed with exit code 1."))
-        self.actions_job(state, "90010", merge, command="python3 -m unittest test_demo_extra")
-        self.actions_job(state, "90011", merge, result=("Ran 1 test in 0.001s", "", "OK (skipped=1)"))
-        self.actions_job(state, "90012", merge, command="set +e",
-                         extra_script=("python3 -m unittest test_demo", "exit 0"),
-                         result=("Ran 1 test in 0.001s", "FAILED (failures=1)"))
         self.actions_job(state, "90013", merge)
         self.set_state(state)
-        for run_id in range(90002, 90013):
-            with self.subTest(run=run_id):
-                self.refused("focused Actions run needs a completed successful job and step", "task-close",
-                             *self.close_args("D-1", ready, merge, run_id))
         proof = f"https://github.com/{self.REPOSITORY}/actions/runs/90013"
-        before = len(self.state()["comments"][str(self.board)])
-        result = self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        result = self.accepted("task-close", self.plan, "D-1", "--merge", merge, "--run", proof,
+                               "--ready-proof", ready)
         self.assertEqual(len(result.posted), 1)
-        self.assertEqual(len(self.state()["comments"][str(self.board)]), before + 1)
-        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
-        self.assertIn(proof, self.tasks.read_text(encoding="utf-8"))
+        self.assertIn(f"[x] merged {merge}; READY-PROOF {ready}; proof {proof}; claims left: none stated",
+                      self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"closed: proof {proof} (READY-PROOF {ready}), review not recorded, "
+                      "claims left: none stated, branch deleted", closed)
+        self.assertIn(f"from_session: {self.MANAGER}", closed)
 
-    def test_actions_evidence_for_direct_selector_formats(self):
-        from otto_dev import _dev_run_evidence
-
-        merge = self.base
+    def test_close_refuses_a_run_that_did_not_run_on_the_merge(self):
+        head, merge, ready = self.closable()
         state = self.state()
-        self.actions_job(state, "90014", merge, command="pytest -q tests/test_demo.py::test_demo",
-                         result=("1 passed in 0.02s",))
-        self.actions_job(state, "90015", merge, command="npx vitest run src/demo.test.ts",
-                         result=("Test Files  1 passed (1)", "Tests  3 passed (3)"))
-        self.actions_job(state, "90016", merge, command="pytest -q tests/test_demo.py::test_demo",
-                         result=("1 passed, 1 skipped in 0.02s",))
-        self.actions_job(state, "90017", merge,
-                         command="pytest -q tests/test_demo.py::test_demo -k other",
-                         result=("1 passed in 0.02s",))
-        self.actions_job(state, "90018", merge, result=())
-        job_id = str(state["jobs"]["90018"][0]["id"])
-        state["job_logs"][job_id] = state["job_logs"][job_id].replace(
-            "10:00:06.0012345Z done", "10:00:06.0012345Z Ran 1 test in 0.001s\n"
-            "2026-12-01T10:00:06.0012345Z OK")
+        self.actions_job(state, "90002", head)
         self.set_state(state)
+        args = (self.plan, "D-1", "--merge", merge, "--ready-proof", ready, "--run")
+        self.refused("does not contain the exact merged SHA", "task-close",
+                     *args, f"https://github.com/{self.REPOSITORY}/actions/runs/90002")
+        self.refused("Actions run belongs to banodoco/astrid-agent", "task-close",
+                     *args, "https://github.com/banodoco/astrid-agent/actions/runs/90002")
+        receipt = self.append_receipt(f"PROOF {head}: python3 -m unittest test_demo: 1 passed")
+        self.refused("does not contain the exact merged SHA", "task-close", *args, receipt)
+        # A receipt containing a longer hex string is not the merge.
+        embedded = self.append_receipt(f"PROOF a{merge}: 1 passed")
+        self.refused("does not contain the exact merged SHA", "task-close", *args, embedded)
+        self.refused("is not a comment URL on banodoco/astrid-dev", "task-close", *args,
+                     "https://github.com/banodoco/astrid-agent/issues/1#issuecomment-5")
+        self.refused("--run must be", "task-close", *args, "passed locally")
+
+    def test_close_warns_on_a_failing_or_unfinished_run_and_an_unrecorded_session(self):
+        head, merge, ready = self.closable()
+        state = self.state()
+        self.actions_job(state, "90003", merge, conclusion="failure")
+        self.actions_job(state, "90004", merge, status="in_progress", conclusion=None)
+        self.set_state(state)
+        args = (self.plan, "D-1", "--merge", merge, "--ready-proof", ready, "--run")
+        result, printed = self.close_output(
+            *args, f"https://github.com/{self.REPOSITORY}/actions/runs/90003",
+            "--session", self.WORKER, dry_run=True)
+        self.assertTrue(result.ok, result.render())
+        self.assertIn("warning: Actions run 90003 concluded failure; compare its failures with the base "
+                      "by test id and confirm `0 new failures` in --claims-left", printed)
+        self.assertIn(f"warning: --session {self.WORKER} is not a recorded manager for Plan {int(self.plan)} "
+                      f"(recorded: {self.MANAGER}); rerun with --session {self.MANAGER}", printed)
+        # A run on a child of the merge (one that adds only the workflow) is
+        # accepted with a warning naming the child.
+        child = self.git("commit-tree", self.git("rev-parse", f"{merge}^{{tree}}"), "-p", merge,
+                         "-m", "add the dispatch workflow")
+        state = self.state()
+        self.actions_job(state, "90005", child)
+        self.set_state(state)
+        result, printed = self.close_output(
+            *args, f"https://github.com/{self.REPOSITORY}/actions/runs/90005", dry_run=True)
+        self.assertTrue(result.ok, result.render())
+        self.assertIn(f"warning: Actions run 90005 ran on {child}, a descendant of the merge {merge}",
+                      printed)
+        result, printed = self.close_output(
+            *args, f"https://github.com/{self.REPOSITORY}/actions/runs/90004", dry_run=True)
+        self.assertTrue(result.ok, result.render())
+        self.assertIn("warning: Actions run 90004 has not completed (status in_progress)", printed)
+        self.assertNotIn("--session", printed)
+        result, printed = self.close_output(
+            *args, f"https://github.com/{self.REPOSITORY}/actions/runs/90003",
+            "--claims-left", "0 new failures by test id against base run 90001")
+        self.assertTrue(result.ok, result.render())
+        self.assertIn("warning: Actions run 90003 concluded failure", printed)
+        self.assertIn("claims left: 0 new failures by test id against base run 90001",
+                      self.tasks.read_text(encoding="utf-8"))
+
+    def test_close_refuses_a_merge_off_the_plan_branch_or_outside_the_repository(self):
+        head, merge, ready = self.closable()
+        receipt = self.append_receipt(f"PROOF {merge}: 1 passed")
+        args = ("--ready-proof", ready, "--run", receipt)
+        self.refused("is not a commit in the plan's recorded repositories", "task-close",
+                     self.plan, "D-1", "--merge", "e" * 40, *args)
+        self.refused("--merge must name a full 40-character commit SHA", "task-close",
+                     self.plan, "D-1", "--merge", merge[:12], *args)
+        unrelated = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                             "-p", self.base, "-m", "not on the plan branch")
+        other = self.append_receipt(f"PROOF {unrelated}: 1 passed")
+        self.refused("merge is not on the recorded plan branch", "task-close",
+                     self.plan, "D-1", "--merge", unrelated, "--ready-proof", ready, "--run", other)
+
+    def test_close_requires_the_task_commit_in_the_merge(self):
+        head, merge, ready = self.closable(two_tasks=True)
+        receipt = self.append_receipt(f"PROOF {merge}: 1 passed")
+        task_ref = f"refs/remotes/origin/task/{self.plan}/D-1"
+        # A task branch that still exists decides the task commit; work the
+        # merge lacks refuses, whatever the READY-PROOF says.
+        unmerged = self.git("commit-tree", self.git("rev-parse", f"{head}^{{tree}}"), "-p", head,
+                            "-m", "work the merge lacks")
+        self.git("update-ref", task_ref, unmerged)
+        args = (self.plan, "D-1", "--merge", merge, "--run", receipt, "--ready-proof", ready)
+        self.refused(f"contains none of: task/{self.plan}/D-1 at {unmerged}; merge the task's last "
+                     "commit, or pass --task-sha", "task-close", *args)
+        # --task-sha names the card's commit outright; only its containment is checked.
+        dry = self.invoke("task-close", *args, "--task-sha", head, dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
+        # Any task branch the card has will do, here an author branch its row names.
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace(
+            "| D-1 Build demo | N | — | demo.py |",
+            f"| D-1 Build demo | N | — | demo.py; continue `task/{self.plan}/demo-author` |"),
+            encoding="utf-8")
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/demo-author", head)
+        dry = self.invoke("task-close", *args, dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
+        self.tasks.write_text(text, encoding="utf-8")
+        self.git("update-ref", "-d", f"refs/remotes/origin/task/{self.plan}/demo-author")
+        self.git("update-ref", task_ref, head)
+        # Old flags are still accepted and ignored; the branch state is the fact.
+        self.accepted("task-close", self.plan, "D-1", "--merge", merge, "--run", receipt,
+                      "--ready-proof", ready, "--session", self.MANAGER, "--branch-deleted",
+                      "--worktree-removed", "--review", "not needed: route N",
+                      "--checkout", "/nonexistent", "--claims-left", "none")
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"review not needed: route N, claims left: none, "
+                      f"branch retained at {head}", closed)
+        self.assertNotIn("worktree removed", closed)
+        # The closure satisfies a dependent card's claim.
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                             "--holder", "worker-2", dry_run=True)
+        self.assertTrue(result.ok, result.render())
+
+    def test_close_without_a_task_branch_or_ready_proof_needs_task_sha(self):
+        head, merge, _ = self.closable()
+        receipt = self.append_receipt(f"PROOF {merge}: 1 passed")
+        args = (self.plan, "D-1", "--merge", merge, "--run", receipt)
+        self.refused("pass --task-sha", "task-close", *args)
+        outside = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                           "-p", self.base, "-m", "a different task head")
+        self.refused(f"does not contain --task-sha {outside}", "task-close",
+                     *args, "--task-sha", outside)
+        self.accepted("task-close", *args, "--task-sha", head)
+        self.assertIn(f"[x] merged {merge}; READY-PROOF none; proof {receipt}; claims left: none stated",
+                      self.tasks.read_text(encoding="utf-8"))
+
+    def test_close_refuses_inactive_plans_review_rows_and_closed_cards(self):
+        head, merge, ready = self.closable(two_tasks=True)
+        receipt = self.append_receipt(f"PROOF {merge}: 1 passed")
+        args = ("--merge", merge, "--run", receipt, "--ready-proof", ready)
+        self.refused("review rows close through review verdict", "task-close", self.plan, "R", *args)
+        self.refused("expected exactly one card", "task-close", self.plan, "D-9", *args)
+        plan = self.folder / "plan.md"
+        text = plan.read_text(encoding="utf-8")
+        plan.write_text(text.replace("**Status:** active", "**Status:** done"), encoding="utf-8")
+        self.refused("task close requires an active plan", "task-close", self.plan, "D-1", *args)
+        plan.write_text(text, encoding="utf-8")
+        self.accepted("task-close", self.plan, "D-1", *args)
+        # A second close of the card for another merge refuses.
+        self.reserve("D-2", "worker-2")
+        second_head, second_merge = self.candidate(merge, "worker-2", "worker-2")
+        other = self.append_receipt(f"PROOF {second_merge}: 1 passed")
+        self.refused("D-1: already closed", "task-close", self.plan, "D-1", "--merge", second_merge,
+                     "--run", other, "--task-sha", second_head)
+        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(
+            "[ ] holder: worker-2", "[~] superseded by D-1"), encoding="utf-8")
+        self.refused("D-2: already closed", "task-close", self.plan, "D-2", "--merge", second_merge,
+                     "--run", other, "--task-sha", second_head)
+
+    def test_close_rerun_for_the_same_merge_updates_its_record_and_post(self):
+        head, merge, ready = self.closable()
+        receipt = self.append_receipt(f"PROOF {merge}: 1 passed")
+        args = (self.plan, "D-1", "--merge", merge, "--run", receipt, "--ready-proof", ready)
+        self.accepted("task-close", *args, "--claims-left", "none")
+        posts = len(self.state()["comments"][str(self.board)])
         before = self.snapshot()
-        for run_id, proof, valid in (
-            ("90014", "tests/test_demo.py::test_demo", True),
-            ("90015", "src/demo.test.ts", True),
-            ("90016", "tests/test_demo.py::test_demo", False),
-            ("90017", "tests/test_demo.py::test_demo", False),
-            ("90018", "python3 -m unittest test_demo", False),
-        ):
-            with self.subTest(run=run_id):
-                row = SimpleNamespace(task_id="D-1", proof=proof)
-                link = f"https://github.com/{self.REPOSITORY}/actions/runs/{run_id}"
-                if valid:
-                    self.assertEqual(_dev_run_evidence(None, None, row, self.REPOSITORY, merge, link), link)
-                else:
-                    with self.assertRaisesRegex(ValueError, "focused Actions run needs"):
-                        _dev_run_evidence(None, None, row, self.REPOSITORY, merge, link)
-                self.assertEqual(self.snapshot(), before)
-
-    def test_receipt_quoting_a_proof_cell_that_names_failure(self):
-        from otto_dev import _dev_passing_receipt
-
-        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
-        proof = ("Every open release:17 item has a cause note; each implicated "
-                 "supported-path failure linked to Plan 124")
-        passing = f"Proof at {sha}: {proof} ; check exit 0; 3 passed."
-        self.assertTrue(_dev_passing_receipt(passing, sha, proof))
-        for failing in (f"Proof at {sha}: {proof} ; 1 failed, 2 passed.",
-                        f"Proof at {sha}: {proof} ; FAILURE in check; 2 passed.",
-                        f"Proof at {sha}: {proof} ; Result: failure; 2 passed."):
-            with self.subTest(receipt=failing):
-                self.assertFalse(_dev_passing_receipt(failing, sha, proof))
-
-    def test_receipt_accepts_zero_failed_and_inherited_failures_compared_by_id(self):
-        from otto_dev import _dev_passing_receipt
-
-        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
-        proof = "\x60python3 -m pytest tests/test_demo.py\x60"
-        cmd = "python3 -m pytest tests/test_demo.py"
-        for passing in (f"PROOF {sha}: {cmd}: 45 passed, 0 failed, exit 0 (run 1)",
-                        f"PROOF {sha}: {cmd}: 164 passed, 1 failed, exit 1; the 1 failure is inherited "
-                        "(fails on base run 2); 0 new failures by id",
-                        f"PROOF {sha}: {cmd}: 12 passed; FAILED tests/test_demo.py::test_old also fails "
-                        "on base; no new failing ids"):
-            with self.subTest(receipt=passing):
-                self.assertTrue(_dev_passing_receipt(passing, sha, proof))
-        for failing in (f"PROOF {sha}: {cmd}: 44 passed, 1 failed, exit 1",
-                        f"PROOF {sha}: {cmd}: 44 passed; 1 new failure",
-                        f"PROOF {sha}: {cmd}: not run; 0 new failures"):
-            with self.subTest(receipt=failing):
-                self.assertFalse(_dev_passing_receipt(failing, sha, proof))
-
-    def test_receipt_parses_prose_proof_with_apostrophe(self):
-        from otto_dev import _dev_passing_receipt, _dev_proof_tokens
-
-        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
-        proof = "the pack-neutral guard passes and RS1's 12 selectors pass on the merged tree"
-        tokens = _dev_proof_tokens(proof)
-        self.assertIn("RS1's", tokens)
-        self.assertTrue(_dev_passing_receipt(
-            f"Proof at {sha}: {proof}; Focused proof succeeded: 210 passed.", sha, proof))
-        self.assertFalse(_dev_passing_receipt(
-            f"Proof at {sha}: focused proof succeeded: 210 passed.", sha, proof))
-
-    def test_receipt_token_may_end_a_sentence(self):
-        from otto_dev import _dev_passing_receipt, _dev_proof_tokens
-
-        sha = "4e9e7eec64f61a5a8fb8a1aeb2346316817079eb"
-        proof = "python3 -m pytest -k US-P"
-        tokens = _dev_proof_tokens(proof)
-        self.assertTrue(tokens)
-        ending = f"Proof at {sha}: 12 passed, exit 0 for " + " ".join(tokens) + "."
-        self.assertTrue(_dev_passing_receipt(ending, sha, proof))
-        # A token that continues into a longer name is not the token.
-        for longer in (" ".join(token + ".py" for token in tokens),
-                       " ".join(token + "x" for token in tokens)):
-            with self.subTest(receipt=longer):
-                self.assertFalse(_dev_passing_receipt(
-                    f"Proof at {sha}: 12 passed, exit 0 for {longer}", sha, proof))
+        dry = self.invoke("task-close", *args, "--claims-left", "Windows not run", dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
+        self.assertEqual(self.snapshot(), before)
+        result = self.invoke("task-close", *args, "--claims-left", "Windows not run")
+        self.assertTrue(result.ok, result.render())
+        self.assertEqual(len(result.posted), 1, result.render())
+        comments = self.state()["comments"][str(self.board)]
+        self.assertEqual(len(comments), posts)
+        self.assertIn("claims left: Windows not run, branch deleted", comments[-1]["body"])
+        self.assertIn("claims left: Windows not run |", self.tasks.read_text(encoding="utf-8"))
+        self.assertNotIn("claims left: none", self.tasks.read_text(encoding="utf-8"))
+        repeat = self.invoke("task-close", *args, "--claims-left", "Windows not run")
+        self.assertEqual(repeat.status, "no-op", repeat.render())
 
     def distinct_merge_candidate(self):
         # The worker commit is genuinely contained in a merge whose tree has
@@ -1077,39 +1117,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.git("merge-base", "--is-ancestor", head, merge)
         self.git("merge-base", "--is-ancestor", merge, tip)
         return head, merge
-
-    def closure_review_receipt(self, head, identity):
-        document = self.message("ACCEPT", self.REVIEWER, "reviewer",
-                                f"ACCEPT — exact reviewed head {head}.", identity)
-        return self.append_receipt(document)
-
-    def test_close_keeps_a_retained_task_branch(self):
-        # No session deletes branches, so a task branch may be kept at close.
-        self.define(two_tasks=True)
-        self.claim()
-        self.reserve("D-1", self.WORKER)
-        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
-        ready = self.ready_proof("D-1", self.WORKER, head)
-        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
-        args = list(self.close_args("D-1", ready, merge, proof))
-        retained_args = ["--branch-retained" if a == "--branch-deleted" else a for a in args]
-        task_ref = f"refs/remotes/origin/task/{self.plan}/D-1"
-        self.refused("confirm --branch-deleted or --branch-retained", "task-close",
-                     *(args + ["--branch-retained"]))
-        self.refused("retained task branch is not in fetched refs", "task-close", *retained_args)
-        unmerged = self.git("commit-tree", self.git("rev-parse", f"{head}^{{tree}}"), "-p", head,
-                            "-m", "work the merge lacks")
-        self.git("update-ref", task_ref, unmerged)
-        self.refused("retained task branch has commits the merge lacks", "task-close", *retained_args)
-        self.git("update-ref", task_ref, head)
-        self.accepted("task-close", *retained_args)
-        closed = self.state()["comments"][str(self.board)][-1]["body"]
-        self.assertIn(f"branch retained at {head}, worktree removed", closed)
-        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
-        # The retained closure satisfies a dependent card's claim.
-        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
-                             "--holder", "worker-2", dry_run=True)
-        self.assertNotIn("unmerged dependencies", result.render())
 
     def set_progress(self, card_cell, progress):
         text = self.tasks.read_text(encoding="utf-8")
@@ -1190,6 +1197,30 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                           "0 ready, 1 held, 1 waiting, 0 to check"])
         self.assertEqual(self.snapshot(), before)
 
+    def test_task_ready_skips_routed_rows(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        lines = self.tasks.read_text(encoding="utf-8").splitlines(keepends=True)
+        row = next(i for i, line in enumerate(lines) if line.startswith("| D-1"))
+        cells = lines[row].rstrip("\n").split("|")
+        for progress in ("[~] routed: inherited and nonblocking (https://github.com/o/r/issues/1)",
+                         "moved to Plan 121 (owner, 2 Dec 2026)",
+                         "Deferred to Release 18; gate moved to Plan 75"):
+            with self.subTest(progress=progress):
+                cells[-2] = f" {progress} "
+                lines[row] = "|".join(cells) + "\n"
+                self.tasks.write_text("".join(lines), encoding="utf-8")
+                result = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+                self.assertFalse([line for line in result
+                                  if line.startswith(("CHECK", "READY D-1"))], result)
+        cells[-2] = " Release 17 "
+        lines[row] = "|".join(cells) + "\n"
+        self.tasks.write_text("".join(lines), encoding="utf-8")
+        result = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+        self.assertIn("READY D-1", result)
+
     def test_task_ready_reads_card_ids_out_of_prose_depends_cells(self):
         from otto_dev import _dev_task_ready_lines
 
@@ -1242,59 +1273,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertTrue(_dev_task_ready_lines(self.workspace, args)[1].startswith("CHECK D-2:"))
         self.tasks.write_text(original, encoding="utf-8")
 
-    def test_candidate_review_requires_matching_merged_tree(self):
-        self.define(two_tasks=True)
-        self.claim()
-        self.reserve("D-1", self.WORKER)
-        head, merge = self.distinct_merge_candidate()
-        ready = self.ready_proof("D-1", self.WORKER, head)
-        proof = self.append_receipt(
-            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
-        candidate_review = self.closure_review_receipt(head, "candidate-review-different-tree")
-        args = list(self.close_args("D-1", ready, merge, proof))
-        args[args.index("--review") + 1] = candidate_review
-        self.refused("reviewed tree differs from merged tree", "task-close", *args)
-        # Exact review evidence cannot be a substring of a different SHA.
-        embedded = self.closure_review_receipt("a" + merge, "not-exact-reviewed-head")
-        args[args.index("--review") + 1] = embedded
-        self.refused("review evidence must be ACCEPT", "task-close", *args)
-        # Review of the actual merged tree is sufficient, but it does not
-        # substitute for the separately required focused merged-head proof.
-        merged_review = self.closure_review_receipt(merge, "actual-merge-review")
-        args[args.index("--review") + 1] = merged_review
-        wrong_proof = self.append_receipt(
-            f"PROOF {head}: python3 -m unittest test_demo: 1 passed, exit 0")
-        args[args.index("--run") + 1] = wrong_proof
-        self.refused("exact merged SHA", "task-close", *args)
-        args[args.index("--run") + 1] = proof
-        result = self.accepted("task-close", *args)
-        self.assertEqual(len(result.posted), 1)
-        closed = self.state()["comments"][str(self.board)][-1]["body"]
-        self.assertIn(f"review {merged_review}, tree matches,", closed)
-        self.assertIn(f"closed: proof {proof}", closed)
-        self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
-
-        # A reviewed candidate with a different commit identity but an
-        # identical tree remains a valid review of the merge.
-        self.reserve("D-2", "worker-2")
-        second_head, second_merge = self.candidate(merge, "worker-2", "worker-2")
-        self.assertNotEqual(second_head, second_merge)
-        self.assertEqual(self.git("rev-parse", f"{second_head}^{{tree}}"),
-                         self.git("rev-parse", f"{second_merge}^{{tree}}"))
-        second_ready = self.ready_proof("D-2", "worker-2", second_head)
-        second_proof = self.append_receipt(
-            f"PROOF {second_merge}: python3 -m unittest test_demo: 1 passed, exit 0")
-        second_review = self.closure_review_receipt(second_head, "candidate-review-equal-tree")
-        args = list(self.close_args("D-2", second_ready, second_merge, second_proof))
-        args[args.index("--review") + 1] = second_review
-        result = self.accepted("task-close", *args)
-        self.assertEqual(len(result.posted), 1)
-        closed = self.state()["comments"][str(self.board)][-1]["body"]
-        self.assertIn(f"review {second_review}, tree matches,", closed)
-        self.assertIn(f"closed: proof {second_proof}", closed)
-        self.assertIn(f"[x] merged {second_merge}", self.tasks.read_text(encoding="utf-8"))
-
-    def test_review_not_needed_preserves_exact_merged_proof(self):
+    def test_merge_with_its_own_changes_closes_on_exact_merged_proof(self):
         self.define()
         self.claim()
         self.reserve("D-1", self.WORKER)
@@ -1309,7 +1288,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         result = self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
         self.assertEqual(len(result.posted), 1)
         closed = self.state()["comments"][str(self.board)][-1]["body"]
-        self.assertIn("review not needed: route N, tree matches,", closed)
+        self.assertIn("review not recorded, claims left:", closed)
         self.assertIn(f"closed: proof {proof}", closed)
         self.assertIn(f"[x] merged {merge}", self.tasks.read_text(encoding="utf-8"))
     def test_carried_row_keeps_its_move_marker_through_claim_and_close(self):
@@ -2078,8 +2057,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.tasks.write_text(original.replace("READY-PROOF " + ready, "missing proof link"),
                               encoding="utf-8")
         try:
-            self.refused("D-1: covered card has no linked READY-PROOF", "review-start",
-                         *self.review_args(self.REVIEWER, second_merge))
+            # No READY-PROOF: the merge in range still counts and commit
+            # trailers still name the authors.
+            self.refused("wrote covered code", "review-start",
+                         *self.review_args("covered-trailer-author", second_merge))
         finally:
             self.tasks.write_text(original, encoding="utf-8")
         self.accepted("review-start", *self.review_args(self.REVIEWER, second_merge))
