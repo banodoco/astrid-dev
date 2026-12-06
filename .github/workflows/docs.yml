@@ -173,12 +173,6 @@ jobs:
               "ok": ok, "started": result.started,
               "verdicts": {key: sorted(value) for key, value in verdicts.items()},
           }
-          # SCRATCH (CI-5R F3): shard 3 silently drops its last started ID from an
-          # otherwise successful receipt. The documentation aggregate must refuse it.
-          if shard == "3":
-              dropped = receipt["started"].pop()
-              receipt["verdicts"].pop(dropped)
-              print(f"CI-5R F3 fault injected: dropped {dropped}")
           Path(os.environ["RUNNER_TEMP"], "docs-shard.json").write_text(
               json.dumps(receipt, sort_keys=True), encoding="utf-8")
           print(f"Shard {shard}: candidate {commit} tree {tree}; "
