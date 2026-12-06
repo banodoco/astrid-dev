@@ -29,6 +29,8 @@ Read the [shared run contract](../run-contract.md), the assigned brief (an issue
 
 ## Map and change the behavior
 
+To test timeline behavior, write only to a sandbox or duplicate, never to the timeline the owner is viewing.
+
 - For a dispatched card in a supported release-linked plan, confirm the manager has reserved it for your session with `task claim`; the worker does not run that command. Issue-only work keeps its existing path.
 - Confirm [actual source identity and dependency identities](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/iterate.md#diagnose) and custody before mutation. Preserve user changes; report mismatched or missing source identity to the manager.
 - Follow Otto's [behavior trace through the existing path to the focused acceptance check, reuse and source repair](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/workstreams/iterate.md#diagnose). Make the smallest complete in-scope change.

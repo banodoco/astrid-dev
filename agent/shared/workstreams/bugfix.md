@@ -45,6 +45,8 @@ References: [Runtime](https://github.com/banodoco/astrid-runtime/blob/main/READM
 
 ## Investigate and reproduce
 
+To test timeline behavior, write only to a sandbox or duplicate, never to the timeline the owner is viewing.
+
 Start with the original failing user journey, observed evidence and a source-level hypothesis. For ambiguous or cross-repository incidents, delegate bounded **N-route** investigations of environment, code paths or competing causes when helpers are available. Do not launch four parallel agents for a simple reproducible failure; scale the investigation to uncertainty and impact. Treat hypotheses as hypotheses.
 
 **If the failure involves the frontend, use an available browser to reproduce it when appropriate.** Prefer the user's actual frontend route: `astrid.haus` or their local editor. Capture sanitized steps, expected vs observed behavior, the URL/build, screenshot or recording if useful, browser console/network failures and Runtime health/handshake correlation. Compare hosted/local modes only if it helps isolate the bug. **A remote browser may not reach the user's localhost or credentials**; don't substitute an unrelated healthy environment and call it a reproduction. If access is unavailable, document what is blocked and use other evidence.
